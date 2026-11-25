@@ -24,6 +24,7 @@ import { createMissionDraftRows } from '/js/mission/mission-create-rows.js';
 import { createMissionScheduleDraft } from '/js/mission/mission-create-schedule.js';
 import { createTemplateApplyDialog } from '/js/mission/mission-create-template-apply.js';
 import { bindFrequencyRows } from '/js/mission/mission-frequency-rows.js';
+import { draftUnits } from '/js/mission/mission-refused-ship-types.js';
 import { TEMPLATE_PARTS } from '/js/mission/mission-template-parts.js';
 
 /** @typedef {ApiDto<'MissionTemplateDto'>} MissionTemplate */
@@ -130,7 +131,7 @@ function initMissionCreate() {
                 /** @type {HTMLInputElement} */ (document.getElementById(SECTIONS[section])),
                 {
                     liveRegion,
-                    hiddenShipType: labels.hiddenShipType || '',
+                    currentShipType: () => ({ name: labels.hiddenShipType || '', chip: '' }),
                     onMove: () => form.dispatchEvent(new Event('input', { bubbles: true })),
                 },
             ),
@@ -337,8 +338,10 @@ function initMissionCreate() {
                 case 'frequencies':
                 case 'objectives':
                 case 'steps':
-                case 'units':
                     rows[PART_SECTIONS[part]].fill(template[part] || []);
+                    break;
+                case 'units':
+                    rows.unit.fill(draftUnits(template, labels.unitTypeRefused || ''));
                     break;
             }
         }

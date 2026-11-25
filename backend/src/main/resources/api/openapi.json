@@ -100707,6 +100707,12 @@
             "type" : "string",
             "format" : "time-local"
           },
+          "refusedShipTypes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ShipTypeDto"
+            }
+          },
           "steps" : {
             "type" : "array",
             "items" : {

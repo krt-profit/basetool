@@ -2282,6 +2282,51 @@ public final class BackendSeeder {
   }
 
   /**
+   * Seeds over JDBC a ship type the game files list, so the pickers offer it (REQ-P4K-080).
+   * Local-stack only.
+   *
+   * @param name the ship type's unique name
+   * @return the new ship type's id
+   */
+  public String seedListedShipType(String name) {
+    UUID id = UUID.randomUUID();
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement ps =
+            connection.prepareStatement(
+                "INSERT INTO ship_type (id, version, created_at, updated_at, name, hidden,"
+                    + " p4k_uuid) VALUES (?, 0, now(), now(), ?, false, ?)")) {
+      ps.setObject(1, id);
+      ps.setString(2, name);
+      ps.setObject(3, UUID.randomUUID());
+      ps.executeUpdate();
+      return id.toString();
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.seedListedShipType failed", e);
+    }
+  }
+
+  /**
+   * Takes a seeded ship type out of the game files over JDBC: it loses its P4K GUID, so missions
+   * refuse it while existing references keep it (REQ-P4K-080). Local-stack only.
+   *
+   * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
+   */
+  public void dropShipTypeFromGameFiles(String shipTypeId) {
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement ps =
+            connection.prepareStatement("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?")) {
+      ps.setObject(1, UUID.fromString(shipTypeId));
+      if (ps.executeUpdate() != 1) {
+        throw new IllegalStateException("No ship type " + shipTypeId);
+      }
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.dropShipTypeFromGameFiles failed", e);
+    }
+  }
+
+  /**
    * Sets a seeded game item's component class over JDBC (REQ-INV-062). Local-stack only.
    *
    * @param gameItemId the id of a game item seeded via {@link #seedOrderableItem}
