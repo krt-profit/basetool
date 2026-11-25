@@ -451,6 +451,24 @@ Deployment environment variables remain subject to the compose/Quadlet allow-lis
 Failed or partial source evidence never authorizes absence cleanup. The sync report distinguishes
 the latest attempt from the last complete source apply (REQ-DATA-032…038).
 
+### Loaner matrix read
+
+The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk
+Help Center API from `support.robertsspaceindustries.com` only and keeps every revision of it
+([ADR-0411](docs/adr/0411-the-rsi-loaner-article-is-the-only-loaner-source.md),
+[`hangar-loaner-matrix.md`](docs/specs/hangar-loaner-matrix.md)). The host and the locale are fixed;
+these canonical Spring properties control the rest:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `krt.loaner-matrix.article-id` | `360003093114` | The article read; digits only. |
+| `krt.loaner-matrix.interval` | `P7D` | Time from one read attempt, "read now" included, to the next; at least one hour. |
+| `krt.loaner-matrix.spread` | `PT12H` | Largest random shift of the next read either way, fixed per attempt; shorter than half the interval. |
+| `krt.loaner-matrix.scheduler-enabled` | `true` | `false` switches the scheduled read off; "read now" on `/admin/loaner-matrix` still works. |
+
+When the computed instant has passed (after downtime or before the first read), the read follows
+a random 5 to 60 minutes after the start (REQ-HANGAR-024).
+
 ### API conventions
 
 - **Errors** — RFC 7807 Problem Details (`application/problem+json`) with `type`/`title`/`status`/`detail`/`instance`; validation errors add a field→message `errors` object.

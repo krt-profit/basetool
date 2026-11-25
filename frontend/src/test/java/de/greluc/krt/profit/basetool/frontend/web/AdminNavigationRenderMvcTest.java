@@ -76,12 +76,12 @@ class AdminNavigationRenderMvcTest {
   }
 
   /**
-   * Admin mode renders the hub link and three groups that start collapsed, holding 13 links.
+   * Admin mode renders the hub link and three groups that start collapsed, holding 14 links.
    *
    * @throws Exception if the page cannot be rendered
    */
   @Test
-  void adminModeIsTheHubPlusThirteenLinksInThreeCollapsedGroups() throws Exception {
+  void adminModeIsTheHubPlusFourteenLinksInThreeCollapsedGroups() throws Exception {
     String html =
         mockMvc
             .perform(
@@ -109,7 +109,7 @@ class AdminNavigationRenderMvcTest {
                 .count())
         .isEqualTo(3);
     assertThat(Pattern.compile("<a [^>]*class=\"nav-link\"").matcher(admin).results().count())
-        .isEqualTo(13);
+        .isEqualTo(14);
   }
 
   /**

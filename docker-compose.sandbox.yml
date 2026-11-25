@@ -44,6 +44,7 @@ services:
       APP_DEFAULT_BLUEPRINTS_PROVISIONING_INTERVAL: PT1M
       KRT_UEX_SCHEDULER_ENABLED: "false"
       KRT_SCWIKI_SCHEDULER_ENABLED: "false"
+      KRT_LOANER_MATRIX_SCHEDULER_ENABLED: "false"
     extra_hosts: !override []
 
   frontend-dev:

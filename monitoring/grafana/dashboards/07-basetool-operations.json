@@ -4705,12 +4705,12 @@
         },
         "graphMode": "none"
       },
-      "description": "Age since every required source slice applied completely. Partial attempts do not advance freshness.",
+      "description": "Age since every required source slice applied completely; for RSI, since the last complete read of the weekly loaner article (LoanerMatrixReadStale after 8 days). Partial attempts do not advance freshness.",
       "targets": [
         {
           "legendFormat": "{{source}}",
           "refId": "A",
-          "expr": "time() - basetool_catalogue_attempt_last_complete_timestamp_seconds{aggregate=\"CATALOGUE\"}",
+          "expr": "time() - basetool_catalogue_attempt_last_complete_timestamp_seconds{aggregate=~\"CATALOGUE|LOANER_MATRIX\"}",
           "datasource": {
             "uid": "prometheus",
             "type": "prometheus"
@@ -4744,7 +4744,36 @@
           },
           "unit": "s"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RSI"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "green"
+                    },
+                    {
+                      "value": 648000,
+                      "color": "yellow"
+                    },
+                    {
+                      "value": 691200,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "id": 98
     },
@@ -4762,7 +4791,7 @@
         {
           "legendFormat": "{{source}}",
           "refId": "A",
-          "expr": "basetool_catalogue_attempt_active{aggregate=\"CATALOGUE\"}",
+          "expr": "basetool_catalogue_attempt_active{aggregate=~\"CATALOGUE|LOANER_MATRIX\"}",
           "datasource": {
             "uid": "prometheus",
             "type": "prometheus"
@@ -4806,7 +4835,7 @@
         {
           "legendFormat": "{{source}} / {{status}}",
           "refId": "A",
-          "expr": "sum by (source, status) (increase(basetool_catalogue_attempts_total{aggregate=\"CATALOGUE\"}[48h]))",
+          "expr": "sum by (source, status) (increase(basetool_catalogue_attempts_total{aggregate=~\"CATALOGUE|LOANER_MATRIX\"}[48h]))",
           "datasource": {
             "uid": "prometheus",
             "type": "prometheus"

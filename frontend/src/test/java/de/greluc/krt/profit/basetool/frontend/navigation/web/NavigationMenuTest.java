@@ -287,7 +287,7 @@ class NavigationMenuTest {
   }
 
   /**
-   * An administrator gets the hub, 13 links and the merged pages' tab bars with the current tab.
+   * An administrator gets the hub, 14 links and the merged pages' tab bars with the current tab.
    */
   @Test
   void administratorGetsTheHubTheLinksAndTheTabBars() {
@@ -296,7 +296,7 @@ class NavigationMenuTest {
     assertThat(menu.adminTop().links())
         .extracting(NavigationEntry::key)
         .containsExactly("admin.dashboard");
-    assertThat(menu.admin().stream().mapToInt(group -> group.links().size()).sum()).isEqualTo(13);
+    assertThat(menu.admin().stream().mapToInt(group -> group.links().size()).sum()).isEqualTo(14);
     assertThat(menu.pageTabs("admin.terms", "/admin/terms"))
         .extracting(tab -> tab.entry().key() + ":" + tab.current())
         .containsExactly(

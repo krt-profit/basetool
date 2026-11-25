@@ -614,13 +614,21 @@ The coverage list holds the **Katalog** area
     obtainable in the game or offers it again (subject the item, label its name,
     `obtainable=true|false`); an unchanged state records nothing;
   - `CATALOGUE_SYNC_REPORTS_DELETED`, the manual delete of sync reports, with `source` (`UEX`,
-    `SCWIKI`, `P4K` or `ALL`), `olderThanDays` and the `deleted` count (the automatic `pruneRuns`
-    stays a log line);
-  - `CATALOGUE_SYNC_RUN_FINISHED`, one summary per finished UEX or SC Wiki sync run (each durable
-    `external_sync_run` attempt of a source and catalogue slice), actor `system`, subject the run
+    `SCWIKI`, `P4K`, `RSI` or `ALL`), `olderThanDays` and the `deleted` count (the automatic
+    `pruneRuns` stays a log line);
+  - `CATALOGUE_SYNC_RUN_FINISHED`, one summary per finished UEX, SC Wiki or RSI loaner article sync
+    run (each durable `external_sync_run` attempt of a source and catalogue slice; the RSI read is
+    `source=RSI`, `aggregate=LOANER_MATRIX`, REQ-HANGAR-023), actor `system` for a scheduled run and
+    the administrator for a "read now", subject the run
     id, recorded in the transaction that stores the run's outcome, with `source`, `aggregate`,
     `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`; the
     detail stays in `external_sync_report`;
+  - `CATALOGUE_LOANER_MATRIX_READ_REQUESTED`, an administrator's "read now" of the RSI loaner
+    article (REQ-HANGAR-025), no target user, recorded after the read with `outcome`
+    (`NEW_REVISION`, `UNCHANGED`, `RESHAPED` or `FAILED`); when the read kept or confirmed a
+    revision, the subject is that revision, labelled by its "Last Updated" stamp (plain text from the
+    article, at most 200 characters), and the details add `revision` and `rows`. A "read now" the
+    sync coordinator refuses records nothing;
   - `CATALOGUE_MANUFACTURER_MERGED`, one event per manufacturer row only UEX created that the UEX
     sync merges into the row of its brand holding the P4K GUID (REQ-DATA-045), actor `system`,
     subject the surviving row, labelled by its name, recorded in the merge's transaction with
@@ -679,7 +687,11 @@ counts them (REQ-OBS-011).
 - [x] Every `CATALOGUE` event type is offered by the Katalog tab and carries a label
   (`AdminAuditLogPageControllerTest`).
 - [x] Each finished UEX or SC Wiki sync run records one `CATALOGUE_SYNC_RUN_FINISHED` summary with
-  its committed outcome (`SyncRunServiceTest`).
+  its committed outcome (`SyncRunServiceTest`); so does each read of the RSI loaner article, with
+  `source=RSI` (`LoanerMatrixReaderIntegrationTest`).
+- [x] An administrator's "read now" of the RSI loaner article records one
+  `CATALOGUE_LOANER_MATRIX_READ_REQUESTED` with its outcome, and a refused one records nothing
+  (`LoanerMatrixReadNowTest`).
 - [x] Each merged UEX manufacturer twin records one `CATALOGUE_MANUFACTURER_MERGED` event with the
   moved references (`ManufacturerUexTwinSyncIntegrationTest`).
 - [x] Each merged UEX commodity twin records one `CATALOGUE_MATERIAL_MERGED` event, and each moved

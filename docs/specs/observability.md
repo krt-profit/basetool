@@ -1489,10 +1489,11 @@ nothing, so the alert stays silent on a host without one.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the seventeen
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the eighteen
   wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `business_metrics`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
@@ -1509,7 +1510,9 @@ nothing, so the alert stays silent on a host without one.
   The rename splits the 180d history (old series carry `exported_job`, new ones `task`; a Grafana
   annotation marks the cutover). The last-success gauge is the source of the
   staleness alerts — `UserSyncStale` (`user_sync`, > 26h — daily 05:00 cadence, see
-  `app.keycloak.sync.cron`), `ExternalSyncStale` (the catalogue syncs, more than 48 h),
+  `app.keycloak.sync.cron`), `ExternalSyncStale` (the UEX and SC Wiki catalogue syncs, more than
+  48 h; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
+  `LoanerMatrixReadStale` bullet below),
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `job_order_exchange_window`, > 26 h),
@@ -1600,8 +1603,8 @@ nothing, so the alert stays silent on a host without one.
   left-hand side reads a lazily-registered gauge needs this companion; one that reads a counter
   does not.
 
-- `basetool_sync_events_total{source,event_type}` counter at the three `SyncReportService`
-  `log*Event` write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
+- `basetool_sync_events_total{source,event_type}` counter at the `SyncReportService` `log*Event`
+  write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
   bounded enums — never the external asset name/uuid/detail).
 - `basetool_catalogue_attempts_total{source,aggregate,status}` counts durable source and aggregate
   attempts. `source`, `aggregate` and `status` are bounded application enums; no record identifiers,
@@ -1642,13 +1645,32 @@ nothing, so the alert stays silent on a host without one.
   partially applied vehicle slice lets the later slices run before the umbrella job fails naming it
   (REQ-DATA-043). The existing
   scheduled-job freshness metrics and `ExternalSyncStale` now use that complete-source outcome.
-  Dashboard `07` shows current outcomes, active sources, complete-apply age and attempt counts.
+  Dashboard `07` shows current outcomes, active sources, complete-apply age and attempt counts;
+  the source panels read the `CATALOGUE` sweeps and the RSI read's `LOANER_MATRIX` attempt, whose
+  complete-apply age turns yellow after 7.5 days and red after 8.
+- **The weekly RSI loaner article read (REQ-HANGAR-021…025).** `SyncSourceSystem.RSI` records every
+  read, scheduled or "read now", as one attempt of the aggregate `LOANER_MATRIX`: `SUCCESS` for a
+  new revision, `UNCHANGED` for a `304` or the same content hash, `PARTIAL` for a reshaped article
+  and `FAILED` for a failed read; `CatalogueAttemptIncomplete` and `ExternalFetchErrors` cover it
+  through their `source` labels. The read runs as the `ScheduledJob` `loaner_matrix_sync` through
+  `TaskMetrics` (`recordCounting`; "read now" through `recordCountingRethrow`), so
+  `ScheduledJobFailureStreak` covers it too. It stays out of `ExternalSyncStale` (48 h) and
+  `ScheduledJobStale` (26 h), which would fire every week. `LoanerMatrixReadStale` (`warning`)
+  fires when `basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}`
+  is more than 8 days old, the longest regular gap being 7.5 days plus up to an hour of waiting for
+  the sync coordinator, or when it is absent for more than 8 days after a start; both legs require
+  `basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1`, so a switched-off read is
+  silent. That gauge is restored from the stored attempts at startup, so a weekly deploy neither
+  resets nor hides the age. **Enforced by:** `tests/loaner_matrix_read_stale_test.yml`,
+  `LoanerMatrixSchedulerTest`, `LoanerMatrixReaderIntegrationTest`.
   `./gradlew testPrometheusRules` checks the alert syntax and every rule-test case using the exact
   digest-pinned Prometheus image from `docker-compose.monitoring.yml` with read-only rule files.
 - `basetool_external_fetch_errors_total{source,reason}` counter incremented where the `UexClient` /
-  `ScWikiClient` swallow an upstream fetch or parse error into an empty result (`source` = the fixed
-  literal `uex` / `scwiki`; `reason` = `fetch` for a transport, decode or envelope failure,
-  `census` for an SC-Wiki page walk flagged incomplete). `ExternalFetchErrors` watches
+  `ScWikiClient` swallow an upstream fetch or parse error into an empty result and where the
+  `LoanerArticleClient` fails a read (`source` = the fixed literal `uex` / `scwiki` / `rsi`;
+  `reason` = `fetch` for a transport, status, redirect, decode or envelope failure, `census` for an
+  SC-Wiki page walk flagged incomplete, `reshaped` for an RSI article body that broke a shape rule of
+  REQ-HANGAR-022). `ExternalFetchErrors` watches
   `reason!="census"` only: the census series carries a standing per-run floor (`/api/items` and
   `/api/vehicle-items` tie across page boundaries on every run) and a deploy restart or an upstream
   re-pagination pushes it past `> 3` with no outage behind it (false positive 2026-10-12);

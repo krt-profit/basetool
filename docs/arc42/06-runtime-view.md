@@ -432,3 +432,29 @@ Until then the member's rows and ships from before the live time are locked: the
 listener notes every row a writing transaction changes and checks them before the commit, the
 hangar checks its ship writes, and a write the lock forbids answers `409 RELOCATION_PENDING`
 (REQ-PATCH-020…029, [ADR-0383](../adr/0383-a-patch-change-relocation-moves-stock-in-place.md)).
+
+## 6.16 The weekly read of the RSI loaner article
+
+1. **When.** `LoanerMatrixReadTrigger` places the next read one interval (7 days) after the start
+   of the last read attempt in `external_sync_run`, scheduled or "read now", shifted by up to 12
+   hours either way by a generator seeded with that attempt's id, so a restart computes the same
+   instant. When the instant has passed, after downtime or before the first read, the read follows a
+   random 5 to 60 minutes after the start.
+2. **Under the lock.** The firing checks that the read is still due, waits for the
+   `SyncCoordinator` behind a running UEX or SC Wiki sync or P4K import, checks again and records the
+   job `loaner_matrix_sync`. An administrator's „Jetzt lesen“ takes the same lock without waiting
+   and is refused with `409` while it is held.
+3. **The request.** `LoanerArticleClient` asks
+   `support.robertsspaceindustries.com/api/v2/help_center/en-us/articles/360003093114.json` with the
+   newest revision's `ETag` as `If-None-Match` and a `User-Agent` of its own; a `304` confirms the
+   newest revision, a redirect or another status fails the read.
+4. **The revision.** `LoanerMatrixParser` turns the body into plain-text rows or refuses it as
+   reshaped; `LoanerMatrixRevisions` keeps a new content hash as a revision with its rows, reports
+   the rows it adds and drops against the revision before it on the RSI sync report, and only
+   confirms an unchanged one. A reshaped or failed read changes nothing.
+5. **After it.** `SyncRunService` stores the attempt (`SUCCESS`, `UNCHANGED`, `PARTIAL`, `FAILED`)
+   with its `CATALOGUE_SYNC_RUN_FINISHED` audit summary and metrics, and the open pages
+   „Loaner-Matrix“ refresh their tab „Revisionen“ from the `catalogue-admin` room.
+
+Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
+[ADR-0411](../adr/0411-the-rsi-loaner-article-is-the-only-loaner-source.md).

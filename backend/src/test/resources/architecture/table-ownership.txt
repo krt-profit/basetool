@@ -81,6 +81,9 @@ job_order_unit_read_history joborder
 job_type catalogue
 jurisdiction catalogue
 kommando_group orgunit
+loaner_matrix_revision catalogue
+loaner_matrix_row catalogue
+loaner_matrix_row_loaner catalogue
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue

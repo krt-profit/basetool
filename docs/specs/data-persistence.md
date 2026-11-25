@@ -1845,7 +1845,9 @@ the first new attempt is recorded; a refresh-only cache-training context makes n
 An aggregate success cannot conceal a failed source sweep.
 
 The run view displays outcomes, counters and the last fully successful source sweep separately
-from the most recent attempt. Existing anomalies stay queryable. Metrics, alerts and dashboards
+from the most recent attempt; a source's sweep is the aggregate its whole read is recorded under,
+`CATALOGUE` for UEX, SC Wiki and P4K and `LOANER_MATRIX` for the RSI loaner article
+(REQ-HANGAR-023). Existing anomalies stay queryable. Metrics, alerts and dashboards
 follow the same bounded source/aggregate/status vocabulary. A clean run without events and a
 failed run before the first event both appear in history.
 

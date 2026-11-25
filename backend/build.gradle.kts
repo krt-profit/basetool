@@ -1,6 +1,7 @@
 plugins {
   id("idea")
   id("basetool.spring-app-conventions")
+  id("basetool.app-version-conventions")
   id("basetool.quality-conventions")
   id("basetool.mutation-conventions")
   id("basetool.supply-chain-conventions")

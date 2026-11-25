@@ -66,8 +66,9 @@ public final class CatalogueMetricNames {
 
   /**
    * Counter {@code basetool_external_fetch_errors_total} — tags {@code source} ({@link #SOURCE_UEX}
-   * / {@link #SOURCE_SCWIKI}) and {@code reason} ({@link #REASON_FETCH} / {@link #REASON_CENSUS}).
-   * Incremented for upstream fetch/parse errors and incomplete page walks (REQ-OBS-011).
+   * / {@link #SOURCE_SCWIKI} / {@link #SOURCE_RSI}) and {@code reason} ({@link #REASON_FETCH} /
+   * {@link #REASON_CENSUS} / {@link #REASON_RESHAPED}). Incremented for upstream fetch/parse
+   * errors, incomplete page walks and reshaped articles (REQ-OBS-011).
    */
   public static final String EXTERNAL_FETCH_ERRORS = "basetool.external.fetch.errors";
 
@@ -124,11 +125,20 @@ public final class CatalogueMetricNames {
    */
   public static final String REASON_CENSUS = "census";
 
+  /**
+   * {@link MetricNames#TAG_REASON} value on {@link #EXTERNAL_FETCH_ERRORS}: an RSI article body of
+   * another shape than the loaner matrix read accepts (REQ-HANGAR-022).
+   */
+  public static final String REASON_RESHAPED = "reshaped";
+
   /** {@code source} value for the UEX API client ({@link #EXTERNAL_FETCH_ERRORS}). */
   public static final String SOURCE_UEX = "uex";
 
   /** {@code source} value for the Star Citizen Wiki client ({@link #EXTERNAL_FETCH_ERRORS}). */
   public static final String SOURCE_SCWIKI = "scwiki";
+
+  /** {@code source} value for the RSI loaner article client ({@link #EXTERNAL_FETCH_ERRORS}). */
+  public static final String SOURCE_RSI = "rsi";
 
   /** Counter of durable catalogue attempts, tagged by source, aggregate and status. */
   public static final String CATALOGUE_ATTEMPTS = "basetool.catalogue.attempts";

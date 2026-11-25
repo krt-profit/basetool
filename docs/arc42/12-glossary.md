@@ -183,6 +183,8 @@ These terms come with ADR-0335…0347 (map #2884); the rules are in
 | **Sync attempt** | One attempt to fetch and apply a source catalogue or one of its slices. It has an outcome even when it changes nothing or produces no anomaly. |
 | **Catalogue redirect** | A lasting equivalence from a retired duplicate's local id to its surviving game asset, with both original source states retained. It does not merge genuine variants. |
 | **Source enrichment** | Attributed supplemental facts, including their units and loading state, that do not replace another source's authoritative facts. |
+| **Loaner-Matrix / loaner matrix** | The RSI Knowledge Base article "Loaner Ship Matrix": a table of ships that are not flight ready (and some that are) with the flight-ready ships RSI lends their holders. The only loaner source (ADR-0411); read weekly from its own host and never shown to members as text ([`hangar-loaner-matrix.md`](../specs/hangar-loaner-matrix.md)). |
+| **Matrix-Revision / matrix revision** | One kept state of the loaner matrix: a period in which the article's body had one content hash, with its raw body, "Last Updated" stamp, `ETag` and rows as written. A new `updated_at` alone makes no revision; a reshaped or failed read keeps none (REQ-HANGAR-023). |
 
 <a id="129-approved-planned-joborder-terminology-not-implemented"></a>
 

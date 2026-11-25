@@ -40,6 +40,8 @@ krt:
   scwiki:
     scheduler-enabled: false
     commodity-sync-enabled: false
+  loaner-matrix:
+    scheduler-enabled: false
 
 app:
   bootstrap:

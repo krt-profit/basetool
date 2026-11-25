@@ -33,6 +33,8 @@
            th:attr="aria-current=${activeTab == 'SCWIKI'} ? 'page' : null" th:text="#{admin.syncReports.tab.scwiki}">SC Wiki</a>
         <a th:href="@{/admin/sync-reports/uex}" class="tab" th:classappend="${activeTab == 'UEX'} ? 'active'"
            th:attr="aria-current=${activeTab == 'UEX'} ? 'page' : null" th:text="#{admin.syncReports.tab.uex}">UEX</a>
+        <a th:href="@{/admin/sync-reports/rsi}" class="tab" th:classappend="${activeTab == 'RSI'} ? 'active'"
+           th:attr="aria-current=${activeTab == 'RSI'} ? 'page' : null" th:text="#{admin.syncReports.tab.rsi}">RSI</a>
     </nav>
 
     <div id="sync-results" class="card card--flush">

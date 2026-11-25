@@ -124,6 +124,25 @@ class SyncReportServiceTest {
   }
 
   @Test
+  void logRsiEvent_persistsTheLoanerMatrixFindingUnderTheRsiSource() {
+    UUID runId = UUID.randomUUID();
+
+    service.logRsiEvent(
+        runId, SyncEventType.LOANER_ROW_ADDED, "Hull D, E", "loaners=Hull C, Arrow;marked=false");
+
+    ArgumentCaptor<ExternalSyncReport> saved = ArgumentCaptor.forClass(ExternalSyncReport.class);
+    verify(repository).save(saved.capture());
+    ExternalSyncReport row = saved.getValue();
+    assertEquals(runId, row.getRunId());
+    assertEquals(SyncSourceSystem.RSI, row.getSourceSystem());
+    assertEquals(SyncEventType.LOANER_ROW_ADDED, row.getEventType());
+    assertEquals("loaner_matrix", row.getAggregate());
+    assertNull(row.getExternalUuid());
+    assertEquals("Hull D, E", row.getExternalName());
+    assertEquals("loaners=Hull C, Arrow;marked=false", row.getDetail());
+  }
+
+  @Test
   void logP4kDisagreement_recordsADifferingValue_andIgnoresAnEqualOrAbsentOne() {
     UUID runId = UUID.randomUUID();
     UUID guid = UUID.randomUUID();
@@ -248,8 +267,44 @@ class SyncReportServiceTest {
         List.of(
             new SyncRunSummaryDto("UEX", 2, now.minus(Duration.ofHours(2))),
             new SyncRunSummaryDto("SCWIKI", 0, null),
-            new SyncRunSummaryDto("P4K", 0, now.minus(Duration.ofDays(20)))),
+            new SyncRunSummaryDto("P4K", 0, now.minus(Duration.ofDays(20))),
+            new SyncRunSummaryDto("RSI", 0, null)),
         summaries);
+  }
+
+  @Test
+  void runSummaries_countsTheRsiReadUnderItsOwnSweepAggregate() {
+    Instant now = Instant.parse("2026-11-25T12:00:00Z");
+    ExternalSyncRun read = new ExternalSyncRun();
+    read.setId(UUID.randomUUID());
+    read.setSourceSystem(SyncSourceSystem.RSI);
+    read.setAggregate(SyncAggregate.LOANER_MATRIX);
+    read.setStatus(SyncRunStatus.UNCHANGED);
+    read.setStartedAt(now.minus(Duration.ofDays(1)));
+    read.setFinishedAt(now.minus(Duration.ofDays(1)).plusSeconds(2));
+    read.setSweepOutcome(SyncSweepOutcome.NOT_REQUIRED);
+    lenient()
+        .when(
+            runRepository.findBySourceSystemOrderByStartedAtDesc(
+                eq(SyncSourceSystem.RSI), any(Pageable.class)))
+        .thenReturn(List.of(read));
+    lenient()
+        .when(
+            runRepository.findBySourceSystemAndAggregateAndStatusInOrderByFinishedAtDesc(
+                eq(SyncSourceSystem.RSI), eq(SyncAggregate.LOANER_MATRIX), any(), any()))
+        .thenReturn(List.of(read));
+    lenient()
+        .when(
+            runRepository.countBySourceSystemAndAggregateAndStartedAtGreaterThanEqual(
+                SyncSourceSystem.RSI, SyncAggregate.LOANER_MATRIX, now.minus(Duration.ofDays(7))))
+        .thenReturn(1L);
+
+    SyncRunSummaryDto rsi = service.runSummaries(7, now).getLast();
+
+    assertEquals("RSI", rsi.sourceSystem());
+    assertEquals(1, rsi.runs());
+    assertEquals(read.getFinishedAt(), rsi.lastCompleteAt());
+    assertEquals("UNCHANGED", rsi.lastStatus());
   }
 
   @Test
