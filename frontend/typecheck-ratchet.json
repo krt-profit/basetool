@@ -239,6 +239,7 @@
       "mission/mission-create.js",
       "mission/mission-frequency-rows.js",
       "mission/mission-planning-rows.js",
+      "mission/mission-refused-ship-types.js",
       "mission/mission-template-editor.js",
       "mission/mission-template-parts.js",
       "mission/mission-templates.js",

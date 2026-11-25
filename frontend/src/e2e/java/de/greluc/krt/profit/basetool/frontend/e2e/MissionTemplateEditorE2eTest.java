@@ -327,6 +327,103 @@ class MissionTemplateEditorE2eTest {
     }
   }
 
+  /**
+   * Names a unit's type that left the game files with its chip in the editor, keeps it on save, and
+   * creates a mission that takes the unit without the type (REQ-MISSION-035, REQ-MISSION-037).
+   */
+  @Test
+  void aUnitOfATypeMissionsRefuseKeepsItsTypeInTheTemplateAndEntersAMissionWithoutIt() {
+    assumeTrue(STACK.managesStack(), "Requires the isolated test stack");
+    var seeder = new BackendSeeder();
+    seeder.ensureIridiumMembership(USERNAME, PASSWORD);
+    String iridium = "00000000-0000-0000-0000-000000000001";
+    String suffix = UUID.randomUUID().toString();
+    String template = "E2E refused type " + suffix;
+    String mission = "E2E without type " + suffix;
+    String typeName = "E2E withdrawn ship " + suffix;
+    String offered = seeder.findShipTypeIdByName(USERNAME, PASSWORD, "E2E Ship Type");
+    assertNotNull(offered);
+    String refused = seeder.seedListedShipType(typeName);
+    seeder.seedEntity(
+        USERNAME,
+        PASSWORD,
+        "/api/v1/mission-templates",
+        """
+        {"owningOrgUnitId":"%s","name":"%s","objectives":[],"steps":[],
+         "units":[{"name":"Escort","shipTypeId":"%s"},
+                  {"name":"Hauler","shipTypeId":"%s","note":"Cargo","highValueUnit":true,
+                   "frequency":131.5}]}
+        """
+            .formatted(iridium, template, offered, refused));
+    seeder.dropShipTypeFromGameFiles(refused);
+
+    try (Playwright playwright = Playwright.create();
+        Browser browser = E2eSupport.launchBrowser(playwright, STACK.managesStack())) {
+      var auth = E2eSupport.authenticatedStorageState(browser, STACK.baseUrl(), USERNAME, PASSWORD);
+      var options =
+          new Browser.NewContextOptions().setIgnoreHTTPSErrors(true).setStorageStatePath(auth);
+      try (BrowserContext context = browser.newContext(options)) {
+        Page page = context.newPage();
+        try {
+          E2eSupport.navigate(page, STACK.baseUrl() + "/mission-templates");
+          page.locator("#mission-template-scope").selectOption(iridium);
+          page.getByRole(AriaRole.ROW)
+              .filter(new Locator.FilterOptions().setHasText(template))
+              .locator("[data-template-edit]")
+              .click();
+          Locator editor = page.locator("#mission-template-editor");
+          Locator units = editor.locator("[data-template-rows='units'] li");
+          Locator escortChip = units.nth(0).getByTestId("template-unit-ship-type-chip");
+          Locator hauler = units.nth(1);
+          Locator haulerType = hauler.locator("[name='shipTypeId']");
+          Locator haulerChip = hauler.getByTestId("template-unit-ship-type-chip");
+          String notInGame = editor.getAttribute("data-chip-not-in-game");
+          assertThat(escortChip).isHidden();
+          assertThat(haulerType).hasValue(refused);
+          assertThat(haulerType.locator("option:checked")).hasText(typeName);
+          assertThat(haulerChip).isVisible();
+          assertThat(haulerChip).hasText(notInGame);
+          haulerType.selectOption(offered);
+          assertThat(haulerChip).isHidden();
+          haulerType.selectOption(refused);
+          assertThat(haulerChip).hasText(notInGame);
+          editor.getByTestId("mission-template-save").click();
+          assertThat(editor).isHidden();
+
+          E2eSupport.navigate(page, STACK.baseUrl() + "/missions/new");
+          page.getByTestId("mission-name-input").fill(mission);
+          page.getByTestId("mission-start-date")
+              .fill(java.time.LocalDate.now().plusDays(7).toString());
+          page.getByTestId("mission-start-time").fill("12:00");
+          Locator select = page.locator("#mission-create-template-select");
+          select.selectOption(new SelectOption().setLabel(template));
+          page.getByTestId("mission-template-apply-submit").click();
+          Locator rows = page.locator("#mission-create-unit-list [data-planning-row]");
+          Locator draft = rows.nth(1);
+          String hint = select.getAttribute("data-unit-type-refused").replace("{0}", typeName);
+          assertThat(rows).hasCount(2);
+          assertThat(rows.nth(0).locator("[data-plan-field='shipTypeId']")).hasValue(offered);
+          assertThat(rows.nth(0).getByTestId("mission-create-unit-type-refused")).isHidden();
+          assertThat(draft.locator("[data-plan-field='name']")).hasValue("Hauler");
+          assertThat(draft.locator("[data-plan-field='shipTypeId']")).hasValue("");
+          assertThat(draft.locator("[data-plan-field='note']")).hasValue("Cargo");
+          assertThat(draft.locator("[data-plan-field='highValueUnit']")).isChecked();
+          assertThat(draft.getByTestId("mission-create-unit-type-refused")).hasText(hint);
+          assertEquals(201, E2eSupport.submitMissionDraft(page));
+          page.waitForURL(url -> url.contains("?tab=verw"));
+          assertThat(
+                  page.locator(".mission-unit-box .uname")
+                      .filter(new Locator.FilterOptions().setHasText("Hauler")))
+              .not()
+              .containsText(typeName);
+        } catch (RuntimeException | AssertionError failure) {
+          E2eSupport.dump(page, "mission-template-refused-type");
+          throw failure;
+        }
+      }
+    }
+  }
+
   /** Starts with the plan of an operation-linked mission and saves it under a different owner. */
   @Test
   void saveAsTemplateCopiesPlanningFieldsToAnEditableIndependentDraft() {

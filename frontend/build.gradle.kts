@@ -1045,6 +1045,24 @@ val testRowFocusJs =
     )
   }
 
+val testRefusedShipTypesJs =
+  registerNodeScriptTest(
+    "testRefusedShipTypesJs",
+    "Regression tests for template units of a ship type missions refuse: the editor chip and the create draft without the type.",
+    "scripts/mission-refused-ship-types.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-refused-ship-types.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testNotificationBellLabelJs =
   registerNodeScriptTest(
     "testNotificationBellLabelJs",
@@ -1299,6 +1317,7 @@ tasks.named("check").configure {
     testNumberFormatJs,
     testLocalisedNameJs,
     testRowFocusJs,
+    testRefusedShipTypesJs,
     testNotificationBellLabelJs,
     testBlueprintStatsJs,
     testCatalogueAdminJs,

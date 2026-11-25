@@ -17,20 +17,35 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { currentOnlyOption } from '/js/kernel/krt-current-option.js';
 import { krtNumberInput } from '/js/kernel/krt-number-input.js';
 import { formatReorderAnnouncement, krtReorder } from '/js/kernel/krt-reorder.js';
 
 /** @typedef {Record<string, string | number | boolean | null | undefined>} PlanningRow */
 
 /**
+ * The option text of a row's ship type that the select does not offer, and the chip shown beside
+ * the select while that type is selected.
+ *
+ * @typedef {{ name: string, chip: string }} CurrentShipType
+ */
+
+/**
  * Edits the ordered rows of one planning section.
+ *
+ * A row's `[data-plan-text]` element shows the row value of that name and hides when it is empty;
+ * its `[data-ship-type-chip]` element shows the chip of the selected ship type.
  *
  * @param {HTMLElement} list the row container
  * @param {HTMLTemplateElement} template the row markup
- * @param {{ liveRegion: HTMLElement | null, hiddenShipType: string, onMove: () => void }} options
- *     the announcement region, hidden ship label and draft change callback
+ * @param {{
+ *     liveRegion: HTMLElement | null,
+ *     currentShipType: (id: string) => CurrentShipType,
+ *     onMove: () => void,
+ * }} options the announcement region, the label of a ship type the select does not offer, and the
+ *     draft change callback
  */
-export function createMissionPlanningRows(list, template, { liveRegion, hiddenShipType, onMove }) {
+export function createMissionPlanningRows(list, template, { liveRegion, currentShipType, onMove }) {
     const nameField = '[data-reorder-name-field]';
     const reorder = krtReorder.attach({
         container: list,
@@ -68,6 +83,36 @@ export function createMissionPlanningRows(list, template, { liveRegion, hiddenSh
     }
 
     /**
+     * Adds the option of a row's current value that the select does not offer: a ship type with
+     * the caller's label and chip, any other value with the select's `data-unknown-label`.
+     *
+     * @param {HTMLSelectElement} select the row's select
+     * @param {string} key the row value the select edits
+     * @param {string} value the row's current value
+     */
+    function addCurrentOption(select, key, value) {
+        const current =
+            key === 'shipTypeId'
+                ? currentShipType(value)
+                : select.dataset.unknownLabel === undefined
+                  ? null
+                  : { name: select.dataset.unknownLabel, chip: '' };
+        const option = current && currentOnlyOption(select.options, value, current.name);
+        if (!current || !option) return;
+        if (current.chip) option.dataset.chip = current.chip;
+        select.add(option);
+    }
+
+    /** @param {Element} row the row whose ship-type chip follows its selected type */
+    function syncShipTypeChip(row) {
+        const chip = row.querySelector('[data-ship-type-chip]');
+        const select = chip?.parentElement?.querySelector('select');
+        if (!(chip instanceof HTMLElement) || !(select instanceof HTMLSelectElement)) return;
+        chip.textContent = select.selectedOptions[0]?.dataset.chip || '';
+        chip.hidden = chip.textContent === '';
+    }
+
+    /**
      * @param {PlanningRow} values initial field values
      * @returns {HTMLElement} the inserted row
      */
@@ -86,22 +131,16 @@ export function createMissionPlanningRows(list, template, { liveRegion, hiddenSh
                 return;
             }
             const text = value == null ? '' : String(value);
-            const unknownLabel =
-                key === 'shipTypeId'
-                    ? hiddenShipType
-                    : field instanceof HTMLSelectElement
-                      ? field.dataset.unknownLabel
-                      : undefined;
-            if (
-                unknownLabel !== undefined &&
-                text &&
-                field instanceof HTMLSelectElement &&
-                !Array.from(field.options).some((option) => option.value === text)
-            ) {
-                field.add(new Option(unknownLabel, text));
-            }
+            if (field instanceof HTMLSelectElement) addCurrentOption(field, key, text);
             field.value = text;
         });
+        row.querySelectorAll('[data-plan-text]').forEach((element) => {
+            if (!(element instanceof HTMLElement)) return;
+            const value = values[element.dataset.planText || ''];
+            element.textContent = value == null ? '' : String(value);
+            element.hidden = element.textContent === '';
+        });
+        syncShipTypeChip(row);
         list.append(row);
         const field = row.querySelector(nameField);
         if (field instanceof HTMLInputElement) syncName(field);
@@ -136,6 +175,13 @@ export function createMissionPlanningRows(list, template, { liveRegion, hiddenSh
     list.addEventListener('input', (event) => {
         const field = event.target;
         if (field instanceof HTMLInputElement && field.matches(nameField)) syncName(field);
+    });
+    list.addEventListener('change', (event) => {
+        const row =
+            event.target instanceof HTMLSelectElement
+                ? event.target.closest('[data-planning-row]')
+                : null;
+        if (row) syncShipTypeChip(row);
     });
 
     return { list, add, fill, remove };

@@ -611,7 +611,8 @@
                                         aria-describedby="mission-create-template-owner-hint"
                                         th:attr="data-read-error=#{mission.create.template.readError},
                                                  data-save-error=#{error.mission.create},
-                                                 data-hidden-ship-type=#{missionTemplate.shipType.hidden}">
+                                                 data-hidden-ship-type=#{missionTemplate.shipType.hidden},
+                                                 data-unit-type-refused=#{mission.create.template.unitTypeRefused}">
                                     <option value="" th:text="#{mission.create.template.none}">Ohne Vorlage</option>
                                 </select>
                                 <p class="form-hint m-0" id="mission-create-template-owner-hint" hidden
@@ -845,6 +846,7 @@
                                                 <option th:each="shipType : ${createShipTypes}" th:value="${shipType.id}"
                                                         th:text="${shipType.displayName(#locale)}">Typ</option>
                                             </select>
+                                            <small class="form-hint" data-plan-text="refusedShipType" data-testid="mission-create-unit-type-refused" hidden></small>
                                         </label>
                                         <label class="form-group">
                                             <span th:text="#{mission.unit.frequency}">Frequenz</span>
