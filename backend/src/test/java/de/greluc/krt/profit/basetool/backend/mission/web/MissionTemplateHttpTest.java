@@ -467,6 +467,133 @@ class MissionTemplateHttpTest {
         .andExpect(jsonPath("$.code").value("CATALOGUE_SHIP_TYPE_NOT_OFFERED"));
   }
 
+  @Test
+  void aTemplateNamesEachUnitTypeMissionsRefuseWithItsCatalogueStateAndKeepsItOnSave()
+      throws Exception {
+    UUID owner = createOwner();
+    ShipType offered = saveShipType("Template offered ship", UUID.randomUUID());
+    ShipType notInGame = saveShipType("Template dropped ship", UUID.randomUUID());
+    ShipType retired = saveShipType("Template retired ship", UUID.randomUUID());
+    ShipType hidden = saveShipType("Template hidden ship", UUID.randomUUID());
+    String plan =
+        """
+        "name":"Fleet","objectives":[],"steps":[],
+        "units":[{"name":"Escort","shipTypeId":"%s"},{"name":"Hauler","shipTypeId":"%s"},
+                 {"name":"Tanker","shipTypeId":"%s"},{"name":"Scout","shipTypeId":"%s"}]
+        """
+            .formatted(offered.getId(), notInGame.getId(), retired.getId(), hidden.getId());
+    MvcResult saved =
+        mvc.perform(
+                post(PATH)
+                    .with(admin())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"owningOrgUnitId\":\"%s\",%s}".formatted(owner, plan)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.refusedShipTypes").isEmpty())
+            .andReturn();
+    String id = JsonPath.read(saved.getResponse().getContentAsString(), "$.id");
+    Number version = JsonPath.read(saved.getResponse().getContentAsString(), "$.version");
+    notInGame.setP4kUuid(null);
+    retired.setP4kDeletedAt(Instant.now());
+    hidden.setHidden(true);
+    shipTypes.saveAllAndFlush(List.of(notInGame, retired, hidden));
+
+    String refused = "$.refusedShipTypes[?(@.id == '%s')].%s";
+    mvc.perform(get(PATH + "/{id}", id).with(admin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.refusedShipTypes", hasSize(3)))
+        .andExpect(jsonPath("$.refusedShipTypes[?(@.id == '%s')]", offered.getId()).isEmpty())
+        .andExpect(jsonPath(refused, notInGame.getId(), "name").value(notInGame.getName()))
+        .andExpect(jsonPath(refused, notInGame.getId(), "notInGame").value(true))
+        .andExpect(jsonPath(refused, retired.getId(), "noLongerInGame").value(true))
+        .andExpect(jsonPath(refused, hidden.getId(), "hidden").value(true))
+        .andExpect(jsonPath("$.units[1].shipTypeId").value(notInGame.getId().toString()));
+    mvc.perform(get("/api/v1/missions/template-preview/{id}", id).with(planner(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.refusedShipTypes", hasSize(3)));
+
+    mvc.perform(
+            put(PATH + "/{id}", id)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":%s,%s}".formatted(version, plan)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.units[3].shipTypeId").value(hidden.getId().toString()))
+        .andExpect(jsonPath("$.refusedShipTypes", hasSize(3)));
+  }
+
+  @Test
+  void aMissionFromATemplateTakesAUnitOfARefusedTypeOnlyWithoutTheType() throws Exception {
+    UUID owner = createOwner();
+    ShipType offered = saveShipType("Template escort ship", UUID.randomUUID());
+    ShipType refused = saveShipType("Template withdrawn ship", UUID.randomUUID());
+    MvcResult saved =
+        mvc.perform(
+                post(PATH)
+                    .with(admin())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"owningOrgUnitId":"%s","name":"Convoy","objectives":[],"steps":[],
+                         "units":[{"name":"Escort","shipTypeId":"%s"},
+                                  {"name":"Hauler","shipTypeId":"%s","note":"Cargo",
+                                   "highValueUnit":true,"frequency":131.5}]}
+                        """
+                            .formatted(owner, offered.getId(), refused.getId())))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String id = JsonPath.read(saved.getResponse().getContentAsString(), "$.id");
+    Number version = JsonPath.read(saved.getResponse().getContentAsString(), "$.version");
+    refused.setHidden(true);
+    shipTypes.saveAndFlush(refused);
+    JwtRequestPostProcessor planner = planner(owner);
+    mvc.perform(get("/api/v1/missions/template-preview/{id}", id).with(planner))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.refusedShipTypes[*].id").value(contains(refused.getId().toString())));
+    String draft =
+        """
+        {"name":"%s","status":"PLANNED",
+         "units":[{"name":"Escort","shipTypeId":"%s"},
+                  {"name":"Hauler",%s"note":"Cargo","highValueUnit":true,"frequency":131.5}],
+         "templateSelection":{"id":"%s","version":%s}}
+        """;
+    String mission = "Convoy " + id;
+
+    mvc.perform(
+            post("/api/v1/missions")
+                .with(planner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    draft.formatted(
+                        mission,
+                        offered.getId(),
+                        "\"shipTypeId\":\"%s\",".formatted(refused.getId()),
+                        id,
+                        version)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("CATALOGUE_SHIP_TYPE_NOT_OFFERED"));
+
+    MvcResult created =
+        mvc.perform(
+                post("/api/v1/missions")
+                    .with(planner)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(draft.formatted(mission, offered.getId(), "", id, version)))
+            .andExpect(status().isOk())
+            .andReturn();
+    String missionId = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+    mvc.perform(get("/api/v1/missions/{id}", missionId).with(planner))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.assignedUnits", hasSize(2)))
+        .andExpect(jsonPath("$.assignedUnits[0].shipType.id").value(offered.getId().toString()))
+        .andExpect(jsonPath("$.assignedUnits[1].name").value("Hauler"))
+        .andExpect(jsonPath("$.assignedUnits[1].shipType").doesNotExist())
+        .andExpect(jsonPath("$.assignedUnits[1].note").value("Cargo"))
+        .andExpect(jsonPath("$.assignedUnits[1].highValueUnit").value(true))
+        .andExpect(jsonPath("$.assignedUnits[1].frequency").value(131.5));
+  }
+
   /**
    * Saves a ship type for a template unit.
    *
