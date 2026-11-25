@@ -249,12 +249,20 @@
 
     .mission-template-columns,
     .mission-template-metadata label > span:first-child,
-    .mission-template-row label > span {
+    .mission-template-row label > span:not(.chip) {
         color: var(--color-gray-2-text);
         font-size: var(--fs-xs);
         font-weight: var(--fw-bold);
         letter-spacing: 0.04em;
         text-transform: uppercase;
+    }
+
+    .mission-template-row label > .chip {
+        justify-self: start;
+    }
+
+    .mission-template-row label > .chip[hidden] {
+        display: none;
     }
 
     .mission-template-metadata label,

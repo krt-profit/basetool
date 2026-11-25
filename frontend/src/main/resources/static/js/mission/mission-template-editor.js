@@ -21,6 +21,10 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { bindFrequencyRows } from '/js/mission/mission-frequency-rows.js';
 import { createMissionPlanningRows } from '/js/mission/mission-planning-rows.js';
+import {
+    indexRefusedShipTypes,
+    refusedShipTypeLabel,
+} from '/js/mission/mission-refused-ship-types.js';
 import { hasPart, TEMPLATE_PARTS, timeOfDay } from '/js/mission/mission-template-parts.js';
 
 /** @typedef {ApiDto<'MissionTemplateDto'>} MissionTemplate */
@@ -83,6 +87,26 @@ export function createMissionTemplateEditor(panel) {
     const liveRegion = /** @type {HTMLElement | null} */ (
         form.querySelector('[data-reorder-live]')
     );
+    const chips = {
+        noLongerInGame: panel.dataset.chipNoLongerInGame || '',
+        notInGame: panel.dataset.chipNotInGame || '',
+        hidden: panel.dataset.chipHidden || '',
+    };
+    /** The ship types the open template's units name that missions refuse, by id. */
+    let refused = indexRefusedShipTypes(undefined);
+
+    /**
+     * @param {string} id a ship type the unit select does not offer
+     * @returns {{ name: string, chip: string }} its name and chip, or the generic label for a type
+     *     the open template does not name
+     */
+    function currentShipType(id) {
+        const type = refused.get(id);
+        return type
+            ? refusedShipTypeLabel(type, chips)
+            : { name: panel.dataset.hiddenShipType || '', chip: '' };
+    }
+
     const rows = Object.fromEntries(
         SECTIONS.map((section) => [
             section,
@@ -95,7 +119,7 @@ export function createMissionTemplateEditor(panel) {
                 ),
                 {
                     liveRegion,
-                    hiddenShipType: panel.dataset.hiddenShipType || '',
+                    currentShipType,
                     onMove: () => form.dispatchEvent(new Event('input', { bubbles: true })),
                 },
             ),
@@ -289,6 +313,9 @@ export function createMissionTemplateEditor(panel) {
         meetingPoint.value = template?.meetingPoint || '';
         internal.checked = template?.isInternal ?? true;
         TIMES.forEach((time) => (times[time].value = timeOfDay(template?.[time])));
+        refused = indexRefusedShipTypes(
+            template && 'refusedShipTypes' in template ? template.refusedShipTypes : undefined,
+        );
         for (const section of SECTIONS) rows[section].fill(template?.[section] || []);
         frequencies.sync();
         for (const part of TEMPLATE_PARTS) {

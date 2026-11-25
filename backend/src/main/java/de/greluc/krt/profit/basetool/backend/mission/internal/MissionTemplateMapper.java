@@ -19,20 +19,26 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.platform.api.CentralMapperConfig;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /** Maps a persisted mission template to its editor and preview response. */
-@Mapper(config = CentralMapperConfig.class)
+@Mapper(config = CentralMapperConfig.class, uses = ShipTypeMapper.class)
 interface MissionTemplateMapper {
 
   /**
-   * Maps the saved template and its ordered planning rows.
+   * Maps the saved template, its ordered planning rows and the ship types of its units that
+   * missions refuse.
    *
    * @param template the saved template
+   * @param refusedShipTypes the ship types its units name that missions refuse, in response order
    * @return the reusable plan and current revision
    */
-  @Mapping(target = "owningOrgUnitId", source = "owningOrgUnit.id")
-  MissionTemplateDto toDto(MissionTemplate template);
+  @Mapping(target = "owningOrgUnitId", source = "template.owningOrgUnit.id")
+  @Mapping(target = "refusedShipTypes", source = "refusedShipTypes")
+  MissionTemplateDto toDto(MissionTemplate template, List<ShipType> refusedShipTypes);
 }

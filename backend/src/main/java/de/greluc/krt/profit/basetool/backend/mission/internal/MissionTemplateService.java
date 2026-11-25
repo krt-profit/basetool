@@ -107,7 +107,7 @@ public class MissionTemplateService {
     templates.save(template);
     flush();
     recordChange(template, AuditEventType.MISSION_TEMPLATE_CREATED);
-    return mapper.toDto(template);
+    return toDto(template);
   }
 
   /**
@@ -118,7 +118,7 @@ public class MissionTemplateService {
    */
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public MissionTemplateDto get(UUID id) {
-    return mapper.toDto(requireTemplate(templates.findById(id)));
+    return toDto(requireTemplate(templates.findById(id)));
   }
 
   /**
@@ -138,7 +138,7 @@ public class MissionTemplateService {
       flush();
       recordChange(template, AuditEventType.MISSION_TEMPLATE_UPDATED);
     }
-    return mapper.toDto(template);
+    return toDto(template);
   }
 
   /**
@@ -180,7 +180,7 @@ public class MissionTemplateService {
     if (owner == null || !owner.isActive()) {
       throw new NotFoundException(TEMPLATE_NOT_FOUND);
     }
-    return mapper.toDto(
+    return toDto(
         Entities.require(
             templates.findByIdAndOwningOrgUnitId(id, owner.getId()), TEMPLATE_NOT_FOUND));
   }
@@ -281,6 +281,26 @@ public class MissionTemplateService {
                     row.highValueUnit(),
                     MissionUnitFrequency.normalize(row.frequency())))
             .toList());
+  }
+
+  /**
+   * Maps a template with the ship types its units name that missions refuse, so the editor names
+   * each with its chip and the create form takes such a unit without its type (REQ-MISSION-035,
+   * REQ-MISSION-037).
+   *
+   * @param template the saved template
+   * @return the response of the template
+   */
+  private MissionTemplateDto toDto(MissionTemplate template) {
+    Set<UUID> held = shipTypeIdsOf(template.getUnits());
+    List<ShipType> refused =
+        held.isEmpty()
+            ? List.of()
+            : shipTypes.findAllById(held).stream()
+                .filter(shipType -> !OfferedShipTypes.isOffered(shipType))
+                .sorted(Comparator.comparing(ShipType::getName).thenComparing(ShipType::getId))
+                .toList();
+    return mapper.toDto(template, refused);
   }
 
   private static Set<UUID> shipTypeIdsOf(List<MissionTemplatePlan.Unit> units) {
