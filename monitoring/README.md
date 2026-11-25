@@ -152,7 +152,8 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   that filters its metrics and its gateway log panel; the operations dashboard keeps its
   cross-client exchange panels. `12-p4k-catalogue.json` („P4K catalogue") shows whether a P4K
   import is due, the last APPLY run, the stamped rows, the open review cases, the items an admin hid
-  as not obtainable (REQ-P4K-048) and the refused uploads (REQ-OBS-022).
+  as not obtainable (REQ-P4K-048), the refused uploads (REQ-OBS-022) and, in its row „Loaner", the
+  loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below).
 
 > **Client attribution of relayed exchange calls (operator note).** `basetool_api_client_requests_total`
 > counts a call the ingest gateway relays for an exchange client under that client's registered id
@@ -478,6 +479,15 @@ access; the switches are a usage trend without an alert.
 | 95 Quick-access searches/hour | `basetool_quick_access_search_total` by `kind`, `outcome` | Entity searches per type; `error` failed closed, `timeout` missed the 2 s cap. |
 | 96 Quick-access search p95 | `http_server_requests_seconds_bucket` on `/quick-access/search` | 95th percentile of the entity search. |
 | 108 Active org unit switches/hour | `basetool_active_org_unit_choice_writes_total` by `target` | Stored changes of the active org unit, to one unit (`unit`) or to all of a member's units (`all`); counted, not audited. |
+
+## Dashboard 12: the Loaner row
+
+The row „Loaner" of `12-p4k-catalogue.json` watches the concept ships and loaners (REQ-P4K-081,
+REQ-OBS-022). Its panels carry no alert of their own.
+
+| Panel | Query | Reads as |
+| --- | --- | --- |
+| 17 Concept-ship overrides contradicting the sources | `basetool_catalogue_concept_overrides_contradicted` | Ship types whose concept-ship override on `/ship-data` forces a verdict their sources do not give. A deliberate administrator decision, so no alert; the P4K import report names them (`CONCEPT_OVERRIDE_CONTRADICTED`). A number that only grows means overrides set as a stopgap were never handed back to *Automatic*. |
 
 ## Operating procedures
 

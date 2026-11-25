@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-02.
-> **Owner area:** ADMIN · **Related ADRs:** ADR-0102, ADR-0103, ADR-0293
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
+> **Owner area:** ADMIN · **Related ADRs:** ADR-0102, ADR-0103, ADR-0293, ADR-0412
 
 # Admin catalog pages — complete rendering, no silent truncation
 
@@ -48,6 +48,14 @@ need complete is walked under this requirement: every material for the refined-m
 and the create dialog, and every material, location and ship-type name for the search
 suggestions.
 
+Each ship-type row on `/ship-data` shows the type's status chip („Konzeptschiff", „Nicht im
+Spiel") to every member. For administrators the row carries a chevron that opens a second row
+below it with the concept-ship override „Automatisch · Konzeptschiff · Flugbereit", the sources
+line („P4K-GUID: ja / nein") and the chip „Widerspricht den Quellen" when the override disagrees
+with the sources (REQ-P4K-081). The override row is part of the swapped list fragment
+(REQ-ADMIN-004): a change, a page or search swap and a peer's change keep the rows an
+administrator opened.
+
 **Acceptance**
 
 - [ ] With a catalogue larger than one backend page chunk, every row is rendered / selectable
@@ -56,6 +64,8 @@ suggestions.
   regression for the common case).
 - [ ] A backend failure keeps each page's pre-existing error contract (error banner or
   degraded empty list) — the walk does not swallow or alter it.
+- [x] `/ship-data` shows each ship type's status chip to every member, and the concept-ship
+  override row to administrators only.
 
 **Enforced by:** `CatalogPagesTest`, `AdminMaterialsPageControllerTest`,
 `AdminLocationsPageControllerTest`, `AdminMissionDataPageControllerTest`,

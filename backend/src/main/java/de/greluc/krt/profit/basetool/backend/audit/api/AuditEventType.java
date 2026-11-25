@@ -870,6 +870,16 @@ public enum AuditEventType {
   CATALOGUE_SHIP_TYPE_VISIBILITY_CHANGED(AuditDomain.CATALOGUE),
   /** A ship type created a second time was merged into the ship type of the same game ship. */
   CATALOGUE_SHIP_TYPE_MERGED(AuditDomain.CATALOGUE),
+  /**
+   * An admin changed a ship type's concept-ship override; the details carry its {@code from} and
+   * {@code to} (REQ-P4K-081).
+   */
+  CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED(AuditDomain.CATALOGUE),
+  /**
+   * A ship type became a concept ship or stopped being one; the details carry the {@code cause} and
+   * the type status {@code from} and {@code to} (REQ-P4K-081).
+   */
+  CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED(AuditDomain.CATALOGUE),
   /** A row a second UEX listing created was merged into the game row of the same item. */
   CATALOGUE_ITEM_MERGED(AuditDomain.CATALOGUE),
   /** An admin created a location. */

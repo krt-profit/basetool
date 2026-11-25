@@ -21,4 +21,80 @@
     .sd-row--hidden > td.cell-actions {
         opacity: 1;
     }
+    .sd-type__name {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+    .sd-type__label {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        min-width: 0;
+    }
+    .sd-type__label > .cell-sub {
+        flex-basis: 100%;
+    }
+    .sd-type__toggle {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--touch-target-dense);
+        min-height: var(--touch-target-dense);
+        padding: 0;
+        background: none;
+        border: 0;
+        color: var(--color-gray-2-text);
+        cursor: pointer;
+    }
+    .sd-type__toggle:hover,
+    .sd-type__toggle[aria-expanded='true'] {
+        color: var(--color-primary);
+    }
+    .sd-type__toggle:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+    }
+    .sd-type__toggle .krt-icon {
+        width: 14px;
+        height: 14px;
+        transition: transform 0.15s;
+    }
+    .sd-type__toggle[aria-expanded='true'] .krt-icon {
+        transform: rotate(90deg);
+    }
+    .sd-concept[hidden] {
+        display: none;
+    }
+    .sd-concept > tr > td {
+        background: var(--surface-bar);
+    }
+    .sd-concept__body {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        padding-left: calc(var(--touch-target-dense) + var(--space-2));
+    }
+    .sd-concept__label {
+        font-size: var(--fs-2xs);
+        font-weight: var(--fw-bold);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-gray-2-text);
+    }
+    .sd-concept__setting .krt-segmented {
+        flex-wrap: wrap;
+    }
+    @media (width <= 768px) {
+        .sd-concept__body {
+            padding-left: 0;
+        }
+        .sd-concept > tr > td {
+            flex: 1 1 100%;
+        }
+    }
 }

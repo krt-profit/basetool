@@ -61,6 +61,13 @@ public final class CatalogueMetricNames {
    */
   public static final String CATALOGUE_ITEMS_UNOBTAINABLE = "basetool.catalogue.items.unobtainable";
 
+  /**
+   * Untagged gauge {@code basetool_catalogue_concept_overrides_contradicted}: the ship types whose
+   * concept-ship override forces a verdict their sources do not give (REQ-P4K-081).
+   */
+  public static final String CATALOGUE_CONCEPT_OVERRIDES_CONTRADICTED =
+      "basetool.catalogue.concept.overrides.contradicted";
+
   /** Counter {@code basetool_sync_events_total} — tags {@code source}, {@code event_type}. */
   public static final String SYNC_EVENTS = "basetool.sync.events";
 

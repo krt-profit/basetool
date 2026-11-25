@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+<!--/* A ship type's status chip (REQ-P4K-081): a concept ship and a type the game files do not list carry one, a flight-ready type none. */-->
+<th:block th:fragment="chip(shipType)" th:if="${shipType != null and shipType.typeStatus != null}"
+          th:switch="${shipType.typeStatus.name()}"><span th:case="'CONCEPT_SHIP'"
+          class="chip chip--warning" data-testid="type-status-concept-ship"
+          th:title="#{catalogue.typeStatus.CONCEPT_SHIP.title}"
+          th:text="#{catalogue.typeStatus.CONCEPT_SHIP}">Konzeptschiff</span><span th:case="'NOT_IN_GAME'"
+          class="chip chip--warning" data-testid="type-status-not-in-game"
+          th:text="#{catalogue.notInGame}">Nicht im Spiel</span></th:block>
+</body>
+</html>

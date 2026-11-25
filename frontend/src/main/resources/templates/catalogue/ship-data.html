@@ -63,11 +63,22 @@
                             <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)" th:text="#{general.action}">Aktion</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr th:each="st : ${shipTypes}" data-testid="ship-type-row" th:classappend="${st.hidden} ? 'sd-row--hidden' : ''">
+                    <th:block th:each="st : ${shipTypes}" th:with="conceptRowId=${'sd-concept-' + st.id}">
+                    <tbody class="sd-type">
+                        <tr data-testid="ship-type-row" th:classappend="${st.hidden} ? 'sd-row--hidden' : ''">
                             <td>
-                                <span class="cell-title" th:text="${st.displayName(#locale)}">Name</span>
-                                <span class="cell-sub" th:if="${st.manufacturer != null}" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${st.manufacturer})}">Hersteller</span>
+                                <div class="sd-type__name">
+                                    <button sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                                            type="button" class="btn-icon sd-type__toggle" aria-expanded="false"
+                                            data-trigger="shipdata-concept-toggle" data-testid="ship-type-concept-toggle"
+                                            th:attr="aria-controls=${conceptRowId},aria-label=#{shipdata.concept.toggle(${st.displayName(#locale)})},title=#{shipdata.concept.toggle(${st.displayName(#locale)})}"
+                                    ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button>
+                                    <span class="sd-type__label">
+                                        <span class="cell-title" th:text="${st.displayName(#locale)}">Name</span>
+                                        <th:block th:replace="~{catalogue/fragments/type-status :: chip(${st})}"></th:block>
+                                        <span class="cell-sub" th:if="${st.manufacturer != null}" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${st.manufacturer})}">Hersteller</span>
+                                    </span>
+                                </div>
                             </td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
@@ -80,6 +91,28 @@
                             </td>
                         </tr>
                     </tbody>
+                    <tbody sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                           class="sd-concept" th:id="${conceptRowId}" hidden data-testid="ship-type-concept-row"
+                           th:with="override=${st.conceptOverride != null ? st.conceptOverride : T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto).AUTOMATIC}">
+                        <tr>
+                            <td colspan="3">
+                                <div class="sd-concept__body">
+                                    <span class="sd-concept__label" th:text="#{shipdata.concept.title}">Konzeptschiff</span>
+                                    <div class="sd-concept__setting" data-testid="ship-type-concept-setting"
+                                         th:attr="data-ship-type-id=${st.id},data-version=${override.version},data-state=${override.state.name()},data-ship-type-name=${st.displayName(#locale)}">
+                                        <th:block th:replace="~{kernel/fragments/components :: segmented(name=${'concept-' + st.id}, labelKey='shipdata.concept.title',
+                                            variant='krt-segmented--sm', selected=${override.state.name()},
+                                            options=${ {{value: 'AUTOMATIC', labelKey: 'shipdata.concept.override.AUTOMATIC'}, {value: 'CONCEPT_SHIP', labelKey: 'catalogue.typeStatus.CONCEPT_SHIP'}, {value: 'FLIGHT_READY', labelKey: 'catalogue.typeStatus.FLIGHT_READY'}} })}"></th:block>
+                                    </div>
+                                    <span class="cell-sub sd-concept__sources" data-testid="ship-type-concept-sources"><span th:text="#{shipdata.concept.sources}">Quellen</span>:
+                                        <span th:text="${st.notInGame} ? #{shipdata.concept.source.p4kGuid.no} : #{shipdata.concept.source.p4kGuid.yes}">P4K-GUID: ja</span></span>
+                                    <span th:if="${override.contradictsSources}" class="chip chip--warning" data-testid="ship-type-concept-contradicted"
+                                          th:text="#{shipdata.concept.contradicted}">Widerspricht den Quellen</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                    </th:block>
                 </table>
             </div>
             <th:block th:if="${error == null and #lists.isEmpty(shipTypes)}">
@@ -169,7 +202,11 @@
         saved:        /*[[#{notification.success.save}]]*/ 'Gespeichert.',
         toggleError:  /*[[#{shipdata.toggle.error}]]*/ 'Sichtbarkeit konnte nicht geaendert werden.',
         resetSuccess: /*[[#{notification.success.ship_unfitted}]]*/ 'Alle Schiffe zurueckgesetzt.',
-        resetError:   /*[[#{error.shipdata.unfit.failed}]]*/ 'Zuruecksetzen fehlgeschlagen.'
+        resetError:   /*[[#{error.shipdata.unfit.failed}]]*/ 'Zuruecksetzen fehlgeschlagen.',
+        conceptError: /*[[#{shipdata.concept.error}]]*/ 'Die Konzeptschiff-Einstellung konnte nicht gespeichert werden.',
+        'conceptSaved.AUTOMATIC':    /*[[#{shipdata.concept.saved.AUTOMATIC}]]*/ '{0}: Die Quellen entscheiden.',
+        'conceptSaved.CONCEPT_SHIP': /*[[#{shipdata.concept.saved.CONCEPT_SHIP}]]*/ '{0}: als Konzeptschiff festgelegt.',
+        'conceptSaved.FLIGHT_READY': /*[[#{shipdata.concept.saved.FLIGHT_READY}]]*/ '{0}: als flugbereit festgelegt.'
     };
     var shipDataConflict = {
         title:                /*[[#{frontend.ajax.conflict.title}]]*/ 'Konflikt',

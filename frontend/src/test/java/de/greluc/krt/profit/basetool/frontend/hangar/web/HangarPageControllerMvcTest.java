@@ -31,9 +31,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.MyHomeLocationResponse;
@@ -118,7 +120,19 @@ class HangarPageControllerMvcTest {
     UUID typeId = UUID.randomUUID();
     ShipTypeDto concept =
         new ShipTypeDto(
-            typeId, "Kraken", null, null, BigDecimal.ZERO, false, null, false, null, false, true);
+            typeId,
+            "Kraken",
+            null,
+            null,
+            BigDecimal.ZERO,
+            false,
+            null,
+            false,
+            null,
+            false,
+            true,
+            ShipTypeStatus.NOT_IN_GAME,
+            ConceptOverrideDto.AUTOMATIC);
     ShipDto ship =
         new ShipDto(
             UUID.randomUUID(),

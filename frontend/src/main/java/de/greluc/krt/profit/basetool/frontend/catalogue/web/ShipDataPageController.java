@@ -23,16 +23,21 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeAdminBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerForm;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeForm;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages.CompleteCatalog;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
+import jakarta.validation.Valid;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -48,6 +53,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -55,8 +61,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Spring MVC controller for the ship-data admin page ({@code /ship-data}): the manufacturer and
- * ship-type catalogs including hidden entries, visibility toggles, and a squadron-wide reset of
- * every ship's {@code fitted} flag.
+ * ship-type catalogs including hidden entries, visibility toggles, the ship types' concept-ship
+ * override, and a squadron-wide reset of every ship's {@code fitted} flag.
  */
 @Controller
 @UsesLayoutModel
@@ -73,6 +79,12 @@ public class ShipDataPageController {
 
   /** Reads the displayed page of the paginated catalogue list. */
   private final CatalogueListBackendClient listClient;
+
+  /** Evicts the ship-type caches after an override change. */
+  private final CatalogueCacheEviction cacheEviction;
+
+  /** Writes a ship type's concept-ship override. */
+  private final ShipTypeAdminBackendClient shipTypeAdminClient;
 
   /**
    * Renders one page of the ship types, narrowed by a server-side name search, and the complete
@@ -278,6 +290,30 @@ public class ShipDataPageController {
         () -> {
           catalogueClient.setShipTypeHidden(id, hidden);
           return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Sets a ship type's concept-ship override (REQ-P4K-081), with the permission of the hide toggle.
+   * A success evicts the frontend's ship-type caches, so the pickers drop or offer the type at
+   * once; a stale counter is relayed as the backend's {@code 409}.
+   *
+   * @param id ship type id
+   * @param request the override wanted and the counter the page last showed
+   * @return the ship type after the change, or the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/ship-types/{id}/concept-override")
+  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @ResponseBody
+  public ResponseEntity<Object> setConceptOverride(
+      @PathVariable @NotNull UUID id, @RequestBody @Valid @NotNull ConceptOverrideRequest request) {
+    return relay(
+        log,
+        "update ShipType concept override (ajax)",
+        () -> {
+          ShipTypeDto updated = shipTypeAdminClient.setConceptOverride(id, request);
+          cacheEviction.evict(CacheDomain.SHIP_TYPE);
+          return ResponseEntity.ok(updated);
         });
   }
 

@@ -46,5 +46,12 @@ public interface ShipTypeMapper {
   @Mapping(target = "catalogueFacts", expression = "java(ShipCatalogueFacts.of(shipType))")
   @Mapping(target = "noLongerInGame", expression = "java(shipType.isP4kRetired())")
   @Mapping(target = "notInGame", expression = "java(OfferedShipTypes.isNotInGame(shipType))")
+  @Mapping(target = "typeStatus", expression = "java(ConceptShips.typeStatus(shipType))")
+  @Mapping(
+      target = "conceptOverride",
+      expression =
+          "java(new ConceptOverrideDto(shipType.getConceptOverride(),"
+              + " shipType.getConceptOverrideVersion(),"
+              + " ConceptShips.contradictsSources(shipType)))")
   ShipTypeDto toDto(ShipType shipType);
 }

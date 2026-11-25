@@ -80,5 +80,12 @@ public enum P4kChangeType {
    * A ship loadout with issue codes or unresolved ports (REQ-P4K-040); {@code field_name} is {@code
    * loadout}, {@code old_value} holds the issue codes, {@code new_value} the unresolved ports.
    */
-  LOADOUT_ISSUES
+  LOADOUT_ISSUES,
+
+  /**
+   * A ship type whose concept-ship override contradicts the run's result (REQ-P4K-081); {@code
+   * field_name} is {@code conceptOverride}, {@code old_value} holds the status the sources give the
+   * type, {@code new_value} the override.
+   */
+  CONCEPT_OVERRIDE_CONTRADICTED
 }

@@ -514,6 +514,8 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_MANUFACTURER_MERGED",
                   "CATALOGUE_SHIP_TYPE_VISIBILITY_CHANGED",
                   "CATALOGUE_SHIP_TYPE_MERGED",
+                  "CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED",
+                  "CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED",
                   "CATALOGUE_ITEM_MERGED",
                   "CATALOGUE_LOCATION_CREATED",
                   "CATALOGUE_LOCATION_UPDATED",

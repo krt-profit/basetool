@@ -644,7 +644,11 @@ The coverage list holds the **Katalog** area
     by its name, `retiredMaterial=`, `rule=UEX_WIKI_KEY`, `uexCommodityId=`, `references=`,
     REQ-DATA-046); manufacturer,
     ship-type and terminal visibility
-    (`*_VISIBILITY_CHANGED`, `hidden=`); the admin choice of a manufacturer's primary SC Wiki entry
+    (`*_VISIBILITY_CHANGED`, `hidden=`); a ship type's concept-ship override
+    (`CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` with `from=` and `to=` the override,
+    REQ-P4K-081) and, when it moves the type's concept mark,
+    `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE` and `from=` and `to=` the type
+    status, both with the administrator as actor; the admin choice of a manufacturer's primary SC Wiki entry
     among its Wiki duplicates (`CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED` with `from=` and `to=`
     the Wiki UUIDs, ADR-0361); locations (`CATALOGUE_LOCATION_*`); the loading-dock
     overrides on terminals, cities, outposts, POIs and space stations
@@ -678,6 +682,8 @@ counts them (REQ-OBS-011).
   `SyncRunServiceTest`, `ManufacturerWikiIdentityServiceTest`).
 - [x] Every `CATALOGUE` event type is offered by the Katalog tab and carries a label
   (`AdminAuditLogPageControllerTest`).
+- [x] A concept-ship override change records its event, and a concept mark it moves its own
+  (`ShipTypeConceptOverrideControllerTest`).
 - [x] Each finished UEX or SC Wiki sync run records one `CATALOGUE_SYNC_RUN_FINISHED` summary with
   its committed outcome (`SyncRunServiceTest`).
 - [x] Each merged UEX manufacturer twin records one `CATALOGUE_MANUFACTURER_MERGED` event with the

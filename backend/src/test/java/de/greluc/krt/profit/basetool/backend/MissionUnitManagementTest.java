@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -359,6 +360,27 @@ class MissionUnitManagementTest {
                 null,
                 null,
                 null));
+  }
+
+  /**
+   * A unit typed without a ship by a type the override marks a concept ship is refused, though the
+   * game files list it (REQ-P4K-081).
+   */
+  @Test
+  void aUnitTypedByAConceptShip_isRefused() {
+    ShipType javelin = new ShipType();
+    javelin.setName("Unit management concept Javelin");
+    javelin.setP4kUuid(UUID.randomUUID());
+    javelin = shipTypeRepository.saveAndFlush(javelin);
+    shipTypeRepository.changeConceptOverrideIfVersionMatches(
+        javelin.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
+    UUID javelinId = javelin.getId();
+
+    assertThrows(
+        ShipTypeNotOfferedException.class,
+        () ->
+            missionStructureService.addUnitToMission(
+                mission.getId(), "Concept unit", javelinId, null, false, null, null, null));
   }
 
   /** A unit keeping a type the game files do not list stays editable (REQ-P4K-080). */

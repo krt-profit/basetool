@@ -23,15 +23,21 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverride;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
@@ -46,6 +52,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -100,6 +107,42 @@ class ShipDataPageControllerMvcTest {
       @Nullable String manufacturerNameDe,
       @Nullable String shipTypeNameDe,
       @Nullable String shipTypeDescriptionEn) {
+    stubCatalogue(
+        empty,
+        manufacturerNameDe,
+        shipTypeNameDe,
+        shipTypeDescriptionEn,
+        ShipTypeStatus.FLIGHT_READY,
+        ConceptOverrideDto.AUTOMATIC);
+  }
+
+  /**
+   * Stubs one ship type with a status and a concept-ship override (REQ-P4K-081).
+   *
+   * @param status the ship type's status
+   * @param override the ship type's override
+   */
+  private void stubConceptShipType(ShipTypeStatus status, ConceptOverrideDto override) {
+    stubCatalogue(false, null, null, "English ship description", status, override);
+  }
+
+  /**
+   * Stubs the catalogues with every variable part of the ship type.
+   *
+   * @param empty whether both catalogues come back empty
+   * @param manufacturerNameDe the manufacturer's German name, or {@code null}
+   * @param shipTypeNameDe the ship type's German name, or {@code null}
+   * @param shipTypeDescriptionEn the ship type's English description, or {@code null}
+   * @param status the ship type's status
+   * @param override the ship type's concept-ship override
+   */
+  private void stubCatalogue(
+      boolean empty,
+      @Nullable String manufacturerNameDe,
+      @Nullable String shipTypeNameDe,
+      @Nullable String shipTypeDescriptionEn,
+      ShipTypeStatus status,
+      ConceptOverrideDto override) {
     ManufacturerDto manufacturer =
         new ManufacturerDto(
             UUID.randomUUID(),
@@ -125,7 +168,9 @@ class ShipDataPageControllerMvcTest {
             false,
             shipTypeNameDe,
             shipTypeDescriptionEn != null,
-            false);
+            status == ShipTypeStatus.NOT_IN_GAME,
+            status,
+            override);
     List<ManufacturerDto> manufacturers = empty ? List.of() : List.of(manufacturer);
     List<ShipTypeDto> shipTypes = empty ? List.of() : List.of(shipType);
     PageResponse<ManufacturerDto> manufacturersPage =
@@ -399,5 +444,115 @@ class ShipDataPageControllerMvcTest {
 
     assertThat(html.split("data-testid=\"empty-state\"", -1)).hasSize(3);
     assertThat(html).doesNotContain(" id=\"shipTypesTable\"").doesNotContain("colspan");
+  }
+
+  /**
+   * A member sees a concept ship's chip but neither the chevron nor the override row (REQ-P4K-081).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberSeesTheConceptChipButNoOverrideRow() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"type-status-concept-ship\"")
+        .contains(">Konzeptschiff</span>")
+        .doesNotContain("ship-type-concept-toggle")
+        .doesNotContain("ship-type-concept-row")
+        .doesNotContain("Widerspricht den Quellen");
+  }
+
+  /**
+   * An administrator sees the chevron and, in the row it opens, the override with its counter, the
+   * sources line and the disagreement chip, also in the swapped results fragment (REQ-P4K-081).
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminSeesTheOverrideRowWithItsSourcesAndTheDisagreement() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true));
+
+    for (String fragment : List.of("", "results")) {
+      String html =
+          mockMvc
+              .perform(get("/ship-data").param("fragment", fragment))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+
+      assertThat(html)
+          .contains("data-testid=\"ship-type-concept-toggle\"")
+          .containsPattern(
+              "data-testid=\"ship-type-concept-row\"[^>]*hidden|hidden[^>]*data-testid=\"ship-type-concept-row\"")
+          .contains("data-version=\"3\"")
+          .contains("data-state=\"CONCEPT_SHIP\"")
+          .containsPattern("value=\"CONCEPT_SHIP\"\\s+checked")
+          .contains("P4K-GUID: ja")
+          .contains("data-testid=\"ship-type-concept-contradicted\"");
+    }
+  }
+
+  /**
+   * A type the game files do not list carries the "Nicht im Spiel" chip, and its sources line says
+   * it holds no GUID; an override agreeing with the sources is not flagged.
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aTypeWithoutAGuidShowsNotInGame_andAnAgreeingOverrideIsNotFlagged() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.NOT_IN_GAME,
+        new ConceptOverrideDto(ConceptOverride.FLIGHT_READY, 1L, false));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"type-status-not-in-game\"")
+        .contains("P4K-GUID: nein")
+        .doesNotContain("data-testid=\"type-status-concept-ship\"")
+        .doesNotContain("data-testid=\"ship-type-concept-contradicted\"");
+  }
+
+  /**
+   * The override takes the hide toggle's permission: a member's write is refused before it reaches
+   * the backend (REQ-P4K-081).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberCannotSetTheConceptOverride() throws Exception {
+    mockMvc
+        .perform(
+            post("/ship-data/ship-types/{id}/concept-override", UUID.randomUUID())
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"state\":\"CONCEPT_SHIP\",\"version\":0}"))
+        .andExpect(status().isForbidden());
+
+    verifyNoInteractions(backendApiClient);
   }
 }
