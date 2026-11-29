@@ -129,6 +129,16 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   List<Ship> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
 
   /**
+   * Lists every ship of a ship type without locking it, for the owners a change of the type's
+   * concept mark tells (REQ-HANGAR-030).
+   *
+   * @param shipTypeId the ship type
+   * @return its ships, ordered by id
+   */
+  @Query("SELECT s FROM Ship s WHERE s.shipType.id = :shipTypeId ORDER BY s.id")
+  List<Ship> findAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+
+  /**
    * The ships a patch wipe removes (REQ-PATCH-015): bought in-game by the owner's choice, never a
    * ship whose origin an import or a pledge id locked, created before the cutoff or undated.
    */

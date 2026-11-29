@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
 > ADR-0404, ADR-0418
@@ -2084,16 +2084,39 @@ updates the list in place with the open rows kept; it announces the global catal
 (REQ-FE-010), so every open catalogue page and the frontend's ship-type caches follow without a
 reload.
 
+**What a moved mark does.** Every catalogue trigger that moves the mark of a type (the override
+today; later a matrix revision, a mapping edit, the dataset, a merge or a GUID arriving) hands it
+through `ConceptMarkRecorder` to every `ShipTypeStatusObserver` (see *Observers* below), inside
+its own transaction; the hangar's `HangarConceptMarks` is one of them, so the dependency points
+from `hangar` to `catalogue`. When a type becomes a concept ship, at its first mark and every later
+one:
+
+- its ships stored `IN_GAME` or `UNKNOWN` are set to `PLEDGE`, so the patch wipe never deletes a
+  pledge, and their fitted marks are cleared; `originLocked` is not set, so the origin is editable
+  again once the type is flight ready. Each changed ship writes `HANGAR_SHIP_UPDATED` with the
+  changed fields (`changed=origin`, `fitted` or both) and `cause=CONCEPT_MARK`, target its owner;
+- each of its ships leaves the units of `PLANNED` and `ACTIVE` missions with the gap notice of
+  REQ-HANGAR-006 (cause `NOT_FLIGHT_READY`); the unit keeps its type and name, and units of
+  `COMPLETED` and `CANCELLED` missions keep the ship.
+
+When a type becomes flight ready again, only the mark goes: no ship changes. Either way each member
+holding a ship of the type hears it once (REQ-HANGAR-030), and their hangar pages, the unit hangar
+overviews and the touched missions' crew boards refresh in place after the commit (REQ-FE-010). A
+mark that leaves a type without a GUID (*Flight ready* on it) makes it „Nicht im Spiel", not flight
+ready: no ship changes and nobody is told.
+
 **Audit** (REQ-P4K-046, REQ-AUDIT-001): `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` with the
 override's `from` and `to`, and, when the mark moves with it,
-`CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE` and the type status `from` and
-`to`; subject the ship type, no target user, the administrator as actor. What a mark does to the
-type's hangar ships and mission units is the concern of the hangar and mission slices.
+`CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE`, the type status `from` and `to`
+and the counts `shipsSetToPledge` and `fittedCleared`; subject the ship type, no target user, the
+administrator as actor.
 
 **Observers.** A change of a type's status by any catalogue trigger is handed, inside the trigger's
 transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`) with the status
-`from` and `to`; the override calls it together with the mark's audit event. The hangar refreshes
-the open unit overviews through it ([REQ-HANGAR-013](hangar-squadron-overview.md)). Queries of
+`from` and `to`; each returns the counts of the type's ships it changed, which the mark's audit
+event, recorded after them, adds up. The hangar refreshes the open unit overviews through it
+([REQ-HANGAR-013](hangar-squadron-overview.md)) and brings the type's ships and mission units in
+line with the mark (above). Queries of
 other modules read the mark through `ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS`, the subquery form of
 `ConceptShips.isConceptShip`; the unit overview leaves concept types out of its type rows and counts
 them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)).
@@ -2109,6 +2132,10 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
   changes it.
 - [x] An override change records its event, and a mark change its own; *Flight ready* on a
   flight-ready type records only the override change.
+- [x] A type that becomes a concept ship sets its `IN_GAME` and `UNKNOWN` ships to `PLEDGE` and
+  clears their fitted marks, each changed ship recorded and the mark event counting both; its ships
+  leave the units of unfinished missions, finished missions keeping them.
+- [x] A type that becomes flight ready changes no ship; its holders are told.
 - [x] A preview and an APPLY report every contradicting override, with and without a GUID, and no
   override that agrees with the sources.
 - [x] The gauge counts the contradicting overrides.
@@ -2123,9 +2150,10 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 **Enforced by:** `ConceptShipsTest`, `ShipTypeConceptOverrideControllerTest`,
 `ShipTypeConceptOverrideServiceTest`, `ShipRepositoryUnitOverviewTest`,
 `P4kConceptOverrideReportTest`, `ConceptOverrideBusinessGaugesTest`, `ShipDataPageControllerTest`,
-`ShipDataPageControllerMvcTest` · **Code:** `ConceptShips`, `ConceptShipJpql`, `ConceptOverride`,
-`ShipTypeStatus`, `ShipTypeStatusObserver`, `ShipTypeConceptOverrideService`,
-`P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
+`ShipDataPageControllerMvcTest`, `ConceptMarkConsequencesIntegrationTest` · **Code:**
+`ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
+`ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `ConceptMarkShipCounts`,
+`HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `catalogue/ship-data.html`, `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
 **ADR:** [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 

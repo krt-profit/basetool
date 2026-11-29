@@ -116,8 +116,9 @@ class LiveSyncTopicRegistryParityTest {
         .as(
             "a room the backend never publishes into is a room this registry should not name; the"
                 + " backend also publishes committed catalogue reference changes (ADR-0274), bank"
-                + " requests written through the exchange (REQ-XCH-030) and the accounts a"
-                + " currency wipe booked on (REQ-PATCH-046)")
+                + " requests written through the exchange (REQ-XCH-030), the accounts a"
+                + " currency wipe booked on (REQ-PATCH-046) and the crew board of a mission whose"
+                + " unit a ship left (REQ-HANGAR-006)")
         .contains(
             key("order", true),
             key("bank", false),
@@ -125,10 +126,10 @@ class LiveSyncTopicRegistryParityTest {
             key("orgunit-bank", false),
             key("refinery", false),
             key("refinery-order", true),
-            key("orders", false))
+            key("orders", false),
+            key("mission", true))
         .doesNotContain(
             key("members", false),
-            key("mission", true),
             key("missions", false),
             key("operation", true),
             key("org-structure", false),

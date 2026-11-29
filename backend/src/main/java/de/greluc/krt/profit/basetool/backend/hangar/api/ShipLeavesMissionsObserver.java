@@ -32,8 +32,10 @@ import org.jetbrains.annotations.NotNull;
 public interface ShipLeavesMissionsObserver {
 
   /**
-   * A ship leaves every mission unit that carries it, for the given cause; it is called while the
-   * ship's row still exists, so for {@link ShipLeaveCause#DELETED} before the ship is deleted.
+   * A ship leaves the mission units that carry it, for the given cause: every unit, or only those
+   * of unfinished missions when {@link ShipLeaveCause#leavesFinishedMissions()} says the finished
+   * ones keep it. It is called while the ship's row still exists, so for {@link
+   * ShipLeaveCause#DELETED} before the ship is deleted.
    *
    * @param shipId the ship that leaves its missions
    * @param cause why it leaves them, carried by the gap notice

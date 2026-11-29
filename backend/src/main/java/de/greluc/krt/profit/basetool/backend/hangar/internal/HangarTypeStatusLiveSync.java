@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -47,12 +48,12 @@ public class HangarTypeStatusLiveSync implements ShipTypeStatusObserver {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void typeStatusChanged(
+  public @NotNull ConceptMarkShipCounts typeStatusChanged(
       @NotNull UUID shipTypeId, @NotNull ShipTypeStatus from, @NotNull ShipTypeStatus to) {
     List<@Nullable UUID> units = shipRepository.findOrgUnitIdsByShipTypeId(shipTypeId);
-    if (units.isEmpty()) {
-      return;
+    if (!units.isEmpty()) {
+      unitLiveSync.unitsChanged(units.stream().filter(Objects::nonNull).toList());
     }
-    unitLiveSync.unitsChanged(units.stream().filter(Objects::nonNull).toList());
+    return ConceptMarkShipCounts.NONE;
   }
 }

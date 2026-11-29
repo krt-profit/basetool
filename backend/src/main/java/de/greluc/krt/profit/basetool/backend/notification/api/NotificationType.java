@@ -400,6 +400,13 @@ public enum NotificationType {
   HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
 
   /**
+   * A catalogue trigger made ship types in the recipient's hangar concept ships or flight ready
+   * (REQ-HANGAR-030), rendered with the type names {@code conceptShips} and {@code flightReady};
+   * its {@code markCode} picks the text.
+   */
+  HANGAR_CHANGED_BY_CATALOGUE,
+
+  /**
    * An admin changed the recipient's blueprints (REQ-HANGAR-008), rendered with {@code actor}, the
    * {@code change} word and {@code subject}.
    */
@@ -622,6 +629,7 @@ public enum NotificationType {
           HANGAR_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
+          HANGAR_CHANGED_BY_CATALOGUE,
           BLUEPRINT_CHANGED_BY_ADMIN,
           BLUEPRINT_PURGED_BY_ADMIN,
           EXCHANGE_CLIENT_SUSPENDED,
