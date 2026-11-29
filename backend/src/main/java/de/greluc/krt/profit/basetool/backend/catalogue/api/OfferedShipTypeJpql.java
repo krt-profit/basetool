@@ -20,12 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 /**
- * The JPQL forms of {@link OfferedShipTypes#isOffered(ShipType)}, {@link
- * OfferedShipTypes#isHoldable(ShipType)} and {@link ConceptShips#isConceptShip(ShipType)}
- * (REQ-P4K-080, REQ-P4K-081). The fragments are compile-time constants, so a {@code @Query}
- * concatenates them. With no source marking a concept ship ({@link
- * ConceptShips#sourcesMark(ShipType)}), only the override {@link ConceptOverride#CONCEPT_SHIP}
- * makes one.
+ * The JPQL forms of {@link OfferedShipTypes#isOffered(ShipType)} and {@link
+ * OfferedShipTypes#isHoldable(ShipType)} (REQ-P4K-080, REQ-P4K-081). The fragments are compile-time
+ * constants, so a {@code @Query} concatenates them; they name the alias {@code s}. With no source
+ * marking a concept ship ({@link ConceptShips#sourcesMark(ShipType)}), only the override {@link
+ * ConceptOverride#CONCEPT_SHIP} makes one; {@link ConceptShipJpql#CONCEPT_SHIP_TYPE_IDS} is the
+ * concept mark's own form.
  */
 public final class OfferedShipTypeJpql {
 
@@ -46,14 +46,6 @@ public final class OfferedShipTypeJpql {
       " s.hidden = false AND (s.conceptOverride ="
           + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.CONCEPT_SHIP"
           + " OR (s.p4kUuid IS NOT NULL AND s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL)) ";
-
-  /**
-   * A subquery of the ids of every concept ship type; its own alias {@code cst} keeps it apart from
-   * the enclosing query's aliases, so a bulk update can use it too.
-   */
-  public static final String CONCEPT_SHIP_TYPE_IDS =
-      " (SELECT cst.id FROM ShipType cst WHERE cst.conceptOverride ="
-          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.CONCEPT_SHIP) ";
 
   /** Non-instantiable constant holder. */
   private OfferedShipTypeJpql() {}

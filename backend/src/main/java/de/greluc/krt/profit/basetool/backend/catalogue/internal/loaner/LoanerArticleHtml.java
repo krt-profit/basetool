@@ -324,17 +324,20 @@ final class LoanerArticleHtml {
     if (digits.isEmpty() || digits.length() > MAX_REFERENCE_DIGITS) {
       return null;
     }
+    // Eight hex digits exceed an int, never a long.
+    long codePoint = 0;
     for (int index = 0; index < digits.length(); index++) {
-      if (Character.digit(digits.charAt(index), radix) < 0) {
+      int digit = Character.digit(digits.charAt(index), radix);
+      if (digit < 0) {
         return null;
       }
+      codePoint = codePoint * radix + digit;
     }
-    int codePoint = Integer.parseInt(digits, radix);
     boolean valid =
         codePoint > 0
             && codePoint <= Character.MAX_CODE_POINT
             && (codePoint < Character.MIN_SURROGATE || codePoint > Character.MAX_SURROGATE);
-    return Character.toString(valid ? codePoint : REPLACEMENT_CHARACTER);
+    return Character.toString(valid ? Math.toIntExact(codePoint) : REPLACEMENT_CHARACTER);
   }
 
   private static boolean isAsciiLetter(char character) {

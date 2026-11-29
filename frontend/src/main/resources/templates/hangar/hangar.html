@@ -295,16 +295,76 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(overview) and error == null and search == null}">
+            <th:block th:if="${#lists.isEmpty(overview) and #lists.isEmpty(conceptShips) and error == null and search == null}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.squadron.empty', textKey='hangar.squadron.empty.text')}"></th:block>
             </th:block>
-            <th:block th:if="${#lists.isEmpty(overview) and error == null and search != null}">
+            <th:block th:if="${#lists.isEmpty(overview) and #lists.isEmpty(conceptShips) and error == null and search != null}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
                     actionHref=@{/hangar/squadron(size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>
 
             <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${overviewPage}, baseUrl=${paginationBaseUrl})}"></th:block>
             <nav th:replace="~{kernel/fragments/pagination :: pageSizePicker(pageResponse=${overviewPage}, baseUrl=${paginationBaseUrl}, sizes=${pageSizes})}"></nav>
+
+            <section th:unless="${#lists.isEmpty(conceptShips)}" class="hangar-concepts"
+                     aria-labelledby="squadron-concepts-title" data-testid="squadron-concepts">
+                <div class="card-head hangar-concepts__head">
+                    <h2 id="squadron-concepts-title" class="card-title" th:text="#{hangar.squadron.concepts.title}">Nicht flugbereit</h2>
+                    <span class="count-badge count-badge--sm" data-testid="squadron-concepts-count" th:text="${conceptShipCount}">3</span>
+                </div>
+                <p class="hangar-concepts__hint" th:text="#{hangar.squadron.concepts.hint}">Konzeptschiffe: nicht flugbereit, nicht in den Summen, nicht zuteilbar.</p>
+                <div class="table-responsive">
+                    <table class="data-table data-table--stack hangar-tree" data-testid="squadron-concepts-table">
+                        <thead>
+                            <tr>
+                                <th th:text="#{hangar.ship.type}">Schiffstyp</th>
+                                <th class="num" th:text="#{hangar.squadron.count}">Anzahl</th>
+                                <th><span class="visually-hidden" th:text="#{hangar.status.ready}">Einsatzbereit</span></th>
+                            </tr>
+                        </thead>
+                        <th:block th:each="item, it : ${conceptShips}"
+                                  th:with="groupId=${'sq-concept-owners-' + it.index},
+                                           hasDetails=${item.details != null and !item.details.isEmpty()}">
+                            <tbody class="hangar-tree__group">
+                                <tr class="hangar-tree__row" data-testid="squadron-concept-row">
+                                    <td>
+                                        <div class="hangar-tree__type">
+                                            <span class="hangar-tree__toggle-slot"
+                                                  ><button th:if="${canSeeHangarOwnerDetails and hasDetails}" type="button" class="btn-icon hangar-tree__toggle"
+                                                           aria-expanded="false" data-testid="squadron-owners-toggle"
+                                                           th:attr="aria-controls=${groupId},aria-label=#{hangar.squadron.owners.toggle(${item.shipType.name})},title=#{hangar.squadron.owners.toggle(${item.shipType.name})}"
+                                                  ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button></span>
+                                            <span class="hangar-tree__name">
+                                                <span class="cell-title" th:text="${item.shipType.displayName(#locale)}">Kraken</span>
+                                                <th:block th:replace="~{catalogue/fragments/type-status :: chip(${item.shipType})}"></th:block>
+                                                <span class="cell-sub" th:if="${item.shipType.manufacturer != null}"
+                                                      th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span>
+                                                <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${item.shipType.manufacturer})}"></span>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="num hangar-tree__count" data-testid="squadron-concept-count" th:text="${item.count}">2</td>
+                                    <td class="hangar-tree__fit"><span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noReadiness}">z&auml;hlt nicht zur Einsatzbereitschaft</span></td>
+                                </tr>
+                            </tbody>
+                            <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden>
+                                <tr th:each="detail : ${item.details}" class="hangar-tree__owner" data-testid="squadron-concept-owner-row">
+                                    <td><span class="hangar-tree__owner-name" th:text="${detail.ownerName}">greluc</span>
+                                        <span th:if="${detail.relocationPending}" class="chip chip--warning" data-testid="relocation-pending-chip"
+                                              th:title="#{patchChange.relocationPending.title}" th:text="#{patchChange.relocationPending.chip}">Umzug ausstehend</span></td>
+                                    <td class="num hangar-tree__owner-gap"></td>
+                                    <td>
+                                        <div class="hangar-tree__owner-meta">
+                                            <span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noStatus}">kein Einsatzstatus</span>
+                                            <span class="hangar-tree__owner-loc" th:text="${detail.locationName != null ? detail.locationName : '–'}">Area18</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </th:block>
+                    </table>
+                </div>
+            </section>
         </th:block>
         </div>
         </section>

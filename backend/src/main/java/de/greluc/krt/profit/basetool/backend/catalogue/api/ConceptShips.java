@@ -25,6 +25,9 @@ import org.jetbrains.annotations.NotNull;
  * The concept-ship mark and the status of a ship type (REQ-P4K-081, ADR-0418): its sources say
  * whether it is a concept ship, and the administrator's {@link ConceptOverride} keeps or overrules
  * them. No member and no client writes the mark.
+ *
+ * <p>{@link ConceptShipJpql#CONCEPT_SHIP_TYPE_IDS} is the query form of {@link
+ * #isConceptShip(ShipType)}.
  */
 public final class ConceptShips {
 

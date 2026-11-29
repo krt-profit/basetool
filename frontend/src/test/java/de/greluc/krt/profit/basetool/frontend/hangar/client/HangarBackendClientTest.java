@@ -104,6 +104,19 @@ class HangarBackendClientTest {
     backend.expect("GET", "/api/v1/org-units/me/pickable");
   }
 
+  /** The box „Nicht flugbereit" reads its unpaged rows with the overview's encoded search. */
+  @Test
+  void theConceptShipReadCarriesOnlyTheEncodedSearch() {
+    backend.answerJson("[]");
+    backend.answerJson("[]");
+
+    assertThat(client.squadronConceptShips("Kraken & Co")).isEmpty();
+    assertThat(client.squadronConceptShips(" ")).isEmpty();
+
+    backend.expect("GET", "/api/v1/hangar/squadron-concept-ships?search=Kraken%20%26%20Co");
+    backend.expect("GET", "/api/v1/hangar/squadron-concept-ships");
+  }
+
   @Test
   void theOriginFilterAndTheBulkOriginChangesReachTheirPaths() {
     backend.answerJson(EMPTY_PAGE);

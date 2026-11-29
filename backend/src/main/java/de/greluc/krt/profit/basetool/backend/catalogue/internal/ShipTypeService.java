@@ -62,12 +62,13 @@ public class ShipTypeService {
   @Cacheable(cacheNames = CacheConfig.SHIP_TYPES_CACHE)
   public Page<ShipTypeDto> getAllShipTypes(
       @NotNull Pageable pageable, @NotNull ShipTypeListing listing) {
-    return (switch (listing) {
+    Page<ShipType> shipTypes =
+        switch (listing) {
           case ALL -> shipTypeRepository.findAll(pageable);
           case HOLDABLE -> shipTypeRepository.findHoldable(pageable);
           case OFFERED -> shipTypeRepository.findOffered(pageable);
-        })
-        .map(shipTypeMapper::toDto);
+        };
+    return shipTypes.map(shipTypeMapper::toDto);
   }
 
   /**
@@ -81,12 +82,13 @@ public class ShipTypeService {
    */
   public Page<ShipTypeDto> searchShipTypes(
       @NotNull String query, @NotNull ShipTypeListing listing, @NotNull Pageable pageable) {
-    return (switch (listing) {
+    Page<ShipType> shipTypes =
+        switch (listing) {
           case ALL -> shipTypeRepository.findByNameContainingIgnoreCase(query, pageable);
           case HOLDABLE -> shipTypeRepository.searchHoldableByName(query, pageable);
           case OFFERED -> shipTypeRepository.searchOfferedByName(query, pageable);
-        })
-        .map(shipTypeMapper::toDto);
+        };
+    return shipTypes.map(shipTypeMapper::toDto);
   }
 
   /**

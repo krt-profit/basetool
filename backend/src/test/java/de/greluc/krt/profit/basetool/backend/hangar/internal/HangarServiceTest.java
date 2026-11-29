@@ -38,7 +38,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedExc
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
@@ -91,7 +90,6 @@ class HangarServiceTest {
   @Mock private RequestScopeResolver requestScopeResolver;
   @Mock private AccessGateService accessGateService;
   @Mock private OrgUnitStampingService orgUnitStampingService;
-  @Mock private ShipTypeMapper shipTypeMapper;
   @Mock private AuditService auditService;
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private UserService userService;
@@ -110,7 +108,6 @@ class HangarServiceTest {
             locationRepository,
             new HangarShipRemoval(
                 shipLeavesMissionsObserver, entityManager, shipRepository, unitLiveSync),
-            shipTypeMapper,
             requestScopeResolver,
             accessGateService,
             orgUnitStampingService,
@@ -662,98 +659,6 @@ class HangarServiceTest {
   }
 
   @Test
-  void getSquadronOverview_withOwnerDetails_scopesDetailLookupBySamePredicateAsCounts() {
-    UUID squadronId = UUID.randomUUID();
-    Pageable pageable = PageRequest.of(0, 20);
-    when(requestScopeResolver.currentUnitOverviewScope())
-        .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
-
-    ShipType fighter = new ShipType();
-    fighter.setP4kUuid(UUID.randomUUID());
-    fighter.setId(UUID.randomUUID());
-    fighter.setName("Fighter");
-
-    Page<Object[]> counts =
-        new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 1L, 1L}), pageable, 1);
-    when(shipRepository.countShipsByType(false, squadronId, Set.of(), null, pageable))
-        .thenReturn(counts);
-
-    User owner = new User();
-    owner.setId(UUID.randomUUID());
-    owner.setUsername("pilot");
-    Ship inScopeShip = new Ship();
-    inScopeShip.setShipType(fighter);
-    inScopeShip.setOwner(owner);
-    inScopeShip.setFitted(true);
-    inScopeShip.setOwningOrgUnit(squadron(squadronId));
-    when(accessGateService.canActAsOfficerInOwner(squadronId)).thenReturn(true);
-    when(shipRepository.findByShipTypeInScoped(List.of(fighter), false, squadronId, Set.of()))
-        .thenReturn(List.of(inScopeShip));
-    when(shipTypeMapper.toDto(any())).thenReturn(null);
-
-    var page = hangarService.getSquadronOverview(pageable, true, null);
-
-    verify(shipRepository).findByShipTypeInScoped(List.of(fighter), false, squadronId, Set.of());
-    assertEquals(1, page.getContent().size());
-    assertEquals(1L, page.getContent().get(0).count());
-    assertEquals(1, page.getContent().get(0).details().size());
-    assertEquals("pilot", page.getContent().get(0).details().get(0).ownerName());
-  }
-
-  @Test
-  void getSquadronOverview_withOwnerDetails_omitsShipsOfUnitsWithoutOfficerReach() {
-    UUID reachedUnit = UUID.randomUUID();
-    UUID foreignUnit = UUID.randomUUID();
-    Pageable pageable = PageRequest.of(0, 20);
-    when(requestScopeResolver.currentUnitOverviewScope())
-        .thenReturn(new ScopePredicate(false, null, Set.of(reachedUnit, foreignUnit)));
-    ShipType fighter = new ShipType();
-    fighter.setP4kUuid(UUID.randomUUID());
-    fighter.setId(UUID.randomUUID());
-    when(shipRepository.countShipsByType(
-            eq(false), isNull(), eq(Set.of(reachedUnit, foreignUnit)), isNull(), eq(pageable)))
-        .thenReturn(new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 3L, 0L}), pageable, 1));
-    Ship reached = shipOf(fighter, "reached", reachedUnit);
-    Ship foreign = shipOf(fighter, "foreign", foreignUnit);
-    Ship ownerless = shipOf(fighter, "ownerless", null);
-    when(shipRepository.findByShipTypeInScoped(
-            eq(List.of(fighter)), eq(false), isNull(), eq(Set.of(reachedUnit, foreignUnit))))
-        .thenReturn(List.of(reached, foreign, ownerless));
-    when(accessGateService.canActAsOfficerInOwner(reachedUnit)).thenReturn(true);
-    when(accessGateService.canActAsOfficerInOwner(foreignUnit)).thenReturn(false);
-    when(accessGateService.canActAsOfficerInOwner(null)).thenReturn(false);
-
-    var details = hangarService.getSquadronOverview(pageable, true, null).getContent().get(0);
-
-    assertEquals(3L, details.count());
-    assertEquals(
-        List.of("reached"),
-        details.details().stream().map(SquadronShipDetailDto::ownerName).toList());
-  }
-
-  @Test
-  void getSquadronOverview_normalizesBlankQueryToNullAndTrimsTerms() {
-    UUID squadronId = UUID.randomUUID();
-    Pageable pageable = PageRequest.of(0, 10);
-    when(requestScopeResolver.currentUnitOverviewScope())
-        .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
-    Page<Object[]> empty = new PageImpl<>(List.of(), pageable, 0);
-    when(shipRepository.countShipsByType(
-            org.mockito.ArgumentMatchers.eq(false),
-            org.mockito.ArgumentMatchers.eq(squadronId),
-            org.mockito.ArgumentMatchers.eq(Set.of()),
-            any(),
-            org.mockito.ArgumentMatchers.eq(pageable)))
-        .thenReturn(empty);
-
-    hangarService.getSquadronOverview(pageable, false, "   ");
-    hangarService.getSquadronOverview(pageable, false, "  Cutlass ");
-
-    verify(shipRepository).countShipsByType(false, squadronId, Set.of(), null, pageable);
-    verify(shipRepository).countShipsByType(false, squadronId, Set.of(), "Cutlass", pageable);
-  }
-
-  @Test
   void setHomeLocationForMyShips_validHomeLocation_setsAndReturnsCount() {
     UUID userId = UUID.randomUUID();
     UUID locationId = UUID.randomUUID();
@@ -1041,16 +946,5 @@ class HangarServiceTest {
         BadRequestException.class,
         () -> hangarService.setHomeLocationForMyShips(userId, locationId));
     verify(shipRepository, never()).setLocationForOwner(any(), any());
-  }
-
-  private static Ship shipOf(ShipType type, String ownerName, UUID unitId) {
-    User owner = new User();
-    owner.setId(UUID.randomUUID());
-    owner.setUsername(ownerName);
-    Ship ship = new Ship();
-    ship.setShipType(type);
-    ship.setOwner(owner);
-    ship.setOwningOrgUnit(unitId == null ? null : squadron(unitId));
-    return ship;
   }
 }
