@@ -61,9 +61,6 @@ public class AdminLoanerMatrixPageController {
   /** The live-synced section of the tab „Texte". */
   static final String TEXTS_FRAGMENT = "texts";
 
-  /** The page's view. */
-  private static final String VIEW = "catalogue/admin/loaner-matrix";
-
   /** Reads the matrix. */
   private final LoanerMatrixBackendClient loanerMatrixClient;
 
@@ -83,7 +80,9 @@ public class AdminLoanerMatrixPageController {
     model.addAttribute("overviewAvailable", overview != null);
     model.addAttribute(
         "overview", Objects.requireNonNullElse(overview, LoanerMatrixOverviewDto.EMPTY));
-    return REVISIONS_FRAGMENT.equals(fragment) ? VIEW + " :: " + REVISIONS_FRAGMENT : VIEW;
+    return REVISIONS_FRAGMENT.equals(fragment)
+        ? "catalogue/admin/loaner-matrix :: revisions"
+        : "catalogue/admin/loaner-matrix";
   }
 
   /**
@@ -101,6 +100,8 @@ public class AdminLoanerMatrixPageController {
     model.addAttribute("tab", TEXTS_FRAGMENT);
     model.addAttribute("textsAvailable", texts != null);
     model.addAttribute("texts", Objects.requireNonNullElse(texts, LoanerMatrixTextsDto.EMPTY));
-    return TEXTS_FRAGMENT.equals(fragment) ? VIEW + " :: " + TEXTS_FRAGMENT : VIEW;
+    return TEXTS_FRAGMENT.equals(fragment)
+        ? "catalogue/admin/loaner-matrix :: texts"
+        : "catalogue/admin/loaner-matrix";
   }
 }
