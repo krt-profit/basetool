@@ -119,6 +119,14 @@ VALUES ('5a4d0000-0000-4000-8000-000000001301', 0, now(), now(), 'Sandbox Hauler
         'Sandbox Manufacturer Miner', '5a4d0000-0000-4000-8000-000000001392')
 ON CONFLICT (id) DO UPDATE SET p4k_uuid = EXCLUDED.p4k_uuid;
 
+-- A concept ship type without a P4K GUID, marked by the concept-ship override (REQ-P4K-081).
+INSERT INTO ship_type (id, version, created_at, updated_at, name, manufacturer_id, hidden, scu,
+                       uex_vehicle_id, class_name, name_full, concept_override)
+VALUES ('5a4d0000-0000-4000-8000-000000001303', 0, now(), now(), 'Sandbox Concept Cruiser',
+        '5a4d0000-0000-4000-8000-000000001001', false, 16, 990103, 'SBXM_Concept_Cruiser',
+        'Sandbox Manufacturer Concept Cruiser', 'CONCEPT_SHIP')
+ON CONFLICT (id) DO UPDATE SET concept_override = EXCLUDED.concept_override;
+
 INSERT INTO material (id, version, created_at, updated_at, name, type, quantity_type, code,
                       id_commodity, refined_material_id, is_raw, is_refined, is_visible, scwiki_key)
 VALUES ('5a4d0000-0000-4000-8000-000000001402', 0, now(), now(), 'Sandbox Metal', 'REFINED', 'SCU',
@@ -238,6 +246,13 @@ VALUES ('5a4d0000-0000-4000-8000-000000002101', 0, now(), now(), 'SBX Hauler One
        ('5a4d0000-0000-4000-8000-000000002111', 0, now(), now(), 'SBX Hauler Two',
         '5a4d0000-0000-4000-8000-000000001301', 'LTI', '5a4d0000-0000-4000-8000-000000001202', false,
         '5a4d0000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000001')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO ship (id, version, created_at, updated_at, name, ship_type_id, insurance, location_id,
+                  fitted, owner_id, owning_org_unit_id, origin)
+VALUES ('5a4d0000-0000-4000-8000-000000002103', 0, now(), now(), 'SBX Concept Cruiser One',
+        '5a4d0000-0000-4000-8000-000000001303', 'LTI', NULL, false,
+        '5a4d0000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001', 'PLEDGE')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO job_order (id, handle, priority, created_at, updated_at, version, status,

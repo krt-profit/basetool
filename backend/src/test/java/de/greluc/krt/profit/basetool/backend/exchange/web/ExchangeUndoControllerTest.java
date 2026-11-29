@@ -485,6 +485,29 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
+  void aShipWhoseTypeChangedItsStatusAfterTheClientsWriteIsSkippedAsChangedAfterwards()
+      throws Exception {
+    UUID newcomer = shipType("Newcomer");
+    UUID renamed = ship("Old name", newcomer);
+    write(
+            "ships",
+            ("{\"ops\":[{\"op\":\"upsert\",\"externalId\":\"vk-1\",\"shipId\":\"%s\","
+                    + "\"version\":0,\"shipType\":{\"bt\":\"%s\"},\"name\":\"New name\","
+                    + "\"insurance\":{\"kind\":\"LTI\"}}]}")
+                .formatted(renamed, newcomer))
+        .andExpect(jsonPath("$.applied").value(1));
+
+    jdbc.update("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?", newcomer);
+
+    undo(Instant.now().minus(1, ChronoUnit.HOURS))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restored").value(0))
+        .andExpect(jsonPath("$.skipped[0].resource").value("SHIP"))
+        .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"));
+    assertThat(names()).containsExactly("New name");
+  }
+
+  @Test
   void onlyTheWritesSinceThePointInTimeAreUndone() throws Exception {
     String rifle = product("Arrowhead Rifle");
     String pistol = product("Arclight Pistol");

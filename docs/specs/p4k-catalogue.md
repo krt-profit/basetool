@@ -2144,7 +2144,8 @@ transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`)
 `from` and `to`; each returns the counts of the type's ships it changed, which the mark's audit
 event, recorded after them, adds up. The hangar refreshes the open unit overviews through it
 ([REQ-HANGAR-013](hangar-squadron-overview.md)) and brings the type's ships and mission units in
-line with the mark (above). Queries of
+line with the mark (above); the exchange brings every ship of the type into the ship feed again,
+so a client's `typeStatus` is never stale ([REQ-XCH-017](external-exchange.md)). Queries of
 other modules read the mark through `ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS`, the subquery form of
 `ConceptShips.isConceptShip`; the unit overview leaves concept types out of its type rows and counts
 them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)).

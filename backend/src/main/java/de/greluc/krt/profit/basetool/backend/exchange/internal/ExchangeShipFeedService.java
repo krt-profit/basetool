@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.ExchangeLocationGuid;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInsuranceDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRefDto;
@@ -55,7 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>A snapshot pages through the member's ships by id and ends with the feed position it was taken
  * at; the feed answers each ship changed after the cursor once, with its current state or a
  * tombstone. Purchase data is never read; the coarse origin is sent as the ship reads it
- * (REQ-XCH-057).
+ * (REQ-XCH-057), and the status of its type as the catalogue gives it (REQ-P4K-081). Every page
+ * served counts as a hangar read of the client.
  */
 @Service
 @RequiredArgsConstructor
@@ -71,9 +76,12 @@ public class ExchangeShipFeedService {
   private final ExchangeShipLinkRepository linkRepository;
   private final ExchangeFeedReader feedReader;
   private final LocationRepository locationRepository;
+  private final ShipTypeRepository shipTypeRepository;
+  private final ExchangeHangarMetrics metrics;
 
   /**
-   * Returns one page of the member's ships, each with the id the calling installation linked it to.
+   * Returns one page of the member's ships, each with the id the calling installation linked it to,
+   * and counts it as a hangar read of the client.
    *
    * @param caller the client, installation and member
    * @param cursor the cursor the client echoed, or {@code null} for a new snapshot
@@ -85,11 +93,14 @@ public class ExchangeShipFeedService {
   @Transactional(readOnly = true)
   public @NotNull ExchangeShipPageDto page(
       @NotNull ExchangeCaller caller, @Nullable String cursor, int limit) {
-    return feedReader.answer(
-        cursor,
-        limit,
-        (at, afterId, size) -> snapshot(caller, at, afterId, size),
-        (after, size) -> feed(caller, after, size));
+    ExchangeShipPageDto page =
+        feedReader.answer(
+            cursor,
+            limit,
+            (at, afterId, size) -> snapshot(caller, at, afterId, size),
+            (after, size) -> feed(caller, after, size));
+    metrics.countRead(caller.clientId(), HangarExchangeReadRoute.SHIPS);
+    return page;
   }
 
   /**
@@ -114,8 +125,11 @@ public class ExchangeShipFeedService {
             ExchangeShipRow::id);
     Map<UUID, String> linked = links(caller, page.items());
     Map<UUID, UUID> guids = guids(page.items());
+    Map<UUID, ShipTypeStatus> statuses = typeStatuses(page.items());
     return new ExchangeShipPageDto(
-        page.items().stream().map(ship -> toDto(ship, linked.get(ship.id()), guids)).toList(),
+        page.items().stream()
+            .map(ship -> toDto(ship, linked.get(ship.id()), guids, statuses))
+            .toList(),
         List.of(),
         page.next(),
         page.more());
@@ -145,12 +159,13 @@ public class ExchangeShipFeedService {
                 .collect(Collectors.toMap(row -> row.id().toString(), Function.identity()));
     Map<UUID, String> linked = links(caller, current.values());
     Map<UUID, UUID> guids = guids(current.values());
+    Map<UUID, ShipTypeStatus> statuses = typeStatuses(current.values());
     List<ExchangeShipDto> items = new ArrayList<>();
     List<ExchangeTombstoneDto> removed = new ArrayList<>();
     for (String key : changes.keys()) {
       ExchangeShipRow ship = current.get(key);
       if (ship != null) {
-        items.add(toDto(ship, linked.get(ship.id()), guids));
+        items.add(toDto(ship, linked.get(ship.id()), guids, statuses));
       } else {
         removed.add(changes.tombstone(key, key));
       }
@@ -201,15 +216,37 @@ public class ExchangeShipFeedService {
   }
 
   /**
+   * Reads the status of the given ships' types in one query, through the catalogue's one function
+   * for it (REQ-P4K-081).
+   *
+   * @param ships the ships
+   * @return the status by ship type id
+   */
+  private @NotNull Map<UUID, ShipTypeStatus> typeStatuses(
+      @NotNull Collection<ExchangeShipRow> ships) {
+    Set<UUID> types = ships.stream().map(ExchangeShipRow::shipTypeId).collect(Collectors.toSet());
+    if (types.isEmpty()) {
+      return Map.of();
+    }
+    return shipTypeRepository.findAllById(types).stream()
+        .collect(Collectors.toMap(ShipType::getId, ConceptShips::typeStatus));
+  }
+
+  /**
    * Maps a ship.
    *
    * @param ship the ship
    * @param externalId the calling installation's id for it, or {@code null}
    * @param guids the starmap GUID by location id
+   * @param statuses the status by ship type id; a type merged away after the ship was read is
+   *     missing, and the ship's move to the surviving type brings it into the feed again
    * @return the feed entry
    */
   private static @NotNull ExchangeShipDto toDto(
-      @NotNull ExchangeShipRow ship, @Nullable String externalId, @NotNull Map<UUID, UUID> guids) {
+      @NotNull ExchangeShipRow ship,
+      @Nullable String externalId,
+      @NotNull Map<UUID, UUID> guids,
+      @NotNull Map<UUID, ShipTypeStatus> statuses) {
     return new ExchangeShipDto(
         ship.id().toString(),
         externalId,
@@ -227,7 +264,8 @@ public class ExchangeShipFeedService {
         ship.fitted(),
         orgUnit(ship.orgUnit()),
         ship.orgUnitVersion(),
-        ship.effectiveOrigin().name());
+        ship.effectiveOrigin().name(),
+        statuses.get(ship.shipTypeId()));
   }
 
   /**

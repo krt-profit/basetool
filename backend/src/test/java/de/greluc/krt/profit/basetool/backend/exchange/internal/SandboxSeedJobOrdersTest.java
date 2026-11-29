@@ -33,13 +33,8 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRelation;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
-import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -48,12 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.support.EncodedResource;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -69,11 +59,6 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @Transactional
 class SandboxSeedJobOrdersTest {
-
-  private static final Path SEED = Path.of("../docker/sandbox/seed.sql");
-
-  /** The psql variable {@code seed.sh} passes the Terms of Use version in. */
-  private static final String TERMS_VERSION_VARIABLE = ":'terms_version'";
 
   private static final String CLIENT = "sandbox-client";
 
@@ -102,16 +87,7 @@ class SandboxSeedJobOrdersTest {
 
   @BeforeEach
   void applySeed() throws IOException {
-    EncodedResource seed =
-        new EncodedResource(
-            new ByteArrayResource(seedSql().getBytes(StandardCharsets.UTF_8)),
-            StandardCharsets.UTF_8);
-    jdbc.execute(
-        (ConnectionCallback<Void>)
-            connection -> {
-              ScriptUtils.executeSqlScript(connection, seed);
-              return null;
-            });
+    SandboxSeedScript.apply(jdbc);
   }
 
   @Test
@@ -314,22 +290,5 @@ class SandboxSeedJobOrdersTest {
         jdbc.queryForObject(
             "SELECT id FROM org_unit WHERE kind = 'BEREICH' AND department = 'PROFIT' AND active",
             UUID.class));
-  }
-
-  /**
-   * Reads the seed with the Terms of Use version filled in from the backend's own properties, as
-   * {@code seed.sh} passes it to psql.
-   *
-   * @return the seed's statements
-   * @throws IOException when the seed or the properties cannot be read
-   */
-  private static @NotNull String seedSql() throws IOException {
-    Properties terms = new Properties();
-    try (InputStream in = new ClassPathResource("terms-version.properties").getInputStream()) {
-      terms.load(in);
-    }
-    String version =
-        Objects.requireNonNull(terms.getProperty("basetool.terms.version"), "terms version");
-    return Files.readString(SEED).replace(TERMS_VERSION_VARIABLE, "'" + version + "'");
   }
 }
