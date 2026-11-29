@@ -1,0 +1,156 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures.withOverride;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+
+/**
+ * An override that moves a ship type's concept mark tells every {@link ShipTypeStatusObserver} in
+ * its transaction, and one that leaves the mark alone tells none (REQ-P4K-081).
+ */
+@ExtendWith(MockitoExtension.class)
+class ShipTypeConceptOverrideServiceTest {
+
+  private static final UUID ID = UUID.fromString("7c0e0000-0000-4000-8000-0000000c0001");
+
+  @Mock private ShipTypeRepository shipTypeRepository;
+  @Mock private ShipTypeMapper shipTypeMapper;
+  @Mock private AuditRecorder auditRecorder;
+  @Mock private ConceptMarkRecorder conceptMarkRecorder;
+  @Mock private LiveSyncPublisher liveSyncPublisher;
+  @Mock private ShipTypeStatusObserver hangarObserver;
+  @Mock private ShipTypeStatusObserver missionObserver;
+
+  private ShipTypeConceptOverrideService service;
+
+  @BeforeEach
+  void setUp() {
+    service =
+        new ShipTypeConceptOverrideService(
+            shipTypeRepository,
+            shipTypeMapper,
+            auditRecorder,
+            conceptMarkRecorder,
+            liveSyncPublisher,
+            List.of(hangarObserver, missionObserver));
+  }
+
+  @Test
+  void aMarkTheOverrideSetsTellsEveryStatusObserver() {
+    stored(ConceptOverride.AUTOMATIC, ConceptOverride.CONCEPT_SHIP);
+    when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
+            ID, ConceptOverride.CONCEPT_SHIP, 0L))
+        .thenReturn(1);
+
+    service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
+
+    verify(hangarObserver)
+        .typeStatusChanged(ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    verify(missionObserver)
+        .typeStatusChanged(ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+  }
+
+  @Test
+  void aMarkTheOverrideLiftsTellsEveryStatusObserver() {
+    stored(ConceptOverride.CONCEPT_SHIP, ConceptOverride.AUTOMATIC);
+    when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
+            ID, ConceptOverride.AUTOMATIC, 1L))
+        .thenReturn(1);
+
+    service.change(ID, ConceptOverride.AUTOMATIC, 1L);
+
+    verify(hangarObserver)
+        .typeStatusChanged(ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
+  }
+
+  @Test
+  void anOverrideThatLeavesTheMarkAloneTellsNoObserver() {
+    stored(ConceptOverride.AUTOMATIC, ConceptOverride.FLIGHT_READY);
+    when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
+            ID, ConceptOverride.FLIGHT_READY, 0L))
+        .thenReturn(1);
+
+    service.change(ID, ConceptOverride.FLIGHT_READY, 0L);
+
+    verifyNoInteractions(hangarObserver, missionObserver);
+  }
+
+  @Test
+  void aStaleCounterTellsNoObserver() {
+    when(shipTypeRepository.findById(ID)).thenReturn(Optional.of(type(ConceptOverride.AUTOMATIC)));
+    when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
+            ID, ConceptOverride.CONCEPT_SHIP, 0L))
+        .thenReturn(0);
+
+    assertThatThrownBy(() -> service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L))
+        .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+    verifyNoInteractions(hangarObserver, missionObserver);
+  }
+
+  /**
+   * Answers the two reads of the change: the row before and the row after the override.
+   *
+   * @param before the stored override before the change
+   * @param after the stored override after the change
+   */
+  private void stored(@NotNull ConceptOverride before, @NotNull ConceptOverride after) {
+    when(shipTypeRepository.findById(ID))
+        .thenReturn(Optional.of(type(before)))
+        .thenReturn(Optional.of(type(after)));
+  }
+
+  /**
+   * Builds the ship type the game files list, with the given override.
+   *
+   * @param override the override
+   * @return the ship type
+   */
+  private static @NotNull ShipType type(@NotNull ConceptOverride override) {
+    ShipType type = new ShipType();
+    type.setId(ID);
+    type.setName("Javelin");
+    type.setP4kUuid(UUID.fromString("7c0e0000-0000-4000-8000-0000000c0002"));
+    return withOverride(type, override);
+  }
+}

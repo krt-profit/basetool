@@ -27,8 +27,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -44,7 +42,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
@@ -54,9 +51,7 @@ import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -75,7 +70,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Manages the personal hangar (ships per user) and the squadron-wide ship overview.
+ * Manages the personal hangar (ships per user).
  *
  * <p>Update and delete require the caller to own the ship. Deleting a ship first detaches it from
  * mission units, which keep their name. Every mutation writes one {@code HANGAR} audit event, and
@@ -92,7 +87,6 @@ public class HangarService {
   private final ShipTypeRepository shipTypeRepository;
   private final LocationRepository locationRepository;
   private final HangarShipRemoval shipRemoval;
-  private final ShipTypeMapper shipTypeMapper;
   private final RequestScopeResolver requestScopeResolver;
   private final AccessGateService accessGateService;
   private final OrgUnitStampingService orgUnitStampingService;
@@ -263,72 +257,6 @@ public class HangarService {
    */
   public ShipReadinessDto getMyReadiness(@NotNull UUID userId) {
     return shipRepository.readinessOf(userId);
-  }
-
-  /**
-   * Returns the per-ship-type unit overview in the caller's unit-overview scope (REQ-HANGAR-003),
-   * optionally with the per-ship owner, location and fitted breakdown. Counts and breakdown use the
-   * same {@link ScopePredicate}, so no ship outside the caller's scope is surfaced; whether the
-   * caller may see owner details is decided by the controller, and the breakdown covers only the
-   * ships of units in which the caller holds officer reach.
-   *
-   * @param pageable page request (sortable by {@code shipType.name})
-   * @param includeOwnerDetails whether to load the per-ship owner/location/fitted breakdown
-   * @param query optional ship-type/manufacturer name filter; {@code null} or blank means no filter
-   * @return one page of per-ship-type aggregates
-   */
-  public Page<SquadronShipOverviewDto> getSquadronOverview(
-      Pageable pageable, boolean includeOwnerDetails, String query) {
-    ScopePredicate scope = requestScopeResolver.currentUnitOverviewScope();
-    String normalizedQuery = LikePatterns.escapeNullable(StringNormalization.trimToNull(query));
-    Page<Object[]> p =
-        shipRepository.countShipsByType(
-            scope.adminAllScope(),
-            scope.activeOrgUnitId(),
-            scope.memberOrgUnitIds(),
-            normalizedQuery,
-            pageable);
-
-    List<ShipType> types =
-        includeOwnerDetails
-            ? p.getContent().stream().map(obj -> (ShipType) obj[0]).toList()
-            : Collections.emptyList();
-
-    List<Ship> ships =
-        includeOwnerDetails && !types.isEmpty()
-            ? shipRepository
-                .findByShipTypeInScoped(
-                    types, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds())
-                .stream()
-                .filter(s -> accessGateService.canActAsOfficerInOwner(owningUnitId(s)))
-                .toList()
-            : Collections.emptyList();
-
-    Map<UUID, List<Ship>> shipsByType =
-        ships.stream().collect(Collectors.groupingBy(s -> s.getShipType().getId()));
-    Set<UUID> relocationPending = relocationGuard.pendingShips(ships);
-
-    return p.map(obj -> {
-      ShipType type = (ShipType) obj[0];
-      List<SquadronShipDetailDto> details = null;
-      if (includeOwnerDetails) {
-        details =
-            shipsByType.getOrDefault(type.getId(), List.of()).stream()
-                .map(s ->
-                    new SquadronShipDetailDto(
-                        s.getOwner() != null ? s.getOwner().getEffectiveName() : "Unknown",
-                        s.getLocation() != null ? s.getLocation().getName() : null,
-                        s.isFitted(),
-                        relocationPending.contains(s.getId())))
-                .toList();
-      }
-
-      return new SquadronShipOverviewDto(
-          shipTypeMapper.toDto(type),
-          ((Number) obj[1]).longValue(),
-          obj[2] != null ? ((Number) obj[2]).longValue() : 0L,
-          details);
-    });
   }
 
   /**
@@ -770,10 +698,6 @@ public class HangarService {
         candidates.stream()
             .filter(accessGateService::canActAsOfficerIn)
             .collect(Collectors.toSet()));
-  }
-
-  private static @Nullable UUID owningUnitId(@NotNull Ship ship) {
-    return ship.getOwningOrgUnit() == null ? null : ship.getOwningOrgUnit().getId();
   }
 
   /**

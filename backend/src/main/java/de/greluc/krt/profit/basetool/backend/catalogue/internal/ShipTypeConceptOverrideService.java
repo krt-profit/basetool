@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkRecorder.MovedMark;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -47,8 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): it changes the
  * override under its own counter, records the override's change and, when the type's concept mark
- * moves with it, lets the hangar follow the mark and records the mark's change, and tells every
- * open catalogue reader once the change commits.
+ * moves with it, lets the hangar follow the mark, records the mark's change and hands it to every
+ * {@link ShipTypeStatusObserver} inside the transaction, and tells every open catalogue reader
+ * once the change commits.
  */
 @Service
 @RequiredArgsConstructor
@@ -59,6 +61,9 @@ public class ShipTypeConceptOverrideService {
   private final AuditRecorder auditRecorder;
   private final ConceptMarkRecorder conceptMarkRecorder;
   private final LiveSyncPublisher liveSyncPublisher;
+
+  /** The modules told in the same transaction when the override moves the concept mark. */
+  private final List<ShipTypeStatusObserver> statusObservers;
 
   /**
    * Sets a ship type's concept-ship override. The request names the override it wants, so a request
@@ -97,6 +102,8 @@ public class ShipTypeConceptOverrideService {
     if (ConceptShips.isConceptShip(after) != wasConceptShip) {
       conceptMarkRecorder.record(
           ConceptMarkCause.OVERRIDE, List.of(new MovedMark(after, fromStatus)));
+      ShipTypeStatus toStatus = ConceptShips.typeStatus(after);
+      statusObservers.forEach(observer -> observer.typeStatusChanged(id, fromStatus, toStatus));
     }
     liveSyncPublisher.publishAfterCommit(
         LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE),

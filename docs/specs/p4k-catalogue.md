@@ -2110,6 +2110,14 @@ override's `from` and `to`, and, when the mark moves with it,
 and the counts `shipsSetToPledge` and `fittedCleared`; subject the ship type, no target user, the
 administrator as actor.
 
+**Observers.** A change of a type's status by any catalogue trigger is handed, inside the trigger's
+transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`) with the status
+`from` and `to`; the override calls it together with the mark's audit event. The hangar refreshes
+the open unit overviews through it ([REQ-HANGAR-013](hangar-squadron-overview.md)). Queries of
+other modules read the mark through `ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS`, the subquery form of
+`ConceptShips.isConceptShip`; the unit overview leaves concept types out of its type rows and counts
+them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)).
+
 **Acceptance**
 
 - [x] The override *Concept ship* marks a type with or without a GUID; *Automatic* and *Flight
@@ -2129,17 +2137,20 @@ administrator as actor.
   override that agrees with the sources.
 - [x] The gauge counts the contradicting overrides.
 - [x] `/ship-data` shows the chip to every member and the override row to administrators only.
+- [x] A mark the override moves reaches every status observer in its transaction; an override that
+  leaves the mark alone reaches none.
 - [ ] The matrix marks the types it grants loaners for that hold no GUID, and its sync report lists
   the contradicting overrides.
 - [ ] The dataset marks the types it lists, never a `player` record, and the chips show RSI's
   status.
 
 **Enforced by:** `ConceptShipsTest`, `ShipTypeConceptOverrideControllerTest`,
+`ShipTypeConceptOverrideServiceTest`, `ShipRepositoryUnitOverviewTest`,
 `P4kConceptOverrideReportTest`, `ConceptOverrideBusinessGaugesTest`, `ShipDataPageControllerTest`,
 `ShipDataPageControllerMvcTest`, `ConceptMarkConsequencesIntegrationTest` · **Code:**
-`ConceptShips`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeConceptOverrideService`,
-`ConceptMarkRecorder`, `ConceptMarkObserver`, `HangarConceptMarks`, `P4kConceptOverrideCheck`,
-`ConceptOverrideBusinessGauges`,
+`ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
+`ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `ConceptMarkObserver`,
+`HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `catalogue/ship-data.html`, `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
 **ADR:** [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 
