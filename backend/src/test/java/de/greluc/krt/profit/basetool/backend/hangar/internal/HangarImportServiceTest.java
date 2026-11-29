@@ -36,7 +36,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -1768,7 +1767,7 @@ class HangarImportServiceTest {
   }
 
   @Test
-  void importShips_hangarExtensionJson_createsShipsWithStatusAndOwnInsurance() {
+  void importShips_hangarExtensionJson_createsShipsWithOwnInsurance() {
     UUID userId = UUID.randomUUID();
     User user = userWithId(userId);
     ShipType cat = shipTypeWithName("Caterpillar");
@@ -1797,23 +1796,20 @@ class HangarImportServiceTest {
     ArgumentCaptor<Ship> captor = ArgumentCaptor.forClass(Ship.class);
     verify(shipRepository, times(3)).save(captor.capture());
     assertThat(captor.getAllValues())
-        .extracting(Ship::getInsurance, Ship::getProductionStatus)
-        .containsExactly(
-            tuple("LTI", ShipProductionStatus.FLIGHT_READY),
-            tuple("6", ShipProductionStatus.FLIGHT_READY),
-            tuple("120", ShipProductionStatus.IN_CONCEPT));
+        .extracting(Ship::getInsurance)
+        .containsExactly("LTI", "6", "120");
   }
 
   @Test
-  void importShips_hangarExtensionJson_existingShip_updatesStatusWithoutCreating() {
+  void importShips_hangarExtensionJson_importedShip_aChangedStatusUpdatesNothing() {
     UUID userId = UUID.randomUUID();
     User user = userWithId(userId);
     ShipType cat = shipTypeWithName("Caterpillar");
-    List<Ship> hangar = owned(cat, 1);
+    List<Ship> hangar = imported(owned(cat, 1));
 
     String json =
         """
-        [{"matrix":"Caterpillar","status":"Flight-Ready","insurance":"LTI","name":"Caterpillar"}]
+        [{"matrix":"Caterpillar","status":"In-Concept","insurance":"LTI","name":"Caterpillar"}]
         """;
 
     when(userRepository.findPlainById(userId)).thenReturn(Optional.of(user));
@@ -1824,18 +1820,11 @@ class HangarImportServiceTest {
 
     assertThat(result.importedCount()).isZero();
     assertThat(result.duplicateCount()).isEqualTo(1);
-    assertThat(result.updatedCount()).isEqualTo(1);
-    assertThat(hangar.getFirst().getProductionStatus())
-        .isEqualTo(ShipProductionStatus.FLIGHT_READY);
+    assertThat(result.updatedCount()).isZero();
     assertThat(hangar.getFirst().getInsurance()).isEqualTo("0");
     verify(shipRepository, never()).save(any(Ship.class));
-    verify(auditService)
-        .record(
-            eq(AuditEventType.HANGAR_IMPORTED),
-            isNull(),
-            isNull(),
-            eq(userId),
-            argThat(d -> d.toString().contains("updated=1")));
+    verify(auditService, never())
+        .record(eq(AuditEventType.HANGAR_IMPORTED), any(), any(), any(), any());
   }
 
   @Test

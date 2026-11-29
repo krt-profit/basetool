@@ -269,6 +269,16 @@ Rules:
     that does not resolve keeps its `location_name_snapshot`. A rollback to a version that reads the
     UEX key meets missing columns; the forward fix is a migration that re-adds both nullable and
     fills them from `location.city_id` / `location.space_station_id`.
+  - **Owner-approved single-phase exception: V462** (`drop_ship_production_status`, decided in
+    #3670 and #3701, built in #3709, ADR-0418 decision 6). `ship.production_status` and its check
+    `ck_ship_production_status` are dropped in the release that removes their last reader and
+    writer: the ship type's status replaces the per-ship status, and keeping both is the
+    disagreement ADR-0418 rejects. Before that deploy the owner reads the concept-ship override
+    candidates from the column in a `READ ONLY` session
+    ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../../../../../../docs/RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
+    A rollback to a version that maps the column meets a missing column; the forward fix is a
+    migration that re-adds it nullable with its check, and a member's next Hangar Extension JSON
+    import on that version fills it again.
 * **Drop-then-add in one file is allowed only on tables that did not yet ship
   to production**, i.e. for migrations younger than the most recently
   deployed version. Use sparingly and only during the very first iteration of

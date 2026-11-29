@@ -116,16 +116,6 @@ public class Ship extends AbstractEntity<UUID> {
   @OptimisticLock(excluded = true)
   private long owningOrgUnitVersion;
 
-  /**
-   * RSI production status reported by the last hangar import, or {@code null} when none was
-   * imported. Written only by the import and outside the row {@code @Version} (REQ-HANGAR-015).
-   */
-  @Enumerated(EnumType.STRING)
-  @Column(name = "production_status", length = 16)
-  @OptimisticLock(excluded = true)
-  @Nullable
-  private ShipProductionStatus productionStatus;
-
   /** RSI pledge id the ship belongs to, from a hangar import (REQ-HANGAR-015). */
   @Column(name = "pledge_id", length = 32)
   @OptimisticLock(excluded = true)

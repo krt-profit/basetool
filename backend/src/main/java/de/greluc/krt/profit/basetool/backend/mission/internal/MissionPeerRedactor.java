@@ -150,7 +150,6 @@ public class MissionPeerRedactor {
         dto.owningSquadron(),
         dto.version(),
         dto.owningOrgUnitVersion(),
-        dto.productionStatus(),
         null,
         null,
         dto.relocationPending());

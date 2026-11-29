@@ -89,7 +89,6 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
             false);
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
@@ -145,7 +144,6 @@ class HangarPageControllerMvcTest {
             null,
             0L,
             0L,
-            null,
             null,
             null,
             false);
@@ -309,7 +307,6 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
             false);
     PageResponse<ShipDto> ships = new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of());
 
@@ -348,7 +345,6 @@ class HangarPageControllerMvcTest {
             null,
             0L,
             0L,
-            null,
             null,
             null,
             false);
@@ -390,7 +386,6 @@ class HangarPageControllerMvcTest {
             null,
             0L,
             0L,
-            null,
             null,
             null,
             false);
