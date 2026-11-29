@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -62,7 +63,7 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public @NotNull Ship updateShip(
+  public @NotNull ShipUpdate updateShip(
       @NotNull UUID member, @NotNull UUID shipId, @NotNull ShipRequestDto ship) {
     return hangarService.updateShip(member, shipId, ship);
   }

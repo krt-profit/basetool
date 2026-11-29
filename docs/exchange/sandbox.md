@@ -531,6 +531,15 @@ answers `offersRemoved` or `offersReduced` above 0 — show the member what happ
 "externalId": "<yours>", "shipId": "<SBX Hauler One's shipId>"}` gives `applied: 1`, and the feed
 then shows your `externalId` on that ship. Only then `upsert` the ships without a match.
 
+**Ships: concept types.** An `upsert` without `shipId` of `{"name": "Sandbox Concept Cruiser"}`
+and without `origin` gives `applied: 1`, and the feed shows the new ship with `origin` `PLEDGE`.
+An `upsert` of SBX Concept Cruiser One with its `shipId` and `version` and `"origin": "IN_GAME"` is
+refused per op: `{"result": "rejected", "reason": "ORIGIN_SET_BY_TYPE"}`; send it without
+`origin` or with `PLEDGE`. Then set the concept-ship setting of Sandbox Concept Cruiser to
+*Automatic*, as in [Ship type status](#reading): the same create is refused per op as
+`SHIP_TYPE_NOT_HOLDABLE`, while the `upsert` of SBX Concept Cruiser One, which keeps its type,
+still applies. Set the setting back to *Concept ship*, or [`reset`](#start-reset-stop).
+
 ### Conflicts and removals
 
 **Stale stock quantity.** Send a `set-quantity` whose `expectedQuantity` differs from the lot's

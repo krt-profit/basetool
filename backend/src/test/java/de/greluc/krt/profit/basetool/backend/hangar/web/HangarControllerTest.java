@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoiceDto;
@@ -265,7 +266,7 @@ class HangarControllerTest {
     Ship updated = new Ship();
     ShipDto dto = shipDto("Cutlass II");
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
-    when(hangarService.updateShip(ownerId, shipId, request)).thenReturn(updated);
+    when(hangarService.updateShip(ownerId, shipId, request)).thenReturn(new ShipUpdate(updated, 0));
     when(shipMapper.toOwnerDto(updated)).thenReturn(dto);
 
     ShipDto result = controller.updateMyShip(jwt, shipId, request);

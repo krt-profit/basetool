@@ -24,16 +24,20 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRef;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Entry;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Result;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,10 +47,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The concept ship of the sandbox seed against the migrated schema (REQ-XCH-029): Sandbox Concept
- * Cruiser resolves holdable as a concept ship beside the flight-ready Sandbox Hauler, and SBX
- * Concept Cruiser One of {@code sandbox-member} reads {@code CONCEPT_SHIP} and {@code PLEDGE} in
- * the ship snapshot, as the scenario of the sandbox page says. The seed runs in the test's
- * transaction and is rolled back afterwards.
+ * Cruiser resolves holdable as a concept ship beside the flight-ready Sandbox Hauler, SBX Concept
+ * Cruiser One of {@code sandbox-member} reads {@code CONCEPT_SHIP} and {@code PLEDGE} in the ship
+ * snapshot, and a dry-run change set answers {@code ORIGIN_SET_BY_TYPE} and, once the type is no
+ * concept ship, {@code SHIP_TYPE_NOT_HOLDABLE}, as the scenarios of the sandbox page say. The seed
+ * runs in the test's transaction and is rolled back afterwards.
  */
 @SpringBootTest
 @Transactional
@@ -54,10 +59,14 @@ class SandboxSeedConceptShipTest {
 
   private static final UUID MEMBER = UUID.fromString("5a4d0000-0000-4000-8000-000000000001");
   private static final String CONCEPT_SHIP = "5a4d0000-0000-4000-8000-000000002103";
+  private static final String CONCEPT_TYPE = "5a4d0000-0000-4000-8000-000000001303";
+  private static final ExchangeCaller CALLER =
+      new ExchangeCaller(MEMBER, "sandbox-client", "sandbox-seed-test");
 
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ExchangeResolveService resolveService;
   @Autowired private ExchangeShipFeedService shipFeed;
+  @Autowired private ExchangeShipWriteService shipWrites;
 
   @BeforeEach
   void applySeed() throws IOException {
@@ -84,10 +93,7 @@ class SandboxSeedConceptShipTest {
 
   @Test
   void theMembersConceptShipReadsConceptShipAndPledge() {
-    List<ExchangeShipDto> ships =
-        shipFeed
-            .page(new ExchangeCaller(MEMBER, "sandbox-client", "sandbox-seed-test"), null, 50)
-            .items();
+    List<ExchangeShipDto> ships = shipFeed.page(CALLER, null, 50).items();
 
     assertThat(ships)
         .filteredOn(ship -> CONCEPT_SHIP.equals(ship.shipId()))
@@ -100,6 +106,77 @@ class SandboxSeedConceptShipTest {
         .filteredOn(ship -> !CONCEPT_SHIP.equals(ship.shipId()))
         .extracting(ExchangeShipDto::typeStatus)
         .containsOnly(ShipTypeStatus.FLIGHT_READY);
+  }
+
+  @Test
+  void aChangeSetCreatesTheConceptTypePledgedAndRefusesAnotherOriginForTheMembersConceptShip() {
+    ExchangeChangeResultDto result =
+        shipWrites.apply(
+            CALLER,
+            new ExchangeShipChangeSet(
+                List.of(
+                    upsert("sbx-new", null, null),
+                    upsert("sbx-one", CONCEPT_SHIP, ShipOrigin.IN_GAME.name())),
+                true));
+
+    assertThat(result.applied()).isEqualTo(1);
+    assertThat(result.results())
+        .singleElement()
+        .satisfies(op -> {
+          assertThat(op.index()).isEqualTo(1);
+          assertThat(op.result()).isEqualTo(ExchangeOps.REJECTED);
+          assertThat(op.reason()).isEqualTo("ORIGIN_SET_BY_TYPE");
+        });
+  }
+
+  @Test
+  void onceTheConceptTypeIsAutomaticACreateIsRefusedAndTheMembersShipStillUpdates() {
+    jdbc.update(
+        "UPDATE ship_type SET concept_override = 'AUTOMATIC' WHERE id = ?",
+        UUID.fromString(CONCEPT_TYPE));
+
+    ExchangeChangeResultDto result =
+        shipWrites.apply(
+            CALLER,
+            new ExchangeShipChangeSet(
+                List.of(upsert("sbx-new", null, null), upsert("sbx-one", CONCEPT_SHIP, null)),
+                true));
+
+    assertThat(result.applied()).isEqualTo(1);
+    assertThat(result.results())
+        .singleElement()
+        .satisfies(op -> {
+          assertThat(op.index()).isZero();
+          assertThat(op.result()).isEqualTo(ExchangeOps.REJECTED);
+          assertThat(op.reason()).isEqualTo("SHIP_TYPE_NOT_HOLDABLE");
+        });
+  }
+
+  /**
+   * Builds an upsert of a Sandbox Concept Cruiser, as the sandbox page's scenario sends it.
+   *
+   * @param externalId the installation's id
+   * @param shipId SBX Concept Cruiser One's id at version 0, or {@code null} for a create
+   * @param origin the origin, or {@code null} to send none
+   * @return the op
+   */
+  private static @NotNull ExchangeShipChangeSet.Op upsert(
+      @NotNull String externalId, @Nullable String shipId, @Nullable String origin) {
+    return new ExchangeShipChangeSet.Op(
+        null,
+        ExchangeShipChangeSet.UPSERT,
+        externalId,
+        shipId,
+        shipId == null ? null : 0L,
+        byName("Sandbox Concept Cruiser"),
+        "SBX Concept Cruiser One",
+        new ExchangeShipChangeSet.Insurance("LTI", null),
+        null,
+        null,
+        null,
+        null,
+        null,
+        origin);
   }
 
   /**

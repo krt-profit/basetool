@@ -488,7 +488,10 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 One ship takes the same mission path when a hangar write retypes it to a concept type:
 `HangarService#updateShip`, shared by „Meine Schiffe", the admin member hangar and the Exchange's
 ship change sets, calls `ShipLeavesMissionsObserver` with `NOT_FLIGHT_READY` in the write's
-transaction, and the writer is the gap notice's actor. The mission side never lets a concept ship
+transaction, and the writer is the gap notice's actor. It returns how many units let go
+(`ShipUpdate`), which a change set adds to `detachedFromMissions`; the change set plans the type
+and the origin on the `holdable` and `typeStatus` `catalog/resolve` answers, before it writes
+(`ExchangeShipTypeResolution`). The mission side never lets a concept ship
 back in: `MissionStructureService` refuses one on a unit unless it is the unit's current ship, and
 the unit-ship picker leaves the participants' concept ships out (REQ-P4K-080).
 

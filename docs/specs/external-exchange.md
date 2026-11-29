@@ -1356,6 +1356,23 @@ applies.
   `CHANGED_AFTERWARDS`. *`ExchangeUndoControllerTest`.*
 - [x] Every ship page served counts on `basetool_exchange_hangar_reads_total{route="ships"}`.
   *`ExchangeShipControllerTest`.*
+- [x] A create or retype to a concept type that is not hidden applies and stores `PLEDGE`, also
+  without `origin` and over a stored `UNKNOWN` or `IN_GAME`; a create or retype to a type no member
+  may hold (a hidden concept type, a type without a P4K GUID that is no concept ship) is `rejected
+  / SHIP_TYPE_NOT_HOLDABLE`, and an upsert keeping such a current type applies.
+  *`ExchangeShipWriteControllerTest`.*
+- [x] `IN_GAME` or `UNKNOWN` for a ship of a concept type, on a create, an update or a retype to
+  one, is `rejected / ORIGIN_SET_BY_TYPE`, also on an import-locked ship; the rest of the batch
+  still applies; a ship retyped away keeps `PLEDGE` and takes another origin again.
+  *`ExchangeShipWriteControllerTest`.*
+- [x] A retype of an assigned ship to a concept type releases it from the units of unfinished
+  missions and counts them in `detachedFromMissions`; a `dryRun` reports 0 and writes nothing.
+  *`ExchangeShipWriteControllerTest`.*
+- [x] The mass-change guard's denominator counts the member's concept ships, and an upsert
+  renaming a ship to a concept type counts as a removal. *`ExchangeShipWriteControllerTest`.*
+- [x] The undo restores a ship with its current or a holdable type; one restored with a concept
+  type reads `PLEDGE` whatever its journaled origin held and counts as restored.
+  *`ExchangeJournalStateTest`, `ExchangeUndoControllerTest`.*
 
 The ship feed keys a ship by its id and sends its `version`, the ship type's id as `shipType.bt`,
 insurance as `LTI` or a number of months, and the location when it has one. A ship stored without
@@ -1409,8 +1426,36 @@ area with the client and journaled. Only the member's own ships are row-locked
 unknown one, is `unmatched` and its row is never locked, so a batch cannot hold up other members'
 web edits.
 
+**Concept ships in a change set** (REQ-P4K-080, REQ-P4K-081, ADR-0418). The plan reads the
+resolver's own `holdable` and `typeStatus` of each `shipType` (`ExchangeShipTypeResolution`), so a
+change set refuses exactly the types `catalog/resolve` answers `holdable: false`:
+
+- *Types.* A create, or a retype, may name a concept type that is not hidden. One that names a type
+  no member may hold (a hidden concept type, a stale twin, an edition or module, a hidden or retired
+  type) is `rejected / SHIP_TYPE_NOT_HOLDABLE`; an upsert keeping the ship's current type applies,
+  whatever that type has become.
+- *Origin.* An upsert without `origin` stores `PLEDGE` for a concept type, also when it retypes a
+  ship to one. `IN_GAME` or `UNKNOWN` for a ship of a concept type (a create, an update, or a retype
+  to one) is `rejected / ORIGIN_SET_BY_TYPE`, decided before the import lock, so it wins over
+  `ORIGIN_LOCKED`, which stays for the import lock alone (REQ-XCH-057). Retyping away from a concept
+  type keeps `PLEDGE`, editable again. A ship of a concept type is never fitted (REQ-HANGAR-016), so
+  a `fitted: true` for it changes nothing.
+- *Retype of an assigned ship.* It applies; the Hangar's update releases the ship from the units of
+  planned and active missions with the gap notice (REQ-HANGAR-006, `HangarService#updateShip`
+  returns how many it released), and `detachedFromMissions` counts them beside the units the
+  removals detached; a `dryRun` reports 0.
+- *Mass-change guard.* The denominator counts the member's own ships, concept ships included. The
+  rule for an upsert changing both name and type is unchanged, also to or from a concept type.
+- *Undo.* The undo restores a ship with its current or a holdable type. A ship restored with a
+  concept type reads `PLEDGE`, whatever its journaled origin held, and counts as restored.
+
+Additive in `v1` (REQ-XCH-026): two per-op reasons, and `rejected / SHIP_TYPE_NOT_HOLDABLE` in
+place of `unmatched / UNMATCHED` for a type no member may hold, recorded in the Exchange changelog.
+A client never sends the loaners it reads from the RSI hangar as ships: the server cannot tell a
+pushed loaner from a bought ship, so each would become an own ship of the member.
+
 **Status:** built in the backend, and the gateway's read route (`GET /exchange/v1/me/ships`) —
-WP 4.4 (#2086), and its write route (`POST …/changes`)
+WP 4.4 (#2086), and its write route (`POST …/changes`); concept ships in change sets (#3725)
 
 ### REQ-XCH-018 — Org demand is anonymised and membership-scoped; locations are the non-hidden list
 
@@ -2429,7 +2474,9 @@ and marked by the administrator's override „Konzeptschiff", and the ship SBX C
 `sandbox-member`, stored `PLEDGE`, so `catalog/resolve` answers `holdable` and `typeStatus` for a
 concept type beside a flight-ready one and the ship feed carries `CONCEPT_SHIP` (REQ-XCH-012,
 REQ-XCH-017). Its scenario in `sandbox.md` moves the mark on `/ship-data` and reads the
-re-announced ship.
+re-announced ship; a second one creates a ship of the concept type, answers `ORIGIN_SET_BY_TYPE`
+to `IN_GAME` for SBX Concept Cruiser One and, with the mark lifted, `SHIP_TYPE_NOT_HOLDABLE` to the
+create (`SandboxSeedConceptShipTest`).
 
 The E2E stack runs the same Keycloak image and the ingest gateway (ADR-0225): the same generator
 writes the E2E realm (`frontend/src/e2e/resources/realm-export.e2e.json`) from the same base with the
@@ -4120,17 +4167,20 @@ exception to "purchase data is never sent" (REQ-XCH-017) is this one value: a pl
 date or a price never leaves the Basetool (ADR-0386, which narrows ADR-0295).
 
 - **Write.** An `upsert` may send `origin`. Leaving it out keeps the stored origin, and a create
-  without it stores `UNKNOWN` (#3250). A change of the origin goes through the Hangar's own update,
+  without it stores `UNKNOWN` (#3250); for a concept type, and a retype to one, it stores `PLEDGE`
+  (REQ-XCH-017). A change of the origin goes through the Hangar's own update,
   is part of the ship's `version` like a web edit, and is audited as `HANGAR_SHIP_UPDATED` with the
   field name `origin` and the client, never the value (REQ-HANGAR-004).
 - **Lock.** On a locked ship another value than `PLEDGE` rejects that op with `ORIGIN_LOCKED`; the
-  rest of the batch still applies. `PLEDGE` changes nothing.
+  rest of the batch still applies. `PLEDGE` changes nothing. `IN_GAME` or `UNKNOWN` for a ship of a
+  concept type is `ORIGIN_SET_BY_TYPE` instead, also on a locked ship: the type rule's reason wins.
 - **Feed.** The lock is written outside the ship's `version` (ADR-0295), but the import's write
   brings the ship into the feed, so a client learns the new `PLEDGE` without a new snapshot.
   `V418` writes every ship once, so each ship is in the feed again with its origin. A ship of a
   concept type reads `PLEDGE`, and its `typeStatus` says so (REQ-XCH-017).
 - **Journal and undo.** The ship journal state records the origin (REQ-XCH-022); an undo restores
   it, except on a ship an import locked since, and an older state without it keeps the stored one.
+  A ship restored with a concept type reads `PLEDGE` whatever the state recorded.
 - **Scope.** No new scope: `exchange.hangar.read` reads it and `exchange.hangar.write` writes it.
   Additive in `v1` (REQ-XCH-026), with one dated entry in the Exchange changelog.
 

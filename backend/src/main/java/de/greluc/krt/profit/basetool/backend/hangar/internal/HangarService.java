@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarRelocationGuard.LockedShips;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -297,7 +298,7 @@ public class HangarService {
    * @param userId calling user's id
    * @param shipId ship primary key
    * @param dto update payload
-   * @return the persisted ship
+   * @return the persisted ship and how many mission units released it
    * @throws NotFoundException when the ship does not exist
    * @throws AccessDeniedException when the calling user is not the owner
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the supplied
@@ -308,7 +309,8 @@ public class HangarService {
    *     the ship type changes to one a member may not hold (REQ-P4K-080)
    */
   @Transactional
-  public Ship updateShip(@NotNull UUID userId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
+  public @NotNull ShipUpdate updateShip(
+      @NotNull UUID userId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
     Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
 
     OptimisticLock.checkOptionalClient(ship.getVersion(), dto.version(), Ship.class, shipId);
@@ -369,10 +371,11 @@ public class HangarService {
           AuditDetails.of("changed", String.join(",", changed)));
       unitLiveSync.shipsChanged(Arrays.asList(saved.getOwningOrgUnit()));
     }
-    if (leavesMissions) {
-      shipLeavesMissionsObserver.shipLeaves(saved.getId(), ShipLeaveCause.NOT_FLIGHT_READY);
-    }
-    return saved;
+    int detached =
+        leavesMissions
+            ? shipLeavesMissionsObserver.shipLeaves(saved.getId(), ShipLeaveCause.NOT_FLIGHT_READY)
+            : 0;
+    return new ShipUpdate(saved, detached);
   }
 
   /**
@@ -787,7 +790,7 @@ public class HangarService {
   @Transactional
   public Ship updateShipByAdmin(
       @NotNull UUID memberId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
-    Ship ship = updateShip(memberId, shipId, dto);
+    Ship ship = updateShip(memberId, shipId, dto).ship();
     adminNotifier.shipChanged(memberId, HangarChangeCode.UPDATED, ship);
     return ship;
   }
