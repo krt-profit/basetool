@@ -37,7 +37,11 @@ public interface ShipTypeStatusObserver {
    * @param shipTypeId the ship type
    * @param from its status before the change
    * @param to its status after the change, never equal to {@code from}
+   * @return what the change did to the type's hangar ships, which the type's {@code
+   *     CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED} counts; {@link ConceptMarkShipCounts#NONE} when
+   *     this observer changed no ship
    */
-  void typeStatusChanged(
+  @NotNull
+  ConceptMarkShipCounts typeStatusChanged(
       @NotNull UUID shipTypeId, @NotNull ShipTypeStatus from, @NotNull ShipTypeStatus to);
 }

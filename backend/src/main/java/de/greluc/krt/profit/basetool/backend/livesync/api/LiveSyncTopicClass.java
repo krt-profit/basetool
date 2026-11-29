@@ -85,6 +85,12 @@ public enum LiveSyncTopicClass {
   /** The template list of one manageable org unit. */
   MISSION_TEMPLATES("mission-templates", true, "mission_templates"),
 
+  /**
+   * A mission's detail page, keyed by the mission's id; the backend pokes {@code crew} when a ship
+   * left one of its units (REQ-HANGAR-006).
+   */
+  MISSION("mission", true, "mission"),
+
   /** Global Materialbörse room; the backend pokes {@code board} when a book-out changed offers. */
   MATERIALBOARD("materialboard", false, "materialboard"),
 
@@ -200,6 +206,7 @@ public enum LiveSyncTopicClass {
       case HANGAR_OWN, HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case MISSION_TEMPLATES -> Set.of("list");
+      case MISSION -> Set.of("crew");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
       case REFINERY_ORDER -> Set.of("order", "store", "deleted");

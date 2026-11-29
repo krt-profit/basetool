@@ -21,11 +21,16 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures.withOverride;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
@@ -46,7 +51,8 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
  * An override that moves a ship type's concept mark tells every {@link ShipTypeStatusObserver} in
- * its transaction, and one that leaves the mark alone tells none (REQ-P4K-081).
+ * its transaction and records the ships they changed, and one that leaves the mark alone tells none
+ * (REQ-P4K-081).
  */
 @ExtendWith(MockitoExtension.class)
 class ShipTypeConceptOverrideServiceTest {
@@ -69,23 +75,36 @@ class ShipTypeConceptOverrideServiceTest {
             shipTypeRepository,
             shipTypeMapper,
             auditRecorder,
-            liveSyncPublisher,
-            List.of(hangarObserver, missionObserver));
+            new ConceptMarkRecorder(List.of(hangarObserver, missionObserver), auditRecorder),
+            liveSyncPublisher);
   }
 
   @Test
-  void aMarkTheOverrideSetsTellsEveryStatusObserver() {
+  void aMarkTheOverrideSetsTellsEveryStatusObserver_andRecordsTheShipsTheyChanged() {
     stored(ConceptOverride.AUTOMATIC, ConceptOverride.CONCEPT_SHIP);
     when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
             ID, ConceptOverride.CONCEPT_SHIP, 0L))
         .thenReturn(1);
+    when(hangarObserver.typeStatusChanged(
+            ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP))
+        .thenReturn(new ConceptMarkShipCounts(2, 1));
+    when(missionObserver.typeStatusChanged(
+            ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP))
+        .thenReturn(ConceptMarkShipCounts.NONE);
 
     service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
 
-    verify(hangarObserver)
-        .typeStatusChanged(ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
-    verify(missionObserver)
-        .typeStatusChanged(ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    verify(auditRecorder)
+        .record(
+            eq(AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED),
+            eq(ID),
+            eq("Javelin"),
+            isNull(),
+            argThat(details ->
+                details != null
+                    && ("cause=OVERRIDE from=FLIGHT_READY to=CONCEPT_SHIP"
+                            + " shipsSetToPledge=2 fittedCleared=1")
+                        .contentEquals(details)));
   }
 
   @Test
@@ -94,10 +113,18 @@ class ShipTypeConceptOverrideServiceTest {
     when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
             ID, ConceptOverride.AUTOMATIC, 1L))
         .thenReturn(1);
+    when(hangarObserver.typeStatusChanged(
+            ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY))
+        .thenReturn(ConceptMarkShipCounts.NONE);
+    when(missionObserver.typeStatusChanged(
+            ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY))
+        .thenReturn(ConceptMarkShipCounts.NONE);
 
     service.change(ID, ConceptOverride.AUTOMATIC, 1L);
 
     verify(hangarObserver)
+        .typeStatusChanged(ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
+    verify(missionObserver)
         .typeStatusChanged(ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
   }
 

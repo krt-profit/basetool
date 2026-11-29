@@ -502,7 +502,9 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   refuses another origin with `400`, also from a connected application and also when the edit
   retypes the ship to a concept type. `originLocked` stays as it is, so a ship retyped away from a
   concept type keeps `PLEDGE` and its origin is editable again. Every hangar write stores such a
-  ship without a fitted mark (REQ-HANGAR-016).
+  ship without a fitted mark (REQ-HANGAR-016). When a ship's type becomes a concept ship, the
+  system sets a stored `IN_GAME` or `UNKNOWN` origin to `PLEDGE` and clears the fitted mark, also
+  without the lock (REQ-P4K-081, REQ-HANGAR-030).
 - **Starting values.** `V418` starts every ship with a pledge id or a production status as locked
   `PLEDGE` — only the Hangar Extension import sets those — and every other ship as `UNKNOWN`; a later
   re-import locks the imported ones.

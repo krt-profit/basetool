@@ -40,7 +40,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 /**
  * The gap notice of a ship leaving a mission unit reads, for the cause {@code DELETED}, exactly as
- * a notice stored without a cause, in both languages (REQ-HANGAR-006, REQ-NOTIF-028).
+ * a notice stored without a cause, and for {@code NOT_FLIGHT_READY} as a concept ship, in both
+ * languages (REQ-HANGAR-006, REQ-NOTIF-028).
  */
 class ShipLeftMissionNoticeWordingTest {
 
@@ -88,5 +89,17 @@ class ShipLeftMissionNoticeWordingTest {
   void aNoticeStoredWithoutACauseReadsAsADeletedShip() {
     assertEquals(GERMAN_TEXT, controller().render(TYPE, gap(null), Locale.GERMAN));
     assertEquals(ENGLISH_TEXT, controller().render(TYPE, gap(null), Locale.ENGLISH));
+  }
+
+  @Test
+  void aShipWhoseTypeBecameAConceptShipReadsAsNotFlightReady() {
+    assertEquals(
+        "Das Schiff Cutlass Black der Einheit Alpha im Einsatz Op Aurora ist als Konzeptschiff"
+            + " nicht flugbereit und fällt aus der Planung",
+        controller().render(TYPE, gap("NOT_FLIGHT_READY"), Locale.GERMAN));
+    assertEquals(
+        "The ship Cutlass Black of the unit Alpha in the mission Op Aurora is a concept ship, not"
+            + " flight ready, and drops out of the plan",
+        controller().render(TYPE, gap("NOT_FLIGHT_READY"), Locale.ENGLISH));
   }
 }

@@ -479,6 +479,12 @@ public enum NotificationEventType {
   HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
 
   /**
+   * A catalogue trigger made ship types a member holds concept ships or flight ready
+   * (REQ-HANGAR-030). The default rule notifies that member.
+   */
+  HANGAR_CHANGED_BY_CATALOGUE,
+
+  /**
    * An admin added, changed, deleted or imported blueprints of a member (REQ-HANGAR-008). The
    * default rule notifies that member.
    */
