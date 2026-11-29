@@ -2788,10 +2788,15 @@ Two frontend meters were added by the 2026-08 logging audit:
   but `ClientErrorSpike` counts it only when the page's own code caused it: the recording rules
   `basetool:client_error_own_code:increase1h` / `:increase24h` take every other `kind` from
   `basetool_client_error_total` and `csp_violation` from
-  `basetool_client_csp_violation_total{code_origin=~"self|inline"}`. Extension and browser-translation
-  code (`code_origin` `extension` or `other`) injects stylesheets and Trusted Types policies on every
-  busy hour (196 `style-src-elem` reports in three days of 2026-11, none from our code), so counting
-  it fired the alert on traffic alone; it stays visible on panel 85. Since 2026-10-04 it
+  `basetool_client_csp_violation_total{code_origin="self"}`. Every violation of our own code — an
+  inline script, style or style attribute in a template or inserted by one of our scripts — names
+  our document or script as its source file and is therefore `self` (Chrome and Firefox). Extension
+  and browser-translation code (`code_origin` `extension` or `other`) and code that names no source
+  file at all (`inline`: a stylesheet or Trusted Types policy a browser extension or browser feature
+  injects into the page) produce stylesheet and policy violations on every busy hour (196
+  `style-src-elem` reports in three days of 2026-11, none from our code), so counting them fires the
+  alert on traffic alone, or on a single member's browser; they stay visible on panel 85. Since
+  2026-10-04 it
   also carries the **Trusted Types** violations of the report-only policy (ADR-0239): `message` is
   `require-trusted-types-for` followed by the sink the browser names (`Element innerHTML`, never the
   sample's markup), or `trusted-types` followed by the policy name the CSP does not list (at most 40
@@ -2818,7 +2823,7 @@ Two frontend meters were added by the 2026-08 logging audit:
   Panel 85 on dashboard `07` plots it per hour beside panel 43. `require-trusted-types-for` and
   `trusted-types` are the report-only Trusted Types policy, `script-src-*` / `style-src-*` /
   `img-src` / `connect-src` the enforced one. No alert of its own: `ClientErrorSpike` fires on
-  its `self` and `inline` series and its text points here.
+  its `self` series and its text points here.
 
 The auth surfaces (#1041 item 18) add `basetool_login_total{outcome,reason}` (`SecurityConfig`'s
 OAuth2 success/failure handlers: `outcome` = `success` / `failure`; on failure `reason` =

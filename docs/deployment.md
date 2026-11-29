@@ -1366,9 +1366,9 @@ anything else is the enforced policy. `code_origin` comes from the violation's s
 
 | `code_origin` | Meaning |
 | --- | --- |
-| `self` | A script on our origin, or inline script in our page. Ours unless an extension injected it as inline script. |
+| `self` | Our page or a script on our origin is the named source: an inline script, style or style attribute in our page or inserted by our script. Ours, and the only origin `ClientErrorSpike` counts. |
 | `extension` | A `chrome-extension:`, `moz-extension:`, `safari-web-extension:` or `webkit-masked-url:` script: a member's browser extension, not our code. |
-| `inline` | The browser named no source file, e.g. a parser-inserted element. Read the blocked origin. |
+| `inline` | The browser named no source file: a stylesheet or policy a browser extension or browser feature injected into the page. Not our code, which always names its source. |
 | `other` | A script on another origin, or a report from a beacon older than this field. |
 
 To name the sink, the policy or the blocked origin, raise
