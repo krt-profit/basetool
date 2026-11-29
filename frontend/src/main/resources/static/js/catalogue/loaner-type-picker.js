@@ -38,11 +38,13 @@ function searchShipTypes(select, query) {
     const kind = select.dataset.loanerKind || 'SHIP';
     return krtFetch
         .getJson(`${SEARCH_URL}?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}`)
-        .then((list) =>
-            /** @type {ApiDto<'LoanerShipTypeOptionDto'>[] | null} */ ((list) || []).map(
-                (option) => ({ value: option.id || '', label: option.name || '' }),
-            ),
-        )
+        .then((list) => {
+            const options = /** @type {ApiDto<'LoanerShipTypeOptionDto'>[] | null} */ (list);
+            return (options || []).map((option) => ({
+                value: option.id || '',
+                label: option.name || '',
+            }));
+        })
         .catch(() => []);
 }
 
