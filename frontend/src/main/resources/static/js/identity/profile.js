@@ -18,6 +18,7 @@
  */
 
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { clearUnsaved } from '/js/kernel/krt-unsaved-marks.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 
@@ -121,6 +122,14 @@ function initProfile() {
                     form.querySelector('select[name="homeLocationId"]')
                 );
                 return { homeLocationId: select && select.value ? select.value : null, version };
+            },
+        },
+        {
+            formId: 'profile-sale-price-form',
+            ownVersion: true,
+            payload(form, version) {
+                const checked = control(form, 'input[name="salePriceBasis"]:checked');
+                return { salePriceBasis: checked ? checked.value : null, version };
             },
         },
     ];
@@ -265,7 +274,8 @@ function initProfile() {
     /**
      * Saves every dirty section in page order through its own endpoint, one after the other so
      * each write carries the version the previous one returned. Stops at the first failure; the
-     * sections saved before it keep their new baseline and the rest stay dirty.
+     * sections saved before it keep their new baseline and lose their unsaved mark and draft, and
+     * the rest stay dirty.
      *
      * @returns {Promise<void>} settles when the run ended
      */
@@ -303,6 +313,7 @@ function initProfile() {
                         entry.form,
                         versionInput ? Number(versionInput.value) : 0,
                     ),
+                    submitter: control(entry.form, 'button[type="submit"]'),
                     toast: i === dirty.length - 1,
                     successMessage: i18n.saved,
                     errorMessage: i18n.error,
@@ -326,6 +337,7 @@ function initProfile() {
                     }
                 }
                 snapshot(entry.form);
+                clearUnsaved(entry.form);
             }
         } finally {
             saving = false;

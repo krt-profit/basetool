@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="draftOffer">
+    <div class="alert alert-info krt-draft-offer" role="status" data-krt-draft-offer hidden data-testid="draft-offer">
+        <p class="krt-draft-offer__text" th:text="#{draft.offer.message}">In diesem Tab liegen ungespeicherte Eingaben zu diesem Formular. Möchtest du sie wiederherstellen?</p>
+        <p class="krt-draft-offer__text" data-krt-draft-stale hidden data-testid="draft-offer-stale" th:text="#{draft.offer.stale}">Der Eintrag wurde inzwischen geändert. Überschneidet sich das mit deinen Änderungen, lehnt das Speichern sie ab, statt etwas zu überschreiben.</p>
+        <div class="krt-draft-offer__actions">
+            <button type="button" class="btn btn-ghost" data-krt-draft-action="discard" data-testid="draft-discard" th:text="#{draft.offer.discard}">Verwerfen</button>
+            <button type="button" class="btn btn-outline" data-krt-draft-action="restore" data-testid="draft-restore"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-reset"/></svg> <span th:text="#{draft.offer.restore}">Wiederherstellen</span></button>
+        </div>
+    </div>
+</th:block>
+<template id="krt-draft-dialog-offer" th:fragment="draftDialogOffer">
+    <div class="alert alert-info krt-draft-offer" role="status" data-testid="draft-dialog-offer">
+        <p class="krt-draft-offer__text"><span th:text="#{draft.offer.dialog}">In diesem Tab liegen ungespeicherte Eingaben zu diesem Dialog:</span> <strong data-krt-draft-dialog-name data-testid="draft-dialog-name"></strong></p>
+        <p class="krt-draft-offer__text" data-krt-draft-stale hidden th:text="#{draft.offer.stale}">Der Eintrag wurde inzwischen geändert.</p>
+        <div class="krt-draft-offer__actions">
+            <button type="button" class="btn btn-ghost" data-krt-draft-action="discard" data-testid="draft-dialog-discard" th:text="#{draft.offer.discard}">Verwerfen</button>
+            <button type="button" class="btn btn-outline" data-krt-draft-action="restore" data-testid="draft-dialog-restore"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-reset"/></svg> <span th:text="#{draft.offer.restore}">Wiederherstellen</span></button>
+        </div>
+    </div>
+</template>
+</body>
+</html>

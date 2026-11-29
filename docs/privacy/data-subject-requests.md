@@ -45,6 +45,14 @@ The member exports their own data in the application: **Profile → Meine Daten 
 export covers every category the tool holds about them. For the categories it deliberately leaves
 out, and why, see [the export's limits](#what-the-export-does-not-contain).
 
+The export also carries the information of Art. 15(1) and (2), cut to the member:
+- per section, the purpose and lawful basis, the retention period and the source;
+- for the whole export, the recipients, the rights, the supervisory authority, the statement on
+  automated decisions and, for an account linked to Discord, the transfer to the USA (ADR-0413).
+
+A reply to an access request therefore does not have to restate it. A reply that adds the compiled
+logs, sign-in data or e-mails on request does have to say which of them it adds.
+
 The recorder-related material-claim section includes active and ended promises and their ending
 timestamp. It retains the same subject filter and timestamp/null representation as the other
 exported dates. Ending a promise does not omit its retained personal history from the JSON export.
@@ -66,6 +74,16 @@ whole entry. The right is to a copy of *their* data, not to everything that ment
 The aUEC export sections contain the member's holder links and related identity history,
 requester designations, recorded target changes and money operations or corrections that they
 recorded or participated in. They include exact amounts, timestamps and order references.
+
+Every column of the member's tables, and every table hanging off them, is either in the export or
+listed with its reason in `PersonalDataExportColumnCoverageTest` (ADR-0412). When a requester asks
+why something is not in their copy, that list is the answer: another person who acted on the row,
+a name typed for somebody without an account, free text another person wrote or an internal link.
+
+What the requester did on somebody else's record is in the copy: the registrations and erasure
+requests they decided, the bookings, decisions, approvals and rights they gave in the bank, their
+acts in purchasing, supply, orders and operations, and the catalogue and patch changes they
+started (ADR-0415). These sections show the act and never the other person it concerns.
 
 > [!warning] "Nothing was removed" does not mean "nothing to look for" — corrected 2026-09-16
 > This section used to say that when the document reports no removals, there is nothing to read
@@ -110,8 +128,15 @@ In short:
 - **Kept**: the audit trail and bank booking history, including the **handle used at the time**,
   under Art. 6(1)(f). The two are not kept for the same length of time: the **bank booking history
   is permanent**, while the **audit trail is bounded at 24 months** after the recorded activity
-  (REQ-AUDIT-006). So a deletion leaves the audit handle snapshot in place for at most two years
-  and the booking handle indefinitely.
+  (REQ-AUDIT-006). So a deletion leaves the audit handle snapshot in place for at most two years;
+  the booking handle and the custodian registry's handle go three years after the booking or the
+  custodian's last activity, and a deleted admin's id on catalogue and patch-change acts three
+  years after the act (REQ-DATA-047).
+- **Registered**: the account's id, and nothing else, in the erasure register for 12 months
+  (REQ-DATA-048). It refuses a still-valid token of the account, keeps the roster sync from
+  re-creating it, makes the daily job delete a Keycloak user a failed delete left behind, and lets a
+  restore re-apply the deletion (`docs/backup.md`, step 7). Carrying the request out also ends the
+  member's sessions in the tool.
 
 **If the requester asks for the kept records to go as well**, that is a legitimate Art. 17 request
 and the privacy policy already says so. The request form carries a checkbox for it, and the queue
@@ -122,12 +147,12 @@ and tell the requester the outcome either way — Art. 12(4) requires telling th
 answer is no, together with their right to complain and to a judicial remedy.
 
 **What granting it does** (REQ-SEC-062): the member's name is redacted wherever a handle snapshot
-survives a deletion - both audit trails (the actor handle, the
-subject label and the details payload), the bank booking history, the four handle columns on the
-booking requests, the bank custodian registry, the job-order contact, the two job-order handover
-recipients, aUEC holder and recipient labels, holder identity history, submitted accountless names
-and the render parameters of the
-notifications other administrators received. **No row is
+survives a deletion - both audit trails (the actor handle and the subject label; a name inside a
+details payload is found through the Personensuche and edited by hand), the bank booking history,
+the four handle columns on the booking requests, the bank custodian registry, the job-order
+contact, the two job-order handover recipients and the handing-over member, aUEC holder and
+recipient labels, holder identity history, submitted accountless names and the person parameters
+of the notifications other members received, where the whole value is the member's name. **No row is
 removed** and no fact about what happened changes; only the name goes. That is why it can be granted
 at all: deleting the rows would take a counterparty's own evidence with it. It leaves a marker event
 in both trails, and it runs **before** the account is deleted — the id-matched updates only reach
@@ -176,9 +201,15 @@ means, on the basis of consent or contract (Art. 6(1)(a)/(b)). It does **not** c
 the organisation or retained under legitimate interest — so the audit trail, the bank ledger, the
 handle snapshots and the approval records are outside it.
 
-The export marks each section with its basis so the portable subset is identifiable without
-re-deriving it. The format is machine-readable JSON, which satisfies "structured, commonly used and
-machine-readable".
+The export marks each section with the right it is exported under, so the portable subset is
+identifiable without re-deriving it.
+
+A section is marked portable only when two things hold: its activity rests on consent or a contract,
+and the member provided its rows, themselves or through their connected application (ADR-0414).
+That rules out the bank's sections, the audit trails and the erasure requests. It also rules out
+the account's status (rank, join date, approval, Discord data) and the aUEC money sections, where
+other members' records sit beside the member's own. The whole export is machine-readable JSON,
+which satisfies "structured, commonly used and machine-readable".
 
 ### Art. 21 — Objection
 
@@ -238,14 +269,20 @@ Three things to know before relying on it:
 
 Stated here so nobody has to guess whether a gap is deliberate:
 
-- **Platform logs, metrics and traces.** Retained 31 / 180 / 14 days, keyed by a pseudonymous account
-  id, and disclosed in the privacy policy. Art. 15 covers them in principle; they are not in the
-  self-service export because searching short-lived operational logs by account id is an admin
-  operation. On request, an admin produces them.
+- **Platform logs.** Kept at most 31 days. The application logs carry the pseudonymous account id,
+  and the access logs carry the IP address. Art. 15 covers them; they are not in the self-service
+  export because searching short-lived operational logs is an admin operation. On request, an admin
+  compiles the entries that can be attributed to the member. Metrics (180 days) and traces
+  (14 days) carry no account id and hold nothing to compile.
+- **The sign-in service's data**: username, e-mail address, two-factor and passkey data, sessions
+  with IP address and browser, the Discord link, the grants to applications and the event log
+  (30 days). Part of it is visible in the account console; an admin compiles all of it on request.
+- **E-mails at the delivery service.** Kept 28 days with content, recipient and delivery events; an
+  admin compiles them on request.
 - **Backups.** Not searched. They are copies of data already exported, and they expire within roughly
   six months.
-- **Keycloak's own record** (login timestamps, sessions, credentials metadata). The application data
-  is exported; the identity provider's internal record is produced by an admin on request.
+
+The PDF and the JSON name these four in the words of the privacy policy (`pdf.export.outOfScope.*`).
 
 ---
 

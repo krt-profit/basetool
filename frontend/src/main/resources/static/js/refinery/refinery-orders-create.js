@@ -28,6 +28,8 @@ import { krtEnhanceComboboxes } from '/js/kernel/krt-searchable-select.js';
 import { krtFocusNewRow } from '/js/kernel/krt-row-focus.js';
 import { krtRefineryYield } from '/js/refinery/refinery-yield-badge.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
+import { rowCountAdapter } from '/js/kernel/krt-draft-rows.js';
 
 krtRefineryYield.init(MATERIAL_YIELD_BONUSES, {
     help: MATERIAL_YIELD_BONUS_HELP,
@@ -269,6 +271,20 @@ function removeMaterialRow(button) {
         });
     });
 }
+
+registerDraftAdapter(
+    'refinery-order-create',
+    rowCountAdapter({
+        rows: () => Array.from(document.querySelectorAll('#materials-container .material-entry')),
+        add: addMaterialRow,
+        remove(row) {
+            const removeButton = row.querySelector('.remove-btn');
+            if (removeButton) {
+                removeMaterialRow(removeButton);
+            }
+        },
+    }),
+);
 
 function updateMethodRatings() {
     const methodSelect = /** @type {HTMLSelectElement | null} */ (

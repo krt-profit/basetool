@@ -3,38 +3,146 @@
   "subjectHandle" : "Zzz Subject Display",
   "generatedAt" : "<instant>",
   "thirdPartyHandlesRemoved" : true,
-  "outOfScope" : [ "platformLogsMetricsTraces", "backups", "keycloakAccountRecord" ],
+  "outOfScope" : [ "platformLogsMetricsTraces", "keycloakAccountRecord", "sentEmails", "backups" ],
+  "information" : {
+    "activities" : [ {
+      "code" : "ACCOUNT",
+      "name" : "Konto und Anmeldung",
+      "purpose" : "Dein Mitgliederkonto führen, dich anmelden, über deine Aufnahme entscheiden und deine Einheiten und Rollen festhalten.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. b DSGVO; für die Prüfung der Mitgliedschaft, den Abgleich doppelter Konten und die Organisationsstruktur Art. 6 Abs. 1 lit. f DSGVO (nur Mitglieder erhalten Zugang, jede Person hat ein Konto)."
+    }, {
+      "code" : "OPERATIONS",
+      "name" : "Nutzung des Tools",
+      "purpose" : "Einsätze, Operationen, Lager, Aufträge, Raffinerie, Hangar, Inventar, Baupläne, Materialbörse und Spenden planen, abwickeln und abrechnen und die Organisationsstruktur führen.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. b DSGVO für die Funktionen, die du nutzt; Art. 6 Abs. 1 lit. f DSGVO für die Verwaltung der Organisation (eine funktionierende Organisation im Spiel, nachvollziehbare Entscheidungen)."
+    }, {
+      "code" : "TERMS",
+      "name" : "Nutzungsbedingungen",
+      "purpose" : "Nachweisen, welcher Fassung der Nutzungsbedingungen du wann zugestimmt hast.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. b und lit. f DSGVO (Nachweis der Zustimmung zu den Nutzungsbedingungen)."
+    }, {
+      "code" : "DATA_SUBJECT_REQUESTS",
+      "name" : "Anträge auf Löschung",
+      "purpose" : "Deine Anträge auf Löschung und andere Rechte bearbeiten und nachweisen.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. c DSGVO (Erfüllung rechtlicher Pflichten)."
+    }, {
+      "code" : "CONNECTED_APPLICATIONS",
+      "name" : "Verbundene Anwendungen",
+      "purpose" : "Daten mit den Anwendungen austauschen, die du mit deinem Konto verbindest, und ihre Änderungen nachvollziehen und rückgängig machen.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. b DSGVO für die Übertragung deiner Daten und die Verbindungsdaten; Art. 6 Abs. 1 lit. f DSGVO für das Änderungsprotokoll (Missbrauch erkennen, Änderungen rückgängig machen)."
+    }, {
+      "code" : "NOTIFICATIONS",
+      "name" : "Benachrichtigungen",
+      "purpose" : "Dich im Tool über Ereignisse informieren, die dich betreffen.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. b DSGVO; für die Benachrichtigungsregeln der Administratoren Art. 6 Abs. 1 lit. f DSGVO."
+    }, {
+      "code" : "BANKING",
+      "name" : "Kartellbank",
+      "purpose" : "Die Bücher der Kartellbank nachvollziehbar führen.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. f DSGVO (nachvollziehbare Finanzdaten der Organisation, Vermeidung von Missbrauch und Streit)."
+    }, {
+      "code" : "AUDIT",
+      "name" : "Aktivitätsprotokoll",
+      "purpose" : "Jede ändernde Aktion in den protokollierten Bereichen einer Person zuordnen können.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. f DSGVO (nachvollziehbare Entscheidungen und Buchungen, Vermeidung von Missbrauch)."
+    }, {
+      "code" : "PURCHASING",
+      "name" : "Ankauf",
+      "purpose" : "Ankaufsgeschäfte als Handelsbeauftragter abwickeln, das Geld über die Kartellbank anfordern und abrechnen.",
+      "lawfulBasis" : "Art. 6 Abs. 1 lit. b DSGVO für deine Ernennung und deine Aufgaben; Art. 6 Abs. 1 lit. f DSGVO für die Abrechnung und das Protokoll (das Geld der Organisation nachweisen, Betrug vermeiden)."
+    } ],
+    "retention" : {
+      "ACCOUNT_LIFETIME" : "Bis zur Löschung deines Kontos.",
+      "NAMES_REMOVED_AFTER_THREE_YEARS" : "Die Einträge bleiben; Namen und Freitexte werden 3 Jahre nach der Entscheidung, dem Ende des Einsatzes oder der letzten Änderung des abgeschlossenen Auftrags automatisch entfernt, auf Antrag früher.",
+      "DELETION_REQUEST" : "Solange dein Konto besteht; mit der ausgeführten Löschung entfernt.",
+      "CONNECTION" : "Solange die Verbindung besteht; nach der Trennung 90 Tage.",
+      "EXCHANGE_NINETY_DAYS" : "90 Tage.",
+      "SHIP_LINK" : "Bis das Schiff gelöscht wird, spätestens mit deinem Konto.",
+      "CLIENT_ORDER_KEY" : "Solange der Raffinerieauftrag besteht, danach bis kein Änderungsprotokoll mehr darauf verweist, höchstens 90 Tage länger.",
+      "UNLINKED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach ohne Bezug zu dir erhalten.",
+      "NOTIFICATION_WINDOWS" : "Gelesen 90 Tage nach dem Lesen, ungelesen 180 Tage nach der Erstellung.",
+      "REASSIGNED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach einem Administrator zugeordnet, damit die Organisationshistorie lesbar bleibt.",
+      "CLIENT_ORDER_WINDOW" : "Bis der Auftrag aus den Daten der Anwendungen fällt: 7 Tage nach dem Abschluss, bei aUEC-Aufträgen nicht vor dem Ende der Abrechnung; spätestens mit deinem Konto.",
+      "BANK_RECORDS_PERMANENT" : "Unbefristet, mit deinem damaligen Spielernamen; auf Antrag entfernen wir den Namen, nach der Löschung deines Kontos 3 Jahre nach der Buchung.",
+      "AUDIT_TWENTY_FOUR_MONTHS" : "24 Monate nach der Aktivität; Administratoren können früher löschen.",
+      "DONATION" : "Erhaltene Spenden bleiben ohne Freitext; der Bezug zu deinem Konto endet mit dessen Löschung.",
+      "PURCHASING_PERMANENT" : "Unbefristet; mit der Löschung deines Kontos endet der Bezug zu dir.",
+      "CATALOGUE_IMPORT_JOB" : "7 Tage nach dem Start des Imports.",
+      "ADMIN_ACT_PERMANENT" : "Unbefristet als Nachweis des Eingriffs; nach der Löschung deines Kontos nur noch mit deiner internen Kennung, ohne Namen, und 3 Jahre nach dem Vorgang auch ohne diese."
+    },
+    "sources" : {
+      "MEMBER" : "von dir",
+      "DISCORD" : "bei der Anmeldung über Discord übernommen",
+      "OTHER_MEMBERS" : "von anderen Mitgliedern, Leitungen oder Administratoren",
+      "SYSTEM" : "vom Tool bei der Nutzung aufgezeichnet",
+      "CONNECTED_APPLICATION" : "von einer verbundenen Anwendung in deinem Auftrag"
+    },
+    "recipients" : [ "Hetzner Online GmbH, Gunzenhausen (Deutschland): betreibt die Server in Nürnberg und verarbeitet alle Daten des Tools ausschließlich in unserem Auftrag (Auftragsverarbeiter nach Art. 28 DSGVO).", "Lettermint B.V., Zwolle (Niederlande): versendet die E-Mails zu deinem Konto in unserem Auftrag (Auftragsverarbeiter nach Art. 28 DSGVO).", "Die Anbieter der Anwendungen, die du mit deinem Konto verbindest: deine eigenen Daten im freigegebenen Umfang; die Daten gehen an dein Gerät (Abschnitt „Verbundene Anwendungen“).", "Andere Mitglieder und Administratoren der Organisation: die Daten, die ihnen ihre Rolle und ihre Einheiten im Tool zeigen (Abschnitt 11 der Datenschutzerklärung).", "Behörden, nur wenn wir gesetzlich dazu verpflichtet sind." ],
+    "rights" : "Du kannst die Berichtigung unrichtiger Daten (Art. 16 DSGVO), ihre Löschung (Art. 17, im Profil unter „Konto löschen“), die Einschränkung der Verarbeitung (Art. 18) und die Übertragung der Daten verlangen, die du selbst bereitgestellt hast (Art. 20), und der Verarbeitung auf Grundlage berechtigter Interessen widersprechen (Art. 21). Eine formlose Nachricht an die Kontaktadresse der Datenschutzerklärung genügt.",
+    "complaint" : "Du kannst dich bei jeder Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO). Für uns zuständig ist der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Rheinland-Pfalz, Hintere Bleiche 34, 55116 Mainz, www.datenschutz.rlp.de.",
+    "automatedDecisions" : "Wir treffen keine ausschließlich automatisierten Entscheidungen nach Art. 22 DSGVO und erstellen keine Profile. Bei der ersten Anmeldung über Discord prüfen wir automatisch nur, ob du Mitglied des Discord-Servers mit der erforderlichen Rolle bist; über deine Aufnahme entscheidet ein Administrator.",
+    "thirdCountryTransfers" : "Keine: Du meldest dich nicht über Discord an, und das Tool übermittelt keine Daten in ein Land außerhalb der EU.",
+    "notIncluded" : {
+      "platformLogsMetricsTraces" : "Betriebsprotokolle (höchstens 31 Tage): Die Anwendungsprotokolle führen dich unter einer pseudonymen Kontokennung, die Zugriffsprotokolle unter deiner IP-Adresse. Auf Anfrage stellen wir dir die Einträge zusammen, die sich dir zuordnen lassen. Kennzahlen und Traces enthalten keine Kontokennung.",
+      "keycloakAccountRecord" : "Daten des Anmeldedienstes: Benutzername, E-Mail-Adresse, Zwei-Faktor- und Passkey-Daten, Anmeldesitzungen mit IP-Adresse und Browser, die Discord-Verknüpfung, deine Freigaben für Anwendungen und das Ereignisprotokoll der letzten 30 Tage. Einen Teil siehst du in der Kontoverwaltung; vollständig stellen wir sie dir auf Anfrage zusammen.",
+      "sentEmails" : "E-Mails zu deinem Konto: Der Versanddienst bewahrt Inhalt, Empfängeradresse und Zustellereignisse 28 Tage auf; auf Anfrage stellen wir sie dir zusammen.",
+      "backups" : "Sicherungskopien: Sie werden nicht durchsucht oder verändert; die Daten entfallen dort mit dem Ablauf der jeweiligen Sicherung, spätestens nach etwa sechs Monaten."
+    }
+  },
   "sections" : [ {
     "key" : "account",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "ACCOUNT",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "DISCORD" ],
     "rows" : [ {
       "id" : "<uuid>",
       "username" : "ZzzExportSubjectZzz",
       "display_name" : "Zzz Subject Display",
       "email" : null,
       "description" : "Fliegt oft mit #OTHER_MEMBER# und ZzzExportExternalZzz",
-      "user_rank" : 1,
-      "join_date" : null,
-      "discord_user_id" : null,
-      "discord_guild_nickname" : null,
       "rsi_handle" : null,
-      "approval_status" : "ACTIVE",
-      "approved_at" : null,
       "created_at" : "<instant>",
       "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
+    "key" : "accountStatus",
+    "right" : "ART_15",
+    "activity" : "ACCOUNT",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS", "SYSTEM", "DISCORD" ],
+    "rows" : [ {
+      "user_rank" : 1,
+      "join_date" : null,
+      "approval_status" : "ACTIVE",
+      "approved_at" : null,
+      "discord_user_id" : null,
+      "discord_guild_nickname" : null,
+      "in_keycloak" : false,
+      "enabled_in_keycloak" : true,
+      "keycloak_absent_since" : null,
+      "last_read_announcement_id" : null
+    } ],
+    "truncated" : false
+  }, {
     "key" : "homeLocationPreference",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "home_location" : "Zzz Export Hub",
+      "created_at" : "<instant>",
       "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "termsAcceptances",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "TERMS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "terms_version" : "2026-01",
       "accepted_at" : "<instant>"
@@ -42,40 +150,57 @@
     "truncated" : false
   }, {
     "key" : "registrationDecisions",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "ACCOUNT",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "decision" : "APPROVED",
       "reason" : "Freigabe nach Absprache mit #OTHER_MEMBER#",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "deletionRequests",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "DATA_SUBJECT_REQUESTS",
+    "retention" : "DELETION_REQUEST",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "status" : "PENDING",
       "erase_history_requested" : false,
       "decision_note" : null,
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "decided_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "orgUnitMemberships",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "ACCOUNT",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "org_unit" : "IRIDIUM",
       "shorthand" : "IRI",
       "kind" : "SQUADRON",
       "role" : "MEMBER",
+      "kommando_group" : null,
       "is_logistician" : false,
       "is_mission_manager" : false,
-      "joined_at" : "<instant>"
+      "joined_at" : "<instant>",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "realmRoles",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "ACCOUNT",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "code" : "ZZZ_EXPORT_ROLE",
       "role" : "ZZZ Export Role"
@@ -83,7 +208,10 @@
     "truncated" : false
   }, {
     "key" : "orgUnitsAsGrandAdmiral",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "org_unit" : "Zzz Export Leitung",
       "shorthand" : "ZXL",
@@ -92,7 +220,10 @@
     "truncated" : false
   }, {
     "key" : "warehouseContributions",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "amount" : 40.0,
       "quality" : 500,
@@ -100,25 +231,76 @@
       "stolen" : false,
       "note" : "Lager von ZzzExportSubjectZzz fuer #OTHER_MEMBER#",
       "material" : "Zzz Export Ore",
+      "item" : null,
       "location" : "Zzz Export Hub",
-      "created_at" : "<instant>"
+      "org_unit" : "IRIDIUM",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "warehouseReservations",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "reservation_kind" : "JOB_ORDER",
+      "material" : "Zzz Export Ore",
+      "item" : null,
+      "job_order" : <n>,
+      "mission" : null,
+      "donation_created_at" : null,
+      "amount" : 5.0,
+      "delivered" : false,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "salePriceBasis",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "sale_price_basis" : "LOWEST",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "hangar",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "name" : "Schiff von ZzzExportSubjectZzz und #OTHER_MEMBER#",
       "ship_type" : "Zzz Export Hull",
       "insurance" : "LTI",
       "fitted" : false,
       "location" : "Zzz Export Hub",
-      "created_at" : "<instant>"
+      "org_unit" : null,
+      "origin" : "UNKNOWN",
+      "origin_locked" : false,
+      "production_status" : null,
+      "pledge_id" : null,
+      "pledge_date" : null,
+      "pledge_cost" : null,
+      "pledge_cost_currency" : null,
+      "meltable" : null,
+      "giftable" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "homeLocationChoices",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "patch" : "0.9",
       "home_location" : "Zzz Export Hub",
@@ -130,19 +312,28 @@
     "truncated" : false
   }, {
     "key" : "connectedApps",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "CONNECTION",
+    "sources" : [ "SYSTEM", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "client_id" : "zzz-export-client",
       "client" : "Zzz Export Client",
       "label" : "Rechner von #OTHER_MEMBER#",
+      "key_thumbprint" : "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "first_seen_at" : "<instant>",
       "last_seen_at" : "<instant>",
-      "revoked_at" : null
+      "revoked_at" : null,
+      "created_at" : "<instant>",
+      "updated_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "connectedAppRevocations",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "CONNECTION",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "client_id" : "zzz-export-client",
       "client" : "Zzz Export Client",
@@ -151,47 +342,70 @@
     "truncated" : false
   }, {
     "key" : "exchangeChanges",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "EXCHANGE_NINETY_DAYS",
+    "sources" : [ "SYSTEM" ],
     "rows" : [ {
       "resource" : "STOCK",
       "entity_key" : "m:<uuid>|l:<uuid>|q:500|s:0",
+      "org_unit" : null,
       "source_channel" : "system",
       "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
       "changed_at" : "<instant>"
     }, {
       "resource" : "SHIP",
       "entity_key" : "<uuid>",
+      "org_unit" : null,
       "source_channel" : "system",
       "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
       "changed_at" : "<instant>"
     }, {
       "resource" : "BLUEPRINT",
       "entity_key" : "export-ZzzExportSubjectZzz",
+      "org_unit" : null,
       "source_channel" : "system",
       "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
       "changed_at" : "<instant>"
     }, {
       "resource" : "REFINERY_ORDER",
       "entity_key" : "<uuid>",
+      "org_unit" : null,
       "source_channel" : "system",
       "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
       "changed_at" : "<instant>"
     }, {
       "resource" : "BANK_REQUEST",
       "entity_key" : "<uuid>",
+      "org_unit" : null,
       "source_channel" : "system",
       "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
       "changed_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "exchangeJournal",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "EXCHANGE_NINETY_DAYS",
+    "sources" : [ "SYSTEM", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "client_id" : "zzz-export-client",
+      "installation_key" : "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "resource" : "STOCK",
       "entity_key" : "stock-1",
       "action" : "STOCK_SET_QUANTITY",
+      "removal" : false,
       "before_state" : "{\"von\":\"#OTHER_MEMBER#\"}",
       "after_state" : "{\"an\":\"#OTHER_MEMBER#\"}",
       "recorded_at" : "<instant>",
@@ -200,20 +414,32 @@
     "truncated" : false
   }, {
     "key" : "exchangeBulkUndoSkips",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "EXCHANGE_NINETY_DAYS",
+    "sources" : [ "OTHER_MEMBERS", "SYSTEM" ],
     "rows" : [ {
       "run_id" : "<uuid>",
       "client_id" : "zzz-export-client",
+      "installation_key" : null,
+      "run_resource" : null,
+      "since" : "<instant>",
+      "run_status" : "COMPLETED",
       "resource" : "STOCK",
       "reason" : "GONE",
-      "started_at" : "<instant>"
+      "started_at" : "<instant>",
+      "finished_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "exchangeShipLinks",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "SHIP_LINK",
+    "sources" : [ "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "client_id" : "zzz-export-client",
+      "installation_key" : "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "external_id" : "ext-1",
       "ship_id" : "<uuid>",
       "created_at" : "<instant>"
@@ -221,17 +447,24 @@
     "truncated" : false
   }, {
     "key" : "exchangeRefineryOrderKeys",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "CLIENT_ORDER_KEY",
+    "sources" : [ "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "client_id" : "zzz-export-client",
       "client_key" : "key-1",
       "refinery_order_id" : "<uuid>",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "retired_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "connectedAppsNameWithholding",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "withhold_name" : true,
       "created_at" : "<instant>",
@@ -240,56 +473,122 @@
     "truncated" : false
   }, {
     "key" : "personalInventory",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "name" : "Probe #OTHER_MEMBER#",
       "quantity" : 1,
       "location_name_snapshot" : "Export City",
       "note" : "Uebergabe an #OTHER_MEMBER# erledigt",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "personalBlueprints",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "product_name" : "Export Product",
       "acquired_at" : null,
       "note" : "Plan von #OTHER_MEMBER#",
-      "created_at" : "<instant>"
+      "source" : null,
+      "source_client_id" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "blueprintImportNames",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "source_system" : "SCMDB",
+      "external_name" : "Fremdname von ZzzExportSubjectZzz",
+      "product_key" : "export-ZzzExportSubjectZzz",
+      "product_name" : "Export Product",
+      "note" : "Gelernt mit #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "materialImportNames",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "material" : "Zzz Export Ore",
+      "source_system" : "UEX",
+      "external_name" : "Erzname von ZzzExportSubjectZzz",
+      "external_key" : null,
+      "external_uuid" : null,
+      "external_code" : null,
+      "note" : "Angelegt mit #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "notifications",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "NOTIFICATIONS",
+    "retention" : "NOTIFICATION_WINDOWS",
+    "sources" : [ "OTHER_MEMBERS", "SYSTEM" ],
     "rows" : [ {
       "type" : "JOB_ORDER_CREATED",
       "entity_type" : null,
       "params" : "{\"actor\":\"#OTHER_MEMBER#\"}",
+      "org_unit_name" : null,
+      "org_unit_kind" : null,
+      "role_audience" : "DIRECT",
       "is_read" : false,
       "read_at" : null,
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "notificationMutes",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "NOTIFICATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "notification_type" : "JOB_ORDER_CREATED",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "notificationRuleTargets",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "NOTIFICATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "rule" : "Regel fuer #OTHER_MEMBER#",
-      "kind" : "SPECIFIC_USER"
+      "kind" : "SPECIFIC_USER",
+      "role_code" : null,
+      "org_relative_role" : null,
+      "context_role" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "missionsOwned",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "REASSIGNED_ON_DELETION",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "name" : "Konvoi mit #OTHER_MEMBER#",
       "description" : "Absprache mit ZzzExportExternalZzz und #OTHER_MEMBER#",
@@ -302,20 +601,61 @@
     "truncated" : false
   }, {
     "key" : "missionParticipations",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "mission" : "Konvoi mit #OTHER_MEMBER#",
       "comment" : "Dabei mit #OTHER_MEMBER#",
       "payout_preference" : "PERSONAL",
       "is_mission_lead_participant" : false,
+      "desired_job_type" : null,
+      "planned_job_type" : null,
+      "squadron" : null,
+      "org_units" : null,
       "start_time" : null,
       "end_time" : null,
-      "created_at" : null
+      "created_at" : null,
+      "updated_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "missionCrewAssignments",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "mission" : "Konvoi mit #OTHER_MEMBER#",
+      "unit" : "Hornet von #OTHER_MEMBER#",
+      "ship_type" : "Zzz Export Hull",
+      "job_types" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "missionFinanceEntries",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "mission" : "Konvoi mit #OTHER_MEMBER#",
+      "type" : "EXPENSE",
+      "amount" : 250.0000,
+      "note" : "Treibstoff mit #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "missionsManaged",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "mission" : "Konvoi mit #OTHER_MEMBER#",
       "status" : "PLANNED"
@@ -323,7 +663,10 @@
     "truncated" : false
   }, {
     "key" : "missionsAsPartyLead",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "mission" : "Bergung mit #OTHER_MEMBER#",
       "status" : "PLANNED",
@@ -332,27 +675,59 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "operationPayouts",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "operation" : "Operation mit #OTHER_MEMBER#",
+      "paid_out" : true,
+      "paid_out_at" : "<instant>",
+      "settlement_fee_rate" : null,
+      "settlement_calculated_at" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "missionUnitResponsibilities",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "mission" : "Konvoi mit #OTHER_MEMBER#",
       "unit" : "Hornet von #OTHER_MEMBER#",
       "ship_type" : "Zzz Export Hull",
       "high_value_unit" : true,
-      "created_at" : null
+      "frequency" : null,
+      "created_at" : null,
+      "updated_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "refineryOrdersOwned",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "REASSIGNED_ON_DELETION",
+    "sources" : [ "MEMBER", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "status" : "OPEN",
       "started_at" : null,
       "duration_minutes" : 60,
+      "refining_method" : null,
       "expenses" : 100.0,
+      "other_expenses" : null,
       "ore_sales" : null,
       "location" : "Zzz Export Hub",
+      "org_unit" : null,
+      "mission" : null,
+      "stored_at" : null,
+      "ready_notified_at" : null,
+      "canceled_by_patch_change" : false,
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "created_source" : "WEB",
       "created_client" : null,
       "last_change_source" : "WEB",
@@ -363,25 +738,51 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "refineryOrderGoods",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "REASSIGNED_ON_DELETION",
+    "sources" : [ "MEMBER", "CONNECTED_APPLICATION" ],
+    "rows" : [ {
+      "order_started_at" : null,
+      "input_material" : "Zzz Export Ore",
+      "input_quantity" : 120,
+      "quality" : 700,
+      "output_material" : "Zzz Export Ore",
+      "output_quantity" : 90,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "jobOrderAssignments",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "display_id" : <n>,
       "type" : "MATERIAL",
       "status" : "OPEN",
       "note" : "Uebernommen von #OTHER_MEMBER#",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "materialClaims",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "job_order" : <n>,
       "material" : "Zzz Export Ore",
       "amount" : 5.0,
       "quality_requirement" : "GOOD",
+      "claiming_unit" : "IRIDIUM",
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "ended_at" : null,
       "credited_amount" : 0.0,
       "changes" : "[]",
@@ -390,7 +791,10 @@
     "truncated" : false
   }, {
     "key" : "jobOrderMoneyHolders",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "job_order" : <n>,
       "holder_id" : "<uuid>",
@@ -399,42 +803,60 @@
     "truncated" : false
   }, {
     "key" : "jobOrderMoneyOperations",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "job_order" : <n>,
       "operation_id" : "<uuid>",
       "holder_id" : "<uuid>",
       "kind" : "PROVISION",
+      "selection_kind" : "ACCOUNTLESS",
       "amount" : "17",
       "bank_handling" : false,
       "recorded_at" : "<instant>",
+      "effective_at" : null,
+      "fee_rate" : null,
       "fee" : null,
-      "new_provision" : null
+      "new_provision" : null,
+      "recorded_by_patch_change" : false
     }, {
       "job_order" : <n>,
       "operation_id" : "<uuid>",
       "holder_id" : "<uuid>",
       "kind" : "PURPOSE_HANDOVER",
+      "selection_kind" : "EXISTING",
       "amount" : "3",
       "bank_handling" : false,
       "recorded_at" : "<instant>",
+      "effective_at" : null,
+      "fee_rate" : "0",
       "fee" : "0",
-      "new_provision" : "0"
+      "new_provision" : "0",
+      "recorded_by_patch_change" : false
     }, {
       "job_order" : <n>,
       "operation_id" : "<uuid>",
       "holder_id" : "<uuid>",
       "kind" : "CORRECTION",
+      "selection_kind" : "EXISTING",
       "amount" : "0",
       "bank_handling" : false,
       "recorded_at" : "<instant>",
+      "effective_at" : null,
+      "fee_rate" : null,
       "fee" : null,
-      "new_provision" : null
+      "new_provision" : null,
+      "recorded_by_patch_change" : false
     } ],
     "truncated" : false
   }, {
     "key" : "jobOrderMoneyRecipients",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "job_order" : <n>,
       "recipient_id" : "<uuid>",
@@ -446,17 +868,24 @@
     "truncated" : false
   }, {
     "key" : "jobOrderMoneyTargetChanges",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "job_order" : <n>,
       "previous_target" : "85",
       "target" : "80",
+      "client_id" : null,
       "recorded_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "jobOrderMoneyHolderChanges",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "job_order" : <n>,
       "holder_id" : "<uuid>",
@@ -469,20 +898,29 @@
     "truncated" : false
   }, {
     "key" : "marketOffers",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "offer_kind" : "ITEM",
       "item_name" : "Zzz Angebot",
+      "item_quantity" : 3,
       "offered_amount" : null,
       "remark" : "Abholung bei #OTHER_MEMBER#",
+      "org_unit" : null,
       "status" : "ACTIVE",
       "released_at" : "<instant>",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "jobOrderMoneyCorrections",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "job_order" : <n>,
       "correction_operation_id" : "<uuid>",
@@ -495,12 +933,17 @@
       "fee" : "0",
       "previous_credit" : null,
       "credit" : null,
+      "attribution_removed" : false,
+      "remove_attribution_requested" : false,
       "recorded_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "jobOrderLinkedMoneyAttempts",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "job_order" : <n>,
       "operation_id" : "<uuid>",
@@ -508,18 +951,26 @@
       "kind" : "PROVISION",
       "state" : "WAITING",
       "active" : true,
+      "selection_kind" : "EXISTING",
+      "bank_type" : "DEPOSIT",
       "amount" : "21",
       "new_provision" : "21",
+      "fee_rate" : "0.005",
       "fee" : "0",
       "fee_funding" : "DEPOSITOR",
+      "source_binding" : "0",
       "actual_payment" : true,
+      "cancelled_by_patch_change" : false,
       "submitted_at" : "<instant>",
       "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "jobOrdersCreatedThroughClients",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "CLIENT_ORDER_WINDOW",
+    "sources" : [ "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "job_order" : <n>,
       "client" : "zzz-export-client",
@@ -528,109 +979,169 @@
     "truncated" : false
   }, {
     "key" : "marketRequests",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "request_kind" : "ITEM",
       "item_name" : "Zzz Gesuch",
+      "item_quantity" : 2,
       "requested_amount" : null,
       "min_quality" : null,
       "remark" : "Melden bei #OTHER_MEMBER#",
+      "org_unit" : null,
       "status" : "ACTIVE",
       "posted_at" : "<instant>",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "marketInterests",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "item_name" : "Zzz Fremdes Angebot",
       "offer_kind" : "ITEM",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "marketRequestInterests",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "request_kind" : "ITEM",
       "item_name" : "Zzz Fremdes Gesuch",
       "material" : null,
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "bankHolderRegistration",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "BANK_RECORDS_PERMANENT",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "handle" : "ZzzExportSubjectZzz",
       "active" : true,
       "role_managed" : false,
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "bankAccountGrants",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "account_no" : "ZZZ-EXPORT-1",
       "account" : "Kasse von #OTHER_MEMBER#",
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "bankAccountBookingGrants",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "account_no" : "ZZZ-EXPORT-1",
       "account" : "Kasse von #OTHER_MEMBER#",
       "can_deposit" : true,
       "can_withdraw" : false,
       "can_transfer" : true,
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "bankApprovalLimits",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "account_no" : "ZZZ-EXPORT-1",
       "account" : "Kasse von #OTHER_MEMBER#",
       "limit_amount" : 5000.0000,
-      "created_at" : "<instant>"
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "bankBookingsAsCounterparty",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "BANK_RECORDS_PERMANENT",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "type" : "DEPOSIT",
       "note" : "Einzahlung von #OTHER_MEMBER#",
       "justification" : "Abgesprochen mit ZzzExportExternalZzz",
       "transfer_fee" : 0.0000,
-      "created_at" : "<instant>"
+      "counterparty_org_unit_name" : null,
+      "reverses_booking" : false,
+      "created_at" : "<instant>",
+      "effective_at" : null,
+      "postings" : "[{\"amount\": 1500.0000, \"accountNo\": \"ZZZ-EXPORT-1\"}]"
     } ],
     "truncated" : false
   }, {
     "key" : "bankRequestsRaised",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "MEMBER", "CONNECTED_APPLICATION" ],
     "rows" : [ {
       "type" : "DEPOSIT",
       "amount" : 1500.0000,
+      "account_no" : "ZZZ-EXPORT-1",
+      "account" : "Kasse von #OTHER_MEMBER#",
+      "target_account_no" : null,
+      "target_account" : null,
+      "counterparty_org_unit_name" : null,
       "note" : "Einzahlung von #OTHER_MEMBER#",
       "justification" : "Abgesprochen mit #OTHER_MEMBER#",
+      "purpose_kind" : null,
+      "split_enabled" : false,
+      "split_percent" : null,
+      "applicable_limit" : null,
+      "requires_owner_approval" : false,
+      "required_approver" : null,
+      "owner_approval_granted" : false,
+      "owner_approval_granted_at" : null,
       "status" : "PENDING",
+      "cancelled_by_patch_change" : false,
       "client_id" : null,
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "decided_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "bankRequestsAsCounterparty",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "type" : "DEPOSIT",
       "amount" : 1500.0000,
+      "account_no" : "ZZZ-EXPORT-1",
+      "account" : "Kasse von #OTHER_MEMBER#",
       "note" : "Einzahlung von #OTHER_MEMBER#",
       "justification" : "Abgesprochen mit #OTHER_MEMBER#",
       "status" : "PENDING",
@@ -640,7 +1151,10 @@
     "truncated" : false
   }, {
     "key" : "bankRequestsAsCustodian",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "NAMES_REMOVED_AFTER_THREE_YEARS",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "type" : "AUTHORISATION",
       "amount" : 6000000.0000,
@@ -654,17 +1168,38 @@
     "truncated" : false
   }, {
     "key" : "bankFundsAuthorisations",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "BANK_RECORDS_PERMANENT",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "amount" : 6000000.0000,
+      "account_no" : "ZZZ-EXPORT-1",
+      "account" : "Kasse von #OTHER_MEMBER#",
       "authorised_at" : "<instant>",
       "member_authorised" : false,
       "member_is_custodian" : true
     } ],
     "truncated" : false
   }, {
+    "key" : "bankCustodianPostings",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "BANK_RECORDS_PERMANENT",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "type" : "DEPOSIT",
+      "amount" : 1500.0000,
+      "created_at" : "<instant>",
+      "effective_at" : null
+    } ],
+    "truncated" : false
+  }, {
     "key" : "auditActionsByMember",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "AUDIT",
+    "retention" : "AUDIT_TWENTY_FOUR_MONTHS",
+    "sources" : [ "SYSTEM" ],
     "rows" : [ {
       "occurred_at" : "<instant>",
       "domain" : "JOB_ORDER",
@@ -674,7 +1209,10 @@
     "truncated" : false
   }, {
     "key" : "auditActionsOnMember",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "AUDIT",
+    "retention" : "AUDIT_TWENTY_FOUR_MONTHS",
+    "sources" : [ "SYSTEM" ],
     "rows" : [ {
       "occurred_at" : "<instant>",
       "domain" : "JOB_ORDER",
@@ -683,24 +1221,35 @@
     "truncated" : false
   }, {
     "key" : "bankAuditActionsByMember",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "AUDIT",
+    "retention" : "AUDIT_TWENTY_FOUR_MONTHS",
+    "sources" : [ "SYSTEM" ],
     "rows" : [ {
       "occurred_at" : "<instant>",
       "event_type" : "ACCOUNT_CREATED",
+      "account_no" : null,
       "client_id" : null
     } ],
     "truncated" : false
   }, {
     "key" : "bankAuditActionsOnMember",
-    "legalBasis" : "ART_15",
+    "right" : "ART_15",
+    "activity" : "AUDIT",
+    "retention" : "AUDIT_TWENTY_FOUR_MONTHS",
+    "sources" : [ "SYSTEM" ],
     "rows" : [ {
       "occurred_at" : "<instant>",
-      "event_type" : "ACCOUNT_CREATED"
+      "event_type" : "ACCOUNT_CREATED",
+      "account_no" : null
     } ],
     "truncated" : false
   }, {
     "key" : "payoutPreference",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "default_payout_preference" : "DONATE",
       "created_at" : "<instant>",
@@ -709,7 +1258,10 @@
     "truncated" : false
   }, {
     "key" : "blueprintSharing",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "share_globally" : true,
       "created_at" : "<instant>",
@@ -718,7 +1270,10 @@
     "truncated" : false
   }, {
     "key" : "activeOrgUnitChoice",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "org_unit" : "IRIDIUM",
       "shorthand" : "IRI",
@@ -729,44 +1284,125 @@
     "truncated" : false
   }, {
     "key" : "supplyDonations",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "DONATION",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "status" : "RECEIVED",
       "entry" : "Zzz Export Ore",
       "quality" : 500,
       "pledged_amount" : 4.0,
       "received_amount" : 4.0,
+      "received_at" : "<instant>",
+      "withdrawn_by_patch_change" : false,
       "receiving_unit" : "IRIDIUM"
     } ],
     "truncated" : false
   }, {
     "key" : "purchasingDeals",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "PURCHASING",
+    "retention" : "PURCHASING_PERMANENT",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
+      "deal_no" : <n>,
       "created_at" : "<instant>",
+      "updated_at" : "<instant>",
       "status" : "SETTLED",
       "entry" : "Zzz Export Ore",
+      "quality_tier" : null,
       "amount" : 4.0,
       "unit_price" : 100,
       "total" : 400,
       "payment_model" : "ADVANCE",
-      "risk_class" : "A"
+      "risk_class" : "A",
+      "escort_wish" : false,
+      "raising_unit" : "IRIDIUM",
+      "delivery_closed" : false,
+      "settlement_due_at" : null,
+      "overdue_notified_at" : null
     } ],
     "truncated" : false
   }, {
     "key" : "purchasingAppointments",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "PURCHASING_PERMANENT",
+    "sources" : [ "OTHER_MEMBERS" ],
     "rows" : [ {
       "appointed_at" : "<instant>",
       "valid_until" : null,
       "monthly_limit" : null,
-      "revoked_at" : null
+      "revoked_at" : null,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingDealDeliveries",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "PURCHASING_PERMANENT",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "deal_no" : <n>,
+      "amount" : 4.0,
+      "location" : "Zzz Export Hub",
+      "status" : "PARTIALLY_ACCEPTED",
+      "accepted_amount" : 3.0,
+      "rejected_amount" : 1.0,
+      "reject_reason" : "DAMAGED",
+      "measured_quality" : 500,
+      "accepted_at" : "<instant>",
+      "recorded_by_member" : true,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingDealSettlements",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "PURCHASING_PERMANENT",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "deal_no" : <n>,
+      "money_received" : 400,
+      "money_paid" : 300,
+      "remainder" : 100,
+      "loss_amount" : 100,
+      "loss_reason" : "QUALITY",
+      "settled_at" : "<instant>",
+      "recorded_by_member" : true,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingDealTranches",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "PURCHASING_PERMANENT",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "deal_no" : <n>,
+      "kind" : "ADVANCE",
+      "amount" : 300,
+      "state" : "CONFIRMED",
+      "decided_at" : "<instant>",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
     "key" : "navigationPreferences",
-    "legalBasis" : "ART_15_20",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
     "rows" : [ {
       "preference_section" : "dashboard",
       "position" : 0,
@@ -777,6 +1413,17 @@
       "org_unit_id" : null,
       "range_days" : 7,
       "row_count" : 5,
+      "status_filter" : null
+    }, {
+      "preference_section" : "dashboardCustomised",
+      "position" : 0,
+      "entry_key" : "true",
+      "dashboard_mode" : "MEMBER",
+      "widget_type" : null,
+      "column_side" : null,
+      "org_unit_id" : null,
+      "range_days" : null,
+      "row_count" : null,
       "status_filter" : null
     }, {
       "preference_section" : "desktopMode",
@@ -844,6 +1491,342 @@
       "range_days" : null,
       "row_count" : null,
       "status_filter" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "registrationDecisionsMade",
+    "right" : "ART_15",
+    "activity" : "ACCOUNT",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "decision" : "APPROVED",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "erasureRequestsDecided",
+    "right" : "ART_15",
+    "activity" : "DATA_SUBJECT_REQUESTS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "status" : "DECLINED",
+      "erase_history_requested" : false,
+      "decided_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "bankBookingsMade",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "type" : "DEPOSIT",
+      "transfer_fee" : 0.0000,
+      "created_at" : "<instant>",
+      "effective_at" : null,
+      "postings" : "[{\"amount\": 700.0000, \"accountNo\": \"ZZZ-EXPORT-1\"}]"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "bankRequestsDecided",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "type" : "DEPOSIT",
+      "amount" : 900.0000,
+      "account_no" : "ZZZ-EXPORT-1",
+      "target_account_no" : null,
+      "status" : "REJECTED",
+      "decided_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "bankOwnerApprovalsGiven",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "type" : "DEPOSIT",
+      "amount" : 900.0000,
+      "account_no" : "ZZZ-EXPORT-1",
+      "owner_approval_granted" : true,
+      "owner_approval_granted_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "bankAccountGrantsGiven",
+    "right" : "ART_15",
+    "activity" : "BANKING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "account_no" : "ZZZ-EXPORT-1",
+      "can_deposit" : true,
+      "can_withdraw" : false,
+      "can_transfer" : false,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingAppointmentsMade",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "appointed_at" : "<instant>",
+      "revoked_at" : null,
+      "appointed_by_member" : true,
+      "revoked_by_member" : false
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingPartnersEntered",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "kind" : "ORG",
+      "channel" : "OTHER",
+      "contact_via" : "OTHER",
+      "status" : "ACTIVE",
+      "erased" : false,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingPausesSet",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "scope" : "ORGANISATION",
+      "org_unit" : null,
+      "reason" : "Notiz zu #OTHER_MEMBER#",
+      "paused" : true,
+      "paused_at" : "<instant>"
+    }, {
+      "scope" : "UNIT",
+      "org_unit" : "IRIDIUM",
+      "reason" : "Notiz zu #OTHER_MEMBER#",
+      "paused" : true,
+      "paused_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingDeliveriesHandled",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "deal_no" : <n>,
+      "amount" : 4.0,
+      "status" : "PARTIALLY_ACCEPTED",
+      "accepted_amount" : 3.0,
+      "rejected_amount" : 1.0,
+      "reject_reason" : "DAMAGED",
+      "measured_quality" : 500,
+      "accepted_at" : "<instant>",
+      "recorded_by_member" : false,
+      "accepted_by_member" : true,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "purchasingSettlementsRecorded",
+    "right" : "ART_15",
+    "activity" : "PURCHASING",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "deal_no" : <n>,
+      "money_received" : 400,
+      "money_paid" : 300,
+      "remainder" : 100,
+      "loss_amount" : 100,
+      "loss_reason" : "QUALITY",
+      "settled_at" : "<instant>",
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "supplyDonationsReceived",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "received_at" : "<instant>",
+      "entry" : "Zzz Export Ore",
+      "quality" : 500,
+      "received_amount" : 4.0,
+      "receiving_unit" : "IRIDIUM"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "supplyNeedsRaised",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "org_unit" : "IRIDIUM",
+      "entry" : "Zzz Export Ore",
+      "quality_tier" : null,
+      "amount" : 6.0,
+      "fulfilled_amount" : 0.0,
+      "purchased_amount" : 0.0,
+      "priority" : "HIGH",
+      "purchasable" : true,
+      "purchase_reason" : "Notiz zu #OTHER_MEMBER#",
+      "max_unit_price" : 120,
+      "status" : "OPEN",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "jobOrderHandoversHandled",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "handover_kind" : "ORDER",
+      "job_order" : <n>,
+      "handover_time" : "<instant>",
+      "executed_by_member" : true,
+      "handed_over_by_member" : false,
+      "created_at" : "<instant>"
+    }, {
+      "handover_kind" : "ITEM",
+      "job_order" : <n>,
+      "handover_time" : "<instant>",
+      "executed_by_member" : false,
+      "handed_over_by_member" : true,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "operationPayoutsMarked",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "operation" : "Operation mit #OTHER_MEMBER#",
+      "paid_out" : true,
+      "paid_out_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "exchangeBulkUndosStarted",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "EXCHANGE_NINETY_DAYS",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "client_id" : "zzz-export-client",
+      "resource" : null,
+      "since" : "<instant>",
+      "status" : "COMPLETED",
+      "members_total" : 1,
+      "members_done" : 0,
+      "members_failed" : 0,
+      "restored" : 0,
+      "skipped" : 0,
+      "started_at" : "<instant>",
+      "finished_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "catalogueImportsStarted",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "CATALOGUE_IMPORT_JOB",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "kind" : "APPLY",
+      "status" : "SUCCEEDED",
+      "file_size_bytes" : null,
+      "create_items_and_ships" : false,
+      "override_mass_guard" : false,
+      "started_at" : "<instant>",
+      "finished_at" : "<instant>",
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "catalogueImportsApplied",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ADMIN_ACT_PERMANENT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "channel" : "LIVE",
+      "build_branch" : "sc-alpha-4.4",
+      "build_version" : "4.4.0",
+      "patch_version" : null,
+      "tool_version" : null,
+      "exported_at" : null,
+      "applied_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "catalogueReviewsResolved",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ADMIN_ACT_PERMANENT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "kind" : "ITEM",
+      "reason" : "UNCLEAR_PLAYABILITY",
+      "resolution" : "KEEP",
+      "status" : "REVIEWED",
+      "resolved_at" : "<instant>",
+      "resolved_by_member" : true,
+      "repair_queued_by_member" : false,
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "patchChangesTriggered",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ADMIN_ACT_PERMANENT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "label" : "0.9",
+      "kind" : "REBUILD",
+      "live_at" : "<instant>",
+      "triggered_at" : "<instant>",
+      "phase_ended_at" : null,
+      "cancel_refinery_orders" : true,
+      "currency_wipe" : false,
+      "home_location_prompt" : true,
+      "triggered_by_member" : true,
+      "phase_ended_by_member" : false
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "defaultBlueprintsAdded",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ADMIN_ACT_PERMANENT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "product_name" : "Zzz Export Default",
+      "created_at" : "<instant>"
     } ],
     "truncated" : false
   } ]

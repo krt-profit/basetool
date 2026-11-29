@@ -78,15 +78,17 @@ which is not a success-path reload but a freshness guarantee for a document the 
 its back/forward cache — and (3) the context reload of REQ-ORG-032: a tab of the same browser that
 still shows another active org unit than the one just chosen reloads, after asking through a KRT
 dialog when it holds unsaved input. It is not a success-path reload of the acting tab either; the
-acting tab switches by its own navigation.
+acting tab switches by its own navigation. (4) The reload a member asks for with *Neu laden* on the notice
+of a new version (REQ-FE-042); the page never reloads by itself after a release.
 
 **Acceptance**
 
 - [ ] After the action, the URL and document are unchanged and the affected node(s) reflect the new
   state (badges, totals and status cells re-derived in the success handler, not by a reload).
 - [ ] No `location.reload()` runs on the success path; the only success-path-adjacent reloads are a
-  user-accepted optimistic-lock confirm, the bfcache history-restore refresh (REQ-FE-008) and the
-  context reload of another tab (REQ-ORG-032).
+  user-accepted optimistic-lock confirm, the bfcache history-restore refresh (REQ-FE-008), the
+  context reload of another tab (REQ-ORG-032) and the reload a member asks for after a release
+  (REQ-FE-042).
 - [ ] Derived UI that lives **outside** the swapped fragment is refreshed too — an emptied list
   restores its "no entries" placeholder, and a count or server-derived value shown in a separate
   modal/header reflects the new state (when a fragment swap cannot cover it, the handler patches it
@@ -178,13 +180,20 @@ re-authentication signal through instead of answering `500`. Tests:
 submit button for the whole in-flight round-trip and re-enables it when the request settles (success
 / error / network), so a double-click cannot fire a second duplicate write — a silent duplicate
 finance-ledger row, a self-409 stale-version PUT, or a 404-toasting second DELETE over a succeeding
-navigation. The button is captured on the capture-phase document `submit` listener and MUST be
-consumed + disabled **synchronously** at the top of `write()` / `submitForm()`, during the same
-submit-event dispatch — **before** `runSerialized` defers the send **and before** the capture
-listener's clearing microtask runs. Consuming it later inside the deferred `send()` always loses the
-FIFO microtask race to the clear and leaves the button enabled (the dead-guard regression #970
-shipped and #1133 restored). A raw-`fetch` call site that does not go through `write`/`submitForm`
-MUST pass an explicit `submitter` (e.g. the operation-detail delete form).
+navigation. The button is captured on the capture-phase document `submit` listener and kept until
+the task of the submit ends: a submit the browser dispatches from a click runs a microtask checkpoint
+after each listener, so a microtask would forget the button before the form's own submit listener
+runs. A later submit's button is never cleared by an earlier one's task end. The button MUST be
+consumed + disabled **synchronously** at the top of `write()` / `submitForm()`, in the task of the
+submit — **before** `runSerialized` defers the send. Consuming it later inside the deferred
+`send()` leaves the button enabled (the dead-guard regression #970 shipped and #1133 restored). A
+write a submit listener starts only after an `await` (a confirm dialog, a read) runs in a later task
+and MUST pass an explicit `submitter`, as must a raw-`fetch` call site that does not go through
+`write`/`submitForm` (e.g. the operation-detail delete form). The same button names the form whose
+unsaved mark a 2xx clears (REQ-FE-024). A submit that sends several writes names the button of each:
+the profile's save-all passes each section's own save button, and a write that saves no form passes
+`submitter: false` and never takes the button, as the dashboard's layout write ahead of a new
+widget's options write does.
 
 **Acceptance**
 
@@ -195,6 +204,10 @@ MUST pass an explicit `submitter` (e.g. the operation-detail delete form).
   native-submit fallback, and does not full-page reload on success.
 - [ ] A double-click on a submit button driving a `krtFetch.write` / `submitForm` fires exactly one
   request; the button is disabled synchronously on first submit and re-enabled when it settles.
+- [x] A write the form's own submit listener starts in the task of the submit knows its button
+  after the microtask checkpoint between listeners: the button is disabled during the write and a
+  2xx clears the form's unsaved mark; once the task ended, a later write never takes it
+  (`krt-fetch-read.test.mjs`).
 
 **Lint-enforced since 2026-09-22 (FE-SEC-03).** Twenty-three `fetch` writes in fifteen files had
 drifted back past the review guard — each with its own CSRF read and, mostly, no retry-on-403, no
@@ -219,7 +232,7 @@ a followed redirect.
 > `XMLHttpRequest` everywhere. That also closes the gap of an init built in another function.
 
 **Enforced by:** `:frontend:lintJs` (`no-restricted-globals`, `no-restricted-properties`),
-`:frontend:testEslintBans`, per-area double-submit e2e (incl.
+`:frontend:testEslintBans`, `scripts/krt-fetch-read.test.mjs` (`:frontend:testKrtFetchReadJs`), per-area double-submit e2e (incl.
 `AdminMaterialCreateInPlaceE2eTest`) · **Code:** `krt-fetch.js` (`write`, `submitForm`, `send`,
 `resolveSubmitter`), `eslint.config.mjs` · **Issues:** #572, #916, #1133
 
@@ -926,9 +939,14 @@ single authenticated socket cannot grow the per-topic presence map without limit
 full-map snapshot rebuild-and-broadcast blow-up that looping `focus` frames with unique section keys
 would otherwise drive.
 
-An incoming refresh must **never yank a section out from under an active edit**: while a modal is open
-(or focus sits inside the target section's container) the refresh is deferred behind a DS-styled
-"Aktualisierungen verfügbar" pill (no native dialog) that applies the held-back sections on click.
+An incoming refresh must **never yank a section out from under an active edit**: while a modal is open,
+focus sits inside the target section's container, or that container holds a form with unsaved edits
+(REQ-FE-024), the refresh is deferred behind a DS-styled "Aktualisierungen verfügbar" pill (no native
+dialog) that applies, on click, the held-back sections nothing holds any more. A click never discards
+an unsaved form; a section such a form holds back re-renders by itself once the form is saved or
+reset, and focus inside that form, such as on its save or discard button, no longer holds it back.
+The pill sits above a page's sticky form action bar (`.form-actions--sticky`), so it never covers a
+form's save button.
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
 random()*COALESCE_MS` — so peers that all received the same `changed` frame within microseconds do
 not fire their fragment refetches in one synchronized spike, #1125), and a dropped-then-reconnected
@@ -1626,6 +1644,12 @@ up to ~200 viewers spreads its fragment re-fetch herd instead of spiking. Peer-d
 always preserve the **peer's own** query state (filters, paging, view toggles — the page-URL getter
 is late-bound per viewer); only the acting client's own refresh may deliberately reset paging.
 
+**A resync never overwrites unsaved input.** A deploy closes every socket, so after each release
+every open page resyncs all its sections at once, often while its member is away from the tab. A
+section whose container holds an edited, unsaved form counts as busy like a focused one (REQ-FE-010,
+REQ-FE-024): it waits behind the pill and re-renders once that form is saved or reset, while every
+section without edits refreshes at once.
+
 **Cross-replica correctness rides Redis pub/sub** (`basetool:livesync:changed`): the relay delivers
 locally first, then publishes `{v, topic, sections, origin}`; instances skip their own origin on
 consume. A Redis outage therefore degrades to single-instance behaviour — never worse — and
@@ -1706,8 +1730,12 @@ because an ordinary navigation also ends a socket after seconds and no threshold
   lapses, without a subscribe and without a probe; a room whose re-check allows, or reaches no
   verdict, stays joined, and no room is re-checked more than once per interval.
 - [ ] A presence frame sent while its `subscribe` is still being authorized shows no dot.
+- [x] A reconnect never overwrites an edited, unsaved form in a live-synced section, even with the
+  focus elsewhere; the held-back section refreshes once the form is saved or reset, and sections
+  without edits refresh on the resync as before.
 
-**Enforced by:** `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
+**Enforced by:** `krt-live-sync.test.mjs` (a section an unsaved form holds back, the pill that leaves
+it, the refresh when the mark is cleared) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
 whitelists, publish-without-subscription, per-session rate limit, topic cap, close cleanup, plus the
 F2/#1243 abuse bounds: per-user socket cap accept/refuse/decrement/per-user, per-topic publish
 throttle across publishers, idle-bucket reaping, the keepalive sweep and the socket-lifetime timer,
@@ -2422,6 +2450,16 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   listener that submits for the same edit then clears it. Listening in the bubble phase re-armed the
   guard after the submit and warned on the next link, which is how the auto-applied terms filter
   warned on its own pager.
+- **Each edited form carries its own mark.** Beside the page-wide guard, an edit in a tracked form
+  sets `data-krt-unsaved` on that form (`krt-unsaved-marks.js`). Only a successful save clears it —
+  `krtFetch` on a 2xx for the form it submitted, or the form a submit control belongs to — or a
+  reset of the form, or `resetUnsavedChanges()`, which clears every mark. A submit alone keeps it,
+  so a save that fails or never reaches the server keeps the form marked. A fragment swap that
+  replaces the form takes the mark with it. Each clear raises `krt:unsaved-cleared` on the
+  document. Live sync holds back a section whose container holds a marked form (REQ-FE-010), and a
+  drafted form keeps its draft while it carries the mark (REQ-FE-041). An untracked dialog form
+  that keeps drafts carries the draft mark `data-krt-draft-edited` instead, which only the drafts
+  read; a clear removes either mark.
 
 **Acceptance**
 
@@ -2429,9 +2467,13 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   leaves the page without a warning.
 - [x] Typing a hangar search, which filters in place, leaves the next link unguarded.
 - [x] An unsaved edit in a data form still opens the dialog when a link is clicked.
+- [x] An edit marks only its own form; a GET or `no-track` form is never marked.
+- [x] A successful save or a reset clears the form's mark; a failed or unreachable save keeps it.
 
-**Enforced by:** `UnsavedChangesGuardE2eTest` · **Code:** `unsaved-changes.js`,
-`kernel/fragments/unsaved-modal.html`, `admin-terms.js`, `identity/admin/terms.html` · **Related:** REQ-FE-005,
+**Enforced by:** `UnsavedChangesGuardE2eTest` · `unsaved-changes.test.mjs` (marking, reset,
+submit) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
+`unsaved-changes.js`, `krt-unsaved-marks.js`, `krt-fetch.js`, `kernel/fragments/unsaved-modal.html`,
+`admin-terms.js`, `identity/admin/terms.html` · **Related:** REQ-FE-005, REQ-FE-010, REQ-FE-015,
 REQ-FE-021
 
 ### REQ-FE-025 — The route table and its gates are pinned, and every handler carries a gate
@@ -3088,3 +3130,348 @@ The generated output is build state, with declared inputs/outputs and configurat
 
 **Enforced by:** `MessageBundleConsistencyTest`, locale message coverage tests,
 `generateDefaultMessages`; ADR-0369.
+
+### REQ-FE-040 — A member is told when the tool is being updated, and the input stays
+
+A release restarts the applications in one restart window (REQ-OPS-007), and the edge answers every
+request in it with the maintenance page or its problem body (REQ-OPS-061). Every write goes through
+`krtFetch`, so a save in the window already leaves the form on the page; what was missing is the
+member knowing that, rather than reading "save failed" and reloading the page away.
+
+- **The client recognises the window.** `krt-maintenance.js` takes a `502`, a `504`, and a `503`
+  that carries the edge's `X-Basetool-Maintenance: 1` header or the
+  `…/problems/maintenance` problem type as a maintenance answer. `krtFetch` hands every answer of a
+  write and of a read to it, and a transport failure of either (not an abort) enters the mode as
+  well. A `503` of the application itself, such as a backend refusal relayed by the frontend, is no
+  maintenance answer.
+- **One banner says so.** The mode shows one banner (`.alert.krt-maintenance-banner`,
+  `role="status"`, `aria-live="polite"`) on the topmost layer, above an open dialog, centred below
+  the header, where it covers no form's sticky action bar and no live-sync pill: the tool cannot
+  be reached right now, usually because of an update; the input stays on the page; do not reload
+  (`frontend.maintenance.*`, DE and EN). The edge's English `detail` is never shown. While the mode
+  is on, error toasts stay silent: the banner is the explanation of every failure then. The page's
+  own `onError` / `onNetworkError` hooks still run, so an optimistic control is still put back.
+- **The tool says when it answers again.** While the mode is on, a probe asks `HEAD /favicon.ico`
+  every 5 s plus up to 2.5 s of jitter, with `credentials: 'omit'` and `cache: 'no-store'`: a public
+  static file the frontend serves itself, so the probe neither creates nor refreshes a session
+  (ADR-0088) and opens no new public path. The first regular answer — of the probe or of any
+  `krtFetch` request — switches the banner to "saving works again" and hides it after 8 s. The
+  member can close the banner; the next failure shows it again.
+- **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
+  can hit a request the server already processed. The member saves again once the banner says so.
+- **The page knows early.** The frontend closes every `/ws/sync` socket with `1012 Service Restart`
+  before the web server's graceful shutdown (`LiveSyncRestartNotice`, a `SmartLifecycle` in the
+  default phase) and refuses a new socket with the same code until it stops; `krt-live-sync.js`
+  enters the mode on that code and reconnects as usual. An open page therefore shows the banner as
+  the window opens, before the member presses save.
+
+**Acceptance**
+
+- [x] A maintenance answer (`502`, `504`, `503` with the header or the problem) and a transport
+  failure enter the mode; a plain `503`, a `500` and an abort do not (`krt-maintenance.test.mjs`).
+- [x] The banner shows the localized text on the topmost layer, error toasts stay silent while it
+  is on, and a dialog that closes hands it back to the body.
+- [x] The probe asks the favicon without a cookie, keeps waiting on a maintenance answer or a
+  failure, and the first regular answer switches the banner to "back" and hides it after 8 s.
+- [x] `krtFetch` hands each answer of a write and a read to the check and enters the mode on a
+  transport failure; no write is resent.
+- [x] The frontend closes every live-sync socket with `1012` ahead of the graceful shutdown and
+  refuses new ones; the client enters the mode on `1012` and still reconnects
+  (`LiveSyncWebSocketHandlerTest`, `LiveSyncRestartNoticeTest`, `LiveSyncCloseCodeWireParityTest`,
+  `krt-live-sync.test.mjs`).
+- [ ] On production, the next release shows the banner on open pages as the window opens and the
+  "back" notice once the frontend answers.
+
+**Enforced by:** `scripts/krt-maintenance.test.mjs` (`:frontend:testMaintenanceJs`),
+`scripts/krt-live-sync.test.mjs`, `LiveSyncWebSocketHandlerTest`, `LiveSyncRestartNoticeTest`,
+`LiveSyncCloseCodeWireParityTest`, `MessageBundleConsistencyTest` · **Code:**
+`static/js/kernel/krt-maintenance.js`, `krt-fetch.js` (`get`, `send`), `toast.js`, `krt-modal.js`
+(the hand-back), `krt-live-sync.js`, `kernel/livesync/LiveSyncRestartNotice`,
+`LiveSyncSessionRegistry#closeAllForRestart`, `docker/edge/include/maintenance.conf` (the header).
+
+### REQ-FE-041 — A form keeps unsaved input as a tab-scoped draft and offers it back
+
+Nothing kept a member's unsaved input once the page went away: a reload in the restart window, the
+re-authentication after an update, a phone browser discarding the background tab, an accidental
+reload. The unsaved-changes guard (REQ-FE-024) only warns before a link. A form that opts in now
+keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it back (ADR-0411).
+
+- **Opt-in.** A form carries `data-krt-draft="<form-key>"`, `data-krt-draft-version="<n>"` and the
+  restore offer `kernel/fragments/draft-offer :: draftOffer`. Drafted are the refinery-order create
+  (`refinery-order-create`), the three forms of the job-order create (`job-order-material-create`,
+  `job-order-item-create`, `job-order-auec-create`), the mission create (`mission-create`) and the
+  stock booking of the personal and the global stock (`inventory-input-own`,
+  `inventory-input-global`), each only when its page creates, never on the edit page that reuses
+  the template, and the edit forms (see *Edit forms*), each while the member may edit: the
+  refinery-order detail form (`refinery-order-edit`), the mission form on the mission's edit pane
+  (`mission-edit`), the member edit form (`member-edit`) and the six section forms of the profile
+  (`profile-description`, `profile-rsi-handle`, `profile-payout`, `profile-blueprint-sharing`,
+  `profile-name-withholding`, `profile-home-location`), and the create dialogs (see *Dialog
+  forms*): the bank movement (`bank-movement`), the org-unit bank request
+  (`org-unit-bank-request`), the supply need (`supply-need`, only while it raises a new need), the
+  supply pledge (`supply-pledge`), the pledge from the Lager (`supply-lager-pledge`), the
+  recorded donation (`supply-record`), the purchasing deal (`purchasing-deal`), the purchasing
+  partner (`purchasing-partner`, only while it adds a new partner) and the mission's added
+  participant, unit and finance entry (`mission-participant-add`, `mission-unit-add`,
+  `mission-finance-add`), the job order's material and item handover (`job-order-handover`,
+  `job-order-item-handover`) and the add-ship dialog of the own and the member hangar
+  (`hangar-ship`, `member-hangar-ship`, only while it adds a ship) and the add-entry dialog of the
+  personal inventory, own and admin (`personal-inventory-entry`, only while it adds an entry), and
+  the operation create (`operation-create`) and the bank management's account create
+  (`bank-account-create`), holder transfer (`bank-holder-transfer`) and grant (`bank-grant`).
+- **Dialog forms.** A form in a dialog (`.krt-modal-overlay`) opts in the same way and needs no
+  offer of its own. Its draft also records the opener whose click last opened the dialog (a
+  button, a `data-modal-id` or a `data-trigger` control), as a hash of the opener's id, which a page script
+  marking the bound control does not change, or, without an id, of its `data-*` attributes, which
+  name its action and the context it primes the dialog with, such as the need it acts on; the
+  context itself is never stored. The opener is the last such control clicked before the dialog
+  opened, so a dialog that opens only after the page loaded its content is matched too. A form the
+  guard does not track (`no-track`, as the bank and supply forms are) gets the draft mark
+  `data-krt-draft-edited` on a trusted edit instead of the unsaved mark; only the drafts read it,
+  so the leave warning and live sync stay as they are. A reload closes the dialog, so the page
+  shows the offer below its page head and the tabs after it, where it shows its other notices (at
+  the top of a page without a page head; `kernel/fragments/draft-offer :: draftDialogOffer`)
+  and names the dialog; restore clicks the same opener, so the page opens and primes the dialog as
+  it always does, and writes the draft once the dialog is open and done loading: a dialog that
+  loads what it shows after it opened carries `aria-busy="true"` until it has, as the material
+  handover does while it loads the order's inventory entries. A draft whose opener the page no
+  longer has is dropped. Closing a dialog keeps its draft; a page that empties its dialog when it
+  reopens it, as the supply dialogs do, drops the draft with that reset. A page that clears the leave
+  warning when its dialog closes without saving, as the hangar does, calls
+  `releaseUnsavedChanges(form)`: the form's unsaved mark becomes its draft mark (`keepAsDraft`), so
+  the warning and live sync stop counting it and the draft stays; the cleared event carries
+  `draftKept`, and a save still clears both marks and the draft. A dialog that both creates
+  and edits turns its draft off while it edits (`setDraftKey`). Controls that switch others on,
+  such as the bank dialogs' type, account and split toggle, are set first by
+  `leadingControlsAdapter` (`krt-draft-lead.js`, registered in `bank/bank-drafts.js`), so the
+  values go into enabled fields, as is the account create's type, which offers the org units that type
+  may own; the supply need's adapter (`supply/supply-needs.js`) sets its job
+  order again after the restored unit reset it. The mission's unit dialog sets its ship type first
+  (`mission/mission-detail-actions.js`); its finance dialog keeps the income or expense choice of
+  its segmented control, and its participant dialog keeps the typed name with the picked member,
+  writing both without the events that would start a new member search
+  (`mission/mission-detail-participants.js`, the search field skipped by the generic part). The
+  job order's material handover rebuilds its rows (`rowCountAdapter`, minimum 0) before their
+  entries and amounts are written; each row's quality tier and mission split are derived afresh
+  from the restored entry and amount. The item handover's lines are named by their position in the
+  order's items, so the generic part skips them and the adapter keeps each amount by its job-order
+  item (`joborder/orders-handover-drafts.js`). The personal inventory's adapter
+  (`personalinventory/personal-inventory.js`) keeps the typed location with the picked one and
+  writes both without the input event that would start a new search; the type-ahead is skipped by
+  the generic part. A choice the dialog loads only after it opened,
+  without marking itself busy, such as the pledge's stock source, is not restored.
+- **Edit forms.** An edit form marks its lock-version fields `data-krt-draft-base`. Its draft
+  records their values as its base, apart from the snapshot, so no version is ever a restored field
+  value. The key's page path names the entity, so two entities edited in one tab never share a
+  draft. A form rendered with other versions still offers the draft, and the offer says that the
+  entry was changed meanwhile and that a save refuses overlapping edits (`draft.offer.stale`).
+  Restore writes the base back, so the save is checked against the versions the edits were made
+  against: an untouched part saves, and a part a peer changed is refused by the optimistic lock
+  (HTTP 409, the form's existing conflict handling) instead of being overwritten. The
+  refinery-order detail's adapter (`refinery/refinery-order-edit-draft.js`) keeps the good id of
+  each material row and the parts the member changed (REQ-REFINERY-029): restore matches the rows
+  to the rendered goods by id, appends the rows the member added and drops the ones they removed,
+  and `finish` marks exactly the changed parts, so the save writes no other part. The mission
+  edit's adapter (`mission/mission-detail-tabs.js`) keeps which header sections (core, schedule,
+  flags) differed from their rendered values (REQ-FE-014); its `finish` counts every other section
+  as unchanged again, so the save writes only the sections the member changed, and its `reveal`
+  switches to the edit pane, where the offer sits. The mission form marks its four versions as base
+  only on the edit pane, so a mission create draft keeps matching. The member edit form has one
+  version for all of it, so a peer's save meanwhile refuses any restored save; its adapter
+  (`identity/member-edit.js`) only `reveal`s a tab that shows the form and, in `finish`, shows the
+  second Staffel slot exactly while it holds a Staffel. Each profile section is a form of its own
+  with its own draft and offer and needs no adapter: a restored section differs from its baseline,
+  so the save bar picks it up. The description and the RSI handle share the user row's version, so
+  a save of either meanwhile reports the other's draft as changed. The save bar clears the unsaved
+  mark of each section it saved, so a later section's failure leaves no draft of a saved one.
+- **A form that creates and edits.** The mission template editor (`mission-template-create`) is
+  one form for a new and an existing template. It carries its key when the page loads, and
+  `setDraftKey` turns its draft off while it edits and on again when it opens blank or from a
+  mission. Turning it off withdraws a standing offer and keeps the stored draft, which the next
+  blank editor offers again.
+- **Storage and key.** `sessionStorage` only: a draft survives a reload and the maintenance-page
+  round trip in the same tab and is gone when the tab closes, so nothing stays behind on a shared
+  device. The key is `krt-draft:` plus the member scope, the active org-unit context, the form key
+  and the page path. The member scope is `draftScope`, the first 32 hex characters of a SHA-256 of
+  the identity provider's subject (`DraftScopeAdvice`), never a name or an e-mail address; it stays
+  the same across sessions, so a draft survives a re-authentication. A page drops every draft of
+  another member scope when it loads.
+- **What is stored.** The values of the form's visible, enabled, editable controls with a name or
+  an id, while the form holds unsaved edits (the mark of REQ-FE-024), 400 ms after the last edit or
+  row change and at once when the page is hidden. Never stored: hidden fields, passwords, file
+  inputs, the CSRF token, any `version` field, read-only and disabled controls, and controls inside
+  `data-krt-draft-skip`. A searchable combobox keeps its value, label and option metadata
+  (`selection()`), so it is restored without a lookup.
+- **Rows.** A form with script-built rows registers a `KrtDraftAdapter` (`registerDraftAdapter`)
+  whose part is stored with the draft and restored before the values. Rows that differ only in
+  number use `rowCountAdapter` (`krt-draft-rows.js`): the refinery goods rows and the job-order
+  material rows; optional rows pass `minimum: 0`, as the stock booking's job-order and mission
+  allocation rows do. The stock booking's adapter also keeps the catalog mode (material or item)
+  and selects it first, because the other mode's fields are disabled. The job-order item lines
+  load their blueprints and derived materials after the item is picked and link a sub-assembly to
+  its parent line, so the generic part skips them (`data-krt-draft-skip`) and their adapter
+  (`joborder/order-item-drafts.js`) keeps each line's item and label, blueprint, amount, quality
+  per derived material and the position of its parent, and rebuilds the lines through the page's
+  line builder with fresh client line ids. The mission create's adapter
+  (`mission/mission-create-draft.js`) keeps the planning rows of each section (objectives, steps,
+  units, frequencies; skipped by the generic part, as is the template picker, which would open the
+  apply dialog) and the applied template with its revision; a revision that changed meanwhile is
+  refused on save as stale (`MISSION_TEMPLATE_STALE`), as for a fresh form. Its `finish` hook
+  restores that link after the values, because the restored owner's `change` clears it. Both
+  mission adapters read every row through `values()` of `mission/mission-planning-rows.js`. The
+  template editor's rows repeat their field names, so the generic part skips them and its adapter
+  (`mission/mission-template-editor.js`, `mission/mission-template-draft.js`) keeps the shown parts
+  and the rows of each section, then shows those parts and rebuilds the rows.
+- **Several forms on a page.** The page offers its drafts once `DOMContentLoaded` fires, after its
+  module scripts registered their adapters. The first offer of a page asks its adapter to
+  `reveal` the form: the job-order create switches to the order kind of the offered draft, and the
+  mission templates page opens its blank editor, hidden until then.
+- **Offer and restore.** A pristine form with a stored draft of its schema version shows the
+  offer (`.alert.alert-info`, no native dialog): *Wiederherstellen* / *Verwerfen*. Following the
+  design system's action hierarchy, *Wiederherstellen* is an outline button (`.btn-outline`) with
+  the `reset` icon and *Verwerfen* a ghost text button, so the form's own filled CTA stays its one
+  primary action. Restore rebuilds
+  the rows, writes the values and raises `input` and `change` on each, which arms the
+  unsaved-changes guard and updates the derived displays; the adapter's optional `finish` then
+  completes what those announcements reset. A draft of another version is dropped.
+  An edit or a submit before the member chooses withdraws the offer and drops the stored draft;
+  no draft is written while the offer stands.
+- **Clear.** The draft goes with its form's unsaved or draft mark (`krt:unsaved-cleared`: a
+  successful save, a reset, `resetUnsavedChanges()`), with *Verwerfen*, with a fragment swap that replaces the form,
+  and on a logout, which removes every draft of the tab and stops further writes. A swap that
+  replaces a form whose offer still stands, such as a peer's live update, offers the draft again on
+  the new form with a fresh version comparison.
+
+**Acceptance**
+
+- [x] A reload of a half-filled refinery-order create offers the input back, rows included, and
+  restores it exactly; the save then removes the draft.
+- [x] A reload of a half-filled job-order create does the same for the material form; an item draft
+  switches the page into item mode and restores its line with the derived material's quality.
+- [x] A reload of a half-filled mission create restores its fields, schedule and planning rows; the
+  save then removes the draft.
+- [x] A reload of a half-filled stock booking restores its fields and allocation rows; the booking
+  then removes the draft.
+- [x] A reload of a half-built new mission template opens the editor with the offer and restores
+  its parts and rows; the save then removes the draft, and an existing template opened for editing
+  shows no offer and writes no draft.
+- [x] A reload of a half-edited refinery order offers the edits back when nobody else changed it;
+  the save then removes the draft.
+- [x] When a peer saved meanwhile, the offer says so, and saving the restored edits ends in the
+  existing conflict handling (HTTP 409), never in a silent overwrite.
+- [x] Drafts of two entities edited in one tab stay apart.
+- [x] A reload of a half-edited mission shows the edit pane with the offer; after a peer's save to
+  another header section, the restored save keeps both changes; after a peer's save to the same
+  section, it is refused with HTTP 409.
+- [x] A reload of a half-edited member offers the edits back; after a peer's save meanwhile, the
+  restored save is refused with HTTP 409.
+- [x] A reload of the profile offers each edited section back and no other; after a save of the
+  shared user row meanwhile, the restored description save is refused with HTTP 409.
+- [x] A reload of a page with a half-filled create dialog offers the input on the page; restore
+  opens the dialog through its opener and fills it, the booking removes the draft, closing the
+  dialog keeps it and a discard drops it; the leave warning stays off for an untracked dialog.
+- [x] The supply need and pledge dialogs do the same; the need's edit mode keeps no draft.
+- [x] The purchasing partner dialog does the same and keeps no draft while it edits a partner.
+- [x] The mission's finance dialog comes back with its expense choice, its participant dialog with
+  the typed name, and adding the participant removes the draft.
+- [x] The job order's material handover comes back with its rows once its inventory entries are
+  loaded, the item handover with its amounts, and each save removes the draft.
+- [x] The hangar's add-ship dialog closed with its close button keeps its draft, comes back after a
+  reload, and the save removes the draft; editing a ship keeps no draft.
+- [x] The personal inventory's add-entry dialog comes back with its picked location, and the save
+  removes the draft.
+- [x] The operation create dialog comes back with its fields, and the save removes the draft.
+- [x] The bank's account create comes back with its type and org unit, and the save removes the draft;
+  the holder transfer comes back with both holders.
+- [x] No hidden field, CSRF token, `version`, password or file input is ever written to storage.
+- [x] A successful save, a discard and a logout remove the draft.
+- [x] Another member signing in in the same tab is never offered the draft.
+
+**Enforced by:** `scripts/krt-drafts.test.mjs` (`:frontend:testDraftsJs`),
+`scripts/unsaved-changes.test.mjs` (`:frontend:testUnsavedChangesJs`),
+`scripts/order-item-drafts.test.mjs` (`:frontend:testOrderItemDraftsJs`),
+`scripts/mission-create-draft.test.mjs` (`:frontend:testMissionCreateDraftJs`),
+`scripts/mission-template-draft.test.mjs` (`:frontend:testMissionTemplateDraftJs`),
+`scripts/refinery-order-edit-draft.test.mjs` (`:frontend:testRefineryEditDraftJs`),
+`DraftScopeAdviceTest`, `RefineryOrderCreateE2eTest#reloadOffersTheUnsavedInputBackAndTheSaveRemovesIt`,
+`JobOrderCreateDraftE2eTest`, `MissionCreateE2eTest#reloadOffersTheMissionDraftBackWithItsPlanningRows`,
+`InventoryOperationsE2eTest#einbuchenDraftComesBackAfterAReloadAndTheBookingClearsIt`,
+`MissionTemplateEditorE2eTest#reloadOffersTheTemplateDraftBackWithItsPartsAndRows`,
+`RefineryOrderEditDraftE2eTest`, `MissionEditDraftE2eTest`, `MemberEditDraftE2eTest`,
+`ProfileDraftE2eTest`, `BankDialogDraftE2eTest`, `SupplyDialogDraftE2eTest`,
+`PurchasingDialogDraftE2eTest`, `MissionDialogDraftE2eTest`, `JobOrderHandoverDraftE2eTest`,
+`HangarDialogDraftE2eTest`, `PersonalInventoryDialogDraftE2eTest`, `OperationDialogDraftE2eTest`, `BankManageDialogDraftE2eTest`,
+`MessageBundleConsistencyTest` ·
+**Code:** `static/js/kernel/krt-drafts.js`, `krt-draft-store.js`, `krt-draft-snapshot.js`,
+`krt-draft-rows.js`, `krt-draft-flags.js`, `krt-draft-dialog.js`, `krt-draft-lead.js`,
+`krt-unsaved-marks.js` (draft mark), `krt-searchable-select.js` (`selection`),
+`kernel/fragments/draft-offer.html`, `kernel/fragments/sidebar.html` (`data-krt-draft-scope`),
+`kernel/layout/DraftScopeAdvice`, `refinery/refinery-orders-create.js`, `joborder/orders-create.js`,
+`joborder/order-item-drafts.js`, `mission/mission-create.js`, `mission/mission-create-draft.js`,
+`mission/mission-planning-rows.js` (`values`), `mission/mission-draft-rows.js`,
+`mission/mission-templates.js`, `mission/mission-template-editor.js`,
+`mission/mission-template-draft.js`, `mission/fragments/mission-template-editor.html`,
+`inventory/inventory-input.js`, `inventory/inventory-input.html`,
+`refinery/refinery-orders-details.js`, `refinery/refinery-order-edit-draft.js`,
+`refinery/refinery-orders-details.html`, `mission/mission-detail-tabs.js`,
+`mission/mission-detail.html`, `identity/member-edit.js`, `identity/member-edit.html`,
+`identity/profile.js`, `identity/profile.html`, `bank/bank-drafts.js`, `bank/bank.js`,
+`bank/fragments/bank-movement-modal.html`, `bank/fragments/org-unit-bank-views.html`,
+`supply/supply-needs.js`, `supply/needs.html`, `supply/incoming-donations.html`,
+`supply/fragments/pledge-modal.html`, `supply/fragments/lager-pledge-modal.html`,
+`purchasing/purchasing-partners.js`, `purchasing/partners.html`, `purchasing/deals.html`,
+`mission/mission-detail-participants.js`, `mission/mission-detail-actions.js`,
+`joborder/orders-handover-drafts.js`, `joborder/orders-detail.js` (`openHandoverModal`),
+`joborder/orders-detail.html`, `kernel/unsaved-changes.js` (`releaseUnsavedChanges`),
+`hangar/hangar.js`, `hangar/member-hangar.js`, `hangar/hangar.html`, `hangar/member-hangar.html`,
+`personalinventory/personal-inventory.js`, `personalinventory/personal-inventory.html`,
+`personalinventory/admin/personal-inventory.html`, `operation/operations-index.html`,
+`bank/bank-manage.html`, `bank/bank-grants.html` ·
+**ADR:** ADR-0411 · **Related:** REQ-FE-014, REQ-FE-024,
+REQ-FE-040, REQ-REFINERY-029
+
+### REQ-FE-042 — An open page offers a reload once a release replaced its version
+
+A release replaces the frontend while pages stay open. An open page keeps the scripts it loaded
+(content-hashed, immutable module URLs, REQ-FE-035) and goes on pulling markup and JSON of the new
+version into them through fragment swaps, section refreshes and writes, which can break where the
+two versions disagree. The page notices the new version and offers a reload; it never reloads by
+itself (issue #3736, option 2).
+
+- **The version.** The frontend sends the running version — the build's `version`, or `dev`
+  without build info (`AppVersion`) — with every answer as `X-Basetool-Version`
+  (`AppVersionHeaderFilter`: pages, fragments, JSON and static files alike). A layout page names
+  the version it was rendered with in `<meta name="krt-app-version">`.
+- **The check.** Every answer `krtFetch` reads or writes, and the answer of the maintenance probe
+  (REQ-FE-040), goes past `servesAnotherVersion` (`krt-app-version.js`): an answer whose version
+  differs from the page's, both known, means a release replaced the page's version. A page without
+  the meta tag, or an answer without the header, offers nothing.
+- **The notice.** The maintenance banner (REQ-FE-040) shows a third state, *updated*: "Das
+  Basetool wurde aktualisiert. Du kannst wie gewohnt speichern; lade die Seite neu, wenn du fertig
+  bist." in the info tint, with *Neu laden* (an outline button with the `reset` icon, the notice's
+  one suggested action) and the close button. When the answer that ends a restart window comes
+  from another version, it takes the place of the *back* notice; otherwise it appears with the
+  first answer of the new version. It stays until the member reloads or closes it; once closed, it
+  does not come back on that page.
+- **No automatic reload.** A reload the page started by itself would drop state that lives outside
+  forms: the scroll position, an open dialog, filters and search text that are not in the URL. The
+  member reloads when done; a drafted form comes back through REQ-FE-041.
+
+**Acceptance**
+
+- [x] Every answer of the frontend carries `X-Basetool-Version` with the running version, `dev`
+  without build info (`AppVersionHeaderFilterTest`).
+- [x] An answer from another version shows the notice with *Neu laden*, which reloads the page; the
+  same version, a missing header or a page without a version show nothing; a closed notice stays
+  closed (`krt-maintenance.test.mjs`, `AppVersionNoticeE2eTest`).
+- [x] A restart window that ends on another version shows the notice instead of the back notice,
+  and nothing hides it by itself.
+- [ ] On production, an open page shows the notice after the next release.
+
+**Enforced by:** `scripts/krt-maintenance.test.mjs` (`:frontend:testMaintenanceJs`),
+`AppVersionHeaderFilterTest`, `AppVersionAdviceTest`, `AppVersionNoticeE2eTest`,
+`MessageBundleConsistencyTest` · **Code:** `kernel/layout/AppVersion`,
+`kernel/layout/AppVersionAdvice`, `kernel/web/AppVersionHeaderFilter`,
+`kernel/fragments/head.html` (the meta tag and the texts), `static/js/kernel/krt-app-version.js`,
+`krt-maintenance.js` (`offerReload`, the *updated* state), `static/css/kernel/styles.css` ·
+**Related:** REQ-FE-001, REQ-FE-035, REQ-FE-040, REQ-FE-041

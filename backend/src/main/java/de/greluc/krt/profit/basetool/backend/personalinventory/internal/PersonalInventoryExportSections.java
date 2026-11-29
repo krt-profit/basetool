@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
-import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.LegalBasis.ART_15_20;
+import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15_20;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
 import java.util.List;
@@ -42,9 +42,10 @@ public class PersonalInventoryExportSections implements PersonalDataExportSectio
                 ART_15_20,
                 "Entered by the member, including free-text notes.",
                 """
-                SELECT name, quantity, location_name_snapshot, note, created_at
+                SELECT name, quantity, location_name_snapshot, note, created_at, updated_at
                 FROM personal_inventory_item WHERE owner_user_id = :userId ORDER BY created_at
                 """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("name", "note"));
   }
 }

@@ -29,13 +29,15 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.HandleScrubber;
 import de.greluc.krt.profit.basetool.backend.personalinventory.internal.PersonalInventoryItem;
 import de.greluc.krt.profit.basetool.backend.personalinventory.internal.PersonalInventoryItemRepository;
-import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.LegalBasis;
+import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right;
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Section;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportReportService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService;
 import de.greluc.krt.profit.basetool.backend.privacy.internal.ExportSectionDeclarations;
 import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import de.greluc.krt.profit.basetool.backend.support.TaggedStructure;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -204,14 +206,13 @@ class DataExportIntegrationTest {
   }
 
   @Test
-  void everySectionCarriesItsLegalBasis() {
+  void everySectionCarriesItsRight() {
     UUID subject = user("ZzzBasisZzz");
 
     DataExportService.DataExport export = dataExportService.export(subject);
 
     assertThat(export.sections())
-        .allSatisfy(s ->
-            assertThat(s.legalBasis()).isIn(LegalBasis.ART_15.name(), LegalBasis.ART_15_20.name()));
+        .allSatisfy(s -> assertThat(s.right()).isIn(Right.ART_15.name(), Right.ART_15_20.name()));
     assertThat(export.sections().stream().map(DataExportService.ExportSection::key).toList())
         .containsExactlyElementsOf(
             ExportSectionDeclarations.inReadingOrder().stream().map(Section::key).toList());
@@ -306,6 +307,7 @@ class DataExportIntegrationTest {
 
     DataExportService.DataExport export = dataExportService.export(subject);
     byte[] pdf = dataExportReportService.renderPdf(export);
+    Files.write(Path.of("build/personal-data-export.actual.pdf"), pdf);
 
     assertThat(export.totalRows()).isNotNegative();
     assertThat(pdf).isNotEmpty();
@@ -315,7 +317,9 @@ class DataExportIntegrationTest {
     TaggedStructure structure = TaggedStructure.read(pdf);
     assertThat(structure.kidTypes()).startsWith("H1", "Table", "P");
     assertThat(structure.kidTypes()).doesNotContain("H3").contains("H2");
-    assertThat(structure.all("Table").get(1).kids().getFirst().kidTypes())
-        .containsExactly("TH", "TH", "TH");
+    assertThat(structure.all("Table"))
+        .extracting(table -> table.kids().getFirst().kidTypes())
+        .as("the recipients table and the inventory tables with their five columns")
+        .contains(List.of("TH"), List.of("TH", "TH", "TH", "TH", "TH"));
   }
 }

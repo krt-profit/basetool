@@ -251,9 +251,19 @@
                                 <span class="tree-gauge-track"><span th:attr="data-krtm-width=${group.averageQuality != null ? group.averageQuality.intValue() / 10 : 0}"></span></span>
                             </span>
                         </div>
-                        <div class="tree-cell tree-cell--num tree-amount" th:switch="${group.material.quantityType}">
+                        <div class="tree-cell tree-cell--num tree-amount">
+                            <th:block th:switch="${group.material.quantityType}">
                             <span th:case="'PIECE'"><span th:text="${group.totalAmount != null ? #numbers.formatInteger(group.totalAmount, 1) : '0'}">10</span> <span class="tree-unit" th:text="#{material.quantity.piece}">St&uuml;ck</span></span>
                             <span th:case="*"><span th:text="${group.totalAmount != null ? #numbers.formatDecimal(group.totalAmount, 1, 'DEFAULT', 3, 'DEFAULT') : '0.000'}">10.500</span> <span class="tree-unit" th:text="#{material.quantity.scu}">SCU</span></span>
+                            </th:block>
+                            <span th:if="${group.saleValue != null and group.saleValue.value.signum() > 0}"
+                                  th:with="sv=${group.saleValue},
+                                      svPrice=${@moneyFormat.price(sv.pricePerScu, #locale)},
+                                      svBasis=#{__${'inventory.saleValue.rowTitle.' + group.saleValue.basis}__(${svPrice}, ${sv.terminalName == null ? sv.terminalCount : sv.terminalName})},
+                                      svTitle=${sv.excludesStolen()}
+                                          ? ${svBasis} + ' ' + #{inventory.saleValue.rowStolen(${#numbers.formatDecimal(sv.unvaluedStolenAmount, 1, 'DEFAULT', 3, 'DEFAULT')})}
+                                          : ${svBasis}"
+                                  class="tree-value" data-testid="lager-sale-value" th:title="${svTitle}"><span th:text="#{inventory.saleValue.approx}">&asymp;</span> <span class="tree-value-num" th:text="${#numbers.formatInteger(@moneyFormat.round(sv.value), 1, 'DEFAULT')}">324.675</span> <span th:text="#{inventory.saleValue.unit}">aUEC</span></span>
                         </div>
                         <div class="tree-cell lager-cell-select">
                             <input type="checkbox" class="item-checkbox group-select-all" th:data-material-id="${group.material.id}" th:title="#{inventory.bulk.checkout.select.all}" th:aria-label="#{inventory.bulk.checkout.select.all}" data-trigger="inv-my-toggle-group-cb">
@@ -299,6 +309,13 @@
                         </div>
                     </div>
                 </div>
+
+                <th:block th:if="${saleValueSummary != null}">
+                    <div data-lager-sale-value-slot hidden
+                         th:data-url="@{/inventory/my/sale-value}"
+                         th:data-error="#{inventory.saleValue.selection.failed}"></div>
+                    <th:block th:replace="~{inventory/fragments/lager-sale-value-total :: saleValueTotal(${saleValueSummary}, 'total')}"></th:block>
+                </th:block>
 
                 <th:block th:if="${#lists.isEmpty(groupedItems)}">
                     <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='inventory.empty', textKey='inventory.tree.empty.text')}"></th:block>

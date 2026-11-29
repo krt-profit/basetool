@@ -194,7 +194,10 @@ a test holds against the migrated schema; a trigger or native statement reaches 
 table only through a listed crossing, and every column a trigger function names must resolve,
 because PostgreSQL would otherwise only notice a renamed column on the next insert
 (`REQ-DATA-020`). Every column that references a member has a disposition in the erasure, the
-Art. 15 export and the account merge (`REQ-DATA-021`). A master-data cache shares one instance
+Art. 15 export and the account merge (`REQ-DATA-021`). Every account deletion is registered in the
+identity module's erasure register for 12 months, so no token, roster sync or restore brings the
+account back, and a daily job re-applies a deletion that something undid (`REQ-DATA-048`,
+ADR-0416). A master-data cache shares one instance
 between every reader, so no mutator may edit an instance a cache handed out; the catalogue's
 caches hold read models (the wire records), and the identity and org-unit caches that still return
 an entity are a list that may only shrink (`REQ-DATA-022`).
@@ -346,7 +349,13 @@ Two binding rules shape every UI change:
 - **Only data forms arm the unsaved-changes guard** (2026-10-02). `unsaved-changes.js` warns before
   a link leaves a page with an edited form; a form marked `no-track` or with `method="get"` is a
   query and never arms it, and a submit triggered by the same edit clears it (REQ-FE-024,
-  `UnsavedChangesGuardE2eTest`).
+  `UnsavedChangesGuardE2eTest`). Each edited form also carries its own `data-krt-unsaved` mark until
+  a successful save or a reset clears it; live sync holds back a section that holds a marked form,
+  so a reconnect after a deploy never overwrites unsaved input (REQ-FE-010, REQ-FE-015). A form that
+  opts in keeps that input as a draft in the tab's `sessionStorage`, under an opaque per-member key,
+  and offers it back after a reload or a re-authentication (REQ-FE-041, ADR-0411). An edit form's
+  draft keeps the lock versions its edits were made against, so a restored save is refused rather
+  than overwriting a change a peer saved meanwhile.
 - **Every backend call the frontend makes names an operation the backend has** (2026-10-03). A test
   parses the frontend sources, folds every call site's URI into a template and matches verb and
   path against the committed `openapi.json`; the live-sync probe templates must be existing `GET`s.

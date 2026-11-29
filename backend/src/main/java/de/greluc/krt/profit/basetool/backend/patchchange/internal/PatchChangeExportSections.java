@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
-import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.LegalBasis.ART_15;
+import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection.Right.ART_15;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
 import java.util.List;
@@ -49,6 +49,27 @@ public class PatchChangeExportSections implements PersonalDataExportSection {
                   LEFT JOIN location l ON l.id = r.home_location_id
                 WHERE r.user_id = :userId ORDER BY r.relocated_at
                 """)
-            .keeping("home_location", "location.name; see warehouseContributions.location."));
+            .processedAs(
+                Activity.OPERATIONS,
+                Retention.ACCOUNT_LIFETIME,
+                Source.MEMBER,
+                Source.OTHER_MEMBERS,
+                Source.CONNECTED_APPLICATION)
+            .keeping("home_location", "location.name; see warehouseContributions.location."),
+        new Section(
+                680,
+                "patchChangesTriggered",
+                ART_15,
+                "Patch changes the member triggered or whose home-location phase they ended as an"
+                    + " administrator, kept as evidence of an act on every org unit's data.",
+                """
+                SELECT label, kind, live_at, triggered_at, phase_ended_at, cancel_refinery_orders,
+                       currency_wipe, home_location_prompt,
+                       triggered_by IS NOT DISTINCT FROM :userId AS triggered_by_member,
+                       phase_ended_by IS NOT DISTINCT FROM :userId AS phase_ended_by_member
+                FROM patch_change
+                WHERE triggered_by = :userId OR phase_ended_by = :userId ORDER BY triggered_at
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ADMIN_ACT_PERMANENT, Source.MEMBER));
   }
 }

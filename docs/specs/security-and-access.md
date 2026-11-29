@@ -5090,13 +5090,128 @@ member's side of the request, with the third party's prose scrubbed and their id
 The staff note and the reject reason are the bank's internal text about another member's request,
 and stay out as they do for `bankRequestsRaised`.
 
-**Every section is marked with its legal basis**, so the portable subset is identifiable without
-re-deriving it:
+**The member's own acts on another member's or the organisation's records** have a section each
+([ADR-0415](../adr/0415-the-export-carries-the-members-own-acts-without-the-other-person.md)).
+A column that records the member as the one who decided, booked, approved, appointed, received,
+handed over or triggered something relates to the member and is exported. The other member the act
+concerns, their name snapshot and their free text are not selected (Art. 15(4)); the member's own
+text on the act is selected and scrubbed. All are `ART_15`: the acts are done in a role for the
+organisation and describe other people's affairs, so Art. 20 does not reach them.
+
+| Section | Column | Selected | Retention |
+|---|---|---|---|
+| `registrationDecisionsMade` | `user_approval_event.decided_by_id` | decision and when; not the member registering or the reason | until deletion |
+| `erasureRequestsDecided` | `deletion_request.decided_by_id` | status, history erasure asked, when decided; not the requester or the decision note | until deletion |
+| `bankBookingsMade` | `bank_transaction.initiated_by` | type, fee, when, amount per account; not the counterparty, its snapshot or the notes | until deletion |
+| `bankRequestsDecided` | `bank_booking_request.decided_by` | type, amount, accounts, status, when; not the requester, the notes or the reason | until deletion |
+| `bankOwnerApprovalsGiven` | `bank_booking_request.owner_approval_granted_by` | type, amount, account, approval and when; not the requester | until deletion |
+| `bankAccountGrantsGiven` | `bank_account_grant.granted_by` | account number, the rights, when; not the grantee | until deletion |
+| `purchasingAppointmentsMade` | `purchasing_delegate.appointed_by`, `revoked_by` | when appointed and revoked, which the member did; not the delegate or the terms | until deletion |
+| `purchasingPartnersEntered` | `purchasing_partner.created_by` | kind, channel, contact route, status, erased, when; not the partner's name or notes | until deletion |
+| `purchasingPausesSet` | `purchasing_setting.paused_by`, `purchasing_unit_pause.paused_by` | scope, unit, reason (scrubbed), when | until deletion |
+| `purchasingDeliveriesHandled` | `purchasing_deal_delivery.accepted_by`, `recorded_by` | deal number, amounts, status, coded reason, quality, which the member did | until deletion |
+| `purchasingSettlementsRecorded` | `purchasing_deal_settlement.recorded_by` | deal number, money received and paid, remainder, loss and its coded reason | until deletion |
+| `supplyDonationsReceived` | `supply_donation.received_by` | when, material or item, quality, amount, unit; not the donor | until deletion |
+| `supplyNeedsRaised` | `supply_need.created_by` | unit, entry, quality, amounts, priority, purchase reason (scrubbed), cap, status | until deletion |
+| `jobOrderHandoversHandled` | `executing_user_id`, `handing_over_user_id` of both handovers | order number, when, which the member did; not the recipient | until deletion |
+| `operationPayoutsMarked` | `operation_payout_status.paid_out_by_user_id` | operation (scrubbed), paid out and when; not the recipient | until deletion |
+| `exchangeBulkUndosStarted` | `exchange_bulk_undo_run.requested_by` | client, resource, since, status and the run's counts | 90 days |
+| `catalogueImportsStarted` | `p4k_import_job.created_by` | kind, status, file size, options, when; not the file name or the result | 7 days |
+| `catalogueImportsApplied` | `p4k_import_run.created_by` | channel, build, patch and tool version, when | permanent |
+| `catalogueReviewsResolved` | `p4k_review_case.resolved_by`, `ship_repair_by` | kind, reason, resolution, status, when, which the member did | permanent |
+| `patchChangesTriggered` | `patch_change.triggered_by`, `phase_ended_by` | label, kind, dates, options, which the member did | permanent |
+| `defaultBlueprintsAdded` | `default_blueprint.created_by` (the id as text) | blueprint name, when | permanent |
+
+The deliveries and settlements count only on another delegate's deal; the member's own deals are in
+`purchasingDealDeliveries` and `purchasingDealSettlements`. "Until deletion" (`UNLINKED_ON_DELETION`)
+keeps the record and ends its link to the member with the account, as the deletion nulls every one
+of these columns; "permanent" (`ADMIN_ACT_PERMANENT`) keeps the act as evidence, after the
+deletion with the internal id only, which the name retention replaces three years after the act
+(REQ-DATA-047).
+
+**Every column of the member's tables and every table hanging off them has a decision**
+([ADR-0412](../adr/0412-the-data-export-decides-every-column-of-the-members-tables.md),
+`PersonalDataExportColumnCoverageTest`). A member table is a table a section filters by `:userId`
+— a text column through `CAST(:userId AS VARCHAR)` — except the role-holder aggregates `org_unit`,
+`mission` and `job_order` and the records on which an own-acts section names the member as the
+actor, plus every table that holds a foreign key to a member table and that a section reads. Each column of a member table is read by a section, as PostgreSQL resolves the
+statement, or listed in `COLUMNS_NOT_EXPORTED` with its reason; each child table of a member table
+is read or listed in `CHILD_TABLES_NOT_EXPORTED`. Row ids and lock counters need no entry, and the
+children of `app_user` are decided by REQ-DATA-021. An exclusion names another person who acted on
+the row, a name typed for somebody without an account, free text another person wrote or an
+internal link.
+
+Beyond the sections above, the export therefore carries:
+
+| Section | Rows | Selected |
+|---|---|---|
+| `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
+| `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
+| `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |
+| `missionFinanceEntries` | finance entries of the member's participations | mission (scrubbed), income or expense, amount, note (scrubbed) |
+| `operationPayouts` | payout records keyed by the member's id as text | operation (scrubbed), paid out and when, settlement fee rate; not the officer |
+| `purchasingDealDeliveries`, `purchasingDealSettlements`, `purchasingDealTranches` | children of the member's deals as delegate | amounts, coded reasons, states, whether the member recorded the row; not the accepting member |
+| `bankCustodianPostings` | postings onto the member's custodian registration | booking type, amount, when |
+| `blueprintImportNames`, `materialImportNames` | aliases whose `created_by` holds the member's id as text | the foreign name, the mapped blueprint or material, the note (scrubbed) |
+
+and the existing sections select the hangar's pledge details and origin, the amount of a booking per
+account (`postings`), the accounts and approval terms of the member's own booking requests, the
+item and unit of a warehouse row, the Kommando group of a membership, the account's state in the
+sign-in service, the functions and units of a mission participation and each row's last change.
+
+**Every section is marked with the data subject's right it is exported under**, `right` in the JSON
+and the column "DEIN RECHT" of the PDF, so the portable subset is identifiable without re-deriving
+it:
 
 |   Marker    |                                          Meaning                                           |
 |-------------|--------------------------------------------------------------------------------------------|
 | `ART_15`    | the right of access                                                                        |
 | `ART_15_20` | access **and** portable under Art. 20 — data the member *provided*, on consent or contract |
+
+**`ART_15_20` follows the two conditions of Art. 20(1)**
+([ADR-0414](../adr/0414-the-portability-marker-follows-the-lawful-basis-and-who-provided-the-rows.md)):
+- the section's activity rests on consent or a contract (`Activity.isPortable()`: not banking,
+  audit or data-subject requests);
+- the member provided the rows, either themselves or through their connected application.
+
+`PersonalDataExportRegistry` refuses any other section marked `ART_15_20`. Two cases follow from
+the rule:
+- **Mixed sections are `ART_15`.** The aUEC money sections hold the member's own rows beside rows
+  other members recorded about them, so as a whole they are not data the member provided. The same
+  goes for the purchasing appointment and the member's own bank requests, which the bank keeps under
+  Art. 6(1)(f).
+- **The account is split.** `account` holds what the member provided and is `ART_15_20`.
+  `accountStatus` holds what the organisation, Discord or the tool set — rank, join date, approval,
+  Discord id and nickname, the sign-in service's state — and is `ART_15`.
+
+All rows of every section are in the machine-readable JSON either way.
+
+**Every section names its processing, and the export carries the Art. 15(1) and (2) information**
+([ADR-0413](../adr/0413-every-export-section-names-its-processing-and-the-export-carries-the-art-15-information.md)).
+A section declares `processedAs(activity, retention, sources…)`:
+
+- **the activity**, one of the record of processing activities (A1 account, A2 operations, A3
+  banking, A4 audit, A5 notifications, A6 terms, A9 data-subject requests, A11 connected
+  applications, A12 purchasing), which fixes purpose and lawful basis;
+- **the retention rule**, one row of the record's retention table and of section 18 of the privacy
+  policy;
+- **the sources**: the member, other members, the tool, Discord or a connected application.
+
+`PersonalDataExportRegistry` refuses to start with a section that names none.
+
+`DataExportInformationService` builds the information from the backend bundles, cut to the member:
+- only the activities, rules and sources the sections use;
+- the recipients of section 18 of the policy, with Discord only for an account linked to Discord;
+- the rights of Art. 16 to 18, 20 and 21;
+- the competent supervisory authority;
+- the statement on Art. 22;
+- the third-country transfer, again only for an account linked to Discord;
+- the surfaces the export does not cover.
+
+The JSON carries each section's codes (`activity`, `retention`, `sources`) and the `information`
+with its texts. The PDF states the information first and lists the sections grouped by activity:
+each group shows its purpose and lawful basis, each section its row count, source, retention and
+right. A bundle text restates the record and the policy and changes with them.
 
 **Third-party data is excluded by the projections, not scrubbed afterwards.** Each section is a
 written statement that lists the columns it returns, and no statement selects another member's id or
@@ -5128,16 +5243,14 @@ places where that is the whole point:
 
 **Free text is the one place scrubbing is unavoidable**, and it is handled separately. A note the
 member wrote is *their* data and belongs in the export, and it may name somebody else mid-sentence
-where no `SELECT` list can reach. Eleven columns in nine sections are scrubbed for the
-mirror-image reason — they
-carry a **name somebody gave a thing**, which can be a person's: `hangar.name` (`ship.name`),
-`missionsManaged.mission`, `missionsAsPartyLead.mission` and `missionUnitResponsibilities.mission`
-(`mission.name`, already scrubbed in the two sibling sections that select it),
-`missionUnitResponsibilities.unit` (`mission_unit.name`), `notificationRuleTargets.rule`
-(`notification_rule.description`), `bankAccountGrants.account`, `bankAccountBookingGrants.account`
-and `bankApprovalLimits.account` (`bank_account.name`). Each is a person-name surface in
-the person-mention sources (REQ-SEC-060), whose union is the registry that settles the question
-rather than a per-section judgement call.
+where no `SELECT` list can reach. Other columns are scrubbed for the mirror-image reason — they
+carry a **name somebody gave a thing**, which can be a person's, such as a ship (`ship.name`), a
+mission (`mission.name`), a mission unit (`mission_unit.name`), an operation (`operation.name`), a
+Kommando group, a notification rule (`notification_rule.description`) or a bank account
+(`bank_account.name`), wherever a section selects one. The committed catalogue
+(`privacy/personal-data-export-sections.txt`) lists every scrubbed column per section. Each name
+column is a person-name surface in the person-mention sources (REQ-SEC-060), whose union is the
+registry that settles the question rather than a per-section judgement call.
 
 `HandleScrubber` replaces the names of other members, case-insensitively, longest match first (or
 "Val" would leave "kyrie" behind from "Valkyrie"), in **one forward pass over the original text**,
@@ -5178,6 +5291,10 @@ of its own, and the localised surfaces (`pdf.export.note.thirdParty`, the JSON's
 > beside the reasons it is drawn from, and the gate
 > asks for it too. Asking all of `EXEMPT_COLUMNS` instead would flag some forty status codes and
 > identifiers and bury the one that matters.
+>
+> `notification.params` is a search target now: the handle anonymisation rewrites its person
+> parameters (REQ-SEC-062), and a column the erasure rewrites must be one an admin can check with
+> the Personensuche. Its hits repeat once per recipient of the same notice.
 
 > [!note] The spelling list is shared, and gate-enforced, since 2026-09-17
 > Both data-protection surfaces need **every** name a member is stored under, not their
@@ -5237,11 +5354,14 @@ None of that closes the gap between what a rule can do and what the article asks
 **The subject's own handle is never scrubbed.** It is the one name the export is about, and removing
 it from the entries they wrote themselves would be absurd.
 
-**Out of scope, named in the document itself** so the export and the privacy record agree: platform
-logs, metrics and traces (not retrievable per person by design; logs are kept 31 days, traces 14 and
-metrics 180 — the document itself names the log and trace figures); backups
-(not searched or altered — the data ceases to exist when the backup expires); and Keycloak's own
-account record (visible in the account console).
+**Out of scope, named in the document itself** in the words of the privacy policy:
+- **Platform logs** (at most 31 days): the application logs carry a pseudonymous account id and the
+  access logs an IP address, and the entries that can be attributed to the member are compiled on
+  request; metrics and traces carry no account id.
+- **The sign-in service's data**, including its 30-day event log: part of it is visible in the
+  account console, and all of it is compiled on request.
+- **The e-mails** the delivery service keeps for 28 days: compiled on request.
+- **Backups**: not searched or altered, and gone when the backup expires.
 
 **Bounded**: 5000 rows per section, and a truncated section is marked as truncated.
 
@@ -5265,7 +5385,9 @@ data is no more disclosable to an admin serving somebody's Art. 15 request than 
   section's SQL contains the column, so a future section cannot select it back in).
 - [x] The member's own free text survives with the other name replaced, rather than being dropped.
 - [x] The subject's own handle is not scrubbed from their own entries.
-- [x] Every section runs against the real schema, and every section carries a legal-basis marker.
+- [x] Every section runs against the real schema, and every section carries its right marker; a
+  section marked `ART_15_20` whose activity does not rest on consent or a contract, or whose rows
+  the member did not provide, stops the registry (ADR-0414).
 - [x] The export reports whether third-party names were removed.
 - [x] The admin variant is ADMIN-only; a member, an officer and bank management are refused.
 - [x] Both paths write `PERSONAL_DATA_EXPORTED`, with `bySelf` telling them apart.
@@ -5275,6 +5397,19 @@ data is no more disclosable to an admin serving somebody's Art. 15 request than 
   and their identity unselected.
 - [x] Every section has a `pdf.export.section.*` label in all three backend bundles, so the PDF
   inventory never prints a raw key.
+- [x] Every column of a member table and every child table of a member table is read by a section
+  or listed with its reason; an exclusion that no longer holds fails; a planted column on `ship`
+  and a planted child table of `ship`, created in a rolled-back transaction, are reported
+  (ADR-0412).
+- [x] Every section names its activity, retention rule and sources; a section without them stops
+  the registry; the export carries the information of Art. 15(1) and (2) with only the
+  activities, rules and sources its sections use, and Discord as a recipient and transfer only for
+  an account linked to Discord; every text it resolves exists in all three backend bundles
+  (ADR-0413).
+- [x] Every column that records the member as the actor on another member's or the organisation's
+  record is exported by an own-acts section; a member who acted in every one of them, beside the
+  other member the acts concern, exports a document that names neither that member nor their
+  text (`DataExportEndStateTest`, ADR-0415).
 
 > [!warning] Corrected 2026-10-03 — four inventory rows printed their key
 > `exchangeChanges`, `exchangeJournal`, `exchangeBulkUndoSkips` and `exchangeShipLinks` shipped
@@ -5287,14 +5422,19 @@ data is no more disclosable to an admin serving somebody's Art. 15 request than 
 `DataExportScrubCoverageTest`, `DataExportPdfFieldLabelCoverageTest`,
 `DataExportPdfSectionLabelCoverageTest`, `GdprParticipantCoverageTest`, `HandleScrubberTest`,
 `DataExportControllerSecurityTest`, `PersonalDataExportCatalogueTest`,
-`DataExportEndStateTest`, `PersonalDataExportOwnershipTest`, `PersonalDataExportRegistryTest` ·
+`DataExportEndStateTest`, `PersonalDataExportOwnershipTest`, `PersonalDataExportRegistryTest`,
+`PersonalDataExportColumnCoverageTest`, `DataExportInformationServiceTest`,
+`DataExportInformationLabelCoverageTest` ·
 **Code:** `platform/api/PersonalDataExportSection`, `privacy/internal/PersonalDataExportRegistry`,
 the `*ExportSections` of the modules, `kernel/HandleScrubber`, `privacy/api/DataExportService`, `privacy/api/DataExportReportService`,
+`privacy/api/DataExportInformationService`, `privacy/api/DataExportInformation`, `privacy/api/DataExportLabels`,
 `privacy/api/DataExportPdfFormat`, `privacy/web/DataExportController`,
 `privacy/web/AdminDataExportController`, frontend `identity/web/DataExportProxyController`,
 `templates/identity/profile.html` (`#profile-export-card` — the member's export buttons are plain `GET`
 links, beside the separate deletion card) · **Decision:**
-[ADR-0185](../adr/0185-the-data-export-excludes-third-parties-by-projection.md) ·
+[ADR-0185](../adr/0185-the-data-export-excludes-third-parties-by-projection.md),
+[ADR-0412](../adr/0412-the-data-export-decides-every-column-of-the-members-tables.md),
+[ADR-0415](../adr/0415-the-export-carries-the-members-own-acts-without-the-other-person.md) ·
 **Record:** [`docs/privacy/data-subject-requests.md`](../privacy/data-subject-requests.md)
 
 #### Amendment (ADR-0298)
@@ -5619,13 +5759,22 @@ not create it.
 > Since 2026-09-17 the path bumps `basetool_account_deletion_keycloak_failures_total` and writes
 > an `ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED` audit row in its own transaction (the business
 > transaction has already committed), carrying the account id the Keycloak console needs.
-> `AccountErasureKeycloakDeleteFailed` alerts on any occurrence. The remedy is manual and stays
-> manual: delete that account in Keycloak.
+> `AccountErasureKeycloakDeleteFailed` alerts on any occurrence.
+>
+> The erasure register (REQ-DATA-048) closes the rest: the deleted account's id is registered in
+> the database half, so a token of the surviving Keycloak user is refused and the roster sync no
+> longer re-creates the row, and the daily `erasure_register` job deletes the Keycloak user on its
+> next run. The console stays the remedy only when that retry keeps failing.
 >
 > The carve-out itself stays — the first admin must never be lockable out by the
 > approval gate — but it does not fire silently: every bootstrap Admin grant at login, to a new
 > or an existing account, bumps `basetool_admin_registration_auto_activated_total`, and
 > `AdminAccountAutoActivated` alerts on any occurrence.
+
+**Carrying it out ends the member's sessions.** The frontend reads the account's sign-in name before
+it relays the execution and deletes the account's stored sessions once the backend confirmed it
+(`DeletedMemberSessions`, REQ-DATA-048); deleting an orphaned account and dissolving a duplicate do
+the same.
 
 **The history checkbox is a wish, not an instruction** (REQ-SEC-062). The member may additionally
 ask for the handle snapshots that survive a deletion to be anonymised. Nothing acts on that
@@ -5690,7 +5839,8 @@ list; `HandleAnonymisationCoverageTest` holds it equal to the `ANONYMISED` dispo
 **The anonymisation is an orchestrator over participants** (plan §7.6, `platform.api`).
 `HandleAnonymisationService` normalises the spellings, runs every `HandleAnonymisationParticipant`
 inside its one transaction by position — `AuditHandleAnonymisation` (audit), `BankHandleAnonymisation`
-(bank), `JobOrderHandleAnonymisation` (job order) — writes the activity trail's
+(bank), `JobOrderHandleAnonymisation` (job order), `NotificationHandleAnonymisation`
+(notification) — writes the activity trail's
 `HANDLE_SNAPSHOTS_ANONYMISED` marker from the summed counts, and then lets each participant record
 its own marker: the bank writes the bank trail's. Each module rewrites the columns of its own
 tables.
@@ -5710,15 +5860,20 @@ tables.
 | `job_order_money_holder.accountless_name` and `job_order_money_recipient.accountless_name` | attributed account or whole spelling, according to the record |
 | `job_order_money_holder_change.previous_name` and `name` | attributed account or whole spelling, according to the record |
 | `job_order_money_operation.selected_accountless_name` | attributed holder or whole spelling, according to the recorded purpose |
+| `notification.params` (other members' notifications) | **the whole value of a person parameter**, case-insensitively (`NotificationHandleAnonymisation`, the keys in `NotificationPersonParams`) |
 
 **Every statement is a whole-value comparison or an id match — never a substring rewrite.** Three
 substring `REPLACE` statements over `audit_event.details`, `bank_audit_event.details` and
 `notification.params` were removed on 2026-09-17: they rewrote every row whose text contained the
 needle, with no owner predicate, and the needle is the member's own self-service `display_name` — a
 member who called themselves `aUEC` could have had an admin, acting through the intended workflow,
-irreversibly rewrite the amount annotation on the whole financial trail. A name inside those
-payloads is now an admin's manual step, found through the Personensuche (REQ-SEC-060) and classified
-as such in `HandleErasureCoverage`.
+irreversibly rewrite the amount annotation on the whole financial trail. A name inside the two
+`details` payloads is an admin's manual step, found through the Personensuche (REQ-SEC-060) and
+classified as such in `HandleErasureCoverage`. `notification.params` is parsed instead: the notice
+module replaces a parameter only when its key is one of the person keys of
+`NotificationPersonParams` and its whole value is one of the member's spellings, so an amount, a
+mission name or a sentence that merely contains the spelling stays. `NotificationPersonParamsTest`
+holds every key a notice writes to exactly one of the person and the other keys.
 
 **Some snapshots have no account reference.** A handover recipient or a job-order contact is
 typed in by hand and may name somebody with no account. So the match is on the text and must ignore
@@ -5799,7 +5954,8 @@ it.
 
 **Acceptance**
 
-- [x] All twelve columns are reached in one act, and the totals are reported.
+- [x] Every registered column is reached in one act, and the totals are reported.
+- [x] A notification whose person parameter is wholly a spelling is rewritten; one that only contains it, or names a thing, stays (`HandleAnonymisationEndStateTest`, `NotificationPersonParamsTest`).
 - [x] The marker events are written after the updates, and their payload does not contain the
   erased handle.
 - [x] The four text-matched updates (`subject_label`, `job_order.handle`, both handover recipients)
@@ -5812,7 +5968,8 @@ that must stay, the counts and both marker rows), `HandleAnonymisationServiceTes
 `HandleErasureCoverageTest`, `HandleAnonymisationCoverageTest` · **Code:**
 `privacy/api/HandleAnonymisationService`, `platform/api/HandleAnonymisationParticipant`,
 `audit/internal/AuditHandleAnonymisation`, `bank/internal/BankHandleAnonymisation`,
-`joborder/internal/JobOrderHandleAnonymisation`, `kernel/HandleAnonymisation`,
+`joborder/internal/JobOrderHandleAnonymisation`,
+`notification/internal/NotificationHandleAnonymisation`, `kernel/HandleAnonymisation`,
 `privacy/internal/HandleErasureCoverage`,
 `audit/api/AuditEventRepository#anonymiseActorHandle`,
 `bank/internal/BankAuditEventRepository#anonymiseActorHandle`,

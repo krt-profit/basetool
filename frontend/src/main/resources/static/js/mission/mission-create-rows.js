@@ -19,9 +19,6 @@
 
 import { createMissionPlanningRows } from '/js/mission/mission-planning-rows.js';
 
-/** @typedef {string | number | boolean | null | undefined} FieldValue */
-/** @typedef {Record<string, FieldValue>} PlanningRow */
-
 /**
  * Edits one ordered section of the mission create draft.
  *
@@ -35,24 +32,7 @@ export function createMissionDraftRows(list, template, carrier, options) {
 
     /** Serializes the current draft for the mission create endpoint. */
     function serialize() {
-        const rows = Array.from(list.children, (row) => {
-            /** @type {PlanningRow} */
-            const values = {};
-            row.querySelectorAll('[data-plan-field]').forEach((element) => {
-                const field = /** @type {HTMLInputElement | HTMLSelectElement} */ (element);
-                const name = field.dataset.planField || '';
-                if (field instanceof HTMLInputElement && field.type === 'checkbox') {
-                    values[name] = field.checked;
-                } else {
-                    const text = field.value.trim();
-                    values[name] =
-                        field.hasAttribute('data-number-input') && text
-                            ? Number(text)
-                            : text || null;
-                }
-            });
-            return values;
-        }).filter((row) => row.title || Object.hasOwn(row, 'name'));
+        const rows = planning.values().filter((row) => row.title || Object.hasOwn(row, 'name'));
         carrier.value = rows.length ? JSON.stringify(rows) : '';
     }
 

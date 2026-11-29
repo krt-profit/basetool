@@ -1489,12 +1489,12 @@ nothing, so the alert stays silent on a host without one.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the seventeen
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the eighteen
   wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
-  `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
+  `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
   every member (REQ-XCH-034) — records the same executions, duration and items (members processed)
   but publishes no enabled or last-success staleness signal, since it only runs when an admin starts
@@ -1512,7 +1512,8 @@ nothing, so the alert stays silent on a host without one.
   `app.keycloak.sync.cron`), `ExternalSyncStale` (the catalogue syncs, more than 48 h),
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
-  `exchange_connection_retention` / `name_retention` / `job_order_exchange_window`, > 26 h),
+  `exchange_connection_retention` / `name_retention` / `erasure_register` /
+  `job_order_exchange_window`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -1770,11 +1771,16 @@ nothing, so the alert stays silent on a host without one.
   one nothing could see at all. An Art. 17 erasure commits its local half first and deletes
   the Keycloak user last (REQ-SEC-026, ADR-0111); when that last step throws, the account has
   no local row left, so it cannot appear in `basetool_users_pending_deletion_count` — that
-  gauge counts the opposite orphan. The surviving Keycloak account can still log in, and the
-  reconciliation then inserts a fresh row as PENDING. The explicit Admin bootstrap configuration
-  can activate an allowlisted subject (REQ-SEC-088). Backs `AccountErasureKeycloakDeleteFailed` (any occurrence in 24 h,
-  warning) and is paired with an `ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED` audit row carrying
-  the account id the Keycloak console needs (added 2026-09-17).
+  gauge counts the opposite orphan. The erasure register (REQ-DATA-048) refuses the surviving
+  account's tokens, the roster sync no longer re-creates its row, and the daily
+  `erasure_register` job deletes it. Backs `AccountErasureKeycloakDeleteFailed` (any occurrence
+  in 24 h, warning) and is paired with an `ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED` audit row
+  carrying the account id the Keycloak console needs.
+- `basetool_erasure_register_pending_count` gauge (identity, `IdentityBusinessGauges`) counts the
+  deleted accounts of the erasure register that have an account row again — after a database
+  restore, until the `erasure_register` job deleted them (REQ-DATA-048). Backs
+  `DeletedAccountsBack` (above zero for 30 minutes, warning); the restore runbook keeps the
+  frontend and ingest stopped until it reads zero.
 - `basetool_admin_registration_auto_activated_total` counter (untagged,
   `UserReconciliationService`, the login path) counts every bootstrap Admin grant at login
   (REQ-SEC-088), to a brand-new row as to an existing account — the REQ-SEC-017 bootstrap
@@ -1918,12 +1924,13 @@ nothing, so the alert stays silent on a host without one.
   `AuditDomain` is covered by default and exempting one is a deliberate edit rather than an
   omission. The rule, its exclusions and the `up` guard are pinned by promtool unit tests in
   `monitoring/prometheus/tests/audit_domain_silence_alerts_*_test.yml`. **All three silence rules
-  carry `keep_firing_for: 15m`** (since 2026-09-11): `for:` delays a fire and never a resolve, so the
-  nightly backup quiesce — `scripts/backup.sh` stops `frontend backend ingest` at 04:15 host-local
-  for the `pg_dump`, REQ-OPS-009 — emptied the `and on() (up == 1)` conjunction for about a minute,
-  resolved all three on the spot and re-fired them a full `for:` later. That produced a RESOLVED and
-  a FIRING notification **every night** for as long as the underlying silence lasted, and no
-  Alertmanager `repeat_interval` suppresses it because neither mail is a repeat. The hold was chosen
+  carry `keep_firing_for: 15m`** (since 2026-09-11): `for:` delays a fire and never a resolve, so a
+  restart window — a release apply or health heal of `deploy.sh`, or a `backup.sh --quiesce` run
+  (REQ-OPS-009) — empties the `and on() (up == 1)` conjunction for one to three minutes, resolves all
+  three on the spot and re-fires them a full `for:` later. Without the hold that is a RESOLVED and a
+  FIRING notification for **every window** for as long as the underlying silence lasts (every night
+  while the nightly backup still stopped the writers), and no Alertmanager `repeat_interval`
+  suppresses it because neither mail is a repeat. The hold was chosen
   over relaxing the guard to `max_over_time(up[15m]) == 1`, which would also let the alert newly fire
   *during* a real outage — the one case the guard exists to prevent; a sustained outage still
   resolves the alert once the hold expires. Both the hold and its limit are pinned in
@@ -3379,6 +3386,12 @@ therefore alerts on:
   tick wrote; none could see ticks that stopped happening. `DeployHeartbeatStale` (warning) fires
   when `basetool_deploy_last_stack_healthy_timestamp` — stamped by every tick that finds the stack at
   target and healthy — is over an hour old, or absent.
+- **How long members wait** (REQ-OPS-007). A release, re-apply or heal whose restart window closed
+  healthy writes `basetool_deploy_last_restart_window_seconds` — from the window's one stop until
+  every stack unit started — and `basetool_deploy_last_restart_window_timestamp` to
+  `deploy-restart-window.prom`; the *Ops automation* dashboard shows the last value and its history.
+  It carries no alert: a window that does not close fails the health gate and raises
+  `DeployRolledBack` or `DeployHealthRestartFailing` already.
 - **The scripts that apply a release** (since 2026-10-11). The promotion of v1.14.0 was applied by a
   `deploy.sh` older than the release, and nothing said so. `deploy.sh` now compares the host's scripts
   with the `host-scripts.sha256` of the release (deployed, or incoming on a staging tick) and writes
@@ -3390,8 +3403,8 @@ therefore alerts on:
   `DeployFailed`.
 - **The stateful services themselves** (since 2026-09-22). An exporter that cannot reach its target
   stays up and scraped, so `TargetDown` never saw a down database. `PostgresDown` (`pg_up == 0`) and
-  `RedisDown` (`redis_up == 0`), both critical after 2 minutes, close that; the nightly quiesce stops
-  only the writers and needs no carve-out. `ContainerUnhealthy` (warning, 10 minutes) names any
+  `RedisDown` (`redis_up == 0`), both critical after 2 minutes, close that; the nightly backup stops
+  neither, and its opt-in `--quiesce` stops only the writers, so neither needs a carve-out. `ContainerUnhealthy` (warning, 10 minutes) names any
   container failing its own health check — the podman exporter's `podman_container_health == 1`
   joined to `podman_container_info` for the name — which deploy.sh's targeted restart covers for the
   three application modules only.

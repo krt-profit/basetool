@@ -829,16 +829,140 @@ val testLiveSyncJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
+  }
+
+val testUnsavedChangesJs =
+  registerNodeScriptTest(
+    "testUnsavedChangesJs",
+    "Regression tests for the per-form unsaved mark of the unsaved-changes guard (REQ-FE-024).",
+    "scripts/unsaved-changes.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/unsaved-changes.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
+  }
+
+val testDraftsJs =
+  registerNodeScriptTest(
+    "testDraftsJs",
+    "Regression tests for the tab-scoped form drafts: store, snapshot, row-count adapter and page wiring (REQ-FE-041).",
+    "scripts/krt-drafts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    listOf(
+        "krt-drafts.js",
+        "krt-draft-store.js",
+        "krt-draft-snapshot.js",
+        "krt-draft-rows.js",
+        "krt-draft-dialog.js",
+        "krt-draft-lead.js",
+        "krt-unsaved-marks.js",
+      )
+      .forEach {
+        inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/$it"))
+      }
+  }
+
+val testOrderItemDraftsJs =
+  registerNodeScriptTest(
+    "testOrderItemDraftsJs",
+    "Regression tests for the item lines of a job-order create draft (REQ-FE-041).",
+    "scripts/order-item-drafts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/joborder/order-item-drafts.js"),
+    )
+  }
+
+val testMissionCreateDraftJs =
+  registerNodeScriptTest(
+    "testMissionCreateDraftJs",
+    "Regression tests for the template link and planning rows of a mission create draft (REQ-FE-041).",
+    "scripts/mission-create-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-create-draft.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-draft-rows.js"),
+    )
+  }
+
+val testMissionTemplateDraftJs =
+  registerNodeScriptTest(
+    "testMissionTemplateDraftJs",
+    "Regression tests for the shown parts and planning rows of a mission template draft (REQ-FE-041).",
+    "scripts/mission-template-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-template-draft.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-draft-rows.js"),
+    )
+  }
+
+val testRefineryEditDraftJs =
+  registerNodeScriptTest(
+    "testRefineryEditDraftJs",
+    "Regression tests for the good rows and changed parts of a refinery-order edit draft (REQ-FE-041).",
+    "scripts/refinery-order-edit-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/refinery/refinery-order-edit-draft.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-draft-flags.js"),
+    )
   }
 
 val testKrtFetchReadJs =
   registerNodeScriptTest(
     "testKrtFetchReadJs",
-    "Regression tests for the one read path, krtFetch.get / getJson (REQ-FE-031).",
+    "Regression tests for the one read path, krtFetch.get / getJson (REQ-FE-031), and the unsaved mark a save clears (REQ-FE-024).",
     "scripts/krt-fetch-read.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
+  }
+
+val testMaintenanceJs =
+  registerNodeScriptTest(
+    "testMaintenanceJs",
+    "Regression tests for the maintenance banner and its probe, the transport's calls into it and the error toast it silences (REQ-FE-040).",
+    "scripts/krt-maintenance.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-maintenance.js"),
+    )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/toast.js"))
   }
 
 val testKrtFetchSwapPressJs =
@@ -1347,6 +1471,7 @@ tasks.named("check").configure {
   dependsOn("checkExchangeDocs")
   dependsOn(
     testKrtFetchReadJs,
+    testMaintenanceJs,
     testKrtFetchSwapPressJs,
     testPageSectionsJs,
     testTrustedTypesJs,
@@ -1386,5 +1511,11 @@ tasks.named("check").configure {
     typecheckJs,
     testGenApiTypes,
     testLiveSyncJs,
+    testUnsavedChangesJs,
+    testDraftsJs,
+    testOrderItemDraftsJs,
+    testMissionCreateDraftJs,
+    testMissionTemplateDraftJs,
+    testRefineryEditDraftJs,
   )
 }

@@ -594,11 +594,12 @@
             </div>
             <div class="pane-grid-2" th:classappend="${isNew} ? 'pane-grid--single' : 'pane-grid--edit'">
                     <form id="mission-form" class="form-layout card" data-testid="mission-form" th:action="${isNew} ? @{/missions} : @{/missions/{id}(id=${mission.id})}" method="post" th:object="${missionForm}"
-                          th:attr="data-mission-edit=${isNew} ? null : 'true'">
-                        <input type="hidden" id="mission-version" name="version" th:field="*{version}">
-                        <input type="hidden" id="mission-core-version" name="coreVersion" th:field="*{coreVersion}">
-                        <input type="hidden" id="mission-schedule-version" name="scheduleVersion" th:field="*{scheduleVersion}">
-                        <input type="hidden" id="mission-flags-version" name="flagsVersion" th:field="*{flagsVersion}">
+                          th:attr="data-mission-edit=${isNew} ? null : 'true', data-krt-draft=${isNew} ? 'mission-create' : (${mission.canEdit} ? 'mission-edit' : null), data-krt-draft-version=${isNew or mission.canEdit} ? '1' : null">
+                        <th:block th:if="${isNew or mission.canEdit}"><th:block th:replace="~{kernel/fragments/draft-offer :: draftOffer}" /></th:block>
+                        <input type="hidden" id="mission-version" name="version" th:field="*{version}" th:attr="data-krt-draft-base=${isNew} ? null : 'true'">
+                        <input type="hidden" id="mission-core-version" name="coreVersion" th:field="*{coreVersion}" th:attr="data-krt-draft-base=${isNew} ? null : 'true'">
+                        <input type="hidden" id="mission-schedule-version" name="scheduleVersion" th:field="*{scheduleVersion}" th:attr="data-krt-draft-base=${isNew} ? null : 'true'">
+                        <input type="hidden" id="mission-flags-version" name="flagsVersion" th:field="*{flagsVersion}" th:attr="data-krt-draft-base=${isNew} ? null : 'true'">
                         <input type="hidden" id="mission-dirty-core" name="dirtyCore" value="true">
                         <input type="hidden" id="mission-dirty-schedule" name="dirtySchedule" value="true">
                         <input type="hidden" id="mission-dirty-flags" name="dirtyFlags" value="true">
@@ -607,7 +608,7 @@
                             <legend class="form-section__head"><span th:text="#{mission.create.template.label}">Einsatzvorlage</span> <span class="opt" th:text="|· #{form.optional}|">· optional</span></legend>
                             <div class="form-group">
                                 <label for="mission-create-template-select" th:text="#{mission.create.template.choice}">Vorlage auswählen</label>
-                                <select id="mission-create-template-select" disabled
+                                <select id="mission-create-template-select" disabled data-krt-draft-skip
                                         aria-describedby="mission-create-template-owner-hint"
                                         th:attr="data-read-error=#{mission.create.template.readError},
                                                  data-save-error=#{error.mission.create},
@@ -698,8 +699,8 @@
                                     <label th:text="#{mission.meeting_time}">Treffen Teamspeak</label>
                                     <input type="hidden" name="meetingTime" id="meetingTime" th:value="*{meetingTime}">
                                     <div class="datetime-split-inputs">
-                                        <input type="date" class="date-part" th:aria-label="#{a11y.datetime.date}">
-                                        <input type="time" class="time-part" th:aria-label="#{a11y.datetime.time}">
+                                        <input type="date" id="meetingTimeDate" class="date-part" th:aria-label="#{a11y.datetime.date}">
+                                        <input type="time" id="meetingTimeTimeOfDay" class="time-part" th:aria-label="#{a11y.datetime.time}">
                                     </div>
                                     <div th:if="${#fields.hasErrors('meetingTime')}" th:errors="*{meetingTime}" class="field-error"></div>
                                 </div>
@@ -708,8 +709,8 @@
                                     <label th:text="#{mission.planned_start}">Planned Start</label>
                                     <input type="hidden" name="plannedStartTime" id="plannedStartTime" th:value="*{plannedStartTime}">
                                     <div class="datetime-split-inputs">
-                                        <input type="date" class="date-part" th:aria-label="#{a11y.datetime.date}" data-testid="mission-start-date" required>
-                                        <input type="time" class="time-part" th:aria-label="#{a11y.datetime.time}" data-testid="mission-start-time" required>
+                                        <input type="date" id="plannedStartTimeDate" class="date-part" th:aria-label="#{a11y.datetime.date}" data-testid="mission-start-date" required>
+                                        <input type="time" id="plannedStartTimeTimeOfDay" class="time-part" th:aria-label="#{a11y.datetime.time}" data-testid="mission-start-time" required>
                                     </div>
                                     <div th:if="${#fields.hasErrors('plannedStartTime')}" th:errors="*{plannedStartTime}" class="field-error"></div>
                                 </div>
@@ -718,8 +719,8 @@
                                     <label th:text="#{mission.planned_end}">Planned End</label>
                                     <input type="hidden" name="plannedEndTime" id="plannedEndTime" th:value="*{plannedEndTime}">
                                     <div class="datetime-split-inputs">
-                                        <input type="date" class="date-part" th:aria-label="#{a11y.datetime.date}">
-                                        <input type="time" class="time-part" th:aria-label="#{a11y.datetime.time}">
+                                        <input type="date" id="plannedEndTimeDate" class="date-part" th:aria-label="#{a11y.datetime.date}">
+                                        <input type="time" id="plannedEndTimeTimeOfDay" class="time-part" th:aria-label="#{a11y.datetime.time}">
                                     </div>
                                     <div th:if="${#fields.hasErrors('plannedEndTime')}" th:errors="*{plannedEndTime}" class="field-error"></div>
                                 </div>
@@ -730,8 +731,8 @@
                                     <input type="hidden" name="actualStartTime" id="actualStartTime" th:value="*{actualStartTime}">
                                     <div class="datetime-with-now">
                                         <div class="datetime-split-inputs">
-                                            <input type="date" class="date-part" th:aria-label="#{a11y.datetime.date}">
-                                            <input type="time" class="time-part" th:aria-label="#{a11y.datetime.time}">
+                                            <input type="date" id="actualStartTimeDate" class="date-part" th:aria-label="#{a11y.datetime.date}">
+                                            <input type="time" id="actualStartTimeTimeOfDay" class="time-part" th:aria-label="#{a11y.datetime.time}">
                                         </div>
                                         <button type="button" class="btn btn-ghost" data-trigger="mission-set-now" data-input-id="actualStartTime"
                                                 th:if="${mission.canEdit}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-clock"/></svg> <span th:text="#{general.now}">Jetzt</span></button>
@@ -744,8 +745,8 @@
                                     <input type="hidden" name="actualEndTime" id="actualEndTime" th:value="*{actualEndTime}">
                                     <div class="datetime-with-now">
                                         <div class="datetime-split-inputs">
-                                            <input type="date" class="date-part" th:aria-label="#{a11y.datetime.date}">
-                                            <input type="time" class="time-part" th:aria-label="#{a11y.datetime.time}">
+                                            <input type="date" id="actualEndTimeDate" class="date-part" th:aria-label="#{a11y.datetime.date}">
+                                            <input type="time" id="actualEndTimeTimeOfDay" class="time-part" th:aria-label="#{a11y.datetime.time}">
                                         </div>
                                         <button type="button" class="btn btn-ghost" data-trigger="mission-set-now" data-input-id="actualEndTime"
                                                 th:if="${mission.canEdit}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-clock"/></svg> <span th:text="#{general.now}">Jetzt</span></button>
@@ -774,7 +775,7 @@
                         <fieldset class="form-section" th:if="${isNew}">
                             <legend class="form-section__head"><span th:text="|4 · #{mission.objective.section}|">4 · Ziele</span> <span class="opt" th:text="|· #{form.optional}|">· optional</span></legend>
                             <div class="stack gap-3">
-                                <div class="ae-list" id="mission-create-objective-list"></div>
+                                <div class="ae-list" id="mission-create-objective-list" data-krt-draft-skip></div>
                                 <button type="button" class="btn btn-ghost editor-add" id="mission-create-objective-add"
                                         data-trigger="create-objective-add"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{mission.objective.add}">Ziel hinzuf&uuml;gen</span></button>
                                 <p class="form-hint m-0" th:text="#{mission.objective.editor.hint}">Titel + Klassifizierung frei editierbar.</p>
@@ -802,7 +803,7 @@
                         <fieldset class="form-section" th:if="${isNew}">
                             <legend class="form-section__head"><span th:text="|5 · #{mission.step.section}|">5 · Ablauf</span> <span class="opt" th:text="|· #{form.optional}|">· optional</span></legend>
                             <div class="stack gap-3">
-                                <div class="ae-list" id="mission-create-step-list"></div>
+                                <div class="ae-list" id="mission-create-step-list" data-krt-draft-skip></div>
                                 <button type="button" class="btn btn-ghost editor-add" id="mission-create-step-add"
                                         data-trigger="create-step-add"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{mission.step.add}">Schritt hinzuf&uuml;gen</span></button>
                                 <p class="form-hint m-0" th:text="#{mission.step.editor.hint}">Titel + optionale Zeit/Ort frei editierbar.</p>
@@ -827,7 +828,7 @@
                         <fieldset class="form-section" th:if="${isNew}">
                             <legend class="form-section__head" th:text="#{missionTemplate.units}">Einheitenplanung</legend>
                             <div class="stack gap-3">
-                                <div class="ae-list" id="mission-create-unit-list"></div>
+                                <div class="ae-list" id="mission-create-unit-list" data-krt-draft-skip></div>
                                 <button type="button" class="btn btn-ghost editor-add" id="mission-create-unit-add"
                                         data-trigger="create-unit-add"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{mission.unit.add}">Einheit hinzufügen</span></button>
                             </div>
@@ -872,7 +873,7 @@
                         <fieldset class="form-section" th:if="${isNew}">
                             <legend class="form-section__head"><span th:text="#{mission.create.frequency.section}">Frequenzen</span> <span class="opt" th:text="|· #{form.optional}|">· optional</span></legend>
                             <div class="stack gap-3">
-                                <div class="ae-list" id="mission-create-frequency-list"></div>
+                                <div class="ae-list" id="mission-create-frequency-list" data-krt-draft-skip></div>
                                 <button type="button" class="btn btn-ghost editor-add" id="mission-create-frequency-add"
                                         data-trigger="create-frequency-add"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{mission.frequency.custom.add}">Frequenz hinzufügen</span></button>
                             </div>
@@ -1228,11 +1229,11 @@
     <th:block th:if="${!isNew}">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='participant-modal', titleKey='mission.participant.add', variant='krt-modal--wide', open=${openModal == 'participant-modal'}, body=~{::participant-modal-body})}">
         <th:block th:ref="participant-modal-body">
-            <form id="add-participant-form" th:action="@{/missions/{id}/participant(id=${mission.id})}" method="post" th:object="${participantForm}">
+            <form id="add-participant-form" th:action="@{/missions/{id}/participant(id=${mission.id})}" method="post" th:object="${participantForm}" data-krt-draft="mission-participant-add" data-krt-draft-version="1">
                 <div class="krt-modal-body">
                 <div class="form-group ac-host">
                     <label th:text="#{mission.participant.name}">Name</label>
-                    <input type="text" id="participant-search-input" name="guestName" autocomplete="off" th:value="*{guestName}" th:placeholder="#{mission.participant.external_name_placeholder}">
+                    <input type="text" id="participant-search-input" name="guestName" autocomplete="off" data-krt-draft-skip th:value="*{guestName}" th:placeholder="#{mission.participant.external_name_placeholder}">
                     <input type="hidden" id="participant-user-id" name="userId" th:value="*{userId}">
                     <div id="participant-search-results" class="autocomplete-items"></div>
                     <div th:if="${#fields.hasErrors('guestName')}" th:errors="*{guestName}" class="field-error"></div>
@@ -1366,7 +1367,7 @@
     <th:block th:if="${!isNew and mission.canEdit}">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='add-unit-modal', titleKey='mission.unit.add', variant='krt-modal--wide', open=${openModal == 'unit-modal'}, body=~{::add-unit-modal-body})}">
         <th:block th:ref="add-unit-modal-body">
-            <form id="add-unit-form" th:data-init-shiptype="${unitForm.shipTypeId != null ? unitForm.shipTypeId : ''}" th:data-init-ship="${unitForm.shipId != null ? unitForm.shipId : ''}" th:action="@{/missions/{id}/units(id=${mission.id})}" method="post" th:object="${unitForm}">
+            <form id="add-unit-form" th:data-init-shiptype="${unitForm.shipTypeId != null ? unitForm.shipTypeId : ''}" th:data-init-ship="${unitForm.shipId != null ? unitForm.shipId : ''}" th:action="@{/missions/{id}/units(id=${mission.id})}" method="post" th:object="${unitForm}" data-krt-draft="mission-unit-add" data-krt-draft-version="1">
                 <div class="krt-modal-body">
                 <div class="form-group">
                     <label th:text="#{mission.unit.shiptype}">Schiffstyp</label>
@@ -1594,7 +1595,7 @@
     <th:block th:if="${!isNew}">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='finance-modal', titleKey='mission.finance.add', variant='krt-modal--wide', open=${openModal == 'finance-entry-modal'}, body=~{::finance-modal-body})}">
         <th:block th:ref="finance-modal-body">
-            <form id="add-finance-form" th:action="@{/missions/{id}/finance-entries(id=${mission.id})}" method="post" th:object="${financeForm}">
+            <form id="add-finance-form" th:action="@{/missions/{id}/finance-entries(id=${mission.id})}" method="post" th:object="${financeForm}" data-krt-draft="mission-finance-add" data-krt-draft-version="1">
                 <div class="krt-modal-body">
                 <div class="form-group">
                     <label th:text="#{mission.finance.type}">Typ</label>

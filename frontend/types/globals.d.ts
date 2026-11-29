@@ -157,8 +157,12 @@ interface KrtSendOpts {
     refreshFailedMessage?: string;
     /** Localized strings for the optimistic-lock conflict dialog. */
     conflict?: KrtConflictStrings;
-    /** The submit button disabled for the in-flight request (double-submit guard). */
-    submitter?: KrtElementRef;
+    /**
+     * The submit button disabled for the in-flight request (double-submit guard), whose form a 2xx
+     * marks saved; omitted, the button of the submit in progress. `false` for a write that saves no
+     * form, which then never takes that button.
+     */
+    submitter?: KrtElementRef | false;
     /**
      * Accept header value; defaults to `application/json`. A non-JSON 2xx body reaches `onSuccess`
      * as text.
@@ -885,6 +889,54 @@ interface KrtComboboxController {
      * outside the loaded items; `data` is option metadata mirrored onto the hidden input.
      */
     setValue(value: string, label?: string, data?: object): void;
+    /** The committed selection with its label and option metadata; an empty value when none. */
+    selection(): KrtComboboxSelection;
+}
+
+/** A combobox selection that restores through `setValue` without a lookup. */
+interface KrtComboboxSelection {
+    value: string;
+    label: string;
+    /** Option metadata mirrored onto the hidden input while selected (REQ-FE-016). */
+    data: Record<string, string>;
+}
+
+/** A stored control value of a form draft: a text value, a checked state or selected values. */
+type KrtDraftValue = string | boolean | string[];
+
+/** The control values of a form, keyed by control name (else id) (REQ-FE-041). */
+interface KrtDraftSnapshot {
+    fields: Record<string, KrtDraftValue>;
+    combos: Record<string, KrtComboboxSelection>;
+}
+
+/**
+ * A stored form draft: its schema version, its control values, the form adapter's part, for an
+ * edit form the lock versions the edits were made against, and for a dialog form the key of the
+ * opener that reopens the dialog.
+ */
+interface KrtDraft {
+    version: string;
+    snapshot: KrtDraftSnapshot;
+    extra: unknown;
+    base?: Record<string, string>;
+    opener?: string;
+}
+
+/**
+ * The part of a form draft a page's own script keeps, such as the number of script-built rows: it
+ * is serialized with the draft and restored before the control values.
+ */
+interface KrtDraftAdapter {
+    serialize(form: HTMLFormElement): unknown;
+    restore(form: HTMLFormElement, extra: unknown): void;
+    /** Shows the form when the page offers its draft first, on a page that shows one of several. */
+    reveal?(form: HTMLFormElement): void;
+    /**
+     * Completes a restore after the control values were written and announced, for state those
+     * announcements reset, such as a link a changed select clears.
+     */
+    finish?(form: HTMLFormElement, extra: unknown): void;
 }
 
 interface HTMLElement {
@@ -1049,6 +1101,11 @@ interface Window {
      * when a caller passes no string of its own.
      */
     krtFetchI18n?: KrtI18nDict;
+    /**
+     * The maintenance banner's wording from `fragments/head.html`, read by `krt-maintenance.js`
+     * (REQ-FE-040).
+     */
+    krtMaintenanceI18n?: KrtI18nDict;
 
     /**
      * Whether a bank booking needs a justification, keyed by account id; filled as the remote

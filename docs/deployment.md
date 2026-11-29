@@ -463,10 +463,11 @@ only a change of target moves them (REQ-OPS-003):
 |---|---|---|
 | `previous-digest-pin.yml` | any run whose target differs from `last-deployed.digests` — copied from `current-digest-pin.yml` before the new pin is written | a re-apply: a drift re-apply (target = marker) or `deploy.sh --reapply` |
 | `config-previous/` (the previous units inside it) | such a run whose config digest moved — a snapshot of the live tree before the mirror, unless `config-apply.incomplete` says the live tree is a mix | a re-apply, even one that re-delivers the config (the unit files are gone, or `--reapply`) |
-| `keycloak-spi-previous.jar` | such a run whose provider-JAR digest moved | a re-apply (`--reapply` puts the deployed JAR back over a live one that differs, and snapshots nothing) |
+| `keycloak-spi-previous.jar` | such a run whose provider-JAR digest moved **and** whose JAR differs byte for byte from the live one | a re-apply (`--reapply` puts the deployed JAR back over a live one that differs, and snapshots nothing), and a release whose JAR is identical to the live one (its bundle is rebuilt every release, so only the digest moved) |
 
 Deleting `last-deployed.digests` makes the next run a **release** of the deployed digests: it rotates
-all three anchors onto the release that is already deployed. Use `deploy.sh --reapply` instead
+the pin and config anchors onto the release that is already deployed; `keycloak-spi-previous.jar`
+stays, because the deployed JAR is the live one. Use `deploy.sh --reapply` instead
 ([Manual deploy, rollback and checks](#manual-deploy-rollback-and-checks)).
 
 `~basetool/.config/containers/systemd/` must stay **empty**: Quadlet searches it before the delivery
@@ -738,8 +739,9 @@ Within about five minutes the timer fires `deploy.sh`, which:
    `EnvironmentFile=` only when it is created;
 5. writes the digest-pin record and the per-service pin drop-ins — after the config, so a release
    the stateful-infra gate holds back leaves no pin behind — pulls the three app images, swaps a
-   moved provider JAR into `keycloak/providers/` (the previous one kept as
-   `keycloak-spi-previous.jar`), logs `release parts: …`, and applies the release in **one restart
+   moved provider JAR into `keycloak/providers/` when it differs byte for byte from the live one (the
+   previous one kept as `keycloak-spi-previous.jar`; an identical JAR under a new bundle digest is
+   dropped and keycloak is not restarted for it), logs `release parts: …`, and applies the release in **one restart
    window**: first each unit the release **retires** is stopped — while systemd still holds the
    definition it was started from, which takes what `Requires=` it down too — and its unit file
    removed once it is down (one already inactive or not loaded just loses its file; one that cannot
@@ -755,14 +757,18 @@ Within about five minutes the timer fires `deploy.sh`, which:
    never in that stop, so the maintenance page answers for the whole window (REQ-OPS-061,
    ADR-0397). The stack
    units are the **installed** ones (`config applied — stack units, from the installed units: […]`):
-   `edge db-backend db-keycloak redis redis-session redis-shared keycloak backend ingest frontend
-   acme` as far as the host has them (`redis` is the single instance a rollback to a release before
+   `edge db-backend db-keycloak redis redis-session redis-shared keycloak backend frontend ingest
+   acme` as far as the host has them — the frontend before ingest, which it does not require, so
+   members do not wait for ingest's start (`redis` is the single instance a rollback to a release before
    ADR-0388 brings back), and an installed unit one of them `Requires=` right before
    the first unit that requires it; every other installed unit is a monitoring unit. Keycloak
    comes up on the new JAR before backend starts, and one health gate covers everything (ADR-0213,
    since 2026-09-25 — until then the JAR was swapped only after this gate, and its keycloak restart
    took the app down a second time; see [Keycloak provider JAR](#keycloak-provider-jar));
-6. on success writes the marker, clears the failure records, reconciles the monitoring units —
+6. on success logs `restart window closed after <n>s` (from the window's stop until every stack unit
+   started) and writes it to `deploy-restart-window.prom`
+   (`basetool_deploy_last_restart_window_seconds`, *Ops automation* dashboard; a heal does the same),
+   writes the marker, clears the failure records, reconciles the monitoring units —
    a `restart` of each monitoring unit the release re-defined, its `env.d` file included, and a
    `start` of the others — and the edge (config drift or renewed certificates → `nginx reloaded in
    place` through `docker/edge/reload.sh`; a configuration nginx refuses keeps the running edge and
@@ -1046,11 +1052,11 @@ ${UPOD} exec -it db-backend sh                       # a shell in a running cont
 >
 > ```bash
 > ${UCTL} stop keycloak.service backend.service       # also stops ingest and frontend: Requires=
-> ${UCTL} start keycloak.service backend.service ingest.service frontend.service
+> ${UCTL} start keycloak.service backend.service frontend.service ingest.service
 > ```
 
-The application stack, in dependency order, is `db-backend db-keycloak redis-session redis-shared keycloak backend ingest
-frontend edge`, plus `acme`. The monitoring units are `prometheus loki tempo grafana alertmanager
+The application stack, in start order, is `edge db-backend db-keycloak redis-session redis-shared keycloak backend
+frontend ingest`, plus `acme`. The monitoring units are `prometheus loki tempo grafana alertmanager
 blackbox-exporter postgres-exporter-backend postgres-exporter-keycloak redis-session-exporter redis-shared-exporter`; `alloy` and
 `prometheus-node-exporter` are system services (`systemctl restart alloy.service`).
 
@@ -1599,7 +1605,11 @@ window as the app images the release moves:
 1. before anything on the host changes, it extracts the JAR to `/var/lib/basetool/deploy/keycloak-spi-stage.jar`
    — a failure there is a recorded pre-gate failure (`FATAL … step 'extract the keycloak-spi provider
    JAR'`, backoff, `DeployFailed`) with nothing to undo;
-2. as the last step before the apply, it copies the live JAR to
+2. as the last step before the apply, it compares the staged JAR with the live one. When they are
+   byte-identical — the bundle is rebuilt in every release, so its digest moves even when the JAR
+   does not — it drops the staged JAR, logs `the release's provider JAR is byte-identical to the
+   live one (only its bundle digest moved) — not swapped, keycloak is not restarted for it`, and
+   the release goes on without keycloak (`provider JAR: no`). Otherwise it copies the live JAR to
    `/var/lib/basetool/deploy/keycloak-spi-previous.jar` and installs the new one into
    `/opt/basetool/keycloak/providers/`;
 3. the release apply stops keycloak together with every other re-defined unit — and, through
@@ -1613,7 +1623,7 @@ A JAR-only release is the same apply with only keycloak re-defined. The deploy l
 that moves the JAR and the images reads:
 
 ```text
-keycloak-spi changed → staging ghcr.io/…/basetool-keycloak-spi@sha256:… (applied with this release, one restart)
+keycloak-spi changed → staging ghcr.io/…/basetool-keycloak-spi@sha256:… (applied with this release, one restart, if its JAR differs from the live one)
 …
 provider JAR swapped in — keycloak restarts on it with this release
 release parts: app images [backend frontend ingest] · unit definitions [none] · config bundle: no · provider JAR: yes
@@ -1935,7 +1945,7 @@ edge refuses the new certificate and Grafana answers `503`.
 ### Maintenance page
 
 `include/maintenance.conf` turns an upstream 502/503/504 into a `503` with `Retry-After: 60` — the
-branded `maintenance.html` (auto-refreshes every 30 s) or, for an `Accept: application/json` caller,
+branded `maintenance.html` (auto-refreshes every 10 s) or, for an `Accept: application/json` caller,
 RFC 7807 `maintenance.json`. The static files are `docker/maintenance/static/`, mounted into the
 edge. It covers every vhost, including `/auth`: during a restart there is nothing to log in to.
 
@@ -2553,11 +2563,12 @@ verifying image signatures (cosign keyless)
 
 **The host cosign** is installed by the role (`15-cosign.yml`) from the upstream release, verified
 against the sha256 pinned in `ansible/roles/basetool_host/defaults/main.yml`
-(`basetool_host_cosign_version`, currently v3.1.4) — it is in no Rocky or EPEL repository. It must
-never be an older major than the cosign CI signs with (`sigstore/cosign-installer`, v4.1.3 →
-cosign 3.x): cosign 2.x cannot verify 3.x signatures, and the fail-closed gate would stop every
-deploy. To upgrade: change the version and the checksum in `defaults/main.yml` in a reviewed commit,
-then `ansible-playbook site.yml --limit production --tags cosign`, then
+(`basetool_host_cosign_version`, currently v3.1.6) — it is in no Rocky or EPEL repository. It is
+the same release the CI signs and verifies with (`COSIGN_RELEASE`, see
+[`dependency-pins.md`](dependency-pins.md)), and must never be an older major: cosign 2.x cannot
+verify 3.x signatures, and the fail-closed gate would stop every deploy. To upgrade: change the CI
+pins, the version and the checksum in `defaults/main.yml` in one reviewed commit, then
+`ansible-playbook site.yml --limit production --tags cosign`, then
 `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --check-only` as the proof.
 
 ---

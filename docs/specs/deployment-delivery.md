@@ -175,7 +175,9 @@ snapshotting that tree over `config-previous/`.
 **The rollback anchors move only with the target.** `previous-digest-pin.yml`, `config-previous/`
 (the previous units with it) and `keycloak-spi-previous.jar` name the release *before* the deployed
 one, and nothing else on the host remembers it. Only a run whose target differs from the last
-deployed one rotates them. A drift re-apply of the deployed release (REQ-OPS-013) rewrites the pin,
+deployed one rotates them, and `keycloak-spi-previous.jar` only when the release's JAR differs from
+the live one (REQ-OPS-007): it holds the last JAR that was live before the live one. A drift
+re-apply of the deployed release (REQ-OPS-013) rewrites the pin,
 and on a host whose unit files are gone the config too, but it saves no pin, takes no snapshot and
 writes no `config-apply.incomplete`. A re-apply that fails — at its health gate or before it — rolls
 nothing back, because its target *is* the deployed release: it leaves the release and the anchors
@@ -322,7 +324,8 @@ the old instance on its data directory beside the new one. A retired `.network` 
 removed at the install, as before: it reaches nothing until the reload. **The stack is the units the
 host has**: the services the gated apply stops, starts and waits for are the installed `.container`
 units of the known stack order (`RT_STACK_ORDER`: `edge db-backend db-keycloak redis redis-session
-redis-shared keycloak backend ingest frontend acme`, the edge first by REQ-OPS-061; `redis` is the single instance a rollback to
+redis-shared keycloak backend frontend ingest acme`, the edge first by REQ-OPS-061 and the frontend
+before ingest by REQ-OPS-007; `redis` is the single instance a rollback to
 a release before ADR-0388 brings back, and both Redis instances start before the backend that uses
 `redis-shared` without `Requires=`), with any installed unit a stack unit `Requires=` placed before the first unit
 that requires it; every other installed unit is a monitoring unit. The list is derived again after a
@@ -518,15 +521,22 @@ the owner's decision of 2026-09-25). When the promoted `keycloak-spi` digest mov
 1. **extracts** the JAR into the state directory (`keycloak-spi-stage.jar`) before anything on the
    host changes — a failure there is a pre-gate failure under REQ-OPS-003: a `FATAL … step 'extract
    the keycloak-spi provider JAR'` line, the backoff record and `DeployFailed`, with nothing to undo;
-2. after the config delivery, the pin and the pull, as the **last step before the apply**, snapshots
-   the live `keycloak/providers/keycloak-spi.jar` (`keycloak-spi-previous.jar`), installs the new one
-   and marks keycloak as re-defined;
+2. after the config delivery, the pin and the pull, as the **last step before the apply**, compares
+   the staged JAR with the live `keycloak/providers/keycloak-spi.jar` byte for byte. **Only a JAR that
+   differs moves keycloak:** `deploy.sh` snapshots the live one (`keycloak-spi-previous.jar`),
+   installs the new one and marks keycloak as re-defined. A byte-identical JAR is dropped — nothing
+   is swapped, keycloak is not re-defined and not restarted, `keycloak-spi-previous.jar` stays, and
+   the log says `the release's provider JAR is byte-identical to the live one (only its bundle digest
+   moved)`. The bundle is rebuilt by every release run (REQ-OPS-021), so its digest moves in every
+   release while the JAR inside it changes only with the module's inputs; the marker records the new
+   digest either way, so the next tick is a no-op;
 3. applies the release **once**: one `systemctl --user stop` takes down every re-defined unit but
    the edge — keycloak, the re-pinned app services, the units the config replaced — and, through
    `Requires=`, what requires them; then every stack unit is **started** in dependency order and
    waited for (`Notify=healthy`). Keycloak's start re-runs the provider build on the new JAR before
-   backend starts. **The edge starts first and the window never stops it** (`edge db-backend
-   db-keycloak redis-session redis-shared keycloak backend ingest frontend acme`; a re-defined edge is
+   backend starts. **The frontend starts before ingest**, which it does not require, so members do
+   not wait for ingest's start. **The edge starts first and the window never stops it** (`edge db-backend
+   db-keycloak redis-session redis-shared keycloak backend frontend ingest acme`; a re-defined edge is
    restarted on its own before the stop, REQ-OPS-061): it serves the maintenance page while the
    window is open, and the applications fetch the issuer's discovery document through the public
    name, which the host alias routes through haproxy to the edge, so an edge that is down fails every
@@ -541,9 +551,15 @@ the release changed (`release parts: app images […] · unit definitions […] 
 config bundle: … · provider JAR: …`) and, on a failed gate, the units that did not come up in start order; when keycloak
 is the first of them and the JAR is the only change to keycloak, it says the JAR is the likely cause
 (the cause, when the JAR is the release's only change). Exact blame between a JAR and an app image is
-not possible in one gate, and the log says so rather than guessing. **Expected outage:** one keycloak
-start, then one backend start, then the slower of frontend and ingest — about two minutes on
-production — for the whole release, JAR or not. A provider-JAR-only change **auto-applies** and is
+not possible in one gate, and the log says so rather than guessing. **Expected outage:** the stop,
+then one keycloak start when keycloak is re-defined, one backend start and one frontend start — the
+stretch members see the maintenance page — for the whole release, JAR or not; ingest starts after
+the frontend. On production a window with keycloak took 170 s with ingest before the frontend
+(stop 54 s, keycloak 22 s, backend 31 s, ingest 32 s, frontend 31 s). **The window is measured:**
+`rt_apply_stack` times it from its one stop until every stack unit started, and a release, re-apply
+or heal whose window closed healthy logs `restart window closed after <n>s` and writes
+`basetool_deploy_last_restart_window_seconds` and `basetool_deploy_last_restart_window_timestamp`
+(`deploy-restart-window.prom`), shown on the *Ops automation* dashboard. A provider-JAR-only change **auto-applies** and is
 exactly this apply with only keycloak re-defined; a combined Keycloak-**image** + provider-JAR change
 stays operator-gated by the postgres/Keycloak carve-out of REQ-OPS-006 (the image change blocks the
 tick until `--force`). A missing/unresolvable `basetool-keycloak-spi` artifact degrades to no
@@ -562,6 +578,18 @@ provider-JAR change for that tick (the manual-staging fallback in the runbook st
 - [ ] A release that moves the JAR and the app images starts keycloak, backend, ingest and frontend
   **once each**; no stack unit is `restart`ed, and the re-defined units go down in one `stop`.
 - [ ] A release that re-pins app services without moving the JAR does not stop or restart keycloak.
+- [x] A release whose `keycloak-spi` digest moved but whose JAR is byte-identical to the live one
+  swaps nothing, leaves `keycloak-spi-previous.jar` alone, stops and starts nothing for it, and
+  records the new digest in the marker (`scenario_spi_same_jar_under_a_new_digest_restarts_nothing`).
+- [ ] On production, a release without a `keycloak-spi` source change logs the identical JAR and
+  leaves keycloak out of the window's stop.
+- [x] The window starts the frontend before ingest (`RT_STACK_ORDER`, `container-runtime.test.sh`,
+  `scenario_spi_and_apps_move_in_one_restart_window`).
+- [x] A release, re-apply or heal whose window closed healthy logs its length and exports it as
+  `basetool_deploy_last_restart_window_seconds`; a no-op and a window that did not close healthy
+  export nothing.
+- [ ] On production, the first release with the new order shows a window shorter by about
+  ingest's start on the *Ops automation* dashboard.
 - [ ] A provider-JAR-only promotion auto-applies as that same apply (one window); a combined
   Keycloak-image + JAR promotion is gated until `--force`.
 - [ ] A failed health gate restores the previous digest pin, config tree, units **and** JAR together,
@@ -570,7 +598,7 @@ provider-JAR change for that tick (the manual-staging fallback in the runbook st
 - [ ] A JAR that cannot be extracted is a recorded pre-gate failure (`FATAL`, backoff,
   `DeployFailed`) and changes nothing on the host.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`keycloak-spi-jar`, `build-keycloak-spi`) · `.github/workflows/promote.yml` (matrix) · `docker/keycloak-spi/Dockerfile` · `scripts/deploy.sh` (`stage_keycloak_spi_jar`, `swap_in_keycloak_spi_jar`, `restore_previous_keycloak_spi_jar`, `explain_gate_failure`, the 5-field marker, the rollback block) · `scripts/lib/container-runtime.sh` (`rt_apply_stack`, `rt_await_stack`) · `scripts/deploy.test.sh` (`scenario_spi_*`, `scenario_apps_only_restart_each_unit_once`) · `scripts/container-runtime.test.sh` · **Runbook:** `docs/deployment.md` → *Keycloak provider JAR* · **Decisions:** ADR-0055, ADR-0213
+**Enforced by:** `.github/workflows/release-images.yml` (`keycloak-spi-jar`, `build-keycloak-spi`) · `.github/workflows/promote.yml` (matrix) · `docker/keycloak-spi/Dockerfile` · `scripts/deploy.sh` (`stage_keycloak_spi_jar`, `swap_in_keycloak_spi_jar`, `restore_previous_keycloak_spi_jar`, `explain_gate_failure`, the 5-field marker, the rollback block) · `scripts/lib/container-runtime.sh` (`rt_apply_stack`, `rt_await_stack`, `RT_STACK_ORDER`, `RT_WINDOW_SECONDS`) · `scripts/lib/deploy-observability.sh` (`record_restart_window`) · `monitoring/grafana/dashboards/11-ops-automation.json` · `scripts/deploy.test.sh` (`scenario_spi_*`, `scenario_apps_only_restart_each_unit_once`) · `scripts/container-runtime.test.sh` · **Runbook:** `docs/deployment.md` → *Keycloak provider JAR* · **Decisions:** ADR-0055, ADR-0213, ADR-0397
 
 ### REQ-OPS-013 — Idempotence fast-exit only over a verified running stack
 
@@ -899,13 +927,18 @@ rather than falling back to trusting an unverified image. A single break-glass o
 blocking every deploy; it is logged loudly on every skipped verification.
 
 **Version compatibility.** cosign is not backward-compatible across majors: cosign 3.x verifies
-both 2.x and 3.x keyless signatures, but cosign 2.x **cannot** verify 3.x signatures. The CI signs
-with the cosign that `sigstore/cosign-installer` pins (currently 3.0.6 via `@v4.1.2`), so the host
-cosign must be **≥ that version and never a lower major** — otherwise the fail-closed gate blocks
-every deploy. The host tracks the current 3.x release (3.1.3); when the CI installer pin is bumped,
-the host is kept ≥ it. The host binary is also kept current for its **own** advisories, not only for
-signature compatibility: cosign ≤ 3.1.2 carries GHSA-fx35-mq7g-6g98, an identity-pinning bypass that
-reaches `verify-blob` only and therefore never exposed this OCI-image gate.
+both 2.x and 3.x keyless signatures, but cosign 2.x **cannot** verify 3.x signatures. The CI and
+the host therefore run **one** pinned cosign release: `release-images.yml` and the
+`retag-verified-digest` action pass it to `sigstore/cosign-installer` as `cosign-release`, the host
+role installs the same release by sha256, and a bump moves all three together
+([`dependency-pins.md`](../dependency-pins.md)). The host must never run a lower major than the CI
+signs with — otherwise the fail-closed gate blocks every deploy. Since 3.1.6, `cosign verify`
+accepts a new-format bundle only with the predicate type `cosign sign` writes
+(`https://sigstore.dev/cosign/sign/v1`), which every 3.x signature of this pipeline carries, so
+another attestation by the same identity never counts as a signature. The binary is also kept
+current for its **own** advisories, not only for signature compatibility: cosign ≤ 3.1.2 carries
+GHSA-fx35-mq7g-6g98, an identity-pinning bypass that reaches `verify-blob` only and therefore never
+exposed this OCI-image gate.
 
 **A transient failure is not a supply-chain alarm.** Verification is a network round-trip — it
 fetches the signature layer from GHCR and reaches the Sigstore roots — so it fails for the same
@@ -951,13 +984,15 @@ on a genuinely bad signature, which still aborts fail-closed.
 - [ ] `release-images.yml` signs nothing unless the run's ref is `refs/heads/main` or a
   `vMAJOR.MINOR.PATCH` tag whose commit is an ancestor of `main` (`ref-guard` job, which every
   signing job depends on).
-- [ ] The host `cosign` is a major **≥** the cosign the CI signs with (`cosign-installer` pin, 3.x);
-  a host on cosign 2.x cannot verify the 3.x signatures and is a mis-bootstrap, not a supported mode.
+- [ ] The host role and the CI install the same pinned cosign release (`COSIGN_RELEASE`, 3.x), and
+  the host never runs a lower major than the CI signs with; a host on cosign 2.x cannot verify the
+  3.x signatures and is a mis-bootstrap, not a supported mode.
 
 **Enforced by:** `scripts/deploy.sh` (`verify_signature`, `verify_digest_or_die`, cosign pre-flight)
 · `scripts/deploy.test.sh` (signature-gate self-tests, including the anchored identity) ·
 `.github/workflows/promote.yml` (pinned identity) · `scripts/check-cosign-identity.py` (repo-lint:
-every copy anchored and identical) · `.github/workflows/release-images.yml` (`ref-guard`) ·
+every copy anchored and identical) · `.github/workflows/release-images.yml` (`ref-guard`,
+`COSIGN_RELEASE`) · `.github/actions/retag-verified-digest` (`cosign-release`) ·
 `ansible/roles/basetool_host/tasks/15-cosign.yml` · **Runbook:** `docs/deployment.md` → *Signature verification (cosign)* · **Decision:** ADR-0075
 
 ### REQ-OPS-016 — Deploy host runtime hardening
@@ -1537,7 +1572,10 @@ independently of the gates. Trivy is **not** re-run: the scan is per digest, and
 scanned by the main run under the same SARIF categories. The `basetool-config` and
 `basetool-keycloak-spi` bundles are rebuilt on both runs — they are seconds-scale `FROM scratch`
 images off the critical path, and leaving them alone keeps the reuse logic confined to the three
-app images.
+app images. A rebuilt `basetool-keycloak-spi` bundle therefore has a new digest in every release,
+while the JAR inside it is byte-identical as long as its inputs are (the live JARs of v1.26.6 and
+v1.26.7 on production share one SHA-256); the host compares the JAR, not the digest, before it
+restarts keycloak (REQ-OPS-007).
 
 **A `main` push rebuilds only the images whose inputs it changed, and re-tags the others from the
 previous `main` build** (CI-07, 2026-09-23, per module since the same day —
@@ -2698,7 +2736,7 @@ that has no entry at all, before it is used.
   version-pinned only. Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when
   it recompiles the file; Dependabot's npm entry covers the markdownlint lockfile. The pins it
-  cannot see (tool binaries in workflow `env`, the Redoc bundle, cosign's installer default, the
+  cannot see (tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
   lokitool archive and its runner image, the collections) are listed in [`dependency-pins.md`](../dependency-pins.md)
   with how each one moves.
 - **`-sources.jar`, `-javadoc.jar` and the Gradle distribution's `gradle-<version>-src.zip` are
@@ -3920,6 +3958,19 @@ the edge maps an unreachable upstream (502, 503, 504) to the maintenance page, H
 by `Accept` (`docker/edge/include/maintenance.conf`). A request goes unanswered only while the edge
 itself restarts, or the host or haproxy does.
 
+- **The HTML page reloads every 10 s** (`meta refresh` in `docker/maintenance/static/maintenance.html`,
+  and its text says so), so a member is back at most 10 s after the frontend answers. It is a static
+  file the edge serves itself. The `Retry-After: 60` header and the problem+json body's
+  `retryAfterSeconds` stay at 60 s for API clients such as the desktop extractor.
+- **The page is set in Lato**, the design system's one typeface: its two weights, Light 300 for the
+  text and Bold 700 for the headings and the badge, lie in `docker/maintenance/static/fonts/` with
+  the OFL, byte for byte the frontend's files (`MaintenancePageFontParityTest`). The edge serves them
+  itself at `/maintenance/fonts/` (`maintenance.conf`, from disk with a 30-day `expires`), so they
+  load while the applications are down; `check-edge-nginx.sh` fails when that location is proxied.
+- **Every maintenance answer carries `X-Basetool-Maintenance: 1`**, HTML and problem+json alike, so
+  an open page tells it from an application error without reading the body and shows its
+  maintenance banner (REQ-FE-040).
+
 - **The edge is never stopped inside a restart window.** It is the first unit of `RT_STACK_ORDER`,
   so every start in order brings the maintenance page up before the databases, keycloak and the
   applications. A release or re-apply that re-defines the edge (its unit, its image pin, its
@@ -3957,6 +4008,7 @@ itself restarts, or the host or haproxy does.
 - [x] A re-defined edge whose restart fails fails the apply with `[edge]` named and nothing stopped.
 - [x] A sick edge is healed with one restart of the edge and no stop.
 - [x] `RT_STACK_ORDER` starts with `edge`.
+- [x] The maintenance page reloads every 10 s and says so in both languages.
 - [x] A changed edge configuration or certificate reloads nginx in place without a restart; a
   refused one keeps the running edge, logs nginx's refusal and sets the gauge to `1` until a reload
   succeeds; any other reload failure and a stopped edge fall back to a recreate.
@@ -3969,6 +4021,7 @@ itself restarts, or the host or haproxy does.
 **Enforced by:** `scripts/lib/container-runtime.sh` (`RT_EDGE_SERVICE`, `RT_STACK_ORDER`,
 `rt_apply_stack`, `rt_window_services`) · `scripts/deploy.sh` · `scripts/lib/deploy-observability.sh`
 (`reconcile_edge`, `load_edge_state`) · `docker/edge/nginx.conf` · `docker/edge/reload.sh` ·
+`docker/maintenance/static/maintenance.html` ·
 `scripts/check-edge-nginx.sh` · `monitoring/prometheus/alerts/ops-automation.yml`
 (`EdgeConfigNotLoaded`) · `monitoring/prometheus/tests/edge_config_not_loaded_test.yml` ·
 `scripts/container-runtime.test.sh` · `scripts/deploy.test.sh`

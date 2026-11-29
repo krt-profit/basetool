@@ -26,6 +26,7 @@ blueprint_summary_property catalogue
 city catalogue
 default_blueprint blueprint
 deletion_request identity
+erased_account identity
 exchange_bulk_undo_run exchange
 exchange_bulk_undo_skip exchange
 exchange_change exchange
@@ -103,6 +104,7 @@ member_active_org_unit scope
 member_blueprint_sharing blueprint
 member_home_location identity
 member_payout_setting mission
+member_sale_value_setting inventory
 mission mission
 mission_crew mission
 mission_crew_job_types mission

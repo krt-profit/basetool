@@ -4,7 +4,9 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { pressSettled } from '/js/kernel/krt-press.js';
+import { clearUnsaved } from '/js/kernel/krt-unsaved-marks.js';
 import { safeSameOriginUrl } from '/js/kernel/safe-url.js';
 
 const fragmentPolicy =
@@ -401,11 +403,17 @@ async function get(url, opts) {
             credentials: 'same-origin',
             signal,
         });
+    } catch (transportError) {
+        if (!isAbort(transportError)) {
+            krtMaintenance.enter();
+        }
+        throw transportError;
     } finally {
         if (controller && options.key && readAborters.get(options.key) === controller) {
             readAborters.delete(options.key);
         }
     }
+    krtMaintenance.observe(response);
     if (maybeReauthenticate(response) || maybeSessionGate(response)) {
         return null;
     }
@@ -414,6 +422,21 @@ async function get(url, opts) {
         return null;
     }
     return response;
+}
+
+/**
+ * Whether a rejection is an abort the caller asked for rather than a transport failure.
+ *
+ * @param {unknown} error the rejection
+ * @returns {boolean} true for an `AbortError`
+ */
+function isAbort(error) {
+    return (
+        typeof error === 'object' &&
+        error !== null &&
+        'name' in error &&
+        error.name === 'AbortError'
+    );
 }
 
 /**
@@ -477,12 +500,7 @@ async function getJson(url, opts) {
                     problem = await response.json();
                 } catch (unparsable) {
                     signal?.throwIfAborted();
-                    if (
-                        unparsable &&
-                        typeof unparsable === 'object' &&
-                        'name' in unparsable &&
-                        unparsable.name === 'AbortError'
-                    ) {
+                    if (isAbort(unparsable)) {
                         throw unparsable;
                     }
                 }
@@ -516,20 +534,30 @@ async function getJson(url, opts) {
  * }} SwapContainer
  */
 
-/** @type {Element | null} */
+/**
+ * The control that submitted a form in the current task, for the write a submit listener starts
+ * without naming its submitter (REQ-FE-024).
+ *
+ * @type {Element | null}
+ */
 let pendingSubmitter = null;
 document.addEventListener(
     'submit',
     (e) => {
         const form = /** @type {HTMLFormElement | null} */ (e.target);
-        pendingSubmitter =
+        const submitter =
             /** @type {SubmitEvent} */ (e).submitter ||
             (form && form.querySelector
                 ? form.querySelector('button[type="submit"], input[type="submit"]')
                 : null);
-        Promise.resolve().then(() => {
-            pendingSubmitter = null;
-        });
+        pendingSubmitter = submitter;
+        // A browser-dispatched submit runs a microtask checkpoint after each listener, so the
+        // submitter is kept until the task ends, when every listener of this submit has run.
+        setTimeout(() => {
+            if (pendingSubmitter === submitter) {
+                pendingSubmitter = null;
+            }
+        }, 0);
     },
     true,
 );
@@ -541,7 +569,8 @@ function consumePendingSubmitter() {
 }
 
 /**
- * Defaults the options' submitter to the control that submitted the form and disables it.
+ * Defaults the options' submitter to the control that submitted the form in this task and
+ * disables it; an explicit `false` takes none.
  *
  * @param {KrtSendOpts} opts the request options, updated in place
  */
@@ -750,14 +779,18 @@ async function parseBody(response, responseType) {
  *  - accept               Accept header value (default application/json)
  *  - responseType         'blob' delivers a 2xx body to onSuccess as a Blob
  *
+ * A 2xx clears the unsaved mark of the saved form: `form`, else the form a submit control belongs
+ * to (REQ-FE-024).
+ *
  * Returns { ok, status, body } (plus `redirected` on a 2xx).
  *
  * @param {KrtSendOpts} opts the shared write options
  * @param {() => RequestInit} buildInit builds the request init afresh for each attempt
  * @param {string} url the target URL
+ * @param {HTMLFormElement | null} [form] the form whose fields the request carries
  * @returns {Promise<KrtWriteResult>} the outcome
  */
-async function send(opts, buildInit, url) {
+async function send(opts, buildInit, url, form = null) {
     const submitter = /** @type {HTMLButtonElement | null} */ (opts.submitter || null);
     if (submitter) {
         submitter.disabled = true;
@@ -774,6 +807,7 @@ async function send(opts, buildInit, url) {
             }
         } catch (networkError) {
             devWarn('krtFetch network error', networkError);
+            krtMaintenance.enter();
             /** @type {unknown} */
             let handled = false;
             if (typeof opts.onNetworkError === 'function') {
@@ -792,6 +826,7 @@ async function send(opts, buildInit, url) {
         }
 
         const body = await parseBody(response, opts.responseType);
+        krtMaintenance.observe(response, body);
 
         if (maybeReauthenticate(response)) {
             return { ok: false, status: response.status, body };
@@ -840,6 +875,7 @@ async function send(opts, buildInit, url) {
                 );
             }
         }
+        clearUnsaved(form || submittedForm(submitter));
         if (!refreshFailed && opts.toast !== false) {
             const label = opts.sectionLabel ? `${opts.sectionLabel}: ` : '';
             successToast(label + text(opts.successMessage, defaults().saved, 'krtFetchI18n.saved'));
@@ -856,6 +892,16 @@ async function send(opts, buildInit, url) {
             submitter.disabled = false;
         }
     }
+}
+
+/**
+ * Names the form a submit control submits.
+ *
+ * @param {HTMLButtonElement | null} submitter the control that started the request
+ * @returns {HTMLFormElement | null} its form when it is a submit control, else null
+ */
+function submittedForm(submitter) {
+    return submitter && submitter.type === 'submit' ? submitter.form : null;
 }
 
 /**
@@ -956,7 +1002,7 @@ async function submitForm(opts) {
             return { method, headers, body };
         }
 
-        return send(opts, buildInit, /** @type {string} */ (url));
+        return send(opts, buildInit, /** @type {string} */ (url), form || null);
     }
 
     return runSerialized(opts.serialize, exec);

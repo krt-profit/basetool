@@ -873,7 +873,12 @@ a geometric check had no rule for:
   an item, never before the next one. A count beside a name (`(1)`) never wraps on its own.
 - **A tree table fits the touch classes.** Up to 1024px or on a coarse pointer a `.tree-table`
   takes no more width than its columns' minimum and a row's name wraps instead of truncating, so
-  the first column and its chips never slide out of the scroll area. When a heading wraps, every
+  the first column and its chips never slide out of the scroll area. There the name keeps its
+  column's width beside the chevron and every chip of the name cell (Gestohlen, Niedrig, Umzug
+  ausstehend, an item's chips) sits under it, so no word of the name breaks. A chip there that is
+  wider than the column wraps between its words, and a context cell that holds a badge, a name and
+  a chip wraps the chip onto the next line, so no chip reaches into the next column. When a
+  heading wraps, every
   cell of the head row stretches to the tallest one and centres its text, so the head's background
   and underline run level across all columns.
 - **A chip never shrinks below its text.** In a flex row whose children may shrink, the chip
@@ -995,9 +1000,12 @@ page and class and a per-page `patterns:` line in the report) ·
 dispatcher for every mapping it knows and fails when a variable-free `GET` route is in neither
 `PAGES` nor `NOT_PAGES`, so a page added next month is swept on the day it is added — and it runs
 in `check`, not in the stack-bound `e2e` suite) · `LagerTreeDisclosureE2eTest` (the tree
-chevron's overlay and row height on the tablet and phone class, and its focus ring) + code/design
+chevron's overlay and row height on the tablet and phone class, and its focus ring) ·
+`LagerTreeNameChipE2eTest` (no name word breaks and no chip leaves its cell or covers the name, on
+the phone, tablet and desktop class) + code/design
 review for the rest · **Code:** `static/css/kernel/styles.css` (`.btn`, `.btn.btn-xs`, `.btn.btn-icon`,
-`.tree-chevron`, `--touch-target-dense`, the `width <= 1024px` touch block and the `width <= 768px` block),
+`.tree-chevron`, `.tree-name`, `--touch-target-dense`, the `width <= 1024px` touch block and the `width <= 768px` block),
+`static/css/inventory/inventory-lager.css` (`.lager-cell-context`),
 `static/css/bank/bank.css` (`.matrix-flag`, `.bank-row-toggle`), `static/css/personalinventory/personal-inventory.css`
 (`.master-row`), `static/js/kernel/sidebar.js`
 (`--krt-footer-height`).
@@ -1046,10 +1054,11 @@ whose label flips with state keep their text label.
 ### REQ-UI-011 — Overlay popups are not clipped by their container
 
 Floating popups that overflow their host field — the searchable-select dropdown
-(`.krt-combobox__listbox`, the type-to-filter list that progressively enhances a `<select>`) and
+(`.krt-combobox__listbox`, the type-to-filter list that progressively enhances a `<select>`),
 the inventory allocation popover (`.assoc-pop`, the Variante-C "+ Zuordnen" order/mission picker
-in the Lager tree, REQ-INV-027) — must overlay the surrounding chrome, **not** be cropped by an
-ancestor's `overflow`. Two ancestor shapes make this bite: inside a modal `.krt-modal-body`
+in the Lager tree, REQ-INV-027) and the field hint's bubble (`.scu-hint__bubble`, the tooltip of
+the „?" marker) — must overlay the surrounding chrome, **not** be cropped by an ancestor's
+`overflow`. Two ancestor shapes make this bite: inside a modal `.krt-modal-body`
 scrolls (`overflow-y: auto`), so an in-flow `position: absolute` popup would be chopped at the
 body's bottom edge — i.e. behind the pinned `.krt-modal-foot` action bar; and in the Lager tree
 the table sits in horizontally-scrolling wrappers (`#tableContainer.overflow-x-auto` +
@@ -1065,7 +1074,10 @@ no option lands off-screen; the allocation popover by `inventory-admin.js` / `in
 on open and on every scroll/resize, and likewise **flipped above the trigger** (bottom-anchored)
 when there is less room below it than the popover needs and more room above — a fixed box cannot be
 scrolled into view, so a trigger low in the viewport would otherwise drop its amount input +
-Speichern below the fold, unreachable.
+Speichern below the fold, unreachable. The hint bubble is anchored by `krt-hint-bubble.js` whenever
+its marker is hovered or focused, and re-anchored on scroll and resize while it is open: centred
+above the marker, **flipped below it** (`.scu-hint__bubble--below`, the arrow on top) when it fits
+only there, shifted sideways into the viewport with its arrow kept on the marker.
 
 **"Roomier side" is not enough — the popup must fit, and the result is clamped.** Flipping on
 `above > below` alone still flips a popover that is taller than the space above it, leaving its
@@ -1106,11 +1118,17 @@ instead of escaping the box.
   input, and both Speichern and Entfernen sit inside the popover's border — no control is squeezed
   to a sliver and none overflows the box (regression: the input collapsed to 26px and Entfernen
   stuck out 10px to the right).
+- [ ] The „?" hint of the Mein-Lager sum row („Geschätzter Verkaufswert") shows its whole bubble
+  above the marker, over the table head, instead of being cut off at the top edge of the
+  horizontally scrolling table wrapper (regression: the first lines of the text were missing).
+- [ ] A „?" hint too close to the viewport top for its bubble opens the bubble below the marker,
+  with the arrow pointing up at it.
 
 **Enforced by:** code/design review · **Code:** `static/js/kernel/krt-searchable-select.js`,
 `static/js/inventory/inventory-admin.js`, `static/js/inventory/inventory-my.js`,
-`static/css/kernel/styles.css` (`.krt-combobox__listbox`, `.krt-combobox__listbox--above`, `.assoc-pop`,
-`.assoc-pop__menge`).
+`static/js/kernel/krt-hint-bubble.js`, `static/css/kernel/styles.css` (`.krt-combobox__listbox`,
+`.krt-combobox__listbox--above`, `.assoc-pop`, `.assoc-pop__menge`, `.scu-hint__bubble`,
+`.scu-hint__bubble--below`).
 
 ### REQ-UI-012 — User-facing labels show the display name, never the raw username
 
