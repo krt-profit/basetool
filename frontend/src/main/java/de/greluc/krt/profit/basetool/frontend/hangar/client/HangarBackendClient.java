@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -78,6 +79,9 @@ public class HangarBackendClient {
 
   private static final ParameterizedTypeReference<PageResponse<SquadronShipOverviewDto>>
       OVERVIEW_PAGE = new ParameterizedTypeReference<PageResponse<SquadronShipOverviewDto>>() {};
+
+  private static final ParameterizedTypeReference<List<SquadronConceptShipDto>> CONCEPT_SHIP_LIST =
+      new ParameterizedTypeReference<List<SquadronConceptShipDto>>() {};
 
   private static final ParameterizedTypeReference<List<LocationDto>> LOCATION_LIST =
       new ParameterizedTypeReference<List<LocationDto>>() {};
@@ -136,6 +140,21 @@ public class HangarBackendClient {
             .queryParam("page", page)
             .queryParam("size", size);
     return withSearch(uri, search, OVERVIEW_PAGE);
+  }
+
+  /**
+   * Reads the held concept ships per type in the caller's org-unit scope, the overview's box „Nicht
+   * flugbereit" (REQ-HANGAR-001); the box is not paged.
+   *
+   * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
+   * @return the rows, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public List<SquadronConceptShipDto> squadronConceptShips(@Nullable String search) {
+    return withSearch(
+        UriComponentsBuilder.fromPath("/api/v1/hangar/squadron-concept-ships"),
+        search,
+        CONCEPT_SHIP_LIST);
   }
 
   /**

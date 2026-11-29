@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoices
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginRequestDto;
@@ -72,6 +73,7 @@ import org.springframework.web.multipart.MultipartFile;
 class HangarControllerTest {
 
   @Mock private HangarService hangarService;
+  @Mock private HangarUnitOverviewService overviewService;
   @Mock private HangarShipOriginService shipOriginService;
   @Mock private HangarImportService hangarImportService;
   @Mock private UserService userService;
@@ -85,6 +87,7 @@ class HangarControllerTest {
     controller =
         new HangarController(
             hangarService,
+            overviewService,
             shipOriginService,
             hangarImportService,
             userService,
@@ -228,23 +231,23 @@ class HangarControllerTest {
   @Test
   void getSquadronOverview_includesOwnerDetailsWhenTheCallerHasOfficerReach() {
     when(hangarAccessPolicy.canSeeOwnerDetails()).thenReturn(true);
-    when(hangarService.getSquadronOverview(any(Pageable.class), eq(true), isNull()))
+    when(overviewService.getSquadronOverview(any(Pageable.class), eq(true), isNull()))
         .thenReturn(new PageImpl<>(List.of()));
 
     controller.getSquadronOverview(0, 20, null, null);
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(true), isNull());
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(true), isNull());
   }
 
   @Test
   void getSquadronOverview_omitsOwnerDetailsWithoutOfficerReach() {
     when(hangarAccessPolicy.canSeeOwnerDetails()).thenReturn(false);
-    when(hangarService.getSquadronOverview(any(Pageable.class), eq(false), isNull()))
+    when(overviewService.getSquadronOverview(any(Pageable.class), eq(false), isNull()))
         .thenReturn(new PageImpl<>(List.of()));
 
     controller.getSquadronOverview(0, 20, null, null);
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
   }
 
   @Test
@@ -425,22 +428,33 @@ class HangarControllerTest {
   @Test
   void getSquadronOverview_paginationDefaults_neverFailIncludeFlagPropagation() {
     Page<SquadronShipOverviewDto> page = new PageImpl<>(List.of());
-    when(hangarService.getSquadronOverview(any(Pageable.class), anyBoolean(), isNull()))
+    when(overviewService.getSquadronOverview(any(Pageable.class), anyBoolean(), isNull()))
         .thenReturn(page);
 
     controller.getSquadronOverview(null, null, null, null);
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
   }
 
   @Test
   void getSquadronOverview_forwardsSearchTermToService() {
     Page<SquadronShipOverviewDto> page = new PageImpl<>(List.of());
-    when(hangarService.getSquadronOverview(any(Pageable.class), anyBoolean(), eq("Cutlass")))
+    when(overviewService.getSquadronOverview(any(Pageable.class), anyBoolean(), eq("Cutlass")))
         .thenReturn(page);
 
     controller.getSquadronOverview(0, 10, null, "Cutlass");
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(false), eq("Cutlass"));
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(false), eq("Cutlass"));
+  }
+
+  @Test
+  void getSquadronConceptShips_includesOwnerDetailsOnlyForOfficerReachAndForwardsTheSearch() {
+    when(hangarAccessPolicy.canSeeOwnerDetails()).thenReturn(true, false);
+
+    controller.getSquadronConceptShips("Kraken");
+    controller.getSquadronConceptShips(null);
+
+    verify(overviewService).getConceptShips(true, "Kraken");
+    verify(overviewService).getConceptShips(false, null);
   }
 }

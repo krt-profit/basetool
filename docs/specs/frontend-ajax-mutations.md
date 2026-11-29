@@ -1413,7 +1413,10 @@ The two unit hangar rooms carry the org-unit tab (`/hangar/squadron`, `unitLiveS
 pinned unit it listens to `hangar-unit:{orgUnitId}`, without one to the single `hangar-units` room,
 so the all-units view opens one subscription however many units it spans. Neither page sends on
 them: the backend announces every committed ship change after the commit, to the room of each unit
-the change touched (both units for a move) and once to `hangar-units` (ADR-0260).
+the change touched (both units for a move) and once to `hangar-units` (ADR-0260). A ship type's
+concept mark set or lifted by a catalogue trigger announces the same way, to each unit holding a
+ship of the type, since it moves those ships into or out of the box „Nicht flugbereit"
+(REQ-HANGAR-013).
 
 The `inventory` room is the squadron Lager (#1307/#1309): a single opaque `stock` section stands for
 "the inventory changed". **All** inventory views subscribe and re-pull their own fragment on a peer's
