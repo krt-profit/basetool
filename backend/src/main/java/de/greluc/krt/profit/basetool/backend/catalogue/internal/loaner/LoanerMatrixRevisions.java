@@ -41,8 +41,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Keeps every revision of the RSI loaner article and reports what a new one adds and drops against
- * the revision before it (REQ-HANGAR-023).
+ * Keeps every revision of the RSI loaner article, registers its texts and reports what a new one
+ * adds and drops against the revision before it (REQ-HANGAR-023, REQ-HANGAR-027).
  *
  * <p>A revision is a period of one content hash: a read whose body hashes like the newest revision
  * only confirms it. The writers run inside the read's attempt, under the {@code SyncCoordinator}
@@ -55,6 +55,7 @@ public class LoanerMatrixRevisions {
   private final LoanerMatrixRevisionRepository revisions;
   private final LoanerMatrixRowRepository rows;
   private final SyncReportService report;
+  private final LoanerMatrixTextRegistry textRegistry;
 
   /**
    * Reads the {@code ETag} a conditional read sends.
@@ -128,6 +129,7 @@ public class LoanerMatrixRevisions {
     revision.setRowCount(parsed.rows().size());
     revision = revisions.save(revision);
     rows.saveAll(rowsOf(revision.getId(), parsed.rows()));
+    textRegistry.register(parsed.rows());
     List<LoanerMatrixRowText> before =
         latest
             .map(previous ->

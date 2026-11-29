@@ -17,12 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.hangar.api;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

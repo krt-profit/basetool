@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeMatcher;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatcher;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.io.IOException;
 import java.math.BigDecimal;

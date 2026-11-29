@@ -79,7 +79,7 @@ public class LoanerMatrixReader {
             return outcome.rows();
           });
     } finally {
-      liveSync.loanerMatrixRead();
+      liveSync.loanerMatrixChanged();
     }
     LoanerMatrixReadResultDto outcome = Objects.requireNonNull(result.get());
     log.info("RSI loaner article read: {}", outcome.outcome());

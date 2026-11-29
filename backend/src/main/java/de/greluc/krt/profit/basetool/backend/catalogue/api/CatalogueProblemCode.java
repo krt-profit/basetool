@@ -53,6 +53,13 @@ public enum CatalogueProblemCode implements ProblemCode {
    */
   CATALOGUE_SHIP_TYPE_NOT_OFFERED(HttpStatus.BAD_REQUEST),
 
+  /**
+   * A mapping of a loaner matrix text would name an unknown ship type, a loaner type that is no
+   * flight-ready game type, or confirm a grouped text or one without a proposal by selection
+   * (REQ-HANGAR-027, REQ-HANGAR-028).
+   */
+  CATALOGUE_LOANER_TEXT_MAPPING_REFUSED(HttpStatus.BAD_REQUEST),
+
   /** The P4K upload gate refused the catalogue (REQ-P4K-001, REQ-P4K-002). */
   P4K_UPLOAD_REJECTED(HttpStatus.BAD_REQUEST);
 

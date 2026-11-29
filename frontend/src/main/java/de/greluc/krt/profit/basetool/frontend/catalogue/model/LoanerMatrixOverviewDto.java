@@ -25,21 +25,26 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Frontend mirror of the tab „Revisionen" of the page „Loaner-Matrix" (REQ-HANGAR-026).
+ * Frontend mirror of the tab „Revisionen" of the page „Loaner-Matrix" (REQ-HANGAR-026,
+ * REQ-HANGAR-029).
  *
  * @param lastRead the newest read attempt, or {@code null} before the first read
  * @param nextReadAt when the scheduled read falls next, or {@code null}
  * @param revisionCount how many revisions are kept
  * @param revisions the newest kept revisions, newest first
+ * @param textCount how many distinct texts the kept revisions hold, for the tab „Texte"
+ * @param openTexts the newest revision's texts that wait for a confirmation, in the article's order
  */
 @DtoMirror
 public record LoanerMatrixOverviewDto(
     @Nullable SyncRunDto lastRead,
     @Nullable Instant nextReadAt,
     long revisionCount,
-    List<LoanerMatrixRevisionDto> revisions) {
+    List<LoanerMatrixRevisionDto> revisions,
+    long textCount,
+    List<LoanerMatrixTextDto> openTexts) {
 
-  /** The overview shown when the backend is unreachable: no read, no revision. */
+  /** The overview shown when the backend is unreachable: no read, no revision, no text. */
   public static final LoanerMatrixOverviewDto EMPTY =
-      new LoanerMatrixOverviewDto(null, null, 0, List.of());
+      new LoanerMatrixOverviewDto(null, null, 0, List.of(), 0, List.of());
 }

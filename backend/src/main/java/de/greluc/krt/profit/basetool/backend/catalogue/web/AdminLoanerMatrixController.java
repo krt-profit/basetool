@@ -49,7 +49,8 @@ public class AdminLoanerMatrixController {
   private final LoanerMatrixReadNow readNow;
 
   /**
-   * Returns the last read, the next scheduled read and the kept revisions, newest first.
+   * Returns the last read, the next scheduled read, the kept revisions newest first and the open
+   * texts of the newest revision.
    *
    * @return the tab „Revisionen"
    */
@@ -57,7 +58,8 @@ public class AdminLoanerMatrixController {
       summary = "Read the loaner matrix revisions",
       description =
           "Admin-only. Returns the newest read attempt of the RSI loaner article, the next "
-              + "scheduled read and the kept revisions newest first, without their raw bodies.")
+              + "scheduled read, the kept revisions newest first without their raw bodies, the "
+              + "number of texts and the newest revision's open texts with their proposals.")
   @ApiResponses({@ApiResponse(responseCode = "200", description = "Revisions returned")})
   @GetMapping
   public @NotNull LoanerMatrixOverviewDto overview() {

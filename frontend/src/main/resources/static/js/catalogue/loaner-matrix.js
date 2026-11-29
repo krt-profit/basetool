@@ -21,12 +21,17 @@
 
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
+import { initLoanerTexts } from '/js/catalogue/loaner-texts.js';
+import { initLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
 
-/** The page's path, from which the tab „Revisionen" is fetched. */
+/** The page's path; `/read` below it reads the article at once. */
 const PAGE_URL = '/admin/loaner-matrix';
 
 /** The HTTP status the backend answers while a sync or import holds the lock. */
 const CONFLICT = 409;
+
+/** A read may keep a revision with new texts, which both tabs show. */
+const REFRESH = ['loaner-revisions', 'loaner-texts'];
 
 /**
  * Shows the toast naming what a "read now" came to (REQ-HANGAR-025).
@@ -53,8 +58,9 @@ function announceOutcome(result) {
 }
 
 /**
- * Wires the page „Loaner-Matrix" (REQ-HANGAR-026): "read now" with its outcome toast, and the
- * `catalogue-admin` room every read announces in, on which the tab „Revisionen" refreshes in place.
+ * Wires the page „Loaner-Matrix" (REQ-HANGAR-026, REQ-HANGAR-029): "read now" with its outcome
+ * toast, the texts with their type pickers, and the `catalogue-admin` room every read and every
+ * mapping announces in, on which the tab shown refreshes in place.
  */
 function initLoanerMatrix() {
     const sections = krtPageSections.create({
@@ -65,13 +71,17 @@ function initLoanerMatrix() {
         topicClass: 'CATALOGUE_ADMIN',
         sections: {
             'loaner-revisions': { container: '#loaner-revisions', fragmentValue: 'revisions' },
+            'loaner-texts': { container: '#loaner-texts', fragmentValue: 'texts' },
         },
         pageUrl() {
-            return PAGE_URL;
+            return window.location.pathname;
         },
         topic: 'catalogue-admin',
         receiver: { coalesceMs: 1000 },
     });
+
+    initLoanerTypePickers();
+    initLoanerTexts(sections);
 
     const button = /** @type {HTMLButtonElement | null} */ (
         document.getElementById('loaner-read-now')
@@ -86,7 +96,7 @@ function initLoanerMatrix() {
             toast: false,
             submitter: button,
             errorMessage: LOANER_MATRIX_MSG.readError,
-            refresh: ['loaner-revisions'],
+            refresh: REFRESH,
             onSuccess(body) {
                 announceOutcome(/** @type {ApiDto<'LoanerMatrixReadResultDto'> | null} */ (body));
             },

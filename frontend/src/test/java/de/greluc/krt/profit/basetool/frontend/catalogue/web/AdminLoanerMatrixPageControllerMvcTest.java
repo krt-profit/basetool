@@ -206,6 +206,6 @@ class AdminLoanerMatrixPageControllerMvcTest {
             READ,
             52);
     return new LoanerMatrixOverviewDto(
-        lastRead, Instant.parse("2026-12-01T06:00:00Z"), 1, List.of(revision));
+        lastRead, Instant.parse("2026-12-01T06:00:00Z"), 1, List.of(revision), 0, List.of());
   }
 }

@@ -359,7 +359,7 @@ public enum LiveSyncTopicClass {
   CATALOGUE_ADMIN(
       "catalogue-admin",
       false,
-      Set.of("starmap", "shops", "items", "runs", "review", "loaner-revisions"),
+      Set.of("starmap", "shops", "items", "runs", "review", "loaner-revisions", "loaner-texts"),
       false,
       "catalogue_admin",
       null,

@@ -42,7 +42,12 @@
 /admin/items/list GET -> AdminItemsController#items gate=class:hasRole('ADMIN') layout=no
 /admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix GET -> AdminLoanerMatrixPageController#page gate=class:hasRole('ADMIN') layout=yes
-/admin/loaner-matrix/read POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixPageController#readNow gate=class:hasRole('ADMIN') layout=yes
+/admin/loaner-matrix/read POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#readNow gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/ship-types GET headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#shipTypes gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/texts GET -> AdminLoanerMatrixPageController#texts gate=class:hasRole('ADMIN') layout=yes
+/admin/loaner-matrix/texts/confirm POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#confirmTexts gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/texts/{id}/ignore POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#ignoreText gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/texts/{id}/mapping POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#mapText gate=class:hasRole('ADMIN') layout=no
 /admin/locations GET -> AdminLocationsPageController#listData gate=class:hasRole('ADMIN') layout=yes
 /admin/locations/{id}/toggle-home-location POST -> AdminLocationsPageController#toggleHomeLocation gate=method:hasRole('ADMIN') layout=yes
 /admin/locations/{id}/toggle-home-location POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLocationsPageController#toggleHomeLocationAjax gate=method:hasRole('ADMIN') layout=yes
@@ -712,7 +717,7 @@
 /ship-data/manufacturers/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleManufacturerVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
 /ship-data/reset-fitted POST -> ShipDataPageController#resetAllFitted gate=method:hasRole('ADMIN') layout=yes
 /ship-data/reset-fitted POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#resetAllFittedAjax gate=method:hasRole('ADMIN') layout=yes
-/ship-data/ship-types/{id}/concept-override POST -> ShipDataPageController#setConceptOverride gate=method:hasRole('ADMIN') layout=yes
+/ship-data/ship-types/{id}/concept-override POST -> ShipTypeConceptOverrideRelayController#setConceptOverride gate=class:hasRole('ADMIN') layout=no
 /ship-data/ship-types/{id}/visibility POST -> ShipDataPageController#toggleShipTypeVisibility gate=method:hasRole('ADMIN') layout=yes
 /ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
 /start GET -> StartPageRedirectController#start gate=class:isAuthenticated() layout=yes
