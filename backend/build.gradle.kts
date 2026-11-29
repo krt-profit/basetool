@@ -43,6 +43,8 @@ dependencies {
   annotationProcessor(libs.mapstruct.processor)
 
   runtimeOnly("org.postgresql:postgresql")
+  // Hibernate's Jackson 2 JSON format mapper needs it for the java.time fields of JSON columns.
+  runtimeOnly("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
   implementation(libs.flyway.core)
   implementation(libs.flyway.postgresql)
 

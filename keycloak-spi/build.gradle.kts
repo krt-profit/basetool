@@ -8,8 +8,6 @@ description = "keycloak-spi"
 
 basetool { javaRelease = 21 }
 
-tasks.withType<Test>().configureEach { systemProperty("net.bytebuddy.experimental", "true") }
-
 dependencies {
   compileOnly(libs.keycloak.server.spi)
   compileOnly(libs.keycloak.server.spi.private)
