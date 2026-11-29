@@ -164,6 +164,9 @@ second time for the nickname. All Discord calls of the provider JAR share one `H
   in the same browser starts a fresh first-broker-login. Otherwise Keycloak detects a *nested first
   broker flow* on the retry and bounces the user back to the login page until the session expires
   — which also strands a member who has just been given the role (`DiscordGuildRoleGateAuthenticatorTest`).
+- [x] With an authentication session, a denial redirects the browser to Keycloak's detached notice.
+  Opening or refreshing that notice while its signed display state is valid returns the localized
+  HTTP 403 without re-entering the broker flow, contacting Discord or issuing a user session.
 - [x] The denial page (`discordMembershipDenied`, krt-theme DE/EN) says the Basetool is open only to
   verified members, that this also holds for connecting another application (an exchange client's
   device login, REQ-XCH-005), and that a member who has just been given the role signs in again.

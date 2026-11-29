@@ -29,5 +29,6 @@ dependencies {
   testImplementation(libs.jboss.logmanager) { isTransitive = false }
   testImplementation(platform(libs.protobuf3.bom))
   testImplementation(platform(libs.opentelemetry.bom))
+  testRuntimeOnly(libs.resteasy.core)
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
