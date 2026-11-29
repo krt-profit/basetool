@@ -114,6 +114,30 @@
     .hangar-tree__owner-meta .hangar-fit {
         min-width: 7rem;
     }
+    .hangar-concepts {
+        border-top: var(--border-hairline);
+    }
+    .hangar-concepts__head {
+        justify-content: flex-start;
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+    }
+    .hangar-concepts__hint {
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        font-size: var(--fs-xs);
+        color: var(--color-gray-2-text);
+    }
+    .hangar-concepts__no-status {
+        font-size: var(--fs-2xs);
+        font-weight: var(--fw-bold);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--color-gray-2-text);
+    }
+    .hangar-tree__owner-meta .hangar-concepts__no-status {
+        min-width: 7rem;
+    }
     @media (width <= 768px) {
         .hangar-legend {
             display: none;

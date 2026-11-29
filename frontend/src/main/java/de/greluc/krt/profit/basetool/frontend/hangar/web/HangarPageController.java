@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipForm;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendErrorLogging;
@@ -47,6 +48,7 @@ import jakarta.validation.Valid;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -439,14 +441,16 @@ public class HangarPageController {
 
   /**
    * Renders the hangar page on its org-unit tab: ship counts per type in the caller's scope,
-   * server-side paginated and filtered (REQ-HANGAR-001), with the own-ships tab count beside it.
+   * server-side paginated and filtered (REQ-HANGAR-001), with the own-ships tab count beside it and
+   * the unpaged box „Nicht flugbereit" of the held concept ships under the same search, which
+   * degrades to an empty box when its read fails.
    *
    * @param page zero-based page index; negatives are clamped to 0
    * @param size page size, validated against {@link #HANGAR_PAGE_SIZES}
    * @param search optional ship-type/manufacturer filter, applied by the backend
    * @param fragment {@code "results"} renders only the results + pagination fragment (REQ-FE-005)
-   * @param model model populated with the overview page, the tab counts, the picker options and the
-   *     pagination base URL
+   * @param model model populated with the overview page, the concept ships and their total, the tab
+   *     counts, the picker options and the pagination base URL
    * @return the {@code hangar} view name, or its {@code squadronResults} fragment selector
    */
   @NotNull
@@ -475,6 +479,17 @@ public class HangarPageController {
                   return null;
                 });
 
+    final CompletableFuture<List<SquadronConceptShipDto>> conceptShipsFuture =
+        parallelPageLoader
+            .<List<SquadronConceptShipDto>>loadAsync(() ->
+                Objects.requireNonNullElse(
+                    hangarClient.squadronConceptShips(effectiveSearch), List.of()))
+            .exceptionally(e -> {
+              SectionFallback.rethrowHandOff(e);
+              log.warn("Failed to load the concept ships of the org-unit overview", e);
+              return List.of();
+            });
+
     AtomicReference<PageResponse<SquadronShipOverviewDto>> loaded = new AtomicReference<>();
     if (!SectionFallback.run(
         log,
@@ -487,10 +502,14 @@ public class HangarPageController {
     PageResponse<SquadronShipOverviewDto> res = loaded.get();
     List<SquadronShipOverviewDto> overview =
         res != null && res.content() != null ? new ArrayList<>(res.content()) : new ArrayList<>();
+    List<SquadronConceptShipDto> conceptShips = conceptShipsFuture.join();
 
     model.addAttribute("activeTab", TAB_UNIT);
     model.addAttribute("overview", overview);
     model.addAttribute("overviewPage", res);
+    model.addAttribute("conceptShips", conceptShips);
+    model.addAttribute(
+        "conceptShipCount", conceptShips.stream().mapToLong(SquadronConceptShipDto::count).sum());
     model.addAttribute("search", effectiveSearch);
     model.addAttribute("pageSizes", HANGAR_PAGE_SIZES);
     model.addAttribute("pageSize", effectiveSize);

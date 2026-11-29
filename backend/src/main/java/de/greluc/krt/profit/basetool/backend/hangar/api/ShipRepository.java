@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShipJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
@@ -28,6 +29,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -497,8 +499,20 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   Page<Ship> findAll(Pageable pageable);
 
   /**
+   * The unit overview's search on ship-type or manufacturer name (REQ-HANGAR-001); a type without a
+   * manufacturer still matches on its own name. It reads the manufacturer joined as {@code m}.
+   */
+  String OVERVIEW_SEARCH =
+      """
+       AND (cast(:query as string) IS NULL
+      OR LOWER(s.shipType.name) LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\'
+      OR LOWER(m.name) LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\')
+      """;
+
+  /**
    * Aggregates the ships in scope by type for the squadron overview: rows of {@code [ShipType,
-   * totalCount, fittedCount]} ordered by ship-type name.
+   * totalCount, fittedCount]} ordered by ship-type name. Concept ships are left out of the rows and
+   * their counts; {@link #countConceptShipsByType} counts them (REQ-P4K-081).
    *
    * <p>The count query counts distinct ship types, so the page metadata reflects groups.
    *
@@ -518,10 +532,10 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           WHERE
           """
               + ShipScope.TRIPLE
-              + " AND (cast(:query as string) IS NULL  OR LOWER(s.shipType.name) LIKE"
-              + " LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\'  OR LOWER(m.name)"
-              + " LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\' ) GROUP BY"
-              + " s.shipType ORDER BY s.shipType.name ASC",
+              + " AND s.shipType.id NOT IN"
+              + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS
+              + OVERVIEW_SEARCH
+              + " GROUP BY s.shipType ORDER BY s.shipType.name ASC",
       countQuery =
           """
           SELECT COUNT(DISTINCT s.shipType)
@@ -529,15 +543,57 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           WHERE
           """
               + ShipScope.TRIPLE
-              + " AND (cast(:query as string) IS NULL  OR LOWER(s.shipType.name) LIKE"
-              + " LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\'  OR LOWER(m.name)"
-              + " LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\' )")
+              + " AND s.shipType.id NOT IN"
+              + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS
+              + OVERVIEW_SEARCH)
   Page<Object[]> countShipsByType(
       @Param("isAdminAllScope") boolean isAdminAllScope,
       @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
       @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds,
       @Param("query") @Nullable String query,
       Pageable pageable);
+
+  /**
+   * Counts the held concept ships in scope per type for the unit overview's box „Nicht flugbereit"
+   * (REQ-HANGAR-001, REQ-P4K-081), under the scope and the search of {@link #countShipsByType}. The
+   * rows are bounded by the number of concept types, so the read is not paged.
+   *
+   * @param isAdminAllScope {@code true} iff the caller is an admin without an active selection
+   * @param activeOrgUnitId the pinned OrgUnit id, or {@code null} when no pin is active
+   * @param memberOrgUnitIds the union of OrgUnits the caller belongs to (non-admin, no-pin path)
+   * @param query optional case-insensitive contains-filter on ship-type/manufacturer name; {@code
+   *     null} returns every concept type in scope
+   * @return one row per concept type with ships in scope, ordered by ship-type name
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository$ShipTypeCount(
+      s.shipType, COUNT(s))
+      FROM Ship s LEFT JOIN s.shipType.manufacturer m
+      WHERE
+      """
+          + ShipScope.TRIPLE
+          + " AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS
+          + OVERVIEW_SEARCH
+          + " GROUP BY s.shipType ORDER BY s.shipType.name ASC")
+  List<ShipTypeCount> countConceptShipsByType(
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds,
+      @Param("query") @Nullable String query);
+
+  /**
+   * Lists the org units the ships of one type belong to, for the unit hangar live sync (ADR-0260).
+   *
+   * @param shipTypeId the ship type
+   * @return the distinct org unit ids, with one {@code null} entry when a ship of the type has no
+   *     unit; empty when no ship holds the type
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.shipType.id = :shipTypeId")
+  List<@Nullable UUID> findOrgUnitIdsByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
 
   /**
    * Returns the ships of the given types within the caller's scope, for the squadron-overview
@@ -605,4 +661,12 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       return ShipOrigin.effective(origin, originLocked);
     }
   }
+
+  /**
+   * One row of {@link #countConceptShipsByType}: a ship type and how many ships in scope hold it.
+   *
+   * @param shipType the ship type
+   * @param count the number of its ships in scope, at least one
+   */
+  record ShipTypeCount(@NotNull ShipType shipType, long count) {}
 }

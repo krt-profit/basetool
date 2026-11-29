@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoices
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOrgUnitRequestDto;
@@ -38,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOrgUnitResu
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginResultDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipOrgUnitRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
@@ -80,8 +82,8 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * <p>{@code /my-ships} derives the owner from the JWT; {@code /admin/users/{userId}/ships} is
  * ADMIN-only. The class-level {@code isAuthenticated()} gate is only the floor (REQ-SEC-052); the
- * squadron overview and the home-location bulk edit carry {@link #HANGAR_ACCESS} on the method,
- * which the URL rule repeats.
+ * squadron overview, its box of concept ships and the home-location bulk edit carry {@link
+ * #HANGAR_ACCESS} on the method, which the URL rule repeats.
  */
 @RestController
 @RequestMapping("/api/v1/hangar")
@@ -90,9 +92,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class HangarController {
 
   /**
-   * Authority gate of the squadron overview and the home-location bulk edit: {@code HANGAR_READ},
-   * {@code HANGAR_WRITE} or {@code ROLE_ADMIN}, the same set as the {@code /api/v1/hangar/**} URL
-   * rule.
+   * Authority gate of the squadron overview, its box of concept ships and the home-location bulk
+   * edit: {@code HANGAR_READ}, {@code HANGAR_WRITE} or {@code ROLE_ADMIN}, the same set as the
+   * {@code /api/v1/hangar/**} URL rule.
    */
   public static final String HANGAR_ACCESS =
       "hasAnyAuthority('"
@@ -105,6 +107,7 @@ public class HangarController {
           + "')";
 
   private final HangarService hangarService;
+  private final HangarUnitOverviewService overviewService;
   private final HangarShipOriginService shipOriginService;
   private final HangarImportService hangarImportService;
   private final UserService userService;
@@ -177,8 +180,25 @@ public class HangarController {
         PaginationUtil.createPageRequest(
             page, size, sort, Set.of("shipType.name"), "shipType.name");
     Page<SquadronShipOverviewDto> p =
-        hangarService.getSquadronOverview(pageable, includeOwnerDetails, search);
+        overviewService.getSquadronOverview(pageable, includeOwnerDetails, search);
     return PageResponse.of(p);
+  }
+
+  /**
+   * Returns the unit overview's box „Nicht flugbereit": per concept ship type, how many held ships
+   * the caller's scope counts, under the scope and the search of the type rows and with the owner
+   * rows for officer reach (REQ-HANGAR-001, -003). Concept ships count in none of the type rows.
+   *
+   * @param search optional ship-type/manufacturer name filter; blank means no filter
+   * @return one row per concept ship type with ships in scope, in name order
+   */
+  @Operation(summary = "List the held concept ships of the unit overview per type")
+  @GetMapping("/squadron-concept-ships")
+  @PreAuthorize(HANGAR_ACCESS)
+  @Transactional(readOnly = true)
+  public List<SquadronConceptShipDto> getSquadronConceptShips(
+      @RequestParam(required = false) String search) {
+    return overviewService.getConceptShips(hangarAccessPolicy.canSeeOwnerDetails(), search);
   }
 
   /**
