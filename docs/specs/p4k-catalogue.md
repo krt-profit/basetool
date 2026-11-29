@@ -2160,7 +2160,8 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
 `ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `ConceptMarkShipCounts`,
 `HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
-`ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`, `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
+`ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`,
+`catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
 **ADR:** [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 
 ## Game texts
