@@ -1400,6 +1400,12 @@ the same room. This shared publication ownership does not widen subscribe author
 `catalogue` room refreshes source facts and recipes after committed source writes; its consumers
 evict synced frontend reference caches before notifying browser receivers (ADR-0349).
 
+A ship leaving its mission units makes the backend a writer into `mission:{id}` too: after the
+commit `MissionUnitShipRelease` publishes `crew` for every mission whose unit lost the ship — a
+deleted ship, an erased account, a type that became a concept ship (REQ-HANGAR-006) — so an open
+crew board drops the ship without a reload. No browser made that change, so no page sends it; the
+room's subscribe authorization stays the frontend's.
+
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on
 its own writes so the member's other tabs follow, and re-pulls its fragment when the backend reports

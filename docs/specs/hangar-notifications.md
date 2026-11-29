@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
 > **Owner area:** HANGAR · **Related ADRs:** [ADR-0245](../adr/0245-group-recipients-time-based-notices-and-muting-extend-the-notification-engine.md)
 
 # Hangar and blueprint notifications
@@ -28,11 +28,20 @@ supersede, REQ-NOTIF-025); keeping the same ship announces nothing. The notice b
 When a ship leaves the mission units that carry it, the hangar calls
 `ShipLeavesMissionsObserver#shipLeaves` with a coded cause (`ShipLeaveCause`) inside the transaction
 that causes it, while the ship's row still exists. The mission module's `MissionUnitShipRelease`
-releases every unit that carries the ship and publishes one `HANGAR_SHIP_LEFT_MISSION` per released
-unit, unless the unit's mission is `COMPLETED` or `CANCELLED`, where the reference goes without a
-notice. The default rule notifies the mission leadership (`MISSION_LEADERSHIP`) and the unit's
-responsible member (`EVENT_RECIPIENT`), names the ship **type** (never the ship's own name), the
-mission and the unit, and excludes the actor.
+releases the units the cause names and publishes one `HANGAR_SHIP_LEFT_MISSION` per released unit,
+unless the unit's mission is `COMPLETED` or `CANCELLED`. A deleted ship leaves every unit, and in a
+finished mission the reference goes without a notice; a ship that stays held
+(`ShipLeaveCause#leavesFinishedMissions` is `false`) stays in the units of finished missions, which
+are history. A released unit keeps its ship type and name. The default rule notifies the mission
+leadership (`MISSION_LEADERSHIP`) and the unit's responsible member (`EVENT_RECIPIENT`), names the
+ship **type** (never the ship's own name), the mission and the unit, and excludes the actor. After
+the commit the crew board of every mission that lost a ship refreshes in place: the backend
+announces the mission's room `mission:{id}` with the section `crew` (REQ-FE-010).
+
+**Actor.** The actor is whoever started the change: the member or administrator who deleted the
+ship, and for a catalogue trigger the administrator who set the concept-ship override or enqueued
+the P4K import, or the system actor for a change no member started (an automatically applied
+matrix revision, a scheduled run). That actor is the one the rule excludes.
 
 The notice carries the cause as `causeCode`. Every cause renders as the one notification type
 `HANGAR_SHIP_REMOVED_FROM_UNIT`, so a member who muted it stays muted, and the cause picks the text:
@@ -43,6 +52,7 @@ one, the type's own text otherwise (REQ-NOTIF-028). A notice stored without a ca
 | Cause | When the ship leaves | Text |
 |-------|----------------------|------|
 | `DELETED` | The ship is deleted: `HangarService#deleteShip`, `#deleteAllShipsForUser` and the patch wipe (REQ-PATCH-015), every path through `HangarShipRemoval`, and the account deletion below | The type's own text: the ship „wurde gelöscht und fällt aus der Planung" |
+| `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions; finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
 
 The account deletion (REQ-DATA-008) does the same for every ship of the departing member, with the
 cause `DELETED`: `HangarUserErasure` calls `ShipLeavesMissionsObserver#beforeOwnerShipsDelete`
@@ -76,6 +86,21 @@ with the `count` for several, never naming the origin; `PersonalBlueprintService
 `changeCode` is `ADDED`, `UPDATED`, `DELETED`, `ORG_UNIT_CHANGED` or `IMPORTED`. An admin changing their
 own data hears nothing.
 
+### REQ-HANGAR-030 — A catalogue trigger that changed a member's hangar tells the member once
+
+When a catalogue trigger moves the concept-ship mark of ship types (REQ-P4K-081: today the
+administrator's override, later a matrix revision, a mapping edit, p4kx's non-flight-ready dataset,
+a merge or a GUID arriving), `HangarConceptMarks` publishes one `HANGAR_CHANGED_BY_CATALOGUE` to each
+member who holds a ship of a moved type, however many of their ships and types the trigger touched.
+It names the member's types now a concept ship (their ships set to origin Pledge, the fitted mark
+removed) in `conceptShips` and the member's types now flight ready in `flightReady`, type names only,
+each list in name order; the coded `markCode` (`CONCEPT_SHIP`, `FLIGHT_READY` or `BOTH`) picks the
+variant `notifications.type.HANGAR_CHANGED_BY_CATALOGUE.mark.<code>` that names only the lists the
+notice carries (REQ-NOTIF-028). The default rule (`V460`) notifies that member (`EVENT_RECIPIENT`)
+and excludes the actor of the trigger (REQ-HANGAR-006); the notice links to `/hangar` and can be
+muted. A member's own write, an Exchange write and an administrator's write of a member's hangar
+send no such notice: the member's own page, the change set's result and REQ-HANGAR-008 tell them.
+
 **Acceptance**
 
 - [x] Each event reaches the member its seeded rule names and never the actor.
@@ -85,6 +110,12 @@ own data hears nothing.
   that member.
 - [x] A ship leaving its units sends one notice per released unit carrying its cause; the cause
   `DELETED` and a notice stored without a cause read as a deleted ship.
+- [x] A type becoming a concept ship releases its ships from the units of planned and active
+  missions with the cause `NOT_FLIGHT_READY`, the units keeping their type; completed and cancelled
+  missions keep the ship.
+- [x] A released unit refreshes its mission's crew board after the commit.
+- [x] A catalogue trigger tells each member holding a moved type once, naming only the lists it
+  carries, and never its actor.
 - [x] A member who muted `HANGAR_SHIP_REMOVED_FROM_UNIT` hears nothing of any cause.
 - [x] Every rule of the gap notice's event, the seeded one and an admin's own, matches
   `HANGAR_SHIP_LEFT_MISSION`.
@@ -97,14 +128,17 @@ own data hears nothing.
 `HangarShipAdminOrgUnitChangeIntegrationTest`,
 `PersonalBlueprintServiceTest`, `SeededNotificationRulesIntegrationTest`,
 `V455ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
+`ConceptMarkConsequencesIntegrationTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,
-`hangar/internal/HangarShipRemoval`,
+`hangar/internal/HangarShipRemoval`, `hangar/internal/HangarConceptMarks`,
 `hangar/internal/HangarService`, `hangar/internal/HangarUserErasure`, `blueprint/internal/PersonalBlueprintService`,
 `hangar/api/ShipRepository#countFittedByOwnerScoped`,
 `blueprint/api/PersonalBlueprintRepository#countRemovableByOwner`,
 `V280__seed_hangar_and_blueprint_notification_rules.sql`,
 `V291__seed_admin_ship_org_unit_notification_rule.sql`,
-`V455__rename_ship_left_mission_rule.sql` · **Issues:** #2414, #2601, #3260, #3703
+`V455__rename_ship_left_mission_rule.sql`,
+`V460__seed_catalogue_hangar_change_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
+#3707

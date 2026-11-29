@@ -110,11 +110,12 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `ORG_MEMBER_DEPARTED` | `ORG_MEMBER_DEPARTED` | V279 | `ORG_RELATIVE_ROLE` `UNIT_LEADERSHIP` on `RESPONSIBLE` (each unit of the member, the parent Bereich of a vacated seat); coded `reasonCode`, `vacancyCode` | REQ-ORG-030 |
 | `HANGAR_SHIP_ASSIGNED_TO_UNIT` | `HANGAR_SHIP_ASSIGNED` | V280 | `EVENT_RECIPIENT` (the ship's owner); supersedes the owner's earlier notice for the unit | REQ-HANGAR-005 |
 | `HANGAR_SHIP_UNASSIGNED_FROM_UNIT` | none (no rule) | — | supersedes the owner's `HANGAR_SHIP_ASSIGNED` for the unit | REQ-HANGAR-005 |
-| `HANGAR_SHIP_LEFT_MISSION` | `HANGAR_SHIP_REMOVED_FROM_UNIT` | V280 + V455 | `MISSION_LEADERSHIP`, `EVENT_RECIPIENT` (the unit's responsible member); coded `causeCode`; one notice per released unit | REQ-HANGAR-006 |
+| `HANGAR_SHIP_LEFT_MISSION` | `HANGAR_SHIP_REMOVED_FROM_UNIT` | V280 + V455 | `MISSION_LEADERSHIP`, `EVENT_RECIPIENT` (the unit's responsible member); coded `causeCode` (`DELETED`, `NOT_FLIGHT_READY`); one notice per released unit | REQ-HANGAR-006 |
 | `HANGAR_FITTED_RESET_FOR_OWNER` | `HANGAR_FITTED_RESET` | V280 | `EVENT_RECIPIENT` (the owner); one per owner per reset | REQ-HANGAR-007 |
 | `HANGAR_CHANGED_BY_ADMIN` | `HANGAR_CHANGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (the member); coded `changeCode` | REQ-HANGAR-008 |
 | `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` | `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` | V291 | `EVENT_RECIPIENT` (the member); one per bulk action that moved several ships, with the `count` | REQ-HANGAR-008, REQ-HANGAR-012 |
 | `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | V419 | `EVENT_RECIPIENT` (the member); one per bulk action that changed the origin of several ships, with the `count`, never the origin | REQ-HANGAR-008, REQ-HANGAR-018 |
+| `HANGAR_CHANGED_BY_CATALOGUE` | `HANGAR_CHANGED_BY_CATALOGUE` | V460 | `EVENT_RECIPIENT` (the member), actor excluded; one per member and catalogue trigger that moved the concept mark of a type they hold, with the type names `conceptShips` and `flightReady` and the coded `markCode`; mutable | REQ-HANGAR-030 |
 | `BLUEPRINT_CHANGED_BY_ADMIN` | `BLUEPRINT_CHANGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (the member); coded `changeCode` | REQ-HANGAR-008 |
 | `BLUEPRINT_PURGED_BY_ADMIN` | `BLUEPRINT_PURGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (each member who lost blueprints); one per member per purge | REQ-HANGAR-008 |
 | `EXCHANGE_CLIENT_SUSPENDED` | `EXCHANGE_CLIENT_SUSPENDED` | V281 | `EXCHANGE_CLIENT_HOLDERS` (the client); replaces a suspension and an activation | REQ-XCH-040 |
@@ -1480,7 +1481,7 @@ it is about when the viewer can open it. `NotificationViewDto.href` is set by
 | `JOB_ORDER_EXCHANGE_SWITCHED_ON`, `JOB_ORDER_EXCHANGE_SWITCHED_OFF` | admins: `/admin/exchange-clients` |
 | `INVENTORY_TRANSFERRED_TO_USER`, `INVENTORY_TRANSFERRED_FROM_USER`, `INVENTORY_BOOKED_OUT_BY_OTHER`, `INVENTORY_POOL_CHANGED_BY_OTHER` | `/inventory?storage=my` (the notice names a source row, not the recipient's) |
 | `INVENTORY_STOCK_LEVEL_LOW` | `/inventory/stock-levels` |
-| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | `/hangar` |
+| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE` | `/hangar` |
 | `BLUEPRINT_CHANGED_BY_ADMIN`, `BLUEPRINT_PURGED_BY_ADMIN` | `/personal-inventory/blueprints` |
 | `ACCOUNT_DELETION_REQUEST_DECLINED` | `/profile#profile-deletion-host` |
 | `ACCOUNT_DELETION_REQUESTED` | admins: `/admin/deletion-requests?focus={member id}` |

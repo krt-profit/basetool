@@ -478,6 +478,9 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   `UNKNOWN` one no choice. An edit without an origin keeps the stored one. The change is audited as
   `HANGAR_SHIP_UPDATED` with the field name `origin` and never the value, which counts as purchase
   data (REQ-HANGAR-004).
+- **Concept ships.** When a ship's type becomes a concept ship, the system sets a stored `IN_GAME`
+  or `UNKNOWN` origin to `PLEDGE` and clears the fitted mark, without the lock, so the origin is
+  editable again once the type is flight ready (REQ-P4K-081, REQ-HANGAR-030).
 - **Visibility.** The origin is private like the pledge data: `ShipMapper#toOwnerDto` carries it
   as `origin {value, locked}` on the owner's hangar endpoints and the admin member hangar; the unit
   overview, `/ships`, the mission views and the mission peer redaction never do. Each row of

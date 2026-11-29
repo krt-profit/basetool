@@ -22,15 +22,16 @@ package de.greluc.krt.profit.basetool.backend.admin.api.events;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The notices that tell a member somebody else changed their hangar or blueprints in bulk or on
- * their behalf (REQ-HANGAR-007, -008), built from scalars so they can be delivered after the
- * commit.
+ * The notices that tell a member somebody else or the catalogue changed their hangar or blueprints
+ * in bulk or on their behalf (REQ-HANGAR-007, -008, -030), built from scalars so they can be
+ * delivered after the commit.
  */
 public final class HangarNotices {
 
@@ -39,6 +40,9 @@ public final class HangarNotices {
 
   /** Loose entity-type tag of the blueprint notices; the entity id is the member. */
   public static final String BLUEPRINT_ENTITY_TYPE = "PERSONAL_BLUEPRINTS";
+
+  /** What separates the ship type names a notice lists in one parameter. */
+  private static final String NAME_SEPARATOR = ", ";
 
   private HangarNotices() {}
 
@@ -144,6 +148,55 @@ public final class HangarNotices {
             actor)
         .renderParams(params)
         .build();
+  }
+
+  /**
+   * A catalogue trigger made ship types the member holds concept ships, whose ships it set to
+   * {@code PLEDGE} and whose fitted marks it cleared, or flight ready (REQ-HANGAR-030). The {@code
+   * markCode} says which of the two lists the notice names: {@code CONCEPT_SHIP}, {@code
+   * FLIGHT_READY} or {@code BOTH}.
+   *
+   * @param memberId the hangar's owner, the single recipient
+   * @param conceptShips the names of the member's types now concept ships, in display order
+   * @param flightReady the names of the member's types now flight ready, in display order
+   * @param actor who started the trigger
+   * @return the event
+   * @throws IllegalArgumentException when both lists are empty
+   */
+  @NotNull
+  public static NoticeEvent hangarChangedByCatalogue(
+      @NotNull UUID memberId,
+      @NotNull Collection<String> conceptShips,
+      @NotNull Collection<String> flightReady,
+      @NotNull ActorRef actor) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("markCode", markCode(conceptShips, flightReady));
+    params.put("conceptShips", String.join(NAME_SEPARATOR, conceptShips));
+    params.put("flightReady", String.join(NAME_SEPARATOR, flightReady));
+    return builder(
+            NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE, HANGAR_ENTITY_TYPE, memberId, actor)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * Names which lists a catalogue notice carries.
+   *
+   * @param conceptShips the types now concept ships
+   * @param flightReady the types now flight ready
+   * @return {@code CONCEPT_SHIP}, {@code FLIGHT_READY} or {@code BOTH}
+   * @throws IllegalArgumentException when both lists are empty
+   */
+  @NotNull
+  private static String markCode(
+      @NotNull Collection<String> conceptShips, @NotNull Collection<String> flightReady) {
+    if (conceptShips.isEmpty() && flightReady.isEmpty()) {
+      throw new IllegalArgumentException("A catalogue notice names at least one ship type");
+    }
+    if (flightReady.isEmpty()) {
+      return "CONCEPT_SHIP";
+    }
+    return conceptShips.isEmpty() ? "FLIGHT_READY" : "BOTH";
   }
 
   /**

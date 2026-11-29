@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkRecorder.MovedMark;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -46,18 +47,17 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): it changes the
  * override under its own counter, records the override's change and, when the type's concept mark
- * moves with it, the mark's change, and tells every open catalogue reader once the change commits.
+ * moves with it, lets the hangar follow the mark and records the mark's change, and tells every
+ * open catalogue reader once the change commits.
  */
 @Service
 @RequiredArgsConstructor
 public class ShipTypeConceptOverrideService {
 
-  /** The {@code cause} detail of a mark change an override made. */
-  static final String CAUSE_OVERRIDE = "OVERRIDE";
-
   private final ShipTypeRepository shipTypeRepository;
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
+  private final ConceptMarkRecorder conceptMarkRecorder;
   private final LiveSyncPublisher liveSyncPublisher;
 
   /**
@@ -95,14 +95,8 @@ public class ShipTypeConceptOverrideService {
         null,
         AuditDetails.of("from", from.name()).with("to", state.name()));
     if (ConceptShips.isConceptShip(after) != wasConceptShip) {
-      auditRecorder.record(
-          AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED,
-          id,
-          after.getName(),
-          null,
-          AuditDetails.of("cause", CAUSE_OVERRIDE)
-              .with("from", fromStatus.name())
-              .with("to", ConceptShips.typeStatus(after).name()));
+      conceptMarkRecorder.record(
+          ConceptMarkCause.OVERRIDE, List.of(new MovedMark(after, fromStatus)));
     }
     liveSyncPublisher.publishAfterCommit(
         LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE),

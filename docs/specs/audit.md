@@ -318,7 +318,9 @@ web, naming its client (REQ-AUDIT-005):
 - **Hangar** (`Ship`, `AuditDomain.HANGAR`, every channel — web, app and the exchange) — ship
   create (`HANGAR_SHIP_CREATED`), edit (`HANGAR_SHIP_UPDATED`, only when a field changed; the
   details name the changed fields, never their values — an origin change names `origin`,
-  REQ-HANGAR-017), origin change of a selection (`HANGAR_SHIPS_BULK_ORIGIN_CHANGED`,
+  REQ-HANGAR-017; a ship whose type became a concept ship writes it too, with `changed=` the
+  origin set to `PLEDGE` and the cleared fitted mark and `cause=CONCEPT_MARK`, the actor of the
+  catalogue trigger and the owner as target, REQ-P4K-081), origin change of a selection (`HANGAR_SHIPS_BULK_ORIGIN_CHANGED`,
   REQ-HANGAR-018, one summary only when a ship changed; the `changed` / `skipped` counts, never the
   origin), org-unit change
   (`HANGAR_SHIP_ORG_UNIT_CHANGED`, REQ-HANGAR-009, only when the unit changed; `from` / `to` as
@@ -334,10 +336,11 @@ web, naming its client (REQ-AUDIT-005):
   flag; count and whether all units were in scope) and a member's home location for every ship
   (`HANGAR_HOME_LOCATION_SET`, subject the location). The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
-  ship's own name, which is free text — and the owner is the target. Detaching a deleted ship
-  from a mission unit additionally writes `MISSION_UNIT_UPDATED` in the **Missionen** area, one
-  per unit, which closed a gap in that area's coverage; the account deletion writes the same row
-  for every unit it releases from the departing member's ships (REQ-DATA-008).
+  ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
+  a mission unit, deleted or of a type that became a concept ship (REQ-HANGAR-006), additionally
+  writes `MISSION_UNIT_UPDATED` in the **Missionen** area, one per unit, which closed a gap in that
+  area's coverage; the account deletion writes the same row for every unit it releases from the
+  departing member's ships (REQ-DATA-008).
 - **Blueprints** (`PersonalBlueprint`, `DefaultBlueprint`, `AuditDomain.BLUEPRINT`, every channel) —
   add (`BLUEPRINT_ADDED`), batch add (`BLUEPRINT_BATCH_ADDED`, only when it added one), edit of the
   acquisition date or note (`BLUEPRINT_UPDATED`, only when a field changed; the details name the
@@ -660,8 +663,9 @@ The coverage list holds the **Katalog** area
     (`*_VISIBILITY_CHANGED`, `hidden=`); a ship type's concept-ship override
     (`CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` with `from=` and `to=` the override,
     REQ-P4K-081) and, when it moves the type's concept mark,
-    `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE` and `from=` and `to=` the type
-    status, both with the administrator as actor; the admin choice of a manufacturer's primary SC Wiki entry
+    `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE`, `from=` and `to=` the type
+    status and the counts `shipsSetToPledge=` and `fittedCleared=` of the type's ships the mark
+    changed, both with the administrator as actor; the admin choice of a manufacturer's primary SC Wiki entry
     among its Wiki duplicates (`CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED` with `from=` and `to=`
     the Wiki UUIDs, ADR-0361); locations (`CATALOGUE_LOCATION_*`); the loading-dock
     overrides on terminals, cities, outposts, POIs and space stations

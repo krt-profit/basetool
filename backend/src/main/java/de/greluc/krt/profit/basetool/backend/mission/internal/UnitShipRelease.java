@@ -82,6 +82,16 @@ public record UnitShipRelease(
    * @return {@code true} for a {@code COMPLETED} or {@code CANCELLED} mission
    */
   boolean missionFinished() {
+    return isFinished(missionStatus);
+  }
+
+  /**
+   * Whether a mission status is a finished one, after which a lost ship leaves no gap.
+   *
+   * @param missionStatus the mission's status code, or {@code null}
+   * @return {@code true} for {@code COMPLETED} and {@code CANCELLED}
+   */
+  static boolean isFinished(@Nullable String missionStatus) {
     return missionStatus != null && FINISHED_STATUSES.contains(missionStatus);
   }
 

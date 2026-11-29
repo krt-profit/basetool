@@ -461,3 +461,28 @@ hangar checks its ship writes, and a write the lock forbids answers `409 RELOCAT
 
 Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md).
+
+## 6.17 A ship type becomes a concept ship
+
+1. **The trigger.** An administrator sets the override „Konzeptschiff" on `/ship-data`;
+   `ShipTypeConceptOverrideService` changes it under its own counter and, because the type's mark
+   moved, hands the type to `ConceptMarkRecorder` in the same transaction. A later trigger (a matrix
+   revision, the p4kx dataset, a merge) hands every type it moved in one call the same way.
+2. **The hangar follows.** `catalogue.api.ConceptMarkObserver`, implemented by
+   `HangarConceptMarks`, locks the type's ships, sets those stored `IN_GAME` or `UNKNOWN` to
+   `PLEDGE`, clears their fitted marks and records `HANGAR_SHIP_UPDATED cause=CONCEPT_MARK` per
+   changed ship.
+3. **The missions follow.** For each ship the hangar calls `ShipLeavesMissionsObserver` with the
+   cause `NOT_FLIGHT_READY`; `MissionUnitShipRelease` clears the ship on the units of planned and
+   active missions, keeps it on finished ones, records `MISSION_UNIT_UPDATED` and publishes the gap
+   notice to the mission leadership and the unit's responsible member.
+4. **The record.** `ConceptMarkRecorder` writes `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with
+   the counts of ships set to `PLEDGE` and fitted marks cleared.
+5. **After the commit.** Each member holding the type gets one `HANGAR_CHANGED_BY_CATALOGUE`, the
+   actor excluded; their hangar rooms, the unit hangar rooms, the touched missions' `mission:{id}`
+   rooms and the catalogue room refresh in place. A type that becomes flight ready again runs steps
+   1, 4 and 5 only: the mark goes, no ship changes.
+
+Authority: [REQ-P4K-081](../specs/p4k-catalogue.md),
+[REQ-HANGAR-006 and -030](../specs/hangar-notifications.md),
+[ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md).
