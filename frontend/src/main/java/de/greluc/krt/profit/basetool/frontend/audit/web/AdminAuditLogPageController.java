@@ -497,6 +497,7 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_SHOP_LINK_RELEASED",
                   "CATALOGUE_SYNC_REPORTS_DELETED",
                   "CATALOGUE_SYNC_RUN_FINISHED",
+                  "CATALOGUE_LOANER_MATRIX_READ_REQUESTED",
                   "CATALOGUE_MATERIAL_CREATED",
                   "CATALOGUE_MATERIAL_UPDATED",
                   "CATALOGUE_MATERIAL_P4K_OVERRIDE_SET",

@@ -1,0 +1,32 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .loaner-matrix-tabs {
+        margin-bottom: var(--space-4);
+    }
+    .loaner-matrix-stack {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+    .loaner-matrix-facts {
+        padding: 0 var(--space-4) var(--space-4);
+    }
+    .loaner-matrix-facts dd {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .loaner-matrix-report-link {
+        font-size: var(--fs-sm);
+    }
+    .loaner-matrix-history .cell-sub {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-1);
+    }
+    .loaner-matrix-more {
+        padding: var(--space-2) var(--space-4) var(--space-4);
+    }
+}

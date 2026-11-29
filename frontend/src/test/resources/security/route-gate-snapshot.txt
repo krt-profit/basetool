@@ -41,6 +41,8 @@
 /admin/items GET -> AdminItemsPageController#view gate=class:hasRole('ADMIN') layout=yes
 /admin/items/list GET -> AdminItemsController#items gate=class:hasRole('ADMIN') layout=no
 /admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix GET -> AdminLoanerMatrixPageController#page gate=class:hasRole('ADMIN') layout=yes
+/admin/loaner-matrix/read POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixPageController#readNow gate=class:hasRole('ADMIN') layout=yes
 /admin/locations GET -> AdminLocationsPageController#listData gate=class:hasRole('ADMIN') layout=yes
 /admin/locations/{id}/toggle-home-location POST -> AdminLocationsPageController#toggleHomeLocation gate=method:hasRole('ADMIN') layout=yes
 /admin/locations/{id}/toggle-home-location POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLocationsPageController#toggleHomeLocationAjax gate=method:hasRole('ADMIN') layout=yes
@@ -180,6 +182,7 @@
 /admin/sync-reports/delete-old POST -> AdminSyncReportsPageController#deleteOld gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/delete-old POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSyncReportsPageController#deleteOldAjax gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/manufacturer-wiki-primary POST headers=[X-Requested-With=XMLHttpRequest] -> AdminManufacturerWikiPrimaryController#choosePrimary gate=class:hasRole('ADMIN') layout=no
+/admin/sync-reports/rsi GET -> AdminSyncReportsPageController#rsi gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/scwiki GET -> AdminSyncReportsPageController#scwiki gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/uex GET -> AdminSyncReportsPageController#uex gate=class:hasRole('ADMIN') layout=yes
 /admin/terms GET -> AdminTermsPageController#showOverview gate=class:hasRole('ADMIN') layout=yes

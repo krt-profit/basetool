@@ -7,3 +7,4 @@ services:
     environment:
       KRT_UEX_SCHEDULER_ENABLED: "false"
       KRT_SCWIKI_SCHEDULER_ENABLED: "false"
+      KRT_LOANER_MATRIX_SCHEDULER_ENABLED: "false"

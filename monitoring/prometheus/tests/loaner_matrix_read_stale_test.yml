@@ -1,0 +1,134 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: fires - the last complete read of the RSI loaner article is more than 8 days old
+    interval: 1h
+    input_series:
+      - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "3600x240"
+      - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
+        values: "1x240"
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 218h
+        alertname: LoanerMatrixReadStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: RSI
+              aggregate: LOANER_MATRIX
+            exp_annotations:
+              summary: "Loaner matrix read stale >8d"
+              description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The newest kept revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+
+  - name: silent - the weekly read with its spread stays below 8 days
+    interval: 1h
+    input_series:
+      - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "86400x240"
+      - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
+        values: "1x240"
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 210h
+        alertname: LoanerMatrixReadStale
+        exp_alerts: []
+
+  - name: fires - no complete read for more than 8 days after the start
+    interval: 1h
+    input_series:
+      - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
+        values: "1x240"
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 200h
+        alertname: LoanerMatrixReadStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: RSI
+              aggregate: LOANER_MATRIX
+            exp_annotations:
+              summary: "Loaner matrix read stale >8d"
+              description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The newest kept revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+
+  - name: silent - a freshly started backend that has not read yet
+    interval: 1h
+    input_series:
+      - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
+        values: "1x240"
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 100h
+        alertname: LoanerMatrixReadStale
+        exp_alerts: []
+
+  - name: silent - a switched-off read is not a stale one
+    interval: 1h
+    input_series:
+      - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "3600x240"
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 218h
+        alertname: LoanerMatrixReadStale
+        exp_alerts: []
+
+  - name: silent - the loaner read stays out of ExternalSyncStale and ScheduledJobStale
+    interval: 1h
+    input_series:
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_matrix_sync"}'
+        values: "3600x240"
+      - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
+        values: "1x240"
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 160h
+        alertname: ExternalSyncStale
+        exp_alerts: []
+      - eval_time: 160h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: fires - CatalogueAttemptIncomplete covers a reshaped read of the RSI loaner article
+    interval: 1h
+    input_series:
+      - series: 'basetool_catalogue_attempt_status{source="RSI",aggregate="LOANER_MATRIX",status="PARTIAL"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: CatalogueAttemptIncomplete
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: RSI
+              aggregate: LOANER_MATRIX
+              status: PARTIAL
+            exp_annotations:
+              summary: "Catalogue apply incomplete (RSI / LOANER_MATRIX)"
+              description: "The latest RSI LOANER_MATRIX attempt is PARTIAL. The sync-report page records actual start/end, source build, row counters and cleanup refusal even when no anomaly event was emitted. Absence-based cleanup is refused when its source census or required writes are incomplete. Check that attempt before retrying; a later complete attempt clears this state."
+
+  - name: fires - ExternalFetchErrors covers repeated failed reads of the RSI loaner article
+    interval: 1h
+    input_series:
+      - series: 'basetool_external_fetch_errors_total{source="rsi",reason="fetch"}'
+        values: "0+1x10"
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: ExternalFetchErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: rsi
+            exp_annotations:
+              summary: "External fetch errors (rsi)"
+              description: "The rsi client handled more than 3 fetch/parse errors in 6 hours (incomplete page-walk censuses, reason=census, are excluded and watched by ScWikiCensusIncompleteStreak). The affected attempts record PARTIAL or FAILED while independent healthy slices may still apply. Check the upstream API, durable run history and sync logs."

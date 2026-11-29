@@ -238,6 +238,27 @@ class AdminSyncReportsPageControllerMvcTest {
         .andExpect(content().string(not(containsString("id=\"purge-form\""))));
   }
 
+  /** The RSI tab lists the loaner article's reads only (REQ-HANGAR-023). */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void rsi_fullPage_marksTheRsiTabAndAsksForTheRsiSourceOnly() throws Exception {
+    when(backendApiClient.get(contains("/api/v1/catalog/admin/sync-reports"), anyTypeRef()))
+        .thenReturn(twoPages());
+
+    mockMvc
+        .perform(get("/admin/sync-reports/rsi"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("catalogue/admin/sync-reports"))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.matchesPattern(
+                        "(?s).*href=\"/admin/sync-reports/rsi\" class=\"tab active\""
+                            + " aria-current=\"page\".*")));
+
+    verify(backendApiClient).get(contains("source=RSI"), anyTypeRef());
+  }
+
   @Test
   @WithMockUser(roles = "ADMIN")
   void deleteOldAjax_withHeader_returns200WithDeletedCount() throws Exception {

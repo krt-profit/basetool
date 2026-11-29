@@ -5,7 +5,6 @@ import de.greluc.krt.profit.basetool.conventions.GenerateWireRecords
 import de.greluc.krt.profit.basetool.conventions.OssLicensePolicy
 import de.greluc.krt.profit.basetool.conventions.backendModuleDirectories
 import de.greluc.krt.profit.basetool.conventions.registerNodeScriptTest
-import java.io.File
 
 buildscript {
   dependencies {
@@ -20,6 +19,7 @@ buildscript {
 
 plugins {
   id("basetool.spring-app-conventions")
+  id("basetool.app-version-conventions")
   id("basetool.quality-conventions")
   id("basetool.mutation-conventions")
   id("basetool.supply-chain-conventions")
@@ -95,55 +95,6 @@ tasks.register<Test>("resourceProfileTest") {
   )
   outputs.upToDateWhen { false }
 }
-
-val projectVersion = project.version.toString()
-val gitIsReachable =
-  rootDir.resolve(".git").exists() &&
-    (System.getenv("PATH") ?: "").split(File.pathSeparator).any { entry ->
-      entry.isNotBlank() &&
-        sequenceOf("git", "git.exe", "git.cmd").any { name -> File(entry, name).isFile }
-    }
-val gitDescribe =
-  if (gitIsReachable) {
-    providers.exec {
-      commandLine("git", "describe", "--tags", "--always", "--dirty")
-      workingDir = rootDir
-      isIgnoreExitValue = true
-    }
-  } else {
-    null
-  }
-val resolvedAppVersion: Provider<String> =
-  providers
-    .gradleProperty("appVersion")
-    .filter { it.isNotBlank() }
-    .orElse(
-      provider {
-        gitDescribe?.let { describe ->
-          runCatching {
-            describe.result
-              .get()
-              .exitValue
-              .takeIf { it == 0 }
-              ?.let {
-                describe.standardOutput.asText.get().trim().takeIf { out -> out.isNotBlank() }
-              }
-          }
-            .getOrNull()
-        } ?: projectVersion
-      },
-    )
-    .map { it.removePrefix("v") }
-
-springBoot {
-  buildInfo {
-    properties {
-      version.set(resolvedAppVersion)
-    }
-  }
-}
-
-normalization { runtimeClasspath { ignore("META-INF/build-info.properties") } }
 
 dependencies {
   implementation("org.springframework.boot:spring-boot-starter-web")

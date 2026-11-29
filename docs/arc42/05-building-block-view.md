@@ -71,7 +71,7 @@ Layered, with the direction enforced by ArchUnit rather than by convention:
 | `model` | JPA entities, `@Version`, the OrgUnit hierarchy |
 | `dto` / `mapper` | Records on the boundary, MapStruct between them and entities |
 | `task` | Scheduled jobs |
-| `integration` | Outbound third parties — `UexClient`, `scwiki` — on the blocking `RestClient` from `platform.api.RestClientConfig` (JDK HTTP client, no WebFlux; ADR-0204), through its external builder that refuses non-external addresses (REQ-SEC-081); the primary builder is `KeycloakService`'s |
+| `integration` | Outbound third parties — `UexClient`, `scwiki`, the RSI loaner article's `LoanerArticleClient` — on the blocking `RestClient` from `platform.api.RestClientConfig` (JDK HTTP client, no WebFlux; ADR-0204), through its external builder that refuses non-external addresses (REQ-SEC-081); the primary builder is `KeycloakService`'s |
 | `metrics` / `health` / `logging` | `basetool_*` business metrics, health indicators, MDC enrichment |
 | `filter` / `annotation` / `validation` / `util` / `web` / `exception` / `config` | The usual Spring surface |
 
@@ -245,7 +245,14 @@ may set anew: a P4K GUID, neither hidden nor retired (REQ-P4K-080, ADR-0404). Th
 terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`ShopTerminalNames`,
 `ShopTerminalTieBreaks`, `ShopTerminalAliases`), and `ShopAdminService` serves the admin's
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
-(REQ-P4K-042…044). The kernel types
+(REQ-P4K-042…044). The loaner matrix lives in `catalogue.internal.loaner`: `LoanerArticleClient`,
+the third outbound client, reads the RSI loaner article from its own host only;
+`LoanerMatrixParser` turns its body into plain-text rows; `LoanerMatrixReader` records each read
+as an `RSI` / `LOANER_MATRIX` attempt and `LoanerMatrixRevisions` keeps every new content hash as a
+revision (`loaner_matrix_revision` with its rows); `LoanerMatrixScheduler` runs the weekly read on
+the Spring `Trigger` `LoanerMatrixReadTrigger` and `LoanerMatrixReadNow` the administrator's
+"read now", both under the `SyncCoordinator` (REQ-HANGAR-021…026,
+[ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which
 publishes the entities as the foundation modules do (§5.2 of the plan), and 32 in

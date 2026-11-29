@@ -28,8 +28,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the open admin starmap, shops, items and P4K import pages that what they list changed
- * (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global {@link
+ * Tells the open admin starmap, shops, items, P4K import and loaner matrix pages that what they
+ * list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global {@link
  * LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a rolled-back
  * write.
  */
@@ -52,7 +52,17 @@ public class CatalogueAdminLiveSync {
   /** Section of the P4K import page: the open review cases. */
   public static final String REVIEW = "review";
 
+  /**
+   * Section of the loaner matrix page: the tab „Revisionen" with the last read (REQ-HANGAR-026).
+   */
+  public static final String LOANER_REVISIONS = "loaner-revisions";
+
   private final LiveSyncPublisher publisher;
+
+  /** Announces that a read of the RSI loaner article ended, whatever it came to. */
+  public void loanerMatrixRead() {
+    announce(List.of(LOANER_REVISIONS));
+  }
 
   /** Announces that a starmap link, an object's visibility or a storage place on a node changed. */
   public void starmapChanged() {

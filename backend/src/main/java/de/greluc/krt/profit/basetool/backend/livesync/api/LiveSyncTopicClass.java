@@ -133,7 +133,7 @@ public enum LiveSyncTopicClass {
   private static final Set<String> BLUEPRINTS_OWN_SECTIONS = Set.of("list");
   private static final Set<String> MATERIALBOARD_SECTIONS = Set.of("board");
   private static final Set<String> CATALOGUE_ADMIN_SECTIONS =
-      Set.of("starmap", "shops", "runs", "review");
+      Set.of("starmap", "shops", "runs", "review", "loaner-revisions");
   private static final Set<String> ADMIN_DASHBOARD_SECTIONS =
       Set.of(
           AdminDashboardLiveSync.DELETION_REQUESTS,

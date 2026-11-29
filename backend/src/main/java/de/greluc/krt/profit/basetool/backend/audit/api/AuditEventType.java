@@ -821,8 +821,12 @@ public enum AuditEventType {
   CATALOGUE_STORAGE_PLACE_CREATED(AuditDomain.CATALOGUE),
   /** An admin deleted sync-report rows older than a chosen age. */
   CATALOGUE_SYNC_REPORTS_DELETED(AuditDomain.CATALOGUE),
-  /** A UEX or SC Wiki sync run finished, with its outcome and committed counts. */
+  /**
+   * A UEX, SC Wiki or RSI loaner article sync run finished, with its outcome and committed counts.
+   */
   CATALOGUE_SYNC_RUN_FINISHED(AuditDomain.CATALOGUE),
+  /** An admin read the RSI loaner article at once ("read now", REQ-HANGAR-025). */
+  CATALOGUE_LOANER_MATRIX_READ_REQUESTED(AuditDomain.CATALOGUE),
   /** An admin created a material. */
   CATALOGUE_MATERIAL_CREATED(AuditDomain.CATALOGUE),
   /** An admin edited a material. */

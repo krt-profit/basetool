@@ -50,6 +50,7 @@ public final class ApiDomains {
           Map.entry("AdminExchangeBulkUndoController", "exchange"),
           Map.entry("AdminExchangeRegistryController", "exchange"),
           Map.entry("AdminGameItemController", "catalogue"),
+          Map.entry("AdminLoanerMatrixController", "catalogue"),
           Map.entry("AdminP4kImportController", "catalogue"),
           Map.entry("AdminP4kImportReportController", "catalogue"),
           Map.entry("AdminP4kReviewWorkspaceController", "catalogue"),

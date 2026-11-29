@@ -84,6 +84,15 @@ groups:
           summary: "External sync stale >48h ({{ $labels.task }})"
           description: "The {{ $labels.task }} catalogue sync last succeeded more than 48 hours ago."
 
+      - alert: LoanerMatrixReadStale
+        expr: ((time() - (basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"} > 0)) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1)) or (absent(basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1))
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner matrix read stale >8d"
+          description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The newest kept revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3
         for: 30m
