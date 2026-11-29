@@ -30,12 +30,18 @@ import { localisedName } from '/js/kernel/krt-localised-name.js';
  */
 
 /**
- * The states of a ship type missions refuse that a chip names, in the order a unit shows the first
- * that applies; the mission views show the same order.
+ * The states of a ship type missions refuse that a chip names, each with its test, in the order a
+ * unit shows the first that applies; the mission views show the same order. A concept ship's chip
+ * stands in place of „Nicht im Spiel" (REQ-P4K-080).
  */
-const REFUSALS = /** @type {const} */ (['noLongerInGame', 'notInGame', 'hidden']);
+const REFUSALS = /** @type {const} */ ([
+    ['noLongerInGame', (/** @type {ShipType} */ type) => type.noLongerInGame === true],
+    ['conceptShip', (/** @type {ShipType} */ type) => type.typeStatus === 'CONCEPT_SHIP'],
+    ['notInGame', (/** @type {ShipType} */ type) => type.notInGame === true],
+    ['hidden', (/** @type {ShipType} */ type) => type.hidden === true],
+]);
 
-/** @typedef {typeof REFUSALS[number]} Refusal */
+/** @typedef {typeof REFUSALS[number][0]} Refusal */
 
 /**
  * Names the state a refused ship type's chip shows.
@@ -44,7 +50,7 @@ const REFUSALS = /** @type {const} */ (['noLongerInGame', 'notInGame', 'hidden']
  * @returns {Refusal | null} the first state that applies, or null when none of them does
  */
 export function refusalOf(shipType) {
-    return REFUSALS.find((state) => shipType[state] === true) ?? null;
+    return REFUSALS.find(([, applies]) => applies(shipType))?.[0] ?? null;
 }
 
 /**

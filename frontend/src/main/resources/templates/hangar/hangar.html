@@ -134,7 +134,7 @@
                                     <span class="hangar-row__name">
                                         <span class="cell-title" th:text="${named ? ship.name : hull}">Iron Mule</span>
                                         <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${ship.shipType?.manufacturer})}"></span>
-                                        <th:block th:replace="~{hangar/fragments/ship-row :: typeChips(${ship.shipType})}"></th:block>
+                                        <th:block th:replace="~{catalogue/fragments/type-status :: chips(${ship.shipType})}"></th:block>
                                         <span class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
                                               class="hangar-row__loc" th:if="${locName != null}" th:text="' · ' + ${locName}"> · Area18</span></span>
                                         <th:block th:replace="~{hangar/fragments/ship-meta :: shipMeta(${ship})}"></th:block>

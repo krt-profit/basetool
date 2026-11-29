@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -89,6 +91,7 @@ public class HangarService {
   private final ShipTypeRepository shipTypeRepository;
   private final LocationRepository locationRepository;
   private final HangarShipRemoval shipRemoval;
+  private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   private final RequestScopeResolver requestScopeResolver;
   private final AccessGateService accessGateService;
   private final OrgUnitStampingService orgUnitStampingService;
@@ -288,7 +291,8 @@ public class HangarService {
    * Updates a ship owned by {@code userId}, checking the optimistic-lock version when {@code
    * dto.version()} is non-null. An absent origin keeps the stored one; a changed origin is part of
    * the version and audited by its field name only (REQ-HANGAR-017). A ship of a concept type, or
-   * retyped to one, reads {@code PLEDGE} and loses its fitted mark.
+   * retyped to one, reads {@code PLEDGE} and loses its fitted mark; a ship retyped to one leaves
+   * the units of unfinished missions with the gap notice (REQ-HANGAR-006).
    *
    * @param userId calling user's id
    * @param shipId ship primary key
@@ -314,6 +318,7 @@ public class HangarService {
     ShipType shipType =
         OfferedShipTypes.requireHoldableOrCurrent(
             requireShipType(dto.shipTypeId()), ship.getShipType());
+    final boolean leavesMissions = retypesToConceptShip(ship.getShipType(), shipType);
 
     List<String> changed = new ArrayList<>();
     if (ShipOriginRules.apply(ship, shipType, dto.origin())) {
@@ -364,7 +369,24 @@ public class HangarService {
           AuditDetails.of("changed", String.join(",", changed)));
       unitLiveSync.shipsChanged(Arrays.asList(saved.getOwningOrgUnit()));
     }
+    if (leavesMissions) {
+      shipLeavesMissionsObserver.shipLeaves(saved.getId(), ShipLeaveCause.NOT_FLIGHT_READY);
+    }
     return saved;
+  }
+
+  /**
+   * Whether an update retypes a ship to a concept type, which missions do not fly, so the ship
+   * leaves the units of unfinished missions (REQ-HANGAR-006).
+   *
+   * @param current the ship's type before the update, or {@code null} when it has none
+   * @param requested the type the update sets
+   * @return {@code true} when the type changes to a concept ship
+   */
+  private static boolean retypesToConceptShip(
+      @Nullable ShipType current, @NotNull ShipType requested) {
+    return (current == null || !Objects.equals(current.getId(), requested.getId()))
+        && ConceptShips.isConceptShip(requested);
   }
 
   /**

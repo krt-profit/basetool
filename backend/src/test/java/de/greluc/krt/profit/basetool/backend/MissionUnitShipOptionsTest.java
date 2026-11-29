@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -59,8 +60,8 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * Verifies the {@code GET /api/v1/missions/{id}/unit-ship-options} endpoint and the backing {@link
  * MissionStructureService#getSelectableUnitShips} logic: a unit's ship picker offers ships of every
- * registered participant regardless of OrgUnit, excludes non-participants, and retains ships
- * already pinned to a unit even when their owner has left the roster.
+ * registered participant regardless of OrgUnit except concept ships, excludes non-participants, and
+ * retains ships already pinned to a unit even when their owner has left the roster.
  */
 @SpringBootTest
 @Transactional
@@ -177,6 +178,46 @@ class MissionUnitShipOptionsTest {
   }
 
   @Test
+  void getSelectableUnitShips_leavesAParticipantsConceptShipOut() {
+    ShipType javelin = conceptShipType();
+    User participant =
+        userRepository.findById(participantShipSameOrgUnit.getOwner().getId()).orElseThrow();
+    Ship conceptShip = saveShip("Concept-Ship", participant, null, javelin);
+
+    List<UUID> shipIds =
+        missionStructureService.getSelectableUnitShips(mission.getId()).stream()
+            .map(Ship::getId)
+            .toList();
+
+    assertFalse(shipIds.contains(conceptShip.getId()), "a concept ship never enters a mission");
+    assertTrue(shipIds.contains(participantShipSameOrgUnit.getId()));
+  }
+
+  @Test
+  void getSelectableUnitShips_keepsAConceptShipAUnitAlreadyCarries() {
+    ShipType javelin = conceptShipType();
+    User departed = saveUser("ship_opts_concept_holder");
+    Ship conceptShip = saveShip("Held-Concept-Ship", departed, null, javelin);
+    Mission held = missionRepository.findById(mission.getId()).orElseThrow();
+    MissionUnit unit = new MissionUnit();
+    unit.setMission(held);
+    unit.setName("History");
+    unit.setShipType(conceptShip.getShipType());
+    unit.setShip(conceptShip);
+    held.getAssignedUnits().add(unit);
+    missionRepository.save(held);
+
+    List<UUID> shipIds =
+        missionStructureService.getSelectableUnitShips(mission.getId()).stream()
+            .map(Ship::getId)
+            .toList();
+
+    assertTrue(
+        shipIds.contains(conceptShip.getId()),
+        "a unit's own concept ship stays selectable, so editing the unit keeps it");
+  }
+
+  @Test
   void getUnitShipOptionsEndpoint_asAdmin_returnsParticipantShipsExcludingNonParticipants()
       throws Exception {
     mockMvc
@@ -207,12 +248,32 @@ class MissionUnitShipOptionsTest {
   }
 
   private Ship saveShip(String name, User owner, OrgUnit owningOrgUnit) {
+    return saveShip(name, owner, owningOrgUnit, shipType);
+  }
+
+  private Ship saveShip(String name, User owner, OrgUnit owningOrgUnit, ShipType type) {
     Ship ship = new Ship();
     ship.setName(name);
     ship.setInsurance("10");
     ship.setOwner(owner);
-    ship.setShipType(shipType);
+    ship.setShipType(type);
     ship.setOwningOrgUnit(owningOrgUnit);
     return shipRepository.save(ship);
+  }
+
+  /**
+   * Saves a ship type the override marks a concept ship; the override write clears the persistence
+   * context.
+   *
+   * @return the ship type
+   */
+  private ShipType conceptShipType() {
+    ShipType javelin = new ShipType();
+    javelin.setName("Ship options concept Javelin");
+    javelin.setP4kUuid(UUID.randomUUID());
+    javelin = shipTypeRepository.saveAndFlush(javelin);
+    shipTypeRepository.changeConceptOverrideIfVersionMatches(
+        javelin.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
+    return shipTypeRepository.findById(javelin.getId()).orElseThrow();
   }
 }
