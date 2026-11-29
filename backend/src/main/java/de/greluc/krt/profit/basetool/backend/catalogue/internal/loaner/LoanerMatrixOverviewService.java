@@ -22,13 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunDto;
 import java.time.Instant;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the tab „Revisionen" of the page „Loaner-Matrix" (REQ-HANGAR-026). */
+/** Reads the tab „Revisionen" of the page „Loaner-Matrix" (REQ-HANGAR-026, REQ-HANGAR-029). */
 @Service
 @RequiredArgsConstructor
 public class LoanerMatrixOverviewService {
@@ -40,9 +41,11 @@ public class LoanerMatrixOverviewService {
   private final LoanerMatrixAttempts attempts;
   private final LoanerMatrixSchedule schedule;
   private final LoanerMatrixProperties properties;
+  private final LoanerMatrixTextReads texts;
 
   /**
-   * Reads the last read, the next scheduled one and the kept revisions, without any raw body.
+   * Reads the last read, the next scheduled one, the kept revisions without any raw body and the
+   * open texts of the newest revision.
    *
    * @return the tab's content
    */
@@ -54,10 +57,14 @@ public class LoanerMatrixOverviewService {
             ? null
             : schedule.regularNext(
                 new LoanerMatrixSchedule.LastAttempt(latest.getId(), latest.getStartedAt()));
+    List<LoanerMatrixRevisionDto> listed =
+        revisions.findSummaries(PageRequest.of(0, MAX_LISTED_REVISIONS));
     return new LoanerMatrixOverviewDto(
         latest == null ? null : SyncRunDto.from(latest),
         nextReadAt,
         revisions.count(),
-        revisions.findSummaries(PageRequest.of(0, MAX_LISTED_REVISIONS)));
+        listed,
+        texts.count(),
+        listed.isEmpty() ? List.of() : texts.openTextsOf(listed.getFirst().id()));
   }
 }

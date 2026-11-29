@@ -1933,6 +1933,11 @@ managed rows, so every changed row keeps its optimistic lock, and audits it in i
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
 references. The open hangar and template views hear of the change through live sync.
 
+The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
+a text that maps to the merged type maps to the survivor instead, once even when it named both, and
+its own counter moves, so an administrator's stale edit of it is refused with `409`. The moved texts
+count among the merge's references, and the open matrix page hears of the change through live sync.
+
 The survivor takes the Wiki identity of the merged row when the merged row's Wiki UUID is the P4K
 GUID the survivor holds once the caller's run is through, or when it has none and the merged row is
 no vanished edition (`EDITION_OF_BASE`); it takes the UEX identity when it has none and the merged
@@ -1944,8 +1949,9 @@ resolvable through `findById`, `existsById`, `findAllById` and `getReferenceById
 the append-only journal keeps the merged id. A row holding a P4K GUID is merged away only when its
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
-**Enforced by:** `ShipTypeMergeServiceTest` · **Code:** `ShipTypeMergeService`,
-`ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its implementations · **ADR:**
+**Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest` · **Code:**
+`ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
+implementations · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-DATA-043 — a ship UEX lists twice keeps one listing

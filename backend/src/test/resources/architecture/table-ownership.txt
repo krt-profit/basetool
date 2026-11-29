@@ -85,6 +85,8 @@ kommando_group orgunit
 loaner_matrix_revision catalogue
 loaner_matrix_row catalogue
 loaner_matrix_row_loaner catalogue
+loaner_matrix_text catalogue
+loaner_matrix_text_ship_type catalogue
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue

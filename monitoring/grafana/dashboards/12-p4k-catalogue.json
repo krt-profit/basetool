@@ -786,6 +786,61 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Confirmed loaner texts of the loaner matrix that rest: a type they map to is no longer a flight-ready game type, so the mapping grants nothing until it is one again. No alert; /admin/loaner-matrix/texts lists them under the filter Ruht. REQ-HANGAR-027, REQ-OBS-011.",
+      "id": 18,
+      "title": "Resting loaner mappings",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(basetool_loaner_matrix_flags{job=\"basetool-backend\",kind=\"mapping_resting\"})",
+          "refId": "A"
+        }
+      ]
     }
   ]
 }

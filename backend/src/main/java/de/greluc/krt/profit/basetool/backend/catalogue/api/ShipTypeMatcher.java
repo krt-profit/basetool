@@ -17,10 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.hangar.api;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipManufacturerWords;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -41,8 +39,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * In-memory {@code ShipType} resolver shared by the hangar import and the exchange's {@code
- * SHIP_TYPE} references (REQ-P4K-032, ADR-0341).
+ * In-memory {@code ShipType} resolver shared by the hangar import, the exchange's {@code SHIP_TYPE}
+ * references and the loaner matrix's proposals (REQ-P4K-032, REQ-HANGAR-028, ADR-0341).
  *
  * <p>The key steps come first: the P4K GUID or Wiki UUID, the class name (else the {@code
  * variantOf} group base), then the UEX vehicle id (else the curated alias of ADR-0307). The name is

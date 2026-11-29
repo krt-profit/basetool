@@ -18,19 +18,29 @@
         </th:block>
     </th:block>
 
-    <div id="loaner-revisions" data-testid="loaner-revisions">
+    <div th:if="${tab == 'texts'}" id="loaner-texts" data-testid="loaner-texts">
+    <th:block th:fragment="texts">
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('texts', ${texts.revisionCount}, ${texts.counts.total()})}"></th:block>
+
+    <p th:unless="${textsAvailable}" class="alert alert-danger" role="alert"
+       th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
+
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: textsPanel(${texts})}"></th:block>
+    </th:block>
+    </div>
+
+    <div th:unless="${tab == 'texts'}" id="loaner-revisions" data-testid="loaner-revisions">
     <th:block th:fragment="revisions">
-    <nav class="tab-nav loaner-matrix-tabs" th:attr="aria-label=#{admin.loanerMatrix.tabs}">
-        <a th:href="@{/admin/loaner-matrix}" class="tab active" aria-current="page">
-            <span th:text="#{admin.loanerMatrix.tab.revisions}">Revisionen</span>
-            <span class="tab-count" data-testid="loaner-revision-count" th:text="${overview.revisionCount}">0</span>
-        </a>
-    </nav>
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('revisions', ${overview.revisionCount}, ${overview.textCount})}"></th:block>
 
     <p th:unless="${overviewAvailable}" class="alert alert-danger" role="alert"
        th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
 
     <div class="loaner-matrix-stack">
+        <th:block th:if="${!#lists.isEmpty(overview.openTexts)}">
+            <th:block th:replace="~{catalogue/fragments/loaner-texts :: openTexts(${overview.openTexts})}"></th:block>
+        </th:block>
+
         <section class="card loaner-matrix-card" aria-labelledby="loaner-reads-title">
             <div class="card-head">
                 <h2 id="loaner-reads-title" class="card-title" th:text="#{admin.loanerMatrix.reads.title}">Lesevorg&auml;nge</h2>
@@ -52,7 +62,7 @@
                 </dd>
                 <dt th:text="#{admin.loanerMatrix.reads.source}">Quelle</dt>
                 <dd>
-                    <span th:text="#{admin.loanerMatrix.reads.sourceName}">RSI Help Center · Loaner Ship Matrix (en-us)</span>
+                    <span th:text="#{admin.loanerMatrix.reads.sourceName}">RSI Help Center &middot; Loaner Ship Matrix (en-us)</span>
                     <a class="loaner-matrix-report-link" th:href="@{/admin/sync-reports/rsi}" th:text="#{admin.loanerMatrix.reads.report}">Sync-Bericht</a>
                 </dd>
             </dl>
@@ -99,13 +109,28 @@
 </main>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     const LOANER_MATRIX_MSG = {
-        readNew:       /*[[#{admin.loanerMatrix.read.new}]]*/ 'Artikel gelesen: neue Revision mit {0} Zeilen.',
-        readUnchanged: /*[[#{admin.loanerMatrix.read.unchanged}]]*/ 'Artikel gelesen: unverändert seit dem letzten Lesevorgang.',
-        readReshaped:  /*[[#{admin.loanerMatrix.read.reshaped}]]*/ 'Artikel gelesen, aber seine Tabelle hat eine andere Form. Nichts wurde übernommen.',
-        readFailed:    /*[[#{admin.loanerMatrix.read.failed}]]*/ 'Der Artikel konnte nicht gelesen werden. Nichts wurde übernommen.',
-        readBusy:      /*[[#{admin.loanerMatrix.read.busy}]]*/ 'Ein Sync oder Import läuft gerade. Lies den Artikel, sobald er fertig ist.',
-        readError:     /*[[#{error.admin.loanerMatrix.read}]]*/ 'Lesen fehlgeschlagen.',
-        refreshError:  /*[[#{error.admin.loanerMatrix.load}]]*/ 'Die Loaner-Matrix ist gerade nicht erreichbar.'
+        readNew:        /*[[#{admin.loanerMatrix.read.new}]]*/ 'Artikel gelesen: neue Revision mit {0} Zeilen.',
+        readUnchanged:  /*[[#{admin.loanerMatrix.read.unchanged}]]*/ 'Artikel gelesen: unverändert seit dem letzten Lesevorgang.',
+        readReshaped:   /*[[#{admin.loanerMatrix.read.reshaped}]]*/ 'Artikel gelesen, aber seine Tabelle hat eine andere Form. Nichts wurde übernommen.',
+        readFailed:     /*[[#{admin.loanerMatrix.read.failed}]]*/ 'Der Artikel konnte nicht gelesen werden. Nichts wurde übernommen.',
+        readBusy:       /*[[#{admin.loanerMatrix.read.busy}]]*/ 'Ein Sync oder Import läuft gerade. Lies den Artikel, sobald er fertig ist.',
+        readError:      /*[[#{error.admin.loanerMatrix.read}]]*/ 'Lesen fehlgeschlagen.',
+        refreshError:   /*[[#{error.admin.loanerMatrix.load}]]*/ 'Die Loaner-Matrix ist gerade nicht erreichbar.',
+        textConfirmed:  /*[[#{admin.loanerMatrix.saved.confirmed}]]*/ '„{0}“ bestätigt. Wirkt sofort.',
+        textRemapped:   /*[[#{admin.loanerMatrix.saved.remapped}]]*/ 'Zuordnung von „{0}“ geändert. Wirkt sofort.',
+        textIgnored:    /*[[#{admin.loanerMatrix.saved.ignored}]]*/ '„{0}“ wird ignoriert. Wirkt sofort.',
+        textsConfirmed: /*[[#{admin.loanerMatrix.saved.selected}]]*/ '{0} Zuordnungen bestätigt. Wirkt sofort.',
+        writeError:     /*[[#{error.admin.loanerMatrix.write}]]*/ 'Die Zuordnung konnte nicht gespeichert werden.',
+        pickFirst:      /*[[#{error.admin.loanerMatrix.pickFirst}]]*/ 'Wähle erst einen Schiffstyp oder ignoriere den Text.',
+        selectedCount:  /*[[#{admin.loanerMatrix.foot.selected}]]*/ '{0} von {1} ausgewählt · nichts ist vorausgewählt',
+        pickerRemove:   /*[[#{admin.loanerMatrix.picker.remove}]]*/ '{0} entfernen'
+    };
+    const LOANER_MATRIX_CONFLICT = {
+        title:                /*[[#{frontend.ajax.conflict.title}]]*/ 'Konflikt',
+        reloadDetailFallback: /*[[#{frontend.ajax.conflict.detail}]]*/ 'Bitte neu laden.',
+        reloadLabel:          /*[[#{frontend.ajax.conflict.reload}]]*/ 'Aktuelle Werte laden',
+        dismissLabel:         /*[[#{frontend.ajax.conflict.dismiss}]]*/ 'Schliessen',
+        reloadQuestion:       /*[[#{frontend.ajax.conflict.question}]]*/ 'Aktuelle Werte laden?'
     };
 </script>
 <script type="module" th:src="@{/js/catalogue/loaner-matrix.js}" th:attr="nonce=${cspNonce}"></script>

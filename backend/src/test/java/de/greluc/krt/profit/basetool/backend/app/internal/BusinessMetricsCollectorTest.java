@@ -45,6 +45,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRunRepo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewCaseRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kStampedRows;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UnobtainableItemBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFlagGauges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.IdentityMetricNames;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -113,6 +115,7 @@ class BusinessMetricsCollectorTest {
   @Mock private MaterialExchangeRequestRepository materialExchangeRequestRepository;
   @Mock private GameItemStatRepository gameItemStatRepository;
   @Mock private ShipTypeRepository shipTypeRepository;
+  @Mock private LoanerMatrixTextRepository loanerMatrixTextRepository;
 
   private SimpleMeterRegistry registry;
   private BusinessMetricsCollector collector;
@@ -143,7 +146,8 @@ class BusinessMetricsCollectorTest {
                     materialExchangeOfferRepository, materialExchangeRequestRepository),
                 new CatalogueStatBusinessGauges(gameItemStatRepository),
                 new UnobtainableItemBusinessGauges(gameItemRepository),
-                new ConceptOverrideBusinessGauges(shipTypeRepository)),
+                new ConceptOverrideBusinessGauges(shipTypeRepository),
+                new LoanerMatrixFlagGauges(loanerMatrixTextRepository, shipTypeRepository)),
             new TaskMetrics(registry));
     collector.registerGauges();
   }

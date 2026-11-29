@@ -251,7 +251,10 @@ the third outbound client, reads the RSI loaner article from its own host only;
 as an `RSI` / `LOANER_MATRIX` attempt and `LoanerMatrixRevisions` keeps every new content hash as a
 revision (`loaner_matrix_revision` with its rows); `LoanerMatrixScheduler` runs the weekly read on
 the Spring `Trigger` `LoanerMatrixReadTrigger` and `LoanerMatrixReadNow` the administrator's
-"read now", both under the `SyncCoordinator` (REQ-HANGAR-021…026,
+"read now", both under the `SyncCoordinator`; `LoanerMatrixTextRegistry` registers each new text of a kept
+revision (`loaner_matrix_text`), `LoanerTextMappings` holds the administrator's mapping writes and
+`LoanerTextProposals` proposes types through the hangar import's `ShipTypeMatcher`, which lies in
+`catalogue.api` (REQ-HANGAR-021…029,
 [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which
