@@ -672,7 +672,10 @@ tick until the running config matches on disk — the reason the 2026-07-11 inge
 stale `11262` scrape target after the ADR-0090 port move, held through Prometheus's pinned inode even
 though the on-disk file was already correct) could not have persisted. On a Prometheus recreate
 `deploy.sh` stamps `basetool_monitoring_config_applied_timestamp{component="prometheus"}`, which backs
-the `PrometheusConfigStale` alert (REQ-OBS-014). The reconcile is best-effort and **never gates** the
+the `PrometheusConfigStale` alert (REQ-OBS-014). Alertmanager's config carries secrets and is rendered
+by hand, so the reconcile cannot apply it; every reconciling tick instead exports the sha256 of the
+template the release carries as `basetool_alertmanager_template_info{template_sha256}`, which
+`AlertmanagerConfigNotRendered` compares with the hash the render recipe stamps (REQ-OBS-014). The reconcile is best-effort and **never gates** the
 deploy — a stopped monitoring service or a failed recreate only logs — and force-recreates only on an
 actual content change (config edits are rare, so the brief scrape gap is negligible). Under Quadlet
 the recreate is `systemctl --user restart <svc>.service` for the containers and a root
@@ -727,6 +730,9 @@ reconcile is a silent no-op — nothing scrapes the textfile there anyway.
   fast-exit — applies the monitoring definitions (`up -d` under Compose, `start` of the nine units
   under Quadlet) so a definition drift is applied per service, while a fully converged monitoring
   stack (config subtree matching every snapshot) triggers no recreate.
+- [ ] On a host with monitoring enabled, every reconciling tick writes
+  `basetool_alertmanager_template_info{template_sha256="<sha256 of the deployed template>"} 1` to
+  `alertmanager-template.prom`, and writes nothing when the release carries no template.
 - [ ] On a host running the monitoring stack with `BASETOOL_MONITORING_ENABLED` unset, every tick logs a
   WARN and emits `basetool_monitoring_reconcile_disabled{component="deploy"} == 1` (the
   `MonitoringReconcileDisabled` signal); with the flag set, the gauge is `0` and the reconcile runs.

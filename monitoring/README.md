@@ -177,7 +177,7 @@ component:
 | `grafana/dashboards/**` | automatically | Grafana file-provisioning |
 | `loki/rules/**` | automatically | the Loki ruler polls its rule directory |
 | a unit definition (image, limit, env) | automatically | `deploy.sh` installs changed units, renders `env.d`, restarts what changed |
-| `alertmanager/alertmanager.yml.tmpl` | **never on its own** | re-render by hand, then restart `alertmanager.service` |
+| `alertmanager/alertmanager.yml.tmpl` | **never on its own** | re-render by hand, then restart `alertmanager.service`; `AlertmanagerConfigNotRendered` fires until the render is stamped |
 | `loki/loki-config.yml`, `tempo/tempo.yaml` | on the next restart | restart the unit by hand |
 
 `deploy.sh` diffs each reconciled subtree against a persisted snapshot of what the process was last
@@ -423,6 +423,7 @@ section above.
 | **PrometheusTsdbApproachingCap** | Prometheus TSDB nearing the 40GB / 180d cap. Verify retention and disk; investigate label cardinality if growth is abnormal. |
 | **AlertmanagerNotificationsFailing** | Alertmanager cannot deliver. Check its log (`{app="mon-alertmanager"}`) and the receiver config; this alert itself routes to Discord because e-mail may be what is broken. |
 | **PrometheusConfigReloadFailed / AlertmanagerConfigReloadFailed / AlloyConfigReloadFailed / BlackboxConfigReloadFailed** | A config load failed and the component runs the last-good config. Run the matching lint (Local validation below) and re-deploy. **`alloy validate` exits 0 even when it fails** (1.19.2, measured 2026-09-20) — read its output, not `$?`. |
+| **AlertmanagerConfigNotRendered** | The running `alertmanager.yml` was not rendered from the template the deployed release carries, or the render was never stamped: `basetool_alertmanager_template_info` (written by `deploy.sh`) and `basetool_alertmanager_config_rendered_info` (written by the render recipe) name different hashes, or the second is missing. Routing, grouping and repeat intervals from git are not live. Re-render per *Re-rendering the Alertmanager config* below; the recipe's last step writes the stamp. |
 | **PrometheusConfigStale** | The on-disk Prometheus config is newer than the last successful load, and `deploy.sh`'s self-heal is not converging. Check that `basetool-deploy.timer` runs and `BASETOOL_MONITORING_ENABLED=true`, then `${SYSTEMCTL} restart prometheus.service`. |
 | **MonitoringReconcileDisabled** | The monitoring units run but `BASETOOL_MONITORING_ENABLED` is not `true`, so config changes never reach them and `PrometheusConfigStale` cannot catch it. Set `BASETOOL_MONITORING_ENABLED=true` in `/etc/basetool/basetool.env` — `deploy.sh` reads that one key from it — or in an `Environment=` drop-in on `basetool-deploy.service`, which wins. To retire monitoring on a host instead, stop and disable the ten units so the gauge stops being written. |
 | **PrometheusRuleEvaluationFailures / LokiRuleEvaluationFailures** | A rule fails to evaluate, so its alerts cannot fire. Check the named group for a bad expression. |
@@ -454,7 +455,11 @@ resolves, create a time-boxed **Silence** in the Alertmanager UI; do not shorten
 `repeat_interval` is bounded from below by `--data.retention` (default 120h), which the unit pins at
 `744h` — raise both or neither. And a merged change to the routing only takes effect after the
 template is re-rendered (below): on 2026-09-10 mails arrived exactly `4h + 5m` apart because the
-running process still held the retired `4h`.
+running process still held the retired `4h`, and in November 2026 one expiring certificate sent a
+mail per blackbox job every `1h + 5m` from a file rendered before `group_by` and the 720h cadence
+existed. `AlertmanagerConfigNotRendered` now says so: `deploy.sh` exports the deployed template's
+sha256, the render recipe stamps the one it rendered from, and the alert fires an hour after they
+differ.
 
 **One edge assertion runs outside this stack**: the daily
 [`edge-deny-probe`](../.github/workflows/edge-deny-probe.yml) GitHub Action asserts from a genuinely
@@ -677,15 +682,18 @@ healthchecks.io must go green within minutes (the `Watchdog` heartbeat).
 
 ### Re-rendering the Alertmanager config
 
-Needed after any change to `alertmanager/alertmanager.yml.tmpl` and after rotating an SMTP
-credential, the healthchecks.io ping URL or the Discord webhook. Nothing does it automatically.
+Needed after any change to `alertmanager/alertmanager.yml.tmpl` — `AlertmanagerConfigNotRendered`
+says when — and after rotating an SMTP credential, the healthchecks.io ping URL or the Discord
+webhook. Nothing does it automatically.
 The template's placeholders are `SMTP_SMARTHOST`, `SMTP_FROM`, `SMTP_AUTH_USERNAME`,
 `SMTP_AUTH_PASSWORD`, `ALERT_EMAIL_TO`, `HEARTBEAT_URL` and `DISCORD_WEBHOOK_URL` (the Discord
 channel is required — the render must not leave it empty). Export them in a root shell without
 echoing them (e.g. `read -rs SMTP_AUTH_PASSWORD; export SMTP_AUTH_PASSWORD`), then:
 
 ```bash
-envsubst < /opt/basetool/monitoring/alertmanager/alertmanager.yml.tmpl > /etc/basetool/monitoring/secrets/alertmanager.yml.new
+TEMPLATE=/opt/basetool/monitoring/alertmanager/alertmanager.yml.tmpl
+TEMPLATE_SHA256="$(sha256sum < "${TEMPLATE}" | cut -d' ' -f1)"
+envsubst < "${TEMPLATE}" > /etc/basetool/monitoring/secrets/alertmanager.yml.new
 grep -n '\${' /etc/basetool/monitoring/secrets/alertmanager.yml.new | grep -v '^[0-9]*:[[:space:]]*#'   # expect no output: nothing left unrendered
 chown "$(own 65534):$(own 65534)" /etc/basetool/monitoring/secrets/alertmanager.yml.new
 chmod 600 /etc/basetool/monitoring/secrets/alertmanager.yml.new
@@ -693,11 +701,19 @@ ${PODMAN} run --rm -v /etc/basetool/monitoring/secrets/alertmanager.yml.new:/cfg
   --entrypoint amtool quay.io/prometheus/alertmanager:v0.35.0 check-config /cfg.yml
 mv /etc/basetool/monitoring/secrets/alertmanager.yml.new /etc/basetool/monitoring/secrets/alertmanager.yml
 restorecon -F /etc/basetool/monitoring/secrets/alertmanager.yml
-${SYSTEMCTL} restart alertmanager.service       # a single-file mount: restart, never reload
-unset SMTP_SMARTHOST SMTP_FROM SMTP_AUTH_USERNAME SMTP_AUTH_PASSWORD ALERT_EMAIL_TO HEARTBEAT_URL DISCORD_WEBHOOK_URL
+${SYSTEMCTL} restart alertmanager.service \
+  && printf '# HELP basetool_alertmanager_config_rendered_info The sha256 of the Alertmanager config template the running alertmanager.yml was rendered from.\n# TYPE basetool_alertmanager_config_rendered_info gauge\nbasetool_alertmanager_config_rendered_info{template_sha256="%s"} 1\n' \
+    "${TEMPLATE_SHA256}" > /var/lib/basetool/textfile/.alertmanager-rendered.prom.new \
+  && chmod 644 /var/lib/basetool/textfile/.alertmanager-rendered.prom.new \
+  && mv -f /var/lib/basetool/textfile/.alertmanager-rendered.prom.new /var/lib/basetool/textfile/alertmanager-rendered.prom \
+  && restorecon -F /var/lib/basetool/textfile/alertmanager-rendered.prom
+unset SMTP_SMARTHOST SMTP_FROM SMTP_AUTH_USERNAME SMTP_AUTH_PASSWORD ALERT_EMAIL_TO HEARTBEAT_URL DISCORD_WEBHOOK_URL TEMPLATE TEMPLATE_SHA256
 ```
 
-Do not ship a file `amtool` rejects — a bad config means alerts silently do not route. Confirm
+Do not ship a file `amtool` rejects — a bad config means alerts silently do not route. The file is a
+single-file mount, so Alertmanager is restarted, never reloaded. The stamp is written only after
+the restart succeeded, with the hash of the template that was rendered;
+`AlertmanagerConfigNotRendered` resolves once Prometheus has scraped it. Confirm
 `AlertmanagerConfigReloadFailed` stays at 0 afterwards.
 
 ### Rotating the monitoring secrets

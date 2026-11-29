@@ -35,6 +35,19 @@ write_prometheus_config_applied_metric() {
   } | write_textfile monitoring-config.prom || true
 }
 
+# alertmanager.yml carries secrets and is rendered by hand; the render recipe stamps the hash it
+# rendered from, and AlertmanagerConfigNotRendered compares that stamp with this one.
+write_alertmanager_template_metric() {
+  local template="${COMPOSE_DIR}/monitoring/alertmanager/alertmanager.yml.tmpl" sum
+  [[ -f "${template}" ]] || return 0
+  sum="$(sha256sum <"${template}" 2>/dev/null)" || return 0
+  {
+    echo "# HELP basetool_alertmanager_template_info The sha256 of the Alertmanager config template the deployed release carries."
+    echo "# TYPE basetool_alertmanager_template_info gauge"
+    echo "basetool_alertmanager_template_info{template_sha256=\"${sum%% *}\"} 1"
+  } | write_textfile alertmanager-template.prom || true
+}
+
 write_monitoring_reconcile_state_metric() {
   {
     echo "# HELP basetool_monitoring_reconcile_disabled 1 when the basetool-monitoring stack is running but deploy.sh's monitoring reconcile is gated off (BASETOOL_MONITORING_ENABLED != true), so on-disk monitoring config changes are never reloaded into the running Prometheus/alloy/blackbox."
@@ -146,6 +159,7 @@ reconcile_monitoring_reloads() {
   reconcile_monitoring_reload alloy alloy
   reconcile_monitoring_reload blackbox-exporter blackbox
   write_prometheus_config_applied_metric
+  write_alertmanager_template_metric
 }
 
 write_token_expiry_metric() {
