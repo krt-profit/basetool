@@ -207,17 +207,14 @@ public class HangarPageController {
               return new PageResponse<>(List.of(), effectivePage, effectiveSize, 0L, 0, List.of());
             });
 
-    Boolean counterpartFitted = fittedFilter == null ? Boolean.TRUE : null;
-    CompletableFuture<Long> counterpartFuture =
-        parallelPageLoader
-            .<Long>loadAsync(() ->
-                totalOf(
-                    hangarClient.myShips(0, 1, counterpartFitted, originFilter, effectiveSearch)))
-            .exceptionally(e -> {
-              SectionFallback.rethrowHandOff(e);
-              log.warn("Failed to count my ships for the readiness counter", e);
-              return null;
-            });
+    CompletableFuture<Long> listedFuture =
+        shipsFuture.thenApply(p -> shipsFailed.get() ? null : p.totalElements());
+    CompletableFuture<Long> allFuture =
+        segmentCount(null, fittedFilter, listedFuture, originFilter, effectiveSearch);
+    CompletableFuture<Long> readyFuture =
+        segmentCount(Boolean.TRUE, fittedFilter, listedFuture, originFilter, effectiveSearch);
+    CompletableFuture<Long> notReadyFuture =
+        segmentCount(Boolean.FALSE, fittedFilter, listedFuture, originFilter, effectiveSearch);
 
     CompletableFuture<Long> unknownOriginFuture =
         parallelPageLoader
@@ -243,7 +240,7 @@ public class HangarPageController {
     CompletableFuture<List<ShipTypeDto>> shipTypesFuture =
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(
-                CachedCatalog.SHIP_TYPES, SHIP_TYPE_PAGE_TYPE, "ship types"));
+                CachedCatalog.SHIP_TYPES_HOLDABLE, SHIP_TYPE_PAGE_TYPE, "ship types"));
 
     CompletableFuture<List<LocationDto>> locationsFuture =
         parallelPageLoader.loadAsync(() ->
@@ -264,7 +261,9 @@ public class HangarPageController {
 
     CompletableFuture.allOf(
             shipsFuture,
-            counterpartFuture,
+            allFuture,
+            readyFuture,
+            notReadyFuture,
             unknownOriginFuture,
             unitTypeCountFuture,
             shipTypesFuture,
@@ -286,18 +285,19 @@ public class HangarPageController {
     List<LocationDto> homeLocations = homeLocationsFuture.join();
 
     PageResponse<ShipDto> myShipsPage = shipsFuture.join();
-    long listed = myShipsPage.totalElements();
-    Long counterpart = shipsFailed.get() ? null : counterpartFuture.join();
-    Long totalShips = fittedFilter == null ? Long.valueOf(listed) : counterpart;
-    Long fittedShips = fittedShipCount(fittedFilter, listed, counterpart);
-    long totalShipCount = totalShips != null ? totalShips : listed;
+    Long allShips = allFuture.join();
+    long totalShipCount = allShips != null ? allShips : myShipsPage.totalElements();
+    Long readyShips = readyFuture.join();
+    Long notReadyShips = notReadyFuture.join();
+    boolean readinessKnown = !shipsFailed.get() && readyShips != null && notReadyShips != null;
 
     model.addAttribute("activeTab", TAB_MINE);
     model.addAttribute(
         "myShips", myShipsPage.content() != null ? myShipsPage.content() : List.of());
     model.addAttribute("myShipsPage", myShipsPage);
     model.addAttribute("totalShipCount", totalShipCount);
-    model.addAttribute("fittedShipCount", shipsFailed.get() ? null : fittedShips);
+    model.addAttribute("fittedShipCount", readinessKnown ? readyShips : null);
+    model.addAttribute("readinessShipCount", readinessKnown ? readyShips + notReadyShips : null);
     model.addAttribute("mineTabCount", shipsFailed.get() ? null : totalShipCount);
     model.addAttribute("unitTabCount", unitTypeCountFuture.join());
     model.addAttribute("pageSizes", HANGAR_PAGE_SIZES);
@@ -351,24 +351,34 @@ public class HangarPageController {
   }
 
   /**
-   * Derives how many of the listed scope's ships are fitted from the listed page total and the
-   * counterpart count, which is the fitted count when no fitted filter applies and the unfiltered
-   * total otherwise.
+   * Counts the caller's ships of one segment of „Alle · Bereit · Nicht bereit" under the search and
+   * the origin filter, for the tab count and the readiness counter (REQ-HANGAR-002): the listed
+   * page's total when the segment is the active one, else one single-entry page read. The backend
+   * leaves concept ships out of „Bereit" and „Nicht bereit".
    *
-   * @param fittedFilter the active fitted filter, or {@code null}
-   * @param listed the total of the listed page
-   * @param counterpart the counterpart total, or {@code null} when it could not be read
-   * @return the fitted ship count, or {@code null} when it cannot be derived
+   * @param segment the segment, {@code null} for „Alle"
+   * @param fittedFilter the active segment
+   * @param listedFuture the listed page's total, {@code null} when the page could not be read
+   * @param origin the origin filter, or {@code null}
+   * @param search the search term, or {@code null}
+   * @return the count, completing with {@code null} when it could not be read
    */
-  private static @Nullable Long fittedShipCount(
-      @Nullable Boolean fittedFilter, long listed, @Nullable Long counterpart) {
-    if (fittedFilter == null) {
-      return counterpart;
+  private @NotNull CompletableFuture<Long> segmentCount(
+      @Nullable Boolean segment,
+      @Nullable Boolean fittedFilter,
+      @NotNull CompletableFuture<Long> listedFuture,
+      @Nullable ShipOrigin origin,
+      @Nullable String search) {
+    if (Objects.equals(segment, fittedFilter)) {
+      return listedFuture;
     }
-    if (fittedFilter) {
-      return listed;
-    }
-    return counterpart == null ? null : Math.max(0L, counterpart - listed);
+    return parallelPageLoader
+        .<Long>loadAsync(() -> totalOf(hangarClient.myShips(0, 1, segment, origin, search)))
+        .exceptionally(e -> {
+          SectionFallback.rethrowHandOff(e);
+          log.warn("Failed to count my ships for the readiness counter", e);
+          return null;
+        });
   }
 
   /**

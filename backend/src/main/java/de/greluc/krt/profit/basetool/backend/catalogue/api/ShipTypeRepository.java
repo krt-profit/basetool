@@ -301,6 +301,31 @@ public interface ShipTypeRepository
   Page<ShipType> searchOfferedByName(String name, Pageable pageable);
 
   /**
+   * Pages the ship types a member may hold: the offered ones and the concept ships that are not
+   * hidden (REQ-P4K-080, REQ-P4K-081).
+   *
+   * @param pageable page request
+   * @return paged holdable ship types
+   */
+  @Query("SELECT s FROM ShipType s WHERE" + OfferedShipTypeJpql.HOLDABLE_SHIP)
+  Page<ShipType> findHoldable(Pageable pageable);
+
+  /**
+   * Pages the holdable ship types whose name contains {@code name} case-insensitively; LIKE
+   * wildcards in {@code name} match literally.
+   *
+   * @param name the search fragment
+   * @param pageable page request
+   * @return paged matching ship types a member may hold (REQ-P4K-080)
+   */
+  @Query(
+      "SELECT s FROM ShipType s WHERE"
+          + OfferedShipTypeJpql.HOLDABLE_SHIP
+          + "AND LOWER(s.name) LIKE LOWER(CONCAT('%', :#{escape([0])}, '%'))"
+          + " ESCAPE :#{escapeCharacter()}")
+  Page<ShipType> searchHoldableByName(String name, Pageable pageable);
+
+  /**
    * The UEX vehicle id and local id of every ship type that carries one, in one query — the item
    * sync resolves each vehicle-bound item's ship type against the resulting map (BE-PERF-09).
    *

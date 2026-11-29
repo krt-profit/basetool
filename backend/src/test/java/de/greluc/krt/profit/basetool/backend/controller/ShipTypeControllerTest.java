@@ -27,6 +27,7 @@ import static org.mockito.Mockito.*;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeListing;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeService;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.ShipTypeController;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
@@ -51,13 +52,23 @@ class ShipTypeControllerTest {
   @InjectMocks private ShipTypeController controller;
 
   @Test
-  void getAll_passesIncludeHiddenToService() {
-    when(service.getAllShipTypes(any(Pageable.class), eq(true)))
+  void getAll_includeHiddenListsEveryTypeAndWinsOverHoldable() {
+    when(service.getAllShipTypes(any(Pageable.class), eq(ShipTypeListing.ALL)))
         .thenReturn(new PageImpl<>(List.of()));
 
-    controller.getAllShipTypes(null, null, null, true, null);
+    controller.getAllShipTypes(null, null, null, true, true, null);
 
-    verify(service).getAllShipTypes(any(Pageable.class), eq(true));
+    verify(service).getAllShipTypes(any(Pageable.class), eq(ShipTypeListing.ALL));
+  }
+
+  @Test
+  void getAll_holdableListsTheTypesAMemberMayHold() {
+    when(service.getAllShipTypes(any(Pageable.class), eq(ShipTypeListing.HOLDABLE)))
+        .thenReturn(new PageImpl<>(List.of()));
+
+    controller.getAllShipTypes(null, null, null, false, true, null);
+
+    verify(service).getAllShipTypes(any(Pageable.class), eq(ShipTypeListing.HOLDABLE));
   }
 
   @Test
@@ -65,24 +76,25 @@ class ShipTypeControllerTest {
     ShipTypeDto dto =
         new ShipTypeDto(
             UUID.randomUUID(), "Cutlass Black", null, null, new BigDecimal("46"), false);
-    when(service.getAllShipTypes(any(Pageable.class), eq(false)))
+    when(service.getAllShipTypes(any(Pageable.class), eq(ShipTypeListing.OFFERED)))
         .thenReturn(new PageImpl<>(List.of(dto)));
 
-    PageResponse<ShipTypeDto> resp = controller.getAllShipTypes(null, null, null, false, null);
+    PageResponse<ShipTypeDto> resp =
+        controller.getAllShipTypes(null, null, null, false, false, null);
 
     assertEquals(1, resp.totalElements());
     assertSame(dto, resp.content().getFirst());
   }
 
   @Test
-  void getAll_withQuery_searchesStrippedNameAndKeepsIncludeHidden() {
-    when(service.searchShipTypes(eq("Cut"), eq(true), any(Pageable.class)))
+  void getAll_withQuery_searchesStrippedNameAndKeepsTheListing() {
+    when(service.searchShipTypes(eq("Cut"), eq(ShipTypeListing.ALL), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
 
-    controller.getAllShipTypes(0, 25, "name,asc", true, " Cut ");
+    controller.getAllShipTypes(0, 25, "name,asc", true, false, " Cut ");
 
-    verify(service).searchShipTypes(eq("Cut"), eq(true), any(Pageable.class));
-    verify(service, never()).getAllShipTypes(any(Pageable.class), anyBoolean());
+    verify(service).searchShipTypes(eq("Cut"), eq(ShipTypeListing.ALL), any(Pageable.class));
+    verify(service, never()).getAllShipTypes(any(Pageable.class), any(ShipTypeListing.class));
   }
 
   @Test

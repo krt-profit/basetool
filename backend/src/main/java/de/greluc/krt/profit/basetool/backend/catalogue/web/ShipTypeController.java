@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeConceptOverrideService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeListing;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -73,7 +74,9 @@ public class ShipTypeController {
    * @param page zero-based page index
    * @param size page size, clamped to the default ceiling
    * @param sort sort terms over {@code name} and {@code id}
-   * @param includeHidden true to include ship types marked hidden
+   * @param includeHidden true for every ship type, hidden and retired ones included
+   * @param holdable true for the ship types a member may hold, concept ships included; {@code
+   *     includeHidden} wins
    * @param query optional name fragment
    * @return paged ship-type DTOs
    */
@@ -83,14 +86,16 @@ public class ShipTypeController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort,
       @RequestParam(required = false, defaultValue = "false") boolean includeHidden,
+      @RequestParam(required = false, defaultValue = "false") boolean holdable,
       @RequestParam(required = false) String query) {
     Pageable pageable =
         PaginationUtil.createPageRequest(page, size, sort, Set.of("name", "id"), "name");
     String search = StringNormalization.trimToNull(query);
+    ShipTypeListing listing = ShipTypeListing.of(includeHidden, holdable);
     return PageResponse.of(
         search == null
-            ? shipTypeService.getAllShipTypes(pageable, includeHidden)
-            : shipTypeService.searchShipTypes(search, includeHidden, pageable));
+            ? shipTypeService.getAllShipTypes(pageable, listing)
+            : shipTypeService.searchShipTypes(search, listing, pageable));
   }
 
   /**

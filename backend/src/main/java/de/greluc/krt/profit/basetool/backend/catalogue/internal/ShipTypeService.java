@@ -53,35 +53,42 @@ public class ShipTypeService {
   private final AuditRecorder auditRecorder;
 
   /**
-   * Pages every ship type, or only those the pickers offer (REQ-P4K-080); cached.
+   * Pages the ship types of a listing (REQ-P4K-080); cached.
    *
    * @param pageable page request
-   * @param includeHidden true for every ship type, false for the offered ones only
+   * @param listing every ship type, the holdable or the offered ones
    * @return cached page of ship type read models
    */
   @Cacheable(cacheNames = CacheConfig.SHIP_TYPES_CACHE)
-  public Page<ShipTypeDto> getAllShipTypes(@NotNull Pageable pageable, boolean includeHidden) {
-    return (includeHidden
-            ? shipTypeRepository.findAll(pageable)
-            : shipTypeRepository.findOffered(pageable))
-        .map(shipTypeMapper::toDto);
+  public Page<ShipTypeDto> getAllShipTypes(
+      @NotNull Pageable pageable, @NotNull ShipTypeListing listing) {
+    Page<ShipType> shipTypes =
+        switch (listing) {
+          case ALL -> shipTypeRepository.findAll(pageable);
+          case HOLDABLE -> shipTypeRepository.findHoldable(pageable);
+          case OFFERED -> shipTypeRepository.findOffered(pageable);
+        };
+    return shipTypes.map(shipTypeMapper::toDto);
   }
 
   /**
-   * Pages the ship types whose name contains {@code query} case-insensitively; not cached, because
-   * the search term would make the cache key unbounded.
+   * Pages the ship types of a listing whose name contains {@code query} case-insensitively; not
+   * cached, because the search term would make the cache key unbounded.
    *
    * @param query the search fragment, already stripped and non-blank
-   * @param includeHidden true to search every ship type, false for the offered ones only
+   * @param listing every ship type, the holdable or the offered ones
    * @param pageable page request
    * @return paged matching ship type read models
    */
   public Page<ShipTypeDto> searchShipTypes(
-      @NotNull String query, boolean includeHidden, @NotNull Pageable pageable) {
-    return (includeHidden
-            ? shipTypeRepository.findByNameContainingIgnoreCase(query, pageable)
-            : shipTypeRepository.searchOfferedByName(query, pageable))
-        .map(shipTypeMapper::toDto);
+      @NotNull String query, @NotNull ShipTypeListing listing, @NotNull Pageable pageable) {
+    Page<ShipType> shipTypes =
+        switch (listing) {
+          case ALL -> shipTypeRepository.findByNameContainingIgnoreCase(query, pageable);
+          case HOLDABLE -> shipTypeRepository.searchHoldableByName(query, pageable);
+          case OFFERED -> shipTypeRepository.searchOfferedByName(query, pageable);
+        };
+    return shipTypes.map(shipTypeMapper::toDto);
   }
 
   /**
