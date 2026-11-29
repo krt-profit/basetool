@@ -329,12 +329,13 @@ final class LoanerArticleHtml {
         return null;
       }
     }
-    int codePoint = Integer.parseInt(digits, radix);
+    // Eight hex digits exceed an int, never a long.
+    long codePoint = Long.parseLong(digits, radix);
     boolean valid =
         codePoint > 0
             && codePoint <= Character.MAX_CODE_POINT
             && (codePoint < Character.MIN_SURROGATE || codePoint > Character.MAX_SURROGATE);
-    return Character.toString(valid ? codePoint : REPLACEMENT_CHARACTER);
+    return Character.toString(valid ? Math.toIntExact(codePoint) : REPLACEMENT_CHARACTER);
   }
 
   private static boolean isAsciiLetter(char character) {
