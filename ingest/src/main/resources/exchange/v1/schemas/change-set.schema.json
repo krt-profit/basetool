@@ -1125,7 +1125,8 @@
               "minimum": 0
             },
             "shipType": {
-              "$ref": "item-ref.schema.json"
+              "$ref": "item-ref.schema.json",
+              "description": "A SHIP_TYPE reference. A create, or a change of the ship's type, takes only a type catalog/resolve answers holdable: true and answers SHIP_TYPE_NOT_HOLDABLE to any other; keeping the ship's current type always applies."
             },
             "name": {
               "type": "string",
@@ -1196,7 +1197,7 @@
                 "IN_GAME",
                 "UNKNOWN"
               ],
-              "description": "Whether the ship was pledged, bought in-game or is of unknown origin. Absent keeps the ship's origin, and a new ship without it is UNKNOWN. A ship an import locked to PLEDGE answers ORIGIN_LOCKED to any other value."
+              "description": "Whether the ship was pledged, bought in-game or is of unknown origin. Absent keeps the ship's origin, and a new ship without it is UNKNOWN. A ship of a concept type is always PLEDGE: absent stores PLEDGE for it, also on a change to such a type, and IN_GAME or UNKNOWN answers ORIGIN_SET_BY_TYPE. Otherwise a ship an import locked to PLEDGE answers ORIGIN_LOCKED to any other value."
             }
           },
           "required": [

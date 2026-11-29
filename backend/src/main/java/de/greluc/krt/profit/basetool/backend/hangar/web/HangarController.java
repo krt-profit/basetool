@@ -250,7 +250,7 @@ public class HangarController {
       @PathVariable @NotNull UUID id,
       @RequestBody @Valid @NotNull ShipRequestDto shipRequest) {
     return shipMapper.toOwnerDto(
-        hangarService.updateShip(userService.getUserIdFromJwt(jwt), id, shipRequest));
+        hangarService.updateShip(userService.getUserIdFromJwt(jwt), id, shipRequest).ship());
   }
 
   /**

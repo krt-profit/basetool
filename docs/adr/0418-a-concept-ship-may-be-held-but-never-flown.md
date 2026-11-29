@@ -4,8 +4,9 @@
   (a member may also hold a concept ship; the offered types exclude concept ships) and **amends
   [ADR-0295](0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md)**
   (no production status per ship). Implementation pending in part: the mark, its override, the
-  type status, the holdable rule, the hangar writes and the drop of the per-ship production status
-  are built; the mission, matrix and dataset parts land with the slices that build them.
+  type status, the holdable rule, the hangar writes, the Exchange's ship change sets and the drop
+  of the per-ship production status are built; the mission, matrix and dataset parts land with the
+  slices that build them.
 - **Date:** 2026-11-25
 - **Deciders:** @greluc
 - **Related:** REQ-P4K-080 · REQ-P4K-081 · REQ-HANGAR-015 · REQ-HANGAR-017 · ADR-0404 · ADR-0295 ·
@@ -71,8 +72,10 @@ and no override change bumps the row version the syncs check.
 - A type that stops being a concept ship needs no action: its ships become ordinary ships and
   missions offer them again.
 - Every hangar write, the hangar import included, sets a holdable type and stores a concept
-  type's ship as `PLEDGE` without a fitted mark; the mission writes keep "offered", and the
-  Exchange keeps "offered" until its change-set slice.
+  type's ship as `PLEDGE` without a fitted mark; the mission writes keep "offered". The Exchange's
+  ship change sets take a holdable type too and refuse the others per op with
+  `SHIP_TYPE_NOT_HOLDABLE`, and another origin than `PLEDGE` for a concept type with
+  `ORIGIN_SET_BY_TYPE` (REQ-XCH-017).
 
 ## Alternatives considered
 

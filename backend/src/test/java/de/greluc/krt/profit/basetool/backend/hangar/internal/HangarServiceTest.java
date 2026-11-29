@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarRelocationGuard.LockedShips;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -409,7 +410,9 @@ class HangarServiceTest {
     ship.setId(shipId);
     ship.setShipType(type);
     HangarService spied = org.mockito.Mockito.spy(hangarService);
-    org.mockito.Mockito.doReturn(ship).when(spied).updateShip(any(), any(), any());
+    org.mockito.Mockito.doReturn(new ShipUpdate(ship, 0))
+        .when(spied)
+        .updateShip(any(), any(), any());
     org.mockito.Mockito.doReturn(0).when(spied).deleteShip(any(), any());
     when(shipRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(userService.currentActor()).thenReturn(ACTOR);

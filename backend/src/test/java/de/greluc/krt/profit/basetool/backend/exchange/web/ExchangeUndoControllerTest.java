@@ -508,6 +508,30 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
+  void aRemovedShipWhoseTypeBecameAConceptShipComesBackPledgedAndCountsAsRestored()
+      throws Exception {
+    UUID newcomer = shipType("Newcomer");
+    UUID removed = ship("Bought", newcomer);
+    jdbc.update("UPDATE ship SET origin = 'IN_GAME' WHERE id = ?", removed);
+    write(
+            "ships",
+            "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
+        .andExpect(jsonPath("$.applied").value(1));
+
+    jdbc.update("UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?", newcomer);
+
+    undo(Instant.now().minus(1, ChronoUnit.HOURS))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restored").value(1));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT origin FROM ship WHERE owner_id = ? AND name = 'Bought'",
+                String.class,
+                member))
+        .containsExactly("PLEDGE");
+  }
+
+  @Test
   void onlyTheWritesSinceThePointInTimeAreUndone() throws Exception {
     String rifle = product("Arrowhead Rifle");
     String pistol = product("Arclight Pistol");

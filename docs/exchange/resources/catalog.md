@@ -80,7 +80,9 @@ scope:
 
 Read `typeStatus` for the Basetool's mark of any type, also of one the member holds no ship of, in
 place of UEX's `is_concept`. Resolve again from time to time: an administrator can mark a type a
-concept ship or hide it, and the next answer carries the change.
+concept ship or hide it, and the next answer carries the change. A ship change set reads the same
+`holdable`: it creates a ship, or changes one to a type, only when the type is `holdable: true`,
+and refuses the others with `SHIP_TYPE_NOT_HOLDABLE` ([ships](ships.md)).
 
 `warnings[]` holds at most 50 `{pointer, code}`: `LOC_KEY_UNRESOLVED` at `/refs/<i>/locKey` for a
 reference with a `locKey` whose key fields did not resolve, and `UNKNOWN_FIELD` for a field the
