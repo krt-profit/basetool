@@ -32,8 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The admin starmap, shops and P4K import pages hear of a change through the admin catalogue room,
- * in the section of the page that lists it (REQ-FE-010, REQ-FE-015).
+ * The admin starmap, shops, P4K import and loaner matrix pages hear of a change through the admin
+ * catalogue room, in the section of the page that lists it (REQ-FE-010, REQ-FE-015).
  */
 class CatalogueAdminLiveSyncTest {
 
@@ -94,6 +94,7 @@ class CatalogueAdminLiveSyncTest {
             CatalogueAdminLiveSync.STARMAP,
             CatalogueAdminLiveSync.SHOPS,
             CatalogueAdminLiveSync.RUNS,
-            CatalogueAdminLiveSync.REVIEW);
+            CatalogueAdminLiveSync.REVIEW,
+            CatalogueAdminLiveSync.LOANER_REVISIONS);
   }
 }
