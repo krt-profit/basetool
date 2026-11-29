@@ -3387,6 +3387,18 @@ therefore alerts on:
   self-disabled the way `PrometheusConfigStale` was. The fix is `BASETOOL_MONITORING_ENABLED=true` in the
   host `basetool.env`, which `deploy.sh` reads for this one key since 2026-08 (the unit declares no
   `EnvironmentFile=`); an `Environment=` drop-in on `basetool-deploy.service` still works and wins.
+- **An Alertmanager config nobody re-rendered.** `alertmanager.yml` carries the SMTP and webhook
+  secrets, so it is rendered by hand and no reconcile can apply it; a merged template change stays
+  inert until an operator renders it again. In November 2026 the running file predated both
+  `group_by: ['alertname']` and the 720 h e-mail cadence: one expiring certificate mailed each of
+  nine blackbox jobs every `1h + 5m`, 336 mails in two days. `deploy.sh`'s monitoring reconcile
+  therefore exports `basetool_alertmanager_template_info{template_sha256}` — the sha256 of the
+  template the deployed release carries — and the render recipe (`monitoring/README.md`), once the
+  restart succeeded, writes `basetool_alertmanager_config_rendered_info{template_sha256}` for the
+  template it rendered, both node_exporter textfile gauges. `AlertmanagerConfigNotRendered`
+  (warning) fires when the first has no partner with the same hash for an hour: a template the
+  running file was not rendered from, or a render that was never stamped. Without the deployer's
+  series (reconcile gated off) it stays silent; `MonitoringReconcileDisabled` covers that state.
 - **The deployer's own heartbeat** (since 2026-09-22). Every other deploy alert reads an outcome a
   tick wrote; none could see ticks that stopped happening. `DeployHeartbeatStale` (warning) fires
   when `basetool_deploy_last_stack_healthy_timestamp` — stamped by every tick that finds the stack at
@@ -3658,7 +3670,10 @@ therefore alerts on:
   `deploy.sh`'s reconcile: a merged template change reaches the running process only when an operator
   re-renders the file and restarts `alertmanager.service` (verify `AlertmanagerConfigReloadFailed == 0`
   afterwards). The 2026-09-10 mails spaced exactly `4h + 5m` apart were this gap — the 720 h cadence
-  below had been in git for weeks and not in the process. Since 2026-09-22 CI renders the template
+  below had been in git for weeks and not in the process — and so was the November 2026 storm of one
+  mail per blackbox job every `1h + 5m`. The gap stays, because the secrets keep the render manual,
+  but it is no longer silent: `AlertmanagerConfigNotRendered` (REQ-OBS-014, above) fires an hour
+  after the running file and the deployed template part. Since 2026-09-22 CI renders the template
   the same way (plain `envsubst`, dummy values) and runs `amtool check-config` over the result, and
   it fails when the template gains a placeholder the documented render does not set — which the
   host render would fill with an empty string. The same check runs `promtool check config` over
@@ -3667,14 +3682,17 @@ therefore alerts on:
   `loki -verify-config` over `loki-config.yml`, each in the digest-pinned image
   `docker-compose.monitoring.yml` names (`scripts/check-monitoring-configs.sh`, audit item
   OPS-CI-01); its self-test breaks each file once and must see the matching check fail.
-- **Notification cadence — one mail per event.** Alertmanager has no acknowledged state, so a
-  still-firing alert is re-notified every `repeat_interval` indefinitely. At the original 4 h
-  (warnings) / 1 h (criticals) that is six respectively twenty-four identical mails a day for as long
-  as the condition holds, and an alert that tests a *state* rather than an event never clears on its
-  own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over several days in
-  August 2026. Since 2026-08-16 e-mail repeats at **720 h (30 d)** for both severities, so an event is
-  one mail plus, via `send_resolved: true`, one resolved mail; the hourly reminder for an open
-  critical lives on the **Discord** route instead, where repetition is free. Muting an alert before it
+- **Notification cadence — e-mail only, one reminder a day for a critical.** Alertmanager has no
+  acknowledged state, so a still-firing alert is re-notified every `repeat_interval` indefinitely. At
+  the original 4 h (warnings) / 1 h (criticals) that is six respectively twenty-four identical mails a
+  day for as long as the condition holds, and an alert that tests a *state* rather than an event
+  never clears on its own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over
+  several days in August 2026. A **warning** therefore repeats at **720 h (30 d)**: one mail, plus via
+  `send_resolved: true` one resolved mail. A **critical** repeats by mail **once every 24 h** while it
+  stays open, all its targets in one mail (owner decision 2026-11-29). E-mail is the **only** alert
+  channel — the Discord receiver is removed by the same decision — so an SMTP failure also silences
+  `AlertmanagerNotificationsFailing`; the `Watchdog` heartbeat to healthchecks.io still proves the
+  plane is alive. Muting an alert before it
   resolves is what a time-boxed **Silence** is for, not a shorter `repeat_interval`. The cadence is
   bounded from below by Alertmanager's `--data.retention` — the notification log that remembers
   “already sent”, default 120 h — so the service definition pins `--data.retention=744h`
@@ -3746,8 +3764,10 @@ read-back and the exporter restart) · `scripts/check-conformance.py` + `.test.s
 `monitoring/prometheus/prometheus.yml` (the `blackbox-exporter` self-metrics scrape job) ·
 `scripts/deploy.sh` + `scripts/lib/container-runtime.sh` (`reconcile_monitoring_reload(s)`
 self-healing restart + the
-`basetool_monitoring_config_applied_timestamp` and `basetool_monitoring_reconcile_disabled` textfile
-metrics) · `scripts/deploy.test.sh` (config-apply / self-heal / reconcile-disabled self-tests) ·
+`basetool_monitoring_config_applied_timestamp`, `basetool_monitoring_reconcile_disabled` and
+`basetool_alertmanager_template_info` textfile metrics; `scripts/lib/deploy-observability.sh`) ·
+`scripts/deploy.test.sh` (config-apply / self-heal / reconcile-disabled / template-hash self-tests) ·
+`monitoring/prometheus/tests/alertmanager_config_not_rendered_test.yml` ·
 `monitoring/grafana/dashboards/13-meta-monitoring.json` (log-pipeline panels) · `monitoring/README.md`
 (alert-response runbook).
 
