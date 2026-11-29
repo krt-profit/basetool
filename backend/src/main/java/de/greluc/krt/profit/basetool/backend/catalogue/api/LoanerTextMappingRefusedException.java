@@ -17,9 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueProblemCode;
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
 import java.io.Serial;
 import lombok.Getter;
