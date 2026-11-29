@@ -3698,6 +3698,14 @@ therefore alerts on:
   “already sent”, default 120 h — so the service definition pins `--data.retention=744h`
   (`docker-compose.monitoring.yml`, carried into `alertmanager.container`'s `Exec=`); raising
   one without the other silently degrades the cadence back to the retention window.
+- **One Alertmanager, its HA cluster off.** The plane runs a single Alertmanager, so its gossip
+  cluster has no peer to talk to. The same service definition passes an empty
+  `--cluster.listen-address=`, which turns high-availability mode off: no listener on `:9094`, no
+  wait for gossip to settle, no broadcast queue. With clustering on, the lone instance queued
+  broadcasts nobody received until the queue overflowed and logged
+  `dropping messages because too many are queued` (`component=cluster`) at WARN — the only WARN
+  lines of `mon-alertmanager`. No rule, dashboard or test reads an `alertmanager_cluster_*` series.
+  A second instance would need a listen address and `--cluster.peer` back on both.
 
 **A rule whose metric has no series is a dead alert, and the build says so.** The failure mode this
 requirement exists for has a quieter form than a broken reload: a rule that is syntactically fine,
@@ -3749,6 +3757,8 @@ and bulkhead meters, which had no series at all until then; `Resilience4jMetrics
 groups, incl. `MonitoringReconcileDisabled`) · `monitoring/prometheus/alerts/infrastructure.yml`
 (container guards, incl. `ContainerPidsHigh` + the `changes()`-based `ContainerRestartLoop`) ·
 `monitoring/alertmanager/alertmanager.yml.tmpl` (route grouping + the five root-cause `inhibit_rules`) ·
+`docker-compose.monitoring.yml` → `quadlet/systemd/alertmanager.container` (`--data.retention=744h`,
+`--cluster.listen-address=`; drift fails `generate-quadlet.py --check`) ·
 `monitoring/prometheus/tests/` (`promtool test rules` units, incl. `monitoring_reconcile_disabled_test.yml`,
 `containerrestartloop_changes_test.yml` and `container_start_time_never_started_test.yml`) ·
 `scripts/check-loki-rules.sh` (every Loki rule file parses and every LogQL expression is valid — a group the ruler skips alerts on nothing) ·
