@@ -1,4 +1,4 @@
-# ADR-0412 — A concept ship may be held but never flown
+# ADR-0418 — A concept ship may be held but never flown
 
 - **Status:** Accepted — **amends [ADR-0404](0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md)**
   (a member may also hold a concept ship; the offered types exclude concept ships). Implementation

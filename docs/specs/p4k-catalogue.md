@@ -1,7 +1,7 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
-> ADR-0404, ADR-0412
+> ADR-0404, ADR-0418
 
 # P4K catalogue import
 
@@ -1970,7 +1970,7 @@ by no picker and no search used to create a new reference. The pickers read the 
 hangar, the mission units and the mission templates at once. UEX's `is_concept` decides nothing.
 
 A ship type is **holdable** when it is offered, or when it is a concept ship that is not hidden,
-with or without a GUID and also when retired (`OfferedShipTypes#isHoldable`, ADR-0412). Every
+with or without a GUID and also when retired (`OfferedShipTypes#isHoldable`, ADR-0418). Every
 hangar write sets a holdable type: „Meine Schiffe", the admin member hangar, the hangar import and
 the Exchange create. Missions, mission templates and the profit calculation take only an offered
 type and refuse a concept type, as a type and as a ship. The hangar writes, the missions' ship
@@ -2025,7 +2025,7 @@ and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typ
 `GlobalExceptionHandlerTest` · **Code:** `OfferedShipTypes`, `OfferedShipTypeJpql`,
 `ShipTypeNotOfferedException`, `kernel/krt-current-option.js` · **ADR:**
 [ADR-0404](../adr/0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md),
-[ADR-0412](../adr/0412-a-concept-ship-may-be-held-but-never-flown.md)
+[ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 
 ### REQ-P4K-081 — a concept ship is marked by its sources and the administrator's override
 
@@ -2113,7 +2113,7 @@ type's hangar ships and mission units is the concern of the hangar and mission s
 `ShipDataPageControllerMvcTest` · **Code:** `ConceptShips`, `ConceptOverride`, `ShipTypeStatus`,
 `ShipTypeConceptOverrideService`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `catalogue/ship-data.html`, `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
-**ADR:** [ADR-0412](../adr/0412-a-concept-ship-may-be-held-but-never-flown.md)
+**ADR:** [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 
 ## Game texts
 

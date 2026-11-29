@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
-> **Owner area:** ADMIN · **Related ADRs:** ADR-0102, ADR-0103, ADR-0293, ADR-0412
+> **Owner area:** ADMIN · **Related ADRs:** ADR-0102, ADR-0103, ADR-0293, ADR-0418
 
 # Admin catalog pages — complete rendering, no silent truncation
 

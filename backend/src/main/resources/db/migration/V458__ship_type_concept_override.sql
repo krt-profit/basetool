@@ -1,4 +1,4 @@
--- REQ-P4K-081, ADR-0412: the administrator's concept-ship override of a ship type and its own
+-- REQ-P4K-081, ADR-0418: the administrator's concept-ship override of a ship type and its own
 -- optimistic counter, independent of the row version the catalogue syncs bump.
 ALTER TABLE ship_type
     ADD COLUMN concept_override         VARCHAR(16) NOT NULL DEFAULT 'AUTOMATIC',

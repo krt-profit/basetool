@@ -44,7 +44,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0412): it changes the
+ * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): it changes the
  * override under its own counter, records the override's change and, when the type's concept mark
  * moves with it, the mark's change, and tells every open catalogue reader once the change commits.
  */

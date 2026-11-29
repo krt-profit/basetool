@@ -518,7 +518,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
    * The administrator's concept-ship override (REQ-P4K-081). The mapping never writes it: a new row
    * takes the column default {@link ConceptOverride#AUTOMATIC}, and only {@link
    * ShipTypeRepository#changeConceptOverrideIfVersionMatches} changes it, so no write of the row's
-   * other columns can carry a stale override back (ADR-0412).
+   * other columns can carry a stale override back (ADR-0418).
    */
   @Enumerated(EnumType.STRING)
   @Column(
