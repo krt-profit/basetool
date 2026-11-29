@@ -26,11 +26,11 @@ import org.jetbrains.annotations.Nullable;
  * Frontend mirror of one kept revision in the revision history (REQ-HANGAR-026, REQ-HANGAR-033).
  *
  * @param revision the revision
- * @param state {@code WAITING}, {@code APPLIED} or {@code PREVIOUSLY_APPLIED}, or {@code null}
+ * @param state its state, or {@code null} for a revision never applied that no longer waits
  * @param lastApplied when and how it was last applied, or {@code null}
  */
 @DtoMirror
 public record LoanerRevisionHistoryDto(
     LoanerMatrixRevisionDto revision,
-    @Nullable String state,
+    @Nullable LoanerRevisionState state,
     @Nullable LoanerApplicationDto lastApplied) {}

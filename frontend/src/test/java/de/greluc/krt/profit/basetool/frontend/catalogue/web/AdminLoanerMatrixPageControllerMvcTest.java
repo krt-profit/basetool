@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerApplicationDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerApplyMode;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixAppliedDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixPendingDto;
@@ -43,6 +44,8 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRowTex
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerRevisionHistoryDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerRevisionState;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerWaitingReason;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.SyncRunDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import java.time.Instant;
@@ -165,7 +168,7 @@ class AdminLoanerMatrixPageControllerMvcTest {
         .thenReturn(
             new LoanerMatrixWaitingDto(
                 new LoanerMatrixRevisionDto(WAITING_ID, null, READ, READ, READ, 53),
-                "OPEN_TEXTS",
+                LoanerWaitingReason.OPEN_TEXTS,
                 3,
                 null));
 
@@ -328,12 +331,12 @@ class AdminLoanerMatrixPageControllerMvcTest {
     LoanerMatrixRevisionDto waiting =
         new LoanerMatrixRevisionDto(
             WAITING_ID, "Last Updated: November 20th, 2026", READ, READ, READ, 1);
-    LoanerApplicationDto application = new LoanerApplicationDto(READ, "AUTOMATIC");
+    LoanerApplicationDto application = new LoanerApplicationDto(READ, LoanerApplyMode.AUTOMATIC);
     return new LoanerMatrixOverviewDto(
         null,
         null,
         new LoanerMatrixPendingDto(
-            new LoanerMatrixWaitingDto(waiting, "ROW_THRESHOLD", 0, inForce),
+            new LoanerMatrixWaitingDto(waiting, LoanerWaitingReason.ROW_THRESHOLD, 0, inForce),
             List.of(),
             List.of(
                 new LoanerMatrixRowText("Hull D, E", List.of("Hull C", "Arrow"), false),
@@ -341,8 +344,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
         new LoanerMatrixAppliedDto(inForce, application),
         2,
         List.of(
-            new LoanerRevisionHistoryDto(waiting, "WAITING", null),
-            new LoanerRevisionHistoryDto(inForce, "APPLIED", application)),
+            new LoanerRevisionHistoryDto(waiting, LoanerRevisionState.WAITING, null),
+            new LoanerRevisionHistoryDto(inForce, LoanerRevisionState.APPLIED, application)),
         0,
         List.of());
   }

@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverride;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerWaitingReason;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
@@ -583,7 +584,7 @@ class ShipDataPageControllerMvcTest {
         .thenReturn(
             new LoanerMatrixWaitingDto(
                 new LoanerMatrixRevisionDto(UUID.randomUUID(), "Stand 20", read, read, read, 53),
-                "OPEN_TEXTS",
+                LoanerWaitingReason.OPEN_TEXTS,
                 4,
                 null));
 
