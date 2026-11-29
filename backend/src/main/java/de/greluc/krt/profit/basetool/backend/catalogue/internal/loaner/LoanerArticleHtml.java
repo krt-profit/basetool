@@ -324,13 +324,15 @@ final class LoanerArticleHtml {
     if (digits.isEmpty() || digits.length() > MAX_REFERENCE_DIGITS) {
       return null;
     }
+    // Eight hex digits exceed an int, never a long.
+    long codePoint = 0;
     for (int index = 0; index < digits.length(); index++) {
-      if (Character.digit(digits.charAt(index), radix) < 0) {
+      int digit = Character.digit(digits.charAt(index), radix);
+      if (digit < 0) {
         return null;
       }
+      codePoint = codePoint * radix + digit;
     }
-    // Eight hex digits exceed an int, never a long.
-    long codePoint = Long.parseLong(digits, radix);
     boolean valid =
         codePoint > 0
             && codePoint <= Character.MAX_CODE_POINT
