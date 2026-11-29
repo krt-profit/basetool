@@ -66,8 +66,13 @@ the departing member is never its `EVENT_RECIPIENT`.
 
 `HangarService#resetAllFittedStatus` counts the fitted ships per owner in the caller's scope before it
 clears them and publishes one `HANGAR_FITTED_RESET_FOR_OWNER` per owner with their count; ships the
-relocation lock keeps from the caller (REQ-PATCH-023) are neither cleared nor counted. The default
-rule notifies the owner and excludes the actor, so an officer resetting their own ships hears nothing.
+relocation lock keeps from the caller (REQ-PATCH-023) are neither cleared nor counted. A ship of a
+concept type carries no fitted mark and is skipped too (REQ-HANGAR-016, REQ-P4K-081): the reset's
+statements leave it out (`ShipRepository#FITTED_FOR_RESET`). The default rule notifies the owner and
+excludes the actor, so an officer resetting their own ships hears nothing.
+
+**Enforced by:** `ShipRepositoryPersonalHangarTest#resetAllFittedScoped_skipsAConceptShip`,
+`HangarServiceTest`.
 
 ### REQ-HANGAR-008 — An admin changing a member's hangar or blueprints tells the member
 

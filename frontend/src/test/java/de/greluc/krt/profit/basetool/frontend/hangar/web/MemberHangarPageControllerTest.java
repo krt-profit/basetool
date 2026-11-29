@@ -39,8 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
@@ -171,7 +173,7 @@ class MemberHangarPageControllerTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void shipDialogOffersOnlyManufacturersOfOfferedShipTypes() throws Exception {
+  void shipDialogOffersOnlyManufacturersOfHoldableShipTypes() throws Exception {
     ManufacturerDto drake =
         new ManufacturerDto(
             UUID.randomUUID(), "Drake Interplanetary", "DRAK", null, null, null, false);
@@ -181,7 +183,7 @@ class MemberHangarPageControllerTest {
         new ShipTypeDto(UUID.randomUUID(), "Cutlass Black", drake, null, BigDecimal.ZERO, false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
-    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES), anyTypeRef()))
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(cutlass), 0, 1000, 1, 1, List.of()));
     when(backendApiClient.getCached(eq(CachedCatalog.MANUFACTURERS), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(weaponsOnly, drake), 0, 1000, 2, 1, List.of()));
@@ -237,6 +239,50 @@ class MemberHangarPageControllerTest {
         .andExpect(content().string(containsString("data-testid=\"relocation-pending-chip\"")))
         .andExpect(content().string(containsString("data-trigger=\"member-hangar-edit\"")))
         .andExpect(content().string(containsString("data-trigger=\"member-hangar-change-unit\"")));
+  }
+
+  /**
+   * The admin's ship dialog offers concept ships in their own group with the concept hints, and a
+   * concept ship's row carries its chip, „–" for its status and its type status for the dialog
+   * (REQ-HANGAR-011, REQ-HANGAR-017).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aConceptShipIsOfferedAndShownAsOnMyShips() throws Exception {
+    ShipTypeDto kraken =
+        new ShipTypeDto(
+            UUID.randomUUID(),
+            "Kraken",
+            null,
+            null,
+            BigDecimal.ZERO,
+            false,
+            null,
+            false,
+            null,
+            false,
+            true,
+            ShipTypeStatus.CONCEPT_SHIP,
+            ConceptOverrideDto.AUTOMATIC);
+    ShipDto ship =
+        new ShipDto(
+            SHIP, "Kraken", kraken, "LTI", null, false, null, null, 3L, 0L, null, null, null,
+            false);
+    when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
+        .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
+        .thenReturn(new PageResponse<>(List.of(kraken), 0, 1000, 1, 1, List.of()));
+
+    mockMvc
+        .perform(get(BASE))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-testid=\"ship-type-group-concept\"")))
+        .andExpect(content().string(containsString("data-testid=\"ship-concept-hint\"")))
+        .andExpect(content().string(containsString("id=\"member-ship-fitted-row\"")))
+        .andExpect(content().string(containsString("data-testid=\"ship-origin-concept-hint\"")))
+        .andExpect(content().string(containsString("data-testid=\"type-status-concept-ship\"")))
+        .andExpect(content().string(containsString("data-testid=\"hangar-ship-no-readiness\"")))
+        .andExpect(content().string(containsString("data-type-status=\"CONCEPT_SHIP\"")));
   }
 
   @Test

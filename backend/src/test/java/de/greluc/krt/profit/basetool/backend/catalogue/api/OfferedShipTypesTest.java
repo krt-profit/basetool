@@ -29,7 +29,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** The rule which ship types the pickers offer and the write guard on it (REQ-P4K-080). */
+/**
+ * The rule which ship types the pickers offer, which a member may hold, and the write guards on
+ * them (REQ-P4K-080).
+ */
 class OfferedShipTypesTest {
 
   private static final Instant STAMPED = Instant.parse("2026-01-01T00:00:00Z");
@@ -119,6 +122,52 @@ class OfferedShipTypesTest {
     current.setP4kUuid(null);
 
     assertThat(OfferedShipTypes.requireOfferedOrCurrent(offered, current)).isSameAs(offered);
+  }
+
+  /**
+   * Builds a concept ship without a P4K GUID, marked by the override.
+   *
+   * @return the ship type, with an id of its own
+   */
+  private static ShipType conceptShip() {
+    ShipType shipType = listed();
+    shipType.setP4kUuid(null);
+    return ConceptOverrideFixtures.withOverride(shipType, ConceptOverride.CONCEPT_SHIP);
+  }
+
+  @Test
+  void aHangarWriteSetsAnOfferedTypeOrAConceptShip() {
+    ShipType offered = listed();
+    ShipType concept = conceptShip();
+
+    assertThat(OfferedShipTypes.requireHoldable(offered)).isSameAs(offered);
+    assertThat(OfferedShipTypes.requireHoldable(concept)).isSameAs(concept);
+    assertThat(OfferedShipTypes.requireHoldableOrCurrent(concept, listed())).isSameAs(concept);
+    assertThat(OfferedShipTypes.requireHoldableOrCurrent(offered, null)).isSameAs(offered);
+  }
+
+  @Test
+  void aHangarWriteRefusesAHiddenConceptShipAndATypeNeitherOfferedNorAConceptShip() {
+    ShipType hiddenConcept = conceptShip();
+    hiddenConcept.setHidden(true);
+    ShipType notInGame = listed();
+    notInGame.setP4kUuid(null);
+
+    assertThatThrownBy(() -> OfferedShipTypes.requireHoldable(hiddenConcept))
+        .isInstanceOf(ShipTypeNotOfferedException.class);
+    assertThatThrownBy(() -> OfferedShipTypes.requireHoldableOrCurrent(notInGame, listed()))
+        .isInstanceOf(ShipTypeNotOfferedException.class);
+  }
+
+  @Test
+  void aHangarEntryKeepingATypeItMayNoLongerHoldStaysEditable() {
+    ShipType hiddenConcept = conceptShip();
+    hiddenConcept.setHidden(true);
+    ShipType sameRowLoadedAgain = listed();
+    sameRowLoadedAgain.setId(hiddenConcept.getId());
+
+    assertThat(OfferedShipTypes.requireHoldableOrCurrent(hiddenConcept, sameRowLoadedAgain))
+        .isSameAs(hiddenConcept);
   }
 
   @Test

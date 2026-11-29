@@ -147,7 +147,7 @@ public class MemberHangarPageController {
     CompletableFuture<List<ShipTypeDto>> shipTypesFuture =
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(
-                CachedCatalog.SHIP_TYPES, SHIP_TYPE_PAGE_TYPE, "ship types"));
+                CachedCatalog.SHIP_TYPES_HOLDABLE, SHIP_TYPE_PAGE_TYPE, "ship types"));
     CompletableFuture<List<LocationDto>> locationsFuture =
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(

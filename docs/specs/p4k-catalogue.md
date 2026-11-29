@@ -1967,28 +1967,32 @@ A ship type is **offered** when the game files list it and it can be flown: it h
 is neither hidden nor retired (REQ-P4K-013) and is no concept ship (REQ-P4K-081). A row only UEX or
 the Wiki wrote, such as an edition or module the game carries as no vehicle of its own or a stale
 second row of a game ship, and every concept ship, the Javelin with its GUID included, is offered
-by no picker and no search used to create a new reference. The pickers read the ship-type list
+by no mission, template or profit picker and no search used to create a new reference; the hangar
+dialogs offer concept ships as holdable types (below). The pickers read the ship-type list
 (`/api/v1/ship-types` without `includeHidden`), so the rule reaches the profit calculation, the
-hangar, the mission units and the mission templates at once. UEX's `is_concept` decides nothing.
+mission units and the mission templates at once. UEX's `is_concept` decides nothing.
 
 A ship type is **holdable** when it is offered, or when it is a concept ship that is not hidden,
 with or without a GUID and also when retired (`OfferedShipTypes#isHoldable`, ADR-0418). Every
-hangar write sets a holdable type: „Meine Schiffe", the admin member hangar, the hangar import and
-the Exchange create. Missions, mission templates and the profit calculation take only an offered
-type and refuse a concept type, as a type and as a ship. The hangar writes, the missions' ship
-path and the profit calculation's guard follow with the slices of the hangar and the missions
-(acceptance below); until they land, the hangar takes only an offered type too.
+hangar write sets a holdable type: „Meine Schiffe", the admin member hangar and the hangar import
+(`OfferedShipTypes#requireHoldable`, `#requireHoldableOrCurrent`), and the Exchange create with its
+change-set slice. The hangar dialogs read the holdable list (`/api/v1/ship-types?holdable=true`;
+`includeHidden` wins over it). Missions, mission templates and the profit calculation take only an
+offered type and refuse a concept type, as a type and as a ship. The missions' ship path, the
+profit calculation's guard and the Exchange follow with their slices (acceptance below); until
+they land, the Exchange plans a type that is not offered as before.
 
-Every write that sets a ship type anew refuses one that is not offered with `400` and code
-`CATALOGUE_SHIP_TYPE_NOT_OFFERED`: a hangar ship created or changed to it, by the member, an admin
-or an Exchange client; a mission unit given it without a ship; a mission template unit naming a
-type the template did not hold. A write that keeps an entry's current type passes, and a mission
-unit takes the type of the ship assigned to it. The Exchange plans an `upsert` that would create a
-ship of such a type, or change a ship to it, as `unmatched` instead of failing the batch, and its
-undo restores a ship only with its current or an offered type. The hangar import resolves entries
-against the offered types and the types the member's importable ships already have: an entry
-matching an existing ship updates it, and one that would add a ship of a type not offered is
-reported among the skipped names.
+Every write that sets a ship type anew refuses one it may not set with `400` and code
+`CATALOGUE_SHIP_TYPE_NOT_OFFERED`: a hangar ship created or changed to a type that is not holdable,
+by the member or an admin; a mission unit given a type that is not offered without a ship; a
+mission template unit naming such a type the template did not hold. A write that keeps an entry's
+current type passes, and a mission unit takes the type of the ship assigned to it. The Exchange
+plans an `upsert` that would create a ship of a type that is not offered, or change a ship to it,
+as `unmatched` instead of failing the batch, and its undo restores a ship only with its current or
+an offered type. The hangar import resolves entries against the holdable types and the types the
+member's importable ships already have: an entry matching an existing ship updates it, and one that
+would add a ship of a type that is not holdable is reported among the skipped names
+(REQ-HANGAR-019).
 
 Existing references stay. A hangar ship, mission unit or template unit keeps its type and stays
 editable while it keeps it; its edit dialog shows the current type as an option of its own.
@@ -2006,8 +2010,8 @@ and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typ
 - [x] An offered type and a concept ship that is not hidden are holdable, the latter also without
   a GUID and when retired; a hidden concept ship and a type neither offered nor a concept ship are
   not.
-- [ ] Every hangar write, the hangar import included, accepts a holdable concept type
-  (REQ-HANGAR-015, REQ-HANGAR-017).
+- [x] Every hangar write, the hangar import included, accepts a holdable concept type and refuses
+  a hidden one (REQ-HANGAR-015, REQ-HANGAR-017). *`HangarConceptShipIntegrationTest`.*
 - [ ] A mission unit refuses a ship of a concept type, and the profit calculation refuses a concept
   type.
 - [ ] The Exchange refuses a ship type that is not holdable, and its undo restores a ship with its
@@ -2022,6 +2026,7 @@ and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typ
 
 **Enforced by:** `OfferedShipTypesTest`, `ConceptShipsTest`, `P4kStampedRowVisibilityTest`,
 `ShipTypeConceptOverrideControllerTest`, `HangarOfferedShipTypeIntegrationTest`,
+`HangarConceptShipIntegrationTest`, `ShipTypeControllerTest`,
 `HangarImportServiceTest`, `MissionUnitManagementTest`, `MissionTemplateHttpTest`,
 `ExchangeShipWriteControllerTest`, `ExchangeJournalStateTest`, `HangarPageControllerMvcTest`,
 `GlobalExceptionHandlerTest` · **Code:** `OfferedShipTypes`, `OfferedShipTypeJpql`,
