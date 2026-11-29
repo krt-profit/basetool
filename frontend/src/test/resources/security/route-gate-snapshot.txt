@@ -712,6 +712,7 @@
 /ship-data/manufacturers/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleManufacturerVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
 /ship-data/reset-fitted POST -> ShipDataPageController#resetAllFitted gate=method:hasRole('ADMIN') layout=yes
 /ship-data/reset-fitted POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#resetAllFittedAjax gate=method:hasRole('ADMIN') layout=yes
+/ship-data/ship-types/{id}/concept-override POST -> ShipDataPageController#setConceptOverride gate=method:hasRole('ADMIN') layout=yes
 /ship-data/ship-types/{id}/visibility POST -> ShipDataPageController#toggleShipTypeVisibility gate=method:hasRole('ADMIN') layout=yes
 /ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
 /start GET -> StartPageRedirectController#start gate=class:isAuthenticated() layout=yes
