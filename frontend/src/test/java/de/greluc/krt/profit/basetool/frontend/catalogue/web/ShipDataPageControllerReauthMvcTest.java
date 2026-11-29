@@ -28,8 +28,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
-import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeAdminBackendClient;
-import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,11 +46,7 @@ class ShipDataPageControllerReauthMvcTest {
   void setUp() {
     mockMvc =
         ReauthPageMvc.standalone(
-            new ShipDataPageController(
-                client,
-                mock(CatalogueListBackendClient.class),
-                mock(CatalogueCacheEviction.class),
-                mock(ShipTypeAdminBackendClient.class)));
+            new ShipDataPageController(client, mock(CatalogueListBackendClient.class)));
     ReauthPageMvc.signInMember();
   }
 
