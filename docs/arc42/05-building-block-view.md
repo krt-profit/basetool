@@ -542,8 +542,8 @@ is a second write path into the Lager, routed through the inventory module's com
 
 Generated from its own compose file (`docker-compose.monitoring.yml`); it reaches the application
 through `net-monitoring-scrape` and the exporters' data-store networks, and is reached from outside
-only through the edge's `net-proxy-grafana`: **prometheus**,
-**grafana**, **loki**, **tempo**, **alertmanager**, **blackbox-exporter**, two
+only through the edge's `net-proxy-grafana`: **prometheus**, **grafana**, **loki**, **tempo**,
+**alertmanager** (one instance, HA cluster off), **blackbox-exporter**, two
 **postgres-exporters** and two **redis-exporters** as containers — and **node-exporter**, **alloy** and
 **podman-exporter** as *host* services. §7.3 says why those three are not containers, and what was
 deleted instead of being carried across. Every container that shares a network with an application

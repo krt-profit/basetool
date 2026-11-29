@@ -463,6 +463,12 @@ existed. `AlertmanagerConfigNotRendered` now says so: `deploy.sh` exports the de
 sha256, the render recipe stamps the one it rendered from, and the alert fires an hour after they
 differ.
 
+**One instance, no HA cluster.** The unit starts Alertmanager with an empty
+`--cluster.listen-address=`, which turns its gossip cluster off. A single instance has no peer; with
+clustering on it queued broadcasts nobody received and logged
+`dropping messages because too many are queued` (`component=cluster`). Running a second instance
+would need a listen address and `--cluster.peer` on both.
+
 **One edge assertion runs outside this stack**: the daily
 [`edge-deny-probe`](../.github/workflows/edge-deny-probe.yml) GitHub Action asserts from a genuinely
 external vantage point that the Keycloak Admin Console (`/auth/admin/`) is not reachable from the

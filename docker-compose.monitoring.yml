@@ -190,6 +190,7 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
       - --data.retention=744h
+      - --cluster.listen-address=
     volumes:
       - /etc/basetool/monitoring/secrets/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - /var/lib/basetool/monitoring/alertmanager:/alertmanager
