@@ -1,6 +1,7 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-12.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
-> ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373
+> ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
+> ADR-0404, ADR-0418
 
 # P4K catalogue import
 
@@ -520,8 +521,9 @@ type, field name, old value, new value, and the record's `class_name`, `name_en`
 - `REVIEW`: a review case this run found (REQ-P4K-016).
 
 The report also records skipped sweeps (partial, void census, mass guard), the identity mismatches
-of REQ-P4K-007, the unknown closed-set values per field (REQ-P4K-003) and each disagreement the area
-rules route to it. `external_sync_report` receives only the run summary. Report rows are never
+of REQ-P4K-007, the unknown closed-set values per field (REQ-P4K-003), each concept-ship override
+that contradicts the run's result (`CONCEPT_OVERRIDE_CONTRADICTED`, REQ-P4K-081) and each
+disagreement the area rules route to it. `external_sync_report` receives only the run summary. Report rows are never
 pruned; they hold identifiers, short names and fact values only, never a game text.
 
 **Acceptance**
@@ -1959,14 +1961,23 @@ names no brand. Otherwise the manufacturer GUID decides, as before. A change is 
 `P4kImportContext#shipManufacturer` · **ADR:**
 [ADR-0394](../adr/0394-the-p4k-import-resolves-manufacturer-families-and-borrowed-names-itself.md)
 
-### REQ-P4K-080 — only a ship type the game files list is offered and set anew
+### REQ-P4K-080 — a ship type the game files list is offered; an offered type or a concept ship is holdable
 
-A ship type is offered when the game files list it: it holds a P4K GUID and is neither hidden nor
-retired (REQ-P4K-013). A row only UEX or the Wiki wrote, such as a concept ship, an edition or
-module the game carries as no vehicle of its own, or a stale second row of a game ship, is offered
+A ship type is **offered** when the game files list it and it can be flown: it holds a P4K GUID,
+is neither hidden nor retired (REQ-P4K-013) and is no concept ship (REQ-P4K-081). A row only UEX or
+the Wiki wrote, such as an edition or module the game carries as no vehicle of its own or a stale
+second row of a game ship, and every concept ship, the Javelin with its GUID included, is offered
 by no picker and no search used to create a new reference. The pickers read the ship-type list
 (`/api/v1/ship-types` without `includeHidden`), so the rule reaches the profit calculation, the
 hangar, the mission units and the mission templates at once. UEX's `is_concept` decides nothing.
+
+A ship type is **holdable** when it is offered, or when it is a concept ship that is not hidden,
+with or without a GUID and also when retired (`OfferedShipTypes#isHoldable`, ADR-0418). Every
+hangar write sets a holdable type: „Meine Schiffe", the admin member hangar, the hangar import and
+the Exchange create. Missions, mission templates and the profit calculation take only an offered
+type and refuse a concept type, as a type and as a ship. The hangar writes, the missions' ship
+path and the profit calculation's guard follow with the slices of the hangar and the missions
+(acceptance below); until they land, the hangar takes only an offered type too.
 
 Every write that sets a ship type anew refuses one that is not offered with `400` and code
 `CATALOGUE_SHIP_TYPE_NOT_OFFERED`: a hangar ship created or changed to it, by the member, an admin
@@ -1982,12 +1993,25 @@ reported among the skipped names.
 Existing references stay. A hangar ship, mission unit or template unit keeps its type and stays
 editable while it keeps it; its edit dialog shows the current type as an option of its own.
 `ShipTypeDto.notInGame` makes the hangar, the admin's view of a member's hangar, the unit overview
-and the mission units show "Nicht im Spiel" beside such a type.
+and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typeStatus`
+(REQ-P4K-081) carries the status every chip reads.
 
 **Acceptance**
 
 - [x] A ship type without a P4K GUID is absent from the ship-type list and search, and its DTO
   carries `notInGame`.
+- [x] A concept ship is absent from the ship-type list and search, also with a P4K GUID; a mission
+  unit typed without a ship and a mission template unit naming it anew are refused with `400`
+  `CATALOGUE_SHIP_TYPE_NOT_OFFERED`.
+- [x] An offered type and a concept ship that is not hidden are holdable, the latter also without
+  a GUID and when retired; a hidden concept ship and a type neither offered nor a concept ship are
+  not.
+- [ ] Every hangar write, the hangar import included, accepts a holdable concept type
+  (REQ-HANGAR-015, REQ-HANGAR-017).
+- [ ] A mission unit refuses a ship of a concept type, and the profit calculation refuses a concept
+  type.
+- [ ] The Exchange refuses a ship type that is not holdable, and its undo restores a ship with its
+  current or a holdable type.
 - [x] Creating a hangar ship or a mission unit of such a type, or changing one to it, is refused
   with `400` `CATALOGUE_SHIP_TYPE_NOT_OFFERED`; an edit that keeps the type passes.
 - [x] A mission template saved with a new unit of such a type is refused; one keeping it passes.
@@ -1996,12 +2020,102 @@ and the mission units show "Nicht im Spiel" beside such a type.
 - [x] An Exchange `upsert` creating a ship of such a type is `unmatched`; one updating a ship that
   keeps it applies.
 
-**Enforced by:** `OfferedShipTypesTest`, `P4kStampedRowVisibilityTest`,
-`HangarOfferedShipTypeIntegrationTest`, `HangarImportServiceTest`, `MissionUnitManagementTest`,
-`MissionTemplateHttpTest`, `ExchangeShipWriteControllerTest`, `ExchangeJournalStateTest`,
-`HangarPageControllerMvcTest`, `GlobalExceptionHandlerTest` · **Code:** `OfferedShipTypes`,
-`OfferedShipTypeJpql`, `ShipTypeNotOfferedException`, `kernel/krt-current-option.js` · **ADR:**
-[ADR-0404](../adr/0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md)
+**Enforced by:** `OfferedShipTypesTest`, `ConceptShipsTest`, `P4kStampedRowVisibilityTest`,
+`ShipTypeConceptOverrideControllerTest`, `HangarOfferedShipTypeIntegrationTest`,
+`HangarImportServiceTest`, `MissionUnitManagementTest`, `MissionTemplateHttpTest`,
+`ExchangeShipWriteControllerTest`, `ExchangeJournalStateTest`, `HangarPageControllerMvcTest`,
+`GlobalExceptionHandlerTest` · **Code:** `OfferedShipTypes`, `OfferedShipTypeJpql`,
+`ShipTypeNotOfferedException`, `kernel/krt-current-option.js` · **ADR:**
+[ADR-0404](../adr/0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md),
+[ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
+
+### REQ-P4K-081 — a concept ship is marked by its sources and the administrator's override
+
+A **concept ship** is a ship type RSI lists as not flight ready for players (in concept or in
+production), whether or not the game files hold a record for it. An edition of a concept ship is a
+concept ship (Nautilus Solstice Edition); editions of game ships, stale second rows of game ships
+and modules are not. The mark lives in `catalogue` (`ConceptShips`); no member and no client
+writes it.
+
+**Sources.** Three sources mark a type, behind the one rule:
+
+- p4kx's curated dataset of non-flight-ready pledges, read by the P4K import of p4kx 0.5.0; a
+  catalogue file never marks a record the game files list as `player`;
+- the loaner matrix, for a type it lists as granting loaners that holds no P4K GUID
+  ([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md));
+- the administrator's **override** of the type.
+
+The catalogue holds neither the dataset nor an applied matrix revision yet, so the sources mark no
+type and only the override does: the Javelin, which holds a P4K GUID, is a concept ship only
+through the override. Once the matrix applies, it marks the types it grants loaners for that hold
+no GUID; once the dataset is read, it marks the types it lists, and the Javelin's override agrees
+with it.
+
+**The override** has three states: *Automatic* (the sources decide), *Concept ship* (forced, also
+with a GUID) and *Flight ready* (never a concept ship, whatever the sources list). It takes the
+permission of the hide toggle on `/ship-data`, `ADMIN`, checked in the frontend and the backend
+(`PUT /api/v1/ship-types/{id}/concept-override` with `state` and `version`). The override carries a
+counter of its own (`ship_type.concept_override_version`), independent of the row version the
+catalogue syncs bump: one conditional statement checks and bumps it, a stale counter answers `409
+OPTIMISTIC_LOCK`, and a request for the current state changes and records nothing. No other write of
+the row writes the override, so a sync never carries a stale one back. A ship-type merge keeps the
+survivor's override, as it keeps its hide flag.
+
+**Type status.** `ShipTypeStatus.of` gives every type one status, and `ShipTypeDto.typeStatus`
+carries it to every surface: `CONCEPT_SHIP` for a concept ship, `NOT_IN_GAME` for a type without a
+P4K GUID that is no concept ship, `FLIGHT_READY` otherwise; neither the hide toggle nor a P4K
+retirement changes it. The chips read it: „Konzeptschiff" (warning) and „Nicht im Spiel"
+(warning). With the dataset read, a concept ship the dataset lists carries RSI's status instead,
+`IN_CONCEPT` („Im Konzept", warning) or `IN_PRODUCTION` („In Produktion", info), and
+`CONCEPT_SHIP` stays for a type only the matrix or the override marks.
+
+**Contradiction.** An override other than *Automatic* contradicts the sources when it forces a
+verdict they do not give. `/ship-data` flags it („Widerspricht den Quellen"), every P4K run's
+report lists it as a `CONCEPT_OVERRIDE_CONTRADICTED` row (REQ-P4K-014: `field_name`
+`conceptOverride`, `old_value` the status the sources give, `new_value` the override), the matrix
+sync report lists it too, and `basetool_catalogue_concept_overrides_contradicted` counts it
+(REQ-OBS-022), without an alert.
+
+**`/ship-data`.** Every member sees each type's chip beside its name. For administrators a chevron
+opens a row below the type with the setting „Automatisch · Konzeptschiff · Flugbereit", the sources
+line („P4K-GUID: ja / nein"; the matrix and the dataset join it with their slices) and the chip
+„Widerspricht den Quellen" when the override disagrees with them. A change applies at once and
+updates the list in place with the open rows kept; it announces the global catalogue room
+(REQ-FE-010), so every open catalogue page and the frontend's ship-type caches follow without a
+reload.
+
+**Audit** (REQ-P4K-046, REQ-AUDIT-001): `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` with the
+override's `from` and `to`, and, when the mark moves with it,
+`CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE` and the type status `from` and
+`to`; subject the ship type, no target user, the administrator as actor. What a mark does to the
+type's hangar ships and mission units is the concern of the hangar and mission slices.
+
+**Acceptance**
+
+- [x] The override *Concept ship* marks a type with or without a GUID; *Automatic* and *Flight
+  ready* mark none while no source marks one.
+- [x] An administrator sets the override; a member, a Logistician or a client cannot (`403`), a
+  stale counter answers `409` and changes nothing, and the current state records nothing.
+- [x] A write of the row's other columns keeps the override.
+- [x] Each status follows from the mark and the GUID; neither the hide toggle nor a retirement
+  changes it.
+- [x] An override change records its event, and a mark change its own; *Flight ready* on a
+  flight-ready type records only the override change.
+- [x] A preview and an APPLY report every contradicting override, with and without a GUID, and no
+  override that agrees with the sources.
+- [x] The gauge counts the contradicting overrides.
+- [x] `/ship-data` shows the chip to every member and the override row to administrators only.
+- [ ] The matrix marks the types it grants loaners for that hold no GUID, and its sync report lists
+  the contradicting overrides.
+- [ ] The dataset marks the types it lists, never a `player` record, and the chips show RSI's
+  status.
+
+**Enforced by:** `ConceptShipsTest`, `ShipTypeConceptOverrideControllerTest`,
+`P4kConceptOverrideReportTest`, `ConceptOverrideBusinessGaugesTest`, `ShipDataPageControllerTest`,
+`ShipDataPageControllerMvcTest` · **Code:** `ConceptShips`, `ConceptOverride`, `ShipTypeStatus`,
+`ShipTypeConceptOverrideService`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
+`catalogue/ship-data.html`, `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
+**ADR:** [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 
 ## Game texts
 
@@ -2535,7 +2649,8 @@ spec that covers: a P4K preview enqueued (one event per job, with the Build) and
 per run, with Build, run id and counts per kind; actor the admin who enqueued it), each mass-guard override (REQ-P4K-012), each review resolution (REQ-P4K-016), each
 manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043) and visibility override (REQ-P4K-038),
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each item an admin hides
-as not obtainable or offers again (REQ-P4K-048), and each material an APPLY hides as sourceless
+as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and
+each concept mark that moves with it (REQ-P4K-081), and each material an APPLY hides as sourceless
 (REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078). `p4k_import_change` stays the
 never-pruned detail record; the audit event carries no free text.
 
@@ -2553,13 +2668,16 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 `CATALOGUE_STORAGE_PLACE_CREATED`; the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
 and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item, details
-`obtainable`).
+`obtainable`); a ship type's concept-ship override is `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`
+(subject the ship type, details `from`, `to`) and the mark it moves
+`CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` (details `cause`, `from`, `to`).
 
 **Enforced by:** `CatalogueAuditTest` (the catalogue admin edits), `P4kImportAuditTest`,
 `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportServiceSweepTest` (the mass-guard
 override), `P4kReviewServiceTest` (the review
 resolutions), `P4kStarmapLinkTest`, `StarmapVisibilityTest`, `LocationStarmapNodeTest`,
-`P4kShopTerminalLinkTest`, `GameItemAdminServiceTest` (the item hide) · **ADR:** [ADR-0346](../adr/0346-catalogue-admin-activity-is-audited-in-its-own-domain.md) · **Issues:** #2901, #3032
+`P4kShopTerminalLinkTest`, `GameItemAdminServiceTest` (the item hide),
+`ShipTypeConceptOverrideControllerTest` (the concept-ship override) · **ADR:** [ADR-0346](../adr/0346-catalogue-admin-activity-is-audited-in-its-own-domain.md) · **Issues:** #2901, #3032
 
 ### REQ-P4K-047 — the import is monitored and says when it is due
 

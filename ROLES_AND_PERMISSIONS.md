@@ -1449,7 +1449,12 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 
 `/ship-data` is the one listed admin screen whose **read** is not admin-gated in the frontend: a
 member who types the URL sees the manufacturer / ship-type visibility table (the same catalogue the
-backend serves every member) but no control that writes.
+backend serves every member) with each ship type's status chip („Konzeptschiff", „Nicht im
+Spiel"), but no control that writes. The concept-ship override (REQ-P4K-081: „Automatisch ·
+Konzeptschiff · Flugbereit", with the sources line and „Widerspricht den Quellen") takes the
+permission of the hide toggle: the chevron that opens it renders for `ADMIN` only, and both the
+frontend proxy `POST /ship-data/ship-types/{id}/concept-override` and the backend
+`PUT /api/v1/ship-types/{id}/concept-override` are `hasRole('ADMIN')`.
 
 ---
 

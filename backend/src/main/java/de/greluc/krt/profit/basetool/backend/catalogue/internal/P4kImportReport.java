@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.ArrayList;
@@ -47,6 +49,9 @@ public final class P4kImportReport {
 
   /** The {@code field_name} of a {@link P4kChangeType#LOADOUT_ISSUES} row. */
   private static final String LOADOUT_FIELD = "loadout";
+
+  /** The {@code field_name} of a {@link P4kChangeType#CONCEPT_OVERRIDE_CONTRADICTED} row. */
+  private static final String CONCEPT_OVERRIDE_FIELD = "conceptOverride";
 
   /** The ships whose port tree the run wrote. */
   private int loadoutShips;
@@ -335,6 +340,25 @@ public final class P4kImportReport {
     change.setFieldName(LOADOUT_FIELD);
     change.setOldValue(String.join(",", issues));
     change.setNewValue(Integer.toString(unresolvedPorts));
+    add(change);
+  }
+
+  /**
+   * Records a ship type whose concept-ship override contradicts the run's result (REQ-P4K-081);
+   * {@code old_value} holds the status the sources give it, {@code new_value} the override.
+   *
+   * @param shipType the ship type as the run leaves it
+   */
+  public void conceptOverrideContradicted(@NotNull ShipType shipType) {
+    P4kImportChange change = new P4kImportChange();
+    change.setKind(P4kKind.SHIP);
+    change.setChangeType(P4kChangeType.CONCEPT_OVERRIDE_CONTRADICTED);
+    change.setGuid(shipType.getP4kUuid());
+    change.setClassName(shorten(shipType.getClassName()));
+    change.setNameEn(shorten(shipType.getName()));
+    change.setFieldName(CONCEPT_OVERRIDE_FIELD);
+    change.setOldValue(ConceptShips.sourcesStatus(shipType).name());
+    change.setNewValue(shipType.getConceptOverride().name());
     add(change);
   }
 

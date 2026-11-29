@@ -4396,6 +4396,12 @@ alerts never carry `source="P4K"`.
   `UnobtainableItemBusinessGauges`) counts the game items an admin hid as not obtainable in the game
   (REQ-P4K-048), read on every sample; the dashboard below shows it beside the stamped rows. It has
   no alert: a hide is an admin decision, audited one event per change.
+- **Contradicted concept-ship overrides.** `basetool_catalogue_concept_overrides_contradicted`
+  (untagged, `ConceptOverrideBusinessGauges`) counts the ship types whose concept-ship override
+  forces a verdict their sources do not give (REQ-P4K-081), read on every sample; the P4K import
+  report and the matrix sync report list the same overrides by name. The dashboard shows it in the
+  row „Loaner" below. It has no alert: an override is an administrator's deliberate decision,
+  audited one event per change.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first
@@ -4409,7 +4415,8 @@ alerts never carry `source="P4K"`.
   test-Channel catalogue was uploaded to production; `P4kImportRunningStuck` (REQ-OBS-011), a job
   RUNNING for more than 3 h.
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
-  `basetool-p4k-catalogue`) shows the panels above. They do not go into
+  `basetool-p4k-catalogue`) shows the panels above; its row „Loaner" gathers the loaner and
+  concept-ship panels, the contradicted overrides first. They do not go into
   `07-basetool-operations.json`.
 
 **Acceptance**
@@ -4429,9 +4436,10 @@ alerts never carry `source="P4K"`.
 - [x] Every alert above has a promtool rule test that fires and stays silent.
 
 **Enforced by:** `P4kImportDueService`, `P4kCatalogueBusinessGauges`,
-`UnobtainableItemBusinessGauges`, `P4kRejections`, `CatalogueMetricNames` · `P4kImportDueTest`,
-`P4kGameVersionTest`, `P4kItemClassShareTest`, `P4kCatalogueBusinessGaugesTest`,
-`UnobtainableItemBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
+`UnobtainableItemBusinessGauges`, `ConceptOverrideBusinessGauges`, `P4kRejections`,
+`CatalogueMetricNames` · `P4kImportDueTest`, `P4kGameVersionTest`, `P4kItemClassShareTest`,
+`P4kCatalogueBusinessGaugesTest`, `UnobtainableItemBusinessGaugesTest`,
+`ConceptOverrideBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`,
 `monitoring/grafana/dashboards/12-p4k-catalogue.json` · **Related:** REQ-OBS-006, REQ-OBS-011,

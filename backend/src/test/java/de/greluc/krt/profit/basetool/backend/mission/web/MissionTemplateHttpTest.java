@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -443,6 +444,27 @@ class MissionTemplateHttpTest {
                         .formatted(version, listed.getId())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.units[0].name").value("Hauler renamed"));
+  }
+
+  @Test
+  void aUnitTypeTheOverrideMarksAConceptShipIsRefused() throws Exception {
+    UUID owner = createOwner();
+    ShipType javelin = saveShipType("Template concept Javelin", UUID.randomUUID());
+    shipTypes.changeConceptOverrideIfVersionMatches(
+        javelin.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
+
+    mvc.perform(
+            post(PATH)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"owningOrgUnitId":"%s","name":"Fleet","objectives":[],"steps":[],
+                     "units":[{"name":"Escort","shipTypeId":"%s"}]}
+                    """
+                        .formatted(owner, javelin.getId())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("CATALOGUE_SHIP_TYPE_NOT_OFFERED"));
   }
 
   @Test

@@ -796,7 +796,8 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   changed, and every review resolution that hides a row or assigns a resource group or material
   (REQ-P4K-016, REQ-P4K-024, REQ-P4K-025) evict the P4K set after the commit and then publish the
   global `CATALOGUE` live-sync event, on which the frontend evicts its catalogue caches and open
-  views refresh; a keep and a rolled-back write announce nothing.
+  views refresh; a keep and a rolled-back write announce nothing. An administrator's concept-ship
+  override (REQ-P4K-081) evicts the ship-type cache and publishes the same event after its commit.
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a

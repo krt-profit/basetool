@@ -28,12 +28,21 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeAdminBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverride;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -56,7 +65,9 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new CatalogueCacheEviction(backendApiClient),
+            new ShipTypeAdminBackendClient(backendApiClient));
     Model model = new ConcurrentModel();
 
     String view = controller.listData(null, null, null, null, model);
@@ -70,7 +81,9 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new CatalogueCacheEviction(backendApiClient),
+            new ShipTypeAdminBackendClient(backendApiClient));
     Model model = new ConcurrentModel();
     ShipTypeDto cutlass = new ShipTypeDto(null, "Cutlass Black", null, null, null, false);
     PageResponse<ShipTypeDto> displayed =
@@ -107,7 +120,9 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new CatalogueCacheEviction(backendApiClient),
+            new ShipTypeAdminBackendClient(backendApiClient));
     Model model = new ConcurrentModel();
 
     ManufacturerDto rsi = new ManufacturerDto(null, "RSI", "RSI", null, null, null, false);
@@ -142,13 +157,53 @@ class ShipDataPageControllerTest {
     assertEquals(Boolean.FALSE, model.getAttribute("catalogTruncated"));
   }
 
+  /** A concept-ship override change is relayed and evicts the ship-type caches (REQ-P4K-081). */
+  @Test
+  void setConceptOverride_relaysTheChange_andEvictsTheShipTypeCaches() {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    ShipDataPageController controller =
+        new ShipDataPageController(
+            new CatalogueBackendClient(backendApiClient),
+            new CatalogueListBackendClient(backendApiClient),
+            new CatalogueCacheEviction(backendApiClient),
+            new ShipTypeAdminBackendClient(backendApiClient));
+    java.util.UUID id = java.util.UUID.randomUUID();
+    ConceptOverrideRequest request = new ConceptOverrideRequest(ConceptOverride.CONCEPT_SHIP, 4L);
+    ShipTypeDto saved =
+        new ShipTypeDto(
+            id,
+            "Javelin",
+            null,
+            null,
+            null,
+            false,
+            null,
+            false,
+            null,
+            false,
+            false,
+            ShipTypeStatus.CONCEPT_SHIP,
+            new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 5L, true));
+    when(backendApiClient.put(
+            "/api/v1/ship-types/{id}/concept-override", request, ShipTypeDto.class, id))
+        .thenReturn(saved);
+
+    ResponseEntity<Object> response = controller.setConceptOverride(id, request);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals(saved, response.getBody());
+    verify(backendApiClient).evict(CacheDomain.SHIP_TYPE);
+  }
+
   @Test
   void testResetAllFitted_Success() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new CatalogueCacheEviction(backendApiClient),
+            new ShipTypeAdminBackendClient(backendApiClient));
     RedirectAttributes redirectAttributes = mock(RedirectAttributes.class);
 
     String view = controller.resetAllFitted(redirectAttributes);

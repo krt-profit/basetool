@@ -34,11 +34,13 @@ import jakarta.persistence.ManyToOne;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -511,6 +513,35 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  /**
+   * The administrator's concept-ship override (REQ-P4K-081). The mapping never writes it: a new row
+   * takes the column default {@link ConceptOverride#AUTOMATIC}, and only {@link
+   * ShipTypeRepository#changeConceptOverrideIfVersionMatches} changes it, so no write of the row's
+   * other columns can carry a stale override back (ADR-0418).
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(
+      name = "concept_override",
+      nullable = false,
+      length = 16,
+      insertable = false,
+      updatable = false)
+  @Setter(AccessLevel.PACKAGE)
+  @NotNull
+  private ConceptOverride conceptOverride = ConceptOverride.AUTOMATIC;
+
+  /**
+   * Optimistic counter of {@link #conceptOverride}, independent of the row {@code @Version}: only
+   * an override change bumps it, and no other write of the row moves or checks it.
+   */
+  @Column(
+      name = "concept_override_version",
+      nullable = false,
+      insertable = false,
+      updatable = false)
+  @Setter(AccessLevel.PACKAGE)
+  private long conceptOverrideVersion;
 
   /**
    * Lowers the minimum crew to the maximum when it lies above it, as it can where UEX supplies the

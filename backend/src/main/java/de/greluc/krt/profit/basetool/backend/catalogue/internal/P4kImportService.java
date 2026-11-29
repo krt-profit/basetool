@@ -79,6 +79,7 @@ public class P4kImportService {
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
   private final P4kProductKeyReview productKeyReview;
+  private final P4kConceptOverrideCheck conceptOverrideCheck;
   private final P4kImportRunRepository runRepository;
   private final P4kImportRecorder recorder;
   private final P4kReviewCaseRepository reviewCaseRepository;
@@ -187,8 +188,9 @@ public class P4kImportService {
   }
 
   /**
-   * Sweeps the complete kinds, reviews the remaining materials and hands the blueprints'
-   * produced-item GUIDs to the modules keyed by them (REQ-P4K-029).
+   * Sweeps the complete kinds, reviews the remaining materials, hands the blueprints' produced-item
+   * GUIDs to the modules keyed by them (REQ-P4K-029) and reports the concept-ship overrides that
+   * contradict the run's result (REQ-P4K-081).
    *
    * @param catalogue the catalogue
    * @param context the run
@@ -202,9 +204,10 @@ public class P4kImportService {
       @NotNull P4kImportContext context,
       @NotNull P4kReconcilers.Outcome reconciled,
       boolean overrideMassGuard) {
-    List<P4kKind> overridden = sweeper.sweep(catalogue, context, overrideMassGuard);
+    final List<P4kKind> overridden = sweeper.sweep(catalogue, context, overrideMassGuard);
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
+    conceptOverrideCheck.report(context.getReport());
     return overridden;
   }
 

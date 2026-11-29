@@ -72,6 +72,38 @@ public interface ShipTypeRepository
   List<ShipType> lockMergeRows(@Param("ids") Collection<UUID> ids);
 
   /**
+   * Sets a ship type's concept-ship override and bumps its counter in one conditional statement,
+   * leaving the row {@code @Version} alone, so the check and the write cannot interleave with a
+   * concurrent override change (REQ-P4K-081, ADR-0418). A {@code 0} result is a stale counter.
+   *
+   * @param id the ship type
+   * @param override the new override
+   * @param expectedVersion the override counter the caller last saw
+   * @return {@code 1} when the override was changed, {@code 0} when the counter did not match
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      "UPDATE ShipType s SET s.conceptOverride = :override,"
+          + " s.conceptOverrideVersion = s.conceptOverrideVersion + 1"
+          + " WHERE s.id = :id AND s.conceptOverrideVersion = :expectedVersion")
+  int changeConceptOverrideIfVersionMatches(
+      @Param("id") UUID id,
+      @Param("override") ConceptOverride override,
+      @Param("expectedVersion") long expectedVersion);
+
+  /**
+   * Lists the ship types whose concept-ship override an administrator set to force the mark, in
+   * name order (REQ-P4K-081).
+   *
+   * @return every ship type whose override is not {@link ConceptOverride#AUTOMATIC}
+   */
+  @Query(
+      "SELECT s FROM ShipType s WHERE s.conceptOverride <>"
+          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.AUTOMATIC"
+          + " ORDER BY s.name")
+  List<ShipType> findWithForcedConceptOverride();
+
+  /**
    * Resolution-chain step 1 (R2): match an inbound UEX vehicle DTO to an existing ship_type row via
    * the shared in-game asset UUID.
    *
