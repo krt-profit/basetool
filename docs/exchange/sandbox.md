@@ -391,7 +391,8 @@ exchange off. The gateway sees a change within about 5 seconds.
 - **Catalogue.** A manufacturer; Sandbox City (UEX city id `990001`) and Sandbox Station (UEX space
   station id `990002`) with one warehouse location each, Sandbox City Hangar and Sandbox Station
   Storage, of which Sandbox Station hosts a refinery, so a refinery order runs at Sandbox Station
-  Storage; the ship types Sandbox Hauler and Sandbox Miner; the materials Sandbox Ore (Raw) (raw,
+  Storage; the ship types Sandbox Hauler and Sandbox Miner, and Sandbox Concept Cruiser, a concept
+  ship without a game-file GUID; the materials Sandbox Ore (Raw) (raw,
   refines into Sandbox Metal), Sandbox Metal (refined), Sandbox Trade Goods (a commodity) and
   Sandbox Component (counted in pieces); the items Sandbox Rifle and Sandbox Helmet; blueprints
   with the scmdb tags `BP_CRAFT_SBXM_RIFLE_01`, `BP_CRAFT_SBXM_HELMET_01` and
@@ -408,7 +409,8 @@ exchange off. The gateway sees a change within about 5 seconds.
   Sandbox Ore (Raw), 10 SCU of it at the same place and quality are shared in the Sandbox Squadron
   pool, so that lot holds 30 SCU. Part of the IRIDIUM row is offered on the Material Exchange.
   `sandbox-member-2` holds one lot of Sandbox Metal.
-- **Ships.** Two for `sandbox-member`, one for `sandbox-member-2`.
+- **Ships.** Three for `sandbox-member`, SBX Concept Cruiser One of the concept type among them,
+  and one for `sandbox-member-2`.
 - **Open orders.** A material order and an item order for IRIDIUM and a material order for Sandbox
   Squadron, with minimum qualities. Sandbox Squadron is under the active Profit area, and IRIDIUM
   is outside that hierarchy. `GET /exchange/v1/me/org-demand` shows `sandbox-member` the demand
@@ -499,6 +501,16 @@ Page the snapshot until `hasMore` is `false`, keep `nextCursor`, and read again 
 **Isolation.** Sign in as `sandbox-member-2`: the feeds show only that member's own data — the
 Sandbox Helmet besides the default blueprints, one lot of Sandbox Metal and SBX Hauler Two.
 
+**Ship type status.** Resolve
+`{"kind": "SHIP_TYPE", "refs": [{"name": "Sandbox Hauler"}, {"name": "Sandbox Concept Cruiser"}]}`:
+both are `resolved`, Sandbox Hauler with `holdable: true` and `typeStatus: "FLIGHT_READY"`, Sandbox
+Concept Cruiser with `holdable: true` and `typeStatus: "CONCEPT_SHIP"`. In `/me/ships`, SBX Concept
+Cruiser One reads `typeStatus` `CONCEPT_SHIP` and `origin` `PLEDGE`, the other two ships
+`FLIGHT_READY`. Then sign in to the web as `sandbox-admin` and set the concept-ship setting of
+Sandbox Concept Cruiser on `/ship-data` to *Automatic*: your next pull with the cursor carries SBX
+Concept Cruiser One again with `NOT_IN_GAME`, since the type has no game-file GUID, and resolving it
+answers `holdable: false`. Set it back to *Concept ship*, or [`reset`](#start-reset-stop).
+
 **Expired cursor.** `GET /exchange/v1/me/blueprints?cursor=forged-cursor` answers
 `410 CURSOR_EXPIRED`. Recover with a full snapshot reconciled against your last baseline
 ([sync guide](sync-guide.md#full-resync-after-a-cursor-expired)).
@@ -518,6 +530,15 @@ answers `offersRemoved` or `offersReduced` above 0 — show the member what happ
 **Ships: link before create.** Match your ships to the snapshot first: `{"op": "link",
 "externalId": "<yours>", "shipId": "<SBX Hauler One's shipId>"}` gives `applied: 1`, and the feed
 then shows your `externalId` on that ship. Only then `upsert` the ships without a match.
+
+**Ships: concept types.** An `upsert` without `shipId` of `{"name": "Sandbox Concept Cruiser"}`
+and without `origin` gives `applied: 1`, and the feed shows the new ship with `origin` `PLEDGE`.
+An `upsert` of SBX Concept Cruiser One with its `shipId` and `version` and `"origin": "IN_GAME"` is
+refused per op: `{"result": "rejected", "reason": "ORIGIN_SET_BY_TYPE"}`; send it without
+`origin` or with `PLEDGE`. Then set the concept-ship setting of Sandbox Concept Cruiser to
+*Automatic*, as in [Ship type status](#reading): the same create is refused per op as
+`SHIP_TYPE_NOT_HOLDABLE`, while the `upsert` of SBX Concept Cruiser One, which keeps its type,
+still applies. Set the setting back to *Concept ship*, or [`reset`](#start-reset-stop).
 
 ### Conflicts and removals
 

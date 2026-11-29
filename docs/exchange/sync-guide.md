@@ -49,6 +49,26 @@ snapshot and send a `link` for each match before any `upsert` without `shipId`; 
 matched ship is created twice. Links belong to one installation, so a second installation links its
 own ids. See [ships](resources/ships.md#links).
 
+## Ships: the Basetool's type status
+
+Show whether a ship type is flight ready from the Basetool's `typeStatus`, not from UEX's
+`is_concept`, which decides nothing in the Basetool. Every ship of the feed carries the status of its
+type and is in the feed again when that status changes; for a type the member holds no ship of,
+`catalog/resolve` answers `typeStatus` and `holdable` on each ship type it returns. See
+[ships](resources/ships.md#a-ship) and [the catalogue](resources/catalog.md).
+
+Before you create a ship or change its type, resolve the type: a change set takes exactly the types
+`catalog/resolve` answers `holdable: true` and refuses the others with `SHIP_TYPE_NOT_HOLDABLE`.
+Keep a refused ship local and resolve its type again on a later sync. Send `origin: PLEDGE`, or no
+`origin`, for a ship of a concept type; `IN_GAME` or `UNKNOWN` for it is refused with
+`ORIGIN_SET_BY_TYPE`.
+
+## Ships: loaners are not ships
+
+Never send the loaners you read from the RSI hangar as ships. The server cannot tell a loaner from a
+ship the member bought, so every one you push becomes an own ship in the member's hangar. See
+[ships](resources/ships.md#changing-ships--post-exchangev1meshipschanges).
+
 ## Refinery orders: your own key
 
 Give every order your client creates a `clientKey` of your own and keep it with the order. A

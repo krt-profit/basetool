@@ -125,6 +125,9 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
   the units of planned and active missions with the cause `NOT_FLIGHT_READY`, the writer as the
   actor; the units keep type and name, finished missions keep the ship, and a retype to a
   flight-ready type keeps every unit.
+- [x] An Exchange ship change set retyping a ship to a concept type releases it the same way and
+  counts the released units in `detachedFromMissions`; a dry run releases none and reports 0
+  (REQ-XCH-017). *`ExchangeShipWriteControllerTest`.*
 - [x] A released unit refreshes its mission's crew board after the commit.
 - [x] A type becoming a concept ship or flight ready tells each member holding it once, naming
   only the lists the notice carries, and never the trigger's actor.
@@ -144,7 +147,7 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `V455ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
 `ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
-`HangarChangedByCatalogueNoticeWordingTest`,
+`ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,

@@ -110196,10 +110196,6 @@
           "pledge" : {
             "$ref" : "#/components/schemas/ShipPledgeDto"
           },
-          "productionStatus" : {
-            "type" : "string",
-            "enum" : [ "FLIGHT_READY", "IN_CONCEPT", "IN_PRODUCTION" ]
-          },
           "relocationPending" : {
             "type" : "boolean"
           },

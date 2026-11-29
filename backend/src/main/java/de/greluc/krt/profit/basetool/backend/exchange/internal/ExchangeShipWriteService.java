@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
 import java.time.Instant;
@@ -91,7 +92,10 @@ public class ExchangeShipWriteService
   /** The refusal of a unit counter the ship no longer has. */
   static final String ORG_UNIT_VERSION_CONFLICT = "ORG_UNIT_VERSION_CONFLICT";
 
-  /** The refusal of another origin than {@code PLEDGE} for a ship an import locked. */
+  /**
+   * The refusal of another origin than {@code PLEDGE} for a ship an import locked; a concept type's
+   * {@link ExchangeShipTypeResolution#ORIGIN_SET_BY_TYPE} is decided before it.
+   */
   static final String ORIGIN_LOCKED = "ORIGIN_LOCKED";
 
   private final ExchangeLocationResolver locationResolver;
@@ -112,8 +116,8 @@ public class ExchangeShipWriteService
    *
    * @param caller the client, installation and member
    * @param changeSet the changes
-   * @return the counts, the mission units the removals detached, and the detail of every op that
-   *     was not applied
+   * @return the counts, the mission units the removals and retypes detached, and the detail of
+   *     every op that was not applied
    * @throws BadRequestException when an op lacks a field its kind requires
    * @throws ExchangeProblemException {@code 409 MASS_CHANGE_CONFIRMATION_REQUIRED} when the batch
    *     removes too much; nothing is written then
@@ -177,7 +181,8 @@ public class ExchangeShipWriteService
 
   /**
    * Writes the planned links, creates, updates and removals, counting the mission units the
-   * removals detach, and refreshes the member's hangar afterwards.
+   * removals and the retypes to a concept type detach, and refreshes the member's hangar
+   * afterwards.
    *
    * @param caller the caller
    * @param batch the change set's id
@@ -313,9 +318,11 @@ public class ExchangeShipWriteService
       locationId = location.get().getId();
     }
     UnitTarget unit = unitTarget(op);
+    ShipOrigin origin = requestedOrigin(op);
     if (op.shipId() == null) {
-      if (!type.acceptableFor(null)) {
-        return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+      String refusal = type.refusal(null, origin);
+      if (refusal != null) {
+        return ExchangeChangeSetAdapter.skip(REJECTED, refusal);
       }
       if (!unitAllowed(unit, memberships)) {
         return ExchangeChangeSetAdapter.skip(REJECTED, ORG_UNIT_NOT_ALLOWED);
@@ -335,7 +342,7 @@ public class ExchangeShipWriteService
                   Boolean.TRUE.equals(op.fitted()),
                   null,
                   null,
-                  requestedOrigin(op)),
+                  origin),
               unit));
     }
     UUID shipId = parse(op.shipId());
@@ -357,8 +364,9 @@ public class ExchangeShipWriteService
     if (op.version() == null || !op.version().equals(ship.getVersion())) {
       return staleVersion(caller, ownedId);
     }
-    if (!type.acceptableFor(ship)) {
-      return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+    String refusal = type.refusal(ship, origin);
+    if (refusal != null) {
+      return ExchangeChangeSetAdapter.skip(REJECTED, refusal);
     }
     String linked = links.externalOf(ownedId);
     if (linked != null && !linked.equals(externalId)) {
@@ -374,7 +382,6 @@ public class ExchangeShipWriteService
     if (move != null && !Objects.equals(op.orgUnitVersion(), move.expectedVersion())) {
       return ExchangeChangeSetAdapter.skip(REJECTED, ORG_UNIT_VERSION_CONFLICT);
     }
-    ShipOrigin origin = requestedOrigin(op);
     if (origin != null && origin != ship.effectiveOrigin() && ship.isOriginLocked()) {
       return ExchangeChangeSetAdapter.skip(REJECTED, ORIGIN_LOCKED);
     }
@@ -384,10 +391,12 @@ public class ExchangeShipWriteService
             Objects.requireNonNull(type.shipTypeId()),
             insurance,
             locationId,
-            op.fitted() == null ? ship.isFitted() : op.fitted(),
+            !type.conceptShip() && Objects.requireNonNullElse(op.fitted(), ship.isFitted()),
             ship.getVersion(),
             null,
-            origin == null ? ship.effectiveOrigin() : origin);
+            type.conceptShip()
+                ? ShipOrigin.PLEDGE
+                : Objects.requireNonNullElse(origin, ship.effectiveOrigin()));
     boolean changes = !State.of(ship).synced().equals(State.of(dto));
     if (!changes && move == null && linked != null) {
       return ExchangeChangeSetAdapter.skip(UNCHANGED, null);
@@ -441,8 +450,10 @@ public class ExchangeShipWriteService
           ? ExchangeChangeSetAdapter.skip(REJECTED, REMOVED_ELSEWHERE)
           : ExchangeChangeSetAdapter.removedByPatch(patchChange);
     }
-    if (!type.acceptableFor(null)) {
-      return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+    ShipOrigin origin = requestedOrigin(op);
+    String refusal = type.refusal(null, origin);
+    if (refusal != null) {
+      return ExchangeChangeSetAdapter.skip(REJECTED, refusal);
     }
     UnitTarget unit = unitTarget(op);
     if (!unitAllowed(unit, memberships)) {
@@ -464,7 +475,7 @@ public class ExchangeShipWriteService
                 Boolean.TRUE.equals(op.fitted()),
                 null,
                 null,
-                requestedOrigin(op)),
+                origin),
             unit));
   }
 
@@ -528,7 +539,8 @@ public class ExchangeShipWriteService
    * @param caller the caller
    * @param batch the change set's id
    * @param planned the change
-   * @return the mission units a removal detached, otherwise 0
+   * @return the mission units a removal, or an update retyping the ship to a concept type,
+   *     detached; otherwise 0
    */
   private int execute(
       @NotNull ExchangeCaller caller, @NotNull UUID batch, @NotNull Change planned) {
@@ -564,8 +576,12 @@ public class ExchangeShipWriteService
       }
       case Update update -> {
         State after = update.before();
+        int detached = 0;
         if (update.changes()) {
-          after = State.of(shipCommands.updateShip(caller.member(), update.shipId(), update.dto()));
+          ShipUpdate updated =
+              shipCommands.updateShip(caller.member(), update.shipId(), update.dto());
+          after = State.of(updated.ship());
+          detached = updated.detachedUnits();
         }
         if (update.move() != null) {
           after =
@@ -585,7 +601,7 @@ public class ExchangeShipWriteService
             update.removal(),
             update.before().toJournal(),
             after.toJournal());
-        yield 0;
+        yield detached;
       }
       case Remove remove -> {
         int detached = shipCommands.deleteShip(caller.member(), remove.shipId());

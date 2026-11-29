@@ -163,7 +163,6 @@ class HangarPagePatternRenderTest {
         0L,
         null,
         null,
-        null,
         false);
   }
 
@@ -215,7 +214,6 @@ class HangarPagePatternRenderTest {
             4L,
             null,
             null,
-            null,
             false);
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
         .thenReturn(page(List.of(assigned), 1L));
@@ -243,18 +241,18 @@ class HangarPagePatternRenderTest {
   }
 
   /**
-   * An imported ship shows its production status as a chip and its pledge id, date, price and the
-   * melt and gift flags under its name; a ship without imported data shows neither
-   * (REQ-HANGAR-015).
+   * An imported ship shows its pledge id, date, price and the melt and gift flags under its name,
+   * and a ship without imported data shows none; an imported concept ship carries only its type's
+   * chip, no status of its own (REQ-HANGAR-015, REQ-P4K-081).
    */
   @Test
   @WithMockUser
-  void rendersTheImportedProductionStatusAndPledge() throws Exception {
+  void rendersTheImportedPledgeAndOnlyTheTypeChip() throws Exception {
     ShipDto imported =
         new ShipDto(
             UUID.randomUUID(),
             null,
-            type("Arrastra", "RSI"),
+            conceptType("Arrastra", "RSI"),
             "LTI",
             null,
             false,
@@ -262,7 +260,6 @@ class HangarPagePatternRenderTest {
             null,
             3L,
             0L,
-            "IN_CONCEPT",
             new ShipPledgeDto(
                 "113735507",
                 LocalDate.of(2026, 10, 14),
@@ -279,8 +276,8 @@ class HangarPagePatternRenderTest {
     String html = render("/hangar");
 
     assertThat(html)
-        .containsPattern(
-            "class=\"chip chip--warning\" data-testid=\"hangar-ship-production\">Konzept<")
+        .containsPattern("data-testid=\"type-status-concept-ship\"[^>]*>Konzeptschiff<")
+        .doesNotContain("hangar-ship-production")
         .contains("Pledge #113735507")
         .contains(" · 14.10.2026")
         .contains(" · 1.275,00 USD")
@@ -311,7 +308,6 @@ class HangarPagePatternRenderTest {
             new SquadronReferenceDto(unitId, "Owner SK", "OSK"),
             3L,
             4L,
-            null,
             null,
             null,
             false);
@@ -475,7 +471,6 @@ class HangarPagePatternRenderTest {
         ship.owningSquadron(),
         ship.version(),
         ship.owningOrgUnitVersion(),
-        ship.productionStatus(),
         ship.pledge(),
         origin,
         false);
@@ -611,7 +606,6 @@ class HangarPagePatternRenderTest {
         ship.owningSquadron(),
         ship.version(),
         ship.owningOrgUnitVersion(),
-        ship.productionStatus(),
         ship.pledge(),
         new ShipOriginDto("PLEDGE", false),
         false);

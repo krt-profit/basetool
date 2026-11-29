@@ -72,7 +72,8 @@ public record ExchangeShipChangeSet(
    * @param orgUnitVersion the ship's unit counter the client last saw; required to change the unit
    *     of a ship the server knows
    * @param origin {@code PLEDGE}, {@code IN_GAME} or {@code UNKNOWN}; {@code null} keeps the stored
-   *     origin, and a new ship without one is {@code UNKNOWN}
+   *     origin, a new ship without one is {@code UNKNOWN}, and a ship of a concept type is always
+   *     {@code PLEDGE}
    */
   @Schema(name = "ExchangeShipOp")
   public record Op(

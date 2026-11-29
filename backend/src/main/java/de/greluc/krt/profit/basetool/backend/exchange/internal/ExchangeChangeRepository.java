@@ -30,8 +30,22 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Reads and purges the trigger-written exchange change feed (REQ-XCH-013, ADR-0224). */
+/**
+ * Reads and purges the trigger-written exchange change feed, and re-announces the ships of a ship
+ * type through the same database function its trigger uses (REQ-XCH-013, REQ-XCH-017, ADR-0224).
+ */
 public interface ExchangeChangeRepository extends JpaRepository<ExchangeChange, Long> {
+
+  /**
+   * Brings every ship of a ship type, of every member, into the ship feed again, each at most once
+   * per writing transaction, through {@code exchange_record_ship_type_ships} (V461). Runs in the
+   * caller's writing transaction.
+   *
+   * @param shipTypeId the ship type
+   * @return how many ships this call announced
+   */
+  @Query(value = "SELECT exchange_record_ship_type_ships(:shipTypeId)", nativeQuery = true)
+  int announceShipsOfType(@Param("shipTypeId") UUID shipTypeId);
 
   /**
    * Returns the oldest transaction id still running; every entry of a lower one is final.

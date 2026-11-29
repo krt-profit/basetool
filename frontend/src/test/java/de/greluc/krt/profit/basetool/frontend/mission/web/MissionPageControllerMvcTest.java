@@ -2121,7 +2121,6 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
             false);
     de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto outsiderShip =
         new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
@@ -2135,7 +2134,6 @@ class MissionPageControllerMvcTest {
             null,
             1L,
             0L,
-            null,
             null,
             null,
             false);
@@ -2292,7 +2290,6 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
             false);
     de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto assignedShip =
         new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
@@ -2308,7 +2305,6 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
             false);
     de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto strayShip =
         new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
@@ -2322,7 +2318,6 @@ class MissionPageControllerMvcTest {
             null,
             1L,
             0L,
-            null,
             null,
             null,
             false);

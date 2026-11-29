@@ -86,19 +86,20 @@ public interface ShipCommands {
 
   /**
    * Updates one of the member's ships, checking the version when the payload carries one; audited
-   * as {@code HANGAR_SHIP_UPDATED} when a field changed.
+   * as {@code HANGAR_SHIP_UPDATED} when a field changed. A retype to a concept type releases the
+   * ship from the units of unfinished missions (REQ-HANGAR-006).
    *
    * @param member the owning member
    * @param shipId the ship
    * @param ship the update payload
-   * @return the persisted ship
+   * @return the persisted ship and how many mission units released it
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the ship does not
    *     exist
    * @throws org.springframework.security.access.AccessDeniedException when the member does not own
    *     the ship
    */
   @NotNull
-  Ship updateShip(@NotNull UUID member, @NotNull UUID shipId, @NotNull ShipRequestDto ship);
+  ShipUpdate updateShip(@NotNull UUID member, @NotNull UUID shipId, @NotNull ShipRequestDto ship);
 
   /**
    * Deletes one of the member's ships after detaching it from its mission units; audited as {@code

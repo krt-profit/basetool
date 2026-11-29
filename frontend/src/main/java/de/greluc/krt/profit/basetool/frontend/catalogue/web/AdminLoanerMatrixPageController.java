@@ -66,9 +66,6 @@ public class AdminLoanerMatrixPageController {
   /** The model attribute of the banner „Loaner-Matrix wartet", absent while no revision waits. */
   static final String WAITING = "loanerWaiting";
 
-  /** The page's view. */
-  private static final String VIEW = "catalogue/admin/loaner-matrix";
-
   /** Reads the matrix. */
   private final LoanerMatrixBackendClient loanerMatrixClient;
 
@@ -90,7 +87,9 @@ public class AdminLoanerMatrixPageController {
         "overview", Objects.requireNonNullElse(overview, LoanerMatrixOverviewDto.EMPTY));
     LoanerMatrixPendingDto pending = overview == null ? null : overview.pending();
     model.addAttribute(WAITING, pending == null ? null : pending.waiting());
-    return REVISIONS_FRAGMENT.equals(fragment) ? VIEW + " :: " + REVISIONS_FRAGMENT : VIEW;
+    return REVISIONS_FRAGMENT.equals(fragment)
+        ? "catalogue/admin/loaner-matrix :: revisions"
+        : "catalogue/admin/loaner-matrix";
   }
 
   /**
@@ -110,6 +109,8 @@ public class AdminLoanerMatrixPageController {
     model.addAttribute("texts", Objects.requireNonNullElse(texts, LoanerMatrixTextsDto.EMPTY));
     model.addAttribute(
         WAITING, SectionFallback.load(log, "loaner-waiting", loanerMatrixClient::waiting, null));
-    return TEXTS_FRAGMENT.equals(fragment) ? VIEW + " :: " + TEXTS_FRAGMENT : VIEW;
+    return TEXTS_FRAGMENT.equals(fragment)
+        ? "catalogue/admin/loaner-matrix :: texts"
+        : "catalogue/admin/loaner-matrix";
   }
 }

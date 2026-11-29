@@ -18,8 +18,9 @@
  */
 
 /**
- * Regression tests for the hangar dialogs' ship-type picker (REQ-P4K-022): the manufacturer filter,
- * the manufacturer mark and the choice of a ship type the filter had hidden.
+ * Regression tests for the hangar dialogs' ship-type picker (REQ-P4K-022, REQ-HANGAR-002): the
+ * manufacturer filter, its option groups, the manufacturer mark and the choice of a ship type the
+ * filter had hidden.
  */
 
 import assert from 'node:assert/strict';
@@ -35,6 +36,7 @@ class FakeOption {
     constructor(value, manufacturerId) {
         this.value = value;
         this.manufacturerId = manufacturerId;
+        this.parentElement = null;
     }
 
     getAttribute(name) {
@@ -42,17 +44,52 @@ class FakeOption {
     }
 }
 
-/** A select that, like the browser's, holds only a value one of its current options carries. */
-class FakeSelect {
-    /** @param {FakeOption[]} options the options */
-    constructor(options) {
+/** An option group that, like the browser's, re-parents the options it is given. */
+class FakeGroup {
+    /**
+     * @param {string} label the group's label
+     * @param {FakeOption[]} options the group's options
+     */
+    constructor(label, options) {
+        this.label = label;
+        this.children = [];
+        this.parentElement = null;
+        this.replaceChildren(...options);
+    }
+
+    get childElementCount() {
+        return this.children.length;
+    }
+
+    querySelectorAll() {
+        return this.children;
+    }
+
+    replaceChildren(...options) {
         this.children = options;
+        options.forEach((option) => {
+            option.parentElement = this;
+        });
+    }
+}
+
+/**
+ * A select that, like the browser's, lists the options of its groups among its own and holds only a
+ * value one of its current options carries.
+ */
+class FakeSelect {
+    /** @param {(FakeOption | FakeGroup)[]} children the options and option groups */
+    constructor(children) {
+        this.children = [];
         this.chosen = '';
         this.listeners = {};
+        this.replaceChildren(...children);
     }
 
     get options() {
-        return this.children;
+        return this.children.flatMap((child) =>
+            child instanceof FakeGroup ? child.children : [child],
+        );
     }
 
     get value() {
@@ -60,25 +97,38 @@ class FakeSelect {
     }
 
     set value(v) {
-        this.chosen = this.children.some((o) => o.value === v) ? v : '';
+        this.chosen = this.options.some((o) => o.value === v) ? v : '';
     }
 
     get selectedOptions() {
-        const option = this.children.find((o) => o.value === this.chosen);
+        const option = this.options.find((o) => o.value === this.chosen);
         return option ? [option] : [];
     }
 
-    replaceChildren(...options) {
-        this.children = options;
-        if (!options.some((o) => o.value === this.chosen)) this.chosen = '';
+    querySelectorAll(selector) {
+        return selector === 'optgroup'
+            ? this.children.filter((child) => child instanceof FakeGroup)
+            : this.options;
+    }
+
+    replaceChildren(...children) {
+        this.children = children;
+        children.forEach((child) => {
+            child.parentElement = this;
+        });
+        if (!this.options.some((o) => o.value === this.chosen)) this.chosen = '';
     }
 
     addEventListener(type, listener) {
-        this.listeners[type] = listener;
+        (this.listeners[type] ??= []).push(listener);
+    }
+
+    dispatchEvent(event) {
+        (this.listeners[event.type] ?? []).forEach((listener) => listener(event));
     }
 
     fire(type) {
-        this.listeners[type]();
+        this.dispatchEvent(new Event(type));
     }
 }
 
@@ -95,25 +145,51 @@ class FakeMark {
     }
 }
 
-/** Builds a picker over two manufacturers with one ship type each. */
-function picker() {
+/**
+ * Builds a picker over two manufacturers.
+ *
+ * @param {(FakeOption | FakeGroup)[]} [types] the ship-type options after the empty choice; one
+ *     type per manufacturer by default
+ */
+function picker(types = [new FakeOption('t-1', 'm-1'), new FakeOption('t-2', 'm-2')]) {
     const manufacturer = new FakeSelect([
         new FakeOption('', null),
         new FakeOption('m-1', null),
         new FakeOption('m-2', null),
     ]);
-    const shipType = new FakeSelect([
-        new FakeOption('', null),
-        new FakeOption('t-1', 'm-1'),
-        new FakeOption('t-2', 'm-2'),
-    ]);
+    const shipType = new FakeSelect([new FakeOption('', null), ...types]);
     const marks = [new FakeMark('m-1'), new FakeMark('m-2')];
     const preview = { querySelectorAll: () => marks };
-    const context = vm.createContext({});
+    const context = vm.createContext({ Event });
     vm.runInContext(flattenModule('hangar/ship-type-picker.js'), context);
     const choose = vm.runInContext('bindShipTypePicker', context)(manufacturer, shipType, preview);
     const shown = () => marks.filter((m) => !m.hidden).map((m) => m.id);
-    return { manufacturer, shipType, choose, shown };
+    let changes = 0;
+    shipType.addEventListener('change', () => {
+        changes += 1;
+    });
+    return { manufacturer, shipType, choose, shown, changes: () => changes };
+}
+
+/** Builds a picker whose types sit in a flight-ready and a concept-ship group. */
+function groupedPicker() {
+    return picker([
+        new FakeGroup('ready', [new FakeOption('t-1', 'm-1'), new FakeOption('t-2', 'm-2')]),
+        new FakeGroup('concept', [new FakeOption('t-3', 'm-1')]),
+    ]);
+}
+
+/**
+ * Lists a select's children as their values, each group as its label and its options' values.
+ *
+ * @param {FakeSelect} select the select
+ */
+function layout(select) {
+    return select.children.map((child) =>
+        child instanceof FakeGroup
+            ? [child.label, child.children.map((o) => o.value)]
+            : child.value,
+    );
 }
 
 let failures = 0;
@@ -161,6 +237,34 @@ test('the add dialog starts without a type and without a mark', () => {
     p.choose('');
     assert.equal(p.shipType.value, '');
     assert.deepEqual(p.shown(), []);
+});
+
+test('the manufacturer filter keeps the option groups and leaves out a group it empties', () => {
+    const p = groupedPicker();
+    p.manufacturer.value = 'm-2';
+    p.manufacturer.fire('change');
+    assert.deepEqual(layout(p.shipType), ['', ['ready', ['t-2']]]);
+    p.manufacturer.value = '';
+    p.manufacturer.fire('change');
+    assert.deepEqual(layout(p.shipType), ['', ['ready', ['t-1', 't-2']], ['concept', ['t-3']]]);
+});
+
+test('a filter that hides the chosen type clears it and fires change', () => {
+    const p = groupedPicker();
+    p.choose('t-3');
+    p.manufacturer.value = 'm-2';
+    p.manufacturer.fire('change');
+    assert.equal(p.shipType.value, '');
+    assert.equal(p.changes(), 1);
+});
+
+test('a filter that keeps the chosen type fires no change', () => {
+    const p = groupedPicker();
+    p.choose('t-2');
+    p.manufacturer.value = 'm-2';
+    p.manufacturer.fire('change');
+    assert.equal(p.shipType.value, 't-2');
+    assert.equal(p.changes(), 0);
 });
 
 if (failures > 0) {

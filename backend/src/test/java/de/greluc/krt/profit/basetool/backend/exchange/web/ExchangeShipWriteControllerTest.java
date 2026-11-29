@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -77,8 +79,9 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * A client's ship changes, relayed from the ingest gateway: links before creates, version-checked
  * updates and removals through the Hangar, the mission detachment reported, ships removed elsewhere
- * brought back only with the member's consent, and the mass-change guard (REQ-XCH-017, REQ-XCH-021,
- * REQ-XCH-022). Writes commit.
+ * brought back only with the member's consent, concept types held as {@code PLEDGE} and types no
+ * member may hold refused per op, and the mass-change guard (REQ-XCH-017, REQ-XCH-021, REQ-XCH-022,
+ * REQ-P4K-080). Writes commit.
  */
 @SpringBootTest
 class ExchangeShipWriteControllerTest {
@@ -87,6 +90,7 @@ class ExchangeShipWriteControllerTest {
   private static final String GATEWAY = "55555555-5555-5555-5555-555555555555";
   private static final String KEY = "Kx9_" + "s".repeat(39);
   private static final String OTHER_KEY = "Lx9_" + "s".repeat(39);
+  private static final String LTI = "{\"kind\":\"LTI\"}";
 
   @Autowired private WebApplicationContext context;
   @Autowired private UserRepository userRepository;
@@ -655,29 +659,220 @@ class ExchangeShipWriteControllerTest {
   }
 
   @Test
-  void aTypeTheGameFilesDoNotListCreatesNoShipButAShipKeepingItStillUpdates() throws Exception {
+  void aTypeNoMemberMayHoldIsRejectedButAShipKeepingItStillUpdates() throws Exception {
     UUID cutlass = shipType("Cutlass Black");
-    UUID kraken = shipType("Kraken", null);
-    UUID concept = ship(member, "Concept", kraken, "LTI");
+    UUID edition = shipType("Kraken Edition", null);
+    UUID hiddenConcept = conceptType("Hidden Concept", true);
+    UUID oldEdition = ship(member, "Old edition", edition, "LTI");
     UUID flyable = ship(member, "Flyable", cutlass, "LTI");
 
     change(
             ops(
-                upsert("vk-1", null, null, kraken, null, "{\"kind\":\"LTI\"}", null),
-                upsert("vk-2", flyable, 0L, kraken, "Flyable", "{\"kind\":\"LTI\"}", null),
-                upsert("vk-3", concept, 0L, kraken, "Renamed", "{\"kind\":\"LTI\"}", null)))
+                upsert("vk-1", null, null, edition, null, LTI, null),
+                upsert("vk-2", null, null, hiddenConcept, null, LTI, null),
+                upsert("vk-3", flyable, 0L, edition, "Flyable", LTI, null),
+                upsert("vk-4", oldEdition, 0L, edition, "Renamed", LTI, null)))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.applied").value(1))
-        .andExpect(jsonPath("$.results[0].result").value("unmatched"))
-        .andExpect(jsonPath("$.results[0].reason").value("UNMATCHED"))
-        .andExpect(jsonPath("$.results[1].result").value("unmatched"))
-        .andExpect(jsonPath("$.results[1].reason").value("UNMATCHED"));
+        .andExpect(jsonPath("$.results[0].result").value("rejected"))
+        .andExpect(jsonPath("$.results[0].reason").value("SHIP_TYPE_NOT_HOLDABLE"))
+        .andExpect(jsonPath("$.results[1].result").value("rejected"))
+        .andExpect(jsonPath("$.results[1].reason").value("SHIP_TYPE_NOT_HOLDABLE"))
+        .andExpect(jsonPath("$.results[2].result").value("rejected"))
+        .andExpect(jsonPath("$.results[2].reason").value("SHIP_TYPE_NOT_HOLDABLE"));
 
     assertThat(ships(member)).isEqualTo(2);
-    assertThat(jdbc.queryForObject("SELECT name FROM ship WHERE id = ?", String.class, concept))
+    assertThat(jdbc.queryForObject("SELECT name FROM ship WHERE id = ?", String.class, oldEdition))
         .isEqualTo("Renamed");
-    assertThat(
-            jdbc.queryForObject("SELECT ship_type_id FROM ship WHERE id = ?", UUID.class, flyable))
-        .isEqualTo(cutlass);
+    assertThat(typeOf(flyable)).isEqualTo(cutlass);
+  }
+
+  @Test
+  void aConceptTypeCreatesAndRetypesShipsThatReadPledge() throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID javelin = conceptType("Javelin", false);
+    UUID unsure = ship(member, "Unsure", cutlass, "LTI");
+    UUID bought = ship(member, "Bought", cutlass, "LTI");
+    jdbc.update("UPDATE ship SET origin = 'IN_GAME' WHERE id = ?", bought);
+
+    change(
+            ops(
+                upsert("vk-1", null, null, javelin, "Concept", LTI, null),
+                withOrigin(upsert("vk-2", null, null, javelin, "Pledged", LTI, null), "PLEDGE"),
+                upsert("vk-3", unsure, 0L, javelin, "Unsure", LTI, null),
+                upsert("vk-4", bought, 0L, javelin, "Bought", LTI, null)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(4));
+
+    assertThat(originByName("Concept")).isEqualTo("PLEDGE");
+    assertThat(originByName("Pledged")).isEqualTo("PLEDGE");
+    assertThat(originByName("Unsure")).isEqualTo("PLEDGE");
+    assertThat(originByName("Bought")).isEqualTo("PLEDGE");
+    assertThat(typeOf(unsure)).isEqualTo(javelin);
+  }
+
+  @Test
+  void anInGameOrUnknownOriginForAConceptTypeIsRejectedByTheTypeRuleBeforeTheImportLock()
+      throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID javelin = conceptType("Javelin", false);
+    UUID concept = pledgedShip("Concept", javelin);
+    UUID flyable = ship(member, "Flyable", cutlass, "LTI");
+    UUID locked = ship(member, "Locked", cutlass, "LTI");
+    jdbc.update("UPDATE ship SET origin_locked = TRUE WHERE id = ?", locked);
+
+    change(
+            ops(
+                withOrigin(upsert("vk-1", null, null, javelin, "New", LTI, null), "IN_GAME"),
+                withOrigin(upsert("vk-2", null, null, javelin, "Other", LTI, null), "UNKNOWN"),
+                withOrigin(upsert("vk-3", concept, 0L, javelin, "Concept", LTI, null), "IN_GAME"),
+                withOrigin(upsert("vk-4", flyable, 0L, javelin, "Flyable", LTI, null), "UNKNOWN"),
+                withOrigin(upsert("vk-5", locked, 0L, javelin, "Locked", LTI, null), "IN_GAME")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(0))
+        .andExpect(jsonPath("$.results[*].result").value(everyItem(is("rejected"))))
+        .andExpect(jsonPath("$.results[*].reason").value(everyItem(is("ORIGIN_SET_BY_TYPE"))))
+        .andExpect(jsonPath("$.results.length()").value(5));
+
+    assertThat(ships(member)).isEqualTo(3);
+    assertThat(typeOf(flyable)).isEqualTo(cutlass);
+    assertThat(typeOf(locked)).isEqualTo(cutlass);
+    assertThat(column("version", concept)).isZero();
+  }
+
+  @Test
+  void aShipRetypedAwayFromAConceptTypeKeepsPledgeAndTakesAnotherOriginAgain() throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID javelin = conceptType("Javelin", false);
+    UUID concept = pledgedShip("Concept", javelin);
+
+    change(ops(upsert("vk-1", concept, 0L, cutlass, "Concept", LTI, null)))
+        .andExpect(jsonPath("$.applied").value(1));
+    assertThat(originByName("Concept")).isEqualTo("PLEDGE");
+
+    change(
+            ops(
+                withOrigin(
+                    upsert(
+                        "vk-1", concept, column("version", concept), cutlass, "Concept", LTI, null),
+                    "IN_GAME")))
+        .andExpect(jsonPath("$.applied").value(1));
+    assertThat(originByName("Concept")).isEqualTo("IN_GAME");
+  }
+
+  @Test
+  void aRetypeToAConceptTypeReleasesTheShipFromItsUnfinishedMissionUnitsAndCountsThem()
+      throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID javelin = conceptType("Javelin", false);
+    UUID first = ship(member, "Blackbird", cutlass, "LTI");
+    UUID planned = mission("PLANNED");
+    UUID completed = mission("COMPLETED");
+    UUID open = missionUnit(planned, first);
+    UUID kept = missionUnit(completed, first);
+    String retype = upsert("vk-1", first, 0L, javelin, "Blackbird", LTI, null);
+
+    change(dryRun(retype))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(1))
+        .andExpect(jsonPath("$.detachedFromMissions").value(0));
+    assertThat(shipOfUnit(open)).isEqualTo(first);
+    assertThat(typeOf(first)).isEqualTo(cutlass);
+
+    change(ops(retype))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(1))
+        .andExpect(jsonPath("$.detachedFromMissions").value(1));
+
+    assertThat(typeOf(first)).isEqualTo(javelin);
+    assertThat(shipOfUnit(open)).isNull();
+    assertThat(shipOfUnit(kept)).isEqualTo(first);
+    assertThat(audit("MISSION_UNIT_UPDATED", planned)).isEqualTo(1);
+    assertThat(audit("MISSION_UNIT_UPDATED", completed)).isZero();
+  }
+
+  @Test
+  void theMassChangeGuardCountsTheMembersConceptShipsInItsDenominator() throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID javelin = conceptType("Javelin", false);
+    List<UUID> flyable =
+        IntStream.range(0, 20).mapToObj(i -> ship(member, "Ship " + i, cutlass, "LTI")).toList();
+    IntStream.range(0, 5).forEach(i -> pledgedShip("Concept " + i, javelin));
+    String removals =
+        flyable.subList(0, 5).stream().map(id -> remove(id, 0L)).collect(Collectors.joining(","));
+
+    change("{\"ops\":[" + removals + "]}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(5));
+    assertThat(ships(member)).isEqualTo(20);
+  }
+
+  @Test
+  void anUpdateRenamingAShipToAConceptTypeCountsAsARemoval() throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID javelin = conceptType("Javelin", false);
+    List<UUID> hangar =
+        IntStream.range(0, 10).mapToObj(i -> ship(member, "Ship " + i, cutlass, "LTI")).toList();
+    String removals =
+        hangar.subList(0, 4).stream().map(id -> remove(id, 0L)).collect(Collectors.joining(","));
+
+    change(
+            "{\"ops\":["
+                + removals
+                + ","
+                + upsert("vk-9", hangar.get(9), 0L, javelin, "Other", LTI, null)
+                + "]}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+    assertThat(ships(member)).isEqualTo(10);
+    assertThat(typeOf(hangar.get(9))).isEqualTo(cutlass);
+  }
+
+  private @Nullable UUID typeOf(@NotNull UUID ship) {
+    return jdbc.queryForObject("SELECT ship_type_id FROM ship WHERE id = ?", UUID.class, ship);
+  }
+
+  private @Nullable UUID shipOfUnit(@NotNull UUID unit) {
+    return jdbc.queryForObject("SELECT ship_id FROM mission_unit WHERE id = ?", UUID.class, unit);
+  }
+
+  /**
+   * Wraps ops into a dry-run change set.
+   *
+   * @param ops the ops as JSON
+   * @return the change set as JSON
+   */
+  private static @NotNull String dryRun(@NotNull String... ops) {
+    return "{\"dryRun\":true,\"ops\":[" + String.join(",", ops) + "]}";
+  }
+
+  /**
+   * Inserts a ship of the member stored {@code PLEDGE}, as the Hangar keeps a concept ship.
+   *
+   * @param name the ship's name
+   * @param type its type
+   * @return its id
+   */
+  private @NotNull UUID pledgedShip(@NotNull String name, @NotNull UUID type) {
+    UUID id = ship(member, name, type, "LTI");
+    jdbc.update("UPDATE ship SET origin = 'PLEDGE' WHERE id = ?", id);
+    return id;
+  }
+
+  /**
+   * Inserts a ship type the game files list and the override marks a concept ship.
+   *
+   * @param name its name
+   * @param hidden whether an administrator hid it
+   * @return its id
+   */
+  private @NotNull UUID conceptType(@NotNull String name, boolean hidden) {
+    UUID id = shipType(name);
+    jdbc.update(
+        "UPDATE ship_type SET concept_override = 'CONCEPT_SHIP', hidden = ? WHERE id = ?",
+        hidden,
+        id);
+    return id;
   }
 
   @Test
@@ -918,6 +1113,12 @@ class ExchangeShipWriteControllerTest {
     UUID id = UUID.randomUUID();
     jdbc.update("INSERT INTO mission (id, name, version) VALUES (?, ?, 0)", id, "Op " + id);
     missions.add(id);
+    return id;
+  }
+
+  private @NotNull UUID mission(@NotNull String status) {
+    UUID id = mission();
+    jdbc.update("UPDATE mission SET status = ? WHERE id = ?", status, id);
     return id;
   }
 

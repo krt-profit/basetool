@@ -3,6 +3,28 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-11-29
+
+- **Changed: concept ships in ship change sets.** A create, or a change of a ship's type, may name
+  every ship type `catalog/resolve` answers with `holdable: true`, a concept ship the Basetool does
+  not hide included. One case moves: an `upsert` that would create a ship of, or change a ship to, a
+  type with `holdable: false` was `unmatched` `UNMATCHED` and is now `rejected` with the new reason
+  `SHIP_TYPE_NOT_HOLDABLE`. A ship of a concept type is always `PLEDGE`: an `upsert` without
+  `origin` stores `PLEDGE` for it, and `IN_GAME` or `UNKNOWN` for it is `rejected` with the new
+  reason `ORIGIN_SET_BY_TYPE`, which comes before `ORIGIN_LOCKED`. A change to a concept type
+  detaches the ship from the units of planned and active missions, counted in
+  `detachedFromMissions`. Never send loaners as ships ([ships](resources/ships.md),
+  [errors](errors.md)). No schema changes beyond descriptions.
+- **New: the status of a ship type.** A ship type that `catalog/resolve` answers, as `ref` and as
+  each candidate, carries `holdable` (whether a member may hold a ship of it) and `typeStatus`
+  (`FLIGHT_READY`, `IN_CONCEPT`, `IN_PRODUCTION`, `CONCEPT_SHIP` or `NOT_IN_GAME`), for every
+  exchange scope ([catalogue](resources/catalog.md)). Every ship of `GET /exchange/v1/me/ships`
+  carries its type's `typeStatus` and is in the feed again when that status changes; at this
+  release every ship is in the feed once, so a client holding a cursor learns the statuses without a
+  new snapshot ([ships](resources/ships.md#a-ship)). A ship of a concept type is an ordinary entry
+  and reads `PLEDGE`. Additive: two optional fields of `item-ref` and one of `ship`; the sandbox
+  seeds a concept ship type and a ship of it ([sandbox](sandbox.md)).
+
 ## 2026-11-24
 
 - **New: job orders.** The job orders of all three kinds that the member relates to, and writes on

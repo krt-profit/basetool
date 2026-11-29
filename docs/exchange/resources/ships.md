@@ -19,10 +19,27 @@ purchase date and no price. The one exception is the coarse `origin` of a ship.
 | `orgUnit` | `{id, name, shorthand, kind}` of the [org unit](org-units.md) the ship belongs to; absent when it belongs to none. |
 | `orgUnitVersion` | The counter of the ship's org unit. It moves only when the unit changes, and `version` does not move with it. |
 | `origin` | `PLEDGE` (bought on the RSI website), `IN_GAME` (bought with in-game currency) or `UNKNOWN` (not chosen yet). A patch wipe can remove only `IN_GAME` ships; `UNKNOWN` counts as pledged. |
+| `typeStatus` | The status of the ship's type, the mark the Basetool shows beside it (see below). |
 
 **Origin.** A ship from a hangar file import, or with an RSI pledge id, is locked to `PLEDGE`: it
 always reads `PLEDGE`, whatever was chosen before. The lock comes from the server and does not move
 `version`, but the ship is in the feed again when an import locks it.
+
+**Type status.** `typeStatus` says whether the ship's type can be flown in the game:
+
+| Value | Meaning |
+| --- | --- |
+| `FLIGHT_READY` | The game files list the type and it is no concept ship. |
+| `IN_CONCEPT` | A concept ship RSI lists as in concept. |
+| `IN_PRODUCTION` | A concept ship RSI lists as in production. |
+| `CONCEPT_SHIP` | A concept ship whose production status the Basetool does not hold. |
+| `NOT_IN_GAME` | The game files do not list the type, and it is no concept ship. |
+
+A concept ship is a type a member may hold but no player can fly yet. A ship of a concept type is an
+ordinary entry of the feed and always reads `PLEDGE`. Hiding a ship type in the Basetool does not
+change its status. The server always sends `typeStatus`; it stays optional in `v1`, which only
+grows, so treat a value you do not know like `CONCEPT_SHIP`. Use it in place of UEX's
+`is_concept`, which decides nothing in the Basetool.
 
 ## Reading the ships — `GET /exchange/v1/me/ships`
 
@@ -33,7 +50,10 @@ member's own ships are in it; a ship given to another member arrives as a tombst
 A ship is in the feed again when its unit changes, and when its unit is renamed or gets a new
 shorthand; so the `orgUnit` you hold is never stale. It is also in the feed again when the
 `name`, `uex` or `guid` of its `location` changes, so the `location` you hold is never stale
-either. Read `orgUnit` as the ship's unit
+either. And it is in the feed again when the status of its type changes, for every member holding
+that type: a type the Basetool marks a concept ship or lifts the mark from, or one the game files
+come to list or stop listing, so the `typeStatus` you hold is never stale. Read `orgUnit` as the
+ship's unit
 as it is now: it need not be one of the units `GET /exchange/v1/me/org-units` lists, for example
 after the member left that unit.
 
@@ -84,15 +104,34 @@ Send an `Idempotency-Key` and a change set of 1 to 500 ops, `dryRun` optional:
 An `upsert` writes `shipType`, `name`, `insurance` and `location` as sent: leaving out `name` or
 `location` clears it, so send the ship's current values — the server's, or the member's change to
 them — with every `upsert`. Only an absent `fitted` or `origin` keeps the ship's value; a new ship
-without `fitted` is not fitted, and one without `origin` is `UNKNOWN`. `shipType` resolves as a
-`SHIP_TYPE` reference, `location` as in
+without `fitted` is not fitted, and one without `origin` is `UNKNOWN`, or `PLEDGE` for a concept
+type. `shipType` resolves as a `SHIP_TYPE` reference, `location` as in
 [the catalogue](catalog.md#warehouse-locations--get-exchangev1cataloglocations).
+
+**Ship types.** A create, or a change of a ship's type, may name every ship type that
+`catalog/resolve` answers with `holdable: true`: a flight-ready type, or a concept ship the
+Basetool does not hide. A type with `holdable: false` — a hidden concept ship, a second row of a
+game ship, an edition or a module, a type the Basetool hid or retired — is refused with
+`SHIP_TYPE_NOT_HOLDABLE`. An `upsert` that keeps the ship's current type applies, whatever that
+type has become. Resolve the types before you write and keep a refused one local; see
+[the catalogue](catalog.md).
 
 **Origin.** Send `PLEDGE` for a ship you know was pledged, for example one you read from the RSI
 hangar with a pledge id, and `IN_GAME` for one the member bought in the game. A ship the member
 added by hand without saying stays `UNKNOWN` until they choose. A change of `origin` moves the
 ship's `version`. A ship locked to `PLEDGE` refuses any other value with `ORIGIN_LOCKED`; sending
 `PLEDGE` for it changes nothing.
+
+A ship of a concept type is always `PLEDGE`: its type sets it, since no one can buy such a ship in
+the game. An `upsert` without `origin` stores `PLEDGE` for it, also when it changes a ship to a
+concept type, and `IN_GAME` or `UNKNOWN` for it is refused with `ORIGIN_SET_BY_TYPE` — also on a
+ship locked to `PLEDGE`, where this reason comes before `ORIGIN_LOCKED`. A ship changed from a
+concept type to a flight-ready one keeps `PLEDGE` and takes another `origin` again. A ship of a
+concept type is never fitted; `fitted: true` changes nothing for it.
+
+**Loaners are not ships.** Never send the loaners you read from the RSI hangar as ships. The
+server cannot tell a loaner from a ship the member bought, so an `upsert` creating one adds an own
+ship to the member's hangar.
 
 **Org unit.** `orgUnit` works differently: leaving it out never changes the ship's unit. Send it to
 choose one: the `id` of one of the units [`GET /exchange/v1/me/org-units`](org-units.md) lists, or
@@ -111,7 +150,7 @@ batch may update or remove a ship only once. How an op that is not applied is re
 | `upsert` that changes nothing on an already linked ship | `unchanged` | — |
 | `remove` of a ship that is already gone | `unchanged` | — |
 | A `shipId` the member does not own or the server never had, or a ship type that matches nothing | `unmatched` | `UNMATCHED` |
-| `upsert` that would create a ship of, or change a ship to, a ship type the Basetool does not offer: one the game files do not list, or one it hid or retired | `unmatched` | `UNMATCHED` |
+| `upsert` that would create a ship of, or change a ship to, a ship type no member may hold (`holdable: false`) | `rejected` | `SHIP_TYPE_NOT_HOLDABLE` |
 | A ship type that matches several | `ambiguous` | `AMBIGUOUS` |
 | A place without a warehouse location | `rejected` | `LOCATION_UNKNOWN` |
 | `link` or `upsert` of a ship this installation links to another id | `rejected` | `LINK_TARGET_TAKEN` |
@@ -120,27 +159,34 @@ batch may update or remove a ship only once. How an op that is not applied is re
 | `upsert` of a ship the web, the app, the system, another client, another installation or a patch change removed | `rejected` | `REMOVED_ELSEWHERE`; for a patch change the result item names it in `patchChange` |
 | `upsert` naming an `orgUnit` the member does not directly belong to | `rejected` | `ORG_UNIT_NOT_ALLOWED` |
 | `upsert` changing the unit without `orgUnitVersion`, or with one the ship no longer has | `rejected` | `ORG_UNIT_VERSION_CONFLICT` |
-| `upsert` sending another `origin` than `PLEDGE` for a ship locked to `PLEDGE` | `rejected` | `ORIGIN_LOCKED` |
+| `upsert` sending `IN_GAME` or `UNKNOWN` for a ship of a concept type: a create, an update, or a change to such a type | `rejected` | `ORIGIN_SET_BY_TYPE` |
+| `upsert` sending another `origin` than `PLEDGE` for a ship locked to `PLEDGE`, when no concept type sets it | `rejected` | `ORIGIN_LOCKED` |
 
 On `VERSION_CONFLICT`, pull the feed, merge, and send the op again under a new `Idempotency-Key`; an
 id already linked means the ship exists — update it by its `shipId`. On `LINK_TARGET_TAKEN`, pull and
 re-link. On `ORG_UNIT_VERSION_CONFLICT`, pull the feed and ask again with the unit and counter it
-shows; on `ORG_UNIT_NOT_ALLOWED`, read the member's units again. On `ORIGIN_LOCKED`, take `PLEDGE`
-from the feed and send the op again without `origin` or with `PLEDGE`. An `upsert` naming a ship the
-server no longer has brings it back only when this installation removed it, or with
-`override: true` after the member agreed. It comes back as a **new ship with a new `shipId`**,
+shows; on `ORG_UNIT_NOT_ALLOWED`, read the member's units again. On `ORIGIN_LOCKED` or
+`ORIGIN_SET_BY_TYPE`, take `PLEDGE` from the feed and send the op again without `origin` or with
+`PLEDGE`. On `SHIP_TYPE_NOT_HOLDABLE`, keep the ship local and tell the member that the Basetool
+does not take that type; resolve it again later, since a type can become holdable. An `upsert`
+naming a ship the server no longer has brings it back only when this installation removed it, or
+with `override: true` after the member agreed. It comes back as a **new ship with a new `shipId`**,
 linked to your id.
 
 **Missions.** Removing a ship detaches it from the mission units it was assigned to, and the member
-sees that audited. The result counts the detached units in `detachedFromMissions`:
+sees that audited. Changing a ship to a concept type, which no mission flies, detaches it from the
+units of planned and active missions; the units of finished missions keep it. The result counts the
+detached units in `detachedFromMissions`, and a `dryRun` reports 0:
 
 ```json
 {"dryRun": false, "applied": 3, "unchanged": 0, "notApplied": 0, "results": [], "detachedFromMissions": 1}
 ```
 
-**Mass changes.** A `remove`, and an `upsert` that changes both the name and the ship type, count as
-removals for the [mass-change guard](../sync-guide.md#the-mass-change-guard). `dryRun: true`
-decides every op and writes nothing, without asking the guard.
+**Mass changes.** A `remove`, and an `upsert` that changes both the name and the ship type, also
+to or from a concept type, count as removals for the
+[mass-change guard](../sync-guide.md#the-mass-change-guard), against all the member's ships,
+concept ships included. `dryRun: true` decides every op and writes nothing, without asking the
+guard.
 
 ## Errors
 
