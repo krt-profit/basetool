@@ -37,6 +37,9 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
@@ -54,9 +57,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
- * Pins that a ship leaving its missions leaves every mission unit, that each unit records its
- * change and that the gap notice carries the cause, for a single ship and for the account
- * deletion's set-based release.
+ * Pins that a ship leaving its missions leaves the mission units its cause releases, that each unit
+ * records its change and refreshes its mission's crew board, and that the gap notice carries the
+ * cause, for a single ship and for the account deletion's set-based release.
  */
 @ExtendWith(MockitoExtension.class)
 class MissionUnitShipReleaseTest {
@@ -65,6 +68,7 @@ class MissionUnitShipReleaseTest {
   @Mock private AuditRecorder auditRecorder;
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private UserService userService;
+  @Mock private LiveSyncPublisher liveSync;
 
   @InjectMocks private MissionUnitShipRelease release;
 
@@ -174,6 +178,73 @@ class MissionUnitShipReleaseTest {
 
     verify(eventPublisher, never()).publishEvent(any(Object.class));
     verifyNoInteractions(userService);
+  }
+
+  private static MissionUnit unitOf(Ship ship, String name, String missionStatus) {
+    Mission mission = new Mission();
+    mission.setId(UUID.randomUUID());
+    mission.setName("Op " + name);
+    mission.setStatus(missionStatus);
+    MissionUnit unit = new MissionUnit();
+    unit.setId(UUID.randomUUID());
+    unit.setName(name);
+    unit.setShip(ship);
+    unit.setMission(mission);
+    return unit;
+  }
+
+  @Test
+  void aShipThatIsNoLongerFlightReadyLeavesOnlyTheUnfinishedMissions() {
+    UUID shipId = UUID.randomUUID();
+    ShipType type = new ShipType();
+    type.setName("Javelin");
+    Ship ship = new Ship();
+    ship.setId(shipId);
+    ship.setShipType(type);
+    MissionUnit planned = unitOf(ship, "Alpha", "PLANNED");
+    MissionUnit completed = unitOf(ship, "Bravo", "COMPLETED");
+    MissionUnit cancelled = unitOf(ship, "Charlie", "CANCELLED");
+    when(missionUnitRepository.findByShipId(shipId))
+        .thenReturn(List.of(planned, completed, cancelled));
+    when(userService.currentActor()).thenReturn(ACTOR);
+
+    assertThat(release.shipLeaves(shipId, ShipLeaveCause.NOT_FLIGHT_READY)).isEqualTo(1);
+
+    assertThat(planned.getShip()).isNull();
+    assertThat(completed.getShip()).as("a completed mission keeps the ship").isSameAs(ship);
+    assertThat(cancelled.getShip()).as("a cancelled mission keeps the ship").isSameAs(ship);
+    verify(missionUnitRepository, never()).save(completed);
+    ArgumentCaptor<Object> captured = ArgumentCaptor.forClass(Object.class);
+    verify(eventPublisher).publishEvent(captured.capture());
+    NoticeEvent notice = (NoticeEvent) captured.getValue();
+    assertThat(notice.contextMissionId()).isEqualTo(planned.getMission().getId());
+    assertThat(notice.renderParams())
+        .containsEntry("causeCode", "NOT_FLIGHT_READY")
+        .containsEntry("shipType", "Javelin");
+  }
+
+  @Test
+  void aShipOfFinishedMissionsOnlyThatStaysHeldReleasesNothing() {
+    UUID shipId = UUID.randomUUID();
+    assignedUnit(shipId, "COMPLETED");
+
+    assertThat(release.shipLeaves(shipId, ShipLeaveCause.NOT_FLIGHT_READY)).isZero();
+
+    verifyNoInteractions(auditRecorder, eventPublisher, userService, liveSync);
+  }
+
+  @Test
+  void eachReleasedUnitRefreshesItsMissionsCrewBoard() {
+    UUID shipId = UUID.randomUUID();
+    MissionUnit unit = assignedUnit(shipId, "COMPLETED");
+    when(userService.currentActor()).thenReturn(ACTOR);
+
+    release.shipLeaves(shipId, ShipLeaveCause.DELETED);
+
+    verify(liveSync)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, unit.getMission().getId()),
+            List.of("crew"));
   }
 
   private static UnitShipRelease erasedRelease(String missionStatus, UUID responsibleId) {

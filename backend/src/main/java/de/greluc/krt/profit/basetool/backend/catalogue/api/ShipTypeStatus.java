@@ -33,5 +33,17 @@ public enum ShipTypeStatus {
   CONCEPT_SHIP,
 
   /** The type holds no P4K GUID and is no concept ship. */
-  NOT_IN_GAME
+  NOT_IN_GAME;
+
+  /**
+   * Whether a type of this status is a concept ship, which members may hold but missions never fly.
+   *
+   * @return {@code true} for {@link #CONCEPT_SHIP}
+   */
+  public boolean isConceptShip() {
+    return switch (this) {
+      case CONCEPT_SHIP -> true;
+      case FLIGHT_READY, NOT_IN_GAME -> false;
+    };
+  }
 }

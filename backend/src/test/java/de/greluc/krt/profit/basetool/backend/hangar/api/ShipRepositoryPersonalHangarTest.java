@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -224,6 +225,63 @@ class ShipRepositoryPersonalHangarTest {
     ShipReadinessDto none = shipRepository.readinessOf(UUID.randomUUID());
     assertThat(none.total()).isZero();
     assertThat(none.fitted()).isZero();
+  }
+
+  /**
+   * A concept ship counts in no readiness: not in the summary, and listed only without the fitted
+   * segment (REQ-HANGAR-002, REQ-HANGAR-016).
+   */
+  @Test
+  void aConceptShipCountsInNoReadinessAndOnlyUnderAll() {
+    ShipType kraken = conceptShipType("Kraken-773");
+    saveShip("s-A", avenger, "LTI", true, area18);
+    saveShip("s-C", avenger, "LTI", false, area18);
+    saveShip("s-K", kraken, "LTI", false, area18);
+    saveShip("s-K-fitted", kraken, "LTI", true, area18);
+
+    ShipReadinessDto mine = shipRepository.readinessOf(owner.getId());
+
+    assertThat(mine.total()).isEqualTo(2L);
+    assertThat(mine.fitted()).isEqualTo(1L);
+    assertThat(ownShipsFitted(true)).containsExactly("s-A");
+    assertThat(ownShipsFitted(false)).containsExactly("s-C");
+    assertThat(ownShipsFitted(null)).containsExactlyInAnyOrder("s-A", "s-C", "s-K", "s-K-fitted");
+  }
+
+  /** The officer's fitted reset skips a concept ship (REQ-HANGAR-007). */
+  @Test
+  void resetAllFittedScoped_skipsAConceptShip() {
+    ShipType kraken = conceptShipType("Kraken-reset-773");
+    Ship ready = saveShip("s-A", avenger, "LTI", true, area18);
+    Ship held = saveShip("s-K", kraken, "LTI", true, area18);
+    shipRepository.flush();
+
+    assertThat(
+            shipRepository.countFittedByOwnerScoped(true, null, Set.of(), Set.of(), null).stream()
+                .filter(row -> row.getOwnerId().equals(owner.getId()))
+                .mapToLong(ShipRepository.OwnerShipCount::getShipCount)
+                .sum())
+        .isEqualTo(1L);
+    shipRepository.resetAllFittedScoped(true, null, Set.of(), Set.of(), null);
+
+    assertThat(fitted(ready)).isFalse();
+    assertThat(fitted(held)).isTrue();
+  }
+
+  private List<String> ownShipsFitted(Boolean fittedFilter) {
+    return shipRepository
+        .findByOwnerIdFiltered(owner.getId(), null, fittedFilter, null, PageRequest.of(0, 50))
+        .getContent()
+        .stream()
+        .map(Ship::getName)
+        .toList();
+  }
+
+  private ShipType conceptShipType(String name) {
+    ShipType type = shipTypeRepository.saveAndFlush(newShipType(name, null));
+    shipTypeRepository.changeConceptOverrideIfVersionMatches(
+        type.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
+    return shipTypeRepository.findById(type.getId()).orElseThrow();
   }
 
   @Test

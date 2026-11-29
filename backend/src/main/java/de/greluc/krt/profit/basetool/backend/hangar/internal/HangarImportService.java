@@ -72,9 +72,10 @@ import tools.jackson.databind.ObjectMapper;
  * over create ships. A ship bought in-game is never matched. A matched ship takes the entry's
  * production status and pledge data; existing ships are never deleted (REQ-HANGAR-015). Every
  * created or matched ship is locked to the origin {@code PLEDGE}, outside its version
- * (REQ-HANGAR-017). Only a ship type the pickers offer creates ships; one the member's hangar
- * already holds is matched but adds none (REQ-P4K-080). Unmatched names and the entries no ship
- * could be created for are reported in {@code skippedShips}.
+ * (REQ-HANGAR-017). Only a ship type a member may hold creates ships, a concept ship that is not
+ * hidden included; one the member's hangar already holds is matched but adds none (REQ-P4K-080).
+ * Unmatched names and the entries no ship could be created for are reported in {@code
+ * skippedShips}.
  */
 @Service
 @RequiredArgsConstructor
@@ -157,7 +158,7 @@ public class HangarImportService {
           tally.matched(claimed, applyImported(claimed, entry));
         }
       }
-      if (OfferedShipTypes.isOffered(shipType)) {
+      if (OfferedShipTypes.isHoldable(shipType)) {
         for (FleetExportParser.FleetImportEntry entry : toCreate) {
           createShip(user, shipType, entry, tally);
         }
@@ -209,9 +210,9 @@ public class HangarImportService {
   }
 
   /**
-   * Returns the ship types an import may resolve an entry to: those the pickers offer, and those
-   * the member's importable hangar ships already have, which an entry may update but never add
-   * another ship of (REQ-P4K-080).
+   * Returns the ship types an import may resolve an entry to: those a member may hold, concept
+   * ships included, and those the member's importable hangar ships already have, which an entry may
+   * update but never add another ship of (REQ-P4K-080, REQ-HANGAR-019).
    *
    * @param heldShipTypeIds the ship types of the member's importable hangar ships
    * @return the ship types the import's lookup index holds
@@ -219,7 +220,7 @@ public class HangarImportService {
   private @NotNull List<ShipType> importableShipTypes(@NotNull Set<UUID> heldShipTypeIds) {
     return shipTypeRepository.findAll().stream()
         .filter(shipType ->
-            OfferedShipTypes.isOffered(shipType) || heldShipTypeIds.contains(shipType.getId()))
+            OfferedShipTypes.isHoldable(shipType) || heldShipTypeIds.contains(shipType.getId()))
         .toList();
   }
 

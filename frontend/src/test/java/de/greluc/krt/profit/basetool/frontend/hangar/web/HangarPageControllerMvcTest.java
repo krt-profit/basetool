@@ -161,7 +161,7 @@ class HangarPageControllerMvcTest {
             .getContentAsString();
 
     assertThat(html)
-        .contains("data-testid=\"not-in-game\"", "Nicht im Spiel")
+        .contains("data-testid=\"type-status-not-in-game\"", "Nicht im Spiel")
         .contains("data-type=\"" + typeId + "\"", "data-type-name=\"Kraken\"")
         .doesNotContain("data-testid=\"no-longer-in-game\"");
   }
@@ -198,7 +198,7 @@ class HangarPageControllerMvcTest {
 
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(ships);
-    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES), anyTypeRef()))
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
         .thenReturn(shipTypes);
     when(backendApiClient.getCached(eq(CachedCatalog.LOCATIONS), anyTypeRef()))
         .thenReturn(locations);
@@ -209,10 +209,12 @@ class HangarPageControllerMvcTest {
         .andExpect(view().name("hangar/hangar"));
   }
 
-  /** The ship dialog's manufacturer filter offers only makers of offered ships (REQ-HANGAR-020). */
+  /**
+   * The ship dialog's manufacturer filter offers only makers of holdable ships (REQ-HANGAR-020).
+   */
   @Test
   @WithMockUser
-  void theShipDialogOffersOnlyManufacturersOfOfferedShipTypes() throws Exception {
+  void theShipDialogOffersOnlyManufacturersOfHoldableShipTypes() throws Exception {
     ManufacturerDto drake =
         new ManufacturerDto(
             UUID.randomUUID(), "Drake Interplanetary", "DRAK", null, null, null, false);
@@ -222,7 +224,7 @@ class HangarPageControllerMvcTest {
         new ShipTypeDto(UUID.randomUUID(), "Cutlass Black", drake, null, BigDecimal.ZERO, false);
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 1, List.of()));
-    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES), anyTypeRef()))
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(cutlass), 0, 1000, 1, 1, List.of()));
     when(backendApiClient.getCached(eq(CachedCatalog.MANUFACTURERS), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(weaponsOnly, drake), 0, 1000, 2, 1, List.of()));

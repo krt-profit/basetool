@@ -168,6 +168,17 @@
     .ship-insurance-months[hidden] {
         display: none;
     }
+    .ship-concept-hint {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .ship-concept-hint[hidden],
+    .ship-concept-hint .chip[hidden],
+    .form-group[hidden] {
+        display: none;
+    }
     .form-group input:where(:not([type='checkbox'], [type='radio'])),
     .form-group select,
     .form-group textarea {

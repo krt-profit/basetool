@@ -100,6 +100,17 @@ class LoanerMatrixParserTest {
   }
 
   @Test
+  void aNumericReferenceBeyondTheCodeSpaceDecodesToTheReplacementCharacter() {
+    LoanerMatrixParse parse =
+        parser.parse(
+            HEADER + "<tr><td>Odin &#xFFFFFFFF; &#99999999;</td><td>Idris-P</td></tr>" + FOOT);
+
+    String replacement = Character.toString(0xFFFD);
+    assertThat(((LoanerMatrixParse.Parsed) parse).rows())
+        .containsExactly(row("Odin " + replacement + " " + replacement, false, "Idris-P"));
+  }
+
+  @Test
   void scriptAndStyleContentAndCommentsAreSkipped() {
     LoanerMatrixParse parse =
         parser.parse(

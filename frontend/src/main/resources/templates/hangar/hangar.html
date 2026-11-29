@@ -78,8 +78,9 @@
                 </label>
                 <span class="toolbar__spacer"></span>
                 <span class="toolbar__count" id="hangar-fit-summary" data-testid="hangar-fit-summary"
-                      th:hidden="${fittedShipCount == null or totalShipCount == 0}"
-                      th:text="${fittedShipCount != null} ? #{hangar.fitSummary(${fittedShipCount}, ${totalShipCount})} : ''">5 von 7 einsatzbereit</span>
+                      th:title="#{hangar.fitSummary.title}"
+                      th:hidden="${fittedShipCount == null or readinessShipCount == null or readinessShipCount == 0}"
+                      th:text="${fittedShipCount != null and readinessShipCount != null} ? #{hangar.fitSummary(${fittedShipCount}, ${readinessShipCount})} : ''">5 von 7 einsatzbereit</span>
             </div>
             <input type="hidden" name="size" th:value="${pageSize}">
         </form>
@@ -92,6 +93,7 @@
         <th:block th:fragment="hangarResults">
             <div hidden id="hangar-stats" data-testid="hangar-stats"
                  th:data-total="${totalShipCount}" th:data-fitted="${fittedShipCount}"
+                 th:data-readiness-total="${readinessShipCount}"
                  th:data-unknown-origin="${unknownOriginCount}"></div>
             <div class="table-responsive" th:if="${!#lists.isEmpty(myShips)}">
                 <table class="data-table data-table--stack hangar-table">
@@ -118,7 +120,6 @@
                                      makerName=${ship.shipType != null and ship.shipType.manufacturer != null and ship.shipType.manufacturer.name != null ? ship.shipType.manufacturer.displayName(#locale) : ''},
                                      hull=${#strings.trim(makerName + ' ' + typeName)},
                                      named=${ship.name != null and !#strings.isEmpty(#strings.trim(ship.name))},
-                                     ready=${ship.fitted == true},
                                      ins=${ship.insurance},
                                      locName=${ship.location != null ? ship.location.name : null}">
                             <td>
@@ -133,8 +134,7 @@
                                     <span class="hangar-row__name">
                                         <span class="cell-title" th:text="${named ? ship.name : hull}">Iron Mule</span>
                                         <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${ship.shipType?.manufacturer})}"></span>
-                                        <span th:if="${ship.shipType != null and ship.shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
-                                        <span th:if="${ship.shipType != null and ship.shipType.notInGame and !ship.shipType.noLongerInGame}" class="chip chip--warning" data-testid="not-in-game" th:text="#{catalogue.notInGame}">Nicht im Spiel</span>
+                                        <th:block th:replace="~{hangar/fragments/ship-row :: typeChips(${ship.shipType})}"></th:block>
                                         <span class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
                                               class="hangar-row__loc" th:if="${locName != null}" th:text="' · ' + ${locName}"> · Area18</span></span>
                                         <th:block th:replace="~{hangar/fragments/ship-meta :: shipMeta(${ship})}"></th:block>
@@ -149,11 +149,7 @@
                                       th:text="#{hangar.ship.insurance.short(${ins})}">3 Mon.</span>
                                 <span th:if="${ins == null or #strings.isEmpty(ins)}" class="hangar-ins-unset">&ndash;</span>
                             </td>
-                            <td class="cell-status">
-                                <span class="hangar-fit" th:classappend="${ready} ? 'hangar-fit--ready'"
-                                      ><span class="status-dot" th:classappend="${ready} ? 'status-dot--on'" aria-hidden="true"></span><span
-                                      class="hangar-fit__label" th:text="${ready} ? #{hangar.status.ready} : #{hangar.status.notReady}">Einsatzbereit</span></span>
-                            </td>
+                            <td th:replace="~{hangar/fragments/ship-row :: statusCell(${ship})}"></td>
                             <td class="hangar-cell-unit" data-testid="hangar-ship-unit" th:attr="data-label=#{hangar.ship.owning_unit}">
                                 <span th:if="${ship.owningSquadron != null}" class="squadron-badge"
                                       th:title="${ship.owningSquadron.name()}"
@@ -175,6 +171,8 @@
                                         th:data-name="${ship.name}"
                                         th:data-type="${ship.shipType != null ? ship.shipType.id : ''}"
                                         th:data-type-name="${typeName}"
+                                        th:data-concept-ship="${ship.shipType != null and ship.shipType.conceptShip()}"
+                                        th:data-type-status="${ship.shipType != null and ship.shipType.typeStatus != null ? ship.shipType.typeStatus.name() : ''}"
                                         th:data-ins="${ship?.insurance}"
                                         th:data-loc="${ship.location != null ? ship.location.id : ''}"
                                         th:data-fitted="${ship.fitted}"
@@ -297,16 +295,76 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(overview) and error == null and search == null}">
+            <th:block th:if="${#lists.isEmpty(overview) and #lists.isEmpty(conceptShips) and error == null and search == null}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.squadron.empty', textKey='hangar.squadron.empty.text')}"></th:block>
             </th:block>
-            <th:block th:if="${#lists.isEmpty(overview) and error == null and search != null}">
+            <th:block th:if="${#lists.isEmpty(overview) and #lists.isEmpty(conceptShips) and error == null and search != null}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
                     actionHref=@{/hangar/squadron(size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>
 
             <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${overviewPage}, baseUrl=${paginationBaseUrl})}"></th:block>
             <nav th:replace="~{kernel/fragments/pagination :: pageSizePicker(pageResponse=${overviewPage}, baseUrl=${paginationBaseUrl}, sizes=${pageSizes})}"></nav>
+
+            <section th:unless="${#lists.isEmpty(conceptShips)}" class="hangar-concepts"
+                     aria-labelledby="squadron-concepts-title" data-testid="squadron-concepts">
+                <div class="card-head hangar-concepts__head">
+                    <h2 id="squadron-concepts-title" class="card-title" th:text="#{hangar.squadron.concepts.title}">Nicht flugbereit</h2>
+                    <span class="count-badge count-badge--sm" data-testid="squadron-concepts-count" th:text="${conceptShipCount}">3</span>
+                </div>
+                <p class="hangar-concepts__hint" th:text="#{hangar.squadron.concepts.hint}">Konzeptschiffe: nicht flugbereit, nicht in den Summen, nicht zuteilbar.</p>
+                <div class="table-responsive">
+                    <table class="data-table data-table--stack hangar-tree" data-testid="squadron-concepts-table">
+                        <thead>
+                            <tr>
+                                <th th:text="#{hangar.ship.type}">Schiffstyp</th>
+                                <th class="num" th:text="#{hangar.squadron.count}">Anzahl</th>
+                                <th><span class="visually-hidden" th:text="#{hangar.status.ready}">Einsatzbereit</span></th>
+                            </tr>
+                        </thead>
+                        <th:block th:each="item, it : ${conceptShips}"
+                                  th:with="groupId=${'sq-concept-owners-' + it.index},
+                                           hasDetails=${item.details != null and !item.details.isEmpty()}">
+                            <tbody class="hangar-tree__group">
+                                <tr class="hangar-tree__row" data-testid="squadron-concept-row">
+                                    <td>
+                                        <div class="hangar-tree__type">
+                                            <span class="hangar-tree__toggle-slot"
+                                                  ><button th:if="${canSeeHangarOwnerDetails and hasDetails}" type="button" class="btn-icon hangar-tree__toggle"
+                                                           aria-expanded="false" data-testid="squadron-owners-toggle"
+                                                           th:attr="aria-controls=${groupId},aria-label=#{hangar.squadron.owners.toggle(${item.shipType.name})},title=#{hangar.squadron.owners.toggle(${item.shipType.name})}"
+                                                  ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button></span>
+                                            <span class="hangar-tree__name">
+                                                <span class="cell-title" th:text="${item.shipType.displayName(#locale)}">Kraken</span>
+                                                <th:block th:replace="~{catalogue/fragments/type-status :: chip(${item.shipType})}"></th:block>
+                                                <span class="cell-sub" th:if="${item.shipType.manufacturer != null}"
+                                                      th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span>
+                                                <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${item.shipType.manufacturer})}"></span>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="num hangar-tree__count" data-testid="squadron-concept-count" th:text="${item.count}">2</td>
+                                    <td class="hangar-tree__fit"><span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noReadiness}">z&auml;hlt nicht zur Einsatzbereitschaft</span></td>
+                                </tr>
+                            </tbody>
+                            <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden>
+                                <tr th:each="detail : ${item.details}" class="hangar-tree__owner" data-testid="squadron-concept-owner-row">
+                                    <td><span class="hangar-tree__owner-name" th:text="${detail.ownerName}">greluc</span>
+                                        <span th:if="${detail.relocationPending}" class="chip chip--warning" data-testid="relocation-pending-chip"
+                                              th:title="#{patchChange.relocationPending.title}" th:text="#{patchChange.relocationPending.chip}">Umzug ausstehend</span></td>
+                                    <td class="num hangar-tree__owner-gap"></td>
+                                    <td>
+                                        <div class="hangar-tree__owner-meta">
+                                            <span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noStatus}">kein Einsatzstatus</span>
+                                            <span class="hangar-tree__owner-loc" th:text="${detail.locationName != null ? detail.locationName : '–'}">Area18</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </th:block>
+                    </table>
+                </div>
+            </section>
         </th:block>
         </div>
         </section>
@@ -329,12 +387,13 @@
                     <label for="ship-type" th:text="#{hangar.ship.type}">Schiffstyp</label>
                     <select id="ship-type" name="shipTypeId" th:field="*{shipTypeId}" required>
                         <option value="" disabled selected th:text="#{hangar.ship.select_type}">Bitte wählen...</option>
-                        <option th:each="st : ${shipTypes}" th:value="${st.id}" th:text="${st.displayName(#locale)}" th:data-manufacturer-id="${st.manufacturer != null ? st.manufacturer.id : ''}"></option>
+                        <th:block th:replace="~{hangar/fragments/ship-type-picker :: options(${shipTypes})}"></th:block>
                     </select>
                     <div class="manufacturer-mark-preview" id="ship-type-mark" data-testid="ship-type-mark" aria-hidden="true">
                         <span th:each="man : ${manufacturers}" th:data-manufacturer-mark-id="${man.id}" hidden
                               th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${man})}"></span>
                     </div>
+                    <p th:replace="~{hangar/fragments/ship-type-picker :: conceptHint}"></p>
                     <div th:if="${#fields.hasErrors('shipTypeId')}" th:errors="*{shipTypeId}" class="field-error"></div>
                 </div>
                 <div class="form-group">
@@ -368,7 +427,7 @@
                     </select>
                     <div th:if="${#fields.hasErrors('locationId')}" th:errors="*{locationId}" class="field-error"></div>
                 </div>
-                <div class="form-group flex-gap-sm">
+                <div class="form-group flex-gap-sm" id="ship-fitted-row" data-testid="ship-fitted-row">
                     <input type="checkbox" id="ship-fitted" name="fitted" th:field="*{fitted}">
                     <label for="ship-fitted" class="ship-fitted-label" th:text="#{hangar.ship.fitted.label}">Fitted (Einsatzbereit)</label>
                 </div>

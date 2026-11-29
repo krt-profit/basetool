@@ -129,4 +129,14 @@ public record ShipTypeDto(
   public String displayDescription() {
     return descriptionInEnglish ? StringNormalization.blankToNull(description) : null;
   }
+
+  /**
+   * Whether the type is a concept ship: held, always pledged, never fitted and counted in no
+   * readiness (REQ-P4K-081, REQ-HANGAR-017).
+   *
+   * @return {@code true} when its status is {@link ShipTypeStatus#CONCEPT_SHIP}
+   */
+  public boolean conceptShip() {
+    return typeStatus == ShipTypeStatus.CONCEPT_SHIP;
+  }
 }

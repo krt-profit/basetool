@@ -23,12 +23,12 @@ import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -44,7 +44,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
@@ -54,9 +53,7 @@ import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -75,7 +72,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Manages the personal hangar (ships per user) and the squadron-wide ship overview.
+ * Manages the personal hangar (ships per user).
  *
  * <p>Update and delete require the caller to own the ship. Deleting a ship first detaches it from
  * mission units, which keep their name. Every mutation writes one {@code HANGAR} audit event, and
@@ -92,7 +89,6 @@ public class HangarService {
   private final ShipTypeRepository shipTypeRepository;
   private final LocationRepository locationRepository;
   private final HangarShipRemoval shipRemoval;
-  private final ShipTypeMapper shipTypeMapper;
   private final RequestScopeResolver requestScopeResolver;
   private final AccessGateService accessGateService;
   private final OrgUnitStampingService orgUnitStampingService;
@@ -167,30 +163,29 @@ public class HangarService {
   }
 
   /**
-   * Creates the ship with the given owning org unit and audits it.
+   * Creates the ship with the given owning org unit and audits it. A ship of a concept type is
+   * stored {@code PLEDGE} and without a fitted mark (REQ-HANGAR-017).
    *
    * @param user the owner
    * @param dto ship payload (name, type, insurance, fitted, location, origin)
    * @param owningOrgUnit the stamped org unit, or {@code null} for an ownerless personal ship
    * @return the persisted ship
-   * @throws BadRequestException when the ship type or location id is missing or invalid
-   * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException when
-   *     the pickers do not offer the ship type (REQ-P4K-080)
+   * @throws BadRequestException when the ship type or location id is missing or invalid, or a
+   *     concept type's ship names another origin than {@code PLEDGE}
+   * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException when a
+   *     member may not hold the ship type (REQ-P4K-080)
    */
   private @NotNull Ship create(
       @NotNull User user, @NotNull ShipRequestDto dto, @Nullable OrgUnit owningOrgUnit) {
+    ShipType shipType = OfferedShipTypes.requireHoldable(requireShipType(dto.shipTypeId()));
     Ship ship = new Ship();
     ship.setName(dto.name());
     ship.setInsurance(dto.insurance());
-    ship.setFitted(dto.fitted());
-    ship.setOrigin(Objects.requireNonNullElse(dto.origin(), ShipOrigin.UNKNOWN));
+    ship.setFitted(fittedFor(shipType, dto.fitted()));
+    ship.setOrigin(ShipOriginRules.forCreate(shipType, dto.origin()));
     ship.setOwner(user);
     ship.setOwningOrgUnit(owningOrgUnit);
-    ship.setShipType(
-        OfferedShipTypes.requireOffered(
-            shipTypeRepository
-                .findById(dto.shipTypeId())
-                .orElseThrow(() -> new BadRequestException("ShipType not found"))));
+    ship.setShipType(shipType);
     if (dto.locationId() != null) {
       ship.setLocation(
           OfferedLocations.requireOffered(
@@ -207,6 +202,30 @@ public class HangarService {
         AuditDetails.of("shipType", saved.getShipType().getId()));
     unitLiveSync.shipsChanged(Arrays.asList(owningOrgUnit));
     return saved;
+  }
+
+  /**
+   * Loads the ship type a write names.
+   *
+   * @param shipTypeId the ship type's id; a merged-away id resolves to the type it merged into
+   * @return the ship type
+   * @throws BadRequestException when no ship type has the id
+   */
+  private @NotNull ShipType requireShipType(@NotNull UUID shipTypeId) {
+    return shipTypeRepository
+        .findById(shipTypeId)
+        .orElseThrow(() -> new BadRequestException("ShipType not found"));
+  }
+
+  /**
+   * Returns the fitted mark a write stores: a concept ship carries none (REQ-HANGAR-016).
+   *
+   * @param shipType the ship's type after the write
+   * @param requested the write's fitted mark
+   * @return {@code requested}, or {@code false} for a concept type
+   */
+  private static boolean fittedFor(@NotNull ShipType shipType, boolean requested) {
+    return requested && !ConceptShips.isConceptShip(shipType);
   }
 
   /**
@@ -266,75 +285,10 @@ public class HangarService {
   }
 
   /**
-   * Returns the per-ship-type unit overview in the caller's unit-overview scope (REQ-HANGAR-003),
-   * optionally with the per-ship owner, location and fitted breakdown. Counts and breakdown use the
-   * same {@link ScopePredicate}, so no ship outside the caller's scope is surfaced; whether the
-   * caller may see owner details is decided by the controller, and the breakdown covers only the
-   * ships of units in which the caller holds officer reach.
-   *
-   * @param pageable page request (sortable by {@code shipType.name})
-   * @param includeOwnerDetails whether to load the per-ship owner/location/fitted breakdown
-   * @param query optional ship-type/manufacturer name filter; {@code null} or blank means no filter
-   * @return one page of per-ship-type aggregates
-   */
-  public Page<SquadronShipOverviewDto> getSquadronOverview(
-      Pageable pageable, boolean includeOwnerDetails, String query) {
-    ScopePredicate scope = requestScopeResolver.currentUnitOverviewScope();
-    String normalizedQuery = LikePatterns.escapeNullable(StringNormalization.trimToNull(query));
-    Page<Object[]> p =
-        shipRepository.countShipsByType(
-            scope.adminAllScope(),
-            scope.activeOrgUnitId(),
-            scope.memberOrgUnitIds(),
-            normalizedQuery,
-            pageable);
-
-    List<ShipType> types =
-        includeOwnerDetails
-            ? p.getContent().stream().map(obj -> (ShipType) obj[0]).toList()
-            : Collections.emptyList();
-
-    List<Ship> ships =
-        includeOwnerDetails && !types.isEmpty()
-            ? shipRepository
-                .findByShipTypeInScoped(
-                    types, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds())
-                .stream()
-                .filter(s -> accessGateService.canActAsOfficerInOwner(owningUnitId(s)))
-                .toList()
-            : Collections.emptyList();
-
-    Map<UUID, List<Ship>> shipsByType =
-        ships.stream().collect(Collectors.groupingBy(s -> s.getShipType().getId()));
-    Set<UUID> relocationPending = relocationGuard.pendingShips(ships);
-
-    return p.map(obj -> {
-      ShipType type = (ShipType) obj[0];
-      List<SquadronShipDetailDto> details = null;
-      if (includeOwnerDetails) {
-        details =
-            shipsByType.getOrDefault(type.getId(), List.of()).stream()
-                .map(s ->
-                    new SquadronShipDetailDto(
-                        s.getOwner() != null ? s.getOwner().getEffectiveName() : "Unknown",
-                        s.getLocation() != null ? s.getLocation().getName() : null,
-                        s.isFitted(),
-                        relocationPending.contains(s.getId())))
-                .toList();
-      }
-
-      return new SquadronShipOverviewDto(
-          shipTypeMapper.toDto(type),
-          ((Number) obj[1]).longValue(),
-          obj[2] != null ? ((Number) obj[2]).longValue() : 0L,
-          details);
-    });
-  }
-
-  /**
    * Updates a ship owned by {@code userId}, checking the optimistic-lock version when {@code
    * dto.version()} is non-null. An absent origin keeps the stored one; a changed origin is part of
-   * the version and audited by its field name only (REQ-HANGAR-017).
+   * the version and audited by its field name only (REQ-HANGAR-017). A ship of a concept type, or
+   * retyped to one, reads {@code PLEDGE} and loses its fitted mark.
    *
    * @param userId calling user's id
    * @param shipId ship primary key
@@ -344,10 +298,10 @@ public class HangarService {
    * @throws AccessDeniedException when the calling user is not the owner
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the supplied
    *     version is stale
-   * @throws BadRequestException when the ship type or location id is missing/invalid, or the ship's
-   *     origin is locked and the payload names another origin than {@code PLEDGE}
+   * @throws BadRequestException when the ship type or location id is missing/invalid, or the
+   *     payload names another origin than {@code PLEDGE} for a locked ship or a concept type's ship
    * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException when
-   *     the ship type changes to one the pickers do not offer (REQ-P4K-080)
+   *     the ship type changes to one a member may not hold (REQ-P4K-080)
    */
   @Transactional
   public Ship updateShip(@NotNull UUID userId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
@@ -357,8 +311,12 @@ public class HangarService {
     ShipOwnership.requireOwner(ship, userId);
     relocationGuard.requireWritable(List.of(shipId));
 
+    ShipType shipType =
+        OfferedShipTypes.requireHoldableOrCurrent(
+            requireShipType(dto.shipTypeId()), ship.getShipType());
+
     List<String> changed = new ArrayList<>();
-    if (ShipOriginRules.apply(ship, dto.origin())) {
+    if (ShipOriginRules.apply(ship, shipType, dto.origin())) {
       changed.add("origin");
     }
     if (!Objects.equals(ship.getName(), dto.name())) {
@@ -367,7 +325,8 @@ public class HangarService {
     if (!Objects.equals(ship.getInsurance(), dto.insurance())) {
       changed.add("insurance");
     }
-    if (ship.isFitted() != dto.fitted()) {
+    boolean fitted = fittedFor(shipType, dto.fitted());
+    if (ship.isFitted() != fitted) {
       changed.add("fitted");
     }
     UUID oldShipTypeId = ship.getShipType() == null ? null : ship.getShipType().getId();
@@ -381,14 +340,8 @@ public class HangarService {
 
     ship.setName(dto.name());
     ship.setInsurance(dto.insurance());
-    ship.setFitted(dto.fitted());
-
-    ship.setShipType(
-        OfferedShipTypes.requireOfferedOrCurrent(
-            shipTypeRepository
-                .findById(dto.shipTypeId())
-                .orElseThrow(() -> new BadRequestException("ShipType not found")),
-            ship.getShipType()));
+    ship.setFitted(fitted);
+    ship.setShipType(shipType);
 
     if (dto.locationId() != null) {
       ship.setLocation(
@@ -770,10 +723,6 @@ public class HangarService {
         candidates.stream()
             .filter(accessGateService::canActAsOfficerIn)
             .collect(Collectors.toSet()));
-  }
-
-  private static @Nullable UUID owningUnitId(@NotNull Ship ship) {
-    return ship.getOwningOrgUnit() == null ? null : ship.getOwningOrgUnit().getId();
   }
 
   /**

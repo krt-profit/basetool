@@ -262,6 +262,11 @@ class SeededNotificationRulesIntegrationTest {
             true,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE,
+            NotificationType.HANGAR_CHANGED_BY_CATALOGUE,
+            true,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
             NotificationEventType.BLUEPRINT_CHANGED_BY_ADMIN,
             NotificationType.BLUEPRINT_CHANGED_BY_ADMIN,
             true,

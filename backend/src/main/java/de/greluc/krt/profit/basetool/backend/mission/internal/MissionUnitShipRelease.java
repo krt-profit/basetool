@@ -25,6 +25,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.api.events.MissionNotices;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
@@ -39,24 +42,34 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Releases a ship that leaves its missions from every mission unit that carries it, recording one
+ * Releases a ship that leaves its missions from the mission units that carry it, recording one
  * {@code MISSION_UNIT_UPDATED} event per unit so the mission trail shows the change
- * (REQ-AUDIT-001), and tells the mission leadership, with the cause, when the ship leaves a mission
- * that is not finished (REQ-HANGAR-006).
+ * (REQ-AUDIT-001), tells the mission leadership, with the cause, when the ship leaves a mission
+ * that is not finished, and refreshes each touched mission's crew board after the commit
+ * (REQ-HANGAR-006).
  */
 @Component
 @RequiredArgsConstructor
 public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
 
+  /** The mission page's section that shows the units and their ships. */
+  private static final String CREW_SECTION = "crew";
+
   private final MissionUnitRepository missionUnitRepository;
   private final AuditRecorder auditRecorder;
   private final ApplicationEventPublisher eventPublisher;
   private final UserService userService;
+  private final LiveSyncPublisher liveSync;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause) {
-    List<MissionUnit> units = missionUnitRepository.findByShipId(shipId);
+    List<MissionUnit> units =
+        missionUnitRepository.findByShipId(shipId).stream()
+            .filter(unit ->
+                cause.leavesFinishedMissions()
+                    || !UnitShipRelease.isFinished(unit.getMission().getStatus()))
+            .toList();
     if (units.isEmpty()) {
       return 0;
     }
@@ -91,8 +104,8 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
   }
 
   /**
-   * Records the unit's change on the mission trail and announces the gap with its cause unless the
-   * mission is finished.
+   * Records the unit's change on the mission trail, announces the gap with its cause unless the
+   * mission is finished, and refreshes the mission's crew board after the commit.
    *
    * @param release the unit that lost its ship
    * @param cause why the ship left the unit
@@ -100,6 +113,8 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
    */
   private void report(
       @NotNull UnitShipRelease release, @NotNull ShipLeaveCause cause, @NotNull ActorRef actor) {
+    liveSync.publishAfterCommit(
+        LiveSyncTopic.of(LiveSyncTopicClass.MISSION, release.missionId()), List.of(CREW_SECTION));
     if (!release.missionFinished()) {
       eventPublisher.publishEvent(
           MissionNotices.shipLeftMission(

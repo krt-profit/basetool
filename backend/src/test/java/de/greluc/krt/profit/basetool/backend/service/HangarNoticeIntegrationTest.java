@@ -44,10 +44,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The hangar and blueprint notices end to end against Postgres (REQ-HANGAR-005…008): the seeded
- * rules reach the ship's owner, the unit's responsible member and a member whose data an admin
- * changed, never the actor or a member who muted the type, and unassigning a ship clears the
- * owner's notice. Runs in a rolled-back transaction.
+ * The hangar and blueprint notices end to end against Postgres (REQ-HANGAR-005…008, -030): the
+ * seeded rules reach the ship's owner, the unit's responsible member and a member whose data an
+ * admin or the catalogue changed, never the actor or a member who muted the type, and unassigning a
+ * ship clears the owner's notice. Runs in a rolled-back transaction.
  */
 @SpringBootTest
 @Transactional
@@ -168,5 +168,16 @@ class HangarNoticeIntegrationTest {
             NotificationType.BLUEPRINT_CHANGED_BY_ADMIN,
             NotificationType.BLUEPRINT_PURGED_BY_ADMIN);
     assertThat(inbox(ACTOR)).isEmpty();
+  }
+
+  @Test
+  void aCatalogueChangeOfAHangarReachesItsOwnerButNeverTheActor() {
+    creationService.createFromEvent(
+        HangarNotices.hangarChangedByCatalogue(OWNER, List.of("Javelin"), List.of(), ACTING));
+    creationService.createFromEvent(
+        HangarNotices.hangarChangedByCatalogue(ACTOR, List.of(), List.of("Javelin"), ACTING));
+
+    assertThat(inbox(OWNER)).containsExactly(NotificationType.HANGAR_CHANGED_BY_CATALOGUE);
+    assertThat(inbox(ACTOR)).as("the member who set the mark hears nothing").isEmpty();
   }
 }

@@ -29,15 +29,19 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOriginDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipPledgeDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipDetailDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LayoutContextLoader.MeLayoutResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
@@ -70,6 +74,7 @@ class HangarPagePatternRenderTest {
 
   private static final String MY_SHIPS = "/api/v1/hangar/my-ships";
   private static final String OVERVIEW = "/api/v1/hangar/squadron-overview";
+  private static final String CONCEPT_SHIPS = "/api/v1/hangar/squadron-concept-ships";
 
   @Autowired private WebApplicationContext context;
 
@@ -106,6 +111,32 @@ class HangarPagePatternRenderTest {
     ManufacturerDto manufacturer =
         new ManufacturerDto(UUID.randomUUID(), maker, "MK", null, null, null, false);
     return new ShipTypeDto(UUID.randomUUID(), name, manufacturer, name, new BigDecimal("0"), false);
+  }
+
+  /**
+   * A concept ship type of the given manufacturer, without a P4K GUID.
+   *
+   * @param name the type name
+   * @param maker the manufacturer name
+   * @return the ship type
+   */
+  private static @NotNull ShipTypeDto conceptType(@NotNull String name, @NotNull String maker) {
+    ManufacturerDto manufacturer =
+        new ManufacturerDto(UUID.randomUUID(), maker, "MK", null, null, null, false);
+    return new ShipTypeDto(
+        UUID.randomUUID(),
+        name,
+        manufacturer,
+        name,
+        BigDecimal.ZERO,
+        false,
+        null,
+        false,
+        null,
+        false,
+        true,
+        ShipTypeStatus.CONCEPT_SHIP,
+        ConceptOverrideDto.AUTOMATIC);
   }
 
   /**
@@ -323,6 +354,8 @@ class HangarPagePatternRenderTest {
                 3L));
     when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&fitted=true"), anyTypeRef()))
         .thenReturn(page(List.of(), 2L));
+    when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&fitted=false"), anyTypeRef()))
+        .thenReturn(page(List.of(), 1L));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 6L));
 
     String html = render("/hangar");
@@ -456,6 +489,8 @@ class HangarPagePatternRenderTest {
         .thenReturn(page(List.of(ship(null, "0", false)), 1L));
     when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1"), anyTypeRef()))
         .thenReturn(page(List.of(), 4L));
+    when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&fitted=true"), anyTypeRef()))
+        .thenReturn(page(List.of(), 3L));
 
     String html = render("/hangar?fitted=false");
 
@@ -464,6 +499,122 @@ class HangarPagePatternRenderTest {
         .containsPattern("name=\"fitted\" value=\"false\" checked=\"checked\"")
         .containsPattern("id=\"hangar-fit-summary\"[^>]*>3 von 4 einsatzbereit<")
         .containsPattern("id=\"hangar-tab-count-mine\">4<");
+  }
+
+  /**
+   * „n von m einsatzbereit" counts the ready and the not-ready ships, which leave concept ships
+   * out, while the tab count holds every ship (REQ-HANGAR-002).
+   */
+  @Test
+  @WithMockUser
+  void theReadinessCounterLeavesConceptShipsOut() throws Exception {
+    ShipDto concept = withType(ship("Pledged Kraken", "LTI", false), conceptType("Kraken"));
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(
+            page(List.of(ship("Iron Mule", "LTI", true), ship(null, "0", false), concept), 3L));
+    when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&fitted=true"), anyTypeRef()))
+        .thenReturn(page(List.of(), 1L));
+    when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&fitted=false"), anyTypeRef()))
+        .thenReturn(page(List.of(), 1L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 0L));
+
+    String html = render("/hangar");
+
+    assertThat(html)
+        .containsPattern("id=\"hangar-fit-summary\"[^>]*>1 von 2 einsatzbereit<")
+        .contains("title=\"Konzeptschiffe zählen nicht mit.\"")
+        .contains("data-readiness-total=\"2\"")
+        .containsPattern("id=\"hangar-tab-count-mine\">3<");
+  }
+
+  /**
+   * The ship dialog offers the flight-ready types and the concept ships in two groups, a concept
+   * ship with its status; the dialog carries the concept hint and the fixed-origin hint, and a
+   * concept ship's row shows its type chip and „–" for its status (REQ-HANGAR-002, -017).
+   */
+  @Test
+  @WithMockUser
+  void rendersConceptShipsInTheirPickerGroupWithTheirChipAndNoReadiness() throws Exception {
+    ShipTypeDto cutlass = type("Cutlass Black", "Drake");
+    ShipTypeDto kraken = conceptType("Kraken");
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
+        .thenReturn(page(List.of(kraken, cutlass), 2L));
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(withType(ship("Pledged Kraken", "LTI", false), kraken)), 1L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 0L));
+
+    String html = render("/hangar");
+
+    assertThat(html)
+        .containsPattern(
+            "(?s)<optgroup label=\"Flugbereit\" data-testid=\"ship-type-group-flight-ready\">"
+                + "\\s*<option value=\""
+                + cutlass.id()
+                + "\"")
+        .containsPattern(
+            "(?s)<optgroup label=\"Nicht flugbereit \\(immer gepledged\\)\""
+                + " data-testid=\"ship-type-group-concept\">\\s*<option value=\""
+                + kraken.id()
+                + "\"[^>]*data-concept-ship=\"true\" data-type-status=\"CONCEPT_SHIP\">"
+                + "Kraken · Konzeptschiff</option>")
+        .containsPattern("data-testid=\"ship-concept-hint\" hidden")
+        .contains("Nicht flugbereit: zählt nirgends mit und kann keinem Einsatz zugeteilt werden.")
+        .contains("id=\"ship-fitted-row\"")
+        .containsPattern("data-testid=\"ship-origin-concept-hint\" hidden>Ein Konzeptschiff ist")
+        .contains("data-testid=\"type-status-concept-ship\"")
+        .containsPattern(
+            "data-testid=\"hangar-ship-no-readiness\"\\s+title=\"Ein Konzeptschiff hat keinen"
+                + " Einsatzstatus.\"")
+        .doesNotContain("class=\"hangar-fit__label\">Nicht bereit<")
+        .containsPattern("data-concept-ship=\"true\"\\s+data-type-status=\"CONCEPT_SHIP\"");
+  }
+
+  /**
+   * A concept ship type without a manufacturer.
+   *
+   * @param name the type name
+   * @return the ship type
+   */
+  private static @NotNull ShipTypeDto conceptType(@NotNull String name) {
+    return new ShipTypeDto(
+        UUID.randomUUID(),
+        name,
+        null,
+        null,
+        BigDecimal.ZERO,
+        false,
+        null,
+        false,
+        null,
+        false,
+        true,
+        ShipTypeStatus.CONCEPT_SHIP,
+        ConceptOverrideDto.AUTOMATIC);
+  }
+
+  /**
+   * The ship with its type replaced.
+   *
+   * @param ship the ship
+   * @param shipType the type
+   * @return the ship of that type
+   */
+  private static @NotNull ShipDto withType(@NotNull ShipDto ship, @NotNull ShipTypeDto shipType) {
+    return new ShipDto(
+        ship.id(),
+        ship.name(),
+        shipType,
+        ship.insurance(),
+        ship.location(),
+        ship.fitted(),
+        ship.owner(),
+        ship.owningSquadron(),
+        ship.version(),
+        ship.owningOrgUnitVersion(),
+        ship.productionStatus(),
+        ship.pledge(),
+        new ShipOriginDto("PLEDGE", false),
+        false);
   }
 
   /** An empty hangar renders the empty state and disables the hangar-wide menu entries. */
@@ -546,6 +697,87 @@ class HangarPagePatternRenderTest {
         .containsOnlyOnce("data-testid=\"relocation-pending-chip\"")
         .contains(">Umzug ausstehend<");
     assertThat(html.indexOf("relocation-pending-chip")).isGreaterThan(html.indexOf("Pilot Zwei"));
+  }
+
+  /**
+   * Every member sees the box „Nicht flugbereit" below the type table and its pagination: one row
+   * per concept type with its chip, manufacturer and count and no readiness bar, outside the tab
+   * count.
+   */
+  @Test
+  @WithMockUser
+  void rendersTheBoxNichtFlugbereitBelowTheTypeTable() throws Exception {
+    SquadronShipOverviewDto cutlass =
+        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, null);
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(page(List.of(cutlass), 1L));
+    when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef()))
+        .thenReturn(
+            List.of(
+                new SquadronConceptShipDto(conceptType("Kraken", "Drake"), 2L, null),
+                new SquadronConceptShipDto(conceptType("Odin", "Anvil"), 1L, null)));
+
+    String html = render("/hangar/squadron");
+
+    assertThat(html)
+        .containsPattern("id=\"hangar-tab-count-unit\"[^>]*>1<")
+        .contains("data-testid=\"squadron-concepts\"")
+        .containsPattern("id=\"squadron-concepts-title\"[^>]*>Nicht flugbereit<")
+        .containsPattern("data-testid=\"squadron-concepts-count\">3<")
+        .contains("Konzeptschiffe: nicht flugbereit, nicht in den Summen, nicht zuteilbar.")
+        .containsPattern("class=\"cell-title\">Kraken<")
+        .containsPattern("class=\"cell-title\">Odin<")
+        .contains("data-testid=\"type-status-concept-ship\"")
+        .containsPattern("data-testid=\"squadron-concept-count\">2<")
+        .contains("nicht zur Einsatzbereitschaft")
+        .doesNotContain("squadron-owners-toggle");
+    assertThat(html.indexOf("data-testid=\"squadron-concepts\""))
+        .isGreaterThan(html.indexOf("data-testid=\"squadron-type-row\""));
+    String box = html.substring(html.indexOf("data-testid=\"squadron-concepts\""));
+    assertThat(box).doesNotContain("meter__fill--success").doesNotContain("data-list-total");
+  }
+
+  /** An officer opens the owner rows of a concept type, each without a readiness status. */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
+  void opensTheOwnerRowsOfAConceptTypeForOfficers() throws Exception {
+    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
+        .thenReturn(LayoutResponses.officerReach(true));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(page(List.<SquadronShipOverviewDto>of(), 0L));
+    when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef()))
+        .thenReturn(
+            List.of(
+                new SquadronConceptShipDto(
+                    conceptType("Kraken", "Drake"),
+                    1L,
+                    List.of(new SquadronShipDetailDto("Pilot Eins", "Area18", false, false)))));
+
+    String html = render("/hangar/squadron");
+
+    String box = html.substring(html.indexOf("data-testid=\"squadron-concepts\""));
+    assertThat(box)
+        .contains("data-testid=\"squadron-owners-toggle\"")
+        .containsPattern("class=\"hangar-tree__owners\" id=\"sq-concept-owners-0\" hidden")
+        .contains("Pilot Eins")
+        .contains(">kein Einsatzstatus<")
+        .doesNotContain("hangar-fit__label");
+    assertThat(html)
+        .as("concept ships alone are no empty unit")
+        .doesNotContain("data-testid=\"empty-state\"");
+  }
+
+  /** Without a concept ship in scope the box does not render. */
+  @Test
+  @WithMockUser
+  void leavesTheBoxOutWithoutAConceptShip() throws Exception {
+    SquadronShipOverviewDto cutlass =
+        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, null);
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(page(List.of(cutlass), 1L));
+    when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef())).thenReturn(List.of());
+
+    assertThat(render("/hangar/squadron")).doesNotContain("squadron-concepts");
   }
 
   /** A member sees the counts but neither the owner toggle nor the owner rows. */

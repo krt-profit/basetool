@@ -69,11 +69,14 @@ public enum CachedCatalog {
   LOCATIONS_HOME("/api/v1/locations/home-locations", CacheDomain.LOCATION, Fetch.SINGLE),
   /** Refinery-location subset (non-paged list endpoint). */
   LOCATIONS_REFINERIES("/api/v1/locations/refineries", CacheDomain.LOCATION, Fetch.SINGLE),
-  /** Ship-type catalogue. */
+  /** Ship-type catalogue: the types the mission pickers offer. */
   SHIP_TYPES("/api/v1/ship-types?size=1000", CacheDomain.SHIP_TYPE, Fetch.PAGE_WALK),
   /** Ship-type catalogue (sorted variant used by the profit calculator). */
   SHIP_TYPES_SORTED(
       "/api/v1/ship-types?size=1000&sort=name,asc", CacheDomain.SHIP_TYPE, Fetch.PAGE_WALK),
+  /** The ship types a member may hold, concept ships included: the hangar dialogs' picker. */
+  SHIP_TYPES_HOLDABLE(
+      "/api/v1/ship-types?holdable=true&size=1000", CacheDomain.SHIP_TYPE, Fetch.PAGE_WALK),
   /** Refining-method catalogue. */
   REFINING_METHODS(
       "/api/v1/refining-methods?size=1000", CacheDomain.REFINING_METHOD, Fetch.PAGE_WALK),

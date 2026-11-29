@@ -35,6 +35,7 @@ import {
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
+import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
 
 /** The draft key of the ship dialog while it adds a ship (REQ-FE-041). */
@@ -97,19 +98,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
+     * Reads a count the swapped list carries on its stats element.
+     *
+     * @param {HTMLElement} stats the stats element
+     * @param {string} name the data attribute
+     * @returns {number | null} the count, null when it could not be read
+     */
+    function statOf(stats, name) {
+        const raw = stats.getAttribute(name);
+        return raw === null || raw === '' ? null : Number(raw);
+    }
+
+    /**
      * Copies the swapped list's totals into everything outside the list that shows them: the tab
-     * count, the readiness counter, the origin hint, the home-location ship count and the enabled
-     * state of the two hangar-wide menu entries.
+     * count, the readiness counter, which leaves concept ships out, the origin hint, the
+     * home-location ship count and the enabled state of the two hangar-wide menu entries.
      */
     function syncHangarStats() {
         const stats = document.getElementById('hangar-stats');
         if (!stats) return;
-        const totalRaw = stats.getAttribute('data-total');
-        const fittedRaw = stats.getAttribute('data-fitted');
-        const unknownRaw = stats.getAttribute('data-unknown-origin');
-        const total = totalRaw === null || totalRaw === '' ? null : Number(totalRaw);
-        const fitted = fittedRaw === null || fittedRaw === '' ? null : Number(fittedRaw);
-        syncOriginHint(unknownRaw === null || unknownRaw === '' ? null : Number(unknownRaw));
+        const total = statOf(stats, 'data-total');
+        const fitted = statOf(stats, 'data-fitted');
+        const readinessTotal = statOf(stats, 'data-readiness-total');
+        syncOriginHint(statOf(stats, 'data-unknown-origin'));
 
         const tabCount = document.getElementById('hangar-tab-count-mine');
         if (tabCount && total !== null) {
@@ -118,12 +129,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const summary = document.getElementById('hangar-fit-summary');
         if (summary) {
-            if (total === null || fitted === null || total === 0) {
+            if (readinessTotal === null || fitted === null || readinessTotal === 0) {
                 summary.hidden = true;
             } else {
                 summary.textContent = String(hangarI18n.fitSummaryTemplate || '')
                     .replace('{0}', String(fitted))
-                    .replace('{1}', String(total));
+                    .replace('{1}', String(readinessTotal));
                 summary.hidden = false;
             }
         }
@@ -277,9 +288,17 @@ document.addEventListener('DOMContentLoaded', () => {
     /**
      * Chooses a ship type in the picker with its manufacturer filter cleared; bound below.
      *
-     * @type {(shipTypeId: string, shipTypeName?: string) => void}
+     * @type {(shipTypeId: string, shipTypeName?: string, currentData?: Record<string, string>) =>
+     *     void}
      */
     let chooseShipType = () => {};
+
+    /**
+     * Applies the concept-ship rule for the chosen type to the dialog; bound below.
+     *
+     * @type {() => void}
+     */
+    let syncConceptShip = () => {};
 
     /**
      * Opens the ship dialog blank, at the member's home location, posting to the clicked button's
@@ -299,6 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
         shipField('ship-fitted').checked = false;
         shipField('ship-version').value = '';
         originField.reset();
+        syncConceptShip();
         modalDeleteBtn.hidden = true;
         showOwnerPicker(true);
         openModal();
@@ -317,6 +337,10 @@ document.addEventListener('DOMContentLoaded', () => {
         chooseShipType(
             btn.getAttribute('data-type') ?? '',
             btn.getAttribute('data-type-name') ?? '',
+            {
+                conceptShip: btn.getAttribute('data-concept-ship') ?? '',
+                typeStatus: btn.getAttribute('data-type-status') ?? '',
+            },
         );
         setInsurance(btn.getAttribute('data-ins'));
         shipField('ship-location').value = btn.getAttribute('data-loc') || '';
@@ -326,6 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.getAttribute('data-origin') || '',
             btn.getAttribute('data-origin-locked') === 'true',
         );
+        syncConceptShip();
         const action = /** @type {string} */ (btn.getAttribute('data-action'));
         modalDeleteBtn.setAttribute('data-action', action.replace('/update', '/delete'));
         modalDeleteBtn.hidden = false;
@@ -746,6 +771,14 @@ document.addEventListener('DOMContentLoaded', () => {
         shipTypeSelect,
         document.getElementById('ship-type-mark'),
     );
+    syncConceptShip = bindConceptShipType({
+        typeSelect: shipTypeSelect,
+        hint: /** @type {HTMLElement | null} */ (form.querySelector('[data-concept-hint]')),
+        fittedRow: document.getElementById('ship-fitted-row'),
+        fitted: shipField('ship-fitted'),
+        originField,
+    });
+    syncConceptShip();
 
     /** @type {number | null} */
     let hangarFilterTimer = null;

@@ -19,17 +19,39 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import java.util.Objects;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** The rules a web create and an edit apply to a ship's origin (REQ-HANGAR-017). */
+/**
+ * The rules a create and an edit apply to a ship's origin (REQ-HANGAR-017): a ship of a concept
+ * type is always {@code PLEDGE}, without the import lock, so its origin is editable again once the
+ * type is flight ready (ADR-0418).
+ */
 final class ShipOriginRules {
 
   private ShipOriginRules() {}
+
+  /**
+   * Returns the origin a create stores for a ship of the given type.
+   *
+   * @param shipType the ship's type
+   * @param requested the create's origin, or {@code null} when it names none
+   * @return {@code PLEDGE} for a concept type, else the requested origin or {@code UNKNOWN}
+   * @throws BadRequestException when a concept type's ship names another origin than {@code PLEDGE}
+   */
+  static @NotNull ShipOrigin forCreate(@NotNull ShipType shipType, @Nullable ShipOrigin requested) {
+    if (ConceptShips.isConceptShip(shipType)) {
+      return requirePledge(requested);
+    }
+    return Objects.requireNonNullElse(requested, ShipOrigin.UNKNOWN);
+  }
 
   /**
    * Refuses a create from the web form that names neither {@code PLEDGE} nor {@code IN_GAME}.
@@ -47,23 +69,40 @@ final class ShipOriginRules {
   }
 
   /**
-   * Sets an edit's origin on a ship; an absent origin, or the one the ship already reads as,
-   * changes nothing.
+   * Sets an edit's origin on a ship that takes the given type: a concept type sets {@code PLEDGE};
+   * otherwise an absent origin, or the one the ship already reads as, changes nothing.
    *
    * @param ship the ship to change
+   * @param shipType the type the ship has after the edit
    * @param requested the edit's origin, or {@code null} to keep it
    * @return {@code true} when the stored origin changed
-   * @throws BadRequestException when the ship is locked and the edit names another origin than
-   *     {@code PLEDGE}
+   * @throws BadRequestException when a concept type's ship or a locked ship names another origin
+   *     than {@code PLEDGE}
    */
-  static boolean apply(@NotNull Ship ship, @Nullable ShipOrigin requested) {
-    if (requested == null || requested == ship.effectiveOrigin()) {
+  static boolean apply(
+      @NotNull Ship ship, @NotNull ShipType shipType, @Nullable ShipOrigin requested) {
+    ShipOrigin target = ConceptShips.isConceptShip(shipType) ? requirePledge(requested) : requested;
+    if (target == null || target == ship.effectiveOrigin()) {
       return false;
     }
     if (ship.isOriginLocked()) {
       throw new BadRequestException("An import fixed this ship's origin to PLEDGE");
     }
-    ship.setOrigin(requested);
+    ship.setOrigin(target);
     return true;
+  }
+
+  /**
+   * Refuses another origin than {@code PLEDGE} for a ship of a concept type.
+   *
+   * @param requested the requested origin, or {@code null} when none is named
+   * @return {@code PLEDGE}
+   * @throws BadRequestException when another origin is named
+   */
+  private static @NotNull ShipOrigin requirePledge(@Nullable ShipOrigin requested) {
+    if (requested != null && requested != ShipOrigin.PLEDGE) {
+      throw new BadRequestException("A concept ship is always pledged");
+    }
+    return ShipOrigin.PLEDGE;
   }
 }

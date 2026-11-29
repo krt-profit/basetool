@@ -26,5 +26,22 @@ package de.greluc.krt.profit.basetool.backend.hangar.api;
 public enum ShipLeaveCause {
 
   /** The ship is deleted from its owner's hangar. */
-  DELETED
+  DELETED,
+
+  /** The ship's type became a concept ship, which missions do not fly; the ship stays held. */
+  NOT_FLIGHT_READY;
+
+  /**
+   * Whether the units of a {@code COMPLETED} or {@code CANCELLED} mission let go of the ship too. A
+   * deleted ship leaves every unit; a ship that stays held stays in the finished missions, which
+   * are history.
+   *
+   * @return {@code true} when every unit lets go of the ship
+   */
+  public boolean leavesFinishedMissions() {
+    return switch (this) {
+      case DELETED -> true;
+      case NOT_FLIGHT_READY -> false;
+    };
+  }
 }

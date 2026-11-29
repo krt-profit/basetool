@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-12.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
 > **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md)
 
 # Unit hangar overview (Org-Einheitsübersicht) — pagination, scope & server-side filter
@@ -64,19 +64,39 @@ writes; the overview does not tell them apart.
   admin-only). The tab count is the number of ship types in scope
   (`totalElements`; on this tab narrowed by an active search, on „Meine Schiffe" unsearched), because
   a ship total in scope has no backend read.
+- [x] A concept ship type ([REQ-P4K-081](p4k-catalogue.md)) is no tree row: its ships count in no
+  row, no „n von m", no readiness bar and not in `totalElements`, so neither the tab count nor the
+  quick-access search (which reads this page) counts them.
+- [x] Below the tree and its pagination the box „Nicht flugbereit" lists the held concept ships (see
+  below); everyone who sees the tab sees it, and it is not paged.
 - [ ] The scope rules and the role-shaped owner drill-down of
   [`org-unit-tenancy.md`](org-unit-tenancy.md) are unaffected: filtered and paginated
   results pass through the same `ScopePredicate` as before.
 
-**Enforced by:** `HangarIntegrationTest`, `HangarControllerTest`, `HangarServiceTest`,
-`HangarPageControllerMvcTest` · **Code:** `HangarController`, `HangarService`,
-`ShipRepository#countShipsByType`, `HangarPageController`,
+**Enforced by:** `HangarIntegrationTest`, `HangarControllerTest`, `HangarUnitOverviewServiceTest`,
+`ShipRepositoryUnitOverviewTest`, `HangarPageControllerMvcTest`, `HangarPagePatternRenderTest` ·
+**Code:** `HangarController`, `HangarUnitOverviewService`, `ShipRepository#countShipsByType`,
+`ShipRepository#countConceptShipsByType`, `catalogue.api.ConceptShipJpql`, `HangarPageController`,
 `frontend/src/main/resources/templates/hangar/hangar.html` · **Issues:** —
 
 The overview is the tab „Org-Einheit <Kürzel>" of `hangar/hangar.html`: `/hangar/squadron` renders
 `hangar` and swaps its `squadronResults` fragment, the readiness bar reads „n von m", and the
 chevron and the tab bar are the only disclosure and navigation (no „Details" disclosure, no
 „Zurück zum Hangar" link).
+
+**The box „Nicht flugbereit".** A concept ship is held but never flown, so it counts in no sum and
+no readiness of the overview. Its ships show in a section of their own inside `squadronResults`,
+below the type table and its pagination: the heading „Nicht flugbereit" with a count badge (the
+number of concept ships in the box), the hint „Konzeptschiffe: nicht flugbereit, nicht in den
+Summen, nicht zuteilbar." and one row per concept type with name, type chip, manufacturer and count,
+and „zählt nicht zur Einsatzbereitschaft" in place of the readiness bar. The rows come from a second
+aggregate in one query, `GET /api/v1/hangar/squadron-concept-ships` (`HANGAR_READ` /
+`HANGAR_WRITE` / admin, optional `search`), under the scope and the search of the type rows and
+ordered by type name; the box is not paged, because the number of concept types bounds it. With
+officer reach (`canSeeHangarOwnerDetails`) a row's chevron opens its owner rows as for ships, each
+with „kein Einsatzstatus" in place of the readiness. Without a concept ship in scope the box does not
+render, and a unit that holds only concept ships shows the box and no empty state. A failed read of
+the box leaves it out and keeps the type rows.
 
 ### REQ-HANGAR-003 — Unit overview spans every unit the caller can see, OL sees all ships
 
@@ -121,11 +141,15 @@ member assigns one. It then enters these scopes like a ship created in the web.
 - [ ] With a single unit pinned, every caller (incl. OL) sees only the pinned unit's ships.
 - [x] Another member's owner, location and fitted leave the hangar API only through this
   drill-down and the admin member hangar; there is no list of every ship in scope.
+- [x] The box „Nicht flugbereit" follows the same scope (pin, cascade, OL widening) and the same
+  officer-reach drill-down as the type rows; who holds which concept ship leaves the hangar API only
+  through its owner rows.
 
-**Enforced by:** `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`), `HangarServiceTest`,
-`AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` · **Code:**
-`RequestScopeResolver#currentUnitOverviewScope`, `HangarService#getSquadronOverview`,
-`ShipRepository#countShipsByType` · **ADR:**
+**Enforced by:** `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`), `HangarUnitOverviewServiceTest`,
+`ShipRepositoryUnitOverviewTest`, `AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` ·
+**Code:** `RequestScopeResolver#currentUnitOverviewScope`,
+`HangarUnitOverviewService#getSquadronOverview`, `HangarUnitOverviewService#getConceptShips`,
+`ShipRepository#countShipsByType`, `ShipRepository#countConceptShipsByType` · **ADR:**
 [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md) · amends
 [REQ-ORG-015](org-unit-tenancy.md) · **Issues:** —
 
@@ -148,9 +172,16 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   the home location and every unit change (owner, admin, single, bulk) announce to the room of each
   unit the change touched — a move to both the old and the new unit — and once per transaction to
   `hangar-units`. A ship without a unit announces only to `hangar-units`. A member's account deletion
-  announces the units their ships belonged to.
-- **Receiver.** The tab re-pulls `#squadron-results` with its current page, size and search,
-  coalesced over 1.5 s like the own hangar.
+  announces the units their ships belonged to. A concept ship added, retyped or removed announces as
+  every ship write does.
+- **Catalogue triggers.** A ship type's status changing by a catalogue trigger (a concept mark set
+  or lifted, REQ-P4K-081) moves its ships between the type rows and the box „Nicht flugbereit". The
+  trigger hands the change to every `catalogue.api.ShipTypeStatusObserver` inside its transaction;
+  the hangar's `HangarTypeStatusLiveSync` announces to the room of each unit that holds a ship of the
+  type and once to `hangar-units`, and a type no ship holds announces nothing. The tab also listens
+  to the global `catalogue` room, which such a change announces too.
+- **Receiver.** The tab re-pulls `#squadron-results`, the type rows and the box, with its current
+  page, size and search, coalesced over 1.5 s like the own hangar.
 
 **Acceptance**
 
@@ -161,11 +192,15 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
 - [x] A caller whose overview does not show a unit is refused its room (403 on the probe, refused on
   the app bridge).
 - [x] The all-units view holds one subscription and still refreshes.
+- [x] A type's concept mark set or lifted by the override refreshes the open overview of every unit
+  holding a ship of the type, and the all-units view, in place.
 
-**Enforced by:** `HangarUnitLiveSyncTest`, `HangarServiceTest`, `HangarUserErasureTest`,
+**Enforced by:** `HangarUnitLiveSyncTest`, `HangarTypeStatusLiveSyncTest`,
+`ShipTypeConceptOverrideServiceTest`, `HangarServiceTest`, `HangarUserErasureTest`,
 `LiveSyncSubscriptionAuthorizerTest` (frontend),
 `LiveSyncSectionMapParityTest`, `LiveSyncTopicRegistryParityTest`, `ExchangeShipWriteControllerTest`,
 `HangarPageControllerMvcTest`, `AuthorizationMatrixTest` · **Code:** `HangarUnitLiveSync`,
+`HangarTypeStatusLiveSync`, `catalogue.api.ShipTypeStatusObserver`,
 `HangarAccessPolicy#canSeeUnitHangar`,
 `HangarController#unitOverviewAccess`, both `LiveSyncTopicClass` registries,
 `HangarPageController#unitLiveSyncTopic`, `hangar/hangar-squadron.js` · **Issues:** #2606 (epic
