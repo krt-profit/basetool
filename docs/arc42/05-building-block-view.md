@@ -252,7 +252,7 @@ as an `RSI` / `LOANER_MATRIX` attempt and `LoanerMatrixRevisions` keeps every ne
 revision (`loaner_matrix_revision` with its rows); `LoanerMatrixScheduler` runs the weekly read on
 the Spring `Trigger` `LoanerMatrixReadTrigger` and `LoanerMatrixReadNow` the administrator's
 "read now", both under the `SyncCoordinator` (REQ-HANGAR-021…026,
-[ADR-0411](../adr/0411-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
+[ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which
 publishes the entities as the foundation modules do (§5.2 of the plan), and 32 in

@@ -457,4 +457,4 @@ hangar checks its ship writes, and a write the lock forbids answers `409 RELOCAT
    „Loaner-Matrix“ refresh their tab „Revisionen“ from the `catalogue-admin` room.
 
 Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
-[ADR-0411](../adr/0411-the-rsi-loaner-article-is-the-only-loaner-source.md).
+[ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md).

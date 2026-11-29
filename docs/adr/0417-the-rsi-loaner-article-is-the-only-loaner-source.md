@@ -1,4 +1,4 @@
-# ADR-0411 — The RSI loaner article is the only loaner source
+# ADR-0417 — The RSI loaner article is the only loaner source
 
 - **Status:** Accepted
 - **Date:** 2026-11-25
