@@ -79,7 +79,7 @@ catalogue/admin/items.html head-own <title>Gegenstände - Profit Basetool</title
 catalogue/admin/items.html body <body data-nav-mode="drawer">
 catalogue/admin/items.html parts chrome:6458a75d0b4d8681 x-content toast:a1359ecc4bd4b21d x-tail
 catalogue/admin/loaner-matrix.html html <html lang="de">
-catalogue/admin/loaner-matrix.html head-fixed d2c3512689e34245
+catalogue/admin/loaner-matrix.html head-fixed b7d7923bef85f480
 catalogue/admin/loaner-matrix.html head-own <title>Loaner-Matrix - Profit Basetool</title><link rel="stylesheet" href="/css/pages/catalogue/admin-loaner-matrix.css">
 catalogue/admin/loaner-matrix.html body <body data-nav-mode="drawer">
 catalogue/admin/loaner-matrix.html parts chrome:6458a75d0b4d8681 x-content
