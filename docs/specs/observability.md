@@ -3677,17 +3677,17 @@ therefore alerts on:
   `loki -verify-config` over `loki-config.yml`, each in the digest-pinned image
   `docker-compose.monitoring.yml` names (`scripts/check-monitoring-configs.sh`, audit item
   OPS-CI-01); its self-test breaks each file once and must see the matching check fail.
-- **Notification cadence — one mail per event.** Alertmanager has no acknowledged state, so a
-  still-firing alert is re-notified every `repeat_interval` indefinitely. At the original 4 h
-  (warnings) / 1 h (criticals) that is six respectively twenty-four identical mails a day for as long
-  as the condition holds, and an alert that tests a *state* rather than an event never clears on its
-  own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over several days in
-  August 2026. Since 2026-08-16 e-mail repeats at **720 h (30 d)** for both severities, so an event is
-  one mail plus, via `send_resolved: true`, one resolved mail; the reminder for an open critical
-  lives on the **Discord** route instead, **once every 24 h** (owner decision 2026-11-29: hourly
-  posted 24 identical messages a day for a certificate that took a release to fix), and
-  `AlertmanagerNotificationsFailing` keeps its hourly Discord reminder because it fires when e-mail
-  is the broken channel. Muting an alert before it
+- **Notification cadence — e-mail only, one reminder a day for a critical.** Alertmanager has no
+  acknowledged state, so a still-firing alert is re-notified every `repeat_interval` indefinitely. At
+  the original 4 h (warnings) / 1 h (criticals) that is six respectively twenty-four identical mails a
+  day for as long as the condition holds, and an alert that tests a *state* rather than an event
+  never clears on its own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over
+  several days in August 2026. A **warning** therefore repeats at **720 h (30 d)**: one mail, plus via
+  `send_resolved: true` one resolved mail. A **critical** repeats by mail **once every 24 h** while it
+  stays open, all its targets in one mail (owner decision 2026-11-29). E-mail is the **only** alert
+  channel — the Discord receiver is removed by the same decision — so an SMTP failure also silences
+  `AlertmanagerNotificationsFailing`; the `Watchdog` heartbeat to healthchecks.io still proves the
+  plane is alive. Muting an alert before it
   resolves is what a time-boxed **Silence** is for, not a shorter `repeat_interval`. The cadence is
   bounded from below by Alertmanager's `--data.retention` — the notification log that remembers
   “already sent”, default 120 h — so the service definition pins `--data.retention=744h`
