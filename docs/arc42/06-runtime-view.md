@@ -472,6 +472,8 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
    hangar's `HangarConceptMarks` locks the type's ships, sets those stored `IN_GAME` or `UNKNOWN`
    to `PLEDGE`, clears their fitted marks, records `HANGAR_SHIP_UPDATED cause=CONCEPT_MARK` per
    changed ship and returns the counts; `HangarTypeStatusLiveSync` announces the unit hangar rooms.
+   The exchange's `ExchangeShipTypeStatusFeed` re-announces every ship of the type in the ship feed
+   of every member, so a client's `typeStatus` is never stale (REQ-XCH-017).
 3. **The missions follow.** For each ship the hangar calls `ShipLeavesMissionsObserver` with the
    cause `NOT_FLIGHT_READY`; `MissionUnitShipRelease` clears the ship on the units of planned and
    active missions, keeps it on finished ones, records `MISSION_UNIT_UPDATED` and publishes the gap
@@ -481,8 +483,9 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 5. **After the commit.** Each member holding the type gets one `HANGAR_CHANGED_BY_CATALOGUE`, the
    actor excluded; their hangar rooms, the unit hangar rooms, the touched missions' `mission:{id}`
    rooms and the catalogue room refresh in place. A type that becomes flight ready again runs steps
-   1, 4 and 5 only: the mark goes, no ship changes.
+   1, 4 and 5 and the exchange's re-announcement of step 2 only: the mark goes, no ship changes.
 
 Authority: [REQ-P4K-081](../specs/p4k-catalogue.md),
+[REQ-XCH-017](../specs/external-exchange.md),
 [REQ-HANGAR-006 and -030](../specs/hangar-notifications.md),
 [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md).

@@ -20,12 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * One of the member's own ships in the exchange feed; purchase data is never sent, only the coarse
- * origin (REQ-XCH-017, REQ-XCH-057, ADR-0386). Absent optional fields are left out.
+ * origin (REQ-XCH-017, REQ-XCH-057, ADR-0386), and the status of its type. Absent optional fields
+ * are left out.
  *
  * @param shipId the opaque ship id
  * @param externalId the calling installation's id for the ship, or {@code null} until it links one
@@ -39,6 +41,9 @@ import org.jetbrains.annotations.Nullable;
  * @param orgUnitVersion the counter of the ship's org unit, which a change of the unit echoes
  * @param origin {@code PLEDGE}, {@code IN_GAME} or {@code UNKNOWN}; a ship locked by an import
  *     always reads {@code PLEDGE}
+ * @param typeStatus the status of the ship's type, re-announced whenever it changes; {@code null}
+ *     only for a ship whose type was merged away while the page was read, which the merge brings
+ *     into the feed again
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExchangeShipDto(
@@ -52,4 +57,5 @@ public record ExchangeShipDto(
     boolean fitted,
     @Nullable ExchangeOrgUnitDto orgUnit,
     long orgUnitVersion,
-    @NotNull String origin) {}
+    @NotNull String origin,
+    @Nullable ShipTypeStatus typeStatus) {}

@@ -282,6 +282,13 @@ class TableOwnershipTest {
                   Set.of("exchange_change", "app_user"),
                   "V365 BANK_REQUEST feed: a renumbered, renamed or re-homed account re-announces"
                       + " the booking requests on and to it (REQ-BXCH-003).")),
+          Map.entry(
+              "trg_ship_type_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user", "ship"),
+                  "V461 change feed: a ship type gaining or losing its P4K GUID changes its"
+                      + " typeStatus, so every ship of the type, read from ship, is re-announced"
+                      + " to its owner (REQ-XCH-017).")),
           Map.entry("trg_location_exchange_change", locationReannouncement("place")),
           Map.entry("trg_city_exchange_change", locationReannouncement("city")),
           Map.entry("trg_space_station_exchange_change", locationReannouncement("space station")),

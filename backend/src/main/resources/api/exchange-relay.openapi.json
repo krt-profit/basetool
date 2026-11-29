@@ -5111,8 +5111,15 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "holdable" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
+          },
+          "typeStatus" : {
+            "type" : "string",
+            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
           }
         }
       },
@@ -7428,6 +7435,10 @@
           },
           "shipType" : {
             "$ref" : "#/components/schemas/ExchangeItemRefDto"
+          },
+          "typeStatus" : {
+            "type" : "string",
+            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
           },
           "version" : {
             "type" : "integer",

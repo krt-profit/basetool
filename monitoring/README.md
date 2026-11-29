@@ -149,8 +149,9 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
 - **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 15
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
-  that filters its metrics and its gateway log panel; the operations dashboard keeps its
-  cross-client exchange panels. `12-p4k-catalogue.json` („P4K catalogue") shows whether a P4K
+  that filters its metrics and its gateway log panel, and a row „Hangar" for the hangar reads (see
+  *Dashboard 15: the Hangar row* below); the operations dashboard keeps its cross-client exchange
+  panels. `12-p4k-catalogue.json` („P4K catalogue") shows whether a P4K
   import is due, the last APPLY run, the stamped rows, the open review cases, the items an admin hid
   as not obtainable (REQ-P4K-048), the refused uploads (REQ-OBS-022) and, in its row „Loaner", the
   loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below).
@@ -490,6 +491,16 @@ REQ-OBS-022). Its panels carry no alert of their own.
 | Panel | Query | Reads as |
 | --- | --- | --- |
 | 17 Concept-ship overrides contradicting the sources | `basetool_catalogue_concept_overrides_contradicted` | Ship types whose concept-ship override on `/ship-data` forces a verdict their sources do not give. A deliberate administrator decision, so no alert; the P4K import report names them (`CONCEPT_OVERRIDE_CONTRADICTED`). A number that only grows means overrides set as a stopgap were never handed back to *Automatic*. |
+
+## Dashboard 15: the Hangar row
+
+The row „Hangar" of `15-exchange.json` watches the hangar reads of connected applications
+(REQ-XCH-017, REQ-OBS-011). Its panel carries no alert: refusals stay with
+`basetool_exchange_gate_refused_total`.
+
+| Panel | Query | Reads as |
+| --- | --- | --- |
+| 46 Hangar reads/hour per client and route | `basetool_exchange_hangar_reads_total` by `client_id`, `route` | Snapshot and feed pages of the member's ships (`ships`). A step after a concept mark or a P4K GUID arriving is expected, since the type's ships of every member come into the feed again; a steady climb of one client is a client re-reading the snapshot instead of following the feed. |
 
 ## Operating procedures
 

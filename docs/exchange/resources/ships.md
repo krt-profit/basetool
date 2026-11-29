@@ -19,10 +19,27 @@ purchase date and no price. The one exception is the coarse `origin` of a ship.
 | `orgUnit` | `{id, name, shorthand, kind}` of the [org unit](org-units.md) the ship belongs to; absent when it belongs to none. |
 | `orgUnitVersion` | The counter of the ship's org unit. It moves only when the unit changes, and `version` does not move with it. |
 | `origin` | `PLEDGE` (bought on the RSI website), `IN_GAME` (bought with in-game currency) or `UNKNOWN` (not chosen yet). A patch wipe can remove only `IN_GAME` ships; `UNKNOWN` counts as pledged. |
+| `typeStatus` | The status of the ship's type, the mark the Basetool shows beside it (see below). |
 
 **Origin.** A ship from a hangar file import, or with an RSI pledge id, is locked to `PLEDGE`: it
 always reads `PLEDGE`, whatever was chosen before. The lock comes from the server and does not move
 `version`, but the ship is in the feed again when an import locks it.
+
+**Type status.** `typeStatus` says whether the ship's type can be flown in the game:
+
+| Value | Meaning |
+| --- | --- |
+| `FLIGHT_READY` | The game files list the type and it is no concept ship. |
+| `IN_CONCEPT` | A concept ship RSI lists as in concept. |
+| `IN_PRODUCTION` | A concept ship RSI lists as in production. |
+| `CONCEPT_SHIP` | A concept ship whose production status the Basetool does not hold. |
+| `NOT_IN_GAME` | The game files do not list the type, and it is no concept ship. |
+
+A concept ship is a type a member may hold but no player can fly yet. A ship of a concept type is an
+ordinary entry of the feed and always reads `PLEDGE`. Hiding a ship type in the Basetool does not
+change its status. The server always sends `typeStatus`; it stays optional in `v1`, which only
+grows, so treat a value you do not know like `CONCEPT_SHIP`. Use it in place of UEX's
+`is_concept`, which decides nothing in the Basetool.
 
 ## Reading the ships — `GET /exchange/v1/me/ships`
 
@@ -33,7 +50,10 @@ member's own ships are in it; a ship given to another member arrives as a tombst
 A ship is in the feed again when its unit changes, and when its unit is renamed or gets a new
 shorthand; so the `orgUnit` you hold is never stale. It is also in the feed again when the
 `name`, `uex` or `guid` of its `location` changes, so the `location` you hold is never stale
-either. Read `orgUnit` as the ship's unit
+either. And it is in the feed again when the status of its type changes, for every member holding
+that type: a type the Basetool marks a concept ship or lifts the mark from, or one the game files
+come to list or stop listing, so the `typeStatus` you hold is never stale. Read `orgUnit` as the
+ship's unit
 as it is now: it need not be one of the units `GET /exchange/v1/me/org-units` lists, for example
 after the member left that unit.
 

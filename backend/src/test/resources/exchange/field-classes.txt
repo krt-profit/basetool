@@ -334,11 +334,13 @@ installation.schema.json#/properties/lastSeenAt FACT_VALUE
 item-ref.schema.json#/properties/bt IDENTIFIER
 item-ref.schema.json#/properties/extensions CLIENT_DATA
 item-ref.schema.json#/properties/guid IDENTIFIER
+item-ref.schema.json#/properties/holdable FACT_VALUE
 item-ref.schema.json#/properties/locKey IDENTIFIER
 item-ref.schema.json#/properties/name SHORT_NAME
 item-ref.schema.json#/properties/nameLocale IDENTIFIER
 item-ref.schema.json#/properties/scGuid IDENTIFIER
 item-ref.schema.json#/properties/scRecord IDENTIFIER
+item-ref.schema.json#/properties/typeStatus FACT_VALUE
 item-ref.schema.json#/properties/uexId IDENTIFIER
 job-order-auec.schema.json#/properties/kind FACT_VALUE
 job-order-auec.schema.json#/properties/netHandedOver FACT_VALUE
@@ -601,6 +603,7 @@ ship.schema.json#/properties/name MEMBER_FREE_TEXT
 ship.schema.json#/properties/orgUnitVersion IDENTIFIER
 ship.schema.json#/properties/origin FACT_VALUE
 ship.schema.json#/properties/shipId IDENTIFIER
+ship.schema.json#/properties/typeStatus FACT_VALUE
 ship.schema.json#/properties/version IDENTIFIER
 stock-lot.schema.json#/properties/extensions CLIENT_DATA
 stock-lot.schema.json#/properties/key IDENTIFIER
