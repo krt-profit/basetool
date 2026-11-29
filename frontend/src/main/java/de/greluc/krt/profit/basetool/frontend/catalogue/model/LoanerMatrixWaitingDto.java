@@ -26,23 +26,23 @@ import org.jetbrains.annotations.Nullable;
  * Frontend mirror of the waiting revision the banner „Loaner-Matrix wartet" names (REQ-HANGAR-033).
  *
  * @param revision the waiting revision
- * @param reason {@code OPEN_TEXTS} or {@code ROW_THRESHOLD}
+ * @param reason why it waits
  * @param openTexts how many of its texts are open
  * @param inForce the revision that holds until then, or {@code null}
  */
 @DtoMirror
 public record LoanerMatrixWaitingDto(
     LoanerMatrixRevisionDto revision,
-    String reason,
+    LoanerWaitingReason reason,
     int openTexts,
     @Nullable LoanerMatrixRevisionDto inForce) {
 
   /**
    * Whether the revision waits for an administrator past the half-rows threshold.
    *
-   * @return {@code true} for the reason {@code ROW_THRESHOLD}
+   * @return {@code true} for {@link LoanerWaitingReason#ROW_THRESHOLD}
    */
   public boolean pastThreshold() {
-    return "ROW_THRESHOLD".equals(reason);
+    return reason == LoanerWaitingReason.ROW_THRESHOLD;
   }
 }

@@ -26,7 +26,7 @@ import java.time.Instant;
  * Frontend mirror of when and how a kept revision was last applied (REQ-HANGAR-031).
  *
  * @param appliedAt when it was applied
- * @param mode {@code AUTOMATIC} or {@code PAST_THRESHOLD}
+ * @param mode how it came into force
  */
 @DtoMirror
-public record LoanerApplicationDto(Instant appliedAt, String mode) {}
+public record LoanerApplicationDto(Instant appliedAt, LoanerApplyMode mode) {}
