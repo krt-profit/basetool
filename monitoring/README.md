@@ -450,7 +450,9 @@ check whether its root-cause critical is firing.
 **Notification cadence — one mail per event.** Alertmanager has no "acknowledged" state, so a
 still-firing alert is re-sent every `repeat_interval` forever. Since 2026-08-16 e-mail repeats at
 **720h (30d)** for both severities: one mail when it starts and, with `send_resolved: true`, one when
-it clears. The hourly nudge for an open critical is on **Discord**. To mute an alert before it
+it clears. An open critical is repeated on **Discord** once every **24h**;
+`AlertmanagerNotificationsFailing` alone repeats there hourly, because e-mail is what is broken
+when it fires. To mute an alert before it
 resolves, create a time-boxed **Silence** in the Alertmanager UI; do not shorten `repeat_interval`.
 `repeat_interval` is bounded from below by `--data.retention` (default 120h), which the unit pins at
 `744h` — raise both or neither. And a merged change to the routing only takes effect after the

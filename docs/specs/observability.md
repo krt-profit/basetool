@@ -3683,8 +3683,11 @@ therefore alerts on:
   as the condition holds, and an alert that tests a *state* rather than an event never clears on its
   own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over several days in
   August 2026. Since 2026-08-16 e-mail repeats at **720 h (30 d)** for both severities, so an event is
-  one mail plus, via `send_resolved: true`, one resolved mail; the hourly reminder for an open
-  critical lives on the **Discord** route instead, where repetition is free. Muting an alert before it
+  one mail plus, via `send_resolved: true`, one resolved mail; the reminder for an open critical
+  lives on the **Discord** route instead, **once every 24 h** (owner decision 2026-11-29: hourly
+  posted 24 identical messages a day for a certificate that took a release to fix), and
+  `AlertmanagerNotificationsFailing` keeps its hourly Discord reminder because it fires when e-mail
+  is the broken channel. Muting an alert before it
   resolves is what a time-boxed **Silence** is for, not a shorter `repeat_interval`. The cadence is
   bounded from below by Alertmanager's `--data.retention` — the notification log that remembers
   “already sent”, default 120 h — so the service definition pins `--data.retention=744h`

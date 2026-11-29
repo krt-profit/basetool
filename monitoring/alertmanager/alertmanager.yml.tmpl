@@ -24,7 +24,7 @@ route:
         - severity = "critical"
       receiver: 'discord'
       group_wait: 0s
-      repeat_interval: 1h
+      repeat_interval: 24h
       continue: true
     - matchers:
         - alertname = "AlertmanagerNotificationsFailing"
