@@ -23,13 +23,21 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunDto;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the tab „Revisionen" of the page „Loaner-Matrix" (REQ-HANGAR-026, REQ-HANGAR-029). */
+/**
+ * Reads the tab „Revisionen" of the page „Loaner-Matrix" and its banner (REQ-HANGAR-026,
+ * REQ-HANGAR-029, REQ-HANGAR-033).
+ */
 @Service
 @RequiredArgsConstructor
 public class LoanerMatrixOverviewService {
@@ -38,14 +46,17 @@ public class LoanerMatrixOverviewService {
   public static final int MAX_LISTED_REVISIONS = 100;
 
   private final LoanerMatrixRevisionRepository revisions;
+  private final LoanerMatrixApplicationRepository applications;
   private final LoanerMatrixAttempts attempts;
   private final LoanerMatrixSchedule schedule;
   private final LoanerMatrixProperties properties;
   private final LoanerMatrixTextReads texts;
+  private final LoanerMatrixStates states;
 
   /**
-   * Reads the last read, the next scheduled one, the kept revisions without any raw body and the
-   * open texts of the newest revision.
+   * Reads the last read, the next scheduled one, the waiting revision with its diff, the revision
+   * in force, the kept revisions with their states and without any raw body, and the open texts of
+   * the newest revision.
    *
    * @return the tab's content
    */
@@ -57,14 +68,104 @@ public class LoanerMatrixOverviewService {
             ? null
             : schedule.regularNext(
                 new LoanerMatrixSchedule.LastAttempt(latest.getId(), latest.getStartedAt()));
+    LoanerMatrixState state = states.current();
     List<LoanerMatrixRevisionDto> listed =
         revisions.findSummaries(PageRequest.of(0, MAX_LISTED_REVISIONS));
     return new LoanerMatrixOverviewDto(
         latest == null ? null : SyncRunDto.from(latest),
         nextReadAt,
+        pending(state),
+        applied(state),
         revisions.count(),
-        listed,
+        history(listed, state),
         texts.count(),
         listed.isEmpty() ? List.of() : texts.openTextsOf(listed.getFirst().id()));
+  }
+
+  /**
+   * Reads the revision that waits, for the banner „Loaner-Matrix wartet".
+   *
+   * @return the waiting revision with its reason, or {@code null} when none waits
+   */
+  @Transactional(readOnly = true)
+  public @Nullable LoanerMatrixWaitingDto waiting() {
+    return states.current().waiting();
+  }
+
+  /**
+   * Builds the waiting revision's frame.
+   *
+   * @param state the matrix as it stands
+   * @return the frame, or {@code null} when none waits
+   */
+  private static @Nullable LoanerMatrixPendingDto pending(@NotNull LoanerMatrixState state) {
+    LoanerMatrixWaitingDto waiting = state.waiting();
+    LoanerMatrixState.Pending pending = state.pending();
+    if (waiting == null || pending == null) {
+      return null;
+    }
+    return new LoanerMatrixPendingDto(waiting, pending.diff().added(), pending.diff().dropped());
+  }
+
+  /**
+   * Builds the revision in force.
+   *
+   * @param state the matrix as it stands
+   * @return the revision in force with its application, or {@code null} before the first
+   */
+  private static @Nullable LoanerMatrixAppliedDto applied(@NotNull LoanerMatrixState state) {
+    LoanerMatrixState.InForce inForce = state.inForce();
+    return inForce == null
+        ? null
+        : new LoanerMatrixAppliedDto(
+            LoanerMatrixRevisionDto.of(inForce.revision()),
+            LoanerApplicationDto.of(inForce.application()));
+  }
+
+  /**
+   * Gives each listed revision its state and last application.
+   *
+   * @param listed the listed revisions, newest first
+   * @param state the matrix as it stands
+   * @return the history entries in the same order
+   */
+  private @NotNull List<LoanerRevisionHistoryDto> history(
+      @NotNull List<LoanerMatrixRevisionDto> listed, @NotNull LoanerMatrixState state) {
+    Map<UUID, LoanerMatrixApplication> lastApplied =
+        applications.findLatestPerRevision().stream()
+            .collect(Collectors.toMap(LoanerMatrixApplication::getRevisionId, Function.identity()));
+    LoanerMatrixState.InForce inForce = state.inForce();
+    UUID inForceId = inForce == null ? null : inForce.revision().getId();
+    LoanerMatrixWaitingDto waiting = state.waiting();
+    UUID waitingId = waiting == null ? null : waiting.revision().id();
+    return listed.stream()
+        .map(revision -> {
+          LoanerMatrixApplication application = lastApplied.get(revision.id());
+          return new LoanerRevisionHistoryDto(
+              revision,
+              stateOf(revision.id(), inForceId, waitingId, application != null),
+              application == null ? null : LoanerApplicationDto.of(application));
+        })
+        .toList();
+  }
+
+  /**
+   * Names a listed revision's state.
+   *
+   * @param id the revision
+   * @param inForceId the revision in force, or {@code null}
+   * @param waitingId the waiting revision, or {@code null}
+   * @param everApplied whether an application names it
+   * @return its state, or {@code null} for a revision never applied that no longer waits
+   */
+  private static @Nullable LoanerRevisionState stateOf(
+      @NotNull UUID id, @Nullable UUID inForceId, @Nullable UUID waitingId, boolean everApplied) {
+    if (id.equals(inForceId)) {
+      return LoanerRevisionState.APPLIED;
+    }
+    if (id.equals(waitingId)) {
+      return LoanerRevisionState.WAITING;
+    }
+    return everApplied ? LoanerRevisionState.PREVIOUSLY_APPLIED : null;
   }
 }

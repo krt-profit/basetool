@@ -33,9 +33,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerApplicationDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixAppliedDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixPendingDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixReadResultDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRowText;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerRevisionHistoryDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.SyncRunDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import java.time.Instant;
@@ -61,6 +68,7 @@ class AdminLoanerMatrixPageControllerMvcTest {
 
   private static final String OVERVIEW_URI = "/api/v1/catalog/admin/loaner-matrix";
   private static final Instant READ = Instant.parse("2026-11-24T06:00:00Z");
+  private static final UUID WAITING_ID = UUID.fromString("7a11e000-0000-4000-8000-000000000001");
 
   private MockMvc mockMvc;
 
@@ -107,6 +115,91 @@ class AdminLoanerMatrixPageControllerMvcTest {
         .contains("/css/pages/catalogue/admin-loaner-matrix.css")
         .contains("/js/catalogue/loaner-matrix.js")
         .doesNotContain("alert-danger");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aRevisionWaitingPastTheThresholdShowsTheBannerItsFrameAndItsRelease() throws Exception {
+    when(backendApiClient.get(eq(OVERVIEW_URI), eq(LoanerMatrixOverviewDto.class)))
+        .thenReturn(waitingPastTheThreshold());
+
+    String html =
+        mockMvc
+            .perform(get("/admin/loaner-matrix").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"loaner-matrix-banner\"")
+        .contains("Loaner-Matrix wartet.")
+        .contains("die Revision \u201eLast Updated: November 12th, 2026\u201c")
+        .doesNotContain("data-testid=\"loaner-matrix-banner-link\"")
+        .contains("data-testid=\"loaner-pending\"")
+        .contains("Wartende Revision")
+        .contains("Entf\u00e4llt")
+        .contains("Hull D, E")
+        .contains("Hull C, Arrow")
+        .contains("data-testid=\"loaner-revision-apply\"")
+        .contains("data-revision-id=\"" + WAITING_ID + "\"")
+        .contains("data-dropped=\"2\"")
+        .contains("Diese Revision anwenden")
+        .contains("id=\"loaner-apply-confirm-modal\"")
+        .contains("data-testid=\"loaner-applied\"")
+        .contains("Angewendete Revision")
+        .contains("automatisch")
+        .contains(">Wartet<")
+        .contains(">Angewendet<");
+    assertThat(html.indexOf("data-testid=\"loaner-matrix-banner\""))
+        .as("the banner sits below the tabs")
+        .isGreaterThan(html.indexOf("data-testid=\"loaner-tab-revisions\""));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theTextsTabShowsTheBannerOfAWaitingRevision() throws Exception {
+    when(backendApiClient.get(eq(OVERVIEW_URI + "/texts"), eq(LoanerMatrixTextsDto.class)))
+        .thenReturn(LoanerMatrixTextsDto.EMPTY);
+    when(backendApiClient.get(eq(OVERVIEW_URI + "/waiting"), eq(LoanerMatrixWaitingDto.class)))
+        .thenReturn(
+            new LoanerMatrixWaitingDto(
+                new LoanerMatrixRevisionDto(WAITING_ID, null, READ, READ, READ, 53),
+                "OPEN_TEXTS",
+                3,
+                null));
+
+    String html =
+        mockMvc
+            .perform(get("/admin/loaner-matrix/texts").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"loaner-matrix-banner\"")
+        .contains("braucht noch 3 Best\u00e4tigungen")
+        .contains("noch keine Revision");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void applyingARevisionRelaysToTheBackend() throws Exception {
+    when(backendApiClient.post(
+            eq(OVERVIEW_URI + "/revisions/{id}/apply"),
+            isNull(),
+            eq(LoanerMatrixRevisionDto.class),
+            eq(WAITING_ID)))
+        .thenReturn(new LoanerMatrixRevisionDto(WAITING_ID, "stamp", READ, READ, READ, 1));
+
+    mockMvc
+        .perform(
+            post("/admin/loaner-matrix/revisions/{id}/apply", WAITING_ID)
+                .with(csrf())
+                .header("X-Requested-With", "XMLHttpRequest"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(WAITING_ID.toString()));
   }
 
   @Test
@@ -172,6 +265,12 @@ class AdminLoanerMatrixPageControllerMvcTest {
     mockMvc.perform(get("/admin/loaner-matrix")).andExpect(status().isForbidden());
     mockMvc
         .perform(
+            post("/admin/loaner-matrix/revisions/{id}/apply", WAITING_ID)
+                .with(csrf())
+                .header("X-Requested-With", "XMLHttpRequest"))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
             post("/admin/loaner-matrix/read")
                 .with(csrf())
                 .header("X-Requested-With", "XMLHttpRequest"))
@@ -206,6 +305,45 @@ class AdminLoanerMatrixPageControllerMvcTest {
             READ,
             52);
     return new LoanerMatrixOverviewDto(
-        lastRead, Instant.parse("2026-12-01T06:00:00Z"), 1, List.of(revision), 0, List.of());
+        lastRead,
+        Instant.parse("2026-12-01T06:00:00Z"),
+        null,
+        null,
+        1,
+        List.of(new LoanerRevisionHistoryDto(revision, null, null)),
+        0,
+        List.of());
+  }
+
+  /**
+   * Builds a tab whose newest revision waits past the half-rows threshold while the one before it
+   * is in force.
+   *
+   * @return the tab
+   */
+  private static LoanerMatrixOverviewDto waitingPastTheThreshold() {
+    LoanerMatrixRevisionDto inForce =
+        new LoanerMatrixRevisionDto(
+            UUID.randomUUID(), "Last Updated: November 12th, 2026", READ, READ, READ, 3);
+    LoanerMatrixRevisionDto waiting =
+        new LoanerMatrixRevisionDto(
+            WAITING_ID, "Last Updated: November 20th, 2026", READ, READ, READ, 1);
+    LoanerApplicationDto application = new LoanerApplicationDto(READ, "AUTOMATIC");
+    return new LoanerMatrixOverviewDto(
+        null,
+        null,
+        new LoanerMatrixPendingDto(
+            new LoanerMatrixWaitingDto(waiting, "ROW_THRESHOLD", 0, inForce),
+            List.of(),
+            List.of(
+                new LoanerMatrixRowText("Hull D, E", List.of("Hull C", "Arrow"), false),
+                new LoanerMatrixRowText("Mustang", List.of("Arrow"), false))),
+        new LoanerMatrixAppliedDto(inForce, application),
+        2,
+        List.of(
+            new LoanerRevisionHistoryDto(waiting, "WAITING", null),
+            new LoanerRevisionHistoryDto(inForce, "APPLIED", application)),
+        0,
+        List.of());
   }
 }

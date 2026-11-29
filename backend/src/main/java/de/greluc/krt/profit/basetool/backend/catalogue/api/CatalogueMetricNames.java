@@ -74,6 +74,20 @@ public final class CatalogueMetricNames {
    */
   public static final String LOANER_MATRIX_FLAGS = "basetool.loaner.matrix.flags";
 
+  /**
+   * Gauge {@code basetool_loaner_matrix_revision_waiting_age_seconds} — tag {@code reason} ({@code
+   * open_texts} or {@code row_threshold}): how long the waiting loaner matrix revision has waited
+   * since its first read, 0 while none waits (REQ-HANGAR-033).
+   */
+  public static final String LOANER_MATRIX_REVISION_WAITING_AGE =
+      "basetool.loaner.matrix.revision.waiting.age";
+
+  /**
+   * Gauge {@code basetool_loaner_matrix_open_texts}: the waiting revision's texts that are neither
+   * confirmed nor ignored, 0 while none waits (REQ-HANGAR-033).
+   */
+  public static final String LOANER_MATRIX_OPEN_TEXTS = "basetool.loaner.matrix.open.texts";
+
   /** {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the confirmed loaner texts that rest. */
   public static final String LOANER_FLAG_MAPPING_RESTING = "mapping_resting";
 

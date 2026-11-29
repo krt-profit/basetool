@@ -544,6 +544,16 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   private long conceptOverrideVersion;
 
   /**
+   * Whether a confirmed ship text of a row with loaners of the applied loaner matrix revision maps
+   * to the type, the matrix's share of the concept mark (REQ-HANGAR-032). Only {@link
+   * ShipTypeRepository#changeLoanerMatrixGrants} writes it, so no other write of the row carries a
+   * stale value back.
+   */
+  @Column(name = "loaner_matrix_grants", nullable = false, insertable = false, updatable = false)
+  @Setter(AccessLevel.PACKAGE)
+  private boolean loanerMatrixGrants;
+
+  /**
    * Lowers the minimum crew to the maximum when it lies above it, as it can where UEX supplies the
    * minimum and the P4K leads the maximum (REQ-P4K-031).
    */

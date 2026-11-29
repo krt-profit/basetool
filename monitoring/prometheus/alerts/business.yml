@@ -91,7 +91,16 @@ groups:
           severity: warning
         annotations:
           summary: "Loaner matrix read stale >8d"
-          description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The newest kept revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+          description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The applied revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+
+      - alert: LoanerMatrixRevisionWaiting
+        expr: max by (reason) (basetool_loaner_matrix_revision_waiting_age_seconds) > 604800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner matrix revision waiting >7d ({{ $labels.reason }})"
+          description: "A kept revision of the RSI loaner article has waited more than 7 days since it was first read ({{ $labels.reason }}: open_texts means texts still wait for a confirmation, row_threshold means it drops more than half of the applied revision's rows and waits for an administrator). The applied revision stays in force. Confirm the open texts, or check the drop and apply the revision, on the loaner matrix page."
 
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3

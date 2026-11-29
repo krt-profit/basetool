@@ -109,18 +109,18 @@ public class LoanerMatrixTextReads {
    */
   @Transactional(readOnly = true)
   public @NotNull List<LoanerMatrixTextDto> openTextsOf(@NotNull UUID revisionId) {
-    Map<Key, LoanerMatrixText> open =
+    Map<LoanerTextKey, LoanerMatrixText> open =
         texts.findAllWithShipTypes().stream()
             .filter(text -> text.getResolution() == LoanerTextResolution.OPEN)
-            .collect(Collectors.toMap(Key::of, Function.identity()));
+            .collect(Collectors.toMap(LoanerTextKey::of, Function.identity()));
     if (open.isEmpty()) {
       return List.of();
     }
     List<LoanerMatrixText> ordered = new ArrayList<>();
     for (LoanerMatrixRow row : rows.findByRevisionIdOrderByPosition(revisionId)) {
-      take(open, new Key(LoanerTextKind.SHIP, row.getShipText()), ordered);
+      take(open, new LoanerTextKey(LoanerTextKind.SHIP, row.getShipText()), ordered);
       row.getLoanerTexts()
-          .forEach(loaner -> take(open, new Key(LoanerTextKind.LOANER, loaner), ordered));
+          .forEach(loaner -> take(open, new LoanerTextKey(LoanerTextKind.LOANER, loaner), ordered));
     }
     if (ordered.isEmpty()) {
       return List.of();
@@ -137,8 +137,8 @@ public class LoanerMatrixTextReads {
    * @param ordered the open texts in the revision's order
    */
   private static void take(
-      @NotNull Map<Key, LoanerMatrixText> open,
-      @NotNull Key key,
+      @NotNull Map<LoanerTextKey, LoanerMatrixText> open,
+      @NotNull LoanerTextKey key,
       @NotNull List<LoanerMatrixText> ordered) {
     LoanerMatrixText text = open.remove(key);
     if (text != null) {
@@ -161,24 +161,5 @@ public class LoanerMatrixTextReads {
         byStatus.getOrDefault(LoanerTextStatus.CONFIRMED, 0L),
         byStatus.getOrDefault(LoanerTextStatus.IGNORED, 0L),
         byStatus.getOrDefault(LoanerTextStatus.RESTING, 0L));
-  }
-
-  /**
-   * The identity of a text: its kind and its wording.
-   *
-   * @param kind the cell the text comes from
-   * @param text the text as the article writes it
-   */
-  private record Key(@NotNull LoanerTextKind kind, @NotNull String text) {
-
-    /**
-     * Reads the key of a stored text.
-     *
-     * @param text the stored text
-     * @return its key
-     */
-    static @NotNull Key of(@NotNull LoanerMatrixText text) {
-      return new Key(text.getKind(), text.getText());
-    }
   }
 }

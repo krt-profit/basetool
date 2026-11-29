@@ -40,4 +40,21 @@ public record LoanerMatrixRevisionDto(
     @NotNull Instant articleUpdatedAt,
     @NotNull Instant firstReadAt,
     @NotNull Instant lastReadAt,
-    int rowCount) {}
+    int rowCount) {
+
+  /**
+   * Reads a kept revision without its raw body.
+   *
+   * @param revision the stored revision
+   * @return its list form
+   */
+  static @NotNull LoanerMatrixRevisionDto of(@NotNull LoanerMatrixRevision revision) {
+    return new LoanerMatrixRevisionDto(
+        revision.getId(),
+        revision.getStamp(),
+        revision.getArticleUpdatedAt(),
+        revision.getFirstReadAt(),
+        revision.getLastReadAt(),
+        revision.getRowCount());
+  }
+}

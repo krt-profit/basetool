@@ -23,8 +23,13 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
  * The catalogue trigger that moved a ship type's concept-ship mark, recorded as the {@code cause}
  * of {@code CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED} (REQ-P4K-081, REQ-AUDIT-001).
  */
-enum ConceptMarkCause {
+public enum ConceptMarkCause {
 
   /** An administrator's concept-ship override. */
-  OVERRIDE
+  OVERRIDE,
+
+  /**
+   * The loaner matrix: a revision applied, or a ship text's mapping changed under the applied one.
+   */
+  MATRIX
 }

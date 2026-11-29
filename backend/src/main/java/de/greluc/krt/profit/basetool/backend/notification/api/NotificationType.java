@@ -407,6 +407,11 @@ public enum NotificationType {
   HANGAR_CHANGED_BY_CATALOGUE,
 
   /**
+   * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
+   * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
+   */
+  LOANER_MATRIX_REVISION_WAITING,
+  /**
    * An admin changed the recipient's blueprints (REQ-HANGAR-008), rendered with {@code actor}, the
    * {@code change} word and {@code subject}.
    */
@@ -630,6 +635,7 @@ public enum NotificationType {
           HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
           HANGAR_CHANGED_BY_CATALOGUE,
+          LOANER_MATRIX_REVISION_WAITING,
           BLUEPRINT_CHANGED_BY_ADMIN,
           BLUEPRINT_PURGED_BY_ADMIN,
           EXCHANGE_CLIENT_SUSPENDED,

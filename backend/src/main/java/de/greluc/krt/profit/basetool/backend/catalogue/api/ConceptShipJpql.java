@@ -26,14 +26,23 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
  */
 public final class ConceptShipJpql {
 
+  /** The JPQL path of the {@link ConceptOverride} constants. */
+  private static final String OVERRIDE =
+      " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.";
+
   /**
    * The ids of every concept ship type, as a parenthesised subquery a query writes after {@code IN}
-   * or {@code NOT IN}; with no source marking one ({@link ConceptShips#sourcesMark(ShipType)}),
-   * only the override {@link ConceptOverride#CONCEPT_SHIP} makes one.
+   * or {@code NOT IN}: the override {@link ConceptOverride#CONCEPT_SHIP}, or {@link
+   * ConceptOverride#AUTOMATIC} on a type the sources mark ({@link
+   * ConceptShips#sourcesMark(ShipType)}).
    */
   public static final String CONCEPT_SHIP_TYPE_IDS =
       " (SELECT conceptType.id FROM ShipType conceptType WHERE conceptType.conceptOverride ="
-          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.CONCEPT_SHIP) ";
+          + OVERRIDE
+          + "CONCEPT_SHIP OR (conceptType.conceptOverride ="
+          + OVERRIDE
+          + "AUTOMATIC AND conceptType.loanerMatrixGrants = true"
+          + " AND conceptType.p4kUuid IS NULL)) ";
 
   /** Non-instantiable constant holder. */
   private ConceptShipJpql() {}

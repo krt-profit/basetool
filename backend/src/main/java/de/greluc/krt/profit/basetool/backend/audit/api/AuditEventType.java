@@ -835,6 +835,11 @@ public enum AuditEventType {
   CATALOGUE_LOANER_TEXT_IGNORED(AuditDomain.CATALOGUE),
   /** An admin mapped an ignored loaner matrix text to ship types (REQ-HANGAR-027). */
   CATALOGUE_LOANER_TEXT_UNIGNORED(AuditDomain.CATALOGUE),
+  /**
+   * A kept loaner matrix revision came into force, automatically or by an admin past the half-rows
+   * threshold, with its {@code mode} (REQ-HANGAR-031).
+   */
+  CATALOGUE_LOANER_REVISION_APPLIED(AuditDomain.CATALOGUE),
   /** An admin created a material. */
   CATALOGUE_MATERIAL_CREATED(AuditDomain.CATALOGUE),
   /** An admin edited a material. */

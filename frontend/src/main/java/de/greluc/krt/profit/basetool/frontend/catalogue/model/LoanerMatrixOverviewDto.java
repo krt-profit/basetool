@@ -26,12 +26,14 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the tab „Revisionen" of the page „Loaner-Matrix" (REQ-HANGAR-026,
- * REQ-HANGAR-029).
+ * REQ-HANGAR-029, REQ-HANGAR-033).
  *
  * @param lastRead the newest read attempt, or {@code null} before the first read
  * @param nextReadAt when the scheduled read falls next, or {@code null}
+ * @param pending the waiting revision's frame, or {@code null} when none waits
+ * @param applied the revision in force, or {@code null} before the first applied one
  * @param revisionCount how many revisions are kept
- * @param revisions the newest kept revisions, newest first
+ * @param revisions the newest kept revisions with their states, newest first
  * @param textCount how many distinct texts the kept revisions hold, for the tab „Texte"
  * @param openTexts the newest revision's texts that wait for a confirmation, in the article's order
  */
@@ -39,12 +41,14 @@ import org.jetbrains.annotations.Nullable;
 public record LoanerMatrixOverviewDto(
     @Nullable SyncRunDto lastRead,
     @Nullable Instant nextReadAt,
+    @Nullable LoanerMatrixPendingDto pending,
+    @Nullable LoanerMatrixAppliedDto applied,
     long revisionCount,
-    List<LoanerMatrixRevisionDto> revisions,
+    List<LoanerRevisionHistoryDto> revisions,
     long textCount,
     List<LoanerMatrixTextDto> openTexts) {
 
   /** The overview shown when the backend is unreachable: no read, no revision, no text. */
   public static final LoanerMatrixOverviewDto EMPTY =
-      new LoanerMatrixOverviewDto(null, null, 0, List.of(), 0, List.of());
+      new LoanerMatrixOverviewDto(null, null, null, null, 0, List.of(), 0, List.of());
 }

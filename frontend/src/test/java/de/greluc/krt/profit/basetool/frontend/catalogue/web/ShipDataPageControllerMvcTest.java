@@ -23,6 +23,8 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -35,6 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverride;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
@@ -42,6 +46,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -456,7 +461,7 @@ class ShipDataPageControllerMvcTest {
   void aMemberSeesTheConceptChipButNoOverrideRow() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.CONCEPT_SHIP,
-        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true));
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false));
 
     String html =
         mockMvc
@@ -485,7 +490,7 @@ class ShipDataPageControllerMvcTest {
   void anAdminSeesTheOverrideRowWithItsSourcesAndTheDisagreement() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.CONCEPT_SHIP,
-        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true));
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false));
 
     for (String fragment : List.of("", "results")) {
       String html =
@@ -519,7 +524,7 @@ class ShipDataPageControllerMvcTest {
   void aTypeWithoutAGuidShowsNotInGame_andAnAgreeingOverrideIsNotFlagged() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.NOT_IN_GAME,
-        new ConceptOverrideDto(ConceptOverride.FLIGHT_READY, 1L, false));
+        new ConceptOverrideDto(ConceptOverride.FLIGHT_READY, 1L, false, false));
 
     String html =
         mockMvc
@@ -534,6 +539,100 @@ class ShipDataPageControllerMvcTest {
         .contains("P4K-GUID: nein")
         .doesNotContain("data-testid=\"type-status-concept-ship\"")
         .doesNotContain("data-testid=\"ship-type-concept-contradicted\"");
+  }
+
+  /**
+   * The administrator's sources line names the loaner matrix when the applied revision lists the
+   * type as granting loaners (REQ-HANGAR-032).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theSourcesLineNamesTheMatrixThatGrantsTheTypeLoaners() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, true));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"ship-type-concept-source-matrix\"")
+        .contains("Matrix: gew\u00e4hrt Loaner");
+  }
+
+  /**
+   * An administrator sees the banner of a waiting loaner matrix revision with the link to the
+   * matrix page, also alone in its own fragment; a member sees none (REQ-HANGAR-033).
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminSeesTheBannerOfAWaitingLoanerMatrixRevision() throws Exception {
+    stubCatalogue(true);
+    Instant read = Instant.parse("2026-11-24T06:00:00Z");
+    when(backendApiClient.get(
+            eq("/api/v1/catalog/admin/loaner-matrix/waiting"), eq(LoanerMatrixWaitingDto.class)))
+        .thenReturn(
+            new LoanerMatrixWaitingDto(
+                new LoanerMatrixRevisionDto(UUID.randomUUID(), "Stand 20", read, read, read, 53),
+                "OPEN_TEXTS",
+                4,
+                null));
+
+    String page =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String fragment =
+        mockMvc
+            .perform(get("/ship-data").param("fragment", "loaner-banner"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("id=\"ship-data-loaner-banner\"")
+        .contains("data-testid=\"loaner-matrix-banner\"")
+        .contains("braucht noch 4 Best\u00e4tigungen")
+        .contains("href=\"/admin/loaner-matrix\"");
+    assertThat(fragment)
+        .contains("data-testid=\"loaner-matrix-banner\"")
+        .doesNotContain("shipTypesTable");
+  }
+
+  /**
+   * A member sees no banner and the page asks the backend for no waiting revision.
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberSeesNoLoanerMatrixBanner() throws Exception {
+    stubCatalogue(true);
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html).doesNotContain("ship-data-loaner-banner");
+    verify(backendApiClient, never())
+        .get(eq("/api/v1/catalog/admin/loaner-matrix/waiting"), eq(LoanerMatrixWaitingDto.class));
   }
 
   /**

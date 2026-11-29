@@ -27,11 +27,14 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param state the override
  * @param version the override's own optimistic counter, echoed by a change
  * @param contradictsSources whether the override forces a verdict the sources do not give
+ * @param matrixGrantsLoaners whether the applied loaner matrix revision lists the type as granting
+ *     loaners, the matrix's share of the sources (REQ-HANGAR-032)
  */
 @DtoMirror
-public record ConceptOverrideDto(ConceptOverride state, long version, boolean contradictsSources) {
+public record ConceptOverrideDto(
+    ConceptOverride state, long version, boolean contradictsSources, boolean matrixGrantsLoaners) {
 
   /** The override of a type no administrator set. */
   public static final ConceptOverrideDto AUTOMATIC =
-      new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false);
+      new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, false);
 }

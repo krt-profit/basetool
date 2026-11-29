@@ -647,6 +647,12 @@ The coverage list holds the **Katalog** area
     text); the details carry `kind` (`SHIP` or `LOANER`), `from` (the ship type ids it mapped to
     before, absent for none) and `to` (the ids it maps to after, absent for none), each list sorted
     and comma-separated. A write that changes nothing records nothing;
+  - `CATALOGUE_LOANER_REVISION_APPLIED`, a kept loaner matrix revision coming into force
+    (REQ-HANGAR-031), no target user, subject the revision, labelled by its "Last Updated" stamp;
+    details `mode` (`AUTOMATIC` or `PAST_THRESHOLD`), `rows`, `added` and `dropped` (the row counts
+    against the revision in force before) and `previous` (that revision's id, absent for the first).
+    The actor is `system` for an automatic apply, also when an administrator's last confirmation or
+    "read now" started it, and the administrator for a release past the half-rows threshold;
   - `CATALOGUE_MANUFACTURER_MERGED`, one event per manufacturer row only UEX created that the UEX
     sync merges into the row of its brand holding the P4K GUID (REQ-DATA-045), actor `system`,
     subject the surviving row, labelled by its name, recorded in the merge's transaction with
@@ -675,7 +681,11 @@ The coverage list holds the **Katalog** area
     REQ-P4K-081) and, when it moves the type's concept mark,
     `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE`, `from=` and `to=` the type
     status and the counts `shipsSetToPledge=` and `fittedCleared=` of the type's ships the mark
-    changed, both with the administrator as actor; the admin choice of a manufacturer's primary SC Wiki entry
+    changed, both with the administrator as actor. A mark the loaner matrix moves records
+    `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=MATRIX` and the same details, one per
+    type, under the trigger's actor: the administrator for a mapping edit of the revision in force
+    and for a release past the threshold, `system` for an automatic apply (REQ-HANGAR-031,
+    REQ-HANGAR-032); the admin choice of a manufacturer's primary SC Wiki entry
     among its Wiki duplicates (`CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED` with `from=` and `to=`
     the Wiki UUIDs, ADR-0361); locations (`CATALOGUE_LOCATION_*`); the loading-dock
     overrides on terminals, cities, outposts, POIs and space stations

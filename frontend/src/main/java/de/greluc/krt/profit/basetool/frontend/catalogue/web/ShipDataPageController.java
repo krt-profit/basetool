@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerForm;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
@@ -31,6 +32,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages.CompleteCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import java.util.ArrayList;
@@ -69,11 +71,20 @@ public class ShipDataPageController {
   /** The page path, also the base of the pagination links. */
   private static final String PATH = "/ship-data";
 
+  /** The fragment value of the administrators' banner „Loaner-Matrix wartet" alone. */
+  private static final String LOANER_BANNER_FRAGMENT = "loaner-banner";
+
   /** Reads and writes the manufacturer and ship-type catalogues. */
   private final CatalogueBackendClient catalogueClient;
 
   /** Reads the displayed page of the paginated catalogue list. */
   private final CatalogueListBackendClient listClient;
+
+  /** Reads the waiting loaner matrix revision for the administrators' banner. */
+  private final LoanerMatrixBackendClient loanerMatrixClient;
+
+  /** Tells whether the viewer is an administrator, who alone sees the banner. */
+  private final FrontendAuthHelperService authHelper;
 
   /**
    * Renders one page of the ship types, narrowed by a server-side name search, and the complete
@@ -86,9 +97,10 @@ public class ShipDataPageController {
    * @param query ship-type name fragment to search for, may be {@code null}
    * @param page zero-based ship-type page index, may be {@code null}
    * @param size ship-type page size out of 25, 50 and 100, may be {@code null}
-   * @param fragment {@code results} to render only the swapped ship-type list fragment
+   * @param fragment {@code results} to render only the swapped ship-type list fragment, {@code
+   *     loaner-banner} only the administrators' banner
    * @param model Thymeleaf model populated with both forms, both lists and the optional error key
-   * @return the {@code ship-data} view, or its ship-type results fragment
+   * @return the {@code ship-data} view, or its ship-type results or banner fragment
    */
   @NotNull
   @GetMapping
@@ -103,6 +115,11 @@ public class ShipDataPageController {
     CatalogueListPaging paging = CatalogueListPaging.of(page, size, query);
     paging.addTo(model, "shipTypes", paging.orEmpty(null), PATH);
     model.addAttribute("shipTypes", List.of());
+    if (LOANER_BANNER_FRAGMENT.equals(fragment)) {
+      addLoanerBanner(model);
+      return "catalogue/ship-data :: loanerBanner";
+    }
+    addLoanerBanner(model);
     boolean resultsOnly = CatalogueListPaging.wantsResults(fragment);
     if (resultsOnly) {
       if (!SectionFallback.run(log, "ship-data", () -> addShipTypePage(model, paging))) {
@@ -123,6 +140,20 @@ public class ShipDataPageController {
     }
 
     return "catalogue/ship-data";
+  }
+
+  /**
+   * Adds the waiting loaner matrix revision for an administrator's banner (REQ-HANGAR-033); a
+   * member sees no banner, and an unreachable backend shows none.
+   *
+   * @param model the ship-data model
+   */
+  private void addLoanerBanner(@NotNull Model model) {
+    model.addAttribute(
+        AdminLoanerMatrixPageController.WAITING,
+        authHelper.isAdmin()
+            ? SectionFallback.load(log, "loaner-waiting", loanerMatrixClient::waiting, null)
+            : null);
   }
 
   /**

@@ -267,6 +267,11 @@ class SeededNotificationRulesIntegrationTest {
             true,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.LOANER_MATRIX_REVISION_WAITING,
+            NotificationType.LOANER_MATRIX_REVISION_WAITING,
+            true,
+            SelectorKind.ROLE),
+        rule(
             NotificationEventType.BLUEPRINT_CHANGED_BY_ADMIN,
             NotificationType.BLUEPRINT_CHANGED_BY_ADMIN,
             true,

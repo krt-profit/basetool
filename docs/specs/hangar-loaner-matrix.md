@@ -13,8 +13,9 @@ and the hangar can show members their loaners
 ([ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)).
 
 This spec is the catalogue side of the loaners: the source, the read, the revisions, the texts
-with their confirmed mappings and the page „Loaner-Matrix". Applying a revision, the pair overrides
-and the rollback join it with their slices; the member side gets a spec of its own.
+with their confirmed mappings, applying a revision with the matrix's share of the concept mark and
+the reads the hangar builds on, and the page „Loaner-Matrix". The pair overrides and the rollback
+join it with their slices; the member side gets a spec of its own.
 
 ## Requirements
 
@@ -85,8 +86,11 @@ non-breaking space included) becomes one space and the ends are trimmed; the con
   each naming the ship text and `loaners=…;marked=…`, and one `SYNC_RUN_SUMMARY` with the row,
   added and dropped counts; a row whose texts or mark changed is one dropped and one added row. The
   first revision adds every row.
-- **Nothing applies yet.** Keeping a revision grants no loaner and marks no ship type; applying a
-  revision follows with its own requirement.
+- **Keeping is not applying.** Keeping a revision grants no loaner and marks no ship type by
+  itself; it is then applied, or waits, by REQ-HANGAR-031. Every read that keeps or confirms a
+  revision also lists each concept-ship override that contradicts the matrix's result as a finding
+  `CONCEPT_OVERRIDE_CONTRADICTED` (`external_name` the ship type, `override=…;sources=…`,
+  REQ-P4K-081).
 
 ### REQ-HANGAR-024 — The read runs weekly from the last stored attempt, with a random spread
 
@@ -125,11 +129,12 @@ only, checked in the frontend (`@PreAuthorize`) and the backend
 - **Head.** The eyebrow „Stammdaten", the title „Loaner-Matrix" and the action „Jetzt lesen", whose
   toast names the outcome: a new revision with its row count, unchanged since the last read, a
   reshaped article or a failed read with nothing taken over, or a running sync.
-- **Tab „Revisionen"**, read-only, with the number of kept revisions: the last read with its time
-  and outcome, the next scheduled read, the source with a link to the tab „RSI" of the sync
-  reports, and the revision history newest first — stamp, first read and last confirmed, the
-  article's update time and the row count. It lists the newest 100 revisions and says how many
-  more are kept. The raw body never reaches the page.
+- **Tab „Revisionen"**, with the number of kept revisions: the last read with its time and
+  outcome, the next scheduled read, the source with a link to the tab „RSI" of the sync reports,
+  and the revision history newest first — stamp, first read and last confirmed, the article's
+  update time, the row count and the state of REQ-HANGAR-033. It lists the newest 100 revisions
+  and says how many more are kept. The raw body never reaches the page. The waiting revision's
+  frame and the revision in force are REQ-HANGAR-033's.
 - **Live update.** „Jetzt lesen" refreshes the tab shown in place, and every read, scheduled or a
   peer's, announces the sections `loaner-revisions` and `loaner-texts` in the global
   `CATALOGUE_ADMIN` room after it ends, so an open page follows it without a reload
@@ -202,8 +207,8 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   article's order, each with a checkbox (none checked), the article text in quotes with its kind
   („Schiff (gewährt)" or „Loaner"), a type picker preset with the proposal and its source, and
   „Ignorieren". A flagged text carries a warning chip, no checkbox and its own „Bestätigen". The foot
-  reads „n von m ausgewählt · nichts ist vorausgewählt" with „Ausgewählte bestätigen". Applying the
-  revision and its frame follow with their slice.
+  reads „n von m ausgewählt · nichts ist vorausgewählt" with „Ausgewählte bestätigen". The waiting
+  revision's frame above them is REQ-HANGAR-033's.
 - **Tab „Texte".** A search over the text and its mapped types, and the filter „Alle · Offen ·
   Bestätigt · Ignoriert · Ruht" with the count of each state, both in place without a request. Per
   text: the article text with its kind and the grouped-form mark, the mapped types (a resting type
@@ -219,6 +224,107 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   it without a reload (REQ-FE-001…010). An open editor, the selection and the filter survive a
   refresh.
 
+### REQ-HANGAR-031 — A revision applies as a whole, automatically once every text is resolved
+
+One kept revision is **in force**: the one the newest application names
+(`loaner_matrix_application`: the revision, when, and how — `AUTOMATIC` or `PAST_THRESHOLD`).
+Applications are never changed or deleted, so the history knows every revision that was ever in
+force. Before the first application no revision is in force and nothing is granted or marked.
+
+- **All or nothing.** The newest kept revision is *pending* while it was never applied. It
+  applies only as a whole and only when every text of it is resolved (REQ-HANGAR-027); until then
+  the revision in force stays and the pending one *waits for confirmations*. A failed, reshaped or
+  unchanged read keeps no revision and applies none (REQ-HANGAR-022, REQ-HANGAR-023).
+- **Automatically, as the system.** A pending revision whose last text is resolved applies at
+  once, with no approval step: in the transaction of the read that kept it, of the mapping write
+  that resolved its last text, or of the next read that finds the article unchanged. The actor is
+  `system`, also when an administrator's write or "read now" started it, since no administrator
+  decided its content (`AuthHelperService#runAsSystem`).
+- **The half-rows threshold.** A pending revision that drops more than half of the rows of the
+  revision in force (`2 × dropped > rows`, rows compared with their texts and mark as in
+  REQ-HANGAR-023) does not apply automatically, even with every text resolved; it *waits for an
+  administrator*. „Diese Revision anwenden" (`POST /api/v1/catalog/admin/loaner-matrix/revisions/{id}/apply`,
+  `ADMIN`) applies it after a danger confirmation naming the revision and the rows it drops, the
+  administrator as actor. The request names the revision; one that no longer waits past the
+  threshold — a newer revision was read, a text of it is open, or it applied meanwhile — is refused
+  with `409`. The first revision has no threshold.
+- **Read through the current mappings.** The revision in force is always read through the
+  current mappings of its texts (`LoanerMatrixResolver`): a mapping edit on a text of it takes
+  effect at once, in the edit's transaction, under the administrator as actor.
+- **What applying does.** It records the application, brings the matrix's share of the concept
+  mark in line with the revision (REQ-HANGAR-032) and records
+  `CATALOGUE_LOANER_REVISION_APPLIED`: subject the revision, labelled by its "Last Updated" stamp,
+  details `mode`, `rows`, the `added` and `dropped` row counts against the revision before and the
+  `previous` revision in force (REQ-AUDIT-001). It supersedes the waiting notice
+  (REQ-HANGAR-033) and announces `loaner-revisions` and `loaner-texts` in the `CATALOGUE_ADMIN`
+  room; a moved mark also announces the global catalogue room.
+- **Serialised.** Keeping a revision, every mapping write, applying past the threshold and the
+  concept-ship override take the global loaner-grants advisory lock exclusively at their start
+  (`ShipTypeRepository#lockLoanerGrants`), so no two of them judge the matrix on a stale read and
+  two administrators confirming the last two texts at once apply the revision exactly once.
+
+### REQ-HANGAR-032 — The applied revision marks concept ships and grants loaners
+
+- **The matrix's share of the concept mark.** A ship type is *listed as granting* when a
+  confirmed ship text of a row with at least one loaner text of the revision in force maps to it;
+  the mark ignores how its loaner texts resolve. The listing is stored as
+  `ship_type.loaner_matrix_grants`, written only by the matrix's triggers in their transaction
+  (`LoanerMatrixMarks`), so no catalogue sync carries it back. A listed type that holds no P4K GUID
+  is a concept ship unless its override says otherwise (`ConceptShips#sourcesMark`, REQ-P4K-081):
+  the GUID guard keeps out a game ship the matrix lists, the Mustang Alpha rows, the included
+  vessels and a ship that became flight ready while its row lingers. Every type whose concept mark
+  moves with an applied revision or a mapping edit is handed to the status observers in one call
+  and recorded as `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=MATRIX`, under the
+  trigger's actor. `/ship-data` names the listing in the administrator's sources line („Matrix:
+  gewährt Loaner").
+- **`LoanerGrants`** (`catalogue.api`): which loaner types a set of ship types grants under the
+  revision in force through the current mappings, as pairs of a ship type and a loaner type. Only
+  a concept ship grants and only a flight-ready game type is granted (`LoanerTargets`): a text set
+  to ignore grants nothing, and neither does a resting mapping or a row of a flight-ready ship.
+  Hidden types grant and are granted. The per-pair overrides join with their slice.
+- **The possible loaner types** (`catalogue.api.PossibleLoanerTypes`): every resolved pair of the
+  revision in force, CCU Game's reading of the matrix, optionally restricted to given ship types.
+  Rows of flight-ready ships are in it and hidden types too; the grant rule, resting mappings and
+  the overrides do not apply. The Fleetview import (REQ-HANGAR-015) and `possibleLoaners` of the
+  Exchange matrix route read this one function. Both reads are empty before the first applied
+  revision.
+
+### REQ-HANGAR-033 — A waiting revision shows its frame and banner and tells the administrators
+
+A pending revision *waits* for confirmations while a text of it is open, and for an administrator
+while it is past the half-rows threshold (REQ-HANGAR-031).
+
+- **Its frame** on the tab „Revisionen", first, in a warning frame: „Wartende Revision" with its
+  stamp, read time and row count; the diff box „Neu" / „Entfällt" with the rows it adds and the
+  rows of the revision in force it drops, as the article writes them; the hint that it applies
+  automatically once every text is resolved, or that it waits for a release past the threshold,
+  and which revision holds until then; past the threshold, „Diese Revision anwenden". Then the
+  open texts (REQ-HANGAR-029) and the revision in force: „Angewendete Revision" with its stamp,
+  when and how it was applied („automatisch" or „von einem Admin über die Schwelle freigegeben"),
+  its rows and its last confirming read. The revision history marks the waiting revision
+  „Wartet", the one in force „Angewendet" and every one in force before „Früher angewendet", with
+  its last application.
+- **The banner** „Loaner-Matrix wartet", for administrators only, naming the revision and the
+  open confirmations or the threshold, and the revision that holds until then: below the tabs of
+  both tabs of the page „Loaner-Matrix" and below the page head of `/ship-data`, there with the
+  link „Zur Loaner-Matrix" (`GET /api/v1/catalog/admin/loaner-matrix/waiting`, `ADMIN`, `204` while
+  none waits). Every read, mapping write and apply announces `loaner-revisions` in the
+  `CATALOGUE_ADMIN` room, on which both pages re-render it in place.
+- **The notice** `LOANER_MATRIX_REVISION_WAITING` goes to the role `ADMIN` (a `ROLE` selector,
+  seeded rule `62200000-0000-0000-0000-000000000068`, `V463`, actor excluded) when a revision
+  starts waiting: a read keeps a revision that waits, or the last confirmation leaves it waiting
+  past the threshold. It names the stamp `revision`, the number `open` of open texts and the coded
+  `reasonCode` (`OPEN_TEXTS`, `ROW_THRESHOLD`), links to `/admin/loaner-matrix` and can be muted.
+  Every notice carries the fixed entity of the matrix, so a newer waiting notice supersedes the one
+  before and `LOANER_MATRIX_REVISION_APPLIED`, which creates no notification, clears it when a
+  revision applies.
+- **Monitoring** (REQ-OBS-011): `basetool_loaner_matrix_revision_waiting_age_seconds{reason}` is
+  how long the waiting revision has waited since its first read, on the series of its reason
+  (`open_texts`, `row_threshold`) and 0 on the other, and `basetool_loaner_matrix_open_texts`
+  counts its open texts; both read 0 while none waits. The alert `LoanerMatrixRevisionWaiting`
+  (`warning`) fires once a revision has waited 7 days; the panels 19 and 20 of the row „Loaner" on
+  `12-p4k-catalogue` show both gauges.
+
 ## Abuse cases
 
 - **A spoofed source.** The host, the scheme and the locale are fixed; the article id is digits
@@ -228,8 +334,16 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   at 4 MiB. Texts reach the admin page and the audit label only as escaped plain text.
 - **Overusing "read now".** It is admin-only, reads conditionally, and the coordinator refuses it
   while a sync runs; each one is audited and moves the next scheduled read a week on.
-- **A read that drops much.** Keeping a revision changes nothing a member sees; applying one is
-  bounded by its own rules.
+- **A read that drops much.** Keeping a revision changes nothing a member sees; a revision applies
+  only as a whole with every text resolved by an administrator, and one that drops more than half
+  of the rows in force waits for an administrator's confirmed release.
+- **A revision that grants widely.** It marks only types without a P4K GUID that a confirmed ship
+  text names, and only a concept ship grants; every moved mark is audited with its counts.
+- **Two administrators at once.** The loaner-grants lock serialises every trigger, so the last two
+  confirmations apply a revision once, and a release names its revision and is refused once it no
+  longer waits.
+- **Flooding administrators.** One waiting notice per revision and reason, each superseding the
+  one before; an applied revision clears it.
 - **A mapping taken unchecked.** No text is resolved without an administrator, nothing is
   preselected, and a grouped form or a text without a proposal cannot ride along in a confirmation
   by selection, in the page or in a crafted request.
@@ -272,3 +386,29 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   and the texts with their states, and the writes are relayed (`AdminLoanerMatrixTextsPageControllerMvcTest`).
 - [x] `basetool_loaner_matrix_flags{kind="mapping_resting"}` counts the resting texts
   (`LoanerMatrixFlagGaugesTest`).
+- [x] A revision waits while a text is open and applies as the system with its last text, the
+  revision before it holding until then; one within the threshold applies when read; one past it
+  waits for an administrator, whose release applies it, and a release of a revision that does not
+  wait answers `409`; a mapping edit of the revision in force takes effect at once under the
+  administrator; each apply records `CATALOGUE_LOANER_REVISION_APPLIED` and the moved marks
+  `cause=MATRIX` (`LoanerMatrixApplyIntegrationTest`).
+- [x] A reshaped or failed read leaves the revision in force (`LoanerMatrixReaderIntegrationTest`).
+- [x] The matrix marks a type without a GUID it lists as granting, never one with a GUID, and an
+  override overrules it (`ConceptShipsTest`, `LoanerMatrixApplyIntegrationTest`).
+- [x] `LoanerGrants` grants only a concept ship's flight-ready loaners, nothing for an ignored text,
+  a resting mapping or a game ship's row; the possible loaner types are every resolved pair,
+  optionally restricted (`LoanerMatrixApplyIntegrationTest`).
+- [x] One revision marking two types of a member tells that member once
+  (`LoanerMatrixApplyIntegrationTest`).
+- [x] A read lists the concept-ship overrides that contradict the matrix
+  (`LoanerMatrixApplyIntegrationTest`).
+- [x] The waiting revision's notice goes out once per revision and reason, and an apply supersedes
+  it; the waiting and apply routes are admin-only (`LoanerMatrixApplyIntegrationTest`,
+  `AdminLoanerMatrixControllerTest`, `SeededNotificationRulesIntegrationTest`).
+- [x] The tab „Revisionen" shows the banner below the tabs, the waiting frame with its diff and
+  release, the revision in force and the history states; the tab „Texte" and `/ship-data` show
+  the banner to administrators only, `/ship-data` with its link; the release is relayed
+  (`AdminLoanerMatrixPageControllerMvcTest`, `ShipDataPageControllerMvcTest`).
+- [x] The gauges read the waiting revision's age on its reason's series and its open texts
+  (`LoanerMatrixWaitingGaugesTest`); `LoanerMatrixRevisionWaiting` fires after 7 days of waiting
+  for either reason and stays silent below (`monitoring/prometheus/tests/loaner_matrix_revision_waiting_test.yml`).

@@ -93,7 +93,7 @@ public class LoanerMatrixReader {
     return switch (response) {
       case LoanerArticleResponse.NotModified _ -> {
         report.recordFetch(0, 0, true);
-        LoanerMatrixReadResultDto unchanged = revisions.confirmUnchanged(readAt);
+        LoanerMatrixReadResultDto unchanged = revisions.confirmUnchanged(readAt, runId);
         report.recordApplied(0);
         yield unchanged;
       }

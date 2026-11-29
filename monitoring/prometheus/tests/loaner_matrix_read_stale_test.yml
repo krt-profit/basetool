@@ -23,7 +23,7 @@ tests:
               aggregate: LOANER_MATRIX
             exp_annotations:
               summary: "Loaner matrix read stale >8d"
-              description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The newest kept revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+              description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The applied revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
 
   - name: silent - the weekly read with its spread stays below 8 days
     interval: 1h
@@ -56,7 +56,7 @@ tests:
               aggregate: LOANER_MATRIX
             exp_annotations:
               summary: "Loaner matrix read stale >8d"
-              description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The newest kept revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+              description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The applied revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
 
   - name: silent - a freshly started backend that has not read yet
     interval: 1h

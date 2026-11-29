@@ -20,11 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -34,10 +37,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Refreshes the open unit overviews when a ship type's status changes (REQ-HANGAR-013): a type that
- * becomes a concept ship moves its ships from the type rows into the box „Nicht flugbereit", and
- * back when the mark is lifted. Each unit holding a ship of the type and the all-units room hear it
- * after the commit; a type no ship holds announces nothing.
+ * Refreshes the open unit overviews when ship types change their status (REQ-HANGAR-013): a type
+ * that becomes a concept ship moves its ships from the type rows into the box „Nicht flugbereit",
+ * and back when the mark is lifted. Each unit holding a ship of a changed type and the all-units
+ * room hear it once per trigger after the commit; types no ship holds announce nothing.
  */
 @Component
 @RequiredArgsConstructor
@@ -48,12 +51,18 @@ public class HangarTypeStatusLiveSync implements ShipTypeStatusObserver {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public @NotNull ConceptMarkShipCounts typeStatusChanged(
-      @NotNull UUID shipTypeId, @NotNull ShipTypeStatus from, @NotNull ShipTypeStatus to) {
-    List<@Nullable UUID> units = shipRepository.findOrgUnitIdsByShipTypeId(shipTypeId);
-    if (!units.isEmpty()) {
-      unitLiveSync.unitsChanged(units.stream().filter(Objects::nonNull).toList());
+  public @NotNull Map<UUID, ConceptMarkShipCounts> typeStatusesChanged(
+      @NotNull List<ShipTypeStatusChange> changes) {
+    Set<UUID> units = new LinkedHashSet<>();
+    boolean held = false;
+    for (ShipTypeStatusChange change : changes) {
+      List<@Nullable UUID> ofType = shipRepository.findOrgUnitIdsByShipTypeId(change.shipTypeId());
+      held |= !ofType.isEmpty();
+      ofType.stream().filter(Objects::nonNull).forEach(units::add);
     }
-    return ConceptMarkShipCounts.NONE;
+    if (held) {
+      unitLiveSync.unitsChanged(units);
+    }
+    return Map.of();
   }
 }

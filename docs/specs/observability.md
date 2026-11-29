@@ -4408,6 +4408,17 @@ alerts never carry `source="P4K"`.
   type they map to is no longer a flight-ready game type, registered at zero at start. The pair
   overrides' kinds join with their slice. The dashboard shows it in the row „Loaner" below. It has
   no alert: a resting mapping is a state for an administrator to look at, and it grants nothing.
+- **The waiting loaner matrix revision.** `basetool_loaner_matrix_revision_waiting_age_seconds{reason}`
+  and `basetool_loaner_matrix_open_texts` (`LoanerMatrixWaitingGauges`, REQ-HANGAR-033), read on
+  every sample: how long the newest kept revision has waited since its first read while it waits
+  for text confirmations (`reason="open_texts"`) or for an administrator past the half-rows
+  threshold (`reason="row_threshold"`), 0 on the other series and on both while none waits, and how
+  many of its texts are open. `reason` is a bounded enum; both series are registered at zero at
+  start. `LoanerMatrixRevisionWaiting` (`warning`) fires when `max by (reason)` of the age exceeds
+  7 days (604800 s) for 10 minutes, so a revision whose release nobody handles is reported while
+  the revision before it stays in force; the administrators already got the notice „Loaner-Matrix
+  wartet". The panels 19 and 20 of the row „Loaner" show both gauges. **Enforced by:**
+  `LoanerMatrixWaitingGaugesTest`, `tests/loaner_matrix_revision_waiting_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first

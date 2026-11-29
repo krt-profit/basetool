@@ -36,9 +36,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -85,12 +87,11 @@ class ShipTypeConceptOverrideServiceTest {
     when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
             ID, ConceptOverride.CONCEPT_SHIP, 0L))
         .thenReturn(1);
-    when(hangarObserver.typeStatusChanged(
-            ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP))
-        .thenReturn(new ConceptMarkShipCounts(2, 1));
-    when(missionObserver.typeStatusChanged(
-            ID, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP))
-        .thenReturn(ConceptMarkShipCounts.NONE);
+    List<ShipTypeStatusChange> marked =
+        changes(ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    when(hangarObserver.typeStatusesChanged(marked))
+        .thenReturn(Map.of(ID, new ConceptMarkShipCounts(2, 1)));
+    when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
 
     service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
 
@@ -113,19 +114,15 @@ class ShipTypeConceptOverrideServiceTest {
     when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
             ID, ConceptOverride.AUTOMATIC, 1L))
         .thenReturn(1);
-    when(hangarObserver.typeStatusChanged(
-            ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY))
-        .thenReturn(ConceptMarkShipCounts.NONE);
-    when(missionObserver.typeStatusChanged(
-            ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY))
-        .thenReturn(ConceptMarkShipCounts.NONE);
+    List<ShipTypeStatusChange> lifted =
+        changes(ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
+    when(hangarObserver.typeStatusesChanged(lifted)).thenReturn(Map.of());
+    when(missionObserver.typeStatusesChanged(lifted)).thenReturn(Map.of());
 
     service.change(ID, ConceptOverride.AUTOMATIC, 1L);
 
-    verify(hangarObserver)
-        .typeStatusChanged(ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
-    verify(missionObserver)
-        .typeStatusChanged(ID, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
+    verify(hangarObserver).typeStatusesChanged(lifted);
+    verify(missionObserver).typeStatusesChanged(lifted);
   }
 
   @Test
@@ -151,6 +148,18 @@ class ShipTypeConceptOverrideServiceTest {
         .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
     verifyNoInteractions(hangarObserver, missionObserver);
+  }
+
+  /**
+   * Builds the one change an override of the test's type hands the observers.
+   *
+   * @param from the status before
+   * @param to the status after
+   * @return the changes of the trigger
+   */
+  private static @NotNull List<ShipTypeStatusChange> changes(
+      @NotNull ShipTypeStatus from, @NotNull ShipTypeStatus to) {
+    return List.of(new ShipTypeStatusChange(ID, from, to));
   }
 
   /**

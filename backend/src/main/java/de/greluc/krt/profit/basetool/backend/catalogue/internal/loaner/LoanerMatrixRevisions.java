@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncSourceSystem;
@@ -27,10 +29,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,8 +41,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Keeps every revision of the RSI loaner article, registers its texts and reports what a new one
- * adds and drops against the revision before it (REQ-HANGAR-023, REQ-HANGAR-027).
+ * Keeps every revision of the RSI loaner article, registers its texts, reports what a new one adds
+ * and drops against the revision before it and hands it to {@link LoanerMatrixApplications}
+ * (REQ-HANGAR-023, REQ-HANGAR-027, REQ-HANGAR-031).
  *
  * <p>A revision is a period of one content hash: a read whose body hashes like the newest revision
  * only confirms it. The writers run inside the read's attempt, under the {@code SyncCoordinator}
@@ -56,6 +57,8 @@ public class LoanerMatrixRevisions {
   private final LoanerMatrixRowRepository rows;
   private final SyncReportService report;
   private final LoanerMatrixTextRegistry textRegistry;
+  private final ShipTypeRepository shipTypes;
+  private final LoanerMatrixApplications applications;
 
   /**
    * Reads the {@code ETag} a conditional read sends.
@@ -72,15 +75,20 @@ public class LoanerMatrixRevisions {
   }
 
   /**
-   * Records a {@code 304}: the newest revision was read again.
+   * Records a {@code 304}: the newest revision was read again. A pending revision that may apply
+   * applies (REQ-HANGAR-031), and the report lists every concept-ship override that contradicts the
+   * matrix's result.
    *
    * @param readAt when the read ran
+   * @param runId the read's attempt, stamped on its sync-report findings
    * @return the unchanged outcome naming the newest revision
    * @throws LoanerArticleReadException when no revision is kept, so the {@code 304} answered a read
    *     that sent no {@code ETag}
    */
   @Transactional
-  public @NotNull LoanerMatrixReadResultDto confirmUnchanged(@NotNull Instant readAt) {
+  public @NotNull LoanerMatrixReadResultDto confirmUnchanged(
+      @NotNull Instant readAt, @NotNull UUID runId) {
+    shipTypes.lockLoanerGrants();
     LoanerMatrixRevision latest =
         revisions
             .findFirstByOrderByFirstReadAtDesc()
@@ -88,12 +96,15 @@ public class LoanerMatrixRevisions {
                 new LoanerArticleReadException(
                     "The RSI loaner article answered 304 although no revision is kept", null));
     latest.setLastReadAt(readAt);
+    applications.settlePending();
+    reportContradictions(runId);
     return unchanged(latest);
   }
 
   /**
    * Keeps a parsed body as a new revision, or confirms the newest one when the body hashes the
-   * same.
+   * same. A new revision applies at once when it may (REQ-HANGAR-031); either way the report lists
+   * every concept-ship override that contradicts the matrix's result.
    *
    * @param fetched the article as read; its body is the one {@code parsed} came from
    * @param parsed the body's rows and stamp line
@@ -109,6 +120,7 @@ public class LoanerMatrixRevisions {
       @NotNull UUID runId) {
     String body = Objects.requireNonNull(fetched.body(), "a parsed article has a body");
     String hash = sha256(body);
+    shipTypes.lockLoanerGrants();
     Optional<LoanerMatrixRevision> latest = revisions.findFirstByOrderByFirstReadAtDesc();
     if (latest.isPresent() && latest.get().getContentHash().equals(hash)) {
       LoanerMatrixRevision same = latest.get();
@@ -116,6 +128,8 @@ public class LoanerMatrixRevisions {
       if (fetched.etag() != null) {
         same.setEtag(fetched.etag());
       }
+      applications.settlePending();
+      reportContradictions(runId);
       return unchanged(same);
     }
     LoanerMatrixRevision revision = new LoanerMatrixRevision();
@@ -137,7 +151,9 @@ public class LoanerMatrixRevisions {
                     .map(LoanerMatrixRow::text)
                     .toList())
             .orElse(List.of());
-    reportChanges(runId, before, parsed.rows());
+    reportChanges(runId, LoanerRowDiff.of(before, parsed.rows()), parsed.rows().size());
+    applications.revisionKept();
+    reportContradictions(runId);
     return new LoanerMatrixReadResultDto(
         LoanerMatrixReadOutcome.NEW_REVISION,
         revision.getId(),
@@ -158,49 +174,47 @@ public class LoanerMatrixRevisions {
     report.pruneRuns(SyncSourceSystem.RSI);
   }
 
-  private void reportChanges(
-      @NotNull UUID runId,
-      @NotNull List<LoanerMatrixRowText> before,
-      @NotNull List<LoanerMatrixRowText> after) {
-    List<LoanerMatrixRowText> added = without(after, before);
-    List<LoanerMatrixRowText> dropped = without(before, after);
-    for (LoanerMatrixRowText row : added) {
+  /**
+   * Reports what a new revision adds and drops against the revision before it.
+   *
+   * @param runId the read's attempt
+   * @param diff the rows it adds and drops
+   * @param rows how many rows it holds
+   */
+  private void reportChanges(@NotNull UUID runId, @NotNull LoanerRowDiff diff, int rows) {
+    for (LoanerMatrixRowText row : diff.added()) {
       report.logRsiEvent(runId, SyncEventType.LOANER_ROW_ADDED, row.shipText(), detail(row));
     }
-    for (LoanerMatrixRowText row : dropped) {
+    for (LoanerMatrixRowText row : diff.dropped()) {
       report.logRsiEvent(runId, SyncEventType.LOANER_ROW_DROPPED, row.shipText(), detail(row));
     }
     report.logRsiEvent(
         runId,
         SyncEventType.SYNC_RUN_SUMMARY,
         null,
-        "rows=" + after.size() + ";added=" + added.size() + ";dropped=" + dropped.size());
+        "rows=" + rows + ";added=" + diff.added().size() + ";dropped=" + diff.dropped().size());
     report.pruneRuns(SyncSourceSystem.RSI);
   }
 
   /**
-   * Lists the rows of {@code rows} that {@code other} does not hold, counting duplicates.
+   * Reports every concept-ship override that contradicts the sources as the read leaves them
+   * (REQ-P4K-081): {@code external_name} is the ship type, {@code detail} the override and the
+   * status the sources give.
    *
-   * @param rows the rows to keep in their order
-   * @param other the rows to take away
-   * @return the rows only {@code rows} holds
+   * @param runId the read's attempt
    */
-  private static @NotNull List<LoanerMatrixRowText> without(
-      @NotNull List<LoanerMatrixRowText> rows, @NotNull List<LoanerMatrixRowText> other) {
-    Map<LoanerMatrixRowText, Integer> remaining = new HashMap<>();
-    other.forEach(row -> remaining.merge(row, 1, Integer::sum));
-    List<LoanerMatrixRowText> only = new ArrayList<>();
-    for (LoanerMatrixRowText row : rows) {
-      Integer left = remaining.get(row);
-      if (left == null) {
-        only.add(row);
-      } else if (left == 1) {
-        remaining.remove(row);
-      } else {
-        remaining.put(row, left - 1);
-      }
-    }
-    return only;
+  private void reportContradictions(@NotNull UUID runId) {
+    shipTypes.findWithForcedConceptOverride().stream()
+        .filter(ConceptShips::contradictsSources)
+        .forEach(shipType ->
+            report.logRsiEvent(
+                runId,
+                SyncEventType.CONCEPT_OVERRIDE_CONTRADICTED,
+                shipType.getName(),
+                "override="
+                    + shipType.getConceptOverride().name()
+                    + ";sources="
+                    + ConceptShips.sourcesStatus(shipType).name()));
   }
 
   private static @NotNull String detail(@NotNull LoanerMatrixRowText row) {
