@@ -97,14 +97,26 @@ indistinguishable from a real incident (issue #1203). Genuine transport failures
 reset) that *open* the breaker still log at `WARN` — those are the signal that the backend is down.
 
 The backend's `GlobalExceptionHandler` logs every mapped 4xx at `WARN` — method, URI, status, stable
-`code`, `correlationId` — **except a `401 UNAUTHENTICATED`, which logs at `DEBUG`.** A 401 is the
+`code`, `correlationId` — **except a `401 UNAUTHENTICATED` and a routine answer, which log at
+`DEBUG`.** A 401 is the
 expected, non-actionable default for any unauthenticated caller, and the app has no anonymous root
 handler, so the internal-TLS health probe (`blackbox-internal-tls`) alone — it GETs each app root
 every 30 s purely to read the cert-expiry — would emit ~2 WARN lines/minute (≈2 880/day) of pure
 probe noise, with bots, scanners and pre-login navigation adding more. The
 `basetool_http_error_total{code="UNAUTHENTICATED"}` counter is minted at the handler independent of
-log level, so the signal survives for the dashboard/alerts; every other 4xx — including `403
-ACCESS_DENIED`, the security-relevant "authenticated but not allowed" case — stays at `WARN`.
+log level, so the signal survives for the dashboard/alerts.
+
+**A routine answer logs at `DEBUG` too.** It is a refusal that a client polling within its contract
+gets on every pass, declared by its exception through `AppException.routineAnswer()`. The one routine
+answer is the exchange's `403 NOT_BANK_STAFF`: a staff-queue client asks `GET
+/exchange/v1/bank/queue` on every sync for a member who is no bank staff, and the
+[error registry](../exchange/errors.md) tells it to keep asking, because a grant or a request to
+approve can come at any time. At a five-minute sync that is 288 `WARN` lines a day per member with
+the queue switched on. `basetool_exchange_bank_refused_total{reason="not_bank_staff"}` (REQ-OBS-024)
+counts every one of them. An exception may declare a routine answer only for a refusal its module
+counts on a meter of its own. Every other 4xx — including `403 ACCESS_DENIED`, the security-relevant
+"authenticated but not allowed" case — stays at `WARN`. **Enforced by:** `GlobalExceptionHandlerTest`
+(the 401), `DomainRefusalLogLineTest` and `DomainProblemContractTest` (the routine answer).
 
 **A client that closes an SSE stream is not an error, and gets no response at all.** Both long-lived
 endpoints — `/api/v1/live-sync/stream` and `/api/v1/notifications/stream` — hand the container a
