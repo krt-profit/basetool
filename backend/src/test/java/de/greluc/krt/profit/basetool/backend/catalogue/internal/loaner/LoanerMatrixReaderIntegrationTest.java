@@ -29,6 +29,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRunRepository;
@@ -46,6 +48,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,6 +88,10 @@ class LoanerMatrixReaderIntegrationTest {
   @Autowired private LoanerMatrixRevisionRepository revisionRepository;
   @Autowired private LoanerMatrixRowRepository rowRepository;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private LoanerMatrixTextReads textReads;
+  @Autowired private LoanerTextMappings mappings;
+  @Autowired private LoanerMatrixOverviewService overviews;
+  @Autowired private ShipTypeRepository shipTypeRepository;
 
   private MockRestServiceServer server;
   private LoanerMatrixReader reader;
@@ -212,6 +219,70 @@ class LoanerMatrixReaderIntegrationTest {
   }
 
   @Test
+  void aKeptRevisionRegistersEachDistinctShipAndLoanerTextOnceAsOpen() throws IOException {
+    expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
+
+    reader.read();
+
+    LoanerMatrixTextsDto texts = textReads.texts();
+    assertThat(texts.texts())
+        .filteredOn(text -> text.kind() == LoanerTextKind.SHIP)
+        .extracting(LoanerMatrixTextDto::text)
+        .containsExactlyInAnyOrder(
+            "600i Explorer and Executive",
+            "Carrack w/ C8X / Carrack Expedition w/C8X",
+            "Hull D, E",
+            "Idris-M & P",
+            "Mantis",
+            "Nautilus",
+            "Pulse (+ LX)",
+            "SRV",
+            "S-65 Stingray",
+            "X1 (+ Velocity, Force)");
+    assertThat(texts.texts())
+        .filteredOn(text -> text.kind() == LoanerTextKind.LOANER)
+        .extracting(LoanerMatrixTextDto::text)
+        .containsExactlyInAnyOrder(
+            "325a",
+            "Mustang Alpha",
+            "C8X Pisces Expedition",
+            "Hull C",
+            "Arrow",
+            "Constellation Andromeda",
+            "F7C-M Super Hornet",
+            "Guardian QI",
+            "Polaris",
+            "Mole",
+            "Starfarer");
+    assertThat(texts.texts()).allMatch(text -> text.status() == LoanerTextStatus.OPEN);
+    assertThat(texts.counts()).isEqualTo(new LoanerTextCountsDto(21, 0, 0, 0));
+  }
+
+  @Test
+  void aConfirmedMappingHoldsForALaterRevisionAndOnlyItsNewTextsWait() throws IOException {
+    expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
+    reader.read();
+    ShipType nautilus = shipType("Reader test Nautilus");
+    LoanerMatrixTextDto shipText = text(LoanerTextKind.SHIP, "Nautilus");
+    mappings.map(shipText.id(), shipText.version(), List.of(nautilus.getId()));
+    server.reset();
+    String changed =
+        recordedBody().replace("</tbody>", "<tr><td>Odin</td><td>Idris-P</td></tr></tbody>");
+    expectArticle(FIRST_ETAG, SECOND_ETAG, "2026-11-20T09:00:00Z", changed);
+
+    reader.read();
+
+    assertThat(text(LoanerTextKind.SHIP, "Nautilus").status())
+        .isEqualTo(LoanerTextStatus.CONFIRMED);
+    assertThat(text(LoanerTextKind.SHIP, "Odin").status()).isEqualTo(LoanerTextStatus.OPEN);
+    assertThat(text(LoanerTextKind.LOANER, "Idris-P").status()).isEqualTo(LoanerTextStatus.OPEN);
+    assertThat(overviews.overview().openTexts())
+        .extracting(LoanerMatrixTextDto::text)
+        .doesNotContain("Nautilus")
+        .contains("Odin", "Idris-P");
+  }
+
+  @Test
   void aReshapedBodyChangesNothingAndThePartialAttemptNamesTheRule() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
     reader.read();
@@ -290,7 +361,23 @@ class LoanerMatrixReaderIntegrationTest {
     return counter == null ? 0 : counter.count();
   }
 
+  private LoanerMatrixTextDto text(LoanerTextKind kind, String text) {
+    return textReads.texts().texts().stream()
+        .filter(candidate -> candidate.kind() == kind && candidate.text().equals(text))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private ShipType shipType(String name) {
+    ShipType shipType = new ShipType();
+    shipType.setName(name);
+    shipType.setP4kUuid(UUID.randomUUID());
+    return shipTypeRepository.saveAndFlush(shipType);
+  }
+
   private void clean() {
+    jdbc.update("DELETE FROM loaner_matrix_text");
+    jdbc.update("DELETE FROM ship_type WHERE name LIKE 'Reader test %'");
     jdbc.update("DELETE FROM loaner_matrix_revision");
     jdbc.update("DELETE FROM external_sync_report WHERE source_system = 'RSI'");
     jdbc.update("DELETE FROM external_sync_run WHERE source_system = 'RSI'");

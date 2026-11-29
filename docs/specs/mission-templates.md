@@ -32,10 +32,12 @@ to two decimal places and must lie between 100.00 and 999.99 inclusive. Procedur
 assigned hangar ships, responsible members and crew assignments remain on missions.
 
 A unit row takes a ship type the pickers offer (REQ-P4K-080). A template unit whose type missions
-refuse, one the game files do not list, one the P4K retired or one an admin hid, stays as it is.
-The editor shows that type by its name as the row's current option, with the chip „Nicht im
-Spiel", „Nicht mehr im Spiel" or „Ausgeblendet" beside it while it is selected; a type the editor
-has no name for keeps the generic „Aktueller Schiffstyp (nicht mehr wählbar)". A save passes while
+refuse, a concept ship, one the game files do not list, one the P4K retired or one an admin hid,
+stays as it is. The editor shows that type by its name as the row's current option, with the chip
+„Nicht mehr im Spiel", „Konzeptschiff", „Nicht im Spiel" or „Ausgeblendet" beside it while it is
+selected, the first of them that applies, so a concept ship's chip stands in place of „Nicht im
+Spiel"; a type the editor has no name for keeps the generic „Aktueller Schiffstyp (nicht mehr
+wählbar)". A save passes while
 the template already holds the type in any of its units, so the exemption belongs to the template,
 not to a row. Nothing clears or rewrites such a unit.
 
@@ -70,8 +72,8 @@ An absent part is `null` (`description`, `meetingPoint`, `isInternal`, `meetingT
 `GET /{id}` reads the plan, `PUT /{id}` updates it with a body containing `version`, and
 `DELETE /{id}` requires the `version` query parameter. Every template response, the mission
 preview of REQ-MISSION-037 included, lists under `refusedShipTypes` the ship types its units name
-that missions refuse, ordered by name, as ship-type DTOs whose `notInGame`, `noLongerInGame` and
-`hidden` give the chip. A unit naming a type the template does not hold returns 400
+that missions refuse, ordered by name, as ship-type DTOs whose `noLongerInGame`, `typeStatus`,
+`notInGame` and `hidden` give the chip. A unit naming a type the template does not hold returns 400
 `CATALOGUE_SHIP_TYPE_NOT_OFFERED` when missions refuse it. A duplicate-name 409 uses
 `DUPLICATE_ENTITY` and identifies `name` in `fieldErrors`. A stale revision returns 409
 `OPTIMISTIC_LOCK`. Every ID-based operation authorizes against the saved owner and returns 404 for an
@@ -98,6 +100,10 @@ refused with 403 on list and create.
 - [x] A unit whose type left the game files, was retired or was hidden stays in the template; the
   read, the save response and the mission preview list the type under `refusedShipTypes` with its
   state, and a save keeping it passes (`MissionTemplateHttpTest`).
+- [x] A unit whose type became a concept ship stays in the template, listed under
+  `refusedShipTypes` with `typeStatus` `CONCEPT_SHIP`, and a save keeping it passes; the editor
+  names it with the chip „Konzeptschiff" in place of „Nicht im Spiel" (`MissionTemplateHttpTest`,
+  `mission-refused-ship-types.test.mjs`).
 - [ ] The editor shows such a unit's type by its name with its chip, and the chip follows the
   selected type (`MissionTemplateEditorE2eTest`).
 

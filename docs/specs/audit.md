@@ -337,7 +337,8 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_HOME_LOCATION_SET`, subject the location). The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
-  a mission unit, deleted or of a type that became a concept ship (REQ-HANGAR-006), additionally
+  a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
+(REQ-HANGAR-006), additionally
   writes `MISSION_UNIT_UPDATED` in the **Missionen** area, one per unit, which closed a gap in that
   area's coverage; the account deletion writes the same row for every unit it releases from the
   departing member's ships (REQ-DATA-008).
@@ -637,6 +638,15 @@ The coverage list holds the **Katalog** area
     revision, the subject is that revision, labelled by its "Last Updated" stamp (plain text from the
     article, at most 200 characters), and the details add `revision` and `rows`. A "read now" the
     sync coordinator refuses records nothing;
+  - `CATALOGUE_LOANER_TEXT_CONFIRMED`, `CATALOGUE_LOANER_TEXT_REMAPPED`,
+    `CATALOGUE_LOANER_TEXT_IGNORED` and `CATALOGUE_LOANER_TEXT_UNIGNORED`, an administrator's act on
+    a text of the loaner matrix (REQ-HANGAR-027, REQ-HANGAR-028): confirming an open text, changing
+    a confirmed one's ship types, setting a text to ignore and mapping an ignored one. One event per
+    text, a confirmation by selection included; no target user; the subject is the text, labelled by
+    its RSI text (plain text from the article, at most 200 characters, never an administrator's free
+    text); the details carry `kind` (`SHIP` or `LOANER`), `from` (the ship type ids it mapped to
+    before, absent for none) and `to` (the ids it maps to after, absent for none), each list sorted
+    and comma-separated. A write that changes nothing records nothing;
   - `CATALOGUE_MANUFACTURER_MERGED`, one event per manufacturer row only UEX created that the UEX
     sync merges into the row of its brand holding the P4K GUID (REQ-DATA-045), actor `system`,
     subject the surviving row, labelled by its name, recorded in the merge's transaction with
@@ -707,6 +717,9 @@ counts them (REQ-OBS-011).
 - [x] An administrator's "read now" of the RSI loaner article records one
   `CATALOGUE_LOANER_MATRIX_READ_REQUESTED` with its outcome, and a refused one records nothing
   (`LoanerMatrixReadNowTest`).
+- [x] Confirming, remapping, ignoring and mapping an ignored loaner matrix text each record their
+  own event with the types before and after, one per text in a confirmation by selection
+  (`LoanerTextMappingsIntegrationTest`).
 - [x] Each merged UEX manufacturer twin records one `CATALOGUE_MANUFACTURER_MERGED` event with the
   moved references (`ManufacturerUexTwinSyncIntegrationTest`).
 - [x] Each merged UEX commodity twin records one `CATALOGUE_MATERIAL_MERGED` event, and each moved

@@ -108,6 +108,7 @@ class HangarServiceTest {
             locationRepository,
             new HangarShipRemoval(
                 shipLeavesMissionsObserver, entityManager, shipRepository, unitLiveSync),
+            shipLeavesMissionsObserver,
             requestScopeResolver,
             accessGateService,
             orgUnitStampingService,

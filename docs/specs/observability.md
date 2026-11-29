@@ -4407,6 +4407,12 @@ alerts never carry `source="P4K"`.
   report and the matrix sync report list the same overrides by name. The dashboard shows it in the
   row „Loaner" below. It has no alert: an override is an administrator's deliberate decision,
   audited one event per change.
+- **Flagged loaner matrix states.** `basetool_loaner_matrix_flags{kind}` (`LoanerMatrixFlagGauges`,
+  REQ-HANGAR-027) counts the states the page „Loaner-Matrix" flags, read on every sample; `kind` is
+  a bounded enum. `kind="mapping_resting"` counts the confirmed loaner texts that rest because a
+  type they map to is no longer a flight-ready game type, registered at zero at start. The pair
+  overrides' kinds join with their slice. The dashboard shows it in the row „Loaner" below. It has
+  no alert: a resting mapping is a state for an administrator to look at, and it grants nothing.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first

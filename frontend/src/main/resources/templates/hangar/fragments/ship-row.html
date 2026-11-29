@@ -1,14 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--/* The chips a hangar row shows after its title (REQ-P4K-081): „Nicht mehr im Spiel" for a retired type, then the type's status chip. */-->
-<th:block th:fragment="typeChips(shipType)" th:if="${shipType != null}">
-    <span th:if="${shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
-    <th:block th:if="${shipType.conceptShip() or !shipType.noLongerInGame}">
-        <th:block th:replace="~{catalogue/fragments/type-status :: chip(${shipType})}"></th:block>
-    </th:block>
-</th:block>
-
 <!--/* The status cell of a hangar row: the fitted mark, or „–" for a concept ship, which has no readiness (REQ-HANGAR-002). */-->
 <td th:fragment="statusCell(ship)" class="cell-status"
     th:with="ready=${ship.fitted == true}, concept=${ship.shipType != null and ship.shipType.conceptShip()}">

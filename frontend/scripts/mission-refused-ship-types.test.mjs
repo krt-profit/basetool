@@ -19,8 +19,9 @@
 
 /**
  * Regression tests for the template units of a ship type missions refuse (REQ-MISSION-035,
- * REQ-MISSION-037): the chip each refused type shows in the template editor, and the create draft
- * that takes such a unit without its type and with the hint naming it.
+ * REQ-MISSION-037, REQ-P4K-080): the chip each refused type shows in the template editor, a concept
+ * ship's included, and the create draft that takes such a unit without its type and with the hint
+ * naming it.
  */
 
 import assert from 'node:assert/strict';
@@ -45,14 +46,30 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const CHIPS = {
     noLongerInGame: 'Nicht mehr im Spiel',
+    conceptShip: 'Konzeptschiff',
     notInGame: 'Nicht im Spiel',
     hidden: 'Ausgeblendet',
 };
 
 assert.equal(
-    refusalOf({ noLongerInGame: true, notInGame: true, hidden: true }),
+    refusalOf({ noLongerInGame: true, notInGame: true, hidden: true, typeStatus: 'CONCEPT_SHIP' }),
     'noLongerInGame',
     'a retired type shows that it left the game',
+);
+assert.equal(
+    refusalOf({ notInGame: true, hidden: true, typeStatus: 'CONCEPT_SHIP' }),
+    'conceptShip',
+    'a concept ship shows its chip in place of the not-in-game one',
+);
+assert.equal(
+    refusalOf({ notInGame: false, typeStatus: 'CONCEPT_SHIP' }),
+    'conceptShip',
+    'a concept ship the game files list shows its chip too',
+);
+assert.equal(
+    refusalOf({ notInGame: true, typeStatus: 'NOT_IN_GAME' }),
+    'notInGame',
+    'a type the game files never listed that is no concept ship',
 );
 assert.equal(
     refusalOf({ noLongerInGame: false, notInGame: true, hidden: true }),
@@ -70,6 +87,16 @@ assert.deepEqual(
     plain(refusedShipTypeLabel({ name: 'Javelin', nameDe: 'Speer', notInGame: true }, CHIPS)),
     { name: 'Javelin', chip: 'Nicht im Spiel' },
     'the editor names the type as the server-rendered pages do, with its chip',
+);
+assert.deepEqual(
+    plain(
+        refusedShipTypeLabel(
+            { name: 'Javelin', notInGame: false, typeStatus: 'CONCEPT_SHIP' },
+            CHIPS,
+        ),
+    ),
+    { name: 'Javelin', chip: 'Konzeptschiff' },
+    'the editor names a concept ship with the concept chip',
 );
 assert.deepEqual(
     plain(refusedShipTypeLabel({ name: 'Idris-P' }, CHIPS)),

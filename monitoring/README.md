@@ -491,6 +491,7 @@ REQ-OBS-022). Its panels carry no alert of their own.
 | Panel | Query | Reads as |
 | --- | --- | --- |
 | 17 Concept-ship overrides contradicting the sources | `basetool_catalogue_concept_overrides_contradicted` | Ship types whose concept-ship override on `/ship-data` forces a verdict their sources do not give. A deliberate administrator decision, so no alert; the P4K import report names them (`CONCEPT_OVERRIDE_CONTRADICTED`). A number that only grows means overrides set as a stopgap were never handed back to *Automatic*. |
+| 18 Resting loaner mappings | `basetool_loaner_matrix_flags{kind="mapping_resting"}` | Confirmed loaner texts of the loaner matrix that rest: a type they map to left the game files, retired or became a concept ship, so the mapping grants nothing (REQ-HANGAR-027). No alert; open `/admin/loaner-matrix/texts`, filter „Ruht", and map the text to a flight-ready type or wait for the type to qualify again. A rise right after a P4K import names the types the import retired. |
 
 ## Dashboard 15: the Hangar row
 

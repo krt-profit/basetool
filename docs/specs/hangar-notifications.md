@@ -38,8 +38,8 @@ ship **type** (never the ship's own name), the mission and the unit, and exclude
 the commit the crew board of every mission that lost a ship refreshes in place: the backend
 announces the mission's room `mission:{id}` with the section `crew` (REQ-FE-010).
 
-**Actor.** The actor is whoever started the change: the member or administrator who deleted the
-ship, and for a catalogue trigger the administrator who set the concept-ship override or enqueued
+**Actor.** The actor is whoever started the change: the member or administrator who deleted or
+retyped the ship, and for a catalogue trigger the administrator who set the concept-ship override or enqueued
 the P4K import, or the system actor for a change no member started (an automatically applied
 matrix revision, a scheduled run). That actor is the one the rule excludes.
 
@@ -52,7 +52,7 @@ one, the type's own text otherwise (REQ-NOTIF-028). A notice stored without a ca
 | Cause | When the ship leaves | Text |
 |-------|----------------------|------|
 | `DELETED` | The ship is deleted: `HangarService#deleteShip`, `#deleteAllShipsForUser` and the patch wipe (REQ-PATCH-015), every path through `HangarShipRemoval`, and the account deletion below | The type's own text: the ship „wurde gelöscht und fällt aus der Planung" |
-| `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions; finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
+| `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions. Or a hangar write retypes the ship to a concept type (REQ-P4K-080): `HangarService#updateShip`, which „Meine Schiffe", the admin member hangar and the Exchange's ship change sets share, releases it the same way. Finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
 
 The account deletion (REQ-DATA-008) does the same for every ship of the departing member, with the
 cause `DELETED`: `HangarUserErasure` calls `ShipLeavesMissionsObserver#beforeOwnerShipsDelete`
@@ -120,6 +120,10 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 - [x] A type becoming a concept ship releases its ships from the units of planned and active
   missions with the cause `NOT_FLIGHT_READY`, the units keeping their type; completed and cancelled
   missions keep the ship.
+- [x] A hangar write retyping a ship to a concept type, by the member or an admin, releases it from
+  the units of planned and active missions with the cause `NOT_FLIGHT_READY`, the writer as the
+  actor; the units keep type and name, finished missions keep the ship, and a retype to a
+  flight-ready type keeps every unit.
 - [x] A released unit refreshes its mission's crew board after the commit.
 - [x] A type becoming a concept ship or flight ready tells each member holding it once, naming
   only the lists the notice carries, and never the trigger's actor.
@@ -135,7 +139,8 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `HangarShipAdminOrgUnitChangeIntegrationTest`,
 `PersonalBlueprintServiceTest`, `SeededNotificationRulesIntegrationTest`,
 `V455ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
-`ConceptMarkConsequencesIntegrationTest`, `HangarChangedByCatalogueNoticeWordingTest`,
+`ConceptMarkConsequencesIntegrationTest`, `HangarRetypeToConceptShipIntegrationTest`,
+`HangarChangedByCatalogueNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
@@ -148,4 +153,4 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `V291__seed_admin_ship_org_unit_notification_rule.sql`,
 `V455__rename_ship_left_mission_rule.sql`,
 `V460__seed_catalogue_hangar_change_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
-#3707
+#3707, #3710

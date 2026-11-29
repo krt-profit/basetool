@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ImportShipMatch;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ImportShipMatch;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeMatcher;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatcher;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
