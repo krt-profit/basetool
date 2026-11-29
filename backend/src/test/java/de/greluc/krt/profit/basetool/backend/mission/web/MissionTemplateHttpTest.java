@@ -468,6 +468,43 @@ class MissionTemplateHttpTest {
   }
 
   @Test
+  void aTemplateUnitOfATypeThatBecameAConceptShipStaysNamedWithItsStatusAndSavesAgain()
+      throws Exception {
+    UUID owner = createOwner();
+    ShipType javelin = saveShipType("Template held Javelin", UUID.randomUUID());
+    String plan =
+        """
+        "name":"Fleet","objectives":[],"steps":[],"units":[{"name":"Escort","shipTypeId":"%s"}]
+        """
+            .formatted(javelin.getId());
+    MvcResult saved =
+        mvc.perform(
+                post(PATH)
+                    .with(admin())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"owningOrgUnitId\":\"%s\",%s}".formatted(owner, plan)))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String id = JsonPath.read(saved.getResponse().getContentAsString(), "$.id");
+    Number version = JsonPath.read(saved.getResponse().getContentAsString(), "$.version");
+    shipTypes.changeConceptOverrideIfVersionMatches(
+        javelin.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
+
+    mvc.perform(get(PATH + "/{id}", id).with(admin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.units[0].shipTypeId").value(javelin.getId().toString()))
+        .andExpect(jsonPath("$.refusedShipTypes[0].id").value(javelin.getId().toString()))
+        .andExpect(jsonPath("$.refusedShipTypes[0].typeStatus").value("CONCEPT_SHIP"));
+    mvc.perform(
+            put(PATH + "/{id}", id)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":%s,%s}".formatted(version, plan)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.units[0].shipTypeId").value(javelin.getId().toString()));
+  }
+
+  @Test
   void aTemplateNamesEachUnitTypeMissionsRefuseWithItsCatalogueStateAndKeepsItOnSave()
       throws Exception {
     UUID owner = createOwner();

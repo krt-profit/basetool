@@ -1978,15 +1978,22 @@ hangar write sets a holdable type: „Meine Schiffe", the admin member hangar an
 (`OfferedShipTypes#requireHoldable`, `#requireHoldableOrCurrent`), and the Exchange create with its
 change-set slice. The hangar dialogs read the holdable list (`/api/v1/ship-types?holdable=true`;
 `includeHidden` wins over it). Missions, mission templates and the profit calculation take only an
-offered type and refuse a concept type, as a type and as a ship. The missions' ship path, the
-profit calculation's guard and the Exchange follow with their slices (acceptance below); until
-they land, the Exchange plans a type that is not offered as before.
+offered type and refuse a concept type, as a type and as a ship: a mission unit refuses a ship of
+a concept type unless it is the unit's current ship; the unit-ship picker
+(`GET /api/v1/missions/{id}/unit-ship-options`) leaves the participants' concept ships out, and a
+concept ship a unit of the mission already carries stays among its options; the unit dialogs' type
+list says under it that
+it offers no concept ship; and `ProfitCalculationService#calculateProfit` refuses a type that is
+not offered. A hangar write that retypes a ship to a concept type releases it from the units of
+planned and active missions with the gap notice (REQ-HANGAR-006). The Exchange follows with its
+slice (acceptance below); until it lands, the Exchange plans a type that is not offered as before.
 
 Every write that sets a ship type anew refuses one it may not set with `400` and code
 `CATALOGUE_SHIP_TYPE_NOT_OFFERED`: a hangar ship created or changed to a type that is not holdable,
-by the member or an admin; a mission unit given a type that is not offered without a ship; a
-mission template unit naming such a type the template did not hold. A write that keeps an entry's
-current type passes, and a mission unit takes the type of the ship assigned to it. The Exchange
+by the member or an admin; a mission unit given a type that is not offered without a ship, or a
+ship of a concept type; a mission template unit naming such a type the template did not hold; a
+profit calculation for a type that is not offered. A write that keeps an entry's current type
+passes, and a mission unit takes the type of the ship assigned to it. The Exchange
 plans an `upsert` that would create a ship of a type that is not offered, or change a ship to it,
 as `unmatched` instead of failing the batch, and its undo restores a ship only with its current or
 an offered type. The hangar import resolves entries against the holdable types and the types the
@@ -1998,7 +2005,9 @@ Existing references stay. A hangar ship, mission unit or template unit keeps its
 editable while it keeps it; its edit dialog shows the current type as an option of its own.
 `ShipTypeDto.notInGame` makes the hangar, the admin's view of a member's hangar, the unit overview
 and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typeStatus`
-(REQ-P4K-081) carries the status every chip reads.
+(REQ-P4K-081) carries the status every chip reads. A mission unit of a concept type shows the chip
+„Konzeptschiff" in place of "Nicht im Spiel" (`catalogue/fragments/type-status :: chips`), and so
+does a template unit of one in the template editor (REQ-MISSION-035).
 
 **Acceptance**
 
@@ -2012,8 +2021,17 @@ and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typ
   not.
 - [x] Every hangar write, the hangar import included, accepts a holdable concept type and refuses
   a hidden one (REQ-HANGAR-015, REQ-HANGAR-017). *`HangarConceptShipIntegrationTest`.*
-- [ ] A mission unit refuses a ship of a concept type, and the profit calculation refuses a concept
-  type.
+- [x] A mission unit refuses a ship of a concept type, whether the write names the type or takes
+  it from the ship, and stays editable while it keeps its concept type or its concept ship; the
+  unit-ship picker leaves concept ships out. *`MissionUnitManagementTest`,
+  `MissionUnitShipOptionsTest`.*
+- [x] The profit calculation refuses a concept type and a type that is not offered.
+  *`ProfitCalculationServiceTest`.*
+- [x] A hangar write retyping an assigned ship to a concept type releases it from the units of
+  planned and active missions. *`HangarRetypeToConceptShipIntegrationTest`.*
+- [x] A mission unit and a template unit of a concept type show the concept chip; the unit dialogs
+  say that the type list offers no concept ship. *`MissionPageControllerMvcTest`,
+  `mission-refused-ship-types.test.mjs`.*
 - [ ] The Exchange refuses a ship type that is not holdable, and its undo restores a ship with its
   current or a holdable type.
 - [x] Creating a hangar ship or a mission unit of such a type, or changing one to it, is refused
@@ -2027,10 +2045,14 @@ and the mission units show "Nicht im Spiel" beside such a type; `ShipTypeDto.typ
 **Enforced by:** `OfferedShipTypesTest`, `ConceptShipsTest`, `P4kStampedRowVisibilityTest`,
 `ShipTypeConceptOverrideControllerTest`, `HangarOfferedShipTypeIntegrationTest`,
 `HangarConceptShipIntegrationTest`, `ShipTypeControllerTest`,
-`HangarImportServiceTest`, `MissionUnitManagementTest`, `MissionTemplateHttpTest`,
-`ExchangeShipWriteControllerTest`, `ExchangeJournalStateTest`, `HangarPageControllerMvcTest`,
-`GlobalExceptionHandlerTest` · **Code:** `OfferedShipTypes`, `OfferedShipTypeJpql`,
-`ShipTypeNotOfferedException`, `kernel/krt-current-option.js` · **ADR:**
+`HangarImportServiceTest`, `MissionUnitManagementTest`, `MissionUnitShipOptionsTest`,
+`MissionTemplateHttpTest`, `HangarRetypeToConceptShipIntegrationTest`,
+`ProfitCalculationServiceTest`, `ExchangeShipWriteControllerTest`, `ExchangeJournalStateTest`,
+`HangarPageControllerMvcTest`, `MissionPageControllerMvcTest`, `GlobalExceptionHandlerTest`,
+`mission-refused-ship-types.test.mjs` · **Code:** `OfferedShipTypes`, `OfferedShipTypeJpql`,
+`ShipTypeNotOfferedException`, `MissionStructureService`, `ProfitCalculationService`,
+`HangarService#updateShip`, `kernel/krt-current-option.js`,
+`mission/mission-refused-ship-types.js`, `catalogue/fragments/type-status.html` · **ADR:**
 [ADR-0404](../adr/0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md),
 [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 

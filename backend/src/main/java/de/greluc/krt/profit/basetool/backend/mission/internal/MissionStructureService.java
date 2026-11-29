@@ -21,11 +21,13 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeArchetype;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -101,8 +103,8 @@ public class MissionStructureService {
    * Adds a unit (top-level team grouping) to a mission.
    *
    * <p>At least one of name, ship or ship type must be present; a blank name is derived from the
-   * ship or ship type. A ship type chosen without a ship must be one the pickers offer
-   * (REQ-P4K-080).
+   * ship or ship type. A ship type chosen without a ship must be one the pickers offer, and a ship
+   * of a concept type is refused (REQ-P4K-080).
    */
   @Transactional
   public Mission addUnitToMission(
@@ -186,7 +188,9 @@ public class MissionStructureService {
     }
 
     if (shipId != null) {
-      Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
+      Ship ship =
+          requireFlyableOrCurrent(
+              Entities.require(shipRepository.findById(shipId), "Ship not found"), null);
       if (shipTypeId != null && !ship.getShipType().getId().equals(shipTypeId)) {
         throw new IllegalArgumentException("Ship does not match the specified ShipType");
       }
@@ -262,7 +266,8 @@ public class MissionStructureService {
   /**
    * Updates a unit from the edit form, rejecting a stale {@code expectedVersion} with a 409; only
    * the unit row is written. A ship type chosen without a ship must be the unit's current one or
-   * one the pickers offer (REQ-P4K-080).
+   * one the pickers offer, and a ship of a concept type must be the unit's current ship
+   * (REQ-P4K-080).
    *
    * @param missionId owning mission
    * @param unitId the unit to update
@@ -341,7 +346,9 @@ public class MissionStructureService {
     }
 
     if (shipId != null) {
-      Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
+      Ship ship =
+          requireFlyableOrCurrent(
+              Entities.require(shipRepository.findById(shipId), "Ship not found"), previousShip);
       if (shipTypeId != null && !ship.getShipType().getId().equals(shipTypeId)) {
         throw new IllegalArgumentException("Ship does not match the specified ShipType");
       }
@@ -397,6 +404,26 @@ public class MissionStructureService {
   }
 
   /**
+   * Returns the ship a unit write assigns when missions fly its type, or when it is the unit's
+   * current ship, so a unit of a finished mission that keeps its concept ship stays editable
+   * (REQ-P4K-080).
+   *
+   * @param ship the ship the write assigns
+   * @param current the unit's ship before the write, or {@code null} for a new unit or none
+   * @return {@code ship}
+   * @throws ShipTypeNotOfferedException when the ship is of a concept type and not the unit's
+   *     current ship
+   */
+  @Contract("_, _ -> param1")
+  private static @NotNull Ship requireFlyableOrCurrent(@NotNull Ship ship, @Nullable Ship current) {
+    if (ConceptShips.isConceptShip(ship.getShipType())
+        && (current == null || !current.getId().equals(ship.getId()))) {
+      throw new ShipTypeNotOfferedException();
+    }
+    return ship;
+  }
+
+  /**
    * Tests whether the ship's owner is an account-backed participant of the mission; guest
    * participants never count.
    *
@@ -414,7 +441,8 @@ public class MissionStructureService {
 
   /**
    * Collects the ships selectable for this mission's units: every ship owned by a registered
-   * participant, regardless of org unit, plus every ship already assigned to a unit.
+   * participant, regardless of org unit, except concept ships, which never enter a mission
+   * (REQ-P4K-080), plus every ship already assigned to a unit, so editing a unit keeps its ship.
    *
    * @param missionId the mission whose selectable unit ships are collected, never {@code null}
    * @return the deduplicated candidate ships, participant ships first
@@ -434,8 +462,8 @@ public class MissionStructureService {
             .map(User::getId)
             .collect(Collectors.toSet());
     if (!participantUserIds.isEmpty()) {
-      shipRepository
-          .findByOwnerIdIn(participantUserIds)
+      shipRepository.findByOwnerIdIn(participantUserIds).stream()
+          .filter(ship -> !ConceptShips.isConceptShip(ship.getShipType()))
           .forEach(ship -> byId.put(ship.getId(), ship));
     }
 
