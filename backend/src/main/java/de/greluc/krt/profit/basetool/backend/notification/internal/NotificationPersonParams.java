@@ -92,6 +92,7 @@ final class NotificationPersonParams {
           "rankCode",
           "reason",
           "reasonCode",
+          "revision",
           "roleCode",
           "scopeCode",
           "seatCode",

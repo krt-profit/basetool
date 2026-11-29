@@ -148,5 +148,12 @@ public enum SyncEventType {
    * Loaner matrix read: the article body broke a shape rule and the read changed nothing; {@code
    * detail} names the rule (REQ-HANGAR-022).
    */
-  LOANER_MATRIX_RESHAPED
+  LOANER_MATRIX_RESHAPED,
+
+  /**
+   * Loaner matrix read: a concept-ship override contradicts the sources as the read leaves them;
+   * {@code external_name} is the ship type, {@code detail} the override and the sources' status
+   * (REQ-P4K-081).
+   */
+  CONCEPT_OVERRIDE_CONTRADICTED
 }

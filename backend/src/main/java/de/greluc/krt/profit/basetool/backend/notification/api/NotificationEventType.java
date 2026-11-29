@@ -485,6 +485,19 @@ public enum NotificationEventType {
   HANGAR_CHANGED_BY_CATALOGUE,
 
   /**
+   * A kept revision of the loaner matrix started waiting for text confirmations or for an
+   * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
+   * notifies the admins; the event clears the earlier waiting notice.
+   */
+  LOANER_MATRIX_REVISION_WAITING,
+
+  /**
+   * A revision of the loaner matrix was applied (REQ-HANGAR-033). Creates no notification; clears
+   * the waiting notice.
+   */
+  LOANER_MATRIX_REVISION_APPLIED,
+
+  /**
    * An admin added, changed, deleted or imported blueprints of a member (REQ-HANGAR-008). The
    * default rule notifies that member.
    */

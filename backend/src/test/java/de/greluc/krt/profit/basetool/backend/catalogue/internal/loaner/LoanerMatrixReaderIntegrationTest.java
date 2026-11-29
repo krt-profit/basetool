@@ -307,6 +307,27 @@ class LoanerMatrixReaderIntegrationTest {
   }
 
   @Test
+  void aReshapedOrFailedReadNeverAppliesAndLeavesTheAppliedRevisionInForce() throws IOException {
+    expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
+    reader.read();
+    textReads.texts().texts().forEach(text -> mappings.ignore(text.id(), text.version()));
+    List<UUID> applied = applications();
+    assertThat(applied)
+        .as("the revision applies once its last text is resolved")
+        .containsExactly(
+            revisionRepository.findFirstByOrderByFirstReadAtDesc().orElseThrow().getId());
+    server.reset();
+    expectArticle(FIRST_ETAG, SECOND_ETAG, "2026-11-20T09:00:00Z", "<p>The matrix moved.</p>");
+
+    reader.read();
+    server.reset();
+    server.expect(requestTo(ARTICLE_URL)).andRespond(withServerError());
+    assertThatThrownBy(() -> reader.read()).isInstanceOf(LoanerArticleReadException.class);
+
+    assertThat(applications()).isEqualTo(applied);
+  }
+
+  @Test
   void aFailedReadIsRecordedAsFailedAndChangesNothing() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
     reader.read();
@@ -335,6 +356,11 @@ class LoanerMatrixReaderIntegrationTest {
                 Map.of(
                     "article", Map.of("updated_at", updatedAt, "locale", "en-us", "body", body)));
     expectation.andRespond(withSuccess(envelope, MediaType.APPLICATION_JSON).headers(headers));
+  }
+
+  private List<UUID> applications() {
+    return jdbc.queryForList(
+        "SELECT revision_id FROM loaner_matrix_application ORDER BY applied_at", UUID.class);
   }
 
   private ExternalSyncRun latestAttempt() {

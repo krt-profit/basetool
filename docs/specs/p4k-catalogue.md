@@ -2078,11 +2078,11 @@ writes it.
   ([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md));
 - the administrator's **override** of the type.
 
-The catalogue holds neither the dataset nor an applied matrix revision yet, so the sources mark no
-type and only the override does: the Javelin, which holds a P4K GUID, is a concept ship only
-through the override. Once the matrix applies, it marks the types it grants loaners for that hold
-no GUID; once the dataset is read, it marks the types it lists, and the Javelin's override agrees
-with it.
+The applied matrix revision marks the types it lists as granting loaners that hold no GUID
+(`ship_type.loaner_matrix_grants`, REQ-HANGAR-032); before the first applied revision it marks
+none. The catalogue does not hold the dataset yet, so the Javelin, which holds a P4K GUID, is a
+concept ship only through the override; once the dataset is read, it marks the types it lists,
+and the Javelin's override agrees with it.
 
 **The override** has three states: *Automatic* (the sources decide), *Concept ship* (forced, also
 with a GUID) and *Flight ready* (never a concept ship, whatever the sources list). It takes the
@@ -2111,16 +2111,18 @@ sync report lists it too, and `basetool_catalogue_concept_overrides_contradicted
 
 **`/ship-data`.** Every member sees each type's chip beside its name. For administrators a chevron
 opens a row below the type with the setting „Automatisch · Konzeptschiff · Flugbereit", the sources
-line („P4K-GUID: ja / nein"; the matrix and the dataset join it with their slices) and the chip
+line („Matrix: gewährt Loaner" while the applied matrix lists the type, „P4K-GUID: ja / nein"; the
+dataset joins it with its slice) and the chip
 „Widerspricht den Quellen" when the override disagrees with them. A change applies at once and
 updates the list in place with the open rows kept; it announces the global catalogue room
 (REQ-FE-010), so every open catalogue page and the frontend's ship-type caches follow without a
 reload.
 
-**What a moved mark does.** Every catalogue trigger that moves the mark of a type (the override
-today; later a matrix revision, a mapping edit, the dataset, a merge or a GUID arriving) hands it
-through `ConceptMarkRecorder` to every `ShipTypeStatusObserver` (see *Observers* below), inside
-its own transaction; the hangar's `HangarConceptMarks` is one of them, so the dependency points
+**What a moved mark does.** Every catalogue trigger that moves the marks of types (the override,
+an applied matrix revision and a mapping edit of the applied one; later the dataset, a merge or a
+GUID arriving) hands them through `ConceptMarkRecorder` to every `ShipTypeStatusObserver` in one
+call (see *Observers* below), inside its own transaction and under the global loaner-grants lock
+(REQ-HANGAR-031); the hangar's `HangarConceptMarks` is one of them, so the dependency points
 from `hangar` to `catalogue`. When a type becomes a concept ship, at its first mark and every later
 one:
 
@@ -2142,12 +2144,15 @@ ready: no ship changes and nobody is told.
 override's `from` and `to`, and, when the mark moves with it,
 `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE`, the type status `from` and `to`
 and the counts `shipsSetToPledge` and `fittedCleared`; subject the ship type, no target user, the
-administrator as actor.
+administrator as actor. A mark the loaner matrix moves records the same event with `cause=MATRIX`,
+the administrator as actor for a mapping edit and for a revision released past the half-rows
+threshold, `system` for a revision applied automatically (REQ-HANGAR-031).
 
-**Observers.** A change of a type's status by any catalogue trigger is handed, inside the trigger's
-transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`) with the status
-`from` and `to`; each returns the counts of the type's ships it changed, which the mark's audit
-event, recorded after them, adds up. The hangar refreshes the open unit overviews through it
+**Observers.** The status changes of one catalogue trigger are handed, inside the trigger's
+transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`) in one call,
+each type with its status `from` and `to` (`ShipTypeStatusChange`); each observer returns the
+counts of the ships it changed per type, which each type's mark event, recorded after them, adds
+up. One call per trigger lets an observer tell a member once however many of their types moved. The hangar refreshes the open unit overviews through it
 ([REQ-HANGAR-013](hangar-squadron-overview.md)) and brings the type's ships and mission units in
 line with the mark (above); the exchange brings every ship of the type into the ship feed again,
 so a client's `typeStatus` is never stale ([REQ-XCH-017](external-exchange.md)). Queries of
@@ -2176,7 +2181,7 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 - [x] `/ship-data` shows the chip to every member and the override row to administrators only.
 - [x] A mark the override moves reaches every status observer in its transaction; an override that
   leaves the mark alone reaches none.
-- [ ] The matrix marks the types it grants loaners for that hold no GUID, and its sync report lists
+- [x] The matrix marks the types it grants loaners for that hold no GUID, and its sync report lists
   the contradicting overrides.
 - [ ] The dataset marks the types it lists, never a `player` record, and the chips show RSI's
   status.
@@ -2185,8 +2190,9 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `ShipTypeConceptOverrideServiceTest`, `ShipRepositoryUnitOverviewTest`,
 `P4kConceptOverrideReportTest`, `ConceptOverrideBusinessGaugesTest`,
 `ShipTypeConceptOverrideRelayControllerTest`, `ShipDataPageControllerMvcTest`,
-`ConceptMarkConsequencesIntegrationTest` · **Code:**
+`ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest` · **Code:**
 `ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
+`ShipTypeStatusChange`, `LoanerMatrixMarks`,
 `ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `ConceptMarkShipCounts`,
 `HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`,

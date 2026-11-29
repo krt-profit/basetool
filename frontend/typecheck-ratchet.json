@@ -47,6 +47,7 @@
       "catalogue/catalogue-pager.js",
       "catalogue/catalogue-time.js",
       "catalogue/loaner-matrix.js",
+      "catalogue/loaner-revision-apply.js",
       "catalogue/loaner-texts.js",
       "catalogue/loaner-type-picker.js",
       "catalogue/locations.js",

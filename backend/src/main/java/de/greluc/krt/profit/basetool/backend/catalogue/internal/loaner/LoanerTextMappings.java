@@ -45,9 +45,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * An administrator's mappings of the loaner matrix's texts (REQ-HANGAR-027, REQ-HANGAR-028):
  * confirming an open text, changing a confirmed one, setting one to ignore, mapping an ignored one,
- * and confirming the selected open texts in one step. Each write checks the text's own counter,
- * records its act in the {@code CATALOGUE} audit area and tells the open matrix pages once it
- * commits.
+ * and confirming the selected open texts in one step. Each write takes the loaner-grants lock,
+ * checks the text's own counter, records its act in the {@code CATALOGUE} audit area, is followed
+ * by {@link LoanerMatrixApplications} (the revision in force is read through the mappings at once,
+ * and a pending revision applies once its last text is resolved) and tells the open matrix pages
+ * once it commits (REQ-HANGAR-031).
  */
 @Service
 @RequiredArgsConstructor
@@ -63,6 +65,7 @@ public class LoanerTextMappings {
   private final ShipTypeRepository shipTypes;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync liveSync;
+  private final LoanerMatrixApplications applications;
 
   /**
    * Maps a text to ship types: confirms an open text, changes a confirmed one, or maps an ignored
@@ -80,6 +83,7 @@ public class LoanerTextMappings {
   @Transactional
   public @NotNull LoanerMatrixTextDto map(
       @NotNull UUID id, long expectedVersion, @NotNull Collection<UUID> shipTypeIds) {
+    shipTypes.lockLoanerGrants();
     LoanerMatrixText text = require(id);
     OptimisticLock.checkRequired(text.getVersion(), expectedVersion, LoanerMatrixText.class, id);
     LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
@@ -89,6 +93,7 @@ public class LoanerTextMappings {
     if (before == LoanerTextResolution.CONFIRMED && previous.equals(mapped)) {
       return view.toDto(text);
     }
+    final LoanerWaitingReason waiting = applications.waitingReason();
     text.confirm(mapped);
     texts.flush();
     AuditEventType event =
@@ -98,8 +103,10 @@ public class LoanerTextMappings {
           case IGNORED -> AuditEventType.CATALOGUE_LOANER_TEXT_UNIGNORED;
         };
     record(event, text, previous, mapped);
+    LoanerMatrixTextDto written = view.toDto(text);
+    applications.mappingsChanged(waiting);
     liveSync.loanerMatrixChanged();
-    return view.toDto(text);
+    return written;
   }
 
   /**
@@ -114,6 +121,7 @@ public class LoanerTextMappings {
    */
   @Transactional
   public @NotNull LoanerMatrixTextDto ignore(@NotNull UUID id, long expectedVersion) {
+    shipTypes.lockLoanerGrants();
     LoanerMatrixText text = require(id);
     OptimisticLock.checkRequired(text.getVersion(), expectedVersion, LoanerMatrixText.class, id);
     LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
@@ -121,11 +129,14 @@ public class LoanerTextMappings {
       return view.toDto(text);
     }
     Set<UUID> previous = Set.copyOf(text.getShipTypeIds());
+    final LoanerWaitingReason waiting = applications.waitingReason();
     text.ignore();
     texts.flush();
     record(AuditEventType.CATALOGUE_LOANER_TEXT_IGNORED, text, previous, Set.of());
+    LoanerMatrixTextDto written = view.toDto(text);
+    applications.mappingsChanged(waiting);
     liveSync.loanerMatrixChanged();
-    return view.toDto(text);
+    return written;
   }
 
   /**
@@ -141,6 +152,8 @@ public class LoanerTextMappings {
    */
   @Transactional
   public int confirmSelected(@NotNull List<LoanerTextChoice> choices) {
+    shipTypes.lockLoanerGrants();
+    final LoanerWaitingReason waiting = applications.waitingReason();
     Map<UUID, LoanerMatrixText> byId =
         texts.findByIdIn(choices.stream().map(LoanerTextChoice::id).toList()).stream()
             .collect(Collectors.toMap(LoanerMatrixText::getId, Function.identity()));
@@ -163,6 +176,7 @@ public class LoanerTextMappings {
       record(AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped);
     }
     texts.flush();
+    applications.mappingsChanged(waiting);
     liveSync.loanerMatrixChanged();
     return choices.size();
   }

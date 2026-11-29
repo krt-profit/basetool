@@ -21,8 +21,10 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.client;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixReadResultDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerShipTypeOptionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationResultDto;
@@ -40,7 +42,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Typed backend client of the page „Loaner-Matrix": the reads and revisions of the RSI loaner
- * article, "read now", and the texts with their mappings (REQ-HANGAR-025…029).
+ * article, "read now", the texts with their mappings, the waiting revision and its release past the
+ * half-rows threshold (REQ-HANGAR-025…033).
  */
 @Service
 @RequiredArgsConstructor
@@ -74,6 +77,29 @@ public class LoanerMatrixBackendClient {
   public LoanerMatrixReadResultDto readNow() {
     return backendApiClient.post(
         LOANER_MATRIX_URI + "/read", null, LoanerMatrixReadResultDto.class);
+  }
+
+  /**
+   * Reads the revision that waits, for the banner „Loaner-Matrix wartet".
+   *
+   * @return the waiting revision with its reason, or {@code null} when none waits
+   */
+  @Nullable
+  public LoanerMatrixWaitingDto waiting() {
+    return backendApiClient.get(LOANER_MATRIX_URI + "/waiting", LoanerMatrixWaitingDto.class);
+  }
+
+  /**
+   * Applies the revision that waits past the half-rows threshold; the backend answers {@code 409}
+   * when it no longer waits for an administrator.
+   *
+   * @param id the revision the administrator confirmed
+   * @return the revision, now in force, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerMatrixRevisionDto applyRevision(@NotNull UUID id) {
+    return backendApiClient.post(
+        LOANER_MATRIX_URI + "/revisions/{id}/apply", null, LoanerMatrixRevisionDto.class, id);
   }
 
   /**

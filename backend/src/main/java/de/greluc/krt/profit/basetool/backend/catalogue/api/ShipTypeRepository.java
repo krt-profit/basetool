@@ -57,6 +57,22 @@ public interface ShipTypeRepository
   @NotNull
   ShipType getReferenceById(@NotNull UUID id);
 
+  /** The advisory-lock space of the global loaner-grants lock, {@code LOAN} in ASCII. */
+  int LOANER_GRANTS_LOCK_SPACE = 0x4C4F414E;
+
+  /**
+   * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031): every
+   * catalogue trigger that changes what grants loaners or which types are concept ships takes it at
+   * its start, so keeping a revision, a text's mapping, applying a revision and a concept-ship
+   * override run one after another, each on the state the one before committed.
+   *
+   * @return always {@code 1}
+   */
+  @Query(
+      value = "SELECT 1 FROM pg_advisory_xact_lock(" + LOANER_GRANTS_LOCK_SPACE + ", 0)",
+      nativeQuery = true)
+  int lockLoanerGrants();
+
   /** Derived Spring-Data query - returns entities matching {@code NameIgnoreCase}. */
   Optional<ShipType> findByNameIgnoreCase(String name);
 
@@ -102,6 +118,26 @@ public interface ShipTypeRepository
           + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.AUTOMATIC"
           + " ORDER BY s.name")
   List<ShipType> findWithForcedConceptOverride();
+
+  /**
+   * Lists the ship types the applied loaner matrix revision marks today (REQ-HANGAR-032).
+   *
+   * @return the ids of every ship type whose {@code loaner_matrix_grants} is set
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.loanerMatrixGrants = true")
+  List<UUID> findIdsWithLoanerMatrixGrants();
+
+  /**
+   * Sets or clears the loaner matrix's share of the concept mark on ship types, leaving the row
+   * {@code @Version} alone so no catalogue sync's check fails on it (REQ-HANGAR-032).
+   *
+   * @param ids the ship types
+   * @param grants whether the applied revision now marks them
+   * @return how many rows changed
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("UPDATE ShipType s SET s.loanerMatrixGrants = :grants WHERE s.id IN :ids")
+  int changeLoanerMatrixGrants(@Param("ids") Collection<UUID> ids, @Param("grants") boolean grants);
 
   /**
    * Resolution-chain step 1 (R2): match an inbound UEX vehicle DTO to an existing ship_type row via

@@ -43,6 +43,7 @@
 /admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix GET -> AdminLoanerMatrixPageController#page gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/read POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#readNow gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/revisions/{id}/apply POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#applyRevision gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/ship-types GET headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#shipTypes gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/texts GET -> AdminLoanerMatrixPageController#texts gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/texts/confirm POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#confirmTexts gate=class:hasRole('ADMIN') layout=no

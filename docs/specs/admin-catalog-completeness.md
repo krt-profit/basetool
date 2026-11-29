@@ -51,10 +51,13 @@ suggestions.
 Each ship-type row on `/ship-data` shows the type's status chip („Konzeptschiff", „Nicht im
 Spiel") to every member. For administrators the row carries a chevron that opens a second row
 below it with the concept-ship override „Automatisch · Konzeptschiff · Flugbereit", the sources
-line („P4K-GUID: ja / nein") and the chip „Widerspricht den Quellen" when the override disagrees
-with the sources (REQ-P4K-081). The override row is part of the swapped list fragment
+line („Matrix: gewährt Loaner" while the applied loaner matrix lists the type, „P4K-GUID: ja /
+nein") and the chip „Widerspricht den Quellen" when the override disagrees with the sources
+(REQ-P4K-081, REQ-HANGAR-032). The override row is part of the swapped list fragment
 (REQ-ADMIN-004): a change, a page or search swap and a peer's change keep the rows an
-administrator opened.
+administrator opened. Below the page head an administrator sees the banner „Loaner-Matrix wartet"
+with the link „Zur Loaner-Matrix" while a revision of the loaner matrix waits; it re-renders in
+place on every read, mapping and apply of the matrix (REQ-HANGAR-033).
 
 **Acceptance**
 

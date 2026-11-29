@@ -115,7 +115,9 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `HANGAR_CHANGED_BY_ADMIN` | `HANGAR_CHANGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (the member); coded `changeCode` | REQ-HANGAR-008 |
 | `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` | `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` | V291 | `EVENT_RECIPIENT` (the member); one per bulk action that moved several ships, with the `count` | REQ-HANGAR-008, REQ-HANGAR-012 |
 | `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | V419 | `EVENT_RECIPIENT` (the member); one per bulk action that changed the origin of several ships, with the `count`, never the origin | REQ-HANGAR-008, REQ-HANGAR-018 |
-| `HANGAR_CHANGED_BY_CATALOGUE` | `HANGAR_CHANGED_BY_CATALOGUE` | V460 | `EVENT_RECIPIENT` (the member), actor excluded; one per member and held ship type the catalogue made a concept ship or flight ready, with the type names `conceptShips` and `flightReady` and the coded `markCode`; mutable | REQ-HANGAR-030 |
+| `HANGAR_CHANGED_BY_CATALOGUE` | `HANGAR_CHANGED_BY_CATALOGUE` | V460 | `EVENT_RECIPIENT` (the member), actor excluded; one per member and catalogue trigger that made held ship types concept ships or flight ready, with the type names `conceptShips` and `flightReady` and the coded `markCode`; mutable | REQ-HANGAR-030 |
+| `LOANER_MATRIX_REVISION_WAITING` | `LOANER_MATRIX_REVISION_WAITING` | V463 | `ROLE` `ADMIN` (the actor excluded); when a loaner matrix revision starts waiting, with the stamp `revision`, the count `open` and the coded `reasonCode` `OPEN_TEXTS` / `ROW_THRESHOLD`; supersedes the earlier waiting notice; mutable | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
+| `LOANER_MATRIX_REVISION_APPLIED` | none (no rule) | — | supersedes `LOANER_MATRIX_REVISION_WAITING` | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
 | `BLUEPRINT_CHANGED_BY_ADMIN` | `BLUEPRINT_CHANGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (the member); coded `changeCode` | REQ-HANGAR-008 |
 | `BLUEPRINT_PURGED_BY_ADMIN` | `BLUEPRINT_PURGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (each member who lost blueprints); one per member per purge | REQ-HANGAR-008 |
 | `EXCHANGE_CLIENT_SUSPENDED` | `EXCHANGE_CLIENT_SUSPENDED` | V281 | `EXCHANGE_CLIENT_HOLDERS` (the client); replaces a suspension and an activation | REQ-XCH-040 |
@@ -1479,6 +1481,7 @@ it is about when the viewer can open it. `NotificationViewDto.href` is set by
 | `EXCHANGE_CLIENT_SUSPENDED`, `EXCHANGE_CLIENT_ACTIVATED`, `EXCHANGE_CLIENT_UPDATE_REQUIRED`, `EXCHANGE_CLIENT_CAPABILITY_REMOVED` | `/connected-apps?focus={client id}` |
 | `EXCHANGE_BULK_UNDO_APPLIED`, `EXCHANGE_SWITCHED_OFF`, `BANK_EXCHANGE_SWITCHED_ON`, `BANK_EXCHANGE_SWITCHED_OFF` | `/connected-apps` |
 | `JOB_ORDER_EXCHANGE_SWITCHED_ON`, `JOB_ORDER_EXCHANGE_SWITCHED_OFF` | admins: `/admin/exchange-clients` |
+| `LOANER_MATRIX_REVISION_WAITING` | admins: `/admin/loaner-matrix` |
 | `INVENTORY_TRANSFERRED_TO_USER`, `INVENTORY_TRANSFERRED_FROM_USER`, `INVENTORY_BOOKED_OUT_BY_OTHER`, `INVENTORY_POOL_CHANGED_BY_OTHER` | `/inventory?storage=my` (the notice names a source row, not the recipient's) |
 | `INVENTORY_STOCK_LEVEL_LOW` | `/inventory/stock-levels` |
 | `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE` | `/hangar` |

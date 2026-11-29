@@ -466,10 +466,11 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 
 1. **The trigger.** An administrator sets the override „Konzeptschiff" on `/ship-data`;
    `ShipTypeConceptOverrideService` changes it under its own counter and, because the type's mark
-   moved, hands the type to `ConceptMarkRecorder` in the same transaction. A later trigger (a matrix
-   revision, the p4kx dataset, a merge) hands each type it moved the same way.
-2. **The hangar follows.** The recorder calls every `catalogue.api.ShipTypeStatusObserver`. The
-   hangar's `HangarConceptMarks` locks the type's ships, sets those stored `IN_GAME` or `UNKNOWN`
+   moved, hands the type to `ConceptMarkRecorder` in the same transaction. An applied loaner matrix
+   revision and a mapping edit of the applied one hand every type they moved the same way (6.18);
+   later the p4kx dataset and a merge.
+2. **The hangar follows.** The recorder calls every `catalogue.api.ShipTypeStatusObserver` once
+   with all of the trigger's moved types. The hangar's `HangarConceptMarks` locks each type's ships, sets those stored `IN_GAME` or `UNKNOWN`
    to `PLEDGE`, clears their fitted marks, records `HANGAR_SHIP_UPDATED cause=CONCEPT_MARK` per
    changed ship and returns the counts; `HangarTypeStatusLiveSync` announces the unit hangar rooms.
    The exchange's `ExchangeShipTypeStatusFeed` re-announces every ship of the type in the ship feed
@@ -480,8 +481,8 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
    notice to the mission leadership and the unit's responsible member.
 4. **The record.** `ConceptMarkRecorder` writes `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with
    the counts of ships set to `PLEDGE` and fitted marks cleared.
-5. **After the commit.** Each member holding the type gets one `HANGAR_CHANGED_BY_CATALOGUE`, the
-   actor excluded; their hangar rooms, the unit hangar rooms, the touched missions' `mission:{id}`
+5. **After the commit.** Each member holding a moved type gets one `HANGAR_CHANGED_BY_CATALOGUE`
+   per trigger, naming all of their moved types, the actor excluded; their hangar rooms, the unit hangar rooms, the touched missions' `mission:{id}`
    rooms and the catalogue room refresh in place. A type that becomes flight ready again runs steps
    1, 4 and 5 and the exchange's re-announcement of step 2 only: the mark goes, no ship changes.
 
@@ -499,3 +500,29 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
 [REQ-XCH-017](../specs/external-exchange.md),
 [REQ-HANGAR-006 and -030](../specs/hangar-notifications.md),
 [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md).
+
+## 6.18 A loaner matrix revision applies
+
+1. **The trigger.** A read keeps a new revision (6.16), an administrator resolves its last open
+   text, or the next read finds the article unchanged. Each takes the global loaner-grants lock
+   first, so the matrix is judged on what the trigger before it committed.
+2. **The judgement.** `LoanerMatrixStates` reads the revision in force (the newest application)
+   and the pending one (the newest kept revision, never applied), each through the current
+   mappings of its texts (`LoanerMatrixResolver`). The pending one waits while a text of it is
+   open, or while it drops more than half of the rows in force; otherwise it applies.
+3. **The apply.** `LoanerMatrixApplications` records the application as the system (an
+   administrator's release past the threshold as that administrator), and `LoanerMatrixMarks`
+   sets `loaner_matrix_grants` on the types the revision lists as granting loaners and clears it
+   on the others. Every type whose concept mark moves goes through `ConceptMarkRecorder` with
+   `cause=MATRIX` (6.17), so the hangar ships, the mission units and the members follow in the
+   same transaction. `CATALOGUE_LOANER_REVISION_APPLIED` closes it.
+4. **A revision that waits.** The administrators get `LOANER_MATRIX_REVISION_WAITING` when it
+   starts waiting; the banner „Loaner-Matrix wartet“ shows on the matrix page and `/ship-data`, and
+   `LoanerMatrixRevisionWaiting` fires after 7 days. An apply supersedes the notice.
+5. **Reads.** The hangar reads the revision in force only through `catalogue.api.LoanerGrants`
+   (the pairs a member's ship types grant) and `PossibleLoanerTypes` (every resolved pair), always
+   through the current mappings, so a mapping edit takes effect at once.
+
+Authority: [REQ-HANGAR-031…033](../specs/hangar-loaner-matrix.md),
+[REQ-P4K-081](../specs/p4k-catalogue.md),
+[ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md).

@@ -27,6 +27,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -42,12 +43,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * A ship type's concept mark set or lifted by a catalogue trigger refreshes the open unit overviews
- * that count its ships (REQ-HANGAR-013): each touched unit's room and the all-units room once.
+ * that count its ships (REQ-HANGAR-013): each touched unit's room and the all-units room once per
+ * trigger, however many types it moved.
  */
 @ExtendWith(MockitoExtension.class)
 class HangarTypeStatusLiveSyncTest {
 
   private static final UUID TYPE = UUID.fromString("5e1f0000-0000-4000-8000-0000000c0001");
+  private static final UUID OTHER_TYPE = UUID.fromString("5e1f0000-0000-4000-8000-0000000c0002");
   private static final UUID UNIT_A = UUID.fromString("5e1f0000-0000-4000-8000-00000000000a");
   private static final UUID UNIT_B = UUID.fromString("5e1f0000-0000-4000-8000-00000000000b");
 
@@ -66,7 +69,23 @@ class HangarTypeStatusLiveSyncTest {
     when(shipRepository.findOrgUnitIdsByShipTypeId(TYPE))
         .thenReturn(Arrays.asList(UNIT_A, null, UNIT_B));
 
-    liveSync.typeStatusChanged(TYPE, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    liveSync.typeStatusesChanged(
+        changed(TYPE, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP));
+
+    assertThat(publishedTopics())
+        .containsExactly("hangar-unit:" + UNIT_A, "hangar-unit:" + UNIT_B, "hangar-units");
+  }
+
+  @Test
+  void oneTriggerMovingTwoTypesAnnouncesEachUnitAndTheAllUnitsRoomOnce() {
+    when(shipRepository.findOrgUnitIdsByShipTypeId(TYPE)).thenReturn(List.of(UNIT_A, UNIT_B));
+    when(shipRepository.findOrgUnitIdsByShipTypeId(OTHER_TYPE)).thenReturn(List.of(UNIT_B));
+
+    liveSync.typeStatusesChanged(
+        List.of(
+            new ShipTypeStatusChange(TYPE, ShipTypeStatus.NOT_IN_GAME, ShipTypeStatus.CONCEPT_SHIP),
+            new ShipTypeStatusChange(
+                OTHER_TYPE, ShipTypeStatus.NOT_IN_GAME, ShipTypeStatus.CONCEPT_SHIP)));
 
     assertThat(publishedTopics())
         .containsExactly("hangar-unit:" + UNIT_A, "hangar-unit:" + UNIT_B, "hangar-units");
@@ -76,7 +95,8 @@ class HangarTypeStatusLiveSyncTest {
   void aMarkLiftedFromTypesOfShipsWithoutAUnitAnnouncesTheAllUnitsRoom() {
     when(shipRepository.findOrgUnitIdsByShipTypeId(TYPE)).thenReturn(Arrays.asList((UUID) null));
 
-    liveSync.typeStatusChanged(TYPE, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.NOT_IN_GAME);
+    liveSync.typeStatusesChanged(
+        changed(TYPE, ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.NOT_IN_GAME));
 
     assertThat(publishedTopics()).containsExactly("hangar-units");
   }
@@ -85,9 +105,23 @@ class HangarTypeStatusLiveSyncTest {
   void aTypeNoShipHoldsAnnouncesNothing() {
     when(shipRepository.findOrgUnitIdsByShipTypeId(TYPE)).thenReturn(List.of());
 
-    liveSync.typeStatusChanged(TYPE, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    liveSync.typeStatusesChanged(
+        changed(TYPE, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP));
 
     verifyNoInteractions(publisher);
+  }
+
+  /**
+   * Builds the changes of a trigger that moved one type.
+   *
+   * @param type the type
+   * @param from its status before
+   * @param to its status after
+   * @return the trigger's changes
+   */
+  private static List<ShipTypeStatusChange> changed(
+      UUID type, ShipTypeStatus from, ShipTypeStatus to) {
+    return List.of(new ShipTypeStatusChange(type, from, to));
   }
 
   /**

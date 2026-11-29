@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+
+<!--/* The revision that holds until a waiting one applies: its stamp, or that none holds yet. */-->
+<th:block th:fragment="inForce(revision)"><th:block th:if="${revision == null}" th:text="#{admin.loanerMatrix.inForce.none}">noch keine Revision</th:block><th:block
+    th:unless="${revision == null}" th:text="#{admin.loanerMatrix.inForce.revision(${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp})}">die Revision &bdquo;Last Updated: November 12th, 2026&ldquo;</th:block></th:block>
+
+<!--/* The banner „Loaner-Matrix wartet" (REQ-HANGAR-033), for administrators only: the waiting revision, what it waits for and which revision holds until then. */-->
+<div th:fragment="banner(waiting, linked)" th:if="${waiting != null}" class="alert alert-warning loaner-banner"
+     role="status" data-testid="loaner-matrix-banner" th:attr="data-reason=${waiting.reason}">
+    <strong th:text="#{admin.loanerMatrix.banner.title}">Loaner-Matrix wartet.</strong>
+    <span th:text="#{${'admin.loanerMatrix.banner.' + waiting.reason}(${waiting.revision.stamp != null} ? ${waiting.revision.stamp} : #{admin.loanerMatrix.history.noStamp}, ${waiting.openTexts})}">Die Revision &bdquo;Last Updated: November 20th, 2026&ldquo; braucht noch 3 Best&auml;tigungen.</span>
+    <span><th:block th:text="#{admin.loanerMatrix.banner.holds}">Bis dahin gilt</th:block>
+        <th:block th:replace="~{catalogue/fragments/loaner-revisions :: inForce(${waiting.inForce})}"></th:block>.</span>
+    <a th:if="${linked}" th:href="@{/admin/loaner-matrix}" data-testid="loaner-matrix-banner-link"
+       th:text="#{admin.loanerMatrix.banner.link}">Zur Loaner-Matrix</a>
+</div>
+
+<!--/* One row as the article writes it: the ship text and its loaner texts. */-->
+<li th:fragment="row(row)" class="loaner-diff__row">
+    <span th:text="${row.shipText}">Kraken</span>
+    <span aria-hidden="true">&rarr;</span>
+    <span th:text="${#strings.listJoin(row.loanerTexts, ', ')}">Polaris, Ironclad Assault</span>
+</li>
+
+<!--/* The waiting revision's frame (REQ-HANGAR-033): stamp, read time and rows, what it adds and drops against the revision in force, why it waits and, past the half-rows threshold, its release. */-->
+<section th:fragment="pendingFrame(pending)" class="card loaner-matrix-card loaner-pending" data-testid="loaner-pending"
+         aria-labelledby="loaner-pending-title"
+         th:with="revision=${pending.waiting.revision}">
+    <div class="card-head">
+        <h2 id="loaner-pending-title" class="card-title">
+            <span th:text="#{admin.loanerMatrix.pending.title}">Wartende Revision</span>
+            <span class="chip chip--warning" th:text="#{admin.loanerMatrix.history.state.WAITING}">Wartet</span>
+        </h2>
+    </div>
+    <p class="loaner-pending__meta">
+        <span class="cell-title" th:text="${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp}">Last Updated: November 20th, 2026</span>
+        <span class="cell-sub">
+            <span th:text="#{admin.loanerMatrix.history.firstRead}">gelesen</span>
+            <span class="utc-time" th:text="${revision.firstReadAt}">2026-11-24T06:00:00Z</span>
+            <span aria-hidden="true">&middot;</span>
+            <span th:text="#{admin.loanerMatrix.pending.rows(${revision.rowCount})}">53 Zeilen</span>
+        </span>
+    </p>
+    <dl class="loaner-diff" data-testid="loaner-pending-diff">
+        <dt th:text="#{admin.loanerMatrix.diff.added}">Neu</dt>
+        <dd>
+            <ul th:unless="${#lists.isEmpty(pending.added)}" class="loaner-diff__rows" data-testid="loaner-pending-added">
+                <th:block th:each="row : ${pending.added}"><li th:replace="~{catalogue/fragments/loaner-revisions :: row(${row})}"></li></th:block>
+            </ul>
+            <span th:if="${#lists.isEmpty(pending.added)}" class="muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
+        </dd>
+        <dt th:text="#{admin.loanerMatrix.diff.dropped}">Entf&auml;llt</dt>
+        <dd>
+            <ul th:unless="${#lists.isEmpty(pending.dropped)}" class="loaner-diff__rows" data-testid="loaner-pending-dropped">
+                <th:block th:each="row : ${pending.dropped}"><li th:replace="~{catalogue/fragments/loaner-revisions :: row(${row})}"></li></th:block>
+            </ul>
+            <span th:if="${#lists.isEmpty(pending.dropped)}" class="muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
+        </dd>
+    </dl>
+    <p class="loaner-pending__hint" data-testid="loaner-pending-hint">
+        <th:block th:text="#{${'admin.loanerMatrix.pending.hint.' + pending.waiting.reason}}">Die Revision wird automatisch angewendet, sobald jeder Text zugeordnet oder ignoriert ist.</th:block>
+        <th:block th:text="#{admin.loanerMatrix.banner.holds}">Bis dahin gilt</th:block>
+        <th:block th:replace="~{catalogue/fragments/loaner-revisions :: inForce(${pending.waiting.inForce})}"></th:block>.
+    </p>
+    <div th:if="${pending.waiting.pastThreshold()}" class="loaner-pending__foot">
+        <button type="button" class="btn btn-outline" data-trigger="loaner-revision-apply-open"
+                data-testid="loaner-revision-apply"
+                th:attr="data-revision-id=${revision.id},data-revision-stamp=${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp},data-dropped=${#lists.size(pending.dropped)}">
+            <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-check"/></svg>
+            <span th:text="#{admin.loanerMatrix.apply.action}">Diese Revision anwenden</span>
+        </button>
+    </div>
+</section>
+
+<!--/* The revision in force (REQ-HANGAR-033): when and how it was applied, its rows and its last confirming read. */-->
+<section th:fragment="appliedCard(applied)" class="card loaner-matrix-card loaner-applied" data-testid="loaner-applied"
+         aria-labelledby="loaner-applied-title">
+    <div class="card-head">
+        <h2 id="loaner-applied-title" class="card-title">
+            <span th:text="#{admin.loanerMatrix.applied.title}">Angewendete Revision</span>
+            <span class="chip chip--success" th:text="#{admin.loanerMatrix.history.state.APPLIED}">Angewendet</span>
+        </h2>
+    </div>
+    <dl class="kv-list loaner-matrix-facts">
+        <dt th:text="#{admin.loanerMatrix.history.revision}">Revision</dt>
+        <dd class="data-value" th:text="${applied.revision.stamp != null} ? ${applied.revision.stamp} : #{admin.loanerMatrix.history.noStamp}">Last Updated: November 12th, 2026</dd>
+        <dt th:text="#{admin.loanerMatrix.applied.at}">Angewendet</dt>
+        <dd data-testid="loaner-applied-at">
+            <span class="utc-time" th:text="${applied.application.appliedAt}">2026-11-13T06:00:00Z</span>
+            <span aria-hidden="true">&middot;</span>
+            <span th:text="#{${'admin.loanerMatrix.applied.mode.' + applied.application.mode}}">automatisch</span>
+        </dd>
+        <dt th:text="#{admin.loanerMatrix.history.rows}">Zeilen</dt>
+        <dd th:text="${applied.revision.rowCount}">52</dd>
+        <dt th:text="#{admin.loanerMatrix.applied.lastRead}">Zuletzt best&auml;tigt</dt>
+        <dd><span class="utc-time" th:text="${applied.revision.lastReadAt}">2026-11-24T06:00:00Z</span></dd>
+    </dl>
+</section>
+
+<!--/* A history entry's state: „Wartet", „Angewendet" or „Früher angewendet", nothing for a revision never applied that no longer waits. */-->
+<th:block th:fragment="state(entry)">
+    <span th:if="${entry.state != null}" class="chip" data-testid="loaner-history-state"
+          th:classappend="${entry.state == 'WAITING'} ? 'chip--warning' : (${entry.state == 'APPLIED'} ? 'chip--success' : 'chip--muted')"
+          th:text="#{${'admin.loanerMatrix.history.state.' + entry.state}}">Angewendet</span>
+</th:block>
+
+<!--/* The danger confirmation of „Diese Revision anwenden" (REQ-HANGAR-031): it names the revision and what it drops; outside the swapped sections, so a refresh keeps it open. */-->
+<th:block th:fragment="applyConfirm">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loaner-apply-confirm-modal', titleKey='admin.loanerMatrix.apply.confirm.title', variant='krt-modal--danger', closeTrigger='loaner-apply-close', body=~{::loaner-apply-confirm-body})}">
+        <th:block th:ref="loaner-apply-confirm-body">
+            <div class="krt-modal-body">
+                <p class="m-0" data-loaner-apply-message data-testid="loaner-apply-confirm-message"></p>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" data-trigger="loaner-apply-close" th:text="#{info.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-danger" data-trigger="loaner-revision-apply" data-testid="loaner-apply-confirm"
+                        th:text="#{admin.loanerMatrix.apply.confirm.button}">Revision anwenden</button>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+
+</body>
+</html>

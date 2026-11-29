@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixPendingDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
@@ -38,8 +39,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Admin-only page „Loaner-Matrix" in the master data: the tab „Revisionen" with the reads, the kept
- * revisions and the newest revision's open texts, and the tab „Texte" with every text
- * (REQ-HANGAR-026, REQ-HANGAR-029). Its JSON writes and reads are {@link
+ * revisions, the waiting revision and the revision in force, and the tab „Texte" with every text;
+ * both carry the banner „Loaner-Matrix wartet" while a revision waits (REQ-HANGAR-026,
+ * REQ-HANGAR-029, REQ-HANGAR-033). Its JSON writes and reads are {@link
  * AdminLoanerMatrixRelayController}'s.
  */
 @Controller
@@ -61,6 +63,9 @@ public class AdminLoanerMatrixPageController {
   /** The live-synced section of the tab „Texte". */
   static final String TEXTS_FRAGMENT = "texts";
 
+  /** The model attribute of the banner „Loaner-Matrix wartet", absent while no revision waits. */
+  static final String WAITING = "loanerWaiting";
+
   /** Reads the matrix. */
   private final LoanerMatrixBackendClient loanerMatrixClient;
 
@@ -80,6 +85,8 @@ public class AdminLoanerMatrixPageController {
     model.addAttribute("overviewAvailable", overview != null);
     model.addAttribute(
         "overview", Objects.requireNonNullElse(overview, LoanerMatrixOverviewDto.EMPTY));
+    LoanerMatrixPendingDto pending = overview == null ? null : overview.pending();
+    model.addAttribute(WAITING, pending == null ? null : pending.waiting());
     return REVISIONS_FRAGMENT.equals(fragment)
         ? "catalogue/admin/loaner-matrix :: revisions"
         : "catalogue/admin/loaner-matrix";
@@ -100,6 +107,8 @@ public class AdminLoanerMatrixPageController {
     model.addAttribute("tab", TEXTS_FRAGMENT);
     model.addAttribute("textsAvailable", texts != null);
     model.addAttribute("texts", Objects.requireNonNullElse(texts, LoanerMatrixTextsDto.EMPTY));
+    model.addAttribute(
+        WAITING, SectionFallback.load(log, "loaner-waiting", loanerMatrixClient::waiting, null));
     return TEXTS_FRAGMENT.equals(fragment)
         ? "catalogue/admin/loaner-matrix :: texts"
         : "catalogue/admin/loaner-matrix";

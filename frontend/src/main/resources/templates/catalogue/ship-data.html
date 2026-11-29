@@ -26,6 +26,13 @@
         <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='hangar.catalog', eyebrowKey='nav.group.operations', titleText=#{nav.hangar_data})}"></th:block>
     </th:block>
 
+    <div sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+         id="ship-data-loaner-banner" data-testid="ship-data-loaner-banner">
+        <th:block th:fragment="loanerBanner">
+            <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, true)}"></div>
+        </th:block>
+    </div>
+
     <th:block th:replace="~{kernel/fragments/components :: alert('danger', ${error}, null)}"></th:block>
 
     <th:block th:if="${catalogTruncated}">
@@ -105,6 +112,7 @@
                                             options=${ {{value: 'AUTOMATIC', labelKey: 'shipdata.concept.override.AUTOMATIC'}, {value: 'CONCEPT_SHIP', labelKey: 'catalogue.typeStatus.CONCEPT_SHIP'}, {value: 'FLIGHT_READY', labelKey: 'catalogue.typeStatus.FLIGHT_READY'}} })}"></th:block>
                                     </div>
                                     <span class="cell-sub sd-concept__sources" data-testid="ship-type-concept-sources"><span th:text="#{shipdata.concept.sources}">Quellen</span>:
+                                        <th:block th:if="${override.matrixGrantsLoaners}"><span data-testid="ship-type-concept-source-matrix" th:text="#{shipdata.concept.source.matrix}">Matrix: gew&auml;hrt Loaner</span> &middot;</th:block>
                                         <span th:text="${st.notInGame} ? #{shipdata.concept.source.p4kGuid.no} : #{shipdata.concept.source.p4kGuid.yes}">P4K-GUID: ja</span></span>
                                     <span th:if="${override.contradictsSources}" class="chip chip--warning" data-testid="ship-type-concept-contradicted"
                                           th:text="#{shipdata.concept.contradicted}">Widerspricht den Quellen</span>

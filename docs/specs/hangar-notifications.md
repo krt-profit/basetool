@@ -93,14 +93,15 @@ own data hears nothing.
 
 ### REQ-HANGAR-030 — A catalogue change of a held ship type tells its holders once
 
-When a catalogue trigger makes a ship type a concept ship or flight ready again (REQ-P4K-081: today
-the administrator's override, later a matrix revision, a mapping edit, p4kx's non-flight-ready
-dataset, a merge or a GUID arriving), `HangarConceptMarks`, a `ShipTypeStatusObserver`, publishes
-one `HANGAR_CHANGED_BY_CATALOGUE` to each member who holds a ship of the type, however many such
-ships they hold. The notice carries the types now a concept ship (their ships set to origin Pledge,
-the fitted mark removed) in `conceptShips` and the types now flight ready in `flightReady`, type
-names only; the observer hears one type at a time, so one of the two lists names that type and the
-other is empty. The coded `markCode` (`CONCEPT_SHIP`, `FLIGHT_READY`, or `BOTH` for a notice that
+When a catalogue trigger makes ship types concept ships or flight ready again (REQ-P4K-081: the
+administrator's override, an applied loaner matrix revision and a mapping edit of the applied one
+(REQ-HANGAR-031), later p4kx's non-flight-ready dataset, a merge or a GUID arriving),
+`HangarConceptMarks`, a `ShipTypeStatusObserver`, publishes one `HANGAR_CHANGED_BY_CATALOGUE` per
+trigger to each member who holds a ship of a moved type, however many such ships and types they
+hold: the observer hears all of a trigger's moved types in one call. The notice carries the
+member's types now a concept ship (their ships set to origin Pledge, the fitted mark removed) in
+`conceptShips` and their types now flight ready in `flightReady`, type names only, each list in
+name order. The coded `markCode` (`CONCEPT_SHIP`, `FLIGHT_READY`, or `BOTH` for a notice that
 carries both lists) picks the variant `notifications.type.HANGAR_CHANGED_BY_CATALOGUE.mark.<code>`
 that names only the lists the notice carries (REQ-NOTIF-028). A type that loses the mark without a
 GUID becomes „Nicht im Spiel" and tells nobody. The default rule (`V460`) notifies that member (`EVENT_RECIPIENT`)
@@ -130,6 +131,8 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 - [x] A released unit refreshes its mission's crew board after the commit.
 - [x] A type becoming a concept ship or flight ready tells each member holding it once, naming
   only the lists the notice carries, and never the trigger's actor.
+- [x] One trigger moving several types, an applied loaner matrix revision that marks two types of a
+  member for example, tells that member once, naming both.
 - [x] A member who muted `HANGAR_SHIP_REMOVED_FROM_UNIT` hears nothing of any cause.
 - [x] Every rule of the gap notice's event, the seeded one and an admin's own, matches
   `HANGAR_SHIP_LEFT_MISSION`.
@@ -142,7 +145,8 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `HangarShipAdminOrgUnitChangeIntegrationTest`,
 `PersonalBlueprintServiceTest`, `SeededNotificationRulesIntegrationTest`,
 `V455ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
-`ConceptMarkConsequencesIntegrationTest`, `HangarRetypeToConceptShipIntegrationTest`,
+`ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
+`HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
 `ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,

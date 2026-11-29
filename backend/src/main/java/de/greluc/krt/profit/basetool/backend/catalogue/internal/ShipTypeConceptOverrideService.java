@@ -46,11 +46,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): it changes the
- * override under its own counter, records the override's change and, when the type's concept mark
- * moves with it, hands the mark to every {@link ShipTypeStatusObserver} inside the transaction and
- * records the mark's change through {@link ConceptMarkRecorder}, and tells every open catalogue
- * reader once the change commits.
+ * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): under the
+ * loaner-grants lock every catalogue trigger takes, it changes the override under its own counter,
+ * records the override's change and, when the type's concept mark moves with it, hands the mark to
+ * every {@link ShipTypeStatusObserver} inside the transaction and records the mark's change through
+ * {@link ConceptMarkRecorder}, and tells every open catalogue reader once the change commits.
  */
 @Service
 @RequiredArgsConstructor
@@ -79,6 +79,7 @@ public class ShipTypeConceptOverrideService {
   @NotNull
   public ShipTypeDto change(
       @NotNull UUID id, @NotNull ConceptOverride state, long expectedVersion) {
+    shipTypeRepository.lockLoanerGrants();
     ShipType before = requireShipType(id);
     ConceptOverride from = before.getConceptOverride();
     if (from == state) {

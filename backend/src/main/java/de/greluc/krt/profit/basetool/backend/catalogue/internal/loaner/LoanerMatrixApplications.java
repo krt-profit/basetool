@@ -1,0 +1,199 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import java.time.Clock;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Applies kept revisions of the loaner matrix (REQ-HANGAR-031…033). A revision applies as a whole,
+ * automatically and as the system, once every text of it is resolved and it drops at most half of
+ * the rows of the revision in force; one that drops more waits for an administrator. Until then the
+ * revision in force stays. Applying moves the matrix's concept marks, records {@code
+ * CATALOGUE_LOANER_REVISION_APPLIED} and supersedes the waiting notice; a revision that starts
+ * waiting tells the administrators.
+ *
+ * <p>Every caller holds the loaner-grants lock ({@link ShipTypeRepository#lockLoanerGrants()}), so
+ * no two triggers judge the matrix on a stale read.
+ */
+@Service
+@RequiredArgsConstructor
+public class LoanerMatrixApplications {
+
+  private final ShipTypeRepository shipTypes;
+  private final LoanerMatrixStates states;
+  private final LoanerMatrixMarks marks;
+  private final LoanerMatrixApplicationRepository applications;
+  private final AuditRecorder auditRecorder;
+  private final ApplicationEventPublisher eventPublisher;
+  private final AuthHelperService authHelper;
+  private final CatalogueAdminLiveSync liveSync;
+  private final Clock clock = Clock.systemUTC();
+
+  /**
+   * Reads why the pending revision waits, before a mapping write changes anything.
+   *
+   * @return the reason, or {@code null} when none waits
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @Nullable LoanerWaitingReason waitingReason() {
+    return states.current().waitingReason();
+  }
+
+  /**
+   * Applies the pending revision when it may apply and nothing applied it yet, as a read that found
+   * the article unchanged does; a revision that waits stays waiting without a new notice.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void settlePending() {
+    LoanerMatrixState state = states.current();
+    settle(state, false, state.waitingReason());
+  }
+
+  /**
+   * Settles a revision a read kept: applies it when it may apply, else tells the administrators it
+   * waits.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void revisionKept() {
+    settle(states.current(), true, null);
+  }
+
+  /**
+   * Follows a change of the texts' mappings: the revision in force is read through them at once, so
+   * the matrix's concept marks follow under the writer as actor; then the pending revision applies
+   * when its last open text was resolved, or tells the administrators when it starts waiting for
+   * them past the threshold.
+   *
+   * @param before why the pending revision waited before the change, or {@code null}
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void mappingsChanged(@Nullable LoanerWaitingReason before) {
+    LoanerMatrixState state = states.current();
+    marks.refresh(state.appliedMatrix());
+    settle(state, false, before);
+  }
+
+  /**
+   * Applies the pending revision an administrator releases past the half-rows threshold; the
+   * administrator is the actor.
+   *
+   * @param revisionId the revision the administrator confirmed
+   * @return the revision, now in force
+   * @throws BusinessConflictException when that revision does not wait past the threshold, because
+   *     a newer one was read, a text of it is open, or it applied meanwhile
+   */
+  @Transactional
+  public @NotNull LoanerMatrixRevisionDto applyPastThreshold(@NotNull UUID revisionId) {
+    shipTypes.lockLoanerGrants();
+    LoanerMatrixState state = states.current();
+    LoanerMatrixState.Pending pending = state.pending();
+    if (pending == null
+        || !pending.revision().getId().equals(revisionId)
+        || pending.reason() != LoanerWaitingReason.ROW_THRESHOLD) {
+      throw new BusinessConflictException(
+          "The loaner matrix revision no longer waits for an administrator to apply it.");
+    }
+    apply(state, pending, LoanerApplyMode.PAST_THRESHOLD);
+    return LoanerMatrixRevisionDto.of(pending.revision());
+  }
+
+  /**
+   * Applies the pending revision when it may apply, else tells the administrators when it starts
+   * waiting or waits for another reason than before.
+   *
+   * @param state the matrix as the trigger left it
+   * @param kept whether the trigger kept the pending revision just now
+   * @param before why it waited before the trigger, or {@code null}
+   */
+  private void settle(
+      @NotNull LoanerMatrixState state, boolean kept, @Nullable LoanerWaitingReason before) {
+    LoanerMatrixState.Pending pending = state.pending();
+    if (pending == null) {
+      return;
+    }
+    LoanerWaitingReason reason = pending.reason();
+    if (reason == null) {
+      authHelper.runAsSystem(() -> apply(state, pending, LoanerApplyMode.AUTOMATIC));
+      return;
+    }
+    if (kept || reason != before) {
+      eventPublisher.publishEvent(
+          LoanerMatrixNotices.waiting(
+              pending.revision().getStamp(), reason, pending.matrix().openTexts(), actorSub()));
+    }
+  }
+
+  /**
+   * Puts the pending revision in force under the current actor.
+   *
+   * @param state the matrix before the apply
+   * @param pending the revision to apply
+   * @param mode how it comes into force
+   */
+  private void apply(
+      @NotNull LoanerMatrixState state,
+      @NotNull LoanerMatrixState.Pending pending,
+      @NotNull LoanerApplyMode mode) {
+    LoanerMatrixRevision revision = pending.revision();
+    applications.saveAndFlush(LoanerMatrixApplication.of(revision.getId(), clock.instant(), mode));
+    marks.refresh(pending.matrix());
+    AuditDetails details =
+        AuditDetails.of("mode", mode.name())
+            .with("rows", revision.getRowCount())
+            .with("added", pending.diff().added().size())
+            .with("dropped", pending.diff().dropped().size());
+    LoanerMatrixState.InForce previous = state.inForce();
+    if (previous != null) {
+      details.with("previous", previous.revision().getId());
+    }
+    auditRecorder.record(
+        AuditEventType.CATALOGUE_LOANER_REVISION_APPLIED,
+        revision.getId(),
+        revision.getStamp(),
+        null,
+        details);
+    eventPublisher.publishEvent(LoanerMatrixNotices.applied(actorSub()));
+    liveSync.loanerMatrixChanged();
+  }
+
+  /**
+   * Names the trigger's actor for a notice.
+   *
+   * @return the signed-in member, or {@code null} for the system
+   */
+  private @Nullable UUID actorSub() {
+    return authHelper.currentUserId().orElse(null);
+  }
+}

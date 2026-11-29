@@ -113,6 +113,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "game_item_redirect",
         "game_item_stat",
         "jurisdiction",
+        "loaner_matrix_application",
         "loaner_matrix_revision",
         "loaner_matrix_row",
         "loaner_matrix_row_loaner",

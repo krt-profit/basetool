@@ -98,7 +98,7 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
     when(backendApiClient.get(eq(BASE_URI), eq(LoanerMatrixOverviewDto.class)))
         .thenReturn(
             new LoanerMatrixOverviewDto(
-                null, null, 1, List.of(), 3, List.of(openText(), groupedText())));
+                null, null, null, null, 1, List.of(), 3, List.of(openText(), groupedText())));
 
     String html =
         mockMvc

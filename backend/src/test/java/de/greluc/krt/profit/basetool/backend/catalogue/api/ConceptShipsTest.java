@@ -78,6 +78,38 @@ class ConceptShipsTest {
   }
 
   @Test
+  void theMatrixMarksATypeWithoutAGuidThatItListsAsGrantingLoaners() {
+    ShipType kraken = withoutGuid(ConceptOverride.AUTOMATIC);
+    kraken.setLoanerMatrixGrants(true);
+
+    assertThat(ConceptShips.sourcesMark(kraken)).isTrue();
+    assertThat(ConceptShips.isConceptShip(kraken)).isTrue();
+    assertThat(ConceptShips.typeStatus(kraken)).isEqualTo(ShipTypeStatus.CONCEPT_SHIP);
+    assertThat(OfferedShipTypes.isHoldable(kraken)).isTrue();
+  }
+
+  @Test
+  void theGuidGuardKeepsTheMatrixFromMarkingATypeTheGameFilesList() {
+    ShipType mustang = listed(ConceptOverride.AUTOMATIC);
+    mustang.setLoanerMatrixGrants(true);
+
+    assertThat(ConceptShips.sourcesMark(mustang)).isFalse();
+    assertThat(ConceptShips.typeStatus(mustang)).isEqualTo(ShipTypeStatus.FLIGHT_READY);
+    assertThat(OfferedShipTypes.isOffered(mustang)).isTrue();
+  }
+
+  @Test
+  void theOverrideFlightReadyOverrulesTheMatrix_andContradictsIt() {
+    ShipType odin = withoutGuid(ConceptOverride.FLIGHT_READY);
+    odin.setLoanerMatrixGrants(true);
+
+    assertThat(ConceptShips.isConceptShip(odin)).isFalse();
+    assertThat(ConceptShips.typeStatus(odin)).isEqualTo(ShipTypeStatus.NOT_IN_GAME);
+    assertThat(ConceptShips.contradictsSources(odin)).isTrue();
+    assertThat(ConceptShips.sourcesStatus(odin)).isEqualTo(ShipTypeStatus.CONCEPT_SHIP);
+  }
+
+  @Test
   void aConceptShipIsNeitherOfferedNorSetAnew_butHoldable() {
     ShipType javelin = listed(ConceptOverride.CONCEPT_SHIP);
 

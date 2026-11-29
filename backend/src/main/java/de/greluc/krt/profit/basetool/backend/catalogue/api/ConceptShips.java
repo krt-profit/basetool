@@ -35,14 +35,16 @@ public final class ConceptShips {
   private ConceptShips() {}
 
   /**
-   * Whether the sources mark the ship type a concept ship. The catalogue holds no source that marks
-   * one, so only the override {@link ConceptOverride#CONCEPT_SHIP} makes a concept ship.
+   * Whether the sources mark the ship type a concept ship: the applied loaner matrix revision lists
+   * it as granting loaners and it holds no P4K GUID (REQ-HANGAR-032). The GUID guard keeps out a
+   * type that became flight ready while its matrix row lingers, and the matrix's rows of game
+   * ships.
    *
    * @param shipType the ship type
    * @return the sources' verdict
    */
   public static boolean sourcesMark(@NotNull ShipType shipType) {
-    return false;
+    return shipType.isLoanerMatrixGrants() && shipType.getP4kUuid() == null;
   }
 
   /**

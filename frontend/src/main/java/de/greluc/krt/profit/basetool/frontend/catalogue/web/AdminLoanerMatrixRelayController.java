@@ -45,8 +45,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * AJAX relay of the page „Loaner-Matrix" to {@code /api/v1/catalog/admin/loaner-matrix}: "read
- * now", the type picker's search and the texts' mapping writes (REQ-HANGAR-025…029). A backend
- * refusal is relayed as {@code application/problem+json} with the backend's status and code.
+ * now", applying a revision past the half-rows threshold, the type picker's search and the texts'
+ * mapping writes (REQ-HANGAR-025…033). A backend refusal is relayed as {@code
+ * application/problem+json} with the backend's status and code.
  */
 @RestController
 @RequestMapping(AdminLoanerMatrixPageController.PATH)
@@ -72,6 +73,21 @@ public class AdminLoanerMatrixRelayController {
         log,
         "read the RSI loaner article (ajax)",
         () -> ResponseEntity.ok(loanerMatrixClient.readNow()));
+  }
+
+  /**
+   * Relays applying the revision that waits past the half-rows threshold; one that no longer waits
+   * answers {@code 409}.
+   *
+   * @param id the revision the administrator confirmed
+   * @return the revision, now in force, or the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/revisions/{id}/apply", headers = XHR)
+  public ResponseEntity<Object> applyRevision(@PathVariable @NotNull UUID id) {
+    return relay(
+        log,
+        "apply loaner matrix revision (ajax)",
+        () -> ResponseEntity.ok(loanerMatrixClient.applyRevision(id)));
   }
 
   /**

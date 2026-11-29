@@ -52,6 +52,27 @@ const sections = krtPageSections.create({
     receiver: { coalesceMs: 1500 },
 });
 
+/** The administrators' banner „Loaner-Matrix wartet", absent for a member. */
+const LOANER_BANNER = '#ship-data-loaner-banner';
+
+if (document.querySelector(LOANER_BANNER)) {
+    /*
+     * The banner's seam in the admin catalogue room (REQ-HANGAR-033): every loaner matrix read,
+     * mapping and apply announces `loaner-revisions`, which re-renders the banner in place.
+     */
+    krtPageSections.create({
+        topicClass: 'CATALOGUE_ADMIN',
+        topic: 'catalogue-admin',
+        sections: {
+            'loaner-revisions': { container: LOANER_BANNER, fragmentValue: 'loaner-banner' },
+        },
+        pageUrl() {
+            return window.location.pathname;
+        },
+        receiver: { coalesceMs: 1500 },
+    });
+}
+
 /**
  * The ids of the concept-ship rows an administrator opened, kept across every swap of the list.
  *

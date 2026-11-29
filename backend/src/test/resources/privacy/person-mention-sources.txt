@@ -329,6 +329,7 @@ exempt-table|game_item_price
 exempt-table|game_item_redirect
 exempt-table|game_item_stat
 exempt-table|jurisdiction
+exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision
 exempt-table|loaner_matrix_row
 exempt-table|loaner_matrix_row_loaner

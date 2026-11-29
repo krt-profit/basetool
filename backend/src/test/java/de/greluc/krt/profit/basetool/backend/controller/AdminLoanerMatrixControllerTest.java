@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.AdminLoanerMatrixController;
 import java.time.Instant;
+import java.util.UUID;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,8 +47,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * {@link AdminLoanerMatrixController} is admin-only and lists the kept revisions without their raw
- * bodies (REQ-HANGAR-026).
+ * {@link AdminLoanerMatrixController} is admin-only, lists the kept revisions without their raw
+ * bodies and answers the waiting revision and its release past the threshold (REQ-HANGAR-026,
+ * REQ-HANGAR-031, REQ-HANGAR-033).
  */
 @SpringBootTest
 class AdminLoanerMatrixControllerTest {
@@ -82,6 +84,31 @@ class AdminLoanerMatrixControllerTest {
             post(BASE + "/read")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
         .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            get(BASE + "/waiting")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            post(BASE + "/revisions/{id}/apply", UUID.randomUUID())
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void withoutAWaitingRevisionTheBannerReadsNothing_andNothingCanBeAppliedByHand()
+      throws Exception {
+    mockMvc
+        .perform(
+            get(BASE + "/waiting")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            post(BASE + "/revisions/{id}/apply", UUID.randomUUID())
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isConflict());
   }
 
   @Test
@@ -104,9 +131,9 @@ class AdminLoanerMatrixControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revisionCount").value(1))
-        .andExpect(jsonPath("$.revisions[0].rowCount").value(52))
+        .andExpect(jsonPath("$.revisions[0].revision.rowCount").value(52))
         .andExpect(
-            jsonPath("$.revisions[0].stamp")
+            jsonPath("$.revisions[0].revision.stamp")
                 .value("Last Updated: November 12th, 2026 | 4.10.3-live.13165946"))
         .andExpect(content().string(not(Matchers.containsString("raw-body-marker"))));
   }

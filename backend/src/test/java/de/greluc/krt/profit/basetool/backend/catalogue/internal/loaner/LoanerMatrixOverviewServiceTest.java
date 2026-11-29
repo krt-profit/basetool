@@ -38,8 +38,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * The tab „Revisionen" names the last read, the next scheduled one and the newest revision's open
- * texts (REQ-HANGAR-026, REQ-HANGAR-029).
+ * The tab „Revisionen" names the last read, the next scheduled one, the revisions with their states
+ * and the newest revision's open texts (REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-033).
  */
 @ExtendWith(MockitoExtension.class)
 class LoanerMatrixOverviewServiceTest {
@@ -47,6 +47,8 @@ class LoanerMatrixOverviewServiceTest {
   @Mock private LoanerMatrixRevisionRepository revisions;
   @Mock private LoanerMatrixAttempts attempts;
   @Mock private LoanerMatrixTextReads texts;
+  @Mock private LoanerMatrixApplicationRepository applications;
+  @Mock private LoanerMatrixStates states;
 
   @Test
   void theOverviewNamesTheLastReadTheNextScheduledOneAndTheRevisions() {
@@ -75,6 +77,7 @@ class LoanerMatrixOverviewServiceTest {
             LoanerTextFlag.NO_PROPOSAL);
     when(texts.count()).thenReturn(21L);
     when(texts.openTextsOf(revision.id())).thenReturn(List.of(open));
+    when(states.current()).thenReturn(new LoanerMatrixState(null, null));
     LoanerMatrixSchedule schedule = schedule(true);
 
     LoanerMatrixOverviewDto overview = service(schedule, true).overview();
@@ -86,7 +89,10 @@ class LoanerMatrixOverviewServiceTest {
             schedule.regularNext(
                 new LoanerMatrixSchedule.LastAttempt(run.getId(), run.getStartedAt())));
     assertThat(overview.revisionCount()).isEqualTo(1);
-    assertThat(overview.revisions()).containsExactly(revision);
+    assertThat(overview.revisions())
+        .containsExactly(new LoanerRevisionHistoryDto(revision, null, null));
+    assertThat(overview.pending()).isNull();
+    assertThat(overview.applied()).isNull();
     assertThat(overview.textCount()).isEqualTo(21);
     assertThat(overview.openTexts()).containsExactly(open);
   }
@@ -95,6 +101,7 @@ class LoanerMatrixOverviewServiceTest {
   void withoutAReadOrWithTheScheduleOffNoNextReadIsNamed() {
     when(revisions.findSummaries(any())).thenReturn(List.of());
     when(attempts.latest()).thenReturn(null);
+    when(states.current()).thenReturn(new LoanerMatrixState(null, null));
 
     assertThat(service(schedule(true), true).overview().nextReadAt()).isNull();
     assertThat(service(schedule(true), true).overview().lastRead()).isNull();
@@ -105,7 +112,7 @@ class LoanerMatrixOverviewServiceTest {
 
   private LoanerMatrixOverviewService service(LoanerMatrixSchedule schedule, boolean enabled) {
     return new LoanerMatrixOverviewService(
-        revisions, attempts, schedule, properties(enabled), texts);
+        revisions, applications, attempts, schedule, properties(enabled), texts, states);
   }
 
   private static LoanerMatrixSchedule schedule(boolean enabled) {

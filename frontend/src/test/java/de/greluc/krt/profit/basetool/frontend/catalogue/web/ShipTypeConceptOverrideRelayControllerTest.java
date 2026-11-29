@@ -65,7 +65,7 @@ class ShipTypeConceptOverrideRelayControllerTest {
             false,
             false,
             ShipTypeStatus.CONCEPT_SHIP,
-            new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 5L, true));
+            new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 5L, true, false));
     when(backendApiClient.put(
             "/api/v1/ship-types/{id}/concept-override", request, ShipTypeDto.class, id))
         .thenReturn(saved);

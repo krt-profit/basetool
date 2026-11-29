@@ -21,6 +21,7 @@
     <div th:if="${tab == 'texts'}" id="loaner-texts" data-testid="loaner-texts">
     <th:block th:fragment="texts">
     <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('texts', ${texts.revisionCount}, ${texts.counts.total()})}"></th:block>
+    <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, false)}"></div>
 
     <p th:unless="${textsAvailable}" class="alert alert-danger" role="alert"
        th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
@@ -32,13 +33,20 @@
     <div th:unless="${tab == 'texts'}" id="loaner-revisions" data-testid="loaner-revisions">
     <th:block th:fragment="revisions">
     <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('revisions', ${overview.revisionCount}, ${overview.textCount})}"></th:block>
+    <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, false)}"></div>
 
     <p th:unless="${overviewAvailable}" class="alert alert-danger" role="alert"
        th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
 
     <div class="loaner-matrix-stack">
+        <th:block th:if="${overview.pending != null}">
+            <th:block th:replace="~{catalogue/fragments/loaner-revisions :: pendingFrame(${overview.pending})}"></th:block>
+        </th:block>
         <th:block th:if="${!#lists.isEmpty(overview.openTexts)}">
             <th:block th:replace="~{catalogue/fragments/loaner-texts :: openTexts(${overview.openTexts})}"></th:block>
+        </th:block>
+        <th:block th:if="${overview.applied != null}">
+            <th:block th:replace="~{catalogue/fragments/loaner-revisions :: appliedCard(${overview.applied})}"></th:block>
         </th:block>
 
         <section class="card loaner-matrix-card" aria-labelledby="loaner-reads-title">
@@ -78,9 +86,10 @@
                         <th th:text="#{admin.loanerMatrix.history.revision}">Revision</th>
                         <th th:text="#{admin.loanerMatrix.history.articleUpdated}">Artikel ge&auml;ndert</th>
                         <th class="num" th:text="#{admin.loanerMatrix.history.rows}">Zeilen</th>
+                        <th class="cell-status" th:text="#{admin.loanerMatrix.history.state}">Status</th>
                     </tr></thead>
                     <tbody>
-                    <tr th:each="revision : ${overview.revisions}" th:data-revision-id="${revision.id}">
+                    <tr th:each="entry : ${overview.revisions}" th:with="revision=${entry.revision}" th:data-revision-id="${revision.id}">
                         <td th:attr="data-label=#{admin.loanerMatrix.history.revision}">
                             <span class="cell-title" th:text="${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp}">Last Updated: November 12th, 2026</span>
                             <span class="cell-sub">
@@ -89,10 +98,17 @@
                                 <span aria-hidden="true">&middot;</span>
                                 <span th:text="#{admin.loanerMatrix.history.lastRead}">zuletzt best&auml;tigt</span>
                                 <span class="utc-time" th:text="${revision.lastReadAt}">2026-11-24T06:00:00Z</span>
+                                <th:block th:if="${entry.lastApplied != null}">
+                                    <span aria-hidden="true">&middot;</span>
+                                    <span th:text="#{admin.loanerMatrix.history.applied}">angewendet</span>
+                                    <span class="utc-time" th:text="${entry.lastApplied.appliedAt}">2026-11-13T06:00:00Z</span>
+                                    <span th:text="#{${'admin.loanerMatrix.applied.mode.' + entry.lastApplied.mode}}">automatisch</span>
+                                </th:block>
                             </span>
                         </td>
                         <td th:attr="data-label=#{admin.loanerMatrix.history.articleUpdated}"><span class="utc-time" th:text="${revision.articleUpdatedAt}">2026-11-12T17:18:59Z</span></td>
                         <td class="num" th:attr="data-label=#{admin.loanerMatrix.history.rows}" th:text="${revision.rowCount}">52</td>
+                        <td class="cell-status" th:attr="data-label=#{admin.loanerMatrix.history.state}"><th:block th:replace="~{catalogue/fragments/loaner-revisions :: state(${entry})}"></th:block></td>
                     </tr>
                     </tbody>
                 </table>
@@ -107,6 +123,7 @@
     </th:block>
     </div>
 </main>
+<th:block th:replace="~{catalogue/fragments/loaner-revisions :: applyConfirm}"></th:block>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     const LOANER_MATRIX_MSG = {
         readNew:        /*[[#{admin.loanerMatrix.read.new}]]*/ 'Artikel gelesen: neue Revision mit {0} Zeilen.',
@@ -123,7 +140,11 @@
         writeError:     /*[[#{error.admin.loanerMatrix.write}]]*/ 'Die Zuordnung konnte nicht gespeichert werden.',
         pickFirst:      /*[[#{error.admin.loanerMatrix.pickFirst}]]*/ 'Wähle erst einen Schiffstyp oder ignoriere den Text.',
         selectedCount:  /*[[#{admin.loanerMatrix.foot.selected}]]*/ '{0} von {1} ausgewählt · nichts ist vorausgewählt',
-        pickerRemove:   /*[[#{admin.loanerMatrix.picker.remove}]]*/ '{0} entfernen'
+        pickerRemove:   /*[[#{admin.loanerMatrix.picker.remove}]]*/ '{0} entfernen',
+        applyConfirm:   /*[[#{admin.loanerMatrix.apply.confirm.message}]]*/ 'Die Revision „{0}“ gilt danach für alle Mitglieder, obwohl sie {1} Zeilen der angewendeten Revision entfallen lässt.',
+        applied:        /*[[#{admin.loanerMatrix.apply.done}]]*/ 'Revision „{0}“ angewendet. Sie gilt ab sofort.',
+        applyStale:     /*[[#{admin.loanerMatrix.apply.stale}]]*/ 'Die Revision wartet nicht mehr auf eine Freigabe. Die Seite zeigt den aktuellen Stand.',
+        applyError:     /*[[#{error.admin.loanerMatrix.apply}]]*/ 'Die Revision konnte nicht angewendet werden.'
     };
     const LOANER_MATRIX_CONFLICT = {
         title:                /*[[#{frontend.ajax.conflict.title}]]*/ 'Konflikt',

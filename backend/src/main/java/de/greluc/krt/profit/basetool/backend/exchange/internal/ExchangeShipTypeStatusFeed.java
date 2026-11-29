@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -31,8 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Keeps the {@code typeStatus} of the exchange ship feed fresh (REQ-XCH-017): when a catalogue
- * trigger changes a ship type's status, every ship of the type, of every member, comes into the
- * feed again in the trigger's transaction, attributed to whoever made the change. It changes no
+ * trigger changes the status of ship types, every ship of each type, of every member, comes into
+ * the feed again in the trigger's transaction, attributed to whoever made the change. It changes no
  * hangar ship.
  */
 @Component
@@ -43,9 +45,9 @@ public class ExchangeShipTypeStatusFeed implements ShipTypeStatusObserver {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public @NotNull ConceptMarkShipCounts typeStatusChanged(
-      @NotNull UUID shipTypeId, @NotNull ShipTypeStatus from, @NotNull ShipTypeStatus to) {
-    changeRepository.announceShipsOfType(shipTypeId);
-    return ConceptMarkShipCounts.NONE;
+  public @NotNull Map<UUID, ConceptMarkShipCounts> typeStatusesChanged(
+      @NotNull List<ShipTypeStatusChange> changes) {
+    changes.forEach(change -> changeRepository.announceShipsOfType(change.shipTypeId()));
+    return Map.of();
   }
 }

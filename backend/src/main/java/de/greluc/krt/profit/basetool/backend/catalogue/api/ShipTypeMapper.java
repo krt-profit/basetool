@@ -52,6 +52,7 @@ public interface ShipTypeMapper {
       expression =
           "java(new ConceptOverrideDto(shipType.getConceptOverride(),"
               + " shipType.getConceptOverrideVersion(),"
-              + " ConceptShips.contradictsSources(shipType)))")
+              + " ConceptShips.contradictsSources(shipType),"
+              + " shipType.isLoanerMatrixGrants()))")
   ShipTypeDto toDto(ShipType shipType);
 }

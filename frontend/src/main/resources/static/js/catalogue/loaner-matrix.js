@@ -22,6 +22,7 @@
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { initLoanerTexts } from '/js/catalogue/loaner-texts.js';
+import { initLoanerRevisionApply } from '/js/catalogue/loaner-revision-apply.js';
 import { initLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
 
 /** The page's path; `/read` below it reads the article at once. */
@@ -59,8 +60,9 @@ function announceOutcome(result) {
 
 /**
  * Wires the page „Loaner-Matrix" (REQ-HANGAR-026, REQ-HANGAR-029): "read now" with its outcome
- * toast, the texts with their type pickers, and the `catalogue-admin` room every read and every
- * mapping announces in, on which the tab shown refreshes in place.
+ * toast, the texts with their type pickers, the release of a revision past the half-rows threshold
+ * (REQ-HANGAR-031), and the `catalogue-admin` room every read, mapping and apply announces in, on
+ * which the tab shown refreshes in place.
  */
 function initLoanerMatrix() {
     const sections = krtPageSections.create({
@@ -82,6 +84,7 @@ function initLoanerMatrix() {
 
     initLoanerTypePickers();
     initLoanerTexts(sections);
+    initLoanerRevisionApply(sections);
 
     const button = /** @type {HTMLButtonElement | null} */ (
         document.getElementById('loaner-read-now')
