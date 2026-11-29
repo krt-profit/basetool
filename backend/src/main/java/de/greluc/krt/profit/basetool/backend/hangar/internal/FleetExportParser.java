@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeMatcher;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.io.IOException;
@@ -237,8 +236,7 @@ public final class FleetExportParser {
 
   /**
    * Maps a Hangar Extension fleet record to an entry: {@code matrix} is the model name, {@code
-   * name} the slug fallback, {@code status} the production status and {@code insurance} the
-   * insurance (REQ-HANGAR-015).
+   * name} the slug fallback and {@code insurance} the insurance (REQ-HANGAR-015).
    *
    * @param dto raw Hangar Extension entry
    * @return internal entry, or {@code null} if it has neither a matrix name nor a name
@@ -253,14 +251,7 @@ public final class FleetExportParser {
     if (name == null) {
       return null;
     }
-    return new FleetImportEntry(
-        name,
-        null,
-        parseInsurance(dto.insurance()),
-        slug,
-        ShipProductionStatus.fromExport(dto.status()),
-        null,
-        null);
+    return new FleetImportEntry(name, null, parseInsurance(dto.insurance()), slug);
   }
 
   /**
@@ -434,7 +425,6 @@ public final class FleetExportParser {
    * @param slug source-provided ship slug used for the slug-fallback match stage (StarJump
    *     FleetViewer, Fleetyards and Hangar Extension JSON), or {@code null} for formats that carry
    *     no slug
-   * @param productionStatus the production status (Hangar Extension JSON), or {@code null}
    * @param pledge the pledge data (Hangar Extension CSV), or {@code null}
    * @param unprefixedName the name without its leading manufacturer word, tried before {@code name}
    *     (Hangar Extension CSV), or {@code null}
@@ -444,12 +434,11 @@ public final class FleetExportParser {
       @Nullable String individualName,
       @Nullable String insurance,
       @Nullable String slug,
-      @Nullable ShipProductionStatus productionStatus,
       @Nullable PledgeInfo pledge,
       @Nullable String unprefixedName) {
 
     /**
-     * Creates an entry of a format that carries neither production status nor pledge data.
+     * Creates an entry of a format that carries no pledge data.
      *
      * @param name the ship-model name
      * @param individualName custom display name, or {@code null}
@@ -461,7 +450,7 @@ public final class FleetExportParser {
         @Nullable String individualName,
         @Nullable String insurance,
         @Nullable String slug) {
-      this(name, individualName, insurance, slug, null, null, null);
+      this(name, individualName, insurance, slug, null, null);
     }
   }
 

@@ -115,20 +115,7 @@ class MemberHangarPageControllerTest {
             false);
     ShipDto ship =
         new ShipDto(
-            SHIP,
-            "Iron Mule",
-            type,
-            "LTI",
-            null,
-            true,
-            null,
-            null,
-            3L,
-            0L,
-            null,
-            null,
-            null,
-            false);
+            SHIP, "Iron Mule", type, "LTI", null, true, null, null, 3L, 0L, null, null, false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.get(eq("/api/v1/users/{id}"), eq(UserDto.class), eq(MEMBER)))
@@ -227,7 +214,7 @@ class MemberHangarPageControllerTest {
             false);
     ShipDto ship =
         new ShipDto(
-            SHIP, "Iron Mule", type, "LTI", null, true, null, null, 3L, 0L, null, null, null, true);
+            SHIP, "Iron Mule", type, "LTI", null, true, null, null, 3L, 0L, null, null, true);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.get(eq("/api/v1/users/{id}"), eq(UserDto.class), eq(MEMBER)))
@@ -266,8 +253,7 @@ class MemberHangarPageControllerTest {
             ConceptOverrideDto.AUTOMATIC);
     ShipDto ship =
         new ShipDto(
-            SHIP, "Kraken", kraken, "LTI", null, false, null, null, 3L, 0L, null, null, null,
-            false);
+            SHIP, "Kraken", kraken, "LTI", null, false, null, null, 3L, 0L, null, null, false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
@@ -439,7 +425,6 @@ class MemberHangarPageControllerTest {
             new SquadronReferenceDto(unit, "Sondereinheit", "SE"),
             3L,
             4L,
-            null,
             null,
             null,
             false);

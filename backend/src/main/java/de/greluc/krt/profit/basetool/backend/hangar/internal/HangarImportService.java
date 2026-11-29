@@ -70,12 +70,11 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Per ship type, each entry is matched to one ship already in the hangar — first by pledge id,
  * then to a ship without a pledge id (preferring the same insurance) — and only the entries left
  * over create ships. A ship bought in-game is never matched. A matched ship takes the entry's
- * production status and pledge data; existing ships are never deleted (REQ-HANGAR-015). Every
- * created or matched ship is locked to the origin {@code PLEDGE}, outside its version
- * (REQ-HANGAR-017). Only a ship type a member may hold creates ships, a concept ship that is not
- * hidden included; one the member's hangar already holds is matched but adds none (REQ-P4K-080).
- * Unmatched names and the entries no ship could be created for are reported in {@code
- * skippedShips}.
+ * pledge data; existing ships are never deleted (REQ-HANGAR-015). Every created or matched ship is
+ * locked to the origin {@code PLEDGE}, outside its version (REQ-HANGAR-017). Only a ship type a
+ * member may hold creates ships, a concept ship that is not hidden included; one the member's
+ * hangar already holds is matched but adds none (REQ-P4K-080). Unmatched names and the entries no
+ * ship could be created for are reported in {@code skippedShips}.
  */
 @Service
 @RequiredArgsConstructor
@@ -251,7 +250,7 @@ public class HangarImportService {
   }
 
   /**
-   * Creates one ship for an entry with its insurance, name, production status and pledge data.
+   * Creates one ship for an entry with its insurance, name and pledge data.
    *
    * @param user the owner
    * @param shipType the resolved ship type
@@ -283,9 +282,8 @@ public class HangarImportService {
   }
 
   /**
-   * Locks a ship's origin to {@code PLEDGE} and writes an entry's production status and pledge data
-   * onto it; values the entry does not carry stay as they are. None of them is part of the ship's
-   * version (ADR-0295).
+   * Locks a ship's origin to {@code PLEDGE} and writes an entry's pledge data onto it; values the
+   * entry does not carry stay as they are. None of them is part of the ship's version (ADR-0295).
    *
    * @param ship the ship to update
    * @param entry the upload entry
@@ -296,11 +294,6 @@ public class HangarImportService {
     boolean changed = false;
     if (!ship.isOriginLocked()) {
       ship.setOriginLocked(true);
-      changed = true;
-    }
-    if (entry.productionStatus() != null
-        && entry.productionStatus() != ship.getProductionStatus()) {
-      ship.setProductionStatus(entry.productionStatus());
       changed = true;
     }
     FleetExportParser.PledgeInfo pledge = entry.pledge();
