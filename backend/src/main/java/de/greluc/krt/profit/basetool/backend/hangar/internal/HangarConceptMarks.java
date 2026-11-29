@@ -23,9 +23,9 @@ import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkChange;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -36,14 +36,10 @@ import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.SortedSet;
-import java.util.TreeSet;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -56,13 +52,14 @@ import org.springframework.transaction.annotation.Transactional;
  * The hangar's side of a moved concept-ship mark (REQ-P4K-081, REQ-HANGAR-006, REQ-HANGAR-030). A
  * type that becomes a concept ship sets its ships stored {@code IN_GAME} or {@code UNKNOWN} to
  * {@code PLEDGE} and clears their fitted marks, each changed ship recorded as {@code
- * HANGAR_SHIP_UPDATED}, and its ships leave the units of unfinished missions; a type that loses the
- * mark changes no ship. Each member holding a moved type is told once per trigger, and their hangar
- * pages and the unit overviews refresh after the commit.
+ * HANGAR_SHIP_UPDATED}, and its ships leave the units of unfinished missions; a type that becomes
+ * flight ready again changes no ship. Either way each member holding the type is told once, and
+ * their hangar pages refresh after the commit; {@link HangarTypeStatusLiveSync} refreshes the unit
+ * overviews.
  */
 @Component
 @RequiredArgsConstructor
-public class HangarConceptMarks implements ConceptMarkObserver {
+public class HangarConceptMarks implements ShipTypeStatusObserver {
 
   /** The {@code cause} detail of a ship change a concept mark made. */
   static final String CAUSE_CONCEPT_MARK = "CONCEPT_MARK";
@@ -73,41 +70,26 @@ public class HangarConceptMarks implements ConceptMarkObserver {
   private final ApplicationEventPublisher eventPublisher;
   private final UserService userService;
   private final LiveSyncPublisher liveSync;
-  private final HangarUnitLiveSync unitLiveSync;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public @NotNull Map<UUID, ConceptMarkShipCounts> conceptMarksChanged(
-      @NotNull List<ConceptMarkChange> changes) {
-    Map<UUID, ConceptMarkShipCounts> counts = new HashMap<>();
-    Map<UUID, HeldTypes> holders = new LinkedHashMap<>();
-    List<OrgUnit> units = new ArrayList<>();
-    for (ConceptMarkChange change : changes) {
-      List<Ship> ships;
-      if (change.conceptShip()) {
-        ships = shipRepository.lockAllByShipTypeId(change.shipTypeId());
-        counts.put(change.shipTypeId(), markConcept(ships));
-      } else {
-        ships = shipRepository.findAllByShipTypeId(change.shipTypeId());
-      }
-      for (Ship ship : ships) {
-        holders.computeIfAbsent(ship.getOwner().getId(), _ -> new HeldTypes()).add(change);
-        units.add(ship.getOwningOrgUnit());
-      }
+  public @NotNull ConceptMarkShipCounts typeStatusChanged(
+      @NotNull UUID shipTypeId, @NotNull ShipTypeStatus from, @NotNull ShipTypeStatus to) {
+    boolean becameConceptShip = to.isConceptShip() && !from.isConceptShip();
+    boolean becameFlightReady = from.isConceptShip() && to == ShipTypeStatus.FLIGHT_READY;
+    if (!becameConceptShip && !becameFlightReady) {
+      return ConceptMarkShipCounts.NONE;
     }
-    if (holders.isEmpty()) {
-      return counts;
+    List<Ship> ships =
+        becameConceptShip
+            ? shipRepository.lockAllByShipTypeId(shipTypeId)
+            : shipRepository.findAllByShipTypeId(shipTypeId);
+    if (ships.isEmpty()) {
+      return ConceptMarkShipCounts.NONE;
     }
-    ActorRef actor = userService.currentActor();
-    holders.forEach((owner, types) -> {
-      liveSync.publishAfterCommit(
-          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
-          List.of(HangarUnitLiveSync.SHIPS));
-      eventPublisher.publishEvent(
-          HangarNotices.hangarChangedByCatalogue(
-              owner, types.conceptShips, types.flightReady, actor));
-    });
-    unitLiveSync.shipsChanged(units);
+    ConceptMarkShipCounts counts =
+        becameConceptShip ? markConcept(ships) : ConceptMarkShipCounts.NONE;
+    tellHolders(ships, becameConceptShip);
     return counts;
   }
 
@@ -150,6 +132,30 @@ public class HangarConceptMarks implements ConceptMarkObserver {
   }
 
   /**
+   * Tells each member holding a ship of the type once, and refreshes their hangar pages after the
+   * commit.
+   *
+   * @param ships the type's ships, at least one
+   * @param conceptShip {@code true} when the type became a concept ship, {@code false} when it
+   *     became flight ready
+   */
+  private void tellHolders(@NotNull List<Ship> ships, boolean conceptShip) {
+    List<String> type = List.of(ships.getFirst().getShipType().getName());
+    List<String> none = List.of();
+    Set<UUID> owners = new LinkedHashSet<>();
+    ships.forEach(ship -> owners.add(ship.getOwner().getId()));
+    ActorRef actor = userService.currentActor();
+    for (UUID owner : owners) {
+      liveSync.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
+          List.of(HangarUnitLiveSync.SHIPS));
+      eventPublisher.publishEvent(
+          HangarNotices.hangarChangedByCatalogue(
+              owner, conceptShip ? type : none, conceptShip ? none : type, actor));
+    }
+  }
+
+  /**
    * Whether a concept mark sets a ship of this stored origin to {@code PLEDGE}.
    *
    * @param origin the ship's stored origin
@@ -160,21 +166,5 @@ public class HangarConceptMarks implements ConceptMarkObserver {
       case IN_GAME, UNKNOWN -> true;
       case PLEDGE -> false;
     };
-  }
-
-  /** The moved types one member holds, by verdict, in name order. */
-  private static final class HeldTypes {
-
-    private final SortedSet<String> conceptShips = new TreeSet<>();
-    private final SortedSet<String> flightReady = new TreeSet<>();
-
-    /**
-     * Notes a moved type the member holds a ship of.
-     *
-     * @param change the moved type
-     */
-    void add(@NotNull ConceptMarkChange change) {
-      (change.conceptShip() ? conceptShips : flightReady).add(change.shipTypeName());
-    }
   }
 }

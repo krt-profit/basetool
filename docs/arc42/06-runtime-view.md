@@ -467,11 +467,11 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 1. **The trigger.** An administrator sets the override „Konzeptschiff" on `/ship-data`;
    `ShipTypeConceptOverrideService` changes it under its own counter and, because the type's mark
    moved, hands the type to `ConceptMarkRecorder` in the same transaction. A later trigger (a matrix
-   revision, the p4kx dataset, a merge) hands every type it moved in one call the same way.
-2. **The hangar follows.** `catalogue.api.ConceptMarkObserver`, implemented by
-   `HangarConceptMarks`, locks the type's ships, sets those stored `IN_GAME` or `UNKNOWN` to
-   `PLEDGE`, clears their fitted marks and records `HANGAR_SHIP_UPDATED cause=CONCEPT_MARK` per
-   changed ship.
+   revision, the p4kx dataset, a merge) hands each type it moved the same way.
+2. **The hangar follows.** The recorder calls every `catalogue.api.ShipTypeStatusObserver`. The
+   hangar's `HangarConceptMarks` locks the type's ships, sets those stored `IN_GAME` or `UNKNOWN`
+   to `PLEDGE`, clears their fitted marks, records `HANGAR_SHIP_UPDATED cause=CONCEPT_MARK` per
+   changed ship and returns the counts; `HangarTypeStatusLiveSync` announces the unit hangar rooms.
 3. **The missions follow.** For each ship the hangar calls `ShipLeavesMissionsObserver` with the
    cause `NOT_FLIGHT_READY`; `MissionUnitShipRelease` clears the ship on the units of planned and
    active missions, keeps it on finished ones, records `MISSION_UNIT_UPDATED` and publishes the gap

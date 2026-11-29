@@ -104,10 +104,10 @@ module A may depend on itself, on every module of lower rank, and on a same-rank
 `allow` row. Allow rows exist only between two different modules of the same rank, never in both
 directions; today they are `platform → kernel`, `joborder → materialexchange` and
 `refinery → joborder`. A dependency upward is inverted through an SPI or an observer (plan §5.3)
-rather than allowed. For example, a catalogue trigger that moves a ship type's concept-ship mark
-(REQ-P4K-081) calls `catalogue.api.ConceptMarkObserver` (`@ObserverSpi`) in its transaction, and the
-hangar implements it (`HangarConceptMarks`), so the edge points from `hangar` (rank 7) to
-`catalogue` (rank 2); the mission units follow through the hangar's own
+rather than allowed. For example, a catalogue trigger that changes a ship type's status
+(REQ-P4K-081) calls `catalogue.api.ShipTypeStatusObserver` (`@ObserverSpi`) in its transaction, and
+the hangar implements it (`HangarTypeStatusLiveSync`, `HangarConceptMarks`), so the edge points from
+`hangar` (rank 7) to `catalogue` (rank 2); the mission units follow through the hangar's own
 `ShipLeavesMissionsObserver`, which the mission module (rank 9) implements.
 
 A violation is reported once per class edge, folded onto source types, as

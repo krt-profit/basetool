@@ -22,48 +22,46 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkChange;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Lets the hangar follow the concept marks one catalogue trigger moved and records each move
- * (REQ-P4K-081, REQ-AUDIT-001): one {@code CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED} per type with
- * the trigger, the type status before and after and the counts of what its ships changed. Runs in
- * the trigger's transaction.
+ * Hands the concept marks one catalogue trigger moved to every {@link ShipTypeStatusObserver} and
+ * records each move (REQ-P4K-081, REQ-AUDIT-001): one {@code
+ * CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED} per type with the trigger, the type status before and
+ * after and the counts of what the observers changed on its ships. Runs in the trigger's
+ * transaction.
  */
 @Component
 @RequiredArgsConstructor
 class ConceptMarkRecorder {
 
-  private final ConceptMarkObserver conceptMarkObserver;
+  /** The modules told in the trigger's transaction, the hangar among them. */
+  private final List<ShipTypeStatusObserver> statusObservers;
+
   private final AuditRecorder auditRecorder;
 
   /**
-   * Hands the moved marks to the hangar in one call and records each of them.
+   * Hands each moved mark to the observers, then records it with the counts they report.
    *
    * @param cause the trigger that moved them
    * @param moved the ship types whose mark moved, as they stand after the move
    */
   void record(@NotNull ConceptMarkCause cause, @NotNull List<MovedMark> moved) {
-    if (moved.isEmpty()) {
-      return;
-    }
-    Map<UUID, ConceptMarkShipCounts> counts =
-        conceptMarkObserver.conceptMarksChanged(moved.stream().map(MovedMark::change).toList());
     for (MovedMark mark : moved) {
       ShipType shipType = mark.shipType();
+      ShipTypeStatus to = ConceptShips.typeStatus(shipType);
       ConceptMarkShipCounts ships =
-          counts.getOrDefault(shipType.getId(), ConceptMarkShipCounts.NONE);
+          statusObservers.stream()
+              .map(observer -> observer.typeStatusChanged(shipType.getId(), mark.from(), to))
+              .reduce(ConceptMarkShipCounts.NONE, ConceptMarkShipCounts::plus);
       auditRecorder.record(
           AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED,
           shipType.getId(),
@@ -71,7 +69,7 @@ class ConceptMarkRecorder {
           null,
           AuditDetails.of("cause", cause.name())
               .with("from", mark.from().name())
-              .with("to", ConceptShips.typeStatus(shipType).name())
+              .with("to", to.name())
               .with("shipsSetToPledge", ships.shipsSetToPledge())
               .with("fittedCleared", ships.fittedCleared()));
     }
@@ -83,17 +81,5 @@ class ConceptMarkRecorder {
    * @param shipType the type as it stands after the move
    * @param from its status before the move
    */
-  record MovedMark(@NotNull ShipType shipType, @NotNull ShipTypeStatus from) {
-
-    /**
-     * Returns the move as the hangar hears it.
-     *
-     * @return the type's id, name and new verdict
-     */
-    @NotNull
-    ConceptMarkChange change() {
-      return new ConceptMarkChange(
-          shipType.getId(), shipType.getName(), ConceptShips.isConceptShip(shipType));
-    }
-  }
+  record MovedMark(@NotNull ShipType shipType, @NotNull ShipTypeStatus from) {}
 }

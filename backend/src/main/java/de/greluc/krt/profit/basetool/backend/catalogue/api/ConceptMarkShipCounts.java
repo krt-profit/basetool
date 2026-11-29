@@ -19,15 +19,30 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
- * What a moved concept mark did to the hangar ships of one ship type, which the type's {@code
- * CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED} event counts (REQ-AUDIT-001).
+ * What a ship type's status change did to its hangar ships, as a {@link ShipTypeStatusObserver}
+ * reports it; the type's {@code CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED} counts it
+ * (REQ-AUDIT-001).
  *
  * @param shipsSetToPledge the ships whose stored origin was set to {@code PLEDGE}
  * @param fittedCleared the ships whose fitted mark was cleared
  */
 public record ConceptMarkShipCounts(int shipsSetToPledge, int fittedCleared) {
 
-  /** The counts of a mark that changed no ship. */
+  /** The counts of a change that touched no ship. */
   public static final ConceptMarkShipCounts NONE = new ConceptMarkShipCounts(0, 0);
+
+  /**
+   * Adds the counts another observer reported for the same change.
+   *
+   * @param other the other observer's counts
+   * @return the sum of both
+   */
+  @NotNull
+  public ConceptMarkShipCounts plus(@NotNull ConceptMarkShipCounts other) {
+    return new ConceptMarkShipCounts(
+        shipsSetToPledge + other.shipsSetToPledge, fittedCleared + other.fittedCleared);
+  }
 }
