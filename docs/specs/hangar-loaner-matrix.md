@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-25.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
 > **Owner area:** HANGAR · **Related ADRs:** [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)
 
 # Loaner matrix — the catalogue side
@@ -12,9 +12,9 @@ with every row as the article writes it, so that administrators can confirm what
 and the hangar can show members their loaners
 ([ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)).
 
-This spec is the catalogue side of the loaners: the source, the read, the revisions and the page
-„Loaner-Matrix". The texts and their mappings, applying a revision, the pair overrides and the
-rollback join it with their slices; the member side gets a spec of its own.
+This spec is the catalogue side of the loaners: the source, the read, the revisions, the texts
+with their confirmed mappings and the page „Loaner-Matrix". Applying a revision, the pair overrides
+and the rollback join it with their slices; the member side gets a spec of its own.
 
 ## Requirements
 
@@ -130,10 +130,94 @@ only, checked in the frontend (`@PreAuthorize`) and the backend
   reports, and the revision history newest first — stamp, first read and last confirmed, the
   article's update time and the row count. It lists the newest 100 revisions and says how many
   more are kept. The raw body never reaches the page.
-- **Live update.** „Jetzt lesen" refreshes the tab in place, and every read, scheduled or a peer's,
-  announces the section `loaner-revisions` in the global `CATALOGUE_ADMIN` room after it ends, so
-  an open page follows it without a reload (REQ-FE-001…010).
-- The tabs „Texte" and „Paare" join with their slices.
+- **Live update.** „Jetzt lesen" refreshes the tab shown in place, and every read, scheduled or a
+  peer's, announces the sections `loaner-revisions` and `loaner-texts` in the global
+  `CATALOGUE_ADMIN` room after it ends, so an open page follows it without a reload
+  (REQ-FE-001…010).
+- The tab „Texte" and the open texts of the tab „Revisionen" are REQ-HANGAR-029's; the tab „Paare"
+  joins with its slice.
+
+### REQ-HANGAR-027 — Every text of the matrix is resolved only by an administrator, and the mapping holds for every revision
+
+A **text** is one distinct ship text or loaner text of the kept revisions, keyed by its kind (`SHIP`
+for a ship cell, `LOANER` for an item of a loaner cell) and its wording as the article writes it
+(`loaner_matrix_text`). Keeping a revision registers each text the matrix has not held before as
+*open*; a known text keeps what an administrator decided, so a confirmed mapping holds for every
+later revision with the same text and only new texts wait. A text counts as resolved only once an
+administrator has confirmed its mapping or set it to ignore; nothing is taken unconfirmed.
+
+- **Ship texts.** A ship text may map to any ship type, also to several (the text „Nautilus" to
+  Nautilus and Nautilus Solstice Edition), hidden, retired and types the game files do not list
+  included. A ship text whose type has no row yet is set to ignore and mapped once the row exists;
+  the matrix never creates a ship type.
+- **The loaner-target rule.** A loaner text maps only to flight-ready game types
+  (`LoanerTargets`): a type that holds a P4K GUID, is not retired and is not a concept ship
+  (REQ-P4K-081). Hiding a type does not matter. A write naming another type, or an unknown one, is
+  refused with `400 CATALOGUE_LOANER_TEXT_MAPPING_REFUSED`.
+- **Resting.** When a type a confirmed loaner text maps to later stops qualifying (it leaves the game
+  files, retires or becomes a concept ship), the mapping stays but *rests*: the text shows the state
+  „Ruht" with the types it waits for, and the type grants nothing until it qualifies again, when the
+  text is confirmed once more without a write. The gauge
+  `basetool_loaner_matrix_flags{kind="mapping_resting"}` counts the resting texts (REQ-OBS-011).
+- **The writes.** An administrator confirms an open text, changes a confirmed text's types, sets a
+  text to ignore (it then maps to no type and grants nothing) and maps an ignored text again; each
+  takes effect at once (`PUT /api/v1/catalog/admin/loaner-matrix/texts/{id}/mapping`,
+  `POST …/texts/{id}/ignore`, `ADMIN`). A text maps to at most 20 types. A write that changes nothing
+  records nothing. Each act is its own audit event in the `CATALOGUE` area:
+  `CATALOGUE_LOANER_TEXT_CONFIRMED`, `_REMAPPED`, `_IGNORED` and `_UNIGNORED`, subject the text
+  labelled by its RSI text, details `kind`, `from` and `to` (REQ-AUDIT-001).
+- **Concurrency.** Each text carries a `version` of its own; every write echoes it and a stale one is
+  refused with `409`, so two administrators collide only on the same text (`OptimisticLock`).
+- **Ship-type merges.** Mappings naming a ship type merged away move to the survivor
+  (`LoanerTextShipTypeReferences`, REQ-DATA-042), and a mapped type counts as referenced, so the P4K
+  import never retires it as unused (REQ-P4K-052).
+- **The note.** The page explains a text's state with a note of the Basetool's own, never an
+  administrator's free text: what a resting text waits for, what an ignored ship or loaner text
+  means, and how a ship text without a type row is handled.
+
+### REQ-HANGAR-028 — The matching proposes a type, and an administrator confirms the checked ones in one step
+
+- **Proposals.** For an open text the name matching of the hangar import (REQ-HANGAR-019,
+  `ShipTypeMatcher#resolveImport`) proposes the canonical row of the one ship the text finds: a ship
+  text among every ship type, a loaner text only among the flight-ready game types. A text that finds
+  no ship or several has no proposal. The proposal names its source (`NAME_MATCH`, „Vorschlag aus
+  dem Namensvergleich"); the RSI-identity proposal of p4kx's curated sources joins with its slice.
+- **Flagged texts.** A grouped form — a text with a comma, "+", "&", "/", or the word "and" or
+  "Variants" („Hull D, E", „Pulse (+ LX)", „Idris-M & P", „600i Explorer and Executive",
+  „G12 Variants") — and an open text without a proposal are *flagged* (`GROUPED`, `NO_PROPOSAL`)
+  and confirmed one at a time.
+- **Confirmation by selection.** The administrator selects the open texts they checked and confirms
+  them in one step (`POST /api/v1/catalog/admin/loaner-matrix/texts/confirm`, `ADMIN`), each with
+  the types its picker holds and its own `version`, at most 500 at once. Nothing is preselected. It
+  takes all or none: a text that is not open or is flagged is refused with
+  `400 CATALOGUE_LOANER_TEXT_MAPPING_REFUSED`, a stale one with `409`, and nothing is confirmed. Each
+  confirmed text records its own `CATALOGUE_LOANER_TEXT_CONFIRMED`.
+
+### REQ-HANGAR-029 — The tab „Texte" and the open texts of the tab „Revisionen"
+
+- **Tabs.** „Revisionen" (`/admin/loaner-matrix`, with the number of kept revisions) and „Texte"
+  (`/admin/loaner-matrix/texts`, with the number of texts), `ADMIN` only, checked in the frontend
+  and the backend (`GET /api/v1/catalog/admin/loaner-matrix/texts`).
+- **Open texts on „Revisionen".** Above the reads, the newest revision's open texts in the
+  article's order, each with a checkbox (none checked), the article text in quotes with its kind
+  („Schiff (gewährt)" or „Loaner"), a type picker preset with the proposal and its source, and
+  „Ignorieren". A flagged text carries a warning chip, no checkbox and its own „Bestätigen". The foot
+  reads „n von m ausgewählt · nichts ist vorausgewählt" with „Ausgewählte bestätigen". Applying the
+  revision and its frame follow with their slice.
+- **Tab „Texte".** A search over the text and its mapped types, and the filter „Alle · Offen ·
+  Bestätigt · Ignoriert · Ruht" with the count of each state, both in place without a request. Per
+  text: the article text with its kind and the grouped-form mark, the mapped types (a resting type
+  in red), the note of REQ-HANGAR-027 and the state label. „Zuordnung ändern" opens the type picker
+  inline, preset with the mapped types or the proposal, with the hint „Wirkt sofort für alle
+  Mitglieder" and „Speichern" / „Abbrechen"; „Ignorieren" sets a text that is not ignored to ignore.
+- **The type picker.** The chosen types as removable chips and a search that adds one; it asks
+  `GET /api/v1/catalog/admin/loaner-matrix/ship-types?kind=…&query=…` (`ADMIN`), which offers a ship
+  text every ship type and a loaner text only the flight-ready game types, at most 50 by name.
+- **Live update.** Every write answers with a toast naming the text and refreshes the tab shown in
+  place, a stale `version` opens the conflict dialog, and each write announces `loaner-revisions`
+  and `loaner-texts` in the `CATALOGUE_ADMIN` room after its commit, so a peer's open page follows
+  it without a reload (REQ-FE-001…010). An open editor, the selection and the filter survive a
+  refresh.
 
 ## Abuse cases
 
@@ -146,6 +230,15 @@ only, checked in the frontend (`@PreAuthorize`) and the backend
   while a sync runs; each one is audited and moves the next scheduled read a week on.
 - **A read that drops much.** Keeping a revision changes nothing a member sees; applying one is
   bounded by its own rules.
+- **A mapping taken unchecked.** No text is resolved without an administrator, nothing is
+  preselected, and a grouped form or a text without a proposal cannot ride along in a confirmation
+  by selection, in the page or in a crafted request.
+- **A loaner that is no game ship.** The loaner-target rule is checked on every write, and a type
+  that stops qualifying rests instead of granting.
+- **A stale form.** Each text's own `version` refuses an edit made against an older state with
+  `409`.
+- **Hostile text in the audit trail.** The audit label is the article's plain text, capped at 200
+  characters; no administrator's free text is stored or recorded.
 
 ## Acceptance criteria
 
@@ -167,3 +260,15 @@ only, checked in the frontend (`@PreAuthorize`) and the backend
   (`AdminLoanerMatrixControllerTest`, `AdminLoanerMatrixPageControllerMvcTest`).
 - [x] `LoanerMatrixReadStale` fires after 8 days without a complete read and stays silent while the
   read is switched off (`monitoring/prometheus/tests/loaner_matrix_read_stale_test.yml`).
+- [x] A kept revision registers each distinct text once as open, and a confirmed mapping holds for a
+  later revision while only its new texts wait (`LoanerMatrixReaderIntegrationTest`).
+- [x] A ship text maps to any types; a loaner text only to flight-ready game types, hidden or not; a
+  mapped loaner type that stops qualifying rests and the mapping stays; each act records its event;
+  a stale `version` is refused on the same text only; the selected texts are confirmed in one step,
+  a grouped one or one without a proposal is refused there; a merge moves the mappings
+  (`LoanerTextMappingsIntegrationTest`, `LoanerTextFormsTest`).
+- [x] The text routes are admin-only, a stale `version` answers `409` and a refused mapping `400`
+  (`AdminLoanerMatrixTextControllerTest`); the tabs render the open texts with nothing preselected
+  and the texts with their states, and the writes are relayed (`AdminLoanerMatrixTextsPageControllerMvcTest`).
+- [x] `basetool_loaner_matrix_flags{kind="mapping_resting"}` counts the resting texts
+  (`LoanerMatrixFlagGaugesTest`).

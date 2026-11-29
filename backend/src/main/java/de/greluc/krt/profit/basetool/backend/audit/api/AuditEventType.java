@@ -827,6 +827,14 @@ public enum AuditEventType {
   CATALOGUE_SYNC_RUN_FINISHED(AuditDomain.CATALOGUE),
   /** An admin read the RSI loaner article at once ("read now", REQ-HANGAR-025). */
   CATALOGUE_LOANER_MATRIX_READ_REQUESTED(AuditDomain.CATALOGUE),
+  /** An admin confirmed the ship types an open loaner matrix text maps to (REQ-HANGAR-027). */
+  CATALOGUE_LOANER_TEXT_CONFIRMED(AuditDomain.CATALOGUE),
+  /** An admin changed the ship types a confirmed loaner matrix text maps to (REQ-HANGAR-027). */
+  CATALOGUE_LOANER_TEXT_REMAPPED(AuditDomain.CATALOGUE),
+  /** An admin set a loaner matrix text to ignore (REQ-HANGAR-027). */
+  CATALOGUE_LOANER_TEXT_IGNORED(AuditDomain.CATALOGUE),
+  /** An admin mapped an ignored loaner matrix text to ship types (REQ-HANGAR-027). */
+  CATALOGUE_LOANER_TEXT_UNIGNORED(AuditDomain.CATALOGUE),
   /** An admin created a material. */
   CATALOGUE_MATERIAL_CREATED(AuditDomain.CATALOGUE),
   /** An admin edited a material. */

@@ -17,10 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.hangar.api;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ClassNameKeyRef;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

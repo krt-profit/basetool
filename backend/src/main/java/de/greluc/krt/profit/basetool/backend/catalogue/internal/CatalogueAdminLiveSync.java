@@ -57,11 +57,18 @@ public class CatalogueAdminLiveSync {
    */
   public static final String LOANER_REVISIONS = "loaner-revisions";
 
+  /** Section of the loaner matrix page: the tab „Texte" with every text (REQ-HANGAR-029). */
+  public static final String LOANER_TEXTS = "loaner-texts";
+
   private final LiveSyncPublisher publisher;
 
-  /** Announces that a read of the RSI loaner article ended, whatever it came to. */
-  public void loanerMatrixRead() {
-    announce(List.of(LOANER_REVISIONS));
+  /**
+   * Announces that the loaner matrix changed: a read of the RSI loaner article ended, whatever it
+   * came to, or a text's mapping changed. Both tabs show the texts: „Revisionen" the open ones,
+   * „Texte" every one.
+   */
+  public void loanerMatrixChanged() {
+    announce(List.of(LOANER_REVISIONS, LOANER_TEXTS));
   }
 
   /** Announces that a starmap link, an object's visibility or a storage place on a node changed. */

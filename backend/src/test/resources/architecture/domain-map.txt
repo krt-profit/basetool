@@ -82,7 +82,6 @@ class SubAssemblySuggestionDto joborder item-order sub-assembly suggestion
 class RefineryYield catalogue UEX refinery-yield matrix row, written by UexRefinerySyncService
 class RefineryYieldRepository catalogue repository of the UEX yield matrix
 class RefineryImportProperties refinery refinery screenshot import tuning
-class ShipTypeMatcher hangar ShipType resolver for the hangar import
 class UserZone platform web argument binding
 class UserZoneArgumentResolver platform web argument binding
 class UserApprovalMailEventListener identity after-commit identity mail listener

@@ -293,6 +293,19 @@
     <property name="id" value="fileLengthAdminMissionDataPageController"/>
     <property name="files" value="^(?!.*basetool.frontend.catalogue.web.AdminMissionDataPageController\.java$)"/>
   </module>
+  <module name="FileLength">
+    <property name="id" value="fileLengthAuditEventType"/>
+    <property name="fileExtensions" value="java"/>
+    <property name="max" value="1003"/>
+  </module>
+  <module name="SuppressionSingleFilter">
+    <property name="id" value="fileLength"/>
+    <property name="files" value="basetool.backend.audit.api.AuditEventType\.java$"/>
+  </module>
+  <module name="SuppressionSingleFilter">
+    <property name="id" value="fileLengthAuditEventType"/>
+    <property name="files" value="^(?!.*basetool.backend.audit.api.AuditEventType\.java$)"/>
+  </module>
   <module name="SuppressionSingleFilter">
     <property name="id" value="methodLength"/>
     <property name="files" value="basetool.backend.app.api.SecurityConfig\.java$"/>
