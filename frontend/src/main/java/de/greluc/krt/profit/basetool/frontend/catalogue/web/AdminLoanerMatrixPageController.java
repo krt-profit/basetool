@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
-import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixReadResultDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
@@ -29,17 +29,18 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
- * Admin-only page „Loaner-Matrix" in the master data: the reads and kept revisions of the RSI
- * loaner article, and "read now" (REQ-HANGAR-025, REQ-HANGAR-026).
+ * Admin-only page „Loaner-Matrix" in the master data: the tab „Revisionen" with the reads, the kept
+ * revisions and the newest revision's open texts, and the tab „Texte" with every text
+ * (REQ-HANGAR-026, REQ-HANGAR-029). Its JSON writes and reads are {@link
+ * AdminLoanerMatrixRelayController}'s.
  */
 @Controller
 @UsesLayoutModel
@@ -48,17 +49,26 @@ import org.springframework.web.bind.annotation.ResponseBody;
 @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
 public class AdminLoanerMatrixPageController {
 
-  /** The page's path. */
+  /** The page's path, which shows the tab „Revisionen". */
   static final String PATH = "/admin/loaner-matrix";
+
+  /** The tab „Texte". */
+  static final String TEXTS_PATH = PATH + "/texts";
 
   /** The live-synced section of the tab „Revisionen". */
   static final String REVISIONS_FRAGMENT = "revisions";
 
-  /** Reads the matrix and starts a read. */
+  /** The live-synced section of the tab „Texte". */
+  static final String TEXTS_FRAGMENT = "texts";
+
+  /** The page's view. */
+  private static final String VIEW = "catalogue/admin/loaner-matrix";
+
+  /** Reads the matrix. */
   private final LoanerMatrixBackendClient loanerMatrixClient;
 
   /**
-   * Renders the page, or only its tab „Revisionen" for a fragment swap (REQ-FE-002).
+   * Renders the tab „Revisionen", or only its content for a fragment swap (REQ-FE-002).
    *
    * @param fragment {@code "revisions"} to render only the tab's content
    * @param model Thymeleaf model
@@ -66,28 +76,31 @@ public class AdminLoanerMatrixPageController {
    */
   @NotNull
   @GetMapping(PATH)
-  public String page(@RequestParam(required = false) String fragment, Model model) {
+  public String page(@RequestParam(required = false) @Nullable String fragment, Model model) {
     LoanerMatrixOverviewDto overview =
         SectionFallback.load(log, "loaner-revisions", loanerMatrixClient::overview, null);
+    model.addAttribute("tab", REVISIONS_FRAGMENT);
     model.addAttribute("overviewAvailable", overview != null);
     model.addAttribute(
         "overview", Objects.requireNonNullElse(overview, LoanerMatrixOverviewDto.EMPTY));
-    return REVISIONS_FRAGMENT.equals(fragment)
-        ? "catalogue/admin/loaner-matrix :: revisions"
-        : "catalogue/admin/loaner-matrix";
+    return REVISIONS_FRAGMENT.equals(fragment) ? VIEW + " :: " + REVISIONS_FRAGMENT : VIEW;
   }
 
   /**
-   * Relays "read now" to the backend; a running sync answers {@code 409}, which the global handler
-   * passes on.
+   * Renders the tab „Texte", or only its content for a fragment swap (REQ-FE-002).
    *
-   * @return what the read came to
+   * @param fragment {@code "texts"} to render only the tab's content
+   * @param model Thymeleaf model
+   * @return the page view, or its {@code texts} fragment
    */
   @NotNull
-  @ResponseBody
-  @PostMapping(value = PATH + "/read", headers = "X-Requested-With=XMLHttpRequest")
-  public LoanerMatrixReadResultDto readNow() {
-    return Objects.requireNonNull(
-        loanerMatrixClient.readNow(), "the backend answers every read with its outcome");
+  @GetMapping(TEXTS_PATH)
+  public String texts(@RequestParam(required = false) @Nullable String fragment, Model model) {
+    LoanerMatrixTextsDto texts =
+        SectionFallback.load(log, "loaner-texts", loanerMatrixClient::texts, null);
+    model.addAttribute("tab", TEXTS_FRAGMENT);
+    model.addAttribute("textsAvailable", texts != null);
+    model.addAttribute("texts", Objects.requireNonNullElse(texts, LoanerMatrixTextsDto.EMPTY));
+    return TEXTS_FRAGMENT.equals(fragment) ? VIEW + " :: " + TEXTS_FRAGMENT : VIEW;
   }
 }

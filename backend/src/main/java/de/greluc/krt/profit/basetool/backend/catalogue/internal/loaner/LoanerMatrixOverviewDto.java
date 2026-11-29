@@ -27,8 +27,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The tab „Revisionen" of the page „Loaner-Matrix": the reads and the kept revisions
- * (REQ-HANGAR-026).
+ * The tab „Revisionen" of the page „Loaner-Matrix": the reads, the kept revisions and the open
+ * texts of the newest one (REQ-HANGAR-026, REQ-HANGAR-029).
  *
  * @param lastRead the newest read attempt, or {@code null} before the first read
  * @param nextReadAt when the scheduled read falls next, or {@code null} before the first read or
@@ -36,22 +36,29 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param revisionCount how many revisions are kept
  * @param revisions the newest kept revisions, newest first, at most {@value
  *     LoanerMatrixOverviewService#MAX_LISTED_REVISIONS}
+ * @param textCount how many distinct texts the kept revisions hold, for the tab „Texte"
+ * @param openTexts the newest revision's texts that wait for a confirmation, in the article's order
  */
 public record LoanerMatrixOverviewDto(
     @Nullable SyncRunDto lastRead,
     @Nullable Instant nextReadAt,
     long revisionCount,
-    @NotNull @Unmodifiable List<LoanerMatrixRevisionDto> revisions) {
+    @NotNull @Unmodifiable List<LoanerMatrixRevisionDto> revisions,
+    long textCount,
+    @NotNull @Unmodifiable List<LoanerMatrixTextDto> openTexts) {
 
   /**
-   * Copies the revisions so the overview stays immutable.
+   * Copies the lists so the overview stays immutable.
    *
    * @param lastRead the newest read attempt, or {@code null}
    * @param nextReadAt when the scheduled read falls next, or {@code null}
    * @param revisionCount how many revisions are kept
    * @param revisions the newest kept revisions, newest first
+   * @param textCount how many distinct texts the kept revisions hold
+   * @param openTexts the newest revision's open texts
    */
   public LoanerMatrixOverviewDto {
     revisions = List.copyOf(revisions);
+    openTexts = List.copyOf(openTexts);
   }
 }

@@ -68,6 +68,15 @@ public final class CatalogueMetricNames {
   public static final String CATALOGUE_CONCEPT_OVERRIDES_CONTRADICTED =
       "basetool.catalogue.concept.overrides.contradicted";
 
+  /**
+   * Gauge {@code basetool_loaner_matrix_flags} — tag {@code kind}: the states of the loaner matrix
+   * the page „Loaner-Matrix" flags, such as {@link #LOANER_FLAG_MAPPING_RESTING} (REQ-HANGAR-027).
+   */
+  public static final String LOANER_MATRIX_FLAGS = "basetool.loaner.matrix.flags";
+
+  /** {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the confirmed loaner texts that rest. */
+  public static final String LOANER_FLAG_MAPPING_RESTING = "mapping_resting";
+
   /** Counter {@code basetool_sync_events_total} — tags {@code source}, {@code event_type}. */
   public static final String SYNC_EVENTS = "basetool.sync.events";
 

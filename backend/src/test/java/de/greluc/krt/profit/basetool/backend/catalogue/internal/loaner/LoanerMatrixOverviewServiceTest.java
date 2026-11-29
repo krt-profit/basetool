@@ -37,12 +37,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** The tab „Revisionen" names the last read and the next scheduled one (REQ-HANGAR-026). */
+/**
+ * The tab „Revisionen" names the last read, the next scheduled one and the newest revision's open
+ * texts (REQ-HANGAR-026, REQ-HANGAR-029).
+ */
 @ExtendWith(MockitoExtension.class)
 class LoanerMatrixOverviewServiceTest {
 
   @Mock private LoanerMatrixRevisionRepository revisions;
   @Mock private LoanerMatrixAttempts attempts;
+  @Mock private LoanerMatrixTextReads texts;
 
   @Test
   void theOverviewNamesTheLastReadTheNextScheduledOneAndTheRevisions() {
@@ -58,6 +62,19 @@ class LoanerMatrixOverviewServiceTest {
     when(attempts.latest()).thenReturn(run);
     when(revisions.count()).thenReturn(1L);
     when(revisions.findSummaries(any())).thenReturn(List.of(revision));
+    LoanerMatrixTextDto open =
+        new LoanerMatrixTextDto(
+            UUID.randomUUID(),
+            0,
+            LoanerTextKind.SHIP,
+            "Odin",
+            LoanerTextStatus.OPEN,
+            List.of(),
+            null,
+            null,
+            LoanerTextFlag.NO_PROPOSAL);
+    when(texts.count()).thenReturn(21L);
+    when(texts.openTextsOf(revision.id())).thenReturn(List.of(open));
     LoanerMatrixSchedule schedule = schedule(true);
 
     LoanerMatrixOverviewDto overview = service(schedule, true).overview();
@@ -70,6 +87,8 @@ class LoanerMatrixOverviewServiceTest {
                 new LoanerMatrixSchedule.LastAttempt(run.getId(), run.getStartedAt())));
     assertThat(overview.revisionCount()).isEqualTo(1);
     assertThat(overview.revisions()).containsExactly(revision);
+    assertThat(overview.textCount()).isEqualTo(21);
+    assertThat(overview.openTexts()).containsExactly(open);
   }
 
   @Test
@@ -85,7 +104,8 @@ class LoanerMatrixOverviewServiceTest {
   }
 
   private LoanerMatrixOverviewService service(LoanerMatrixSchedule schedule, boolean enabled) {
-    return new LoanerMatrixOverviewService(revisions, attempts, schedule, properties(enabled));
+    return new LoanerMatrixOverviewService(
+        revisions, attempts, schedule, properties(enabled), texts);
   }
 
   private static LoanerMatrixSchedule schedule(boolean enabled) {

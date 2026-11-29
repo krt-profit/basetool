@@ -1848,7 +1848,8 @@ An earlier seeding created ship types for records that are NPC ships (`ai`) or m
 (`mission`), which no rule creates any more (REQ-P4K-009). Before it matches, an APPLY retires each
 such ship type that no module references. The modules are asked through
 `ShipTypeReferenceParticipant`: hangar ships, mission units, mission template units, journaled
-exchange ship states and the items the catalogue links to a vehicle. A retired ship type is hidden
+exchange ship states, the items the catalogue links to a vehicle and the ship types the loaner
+matrix's texts map to (REQ-HANGAR-027). A retired ship type is hidden
 as by an admin's hide (REQ-P4K-016) and gives its in-game name up for its record's class name,
 unless another ship type already carries that class name. The ship it copies can then take the
 name. Matching leaves it alone and opens no `SEEDED_NOT_CREATABLE` case for it, now or in a later
