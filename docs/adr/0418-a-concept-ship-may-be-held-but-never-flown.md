@@ -2,8 +2,8 @@
 
 - **Status:** Accepted — **amends [ADR-0404](0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md)**
   (a member may also hold a concept ship; the offered types exclude concept ships). Implementation
-  pending in part: the mark, its override, the type status and the holdable rule are built; the
-  hangar, mission, matrix and dataset parts land with the slices that build them.
+  pending in part: the mark, its override, the type status, the holdable rule and the hangar
+  writes are built; the mission, matrix and dataset parts land with the slices that build them.
 - **Date:** 2026-11-25
 - **Deciders:** @greluc
 - **Related:** REQ-P4K-080 · REQ-P4K-081 · REQ-HANGAR-015 · REQ-HANGAR-017 · ADR-0404 ·
@@ -66,9 +66,9 @@ and no override change bumps the row version the syncs check.
   an alert: an override is a deliberate decision.
 - A type that stops being a concept ship needs no action: its ships become ordinary ships and
   missions offer them again.
-- The hangar, mission and import writes switch from "offered" to "holdable" or keep "offered" in
-  the slices that change them; until the hangar slice a concept type is offered by no hangar
-  write either.
+- Every hangar write, the hangar import included, sets a holdable type and stores a concept
+  type's ship as `PLEDGE` without a fitted mark; the mission writes keep "offered", and the
+  Exchange keeps "offered" until its change-set slice.
 
 ## Alternatives considered
 

@@ -32,6 +32,7 @@ import {
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
+import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 
 const RESULTS = '#member-hangar-results';
 
@@ -212,9 +213,17 @@ function initMemberHangar() {
     /**
      * Chooses a ship type in the picker with its manufacturer filter cleared; bound below.
      *
-     * @type {(shipTypeId: string, shipTypeName?: string) => void}
+     * @type {(shipTypeId: string, shipTypeName?: string, currentData?: Record<string, string>) =>
+     *     void}
      */
     let chooseShipType = () => {};
+
+    /**
+     * Applies the concept-ship rule for the chosen type to the dialog; bound below.
+     *
+     * @type {() => void}
+     */
+    let syncConceptShip = () => {};
 
     /**
      * Opens the dialog blank for a new ship of the member.
@@ -235,6 +244,7 @@ function initMemberHangar() {
         field('member-ship-version').value = '';
         setInsurance('');
         originField.reset();
+        syncConceptShip();
         modalDeleteBtn.hidden = true;
         showOwnerPicker(true);
         krtModal.open(shipModal);
@@ -254,6 +264,10 @@ function initMemberHangar() {
         chooseShipType(
             btn.getAttribute('data-type') ?? '',
             btn.getAttribute('data-type-name') ?? '',
+            {
+                conceptShip: btn.getAttribute('data-concept-ship') ?? '',
+                typeStatus: btn.getAttribute('data-type-status') ?? '',
+            },
         );
         field('member-ship-location').value = btn.getAttribute('data-loc') || '';
         field('member-ship-fitted').checked = btn.getAttribute('data-fitted') === 'true';
@@ -263,6 +277,7 @@ function initMemberHangar() {
             btn.getAttribute('data-origin') || '',
             btn.getAttribute('data-origin-locked') === 'true',
         );
+        syncConceptShip();
         modalDeleteBtn.setAttribute('data-action', action.replace(/\/update$/, '/delete'));
         modalDeleteBtn.hidden = false;
         showOwnerPicker(false);
@@ -350,6 +365,13 @@ function initMemberHangar() {
         shipType,
         document.getElementById('member-ship-type-mark'),
     );
+    syncConceptShip = bindConceptShipType({
+        typeSelect: shipType,
+        hint: /** @type {HTMLElement | null} */ (shipForm.querySelector('[data-concept-hint]')),
+        fittedRow: document.getElementById('member-ship-fitted-row'),
+        fitted: field('member-ship-fitted'),
+        originField,
+    });
 
     const conflict = {
         title: message('conflictTitle'),

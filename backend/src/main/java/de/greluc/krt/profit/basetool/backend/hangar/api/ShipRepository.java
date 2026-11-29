@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypeJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import jakarta.persistence.LockModeType;
@@ -175,15 +176,30 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   long countOwnedBy(@Param("owner") UUID owner);
 
   /**
-   * Counts a member's ships and the fitted ones among them in one statement (REQ-HANGAR-016).
+   * The ship aliased {@code s} counts in a readiness: it is of no concept type, which carries no
+   * fitted mark (REQ-HANGAR-002, -007, -016). The fragment reads the type's id only, so a bulk
+   * update can use it.
+   */
+  String COUNTS_FOR_READINESS = " s.shipType.id NOT IN" + OfferedShipTypeJpql.CONCEPT_SHIP_TYPE_IDS;
+
+  /**
+   * The fitted ships an officer's fitted reset clears (REQ-HANGAR-007): a concept ship is skipped;
+   * the fragment ends in {@code AND}, ready for the scope.
+   */
+  String FITTED_FOR_RESET = " s.fitted = true AND" + COUNTS_FOR_READINESS + "AND ";
+
+  /**
+   * Counts a member's ships that count in a readiness and the fitted ones among them in one
+   * statement (REQ-HANGAR-016); a concept ship counts in neither.
    *
    * @param owner the member
-   * @return the totals; zero for a member without ships
+   * @return the totals; zero for a member without such ships
    */
   @Query(
       "SELECT new de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto(COUNT(s),"
           + " COALESCE(SUM(CASE WHEN s.fitted = true THEN 1L ELSE 0L END), 0L))"
-          + " FROM Ship s WHERE s.owner.id = :owner")
+          + " FROM Ship s WHERE s.owner.id = :owner AND"
+          + COUNTS_FOR_READINESS)
   ShipReadinessDto readinessOf(@Param("owner") UUID owner);
 
   /**
@@ -230,7 +246,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    */
   @Modifying(clearAutomatically = true)
   @Query(
-      "UPDATE Ship s SET s.fitted = false WHERE s.fitted = true AND "
+      "UPDATE Ship s SET s.fitted = false WHERE"
+          + FITTED_FOR_RESET
           + ShipScope.TRIPLE
           + ShipRelocationScope.UNLOCKED)
   int resetAllFittedScoped(
@@ -252,7 +269,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return one row per owner with at least one fitted ship in scope
    */
   @Query(
-      "SELECT s.owner.id AS ownerId, COUNT(s) AS shipCount FROM Ship s WHERE s.fitted = true AND "
+      "SELECT s.owner.id AS ownerId, COUNT(s) AS shipCount FROM Ship s WHERE"
+          + FITTED_FOR_RESET
           + ShipScope.TRIPLE
           + ShipRelocationScope.UNLOCKED
           + " GROUP BY s.owner.id")
@@ -275,8 +293,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return the distinct org unit ids; ships without a unit are left out
    */
   @Query(
-      "SELECT DISTINCT s.owningOrgUnit.id FROM Ship s WHERE s.fitted = true"
-          + " AND s.owningOrgUnit IS NOT NULL AND "
+      "SELECT DISTINCT s.owningOrgUnit.id FROM Ship s WHERE s.owningOrgUnit IS NOT NULL AND"
+          + FITTED_FOR_RESET
           + ShipScope.TRIPLE
           + ShipRelocationScope.UNLOCKED)
   List<UUID> findFittedOrgUnitIdsScoped(
@@ -401,6 +419,13 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       """;
 
   /**
+   * The personal-hangar segment „Alle · Bereit · Nicht bereit" (REQ-HANGAR-002): fitted or unfitted
+   * ships that count in a readiness; a concept ship is listed only without the filter.
+   */
+  String MY_SHIPS_FITTED_FILTER =
+      " AND (:fitted IS NULL OR (s.fitted = :fitted AND" + COUNTS_FOR_READINESS + ")) ";
+
+  /**
    * The personal-hangar search on ship-type or manufacturer name (REQ-HANGAR-002); a type without a
    * manufacturer still matches on its own name.
    */
@@ -454,8 +479,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           LEFT JOIN FETCH s.owner
           LEFT JOIN FETCH s.owningOrgUnit
           WHERE s.owner.id = :ownerId
-          AND (:fitted IS NULL OR s.fitted = :fitted)
           """
+              + MY_SHIPS_FITTED_FILTER
               + EFFECTIVE_ORIGIN_FILTER
               + MY_SHIPS_SEARCH
               + MY_SHIPS_ORDER,
@@ -465,8 +490,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           LEFT JOIN s.shipType st
           LEFT JOIN st.manufacturer m
           WHERE s.owner.id = :ownerId
-          AND (:fitted IS NULL OR s.fitted = :fitted)
           """
+              + MY_SHIPS_FITTED_FILTER
               + EFFECTIVE_ORIGIN_FILTER
               + MY_SHIPS_SEARCH)
   Page<Ship> findByOwnerIdFiltered(

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -42,10 +43,11 @@ import org.springframework.transaction.annotation.Transactional;
  * and for an admin (REQ-HANGAR-018).
  *
  * <p>The ships are locked in ascending id order and checked before the first write, so an unknown
- * or foreign ship refuses the whole selection. Ships that already read as the target and ships an
- * import locked to {@code PLEDGE} are skipped. The origin is part of each ship's version, so a
- * single edit opened before the action 409s. One summary event is recorded when anything changed;
- * it names counts only, never the origin (REQ-HANGAR-004).
+ * or foreign ship refuses the whole selection. Ships that already read as the target, ships an
+ * import locked to {@code PLEDGE} and, for {@code IN_GAME}, ships of a concept type, which are
+ * always {@code PLEDGE}, are skipped. The origin is part of each ship's version, so a single edit
+ * opened before the action 409s. One summary event is recorded when anything changed; it names
+ * counts only, never the origin (REQ-HANGAR-004).
  */
 @Service
 @RequiredArgsConstructor
@@ -115,7 +117,11 @@ public class HangarShipOriginService {
             shipRepository,
             userId,
             shipIds,
-            ship -> !ship.isOriginLocked() && ship.getOrigin() != target);
+            ship ->
+                !ship.isOriginLocked()
+                    && ship.getOrigin() != target
+                    && (target == ShipOrigin.PLEDGE
+                        || !ConceptShips.isConceptShip(ship.getShipType())));
     List<Ship> changing = selection.changing();
     int skipped = selection.skipped();
     if (changing.isEmpty()) {

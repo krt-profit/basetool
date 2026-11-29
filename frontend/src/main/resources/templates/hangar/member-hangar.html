@@ -79,7 +79,6 @@
                                      makerName=${ship.shipType != null and ship.shipType.manufacturer != null and ship.shipType.manufacturer.name != null ? ship.shipType.manufacturer.displayName(#locale) : ''},
                                      hull=${#strings.trim(makerName + ' ' + typeName)},
                                      named=${ship.name != null and !#strings.isEmpty(#strings.trim(ship.name))},
-                                     ready=${ship.fitted == true},
                                      ins=${ship.insurance},
                                      locName=${ship.location != null ? ship.location.name : null}">
                             <td>
@@ -93,8 +92,7 @@
                                            th:aria-label="#{hangar.bulk.select(${named ? ship.name : hull})}"></label>
                                     <span class="hangar-row__name">
                                         <span class="cell-title" th:text="${named ? ship.name : hull}">Iron Mule</span>
-                                        <span th:if="${ship.shipType != null and ship.shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
-                                        <span th:if="${ship.shipType != null and ship.shipType.notInGame and !ship.shipType.noLongerInGame}" class="chip chip--warning" data-testid="not-in-game" th:text="#{catalogue.notInGame}">Nicht im Spiel</span>
+                                        <th:block th:replace="~{hangar/fragments/ship-row :: typeChips(${ship.shipType})}"></th:block>
                                         <span th:if="${ship.relocationPending}" class="chip chip--warning" data-testid="relocation-pending-chip"
                                               th:title="#{patchChange.relocationPending.title}" th:text="#{patchChange.relocationPending.chip}">Umzug ausstehend</span>
                                         <span class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
@@ -111,11 +109,7 @@
                                       th:text="#{hangar.ship.insurance.short(${ins})}">3 Mon.</span>
                                 <span th:if="${ins == null or #strings.isEmpty(ins)}" class="hangar-ins-unset">&ndash;</span>
                             </td>
-                            <td class="cell-status">
-                                <span class="hangar-fit" th:classappend="${ready} ? 'hangar-fit--ready'"
-                                      ><span class="status-dot" th:classappend="${ready} ? 'status-dot--on'" aria-hidden="true"></span><span
-                                      class="hangar-fit__label" th:text="${ready} ? #{hangar.status.ready} : #{hangar.status.notReady}">Einsatzbereit</span></span>
-                            </td>
+                            <td th:replace="~{hangar/fragments/ship-row :: statusCell(${ship})}"></td>
                             <td class="hangar-cell-unit" data-testid="member-hangar-unit" th:attr="data-label=#{hangar.ship.owning_unit}">
                                 <span th:if="${ship.owningSquadron != null}" class="squadron-badge"
                                       th:title="${ship.owningSquadron.name()}"
@@ -136,6 +130,8 @@
                                         th:data-name="${ship.name}"
                                         th:data-type="${ship.shipType != null ? ship.shipType.id : ''}"
                                         th:data-type-name="${typeName}"
+                                        th:data-concept-ship="${ship.shipType != null and ship.shipType.conceptShip()}"
+                                        th:data-type-status="${ship.shipType != null and ship.shipType.typeStatus != null ? ship.shipType.typeStatus.name() : ''}"
                                         th:data-ins="${ship.insurance}"
                                         th:data-loc="${ship.location != null ? ship.location.id : ''}"
                                         th:data-fitted="${ship.fitted}"
@@ -190,12 +186,13 @@
                     <label for="member-ship-type" th:text="#{hangar.ship.type}">Schiffstyp</label>
                     <select id="member-ship-type" name="shipTypeId" required data-testid="member-hangar-type">
                         <option value="" disabled selected th:text="#{hangar.ship.select_type}">Bitte w&auml;hlen...</option>
-                        <option th:each="st : ${shipTypes}" th:value="${st.id}" th:text="${st.displayName(#locale)}" th:data-manufacturer-id="${st.manufacturer != null ? st.manufacturer.id : ''}"></option>
+                        <th:block th:replace="~{hangar/fragments/ship-type-picker :: options(${shipTypes})}"></th:block>
                     </select>
                     <div class="manufacturer-mark-preview" id="member-ship-type-mark" data-testid="member-ship-type-mark" aria-hidden="true">
                         <span th:each="man : ${manufacturers}" th:data-manufacturer-mark-id="${man.id}" hidden
                               th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${man})}"></span>
                     </div>
+                    <p th:replace="~{hangar/fragments/ship-type-picker :: conceptHint}"></p>
                 </div>
                 <div class="form-group">
                     <label for="member-ship-name" th:text="#{hangar.ship.name}">Name</label>
@@ -220,7 +217,7 @@
                         <option th:each="loc : ${locations}" th:value="${loc.id}" th:text="${loc.name}"></option>
                     </select>
                 </div>
-                <div class="form-group flex-gap-sm">
+                <div class="form-group flex-gap-sm" id="member-ship-fitted-row" data-testid="member-ship-fitted-row">
                     <input type="checkbox" id="member-ship-fitted" name="fitted">
                     <label for="member-ship-fitted" class="ship-fitted-label" th:text="#{hangar.ship.fitted.label}">Fitted (Einsatzbereit)</label>
                 </div>

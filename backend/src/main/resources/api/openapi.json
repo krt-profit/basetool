@@ -77357,6 +77357,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "holdable",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
           "name" : "query",
           "required" : false,
           "schema" : {
