@@ -9,5 +9,13 @@
           th:text="#{catalogue.typeStatus.CONCEPT_SHIP}">Konzeptschiff</span><span th:case="'NOT_IN_GAME'"
           class="chip chip--warning" data-testid="type-status-not-in-game"
           th:text="#{catalogue.notInGame}">Nicht im Spiel</span></th:block>
+
+<!--/* The chips a ship type shows after its name (REQ-P4K-080, REQ-P4K-081): „Nicht mehr im Spiel" for a retired type, then its status chip, which a retired type shows only as a concept ship. */-->
+<th:block th:fragment="chips(shipType)" th:if="${shipType != null}">
+    <span th:if="${shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
+    <th:block th:if="${shipType.conceptShip() or !shipType.noLongerInGame}">
+        <th:block th:replace="~{catalogue/fragments/type-status :: chip(${shipType})}"></th:block>
+    </th:block>
+</th:block>
 </body>
 </html>

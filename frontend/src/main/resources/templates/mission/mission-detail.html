@@ -318,7 +318,7 @@
                                   th:with="unitResponsible=${unit.responsibleUser != null ? unit.responsibleUser.effectiveName : (unit.ship != null and unit.ship.owner != null ? unit.ship.owner.effectiveName : null)}">
                                 <span th:text="${unit.name}">Unit</span>
                                 <small>
-                                    <th:block th:if="${unit.shipType != null}">&mdash; <span th:text="${unit.shipType.displayName(#locale)}">Typ</span> <span th:if="${unit.shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span><span th:if="${unit.shipType.notInGame and !unit.shipType.noLongerInGame}" class="chip chip--warning" data-testid="not-in-game" th:text="#{catalogue.notInGame}">Nicht im Spiel</span></th:block>
+                                    <th:block th:if="${unit.shipType != null}">&mdash; <span th:text="${unit.shipType.displayName(#locale)}">Typ</span> <th:block th:replace="~{catalogue/fragments/type-status :: chips(${unit.shipType})}"></th:block></th:block>
                                     <th:block th:if="${unitResponsible != null}">&middot; <span th:text="${unitResponsible}" th:title="#{mission.unit.responsible}">Owner</span></th:block>
                                     <th:block th:if="${unit.frequency != null}">&middot; <span class="data-value--mono" th:text="#{mission.unit.frequency} + ' ' + ${#numbers.formatDecimal(unit.frequency, 3, 'NONE', 2, 'DEFAULT')}">Freq</span></th:block>
                                     <span th:if="${!#strings.isEmpty(unit.note)}" class="notemark" th:title="${unit.note}" tabindex="0" th:attr="aria-label=#{mission.unit.note} + ': ' + ${unit.note}">&#x270E;</span>
@@ -1375,6 +1375,7 @@
                         <option value="" selected>-</option>
                         <option th:each="st : ${allShipTypes}" th:value="${st.id}" th:text="${st.displayName(#locale)}">ShipType</option>
                     </select>
+                    <small class="form-hint" data-testid="mission-unit-type-concept-hint" th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
                 </div>
                 <div class="form-group">
                     <label th:text="#{mission.unit.ship}">Schiff (optional)</label>
@@ -1517,6 +1518,7 @@
                         <option value="" selected>-</option>
                         <option th:each="st : ${allShipTypes}" th:value="${st.id}" th:text="${st.displayName(#locale)}">ShipType</option>
                     </select>
+                    <small class="form-hint" data-testid="mission-unit-type-concept-hint" th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
                 </div>
                 <div class="form-group">
                     <label th:text="#{mission.unit.ship}">Schiff (optional)</label>

@@ -29,9 +29,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
@@ -62,6 +65,7 @@ class ProfitCalculationServiceTest {
     UUID shipId = UUID.randomUUID();
     ShipType ship = new ShipType();
     ship.setId(shipId);
+    ship.setP4kUuid(UUID.randomUUID());
     ship.setName("C2 Hercules");
     ship.setScu(new BigDecimal("696"));
 
@@ -120,6 +124,27 @@ class ProfitCalculationServiceTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> profitCalculationService.calculateProfit(shipId, null));
+    verify(materialPriceRepository, never()).findAllAutoLoadPrices();
+  }
+
+  @Test
+  void refusesAConceptShip_asItRefusesATypeThePickerDoesNotOffer() {
+    UUID conceptId = UUID.randomUUID();
+    UUID droppedId = UUID.randomUUID();
+    ShipType javelin =
+        ConceptOverrideFixtures.withOverride(
+            newShip(conceptId, "Javelin", 5400), ConceptOverride.CONCEPT_SHIP);
+    ShipType dropped = newShip(droppedId, "Aurora CL", 6);
+    dropped.setP4kUuid(null);
+    when(shipTypeRepository.findById(conceptId)).thenReturn(Optional.of(javelin));
+    when(shipTypeRepository.findById(droppedId)).thenReturn(Optional.of(dropped));
+
+    assertThrows(
+        ShipTypeNotOfferedException.class,
+        () -> profitCalculationService.calculateProfit(conceptId, null));
+    assertThrows(
+        ShipTypeNotOfferedException.class,
+        () -> profitCalculationService.calculateProfit(droppedId, null));
     verify(materialPriceRepository, never()).findAllAutoLoadPrices();
   }
 
@@ -553,9 +578,18 @@ class ProfitCalculationServiceTest {
     return t;
   }
 
+  /**
+   * Builds a ship type the game files list.
+   *
+   * @param id its id
+   * @param name its name
+   * @param scu its cargo capacity, or {@code null}
+   * @return the ship type
+   */
   private static ShipType newShip(UUID id, String name, Integer scu) {
     ShipType s = new ShipType();
     s.setId(id);
+    s.setP4kUuid(UUID.randomUUID());
     s.setName(name);
     s.setScu(scu == null ? null : BigDecimal.valueOf(scu));
     return s;

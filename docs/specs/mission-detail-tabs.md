@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-10-17.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
 > **Owner area:** MISSION/UI · **Related ADRs:** [ADR-0044](../adr/0044-mission-ablauf-procedure-steps.md),
 > [ADR-0057](../adr/0057-mission-goals-classified-ordered-children.md)
 
@@ -263,6 +263,15 @@ name-from-ship/type derivation survives for internal callers below the validated
 checkbox, the frequency field (existing function, kept beyond the mock), and a free-text **Notiz**
 (shown as a tooltip mark in the unit head). `responsible_user_id` / `note` live on `mission_unit`
 (V149); the responsible person is exposed as a PII-free `UserReferenceDto`.
+
+A concept ship never enters a mission (REQ-P4K-080). The ship-type select lists only offered types,
+and a hint under it says that concept ships are not offered. The hangar select lists the
+registered participants' ships except concept ships, plus every ship a unit of the mission already
+carries, so a unit of a finished mission keeps its concept ship on edit; a write assigning any other
+concept ship is refused with `400 CATALOGUE_SHIP_TYPE_NOT_OFFERED`. A unit that holds a concept type
+keeps it and stays editable while it keeps it; assigning a ship of a type missions take retypes it.
+The unit head shows the type's chips: „Nicht mehr im Spiel", then „Konzeptschiff" or „Nicht im
+Spiel" (`catalogue/fragments/type-status :: chips`).
 
 The finance modal's type is an income/expense segment control mirroring into the classic `type`
 form field. The delete confirmation uses the `--danger` variant and names the consequence per

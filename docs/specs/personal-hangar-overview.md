@@ -64,12 +64,12 @@ already in the DOM:
   request, never by counting rendered rows. A value other than `true` / `false` in the page's
   `fitted` query lists every ship instead of failing.
 - **Concept ships.** A concept ship's row carries its type chip after the title („Konzeptschiff",
-  warning; REQ-P4K-081) and „–" in the status cell, titled „Ein Konzeptschiff hat keinen
-  Einsatzstatus."; a type without a P4K GUID that is no concept ship keeps „Nicht im Spiel". The
-  ship dialog's type picker offers the holdable types (`/api/v1/ship-types?holdable=true`,
-  REQ-P4K-080) in two groups, „Flugbereit" and „Nicht flugbereit (immer gepledged)", each concept
-  ship with its status as a suffix („Kraken · Konzeptschiff"). With a concept type chosen the dialog
-  shows the hint „<chip> Nicht flugbereit: zählt nirgends mit und kann keinem Einsatz zugeteilt
+  warning; REQ-P4K-081), no production status of its own (REQ-HANGAR-015) and „–" in the status
+  cell, titled „Ein Konzeptschiff hat keinen Einsatzstatus."; a type without a P4K GUID that is no
+  concept ship keeps „Nicht im Spiel". The ship dialog's type picker offers the holdable types
+  (`/api/v1/ship-types?holdable=true`, REQ-P4K-080) in two groups, „Flugbereit" and
+  „Nicht flugbereit (immer gepledged)", each concept ship with its status as a suffix
+  („Kraken · Konzeptschiff"). With a concept type chosen the dialog shows the hint „<chip> Nicht flugbereit: zählt nirgends mit und kann keinem Einsatz zugeteilt
   werden.", offers no fitted switch and shows the origin fixed on „Gepledged" with „Ein
   Konzeptschiff ist immer gepledged." (REQ-HANGAR-017). The admin member hangar shows the same
   (REQ-HANGAR-011).
@@ -379,7 +379,7 @@ else choose", which needs a picker the import does not have.
 `HangarImportIntegrationTest#importFleetview_memberOfSeveralUnitsWithoutPin_importsShipsWithoutUnit`,
 `HangarImportServiceTest`, `OrgUnitStampingStampableUnitsTest` · **Code:**
 `OrgUnitStampingService#resolveOrgUnitForImport`, `HangarImportService#importShips`.
-### REQ-HANGAR-015 — The Hangar Extension export imports status and pledge data
+### REQ-HANGAR-015 — The Hangar Extension export imports pledge data
 
 „Schiffsliste importieren" MUST also accept the two exports of the browser extension „Star Citizen:
 Hangar Extension": the fleet JSON (`my-fleet-*.json`) and the hangar CSV (`my-hangar-*.csv`). The
@@ -392,10 +392,11 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   ship row that matches no ship type is listed under „Nicht erkannt", as for every format. A CSV
   name is matched without its leading manufacturer word first („Mirai Fury LX" as „Fury LX"), so
   the prefix does not make a model ambiguous with its shorter siblings, then in full.
-- **Production status.** The JSON's `status` is stored per ship as `FLIGHT_READY`,
-  `IN_CONCEPT` or `IN_PRODUCTION` (case, spaces and hyphens ignored; any other text stores
-  nothing). „Meine Schiffe" and the admin member hangar show it as a chip under the ship name:
-  „Flugfähig" (success), „Konzept" (warning), „In Produktion" (info).
+- **No production status per ship.** The JSON's `status` is not read, and a ship stores no
+  production status of its own: whether a ship is flight ready comes from its type alone
+  (REQ-P4K-081, ADR-0418). „Meine Schiffe", the admin member hangar and the mission views show the
+  type's chip („Konzeptschiff" or „Nicht im Spiel") and no status per ship; a concept ship cannot
+  be assigned to a unit, so the mission views carry none.
 - **Pledge data.** From the CSV, `Pledge ID`, `Pledge Date` (`October 15, 2026` or ISO),
   `Pledge Cost` (amount and currency, `15,000.00 USD`), `Meltable` and `Giftable` (`yes` / `no`)
   are stored per ship when present and readable; an unreadable value stores nothing instead of
@@ -410,22 +411,25 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   (preferring one with the same insurance); only entries left over create ships. A ship whose
   origin is `IN_GAME` is never matched (REQ-HANGAR-017): a member who owns a pledged and an
   in-game ship of one type never sees the in-game one turned into a pledge. A matched ship
-  takes the entry's status and pledge data and keeps everything else (name, insurance, location,
-  fitted, unit). So JSON then CSV, or the same file twice, never duplicates ships; ships missing
-  from the upload are never deleted. The other formats follow the same matching and carry no
-  status or pledge data. The importer's ships are locked in ascending id order for the run.
+  takes the entry's pledge data and keeps everything else (name, insurance, location, fitted,
+  unit). So JSON then CSV, or the same file twice, never duplicates ships; ships missing from the
+  upload are never deleted. The other formats follow the same matching and carry no pledge data.
+  The importer's ships are locked in ascending id order for the run.
 - **Concept ships.** Every format adds a holdable concept ship (REQ-P4K-080, REQ-P4K-081) through
   the name stages of REQ-HANGAR-019, created like any other ship: locked to `PLEDGE` and not fitted.
   The catalogue alone marks a concept ship; no cap beyond the entry limit applies to them.
 - **Origin.** Every format reads only pledged ships, so every ship an import creates or matches is
   locked to the origin `PLEDGE` (REQ-HANGAR-017); a newly locked matched ship counts as updated.
-- **Locking.** Status, pledge and origin-lock columns are written only by the import and lie
-  outside the ship's `version` (ADR-0295): an import never 409s a concurrent edit, and an edit
-  never overwrites imported data.
+- **Locking.** Pledge and origin-lock columns are written only by the import and lie outside the
+  ship's `version` (ADR-0295): an import never 409s a concurrent edit, and an edit never
+  overwrites imported data.
 - **Privacy.** Pledge data are the owner's purchase data. They leave the backend only on the
   owner's own hangar endpoints (`/my-ships`, the owner's add / edit / unit change) and on the
-  admin member hangar; the mission views and every other `ShipDto` carry `pledge = null`. The
-  production status is shown wherever the ship is.
+  admin member hangar; the mission views and every other `ShipDto` carry `pledge = null`.
+- **Schema.** `V462` drops the column `ship.production_status` and its check: a JSON imported
+  before it keeps its ships and pledge data, and the status it stored is gone. Before that
+  release, the owner reads the concept-ship override candidates from the column
+  ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
 - **Result.** The result dialog shows „Importiert", „Aktualisiert", „Nicht erkannt", „Nicht
   eindeutig" (REQ-HANGAR-019) and „Bereits im Hangar"; the list refreshes in place when ships were
   created or updated. The audit event `HANGAR_IMPORTED` (REQ-HANGAR-004) is recorded when ships
@@ -434,10 +438,17 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 
 **Acceptance**
 
-- [x] The JSON creates one ship per record with its status and insurance; the CSV creates one ship
-  per `Ship` / `Included Ship` row with its pledge data, and nothing for the other rows.
+- [x] The JSON creates one ship per record with its insurance; the CSV creates one ship per
+  `Ship` / `Included Ship` row with its pledge data, and nothing for the other rows.
 - [x] A re-import, and the CSV after the JSON, creates no ship and fills the existing ones; a
   re-import that changes nothing records no event.
+- [x] A JSON's `status` is not read: a re-import with another `status` updates nothing, and no
+  ship DTO carries a production status. *`HangarImportIntegrationTest#importHangarExtension_jsonStatus_isNotReadAndTheShipCarriesNone`,
+  `HangarImportServiceTest#importShips_hangarExtensionJson_importedShip_aChangedStatusUpdatesNothing`.*
+- [x] An imported concept ship shows its type's chip and no status of its own.
+  *`HangarPagePatternRenderTest#rendersTheImportedPledgeAndOnlyTheTypeChip`.*
+- [x] `V462` drops `ship.production_status` and its check and keeps the pledge columns.
+  *`V462DropShipProductionStatusMigrationTest`.*
 - [x] Pledge data appear on „Meine Schiffe" and the admin member hangar, never in a mission.
 - [x] An import does not change a ship's `version`.
 - [x] An import creates ships locked to `PLEDGE`, locks the ships it matches without moving their
@@ -451,8 +462,9 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 `HangarExtensionCsvParserTest`, `HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
 `ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
 **Code:** `FleetExportParser`, `HangarExtensionCsvParser`, `HangarImportService#importShips`,
-`ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`, `ShipProductionStatus`,
-`V309__add_ship_pledge_and_production_status.sql`, `hangar/fragments/ship-meta.html`.
+`ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`,
+`V309__add_ship_pledge_and_production_status.sql`, `V462__drop_ship_production_status.sql`,
+`hangar/fragments/ship-meta.html`, `hangar/fragments/ship-row.html`.
 
 ### REQ-HANGAR-016 — The readiness of the own hangar is served as one summary
 
@@ -505,9 +517,9 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   ship without a fitted mark (REQ-HANGAR-016). When a ship's type becomes a concept ship, the
   system sets a stored `IN_GAME` or `UNKNOWN` origin to `PLEDGE` and clears the fitted mark, also
   without the lock (REQ-P4K-081, REQ-HANGAR-030).
-- **Starting values.** `V418` starts every ship with a pledge id or a production status as locked
-  `PLEDGE` — only the Hangar Extension import sets those — and every other ship as `UNKNOWN`; a later
-  re-import locks the imported ones.
+- **Starting values.** `V418` starts every ship that held a pledge id or an imported production
+  status as locked `PLEDGE` — only the Hangar Extension import set those — and every other ship as
+  `UNKNOWN`; a later re-import locks the imported ones.
 - **Create.** The add dialog of „Meine Schiffe" and of the admin member hangar requires a choice
   between „Gepledged" and „Ingame gekauft", with none preset; the frontend proxies refuse an add
   without one (`422 VALIDATION`) and the backend's web and admin create refuse it with `400`. A

@@ -284,7 +284,6 @@
       "org_unit" : null,
       "origin" : "UNKNOWN",
       "origin_locked" : false,
-      "production_status" : null,
       "pledge_id" : null,
       "pledge_date" : null,
       "pledge_cost" : null,

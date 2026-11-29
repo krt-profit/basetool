@@ -190,11 +190,10 @@ class ShipMapperTest {
   }
 
   @Test
-  void toDto_leavesOutPledgeButKeepsStatus_whileToOwnerDtoCarriesIt() {
+  void toDto_leavesOutPledge_whileToOwnerDtoCarriesIt() {
     Ship ship = new Ship();
     ship.setId(UUID.randomUUID());
     ship.setInsurance("LTI");
-    ship.setProductionStatus(ShipProductionStatus.IN_CONCEPT);
     ship.setPledgeId("113735507");
     ship.setPledgeDate(LocalDate.of(2026, 10, 14));
     ship.setPledgeCost(new BigDecimal("275.00"));
@@ -206,7 +205,6 @@ class ShipMapperTest {
     ShipDto owner = mapper.toOwnerDto(ship);
 
     assertNull(plain.pledge());
-    assertEquals(ShipProductionStatus.IN_CONCEPT, plain.productionStatus());
     assertEquals(
         new ShipPledgeDto(
             "113735507", LocalDate.of(2026, 10, 14), new BigDecimal("275.00"), "USD", true, false),

@@ -127,7 +127,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOriginDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPledgeDto;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.RejectedRegistrationRetentionProperties;
@@ -530,7 +529,6 @@ class ArchitectureTest {
           ShipOrigin.class,
           ShipOriginDto.class,
           ShipPledgeDto.class,
-          ShipProductionStatus.class,
           LocationDto.class,
           ShipTypeDto.class,
           de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus.class,

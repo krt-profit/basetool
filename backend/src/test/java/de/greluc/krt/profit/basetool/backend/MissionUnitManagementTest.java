@@ -413,6 +413,168 @@ class MissionUnitManagementTest {
   }
 
   /**
+   * A unit refuses a ship of a concept type, whether the write names the type or takes it from the
+   * ship, on add and on update (REQ-P4K-080).
+   */
+  @Test
+  void aUnitGivenAShipOfAConceptType_isRefused() {
+    Ship javelin = participantShip(markedConceptShip());
+    UUID typeId = javelin.getShipType().getId();
+    UUID missionId = mission.getId();
+    UUID unitId = unit.getId();
+
+    assertThrows(
+        ShipTypeNotOfferedException.class,
+        () ->
+            missionStructureService.addUnitToMission(
+                missionId, "Concept unit", null, javelin.getId(), false, null, null, null));
+    assertThrows(
+        ShipTypeNotOfferedException.class,
+        () ->
+            missionStructureService.addUnitToMission(
+                missionId, "Concept unit", typeId, javelin.getId(), false, null, null, null));
+    assertThrows(
+        ShipTypeNotOfferedException.class,
+        () ->
+            missionStructureService.updateMissionUnit(
+                missionId,
+                unitId,
+                null,
+                "Initial Unit",
+                typeId,
+                javelin.getId(),
+                false,
+                null,
+                null,
+                null));
+  }
+
+  /**
+   * A unit that keeps its ship of a concept type, as a finished mission does, stays editable
+   * (REQ-P4K-080).
+   */
+  @Test
+  void aUnitKeepingItsShipOfAConceptType_staysEditable() {
+    Ship javelin = participantShip(markedConceptShip());
+    MissionUnit held = managedUnit();
+    held.setShip(javelin);
+    held.setShipType(javelin.getShipType());
+
+    MissionUnit kept =
+        unitOf(
+            missionStructureService.updateMissionUnit(
+                mission.getId(),
+                unit.getId(),
+                null,
+                "Renamed concept unit",
+                javelin.getShipType().getId(),
+                javelin.getId(),
+                false,
+                null,
+                null,
+                null));
+
+    assertEquals(javelin.getId(), kept.getShip().getId());
+    assertEquals("Renamed concept unit", kept.getName());
+  }
+
+  /**
+   * A unit that keeps a type the override marks a concept ship stays editable, and a ship of a type
+   * missions take retypes it (REQ-P4K-080).
+   */
+  @Test
+  void aUnitOfAConceptType_staysEditable_andTakesTheTypeOfAShipAssignedToIt() {
+    ShipType javelin = markedConceptShip();
+    MissionUnit held = managedUnit();
+    held.setShip(null);
+    held.setShipType(javelin);
+
+    MissionUnit kept =
+        unitOf(
+            missionStructureService.updateMissionUnit(
+                mission.getId(),
+                unit.getId(),
+                null,
+                "Concept unit",
+                javelin.getId(),
+                null,
+                false,
+                null,
+                null,
+                null));
+    assertEquals(javelin.getId(), kept.getShipType().getId());
+
+    MissionUnit retyped =
+        unitOf(
+            missionStructureService.updateMissionUnit(
+                mission.getId(),
+                unit.getId(),
+                null,
+                "Concept unit",
+                ship.getShipType().getId(),
+                ship.getId(),
+                false,
+                null,
+                null,
+                null));
+    assertEquals(ship.getShipType().getId(), retyped.getShipType().getId());
+    assertEquals(ship.getId(), retyped.getShip().getId());
+  }
+
+  /**
+   * Loads the test's unit into the persistence context, which the override write cleared.
+   *
+   * @return the managed unit
+   */
+  private MissionUnit managedUnit() {
+    return unitOf(missionRepository.findById(mission.getId()).orElseThrow());
+  }
+
+  /**
+   * Saves a ship type the game files list and the override marks a concept ship; the override write
+   * clears the persistence context.
+   *
+   * @return the ship type
+   */
+  private ShipType markedConceptShip() {
+    ShipType javelin = new ShipType();
+    javelin.setName("Unit management concept Javelin " + UUID.randomUUID());
+    javelin.setP4kUuid(UUID.randomUUID());
+    javelin = shipTypeRepository.saveAndFlush(javelin);
+    shipTypeRepository.changeConceptOverrideIfVersionMatches(
+        javelin.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
+    return shipTypeRepository.findById(javelin.getId()).orElseThrow();
+  }
+
+  /**
+   * Saves a ship of the registered participant.
+   *
+   * @param shipType the ship's type
+   * @return the saved ship
+   */
+  private Ship participantShip(ShipType shipType) {
+    Ship participantShip = new Ship();
+    participantShip.setName("Participant concept ship");
+    participantShip.setOwner(userRepository.findById(officerUser.getId()).orElseThrow());
+    participantShip.setShipType(shipType);
+    participantShip.setInsurance("LTI");
+    return shipRepository.save(participantShip);
+  }
+
+  /**
+   * Finds the test's unit in a mission an edit returned.
+   *
+   * @param updated the mission after the edit
+   * @return the unit
+   */
+  private MissionUnit unitOf(Mission updated) {
+    return updated.getAssignedUnits().stream()
+        .filter(u -> u.getId().equals(unit.getId()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
    * Saves a ship type only UEX lists, which the pickers do not offer.
    *
    * @return the ship type

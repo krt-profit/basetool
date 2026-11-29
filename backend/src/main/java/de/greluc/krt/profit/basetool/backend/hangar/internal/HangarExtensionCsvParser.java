@@ -146,7 +146,6 @@ final class HangarExtensionCsvParser {
               null,
               pledgeId == null ? null : insuranceByPledge.get(pledgeId),
               null,
-              null,
               pledge,
               withoutFirstWord(name.trim())));
     }

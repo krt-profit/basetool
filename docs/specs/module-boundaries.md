@@ -107,8 +107,9 @@ directions; today they are `platform → kernel`, `joborder → materialexchange
 rather than allowed. For example, a catalogue trigger that changes a ship type's status
 (REQ-P4K-081) calls `catalogue.api.ShipTypeStatusObserver` (`@ObserverSpi`) in its transaction, and
 the hangar implements it (`HangarTypeStatusLiveSync`, `HangarConceptMarks`), so the edge points from
-`hangar` (rank 7) to `catalogue` (rank 2); the mission units follow through the hangar's own
-`ShipLeavesMissionsObserver`, which the mission module (rank 9) implements.
+`hangar` (rank 7) to `catalogue` (rank 2), as does the exchange's `ExchangeShipTypeStatusFeed`
+(rank 12); the mission units follow through the hangar's own `ShipLeavesMissionsObserver`, which
+the mission module (rank 9) implements.
 
 A violation is reported once per class edge, folded onto source types, as
 `<from-module> -> <to-module>: <FromClass> -> <ToClass>`. Simple names keep a reported edge stable

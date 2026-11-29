@@ -1,12 +1,14 @@
 # ADR-0418 — A concept ship may be held but never flown
 
 - **Status:** Accepted — **amends [ADR-0404](0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md)**
-  (a member may also hold a concept ship; the offered types exclude concept ships). Implementation
-  pending in part: the mark, its override, the type status, the holdable rule and the hangar
-  writes are built; the mission, matrix and dataset parts land with the slices that build them.
+  (a member may also hold a concept ship; the offered types exclude concept ships) and **amends
+  [ADR-0295](0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md)**
+  (no production status per ship). Implementation pending in part: the mark, its override, the
+  type status, the holdable rule, the hangar writes and the drop of the per-ship production status
+  are built; the mission, matrix and dataset parts land with the slices that build them.
 - **Date:** 2026-11-25
 - **Deciders:** @greluc
-- **Related:** REQ-P4K-080 · REQ-P4K-081 · REQ-HANGAR-015 · REQ-HANGAR-017 · ADR-0404 ·
+- **Related:** REQ-P4K-080 · REQ-P4K-081 · REQ-HANGAR-015 · REQ-HANGAR-017 · ADR-0404 · ADR-0295 ·
   `catalogue.api.ConceptShips` · `catalogue.api.OfferedShipTypes` · `catalogue.api.ShipTypeStatus`
 
 ## Context
@@ -46,7 +48,9 @@ community flag that lags game builds.
 5. **Missions, mission templates and the profit calculation refuse a concept type**, as a type
    and as a ship. A concept ship is held, never flown.
 6. **The per-ship production status of the hangar import goes.** The type's status (`ShipTypeStatus`,
-   shown as the type chip) replaces it.
+   shown as the type chip) replaces it: the import no longer reads the JSON's `status`, and the
+   column `ship.production_status` is dropped in one step with its last reader, after a read-only
+   query of the override candidates it holds.
 7. **A catalogue file never marks a `player` record a concept ship.** A dataset entry that names a
    ship the game files list as playable goes to the P4K review instead.
 8. **UEX's `is_concept` still decides nothing.**

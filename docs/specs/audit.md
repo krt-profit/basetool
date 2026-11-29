@@ -337,7 +337,8 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_HOME_LOCATION_SET`, subject the location). The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
-  a mission unit, deleted or of a type that became a concept ship (REQ-HANGAR-006), additionally
+  a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
+(REQ-HANGAR-006), additionally
   writes `MISSION_UNIT_UPDATED` in the **Missionen** area, one per unit, which closed a gap in that
   area's coverage; the account deletion writes the same row for every unit it releases from the
   departing member's ships (REQ-DATA-008).

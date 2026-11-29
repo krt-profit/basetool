@@ -33,7 +33,7 @@ import java.util.List;
  * @param duplicateCount upload entries matched to a ship already in the hangar
  * @param skippedShips those ship names
  * @param duplicateShips reserved, always empty
- * @param updatedCount matched ships whose production status or pledge data changed
+ * @param updatedCount matched ships newly locked to {@code PLEDGE} or whose pledge data changed
  * @param ambiguousShips the distinct ship names that may mean several ships and carried no choice,
  *     with the ships to choose from (REQ-HANGAR-019)
  */

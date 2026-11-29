@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -128,17 +127,5 @@ class HangarExtensionCsvParserTest {
   })
   void parseInsurance_mapsExportTextsToHangarValues(String raw, String expected) {
     assertThat(FleetExportParser.parseInsurance(raw)).isEqualTo(expected);
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "Flight-Ready, FLIGHT_READY",
-    "flight ready, FLIGHT_READY",
-    "In-Concept, IN_CONCEPT",
-    "In Production, IN_PRODUCTION",
-    "Announced, ",
-  })
-  void productionStatus_fromExport(String raw, ShipProductionStatus expected) {
-    assertThat(ShipProductionStatus.fromExport(raw)).isEqualTo(expected);
   }
 }
