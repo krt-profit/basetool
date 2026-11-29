@@ -38,6 +38,11 @@ grep -qF 'command: ["/etc/acme/publish-loop.sh"]' "${COMPOSE_FILE}" \
     echo "FAIL: the acme service no longer runs /etc/acme/publish-loop.sh -- this gate would be reading a file nobody executes"
     exit 1
   }
+grep -qE '^[[:space:]]+LEGO_FORCE_CERT_DOMAINS:[[:space:]]*"true"[[:space:]]*$' "${COMPOSE_FILE}" \
+  || {
+    echo "FAIL: the acme service no longer sets LEGO_FORCE_CERT_DOMAINS: \"true\" -- lego would merge a name dropped from ACME_HOSTS back into every renewal"
+    exit 1
+  }
 
 "${PY}" - "${ACME_SCRIPT}" "${WORK}/acme.sh" <<'PY'
 import sys

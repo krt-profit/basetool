@@ -932,7 +932,12 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   & warnings*: the edge's nginx error-log lines in `app="edge"`, anchored on the error log's own
   `YYYY/MM/DD HH:MM:SS [level]` prefix so an access-log line that merely contains "error" is not
   counted, split by severity. Verified against production Loki before the change (~1.1k `[error]`
-  and ~1.2k `[warn]` lines in 24 h).
+  and ~1.2k `[warn]` lines in 24 h). **`AcmeRenewalFailing`** (warning) reads `app="acme"`: it
+  counts the loop's own `acme: run/renew failed` line, written once per failed pass, and fires on
+  the second in 26 hours. `scripts/check-loki-rule-signatures.py` holds it to that verbatim
+  production line and keeps it silent on lego's own `ERROR` line, which would count every failed
+  pass twice. Its filter once named a wording the loop no longer wrote and never fired while every
+  renewal failed — the gap the signature check closes.
 - **PostgreSQL container logs** — ingested with `log_error_verbosity=terse` so `DETAIL`
   lines cannot leak row data. Both instances additionally run
   `log_line_prefix='%m [%p] %q%u@%d/%a '` (2026-07-29) so **every** line is self-attributing:
