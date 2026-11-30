@@ -30,17 +30,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.UUID;
 import java.util.concurrent.Future;
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -59,6 +60,7 @@ class P4kConceptMarksLockOrderIntegrationTest {
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
+  @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
   @Autowired private P4kImportService importService;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -118,7 +120,8 @@ class P4kConceptMarksLockOrderIntegrationTest {
   @Test
   void anOverrideDuringARunningApplyWaitsForTheShipTypeRowAlone_andEndsWithTheApplysCommit()
       throws Exception {
-    ShipType type = shipType();
+    ShipType type =
+        HangarFixtures.of(context).withTag(TAG).withCommitted(committed).shipType("Hull", false);
     LockRace.Held<Integer> apply =
         race.hold(
             null,
@@ -174,18 +177,5 @@ class P4kConceptMarksLockOrderIntegrationTest {
         .tag(MetricNames.TAG_OUTCOME, MetricNames.OUTCOME_SUCCEEDED)
         .counter()
         .count();
-  }
-
-  /**
-   * Commits a ship type without a P4K GUID the APPLY of a test writes.
-   *
-   * @return the ship type
-   */
-  private @NotNull ShipType shipType() {
-    ShipType type = new ShipType();
-    type.setName(TAG + " Hull");
-    ShipType saved = shipTypes.saveAndFlush(type);
-    committed.shipType(saved.getId());
-    return saved;
   }
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.ownedBy;
 import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSquadron;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,11 +42,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
-import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -54,6 +51,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -62,7 +60,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +67,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -92,6 +90,7 @@ class P4kLoanerSettlementIntegrationTest {
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
+  @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
   @Autowired private P4kLoanerSettlement settlement;
   @Autowired private LoanerGrantsLock grantsLock;
@@ -107,8 +106,6 @@ class P4kLoanerSettlementIntegrationTest {
   @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
@@ -116,6 +113,7 @@ class P4kLoanerSettlementIntegrationTest {
 
   @MockitoSpyBean private LiveSyncPublisher publisher;
 
+  private HangarFixtures seed;
   private ShipType hullD;
   private ShipType hullC;
   private User ada;
@@ -123,17 +121,17 @@ class P4kLoanerSettlementIntegrationTest {
   @BeforeEach
   void setUp() {
     wipeMatrix();
-    hullD = shipType("Hull D", false);
-    hullC = shipType("Hull C", true);
-    ada = user("ada");
-    ship(ada, hullD, null);
+    seed = HangarFixtures.of(context).withTag(TAG).withCommitted(committed);
+    hullD = seed.shipType("Hull D", false);
+    hullC = seed.shipType("Hull C", true);
+    ada = seed.user("ada");
+    seed.ship(ada, hullD);
     LoanerMatrixFixture matrix =
         new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
-    inTransaction(() -> {
-      matrix.keep(new String[][] {{"Hull D", "Hull C"}});
-      matrix.mapShip("Hull D", hullD);
-      matrix.mapLoaner("Hull C", hullC);
-    });
+    inTransaction(() ->
+        matrix.apply(
+            new String[][] {{"Hull D", "Hull C"}},
+            Map.of("Hull D", List.of(hullD), "Hull C", List.of(hullC))));
   }
 
   @AfterEach
@@ -256,8 +254,8 @@ class P4kLoanerSettlementIntegrationTest {
    */
   private OrgUnit erinsHullDInAUnitWithHerLoanerOutsideIt() {
     OrgUnit unit = squadron();
-    User erin = user("erin");
-    ship(erin, hullD, unit);
+    User erin = seed.user("erin");
+    seed.ship(erin, hullD, ownedBy(unit));
     settlement.afterApply(UUID.randomUUID(), BUILD, settlement.beforeApply());
     assertThat(
             jdbc.update(
@@ -385,32 +383,5 @@ class P4kLoanerSettlementIntegrationTest {
     Squadron squadron = persistedSquadron(squadronRepository, TAG + "-E", null);
     committed.orgUnit(squadron.getId());
     return squadron;
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(committed.user(UUID.randomUUID()));
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    ShipType saved = shipTypeRepository.saveAndFlush(type);
-    committed.shipType(saved.getId());
-    return saved;
-  }
-
-  private void ship(@NotNull User owner, @NotNull ShipType type, @Nullable OrgUnit unit) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    ship.setOwningOrgUnit(unit);
-    shipRepository.saveAndFlush(ship);
   }
 }
