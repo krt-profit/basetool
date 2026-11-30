@@ -2312,9 +2312,46 @@ public final class BackendSeeder {
    * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
    */
   public void dropShipTypeFromGameFiles(String shipTypeId) {
+    updateSeededShipType(
+        "UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?",
+        shipTypeId,
+        "dropShipTypeFromGameFiles");
+  }
+
+  /**
+   * Hides a seeded ship type over JDBC as an admin would, so missions refuse it while existing
+   * references keep it (REQ-P4K-080). Local-stack only.
+   *
+   * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
+   */
+  public void hideShipType(String shipTypeId) {
+    updateSeededShipType(
+        "UPDATE ship_type SET hidden = true WHERE id = ?", shipTypeId, "hideShipType");
+  }
+
+  /**
+   * Makes a seeded ship type a concept ship over JDBC through the administrator's override, so
+   * missions refuse it while existing references keep it (REQ-P4K-081). Local-stack only.
+   *
+   * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
+   */
+  public void forceConceptShip(String shipTypeId) {
+    updateSeededShipType(
+        "UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?",
+        shipTypeId,
+        "forceConceptShip");
+  }
+
+  /**
+   * Runs one constant update of a single ship type over JDBC.
+   *
+   * @param sql the constant update, whose one parameter is the ship type's id
+   * @param shipTypeId the ship type's id
+   * @param caller the public seeder method, named in a failure
+   */
+  private void updateSeededShipType(String sql, String shipTypeId, String caller) {
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
-        PreparedStatement ps =
-            connection.prepareStatement("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?")) {
+        PreparedStatement ps = connection.prepareStatement(sql)) {
       ps.setObject(1, UUID.fromString(shipTypeId));
       if (ps.executeUpdate() != 1) {
         throw new IllegalStateException("No ship type " + shipTypeId);
@@ -2322,7 +2359,7 @@ public final class BackendSeeder {
     } catch (IllegalStateException e) {
       throw e;
     } catch (Exception e) {
-      throw new IllegalStateException("BackendSeeder.dropShipTypeFromGameFiles failed", e);
+      throw new IllegalStateException("BackendSeeder." + caller + " failed", e);
     }
   }
 
