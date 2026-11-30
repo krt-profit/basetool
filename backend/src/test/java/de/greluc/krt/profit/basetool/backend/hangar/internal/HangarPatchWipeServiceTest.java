@@ -67,7 +67,8 @@ class HangarPatchWipeServiceTest {
   @BeforeEach
   void setUp() {
     service =
-        new HangarPatchWipeService(shipRepository, shipRemoval, auditRecorder, liveSyncPublisher);
+        new HangarPatchWipeService(
+            shipRepository, shipRemoval, auditRecorder, new HangarOwnLiveSync(liveSyncPublisher));
   }
 
   @Test

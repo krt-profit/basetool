@@ -30,9 +30,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import java.util.Collection;
 import java.util.HashSet;
@@ -68,7 +65,7 @@ public class HangarCatalogueLoaners implements LoanerGrantsObserver {
   private final ShipTypeRepository shipTypeRepository;
   private final ApplicationEventPublisher eventPublisher;
   private final UserService userService;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -146,9 +143,7 @@ public class HangarCatalogueLoaners implements LoanerGrantsObserver {
     }
     ActorRef actor = userService.currentActor();
     notices.forEach((member, notice) -> {
-      liveSync.publishAfterCommit(
-          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member),
-          List.of(HangarUnitLiveSync.SHIPS));
+      ownLiveSync.shipsChanged(member);
       eventPublisher.publishEvent(
           HangarNotices.hangarChangedByCatalogue(
               member,

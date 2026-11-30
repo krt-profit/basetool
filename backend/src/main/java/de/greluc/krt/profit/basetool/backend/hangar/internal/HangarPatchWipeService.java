@@ -27,9 +27,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -52,7 +49,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   private final ShipRepository shipRepository;
   private final HangarShipRemoval shipRemoval;
   private final AuditRecorder auditRecorder;
-  private final LiveSyncPublisher liveSyncPublisher;
+  private final HangarOwnLiveSync ownLiveSync;
 
   @Override
   @Transactional(readOnly = true)
@@ -78,9 +75,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
             .with("owners", owners.size())
             .with("detachedUnits", detached)
             .with("patchChange", patchChangeId));
-    owners.forEach(owner ->
-        liveSyncPublisher.publishAfterCommit(
-            LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner), List.of("ships")));
+    owners.forEach(ownLiveSync::shipsChanged);
     return new ShipWipeCount(ships.size(), owners.size());
   }
 }
