@@ -68,7 +68,6 @@ import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import de.greluc.krt.profit.basetool.backend.scope.api.OwnerScopeService;
 import java.time.Instant;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -400,7 +399,7 @@ class RefineryOrderServiceLifecycleTest {
       bad.setInputMaterial(null);
 
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(bad)));
+      incoming.addGood(bad);
 
       assertThrows(
           BadRequestException.class, () -> service.createRefineryOrder(OWNER_ID, incoming, null));
@@ -419,7 +418,7 @@ class RefineryOrderServiceLifecycleTest {
 
       RefineryGood bad = newGoodWithInput(INPUT_MATERIAL_ID);
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(bad)));
+      incoming.addGood(bad);
 
       BadRequestException ex =
           assertThrows(
@@ -441,7 +440,7 @@ class RefineryOrderServiceLifecycleTest {
 
       RefineryGood good = newGoodWithInput(INPUT_MATERIAL_ID);
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(good)));
+      incoming.addGood(good);
 
       service.createRefineryOrder(OWNER_ID, incoming, null);
 
@@ -457,7 +456,7 @@ class RefineryOrderServiceLifecycleTest {
       RefineryGood good = newGoodWithInput(INPUT_MATERIAL_ID);
       good.setOutputMaterial(null);
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(good)));
+      incoming.addGood(good);
 
       service.createRefineryOrder(OWNER_ID, incoming, null);
       assertSame(rawInput, good.getOutputMaterial());
@@ -477,7 +476,7 @@ class RefineryOrderServiceLifecycleTest {
       RefineryGood good = newGoodWithInput(INPUT_MATERIAL_ID);
       good.setOutputMaterial(null);
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(good)));
+      incoming.addGood(good);
 
       service.createRefineryOrder(OWNER_ID, incoming, null);
       assertSame(refinedOf, good.getOutputMaterial());
@@ -500,7 +499,7 @@ class RefineryOrderServiceLifecycleTest {
       good.setOutputMaterial(outputStub);
 
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(good)));
+      incoming.addGood(good);
 
       service.createRefineryOrder(OWNER_ID, incoming, null);
       assertSame(refinedOf, good.getOutputMaterial());
@@ -526,7 +525,7 @@ class RefineryOrderServiceLifecycleTest {
       good.setOutputMaterial(outputStub);
 
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(good)));
+      incoming.addGood(good);
 
       assertThrows(
           BadRequestException.class, () -> service.createRefineryOrder(OWNER_ID, incoming, null));
@@ -544,7 +543,7 @@ class RefineryOrderServiceLifecycleTest {
       good.setOutputMaterial(outputStub);
 
       RefineryOrder incoming = freshOrderWithLocation();
-      incoming.setGoods(new HashSet<>(Set.of(good)));
+      incoming.addGood(good);
 
       assertThrows(
           NotFoundException.class, () -> service.createRefineryOrder(OWNER_ID, incoming, null));
@@ -642,8 +641,7 @@ class RefineryOrderServiceLifecycleTest {
 
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setGameDataVersion(2L);
+      RefineryOrderUpdate incoming = currentCounters().gameDataVersion(2L).build();
 
       assertThrows(
           ObjectOptimisticLockingFailureException.class,
@@ -652,18 +650,31 @@ class RefineryOrderServiceLifecycleTest {
     }
 
     @Test
-    void aStaleOrderVersionIsNotChecked() {
+    void anAbsentSectionEcho_isAConflict() {
+      RefineryOrder existing = newSavedOrder();
+
+      when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
+
+      RefineryOrderUpdate incoming = currentCounters().financesVersion(null).build();
+
+      assertThrows(
+          ObjectOptimisticLockingFailureException.class,
+          () -> updateEveryPart(OWNER_ID, incoming, false));
+      verify(refineryOrderRepository, never()).save(any());
+    }
+
+    @Test
+    void theRowVersionIsNotChecked() {
       RefineryOrder existing = newSavedOrder();
       existing.setVersion(5L);
 
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setVersion(2L);
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().build(), false);
 
       verify(refineryOrderRepository).save(existing);
+      assertEquals(5L, existing.getVersion());
     }
 
     @Test
@@ -673,8 +684,7 @@ class RefineryOrderServiceLifecycleTest {
       existing.setStoredAt(java.time.Instant.now());
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setStatus(RefineryOrderStatus.OPEN);
+      RefineryOrderUpdate incoming = currentCounters().status(RefineryOrderStatus.OPEN).build();
 
       BadRequestException ex =
           assertThrows(BadRequestException.class, () -> updateEveryPart(OWNER_ID, incoming, false));
@@ -691,8 +701,8 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setStatus(RefineryOrderStatus.COMPLETED);
+      RefineryOrderUpdate incoming =
+          currentCounters().status(RefineryOrderStatus.COMPLETED).build();
 
       updateEveryPart(OWNER_ID, incoming, false);
 
@@ -706,7 +716,7 @@ class RefineryOrderServiceLifecycleTest {
 
       assertThrows(
           AccessDeniedException.class,
-          () -> updateEveryPart(OTHER_USER_ID, new RefineryOrder(), false));
+          () -> updateEveryPart(OTHER_USER_ID, currentCounters().build(), false));
     }
 
     @Test
@@ -716,7 +726,8 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
 
       assertThrows(
-          AccessDeniedException.class, () -> updateEveryPart(OWNER_ID, new RefineryOrder(), false));
+          AccessDeniedException.class,
+          () -> updateEveryPart(OWNER_ID, currentCounters().build(), false));
     }
 
     @Test
@@ -725,7 +736,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      updateEveryPart(OTHER_USER_ID, new RefineryOrder(), true);
+      updateEveryPart(OTHER_USER_ID, currentCounters().build(), true);
 
       verify(refineryOrderRepository).save(existing);
     }
@@ -739,9 +750,11 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
       when(userService.currentActor()).thenReturn(new ActorRef(OTHER_USER_ID, "Bob"));
-      RefineryOrder details = new RefineryOrder();
-      details.setStartedAt(Instant.parse("2026-01-01T10:00:00Z"));
-      details.setDurationMinutes(90L);
+      RefineryOrderUpdate details =
+          currentCounters()
+              .startedAt(Instant.parse("2026-01-01T10:00:00Z"))
+              .durationMinutes(90L)
+              .build();
 
       updateEveryPart(OTHER_USER_ID, details, true);
 
@@ -762,9 +775,11 @@ class RefineryOrderServiceLifecycleTest {
       existing.setReadyNotifiedAt(marker);
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
-      RefineryOrder details = new RefineryOrder();
-      details.setStartedAt(Instant.parse("2026-01-01T10:00:00Z"));
-      details.setDurationMinutes(30L);
+      RefineryOrderUpdate details =
+          currentCounters()
+              .startedAt(Instant.parse("2026-01-01T10:00:00Z"))
+              .durationMinutes(30L)
+              .build();
 
       updateEveryPart(OWNER_ID, details, false);
 
@@ -778,8 +793,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
       when(userService.currentActor()).thenReturn(new ActorRef(OTHER_USER_ID, "Bob"));
-      RefineryOrder details = new RefineryOrder();
-      details.setStatus(RefineryOrderStatus.CANCELED);
+      RefineryOrderUpdate details = currentCounters().status(RefineryOrderStatus.CANCELED).build();
 
       updateEveryPart(OTHER_USER_ID, details, true);
 
@@ -793,10 +807,7 @@ class RefineryOrderServiceLifecycleTest {
       when(locationRepository.findById(LOCATION_ID)).thenReturn(Optional.of(refineryLocation));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setLocation(refineryLocation);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().location(refineryLocation).build(), false);
 
       assertSame(refineryLocation, existing.getLocation());
     }
@@ -811,10 +822,7 @@ class RefineryOrderServiceLifecycleTest {
       when(locationRepository.findById(place.getId())).thenReturn(Optional.of(place));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setLocation(place);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().location(place).build(), false);
 
       assertSame(place, existing.getLocation());
       verify(refineryOrderRepository).save(existing);
@@ -829,8 +837,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(locationRepository.findById(place.getId())).thenReturn(Optional.of(place));
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setLocation(place);
+      RefineryOrderUpdate incoming = currentCounters().location(place).build();
 
       assertThrows(
           LocationNotOfferedException.class, () -> updateEveryPart(OWNER_ID, incoming, false));
@@ -845,10 +852,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setMissionId(null);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().missionId(null).build(), false);
       assertNull(existing.getMissionId());
       verifyNoInteractions(missionParticipantRepository);
     }
@@ -860,10 +864,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setMissionReferenceWithoutId(true);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().missionReferenceWithoutId(true).build(), false);
 
       assertEquals(MISSION_ID, existing.getMissionId());
       verifyNoInteractions(missionParticipantRepository);
@@ -880,10 +881,7 @@ class RefineryOrderServiceLifecycleTest {
           .thenReturn(Optional.of(new MissionParticipant()));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setMissionId(MISSION_ID);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().missionId(MISSION_ID).build(), false);
       assertEquals(MISSION_ID, existing.getMissionId());
     }
 
@@ -897,8 +895,7 @@ class RefineryOrderServiceLifecycleTest {
       when(missionParticipantRepository.findByMissionIdAndUserId(MISSION_ID, OWNER_ID))
           .thenReturn(Optional.empty());
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setMissionId(MISSION_ID);
+      RefineryOrderUpdate incoming = currentCounters().missionId(MISSION_ID).build();
 
       assertThrows(
           MissionParticipantRequiredException.class,
@@ -914,10 +911,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setMissionId(MISSION_ID);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().missionId(MISSION_ID).build(), false);
 
       assertEquals(MISSION_ID, existing.getMissionId());
       verifyNoInteractions(missionParticipantRepository);
@@ -931,7 +925,7 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      updateEveryPart(OWNER_ID, new RefineryOrder(), false);
+      updateEveryPart(OWNER_ID, currentCounters().build(), false);
       assertNull(existing.getRefiningMethod());
     }
 
@@ -942,23 +936,21 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setStatus(RefineryOrderStatus.IN_PROGRESS);
-
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(
+          OWNER_ID, currentCounters().status(RefineryOrderStatus.IN_PROGRESS).build(), false);
       assertEquals(RefineryOrderStatus.IN_PROGRESS, existing.getStatus());
     }
 
     @Test
     void statusNullInIncoming_preservesExistingStatus() {
       RefineryOrder existing = newSavedOrder();
-      existing.setStatus(RefineryOrderStatus.OPEN);
+      existing.setStatus(RefineryOrderStatus.IN_PROGRESS);
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      updateEveryPart(OWNER_ID, new RefineryOrder(), false);
+      updateEveryPart(OWNER_ID, currentCounters().build(), false);
       assertEquals(
-          RefineryOrderStatus.OPEN,
+          RefineryOrderStatus.IN_PROGRESS,
           existing.getStatus(),
           "null incoming status must NOT overwrite the existing one");
     }
@@ -969,10 +961,8 @@ class RefineryOrderServiceLifecycleTest {
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setExpenses(0.0);
-      incoming.setOtherExpenses(0.0);
-      incoming.setOreSales(0.0);
+      RefineryOrderUpdate incoming =
+          currentCounters().expenses(0.0).otherExpenses(0.0).oreSales(0.0).build();
 
       updateEveryPart(OWNER_ID, incoming, false);
       assertNull(existing.getExpenses());
@@ -984,20 +974,72 @@ class RefineryOrderServiceLifecycleTest {
     void goodsWithoutAnIdReplaceTheGoodsTheRequestDoesNotName() {
       RefineryGood preexisting = heldGood(UUID.randomUUID());
       RefineryOrder existing = newSavedOrder();
-      existing.setGoods(new HashSet<>(Set.of(preexisting)));
+      existing.addGood(preexisting);
 
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(materialRepository.findById(INPUT_MATERIAL_ID)).thenReturn(Optional.of(rawInput));
       when(refineryOrderRepository.save(existing)).thenReturn(existing);
 
       RefineryGood replacement = newGoodWithInput(INPUT_MATERIAL_ID);
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setGoods(new HashSet<>(Set.of(replacement)));
 
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().goods(List.of(replacement)).build(), false);
 
       assertEquals(1, existing.getGoods().size());
       assertSame(replacement, existing.getGoods().iterator().next());
+      assertSame(existing, replacement.getRefineryOrder());
+    }
+
+    @Test
+    void goodsNotSupplied_leaveTheHeldGoodsAsTheyAre() {
+      RefineryGood held = heldGood(UUID.randomUUID());
+      RefineryOrder existing = newSavedOrder();
+      existing.addGood(held);
+
+      when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
+      when(refineryOrderRepository.save(existing)).thenReturn(existing);
+
+      updateEveryPart(OWNER_ID, currentCounters().goods(null).build(), false);
+
+      assertEquals(Set.of(held), existing.getGoods());
+      assertEquals(1L, existing.getGameDataVersion());
+      verifyNoInteractions(materialRepository);
+    }
+
+    @Test
+    void anEmptyGoodsList_removesEveryHeldGood() {
+      RefineryOrder existing = newSavedOrder();
+      existing.addGood(heldGood(UUID.randomUUID()));
+
+      when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
+      when(refineryOrderRepository.save(existing)).thenReturn(existing);
+
+      updateEveryPart(OWNER_ID, currentCounters().goods(List.of()).build(), false);
+
+      assertTrue(existing.getGoods().isEmpty());
+    }
+
+    @Test
+    void goodsOutsideTheWrittenParts_areNotApplied() {
+      RefineryGood held = heldGood(UUID.randomUUID());
+      RefineryOrder existing = newSavedOrder();
+      existing.addGood(held);
+
+      when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
+      when(refineryOrderRepository.save(existing)).thenReturn(existing);
+
+      service.updateRefineryOrderParts(
+          OWNER_ID,
+          ORDER_ID,
+          RefineryOrderUpdate.builder()
+              .financesVersion(0L)
+              .goods(List.of(newGoodWithInput(INPUT_MATERIAL_ID)))
+              .build(),
+          EnumSet.of(RefineryOrderPart.FINANCES),
+          false);
+
+      assertEquals(Set.of(held), existing.getGoods());
+      assertEquals(0L, existing.getGameDataVersion());
+      assertEquals(1L, existing.getFinancesVersion());
     }
 
     @Test
@@ -1005,7 +1047,7 @@ class RefineryOrderServiceLifecycleTest {
       UUID heldId = UUID.randomUUID();
       RefineryGood held = heldGood(heldId);
       RefineryOrder existing = newSavedOrder();
-      existing.setGoods(new HashSet<>(Set.of(held)));
+      existing.addGood(held);
 
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(materialRepository.findById(INPUT_MATERIAL_ID)).thenReturn(Optional.of(rawInput));
@@ -1017,10 +1059,8 @@ class RefineryOrderServiceLifecycleTest {
       edited.setOutputQuantity(30);
       edited.setQuality(800);
       RefineryGood added = newGoodWithInput(INPUT_MATERIAL_ID);
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setGoods(new HashSet<>(Set.of(edited, added)));
 
-      updateEveryPart(OWNER_ID, incoming, false);
+      updateEveryPart(OWNER_ID, currentCounters().goods(List.of(edited, added)).build(), false);
 
       assertEquals(2, existing.getGoods().size());
       assertTrue(existing.getGoods().stream().anyMatch(good -> good == held));
@@ -1034,15 +1074,14 @@ class RefineryOrderServiceLifecycleTest {
     @Test
     void aGoodCarryingAnIdTheOrderDoesNotHoldIsRefused() {
       RefineryOrder existing = newSavedOrder();
-      existing.setGoods(new HashSet<>(Set.of(heldGood(UUID.randomUUID()))));
+      existing.addGood(heldGood(UUID.randomUUID()));
 
       when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(existing));
       when(materialRepository.findById(INPUT_MATERIAL_ID)).thenReturn(Optional.of(rawInput));
 
       RefineryGood foreign = newGoodWithInput(INPUT_MATERIAL_ID);
       foreign.setId(UUID.randomUUID());
-      RefineryOrder incoming = new RefineryOrder();
-      incoming.setGoods(new HashSet<>(Set.of(foreign)));
+      RefineryOrderUpdate incoming = currentCounters().goods(List.of(foreign)).build();
 
       BadRequestException ex =
           assertThrows(BadRequestException.class, () -> updateEveryPart(OWNER_ID, incoming, false));
@@ -1226,7 +1265,6 @@ class RefineryOrderServiceLifecycleTest {
     o.setVersion(1L);
     o.setOwner(owner);
     o.setStatus(RefineryOrderStatus.OPEN);
-    o.setGoods(new HashSet<>());
     return o;
   }
 
@@ -1241,9 +1279,15 @@ class RefineryOrderServiceLifecycleTest {
     when(locationRepository.findById(LOCATION_ID)).thenReturn(Optional.of(refineryLocation));
   }
 
-  private RefineryOrder updateEveryPart(UUID userId, RefineryOrder details, boolean isLogistician) {
+  private RefineryOrder updateEveryPart(
+      UUID userId, RefineryOrderUpdate update, boolean isLogistician) {
     return service.updateRefineryOrderParts(
-        userId, ORDER_ID, details, EnumSet.allOf(RefineryOrderPart.class), isLogistician);
+        userId, ORDER_ID, update, EnumSet.allOf(RefineryOrderPart.class), isLogistician);
+  }
+
+  /** Starts an update that echoes both counters of an order {@link #newSavedOrder} built. */
+  private static RefineryOrderUpdate.RefineryOrderUpdateBuilder currentCounters() {
+    return RefineryOrderUpdate.builder().gameDataVersion(0L).financesVersion(0L);
   }
 
   private RefineryGood heldGood(UUID id) {

@@ -406,6 +406,6 @@ public class RefineryOrderController {
   private RefineryOrder update(
       UUID userId, UUID orderId, RefineryOrderUpdateRequest request, boolean isLogistician) {
     return refineryOrderService.updateRefineryOrderParts(
-        userId, orderId, mapper.toEntity(request), request.parts(), isLogistician);
+        userId, orderId, mapper.toUpdate(request), request.parts(), isLogistician);
   }
 }

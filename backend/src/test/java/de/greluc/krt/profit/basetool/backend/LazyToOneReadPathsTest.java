@@ -384,8 +384,7 @@ class LazyToOneReadPathsTest {
         good.setInputQuantity(100);
         good.setOutputMaterial(refined);
         good.setOutputQuantity(50);
-        good.setRefineryOrder(order);
-        order.getGoods().add(good);
+        order.addGood(good);
         seed.pendingOrders.add(order);
 
         User member = newUser("lazy-member-" + tag + "-" + i, seed);

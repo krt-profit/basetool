@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethod;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethodRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -176,9 +178,7 @@ public class RefineryOrderService {
       order.setRefiningMethod(null);
     }
 
-    if (order.getGoods() != null) {
-      order.getGoods().forEach(good -> resolveGood(good, order));
-    }
+    order.getGoods().forEach(this::resolveGood);
 
     if (order.getStartedAt() == null) {
       order.setStartedAt(Instant.now());
@@ -239,11 +239,11 @@ public class RefineryOrderService {
   /**
    * Updates the named parts of a refinery order and leaves the others as they are
    * (REQ-REFINERY-029). Each section among the parts is checked against the counter the caller
-   * echoed on {@code details} and raised by one; the mission link is not checked.
+   * echoed on {@code update} and raised by one; the mission link is not checked.
    *
    * @param userId the acting member, or the owner when a logistician acts
    * @param orderId the order
-   * @param details the transient order holding the requested values and the echoed counters
+   * @param update the requested values and the echoed counters
    * @param parts the parts to write; an empty set writes nothing
    * @param isLogistician whether the caller is a logistician of the order's unit
    * @return the saved order
@@ -258,26 +258,26 @@ public class RefineryOrderService {
   public RefineryOrder updateRefineryOrderParts(
       @NotNull UUID userId,
       @NotNull UUID orderId,
-      @NotNull RefineryOrder details,
+      @NotNull RefineryOrderUpdate update,
       @NotNull Set<RefineryOrderPart> parts,
       boolean isLogistician) {
     RefineryOrder order = RefineryOrders.requireLocked(refineryOrderRepository, orderId);
     for (RefineryOrderPart part : parts) {
       RefineryOrderSection section = part.section();
       if (section != null) {
-        section.check(order, section.read(details));
+        section.check(order, section.echo(update));
       }
     }
-    return update(userId, order, details, parts, isLogistician);
+    return update(userId, order, update, parts, isLogistician);
   }
 
   /**
-   * Applies the named parts of {@code details} to the locked order and raises the counter of each
+   * Applies the named parts of {@code update} to the locked order and raises the counter of each
    * section written.
    *
    * @param userId the acting member, or the owner when a logistician acts
    * @param order the locked, managed order
-   * @param details the transient order holding the requested values
+   * @param update the requested values
    * @param parts the parts to write
    * @param isLogistician whether the caller is a logistician of the order's unit
    * @return the saved order
@@ -285,7 +285,7 @@ public class RefineryOrderService {
   private RefineryOrder update(
       @NotNull UUID userId,
       @NotNull RefineryOrder order,
-      @NotNull RefineryOrder details,
+      @NotNull RefineryOrderUpdate update,
       @NotNull Set<RefineryOrderPart> parts,
       boolean isLogistician) {
     if (!isLogistician
@@ -300,13 +300,13 @@ public class RefineryOrderService {
 
     final RefineryOrderStatus previousStatus = order.getStatus();
     final boolean runTimeChanged =
-        parts.contains(RefineryOrderPart.GAME_DATA) && applyGameData(order, details);
+        parts.contains(RefineryOrderPart.GAME_DATA) && applyGameData(order, update);
     if (parts.contains(RefineryOrderPart.MISSION_LINK)) {
-      applyMissionLink(order, details);
+      applyMissionLink(order, update);
     }
     if (parts.contains(RefineryOrderPart.FINANCES)) {
       RefineryOrderEdits.setFinances(
-          order, details.getExpenses(), details.getOtherExpenses(), details.getOreSales());
+          order, update.expenses(), update.otherExpenses(), update.oreSales());
     }
     for (RefineryOrderPart part : parts) {
       RefineryOrderSection section = part.section();
@@ -334,16 +334,16 @@ public class RefineryOrderService {
    * reference without an id leaves the link as it is, no reference unlinks it.
    *
    * @param order the locked, managed order
-   * @param details the transient order holding the requested link
+   * @param update the update holding the requested link
    * @throws MissionParticipantRequiredException when the owner does not take part in the mission
    */
-  private void applyMissionLink(@NotNull RefineryOrder order, @NotNull RefineryOrder details) {
-    UUID requestedMissionId = details.getMissionId();
+  private void applyMissionLink(@NotNull RefineryOrder order, @NotNull RefineryOrderUpdate update) {
+    UUID requestedMissionId = update.missionId();
     if (requestedMissionId != null) {
       if (!requestedMissionId.equals(order.getMissionId())) {
         order.setMissionId(resolveMissionForOwner(requestedMissionId, order.getOwner()));
       }
-    } else if (!details.isMissionReferenceWithoutId()) {
+    } else if (!update.missionReferenceWithoutId()) {
       order.setMissionId(null);
     }
   }
@@ -353,39 +353,41 @@ public class RefineryOrderService {
    * the ready marker so the run is announced again (REQ-REFINERY-023).
    *
    * @param order the locked, managed order
-   * @param details the transient order holding the requested values
+   * @param update the update holding the requested values
    * @return {@code true} when the start or the duration changed
    * @throws BadRequestException when the order is already stored and the status would change
    */
-  private boolean applyGameData(@NotNull RefineryOrder order, @NotNull RefineryOrder details) {
-    RefineryOrderEdits.requireStatusUnlocked(order, details.getStatus());
-    if (details.getLocation() != null && details.getLocation().getId() != null) {
+  private boolean applyGameData(@NotNull RefineryOrder order, @NotNull RefineryOrderUpdate update) {
+    RefineryOrderEdits.requireStatusUnlocked(order, update.status());
+    Location location = update.location();
+    if (location != null && location.getId() != null) {
       order.setLocation(
-          RefineryOrderEdits.offeredOrCurrent(
-              locationRepository, order, details.getLocation().getId()));
+          RefineryOrderEdits.offeredOrCurrent(locationRepository, order, location.getId()));
       RefineryOrderEdits.requireRefinery(order.getLocation());
     }
 
-    if (details.getRefiningMethod() != null && details.getRefiningMethod().getId() != null) {
+    RefiningMethod method = update.refiningMethod();
+    if (method == null) {
+      order.setRefiningMethod(null);
+    } else if (method.getId() != null) {
       order.setRefiningMethod(
           Entities.require(
-              refiningMethodRepository.findById(details.getRefiningMethod().getId()),
+              refiningMethodRepository.findById(method.getId()),
               "error.refining_method.not_found"));
-    } else if (details.getRefiningMethod() == null) {
-      order.setRefiningMethod(null);
     }
 
     final boolean runTimeChanged =
         RefineryOrderEdits.setRunTime(
             order,
-            details.getStartedAt() != null ? details.getStartedAt() : Instant.now(),
-            details.getDurationMinutes());
-    if (details.getStatus() != null) {
-      order.setStatus(details.getStatus());
+            update.startedAt() != null ? update.startedAt() : Instant.now(),
+            update.durationMinutes());
+    if (update.status() != null) {
+      order.setStatus(update.status());
     }
 
-    if (details.getGoods() != null) {
-      setGoods(order, details.getGoods());
+    List<RefineryGood> goods = update.goods();
+    if (goods != null) {
+      replaceGoods(order, goods);
     }
     return runTimeChanged;
   }
@@ -398,13 +400,13 @@ public class RefineryOrderService {
    * @param goods every good the order holds afterwards, transient with id-only material references
    * @throws BadRequestException when a good names an id the order does not hold, or names one twice
    */
-  private void setGoods(@NotNull RefineryOrder order, @NotNull Set<RefineryGood> goods) {
+  private void replaceGoods(@NotNull RefineryOrder order, @NotNull List<RefineryGood> goods) {
     Map<UUID, RefineryGood> held = new HashMap<>();
     order.getGoods().forEach(good -> held.put(good.getId(), good));
     Set<UUID> kept = new HashSet<>();
     List<RefineryGood> added = new ArrayList<>();
     for (RefineryGood good : goods) {
-      resolveGood(good, order);
+      resolveGood(good);
       if (good.getId() == null) {
         added.add(good);
         continue;
@@ -419,20 +421,19 @@ public class RefineryOrderService {
       row.setOutputQuantity(good.getOutputQuantity());
       row.setQuality(good.getQuality());
     }
-    order.getGoods().removeIf(good -> !kept.contains(good.getId()));
-    order.getGoods().addAll(added);
+    order.removeGoodsIf(good -> !kept.contains(good.getId()));
+    added.forEach(order::addGood);
   }
 
   /**
-   * Resolves and validates a good's input and output materials and sets its order back-reference.
+   * Resolves and validates a good's input and output materials.
    *
    * <p>The input material must be {@code RAW} or a manual raw material; the output must match or
    * derive from its refined material.
    *
    * @param good the transient good with id-only material references; mutated in place
-   * @param order the owning order wired as the good's back-reference
    */
-  private void resolveGood(RefineryGood good, RefineryOrder order) {
+  private void resolveGood(@NotNull RefineryGood good) {
     if (good.getInputMaterial() != null && good.getInputMaterial().getId() != null) {
       Material inMat =
           Entities.require(
@@ -459,7 +460,6 @@ public class RefineryOrderService {
     } else {
       throw new BadRequestException("error.refinery_order.input_material_required");
     }
-    good.setRefineryOrder(order);
   }
 
   /**

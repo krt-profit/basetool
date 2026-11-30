@@ -477,8 +477,7 @@ class RefineryOrderRepositoryListFilterTest {
     good.setOutputMaterial(output);
     good.setOutputQuantity(80);
     good.setQuality(500);
-    good.setRefineryOrder(order);
-    order.getGoods().add(good);
+    order.addGood(good);
   }
 
   /** Flushes the seeded rows, then clears the context so the reads hit the database. */

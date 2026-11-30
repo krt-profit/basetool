@@ -20,12 +20,19 @@
 package de.greluc.krt.profit.basetool.frontend.shell.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import de.greluc.krt.profit.basetool.frontend.shell.model.OssComponent;
 import de.greluc.krt.profit.basetool.frontend.shell.model.OssLicense;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
@@ -37,7 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Pins the licence notice of REQ-UI-021 at both ends: the grouping {@link OssLicenseCatalog} does,
  * and the report the build actually generates — the half a unit test with a hand-written file could
- * never catch going missing.
+ * never catch going missing — down to the jars the frontend boot jar carries.
  */
 @DisplayName("Open-source licence catalog")
 class OssLicenseCatalogTest {
@@ -54,6 +61,16 @@ class OssLicenseCatalogTest {
           "MIT",
           "MIT-0",
           "MPL-2.0");
+
+  /** The folder of a Spring Boot jar that holds its libraries. */
+  private static final String BOOT_LIB = "BOOT-INF/lib/";
+
+  /**
+   * File-name prefixes of the boot-jar libraries the page leaves out: the project's own, and the
+   * jar-mode tools the image's extract step does not keep.
+   */
+  private static final List<String> UNLISTED_BOOT_JARS =
+      List.of("logging-support-", "technical-support-", "spring-boot-jarmode-tools-");
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
 
@@ -78,7 +95,28 @@ class OssLicenseCatalogTest {
     assertThat(springCore.modules()).contains("backend", "frontend", "ingest");
     assertThat(find(components, "org.flywaydb:flyway-core").modules()).containsExactly("backend");
     assertThat(find(components, "Lato").modules())
-        .containsExactly("backend", "frontend", "keycloak-theme");
+        .containsExactly("backend", "frontend", "keycloak-theme", "maintenance");
+    assertThat(find(components, "Keycloak").modules()).containsExactly("sandbox-keycloak");
+  }
+
+  @Test
+  @DisplayName("every module chip the page renders has a label in both bundles")
+  void everyModuleChipHasALabel() throws IOException {
+    Set<String> modules =
+        components().stream().flatMap(c -> c.modules().stream()).collect(Collectors.toSet());
+
+    assertThat(modules).isNotEmpty();
+    for (String bundle : List.of("messages_de.properties", "messages_en.properties")) {
+      Properties labels = new Properties();
+      try (InputStream in = new ClassPathResource(bundle).getInputStream()) {
+        labels.load(in);
+      }
+      for (String module : modules) {
+        assertThat(labels.getProperty("licenses.module." + module))
+            .as(bundle + ": " + module)
+            .isNotBlank();
+      }
+    }
   }
 
   @Test
@@ -88,6 +126,56 @@ class OssLicenseCatalogTest {
         .extracting(OssComponent::name)
         .noneMatch(name -> name.startsWith("org.aspectj:"))
         .doesNotContain("org.springframework:spring-aspects");
+  }
+
+  @Test
+  @DisplayName("only packed libraries are listed: no dev tool, starter or platform root (ADR-0423)")
+  void onlyPackedLibrariesAreListed() {
+    List<String> names = components().stream().map(OssComponent::name).toList();
+
+    assertThat(names)
+        .contains("org.springframework.boot:spring-boot")
+        .doesNotContain(
+            "org.springframework.boot:spring-boot-devtools",
+            "com.squareup.okhttp3:okhttp",
+            "com.squareup.okio:okio")
+        .noneMatch(name -> name.startsWith("org.springframework.boot:spring-boot-starter"));
+  }
+
+  @Test
+  @DisplayName("the frontend rows name exactly the third-party jars of the frontend boot jar")
+  void frontendRowsMatchTheBootJar() throws IOException {
+    String bootJar = System.getProperty("basetool.frontendBootJar");
+    assertThat(bootJar).as("Gradle passes the boot jar as basetool.frontendBootJar").isNotBlank();
+
+    List<String> jars;
+    try (ZipFile zip = new ZipFile(bootJar)) {
+      jars =
+          zip.stream()
+              .map(ZipEntry::getName)
+              .filter(name -> name.startsWith(BOOT_LIB) && name.endsWith(".jar"))
+              .map(name -> name.substring(BOOT_LIB.length()))
+              .filter(name -> UNLISTED_BOOT_JARS.stream().noneMatch(name::startsWith))
+              .toList();
+    }
+    List<String> rows =
+        components().stream()
+            .filter(c -> c.name().contains(":") && c.modules().contains("frontend"))
+            .map(c -> c.name().substring(c.name().indexOf(':') + 1) + "-" + c.version())
+            .toList();
+
+    assertSoftly(softly -> {
+      softly
+          .assertThat(jars)
+          .as("jars in BOOT-INF/lib that no frontend row names")
+          .filteredOn(jar -> rows.stream().noneMatch(row -> isJarOf(jar, row)))
+          .isEmpty();
+      softly
+          .assertThat(rows)
+          .as("frontend rows with no jar in BOOT-INF/lib")
+          .filteredOn(row -> jars.stream().noneMatch(jar -> isJarOf(jar, row)))
+          .isEmpty();
+    });
   }
 
   @Test
@@ -184,6 +272,17 @@ class OssLicenseCatalogTest {
         .filter(c -> c.name().equals(name))
         .findFirst()
         .orElseThrow(() -> new AssertionError(name + " is not in the generated report"));
+  }
+
+  /**
+   * Whether a boot-jar library is the artifact a row names, with or without a classifier.
+   *
+   * @param jar a file name in {@code BOOT-INF/lib}
+   * @param row the row's {@code artifact-version}
+   * @return {@code true} when the jar is that artifact's main or classified jar
+   */
+  private static boolean isJarOf(String jar, String row) {
+    return jar.equals(row + ".jar") || jar.startsWith(row + "-");
   }
 
   /**

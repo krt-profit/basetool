@@ -1071,6 +1071,11 @@ denormalise (`nameDe`, `materialNameDe`, `manufacturerNameDe`). Search, filters,
 and every value sent back to the server stay on `name`. Admin pages where an admin edits or maps a
 name, and the file exports (the handover report PDF, the purchasing CSV), show `name`.
 
+The German SC Wiki descriptions (`description_de`, read from the API's `de_DE`) are the Star Citizen
+Community Translation Team's work under CC BY-NC-SA 4.0. A change that shows one on a page or in a
+file export adds, in the same change, that licence's notice where the text appears: the authors,
+the licence with its link, and whether the text was changed.
+
 **Enforced by:** `P4kNamesTest`, `LocalisedNamesTest`, `:frontend:testLocalisedNameJs`,
 `:frontend:testCatalogueAdminJs`,
 `ShipTypeMapperTest`, `ShipDataPageControllerMvcTest`, `ItemPickerLabelsTest`,
