@@ -20,7 +20,8 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 /**
- * Which cell of the loaner table a text comes from; the constant names are the backend's (REQ-HANGAR-027).
+ * Which cell of the loaner table a text comes from; the constant names are the backend's
+ * (REQ-HANGAR-027).
  */
 public enum LoanerTextKind {
   /** A ship cell: the ship a holder pledged; it may map to any ship type. */

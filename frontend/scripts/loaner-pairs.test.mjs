@@ -178,7 +178,8 @@ function page(search = '') {
     );
     list.append(...types);
     const details = ['kraken', 'idris'].map(
-        (id) => new FakeElement('section', { 'data-loaner-pairs-detail': '', 'data-granting-id': id }),
+        (id) =>
+            new FakeElement('section', { 'data-loaner-pairs-detail': '', 'data-granting-id': id }),
     );
     /**
      * @param {string} loaner the loaner type id
@@ -206,7 +207,10 @@ function page(search = '') {
         );
         return row.append(group);
     };
-    details[0].append(pair('polaris', 'ARTICLE', 'AUTOMATIC'), pair('carrack', 'OWN_ENTRY', 'GRANT'));
+    details[0].append(
+        pair('polaris', 'ARTICLE', 'AUTOMATIC'),
+        pair('carrack', 'OWN_ENTRY', 'GRANT'),
+    );
     panel.append(list, ...details);
     root.append(panel);
 

@@ -150,9 +150,9 @@ public class AdminLoanerMatrixPageController {
   }
 
   /**
-   * Reads the tab's content and the banner's waiting revision into the model: the content under
-   * the tab's attribute, its empty stand-in after a failed read, and whether it could be read under
-   * the attribute with {@code Available} appended.
+   * Reads the tab's content and the banner's waiting revision into the model: the content under the
+   * tab's attribute, its empty stand-in after a failed read, and whether it could be read under the
+   * attribute with {@code Available} appended.
    *
    * @param tab the tab
    * @param fragment the requested fragment; the tab's own renders only the tab's content

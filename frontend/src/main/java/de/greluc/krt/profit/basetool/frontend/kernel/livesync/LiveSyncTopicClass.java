@@ -353,8 +353,8 @@ public enum LiveSyncTopicClass {
    * (the applied runs and the import-due banner), {@code review} (the open review cases), {@code
    * loaner-revisions} (the loaner matrix revisions and the last read), {@code loaner-texts} (the
    * matrix's texts and their mappings) and {@code loaner-pairs} (the pair overrides), authorized
-   * locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it after an
-   * admin's change, a review resolution, an APPLY and every loaner matrix read, mapping and
+   * locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it after
+   * an admin's change, a review resolution, an APPLY and every loaner matrix read, mapping and
    * override (REQ-P4K-035, REQ-P4K-038, REQ-P4K-043, REQ-P4K-048, REQ-HANGAR-026, REQ-HANGAR-029,
    * REQ-HANGAR-038, REQ-FE-015).
    */

@@ -71,7 +71,10 @@ export function initLoanerRevisionRollback(sections) {
         chosen = revision;
         const message = part('[data-loaner-rollback-message]');
         if (message) {
-            message.textContent = formatLoanerMessage(LOANER_MATRIX_MSG.rollbackConfirm, revision.stamp);
+            message.textContent = formatLoanerMessage(
+                LOANER_MATRIX_MSG.rollbackConfirm,
+                revision.stamp,
+            );
         }
         const impact = part('[data-loaner-rollback-impact]');
         if (impact) {

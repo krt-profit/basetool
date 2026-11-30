@@ -119,7 +119,9 @@ class HangarBackendClientTest {
     backend.expect("GET", "/api/v1/org-units/me/pickable");
   }
 
-  /** The admin member hangar's read carries the filter „Alle · Schiffe · Loaner" and the hide marks. */
+  /**
+   * The admin member hangar's read carries the filter „Alle · Schiffe · Loaner" and the hide marks.
+   */
   @Test
   void theMemberHangarReadCarriesTheKindAndTheHideMarks() {
     backend.answerJson(EMPTY_PAGE);
@@ -130,8 +132,11 @@ class HangarBackendClientTest {
 
     backend.expect(
         "GET",
-        "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=50&kind=LOANER&visibility=ALL");
-    backend.expect("GET", "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=1&kind=SHIP");
+        "/api/v1/hangar/admin/users/"
+            + MEMBER
+            + "/ships?page=0&size=50&kind=LOANER&visibility=ALL");
+    backend.expect(
+        "GET", "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=1&kind=SHIP");
   }
 
   /** The box „Nicht flugbereit" reads its unpaged rows with the overview's encoded search. */

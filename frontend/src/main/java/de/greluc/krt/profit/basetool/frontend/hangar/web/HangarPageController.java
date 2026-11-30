@@ -196,7 +196,7 @@ public class HangarPageController {
     if (!model.containsAttribute("shipForm")) {
       model.addAttribute("shipForm", new ShipForm());
     }
-    String effectiveSearch = filter.search();
+    final String effectiveSearch = filter.search();
     ShipListQuery listed = filter.query();
 
     AtomicBoolean shipsFailed = new AtomicBoolean(false);

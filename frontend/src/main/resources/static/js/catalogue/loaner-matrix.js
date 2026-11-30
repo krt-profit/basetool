@@ -44,7 +44,7 @@ function announceOutcome(result) {
     switch (outcome) {
         case 'NEW_REVISION':
             showFrontendSuccessToast(
-                formatLoanerMessage(LOANER_MATRIX_MSG.readNew, result ? result.rows : 0),
+                formatLoanerMessage(LOANER_MATRIX_MSG.readNew, result?.rows ?? 0),
             );
             return;
         case 'UNCHANGED':

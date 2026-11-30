@@ -80,7 +80,9 @@ export function initLoanerRevisionApply(sections) {
             onSuccess() {
                 chosen = null;
                 krtModal.close(MODAL);
-                showFrontendSuccessToast(formatLoanerMessage(LOANER_MATRIX_MSG.applied, revision.stamp));
+                showFrontendSuccessToast(
+                    formatLoanerMessage(LOANER_MATRIX_MSG.applied, revision.stamp),
+                );
             },
             onConflict() {
                 chosen = null;

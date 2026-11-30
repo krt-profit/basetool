@@ -69,10 +69,9 @@ class ShipTypeAdminBackendClientTest {
   void aStaleCounterFails() {
     backend.answerProblem(409, "OPTIMISTIC_LOCK");
 
-    assertThatThrownBy(
-            () ->
-                client.setConceptOverride(
-                    SHIP_TYPE, new ConceptOverrideRequest(ConceptOverride.AUTOMATIC, 1L)))
+    assertThatThrownBy(() ->
+            client.setConceptOverride(
+                SHIP_TYPE, new ConceptOverrideRequest(ConceptOverride.AUTOMATIC, 1L)))
         .isInstanceOf(BackendServiceException.class);
   }
 }

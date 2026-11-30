@@ -259,7 +259,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
   void readNowRelaysToTheBackendAndAnswersTheOutcome() throws Exception {
     when(backendApiClient.post(
             eq(OVERVIEW_URI + "/read"), isNull(), eq(LoanerMatrixReadResultDto.class)))
-        .thenReturn(new LoanerMatrixReadResultDto(
+        .thenReturn(
+            new LoanerMatrixReadResultDto(
                 LoanerMatrixReadOutcome.UNCHANGED, UUID.randomUUID(), "stamp", 52));
 
     mockMvc

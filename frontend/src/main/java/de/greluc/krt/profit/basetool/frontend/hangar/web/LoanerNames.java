@@ -55,7 +55,9 @@ public class LoanerNames {
    * @return the shown names, comma-separated, empty without types
    */
   public @NotNull String shown(@Nullable List<ShipTypeNameDto> types, @Nullable Locale locale) {
-    return types == null ? "" : join(types.stream().limit(TAG_NAMES).toList(), locale, LIST_SEPARATOR);
+    return types == null
+        ? ""
+        : join(types.stream().limit(TAG_NAMES).toList(), locale, LIST_SEPARATOR);
   }
 
   /**
@@ -101,6 +103,8 @@ public class LoanerNames {
    */
   private static @NotNull String join(
       @NotNull List<ShipTypeNameDto> types, @Nullable Locale locale, @NotNull String separator) {
-    return types.stream().map(type -> type.displayName(locale)).collect(Collectors.joining(separator));
+    return types.stream()
+        .map(type -> type.displayName(locale))
+        .collect(Collectors.joining(separator));
   }
 }

@@ -33,7 +33,4 @@ import org.jetbrains.annotations.Nullable;
  */
 @DtoMirror
 public record LoanerMatrixReadResultDto(
-    LoanerMatrixReadOutcome outcome,
-    @Nullable UUID revisionId,
-    @Nullable String stamp,
-    int rows) {}
+    LoanerMatrixReadOutcome outcome, @Nullable UUID revisionId, @Nullable String stamp, int rows) {}

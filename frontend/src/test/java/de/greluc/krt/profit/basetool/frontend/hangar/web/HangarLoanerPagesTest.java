@@ -413,7 +413,8 @@ class HangarLoanerPagesTest {
 
     String html = render("/admin/members/" + MEMBER + "/hangar?kind=LOANER");
 
-    verify(backendApiClient).get(eq(ships + "?page=0&size=50&kind=LOANER"), anyTypeRef(), eq(MEMBER));
+    verify(backendApiClient)
+        .get(eq(ships + "?page=0&size=50&kind=LOANER"), anyTypeRef(), eq(MEMBER));
     verify(backendApiClient).get(eq(ships + "?page=0&size=1&kind=SHIP"), anyTypeRef(), eq(MEMBER));
     verify(backendApiClient).get(eq(ships + "?page=0&size=1"), anyTypeRef(), eq(MEMBER));
     assertThat(html)

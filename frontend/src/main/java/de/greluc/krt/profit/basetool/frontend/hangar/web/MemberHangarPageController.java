@@ -109,8 +109,8 @@ public class MemberHangarPageController {
    * @param hidden {@code true} while the switch „Ausgeblendete Loaner zeigen" lists the hidden
    *     loaners too (REQ-HANGAR-044); anything else leaves them out
    * @param fragment {@code "results"} renders only the ship-list fragment (REQ-FE-005)
-   * @param model model populated with the member, the ship page, the kind and hidden-loaner
-   *     counts, the form catalogues and the member's hangar live-sync room
+   * @param model model populated with the member, the ship page, the kind and hidden-loaner counts,
+   *     the form catalogues and the member's hangar live-sync room
    * @return the {@code hangar/member-hangar} view, or its {@code memberHangarResults} fragment
    */
   @NotNull
@@ -127,7 +127,7 @@ public class MemberHangarPageController {
     int effectivePage = page == null || page < 0 ? 0 : page;
     HangarListFilter filter = HangarListFilter.of(null, null, null, kind, hidden);
     ShipListQuery listed = filter.query();
-    String baseUrl = filter.baseUrl("/admin/members/" + userId + "/hangar");
+    final String baseUrl = filter.baseUrl("/admin/members/" + userId + "/hangar");
 
     CompletableFuture<Long> listedTotal = new CompletableFuture<>();
     HangarEntryCounter counter =
@@ -137,11 +137,11 @@ public class MemberHangarPageController {
             listed,
             listedTotal);
     CompletableFuture<Long> shownFuture = counter.count(ShipListQuery.ALL, "shown entries");
-    CompletableFuture<Long> hiddenFuture =
+    final CompletableFuture<Long> hiddenFuture =
         counter.count(ShipListQuery.ALL.withVisibility(LoanerVisibility.HIDDEN), "hidden loaners");
-    CompletableFuture<Long> shipKindFuture =
+    final CompletableFuture<Long> shipKindFuture =
         counter.count(listed.withKind(HangarEntryKind.SHIP), "own ships");
-    CompletableFuture<Long> loanerKindFuture =
+    final CompletableFuture<Long> loanerKindFuture =
         counter.count(listed.withKind(HangarEntryKind.LOANER), "loaners");
     PageResponse<ShipDto> ships = loadShips(userId, effectivePage, effectiveSize, listed, model);
     listedTotal.complete(model.containsAttribute("error") ? null : ships.totalElements());

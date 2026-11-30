@@ -506,7 +506,8 @@ class ShipDataPageControllerMvcTest {
       assertThat(html)
           .contains("data-testid=\"ship-type-concept-toggle\"")
           .containsPattern(
-              "<tr class=\"detail-row sd-concept\"[^>]*hidden[^>]*data-testid=\"ship-type-concept-row\"")
+              "<tr class=\"detail-row"
+                  + " sd-concept\"[^>]*hidden[^>]*data-testid=\"ship-type-concept-row\"")
           .containsPattern("(?s)<tbody>.*ship-type-row.*ship-type-concept-row.*</tbody>")
           .doesNotContain("<tbody class=")
           .contains("data-version=\"3\"")
