@@ -2302,11 +2302,13 @@ scenario_podman_env_d_change_is_rolled_back_with_the_config_tree() {
   rm -rf "${tmp}"
 }
 
+# The two loops differ in length: the mirror's rsync quick check compares size and mtime, and both
+# files are written within the same second.
 acme_loop_host() {
   env_d_host "$1"
   mkdir -p "${T_COMPOSE_DIR}/docker/acme" "${ENV_D_BUNDLE}/docker/acme"
   echo "OLD acme" >"${T_COMPOSE_DIR}/docker/acme/publish-loop.sh"
-  echo "NEW acme" >"${ENV_D_BUNDLE}/docker/acme/publish-loop.sh"
+  echo "NEW acme loop" >"${ENV_D_BUNDLE}/docker/acme/publish-loop.sh"
 }
 
 scenario_podman_changed_acme_loop_restarts_acme() {
@@ -2316,7 +2318,7 @@ scenario_podman_changed_acme_loop_restarts_acme() {
   acme_loop_host "${tmp}"
   run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff4)" || rc=$?
   assert_exit 0 "$rc" "acme loop: the release deploys"
-  assert_file_says "${T_COMPOSE_DIR}/docker/acme/publish-loop.sh" "NEW acme" "acme loop: the release's loop reaches the host"
+  assert_file_says "${T_COMPOSE_DIR}/docker/acme/publish-loop.sh" "NEW acme loop" "acme loop: the release's loop reaches the host"
   assert_contains "docker/acme differs from the one it replaces → acme is re-defined and restarts with this apply" \
     "acme loop: the log names the changed tree"
   assert_contains "unit definitions [acme]" "acme loop: acme counts as re-defined, and nothing else does"
