@@ -129,7 +129,7 @@ class MissionManagerJobTypeTest {
     participant.setUser(manager);
     participantRepository.save(participant);
 
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
 
     ShipType st = new ShipType();
     st.setName("Test Ship");
@@ -141,7 +141,7 @@ class MissionManagerJobTypeTest {
     unit.setShipType(st);
     missionUnitRepository.save(unit);
 
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     missionRepository.save(mission);
   }
 

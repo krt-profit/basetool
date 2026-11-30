@@ -88,7 +88,7 @@ class MissionParticipantServiceValidationTest {
     MissionParticipant p = new MissionParticipant();
     p.setId(participantId);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -124,7 +124,7 @@ class MissionParticipantServiceValidationTest {
     MissionParticipant p = new MissionParticipant();
     p.setId(participantId);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -163,7 +163,7 @@ class MissionParticipantServiceValidationTest {
     MissionParticipant p = new MissionParticipant();
     p.setId(participantId);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     JobType crewJobType = new JobType();
     crewJobType.setId(desiredJobTypeId);
@@ -205,7 +205,7 @@ class MissionParticipantServiceValidationTest {
     MissionParticipant p = new MissionParticipant();
     p.setId(participantId);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     JobType crewJobType = new JobType();
     crewJobType.setId(plannedJobTypeId);
@@ -244,7 +244,7 @@ class MissionParticipantServiceValidationTest {
       MissionParticipant existing = new MissionParticipant();
       existing.setId(UUID.randomUUID());
       existing.setMission(mission);
-      mission.getParticipants().add(existing);
+      mission.addParticipant(existing);
     }
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
@@ -273,7 +273,7 @@ class MissionParticipantServiceValidationTest {
     MissionParticipant p = new MissionParticipant();
     p.setId(participantId);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
     assertThrows(
@@ -315,7 +315,7 @@ class MissionParticipantServiceValidationTest {
     p.setMission(mission);
     p.setPlannedMissionJobType(lead);
     p.setMissionLeadParticipant(true);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
     when(missionParticipantRepository.saveAndFlush(any(MissionParticipant.class)))
         .thenAnswer(i -> i.getArgument(0));
@@ -342,7 +342,7 @@ class MissionParticipantServiceValidationTest {
     p.setId(participantId);
     p.setMission(mission);
     p.setGuestName("zz-throwaway");
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
     when(userRepository.findAllByUsernameIgnoreCaseOrDisplayNameIgnoreCase(
             "Bob Officer", "Bob Officer"))
@@ -384,8 +384,8 @@ class MissionParticipantServiceValidationTest {
     other.setId(UUID.randomUUID());
     other.setMission(mission);
     other.setGuestName("Dusty");
-    mission.getParticipants().add(mine);
-    mission.getParticipants().add(other);
+    mission.addParticipant(mine);
+    mission.addParticipant(other);
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
     when(userRepository.findAllByUsernameIgnoreCaseOrDisplayNameIgnoreCase("Dusty", "Dusty"))
         .thenReturn(java.util.List.of());

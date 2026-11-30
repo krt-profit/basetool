@@ -72,6 +72,9 @@ public final class ExchangeRoutes {
   /** The change-set path below each of the member's feeds. */
   public static final String CHANGES = "/changes";
 
+  /** The loaner matrix below {@link #GATEWAY}, beside the member's routes (REQ-XCH-059). */
+  public static final String LOANER_MATRIX = "/loaner-matrix";
+
   /**
    * The root of the bank route family, which the bank switch gates (REQ-BXCH-006): every path at or
    * below it, whether a route serves it or not.
@@ -93,6 +96,7 @@ public final class ExchangeRoutes {
           route(HttpMethod.POST, "/exchange/v1/me/account-check", CONNECT),
           route(HttpMethod.POST, "/exchange/v1/catalog/resolve", ANY),
           route(HttpMethod.GET, "/exchange/v1/catalog/locations", ANY),
+          route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(
               HttpMethod.POST, GATEWAY + MEMBER_BLUEPRINTS + CHANGES, "exchange.blueprints.write"),

@@ -63,7 +63,6 @@ import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -390,8 +389,6 @@ class ExchangeDemandParityTest {
     order.setStatus(status);
     order.setType(type);
     order.setResponsibleOrgUnit(responsible);
-    order.setItems(new LinkedHashSet<>());
-    order.setMaterials(new LinkedHashSet<>());
     return order;
   }
 

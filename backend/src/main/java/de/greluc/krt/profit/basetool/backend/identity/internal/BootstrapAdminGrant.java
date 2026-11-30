@@ -88,7 +88,7 @@ public class BootstrapAdminGrant implements LoginRoleGrant {
       return false;
     }
     Hibernate.initialize(admin.get().getPermissions());
-    user.getRoles().add(admin.get());
+    user.addRole(admin.get());
     return true;
   }
 

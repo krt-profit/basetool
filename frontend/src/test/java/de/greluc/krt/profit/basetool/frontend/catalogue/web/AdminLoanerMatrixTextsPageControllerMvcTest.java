@@ -112,7 +112,11 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
     card = card.substring(0, card.indexOf("</section>"));
     assertThat(card)
         .contains("data-testid=\"loaner-open-text-" + OPEN_TEXT + "\"")
-        .contains("data-ship-type-id=\"" + POLARIS + "\"")
+        .contains("class=\"chip-picker\" data-loaner-picker")
+        .contains("class=\"chip-picker__chips\" data-loaner-picker-chips")
+        .containsPattern(
+            "class=\"chip chip--data chip-picker__chip\"\\s+data-ship-type-id=\"" + POLARIS + "\"")
+        .contains("class=\"chip-picker__remove\" data-trigger=\"loaner-picker-remove\"")
         .contains("Vorschlag aus dem Namensvergleich")
         .contains("Gruppierte Form · einzeln bestätigen")
         .contains("0 von 1 ausgewählt · nichts ist vorausgewählt")

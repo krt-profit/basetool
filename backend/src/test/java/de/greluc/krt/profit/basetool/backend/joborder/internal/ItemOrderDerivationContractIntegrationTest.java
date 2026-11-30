@@ -128,7 +128,7 @@ class ItemOrderDerivationContractIntegrationTest extends MaterialContributionTes
     return transactionTemplate.execute(_ -> {
       var order = jobOrderRepository.findById(orderId).orElseThrow();
       order.setType(JobOrderType.ITEM);
-      order.getMaterials().clear();
+      order.clearMaterials();
       GameItem output = new GameItem();
       output.setName("Grouped output " + UUID.randomUUID());
       output = gameItems.save(output);

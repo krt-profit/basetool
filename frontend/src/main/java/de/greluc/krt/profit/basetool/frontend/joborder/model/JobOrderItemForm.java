@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * Backing form for the item-order create page. Mirrors {@link JobOrderForm}'s shape (org-unit
@@ -49,9 +51,13 @@ public class JobOrderItemForm implements JobOrderVersionEcho {
   private String comment;
 
   /** The order version the edit page observed; empty on a create. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   private Long version;
 
   /** The comment version the edit page observed, echoed beside {@link #version}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   private Long commentVersion;
 
   /** Selects the restricted requesting-unit update for an existing order. */

@@ -294,13 +294,14 @@ force. Before the first application no revision is in force and nothing is grant
   reads the effective pairs of REQ-HANGAR-038: the revision's pairs without those set to *Do not
   grant*, plus those set to *Grant*. Only a concept ship grants and only a flight-ready game type
   is granted (`LoanerTargets`): a text set to ignore grants nothing, and neither does a resting
-  mapping, a resting pair or a row of a flight-ready ship. Hidden types grant and are granted.
+  mapping, a resting pair or a row of a flight-ready ship. Hidden types grant and are granted. The
+  reconciler and `items` of the Exchange matrix route (REQ-XCH-059) read it.
 - **The possible loaner types** (`catalogue.api.PossibleLoanerTypes`): every resolved pair of the
   revision in force, CCU Game's reading of the matrix, optionally restricted to given ship types.
   Rows of flight-ready ships are in it and hidden types too; the grant rule, resting mappings and
   the overrides do not apply. The Fleetview import (REQ-HANGAR-015) and `possibleLoaners` of the
-  Exchange matrix route read this one function. Both reads are empty before the first applied
-  revision.
+  Exchange matrix route (REQ-XCH-059) read this one function. Both reads are empty before the first
+  applied revision.
 
 ### REQ-HANGAR-033 — A waiting revision shows its frame and banner and tells the administrators
 

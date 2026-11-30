@@ -357,7 +357,9 @@ class HangarPagePatternRenderTest {
         html.substring(
             html.indexOf("id=\"import-start-modal\""), html.indexOf("id=\"import-result-modal\""));
     assertThat(start)
-        .contains("data-testid=\"hangar-import-help\"")
+        .contains("class=\"card card--inset help-card\" data-testid=\"hangar-import-help\"")
+        .contains("class=\"help-card__title\"")
+        .contains("class=\"help-card__list\"")
         .contains(">Exporteinstellungen<")
         .contains("„Apply: Saved CCU Chains“ ausschalten")
         .contains("„Loaner: Ausblenden“")
@@ -372,6 +374,11 @@ class HangarPagePatternRenderTest {
         .contains(
             "id=\"import-possible-loaners-section\" data-testid=\"hangar-import-possible-loaners\""
                 + " hidden")
+        .contains("id=\"import-possible-loaners-list\" class=\"choice-list\"")
+        .contains("class=\"choice-tile\" data-testid=\"hangar-import-possible-loaner\"")
+        .contains("id=\"import-former-loaners-list\" class=\"choice-list\"")
+        .contains("class=\"choice-tile\" data-testid=\"hangar-import-former-loaner\"")
+        .containsPattern("class=\"btn btn-quiet-danger btn-xs\" data-tile-delete")
         .contains("data-granted-by=\"Laut Matrix Loaner für {0}\"")
         .contains(">Als Loaner überspringen<")
         .contains(">Als eigenes Schiff importieren<")
@@ -597,7 +604,8 @@ class HangarPagePatternRenderTest {
                 + kraken.id()
                 + "\"[^>]*data-concept-ship=\"true\" data-type-status=\"CONCEPT_SHIP\">"
                 + "Kraken · Konzeptschiff</option>")
-        .containsPattern("data-testid=\"ship-concept-hint\" hidden")
+        .containsPattern(
+            "class=\"form-hint form-hint--status\"[^>]*data-testid=\"ship-concept-hint\" hidden")
         .contains("Nicht flugbereit: zählt nirgends mit und kann keinem Einsatz zugeteilt werden.")
         .contains("id=\"ship-fitted-row\"")
         .containsPattern("data-testid=\"ship-origin-concept-hint\" hidden>Ein Konzeptschiff ist")

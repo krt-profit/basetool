@@ -163,7 +163,7 @@ class OperationPayoutCalculatorTest {
     void participantWithoutUserOrGuestName_isSkipped() {
       Mission m = mission(T0, T0_PLUS_60M);
       MissionParticipant ghost = participant(null, T0, T0_PLUS_60M, PayoutPreference.PAYOUT);
-      m.getParticipants().add(ghost);
+      m.addParticipant(ghost);
 
       assertTrue(
           OperationPayoutCalculator.computeParticipationBreakdown(operation(m))
@@ -176,7 +176,7 @@ class OperationPayoutCalculatorTest {
       Mission m = mission(T0, T0_PLUS_60M);
       MissionParticipant guest = participant(null, T0, T0_PLUS_60M, PayoutPreference.PAYOUT);
       guest.setGuestName("Bob");
-      m.getParticipants().add(guest);
+      m.addParticipant(guest);
 
       ParticipationBreakdown breakdown =
           OperationPayoutCalculator.computeParticipationBreakdown(operation(m));
@@ -287,7 +287,7 @@ class OperationPayoutCalculatorTest {
       Mission mission, User user, Instant start, Instant end, PayoutPreference pref) {
     MissionParticipant p = participant(user, start, end, pref);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
   }
 
   private static MissionFinanceEntry financeEntry(FinanceType type, BigDecimal amount) {

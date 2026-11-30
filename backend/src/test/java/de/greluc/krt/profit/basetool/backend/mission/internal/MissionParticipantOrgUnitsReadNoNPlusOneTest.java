@@ -347,7 +347,7 @@ class MissionParticipantOrgUnitsReadNoNPlusOneTest {
             participant.setMission(mission);
             participant.setGuestName("Guest " + i);
             participant.setOrgUnits(i % 2 == 0 ? List.of(staffel, command) : List.of(command));
-            mission.getParticipants().add(participant);
+            mission.addParticipant(participant);
           }
           return missionRepository.save(mission).getId();
         });

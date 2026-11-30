@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWithTargetDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWrittenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgDemandDto;
@@ -123,6 +124,7 @@ class ExchangeFieldRatchetTest {
           Map.entry(ExchangeResolveRequest.class, "resolve-request.schema.json"),
           Map.entry(ExchangeResolveResponse.class, "resolve-response.schema.json"),
           Map.entry(ExchangeLocationListDto.class, "location-list.schema.json"),
+          Map.entry(ExchangeLoanerMatrixDto.class, "loaner-matrix.schema.json"),
           Map.entry(ExchangeBlueprintPageDto.class, "page.schema.json#/$defs/blueprintPage"),
           Map.entry(ExchangeStockPageDto.class, "page.schema.json#/$defs/stockPage"),
           Map.entry(ExchangeShipPageDto.class, "page.schema.json#/$defs/shipPage"),

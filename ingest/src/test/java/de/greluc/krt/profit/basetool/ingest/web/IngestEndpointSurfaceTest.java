@@ -56,6 +56,7 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.POST, "/exchange/v1/me/account-check"),
           new Call(HttpMethod.POST, "/exchange/v1/catalog/resolve"),
           new Call(HttpMethod.GET, "/exchange/v1/catalog/locations"),
+          new Call(HttpMethod.GET, "/exchange/v1/loaner-matrix"),
           new Call(HttpMethod.GET, "/exchange/v1/me/blueprints"),
           new Call(HttpMethod.GET, "/exchange/v1/me/stock"),
           new Call(HttpMethod.GET, "/exchange/v1/me/ships"),

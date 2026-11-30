@@ -16,6 +16,16 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
   ([loaners](resources/loaners.md#changing-loaners--post-exchangev1meloanerschanges),
   [ships](resources/ships.md), [errors](errors.md)). Additive: a new route, the change-set
   definition `loanerChangeSet` and two optional fields of `change-result`.
+- **New: the loaner matrix.** `GET /exchange/v1/loaner-matrix` answers, under
+  `exchange.hangar.read`, the loaner matrix the Basetool applies, the same for every member:
+  `items`, the pairs the Basetool grants, for showing which loaners a ship type grants, and
+  `possibleLoaners`, every pair of the RSI article as CCU Game's Fleetview export reads it, for
+  recognising loaner entries in third-party exports before writing ships. Both are grouped by
+  granting `shipType` with its `loaners`, sorted by name, without paging, a source per pair or a
+  date; read the matrix once per session. The member's held loaners still come only from
+  `/me/loaners` ([loaners](resources/loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix),
+  [sync guide](sync-guide.md#ships-loaner-entries-in-third-party-exports)). Additive: a new route
+  and the schema `loaner-matrix`; the sandbox serves it ([sandbox](sandbox.md)).
 - **New: the loaner feed.** `GET /exchange/v1/me/loaners` answers the member's loaners as a
   snapshot and a change feed with tombstones, under `exchange.hangar.read`, whose label now reads
   "Read the ships and loaners in the hangar"; existing consents cover it. Each loaner carries

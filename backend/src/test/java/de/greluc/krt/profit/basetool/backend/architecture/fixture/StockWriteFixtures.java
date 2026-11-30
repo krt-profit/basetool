@@ -82,12 +82,12 @@ public final class StockWriteFixtures {
     }
 
     /**
-     * Drops a Lager row's job-order earmarks through its collection.
+     * Drops a Lager row's job-order earmarks through the row's earmark mutator.
      *
      * @param item the row
      */
     public void drainsTheEarmarks(InventoryItem item) {
-      item.getJobOrderAllocations().clear();
+      item.removeJobOrderAllocationsIf(_ -> true);
     }
 
     /**

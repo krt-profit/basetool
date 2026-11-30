@@ -294,7 +294,7 @@ public class OperationService {
     Operation operation = Entities.require(operationRepository.findById(id), "Operation not found");
 
     missionCommands.detachFromOperation(id);
-    operation.getMissions().clear();
+    operation.clearMissions();
 
     String deletedOperationName = operation.getName();
     operationRepository.delete(operation);

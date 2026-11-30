@@ -1178,10 +1178,10 @@ class ProfitHierarchyNoticeIntegrationTest {
     user.setInKeycloak(true);
     user.setEnabledInKeycloak(audience != Audience.DISABLED_WRITER);
     if (audience == Audience.ADMIN) {
-      user.getRoles().add(roles.findByCode("ADMIN").orElseThrow());
+      user.addRole(roles.findByCode("ADMIN").orElseThrow());
     }
     if (audience != Audience.NONMEMBER_LEADER) {
-      user.getRoles().add(roles.findByCode("KRT_MEMBER").orElseThrow());
+      user.addRole(roles.findByCode("KRT_MEMBER").orElseThrow());
     }
     return users.saveAndFlush(user);
   }

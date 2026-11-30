@@ -598,8 +598,8 @@ class JobOrderProductionResourcePlanningIntegrationTest {
   private @NotNull RestampFixture seedRestamp(@NotNull Fixture fixture) {
     return transactions.execute(_ -> {
       User holder = users.findById(fixture.holderId()).orElseThrow();
-      holder.getRoles().add(roles.findByCode(Roles.ADMIN).orElseThrow());
-      holder.getRoles().add(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
+      holder.addRole(roles.findByCode(Roles.ADMIN).orElseThrow());
+      holder.addRole(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
       users.saveAndFlush(holder);
       SpecialCommand unit = new SpecialCommand();
       unit.setName("Restamp membership " + UUID.randomUUID());
@@ -665,7 +665,6 @@ class JobOrderProductionResourcePlanningIntegrationTest {
       order.setRequestingOrgUnit(responsible);
       order.setType(JobOrderType.ITEM);
       JobOrderItem line = new JobOrderItem();
-      line.setJobOrder(order);
       line.setGameItem(item);
       line.setBlueprint(blueprint);
       line.setAmount(2);
@@ -681,7 +680,7 @@ class JobOrderProductionResourcePlanningIntegrationTest {
         requirement.setRequiredQuantity(6.0);
         line.addMaterial(requirement);
       }
-      order.getItems().add(line);
+      order.addItem(line);
       order = orders.saveAndFlush(order);
       List<Source> sources = new ArrayList<>();
       for (JobOrderItemMaterial requirement : line.getMaterials()) {

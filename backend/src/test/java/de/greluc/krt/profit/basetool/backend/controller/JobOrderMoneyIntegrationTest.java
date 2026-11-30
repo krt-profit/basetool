@@ -3180,7 +3180,7 @@ class JobOrderMoneyIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(name);
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return users.saveAndFlush(user);
   }
 }

@@ -164,7 +164,7 @@ class MissionUnitShipOptionsTest {
     unit.setName("Alpha");
     unit.setShipType(shipType);
     unit.setShip(assignedShip);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     mission = missionRepository.save(mission);
 
     List<UUID> shipIds =
@@ -204,7 +204,7 @@ class MissionUnitShipOptionsTest {
     unit.setName("History");
     unit.setShipType(conceptShip.getShipType());
     unit.setShip(conceptShip);
-    held.getAssignedUnits().add(unit);
+    held.addAssignedUnit(unit);
     missionRepository.save(held);
 
     List<UUID> shipIds =

@@ -105,8 +105,8 @@ export function initHangarImport(onShipsChanged, confirmDelete) {
      * @param {string} sub the sub line
      */
     function nameTile(tile, title, sub) {
-        /** @type {HTMLElement} */ (tile.querySelector('.import-tile__title')).textContent = title;
-        /** @type {HTMLElement} */ (tile.querySelector('.import-tile__sub')).textContent = sub;
+        /** @type {HTMLElement} */ (tile.querySelector('[data-tile-title]')).textContent = title;
+        /** @type {HTMLElement} */ (tile.querySelector('[data-tile-sub]')).textContent = sub;
     }
 
     /**
@@ -214,8 +214,8 @@ export function initHangarImport(onShipsChanged, confirmDelete) {
             unit.classList.add('squadron-badge-muted');
             unit.textContent = '—';
         }
-        /** @type {HTMLElement} */ (tile.querySelector('.import-tile__sub')).append(unit);
-        /** @type {HTMLElement} */ (tile.querySelector('.import-tile__delete')).addEventListener(
+        /** @type {HTMLElement} */ (tile.querySelector('[data-tile-sub]')).append(unit);
+        /** @type {HTMLElement} */ (tile.querySelector('[data-tile-delete]')).addEventListener(
             'click',
             () => {
                 confirmDelete(String(ship.id ?? ''), () => {
@@ -245,7 +245,7 @@ export function initHangarImport(onShipsChanged, confirmDelete) {
      * @returns {string[]} their ship type ids
      */
     function importAsOwned() {
-        return Array.from(possibleLoanerList.querySelectorAll('.import-tile'))
+        return Array.from(possibleLoanerList.children)
             .filter((tile) => {
                 const checked = /** @type {HTMLInputElement | null} */ (
                     tile.querySelector('input[type="radio"]:checked')

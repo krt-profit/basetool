@@ -170,8 +170,7 @@ class DashboardE2eTest {
         page -> {
           E2eSupport.navigate(page, STACK.baseUrl() + "/");
           page.evaluate("() => { window.__dashboardMarker = 'still-here'; }");
-          int version =
-              Integer.parseInt(page.locator("#dashboard-board").getAttribute("data-version"));
+          int version = boardVersion(page);
           assertThat(page.getByTestId("dashboard-widget-information").getByTestId("reorder-up"))
               .hasCount(1);
           page.getByTestId("dashboard-customise").click();
@@ -733,6 +732,17 @@ class DashboardE2eTest {
           assertThat(page.getByTestId("home-info")).containsText(text);
           assertThat(page.getByTestId("dashboard-info-edit")).isVisible();
         });
+  }
+
+  /**
+   * Reads the layout version the board carries.
+   *
+   * @param page the page showing the board
+   * @return the board's {@code data-version}
+   * @throws NumberFormatException when the attribute is not an {@code int}
+   */
+  private static int boardVersion(Page page) throws NumberFormatException {
+    return Integer.parseInt(page.locator("#dashboard-board").getAttribute("data-version"));
   }
 
   private static BrowserContext newContext(Path state, int width) {

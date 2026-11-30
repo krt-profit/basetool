@@ -526,6 +526,16 @@ tombstone. Set it back to *Concept ship*: the loaner is granted again as a new e
 `loanerId`. [`reset`](#start-reset-stop) brings back the seeded loaner. This scenario follows
 `SandboxSeedLoanerTest` and has not been run against a live sandbox yet.
 
+**Loaner matrix.** `GET /exchange/v1/loaner-matrix` answers `items` with one entry, Sandbox Concept
+Cruiser with Sandbox Loaner Fighter, and `possibleLoaners` with two, Sandbox Concept Cruiser and
+Sandbox Hauler, each with Sandbox Loaner Fighter: the row of the flight-ready Sandbox Hauler grants
+nothing, yet a Fleetview export may list its loaner. The answer is the same as `sandbox-member-2`,
+and a token without `exchange.hangar.read` is refused `403 SCOPE_MISSING`. Set the concept-ship
+setting of Sandbox Concept Cruiser to *Automatic*, as in [Ship type status](#reading): `items` is
+empty, while `possibleLoaners` keeps both entries. Set it back to *Concept ship*, or
+[`reset`](#start-reset-stop). This scenario follows `SandboxSeedLoanerTest` and has not been run
+against a live sandbox yet.
+
 **Expired cursor.** `GET /exchange/v1/me/blueprints?cursor=forged-cursor` answers
 `410 CURSOR_EXPIRED`. Recover with a full snapshot reconciled against your last baseline
 ([sync guide](sync-guide.md#full-resync-after-a-cursor-expired)).

@@ -424,8 +424,7 @@ class JobOrderHierarchyAuthorityIntegrationTest {
             .quality(650)
             .locationName("Shared hangar")
             .build());
-    handover.setJobOrder(order);
-    order.getHandovers().add(handover);
+    order.addHandover(handover);
     order = orders.saveAndFlush(order);
 
     as(get("/api/v1/orders/material-demand"), null)

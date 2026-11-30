@@ -42,7 +42,7 @@ public final class ScuAmounts {
    */
   @Contract("null -> null")
   @Nullable
-  public static Double roundToScuScale(@Nullable Double value) {
+  public static Double roundNullableToScuScale(@Nullable Double value) {
     if (value == null) {
       return null;
     }

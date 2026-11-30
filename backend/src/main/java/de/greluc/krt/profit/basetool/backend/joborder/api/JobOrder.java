@@ -37,6 +37,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -46,14 +47,21 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.OptimisticLock;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
-/** Job Order JPA entity. */
+/**
+ * Job Order JPA entity.
+ *
+ * <p>Its child collections are exposed as read-only views and change only through this entity's
+ * add, remove and clear methods; orphan removal deletes a removed child at flush.
+ */
 @TenantScoped("responsibleOrgUnit")
 @Entity
 @Getter
@@ -61,6 +69,7 @@ import org.jetbrains.annotations.Nullable;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 @Table(name = "job_order")
 @BatchSize(size = 100)
 @DynamicUpdate
@@ -79,10 +88,12 @@ public class JobOrder extends AbstractEntity<UUID> {
   @Getter(onMethod_ = @__(@Override))
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
+  @ToString.Include
   private UUID id;
 
   @Column(name = "display_id", insertable = false, updatable = false)
   @Generated
+  @ToString.Include
   private Integer displayId;
 
   /** The current Profit-hierarchy processing unit, changed through the responsibility endpoint. */
@@ -145,6 +156,7 @@ public class JobOrder extends AbstractEntity<UUID> {
   @Column(nullable = false)
   @Builder.Default
   @OptimisticLock(excluded = true)
+  @ToString.Include
   private JobOrderStatus status = JobOrderStatus.OPEN;
 
   /**
@@ -207,6 +219,7 @@ public class JobOrder extends AbstractEntity<UUID> {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
   @Builder.Default
+  @ToString.Include
   private JobOrderType type = JobOrderType.MATERIAL;
 
   /**
@@ -224,6 +237,8 @@ public class JobOrder extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderMaterial> materials = new HashSet<>();
 
   /** Personal assignee edges carrying independently versioned optional notes. */
@@ -233,6 +248,8 @@ public class JobOrder extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderAssignee> assignees = new HashSet<>();
 
   @OneToMany(
@@ -241,6 +258,8 @@ public class JobOrder extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderHandover> handovers = new HashSet<>();
 
   /**
@@ -253,6 +272,8 @@ public class JobOrder extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderItem> items = new HashSet<>();
 
   /**
@@ -265,7 +286,67 @@ public class JobOrder extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderItemHandover> itemHandovers = new HashSet<>();
+
+  /**
+   * Returns the requested raw-material lines.
+   *
+   * @return a read-only view of the managed lines; change them through {@link #addMaterial}, {@link
+   *     #removeMaterial} and {@link #clearMaterials}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderMaterial> getMaterials() {
+    return Collections.unmodifiableSet(materials);
+  }
+
+  /**
+   * Returns the personal assignee edges.
+   *
+   * @return a read-only view of the managed edges; change them through {@link #addAssignee} and
+   *     {@link #removeAssigneeOf}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderAssignee> getAssignees() {
+    return Collections.unmodifiableSet(assignees);
+  }
+
+  /**
+   * Returns the material-handover fulfilment events.
+   *
+   * @return a read-only view of the managed handovers; add one through {@link #addHandover}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderHandover> getHandovers() {
+    return Collections.unmodifiableSet(handovers);
+  }
+
+  /**
+   * Returns the ordered finished-item lines.
+   *
+   * @return a read-only view of the managed lines; change them through {@link #addItem} and {@link
+   *     #removeItem}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderItem> getItems() {
+    return Collections.unmodifiableSet(items);
+  }
+
+  /**
+   * Returns the item-handover fulfilment events.
+   *
+   * @return a read-only view of the managed handovers; add one through {@link #addItemHandover}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderItemHandover> getItemHandovers() {
+    return Collections.unmodifiableSet(itemHandovers);
+  }
 
   /**
    * Sets the status and keeps {@link #closedAt} in step: a terminal status records the current
@@ -313,6 +394,20 @@ public class JobOrder extends AbstractEntity<UUID> {
   }
 
   /**
+   * Removes a material line; orphan removal deletes it at flush.
+   *
+   * @param material the line to detach
+   */
+  public void removeMaterial(JobOrderMaterial material) {
+    materials.remove(material);
+  }
+
+  /** Removes every material line; orphan removal deletes them at flush. */
+  public void clearMaterials() {
+    materials.clear();
+  }
+
+  /**
    * Adds an assignee edge and keeps the bidirectional back-reference in sync.
    *
    * @param assignee the {@link JobOrderAssignee} edge to attach; mutated so its {@code jobOrder}
@@ -324,6 +419,28 @@ public class JobOrder extends AbstractEntity<UUID> {
   }
 
   /**
+   * Removes the assignee edge of a user; orphan removal deletes it at flush.
+   *
+   * @param userId the assigned user's id
+   * @return whether the order held an edge for the user
+   */
+  public boolean removeAssigneeOf(UUID userId) {
+    return assignees.removeIf(
+        assignee -> assignee.getUser() != null && assignee.getUser().getId().equals(userId));
+  }
+
+  /**
+   * Adds a material-handover fulfilment event and keeps the bidirectional back-reference in sync.
+   *
+   * @param handover the child handover to attach; mutated so its {@code jobOrder} back-link points
+   *     at this order.
+   */
+  public void addHandover(@NotNull JobOrderHandover handover) {
+    handovers.add(handover);
+    handover.setJobOrder(this);
+  }
+
+  /**
    * Adds an ordered finished-item line and keeps the bidirectional back-reference in sync.
    *
    * @param item the child item line to attach; mutated so its {@code jobOrder} back-link points at
@@ -332,6 +449,15 @@ public class JobOrder extends AbstractEntity<UUID> {
   public void addItem(JobOrderItem item) {
     items.add(item);
     item.setJobOrder(this);
+  }
+
+  /**
+   * Removes an ordered finished-item line; orphan removal deletes it at flush.
+   *
+   * @param item the line to detach
+   */
+  public void removeItem(JobOrderItem item) {
+    items.remove(item);
   }
 
   /**

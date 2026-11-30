@@ -107,7 +107,7 @@ public class JobOrderMaterial extends AbstractEntity<UUID> {
    * Rounds the requested and credited amounts to SCU scale (three decimals, {@code HALF_UP}) on
    * every insert and update; a no-op for whole {@code PIECE} amounts.
    *
-   * @see ScuAmounts#roundToScuScale(Double)
+   * @see ScuAmounts#roundToScuScale(double)
    */
   @PrePersist
   @PreUpdate

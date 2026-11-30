@@ -152,9 +152,8 @@ class JobOrderMapperTest {
     jobOrder.setComment("Bring to ArcCorp");
     jobOrder.setPriority(3);
     jobOrder.setStatus(JobOrderStatus.IN_PROGRESS);
-    jobOrder.setMaterials(new HashSet<>(Set.of(jm)));
-    jobOrder.setAssignees(new HashSet<>(Set.of(assignee)));
-    jobOrder.setHandovers(new HashSet<>());
+    jobOrder.addMaterial(jm);
+    jobOrder.addAssignee(assignee);
     jobOrder.setCreatedAt(createdAt);
     jobOrder.setVersion(7L);
 
@@ -195,23 +194,20 @@ class JobOrderMapperTest {
   }
 
   @Test
-  void toDto_withNullCollections_shouldProduceNullCollections() {
+  void toDto_withEmptyCollections_shouldProduceEmptyLists() {
     JobOrder jobOrder = new JobOrder();
     jobOrder.setId(UUID.randomUUID());
     Squadron alpha = new Squadron();
     alpha.setShorthand("Alpha");
     jobOrder.setRequestingOrgUnit(alpha);
     jobOrder.setStatus(JobOrderStatus.OPEN);
-    jobOrder.setMaterials(null);
-    jobOrder.setAssignees(null);
-    jobOrder.setHandovers(null);
 
     JobOrderDto dto = mapper.toDto(jobOrder);
 
     assertNotNull(dto);
-    assertNull(dto.materials(), "null source set should map to null list (MapStruct default)");
-    assertNull(dto.assignees());
-    assertNull(dto.handovers());
+    assertEquals(List.of(), dto.materials());
+    assertEquals(List.of(), dto.assignees());
+    assertEquals(List.of(), dto.handovers());
   }
 
   @Test
@@ -225,15 +221,12 @@ class JobOrderMapperTest {
 
     JobOrderHandover handover = new JobOrderHandover();
     handover.setId(UUID.randomUUID());
-    handover.setJobOrder(jobOrder);
     handover.setHandoverTime(Instant.parse("2026-05-10T08:00:00Z"));
     handover.setRecipientHandle("buyer");
     handover.setRecipientSquadron("Alpha");
     handover.setVersion(1L);
 
-    jobOrder.setHandovers(new HashSet<>(Set.of(handover)));
-    jobOrder.setMaterials(new HashSet<>());
-    jobOrder.setAssignees(new HashSet<>());
+    jobOrder.addHandover(handover);
 
     JobOrderDto dto = mapper.toDto(jobOrder);
 

@@ -221,7 +221,7 @@ class ItemOrderRecipeFreshnessIntegrationTest extends MaterialContributionTestSu
       recipe = blueprints.saveAndFlush(recipe);
       var order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
       order.setType(JobOrderType.ITEM);
-      order.getMaterials().clear();
+      order.clearMaterials();
       JobOrderItem item =
           JobOrderItem.builder().gameItem(output).blueprint(recipe).amount(1).build();
       item.addMaterial(

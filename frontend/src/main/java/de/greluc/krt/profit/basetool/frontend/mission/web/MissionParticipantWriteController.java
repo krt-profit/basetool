@@ -119,7 +119,6 @@ public class MissionParticipantWriteController {
   public String checkInParticipant(
       @PathVariable @NotNull UUID id,
       @PathVariable @NotNull UUID participantId,
-      @AuthenticationPrincipal OidcUser principal,
       RedirectAttributes redirectAttributes) {
     try {
       missionClient.checkInParticipant(id, participantId);
@@ -142,7 +141,6 @@ public class MissionParticipantWriteController {
   public String checkOutParticipant(
       @PathVariable @NotNull UUID id,
       @PathVariable @NotNull UUID participantId,
-      @AuthenticationPrincipal OidcUser principal,
       RedirectAttributes redirectAttributes) {
     try {
       missionClient.checkOutParticipant(id, participantId);
@@ -162,7 +160,6 @@ public class MissionParticipantWriteController {
    * @param id mission id
    * @param participantId the participant row
    * @param request the new preference
-   * @param principal the signed-in member (unused; the backend decides from the token)
    * @return the updated participant row, or the backend's status and RFC 7807 problem relayed
    *     unchanged
    */
@@ -171,8 +168,7 @@ public class MissionParticipantWriteController {
   public ResponseEntity<Object> updatePayoutPreference(
       @PathVariable @NotNull UUID id,
       @PathVariable @NotNull UUID participantId,
-      @RequestBody UpdatePayoutPreferenceRequest request,
-      @AuthenticationPrincipal OidcUser principal) {
+      @RequestBody UpdatePayoutPreferenceRequest request) {
     return relay(
         log,
         "update payout preference",
@@ -193,7 +189,6 @@ public class MissionParticipantWriteController {
   public String deleteParticipant(
       @PathVariable @NotNull UUID id,
       @PathVariable @NotNull UUID participantId,
-      @AuthenticationPrincipal OidcUser principal,
       RedirectAttributes redirectAttributes) {
     try {
       missionClient.deleteParticipant(id, participantId);
@@ -258,9 +253,7 @@ public class MissionParticipantWriteController {
   @PostMapping(value = "/{id}/participants/ajax", produces = MediaType.APPLICATION_JSON_VALUE)
   @ResponseBody
   public ResponseEntity<Object> addParticipantAjax(
-      @PathVariable @NotNull UUID id,
-      @RequestBody AddExternalParticipantRequest body,
-      @AuthenticationPrincipal OidcUser principal) {
+      @PathVariable @NotNull UUID id, @RequestBody AddExternalParticipantRequest body) {
     return relay(
         log,
         "add participant (ajax) for mission " + id,
@@ -281,8 +274,7 @@ public class MissionParticipantWriteController {
   public ResponseEntity<Object> updateParticipantAjax(
       @PathVariable @NotNull UUID id,
       @PathVariable @NotNull UUID participantId,
-      @RequestBody UpdateParticipantRequest body,
-      @AuthenticationPrincipal OidcUser principal) {
+      @RequestBody UpdateParticipantRequest body) {
     return relay(
         log,
         "update participant (ajax) for mission " + id + " participant " + participantId,
@@ -302,9 +294,7 @@ public class MissionParticipantWriteController {
       produces = MediaType.APPLICATION_JSON_VALUE)
   @ResponseBody
   public ResponseEntity<Object> deleteParticipantAjax(
-      @PathVariable @NotNull UUID id,
-      @PathVariable @NotNull UUID participantId,
-      @AuthenticationPrincipal OidcUser principal) {
+      @PathVariable @NotNull UUID id, @PathVariable @NotNull UUID participantId) {
     return relay(
         log,
         "delete participant (ajax) for mission " + id + " participant " + participantId,
@@ -323,9 +313,7 @@ public class MissionParticipantWriteController {
       produces = MediaType.APPLICATION_JSON_VALUE)
   @ResponseBody
   public ResponseEntity<Object> checkInParticipantAjax(
-      @PathVariable @NotNull UUID id,
-      @PathVariable @NotNull UUID participantId,
-      @AuthenticationPrincipal OidcUser principal) {
+      @PathVariable @NotNull UUID id, @PathVariable @NotNull UUID participantId) {
     return relay(
         log,
         "check in participant (ajax) for mission " + id + " participant " + participantId,
@@ -344,9 +332,7 @@ public class MissionParticipantWriteController {
       produces = MediaType.APPLICATION_JSON_VALUE)
   @ResponseBody
   public ResponseEntity<Object> checkOutParticipantAjax(
-      @PathVariable @NotNull UUID id,
-      @PathVariable @NotNull UUID participantId,
-      @AuthenticationPrincipal OidcUser principal) {
+      @PathVariable @NotNull UUID id, @PathVariable @NotNull UUID participantId) {
     return relay(
         log,
         "check out participant (ajax) for mission " + id + " participant " + participantId,

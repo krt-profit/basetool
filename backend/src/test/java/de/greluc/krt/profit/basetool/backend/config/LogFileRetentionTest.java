@@ -82,8 +82,9 @@ class LogFileRetentionTest {
    *
    * @param match a match of {@link #MAX_HISTORY}
    * @return the declared number of days
+   * @throws NumberFormatException when the captured value is not an {@code int}
    */
-  private static int days(MatchResult match) {
+  private static int days(MatchResult match) throws NumberFormatException {
     return Integer.parseInt(match.group(1));
   }
 }

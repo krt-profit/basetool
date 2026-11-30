@@ -158,7 +158,7 @@ class MissionManagerRoleTest {
 
   @Test
   void delegatedManagerShouldBeAbleToUpdateMission() throws Exception {
-    mission.getManagers().add(otherMember);
+    mission.addManager(otherMember);
     missionRepository.save(mission);
 
     mockMvc
@@ -243,7 +243,7 @@ class MissionManagerRoleTest {
     User user = new User();
     user.setId(userId);
     user.setUsername("manager_user");
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     userRepository.save(user);
     userRepository.flush();
     saveIridiumMembership(user, false, true);

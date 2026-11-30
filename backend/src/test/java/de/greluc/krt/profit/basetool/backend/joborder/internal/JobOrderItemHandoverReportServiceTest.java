@@ -153,8 +153,7 @@ class JobOrderItemHandoverReportServiceTest {
   void showsTheEmptyNoticeWhenNoItemWasHandedOver() throws Exception {
     UUID orderId = UUID.randomUUID();
     UUID handoverId = UUID.randomUUID();
-    JobOrderItemHandover handover = handover(orderId, "Ballista", 1);
-    handover.getEntries().clear();
+    JobOrderItemHandover handover = emptyHandover(orderId);
     when(jobOrderItemHandoverRepository.findById(handoverId)).thenReturn(Optional.of(handover));
 
     byte[] pdf = service.generateItemHandoverReport(orderId, handoverId, ZoneOffset.UTC);
@@ -222,6 +221,15 @@ class JobOrderItemHandoverReportServiceTest {
     gameItem.setName(itemName);
     JobOrderItem line = JobOrderItem.builder().gameItem(gameItem).amount(amount).build();
 
+    JobOrderItemHandover handover = emptyHandover(orderId);
+    JobOrderItemHandoverEntry entry = new JobOrderItemHandoverEntry();
+    entry.setJobOrderItem(line);
+    entry.setAmount(amount);
+    handover.addEntry(entry);
+    return handover;
+  }
+
+  private static JobOrderItemHandover emptyHandover(UUID orderId) {
     JobOrder order = JobOrder.builder().build();
     order.setId(orderId);
     order.setDisplayId(42);
@@ -230,10 +238,6 @@ class JobOrderItemHandoverReportServiceTest {
     handover.setJobOrder(order);
     handover.setRecipientHandle("recipient");
     handover.setHandoverTime(Instant.parse("2026-01-01T10:00:00Z"));
-    JobOrderItemHandoverEntry entry = new JobOrderItemHandoverEntry();
-    entry.setJobOrderItem(line);
-    entry.setAmount(amount);
-    handover.addEntry(entry);
     return handover;
   }
 }

@@ -1997,7 +1997,7 @@
       },
       "type": "timeseries",
       "title": "Hangar reads/hour per client and route",
-      "description": "Hangar pages served per hour by client and route: the snapshot and the change feed of the member's own ships (route ships, REQ-XCH-017) and of the member's loaners (route loaners, REQ-XCH-058). A syncing client reads one feed page per pass; a type's status change brings every ship of the type, and a catalogue trigger the loaners it touched, into the feed of every member holding them, so a step after a concept mark or a matrix revision is expected, a steady climb is a client re-reading the snapshot instead of following the feed (REQ-OBS-011).",
+      "description": "Hangar pages served per hour by client and route: the snapshot and the change feed of the member's own ships (route ships, REQ-XCH-017) and of the member's loaners (route loaners, REQ-XCH-058), and reads of the loaner matrix (route loaner_matrix, REQ-XCH-059). A syncing client reads one feed page per pass and the matrix once per session; a type's status change brings every ship of the type, and a catalogue trigger the loaners it touched, into the feed of every member holding them, so a step after a concept mark or a matrix revision is expected, a steady climb is a client re-reading the snapshot instead of following the feed (REQ-OBS-011).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

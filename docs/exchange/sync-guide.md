@@ -84,6 +84,24 @@ recommend not mirroring the RSI hangar's view of the loaners into the Basetool: 
 hidden or placed them there on purpose, and a bulk `hide` asks the member to confirm it. No change
 set creates or removes a loaner; it ends only when the member stops holding it.
 
+## Ships: loaner entries in third-party exports
+
+Some exports list the member's loaners as ordinary ships without marking them; CCU Game's Fleetview
+export does. Before you write ships from such a file, read
+[`GET /exchange/v1/loaner-matrix`](resources/loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix)
+once per session and recognise the loaner entries with its `possibleLoaners`, as the Basetool's own
+import does:
+
+- Only the file's own ship types grant: an entry is a possible loaner when its type is among the
+  `loaners` of a `possibleLoaners` entry whose `shipType` the file holds as well.
+- Set aside at most one entry per loaner type, preferring one without a name of its own; every
+  further entry of that type is a ship the member bought.
+- Let the member decide what an entry set aside is; never push one as a ship on your own.
+
+Show the loaners a type grants with `items`, and the member's own loaners from
+[`GET /exchange/v1/me/loaners`](resources/loaners.md), never with `possibleLoaners`: it holds pairs
+the Basetool does not grant.
+
 ## Refinery orders: your own key
 
 Give every order your client creates a `clientKey` of your own and keep it with the order. A

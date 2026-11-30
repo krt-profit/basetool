@@ -2,6 +2,9 @@
 
 Two routes that turn a client's own names for things into the Basetool's. Either is open to a token
 with any exchange scope the registry grants, `exchange.connect` included, and neither is a write.
+Which loaners a ship type grants is no catalogue route: the
+[loaner matrix](loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix) needs
+`exchange.hangar.read`.
 
 ## Resolve references — `POST /exchange/v1/catalog/resolve`
 

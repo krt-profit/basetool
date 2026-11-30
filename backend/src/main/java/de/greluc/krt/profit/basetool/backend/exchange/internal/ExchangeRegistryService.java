@@ -223,8 +223,7 @@ public class ExchangeRegistryService {
       changed.add("displayName");
     }
     if (!oldCapabilities.equals(newCapabilities)) {
-      client.getCapabilities().clear();
-      client.getCapabilities().addAll(newCapabilities);
+      client.replaceCapabilities(newCapabilities);
       changed.add("capabilities");
     }
     changed.addAll(applyLimits(client, request));

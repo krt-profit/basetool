@@ -474,7 +474,7 @@ class HangarLoanerEntriesIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(TAG + "-" + name);
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return userRepository.saveAndFlush(user);
   }
 

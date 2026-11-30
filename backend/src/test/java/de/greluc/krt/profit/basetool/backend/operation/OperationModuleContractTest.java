@@ -421,7 +421,7 @@ class OperationModuleContractTest {
     mission.setOperationId(operation.getId());
     mission.setOwningOrgUnit(operation.getOwningOrgUnit());
     mission = missionRepository.save(mission);
-    operation.getMissions().add(mission);
+    operation.addMission(mission);
     return mission;
   }
 

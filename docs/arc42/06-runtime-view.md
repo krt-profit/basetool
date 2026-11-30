@@ -587,8 +587,12 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    trigger `IMPORT` and returns the possible loaners, the loaners added and the possible former
    loaners the upload left unexplained; a second run with the member's choices imports a chosen
    possible loaner as an own ship.
+8. **The Exchange's matrix.** `GET /exchange/v1/loaner-matrix` reads the same two functions on
+   every call and keeps nothing: `LoanerGrants` for every concept ship gives `items`, the
+   unrestricted `PossibleLoanerTypes` gives `possibleLoaners` (`ExchangeLoanerMatrixService`).
 
 Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
 [REQ-HANGAR-015 and -019](../specs/personal-hangar-overview.md),
 [REQ-HANGAR-043](../specs/hangar-notifications.md),
+[REQ-XCH-059](../specs/external-exchange.md),
 [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md).

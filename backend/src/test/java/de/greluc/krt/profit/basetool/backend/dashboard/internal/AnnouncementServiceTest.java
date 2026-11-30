@@ -62,8 +62,6 @@ class AnnouncementServiceTest {
 
   @Test
   void getAdminAnnouncement_ShouldReturnActiveOverEmpty() {
-    Announcement emptyZombie = new Announcement();
-
     Announcement active = new Announcement();
     active.setContent("Active Info");
     active.setUpdatedAt(Instant.now());

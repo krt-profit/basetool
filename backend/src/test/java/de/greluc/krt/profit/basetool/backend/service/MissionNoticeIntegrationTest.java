@@ -120,7 +120,7 @@ class MissionNoticeIntegrationTest {
     user.setUsername(name);
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
     user.setInKeycloak(true);
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return userRepository.saveAndFlush(user);
   }
 
@@ -129,7 +129,7 @@ class MissionNoticeIntegrationTest {
     participant.setMission(mission);
     participant.setUser(user);
     participant.setStartTime(checkedIn);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
     return participantRepository.saveAndFlush(participant);
   }
 
@@ -197,8 +197,8 @@ class MissionNoticeIntegrationTest {
     assertThat(inbox(ALICE)).isEmpty();
 
     User bob = userRepository.findById(BOB).orElseThrow();
-    bob.getRoles().clear();
-    bob.getRoles().add(roleRepository.findByCode(Roles.BANK_EMPLOYEE).orElseThrow());
+    bob.removeRole(Roles.KRT_MEMBER);
+    bob.addRole(roleRepository.findByCode(Roles.BANK_EMPLOYEE).orElseThrow());
     userRepository.saveAndFlush(bob);
     mission = missionRepository.findById(mission.getId()).orElseThrow();
     mission.setIsInternal(false);

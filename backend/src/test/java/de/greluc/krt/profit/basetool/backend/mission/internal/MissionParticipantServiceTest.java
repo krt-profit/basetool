@@ -238,26 +238,26 @@ class MissionParticipantServiceTest {
       UUID participantId = UUID.randomUUID();
       Mission mission = newMission();
       MissionParticipant participant = newParticipant(participantId);
-      mission.getParticipants().add(participant);
+      mission.addParticipant(participant);
 
       MissionUnit unitA = new MissionUnit();
       unitA.setId(UUID.randomUUID());
       MissionCrew crewA = new MissionCrew();
       crewA.setParticipant(participant);
-      unitA.getCrew().add(crewA);
+      unitA.addCrew(crewA);
       MissionCrew foreignCrew = new MissionCrew();
       MissionParticipant foreignParticipant = newParticipant(UUID.randomUUID());
       foreignCrew.setParticipant(foreignParticipant);
-      unitA.getCrew().add(foreignCrew);
+      unitA.addCrew(foreignCrew);
 
       MissionUnit unitB = new MissionUnit();
       unitB.setId(UUID.randomUUID());
       MissionCrew crewB = new MissionCrew();
       crewB.setParticipant(participant);
-      unitB.getCrew().add(crewB);
+      unitB.addCrew(crewB);
 
-      mission.getAssignedUnits().add(unitA);
-      mission.getAssignedUnits().add(unitB);
+      mission.addAssignedUnit(unitA);
+      mission.addAssignedUnit(unitB);
 
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(mission));
 
@@ -281,13 +281,13 @@ class MissionParticipantServiceTest {
       UUID participantId = UUID.randomUUID();
       Mission mission = newMission();
       MissionParticipant participant = newParticipant(participantId);
-      mission.getParticipants().add(participant);
+      mission.addParticipant(participant);
 
       MissionUnit unit = new MissionUnit();
       MissionCrew nullPartCrew = new MissionCrew();
       nullPartCrew.setParticipant(null);
-      unit.getCrew().add(nullPartCrew);
-      mission.getAssignedUnits().add(unit);
+      unit.addCrew(nullPartCrew);
+      mission.addAssignedUnit(unit);
 
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(mission));
 
@@ -323,7 +323,7 @@ class MissionParticipantServiceTest {
       UUID userId = UUID.randomUUID();
       User manager = new User();
       manager.setId(userId);
-      existing.getManagers().add(manager);
+      existing.addManager(manager);
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(existing));
 
       Mission result = missionParticipantService.removeManager(MISSION_ID, userId);

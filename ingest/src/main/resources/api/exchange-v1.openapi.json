@@ -515,6 +515,49 @@
         ]
       }
     },
+    "/exchange/v1/loaner-matrix": {
+      "get": {
+        "operationId": "loaner_matrix_read",
+        "summary": "The loaner matrix: the pairs the Basetool grants and the possible loaners of the RSI article, by granting ship type. The same for every member; read it once per session.",
+        "tags": [
+          "loaners"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.hangar.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loaner-matrix.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ]
+      }
+    },
     "/exchange/v1/me/blueprints": {
       "get": {
         "operationId": "blueprints_read",

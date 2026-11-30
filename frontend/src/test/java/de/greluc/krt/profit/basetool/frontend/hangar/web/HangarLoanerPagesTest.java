@@ -128,6 +128,7 @@ class HangarLoanerPagesTest {
                 + loaner.id()
                 + "/update\"")
         .contains("data-granted-by=\"Hull D, Hull E, Kraken\"")
+        .contains("class=\"cell-relation\" data-testid=\"hangar-ship-grants\"")
         .containsPattern("data-testid=\"hangar-ship-grants\"[\\s\\S]*Loaner: Idris-P · MPUV Cargo<")
         .containsPattern("class=\"hangar-ship-check\"[^>]*data-loaner=\"true\"")
         .containsPattern("class=\"hangar-ship-check\"[^>]*data-grants=\"true\"")
@@ -266,8 +267,10 @@ class HangarLoanerPagesTest {
     verify(backendApiClient)
         .get(eq(MY_SHIPS + "?page=0&size=1&kind=LOANER&visibility=ALL"), anyTypeRef());
     assertThat(html)
-        .containsPattern("class=\"[^\"]*hangar-row--hidden[^\"]*\"")
-        .containsPattern("data-testid=\"hangar-loaner-hidden\"[^>]*>Ausgeblendet<")
+        .containsPattern("<tr [^>]*class=\"is-hidden-entry\"")
+        .containsPattern(
+            "class=\"chip chip--muted row-hidden-chip\"\\s+data-testid=\"hangar-loaner-hidden\""
+                + "[^>]*>Ausgeblendet<")
         .containsPattern(
             "data-trigger=\"hangar-loaner-visibility\"[^>]*data-action=\"/hangar/loaners/"
                 + hidden.id()
@@ -295,7 +298,7 @@ class HangarLoanerPagesTest {
 
     verify(backendApiClient).get(eq(MY_SHIPS + "?page=0&size=50"), anyTypeRef());
     assertThat(html)
-        .doesNotContain("hangar-row--hidden")
+        .doesNotContain("is-hidden-entry", "row-hidden-chip")
         .containsPattern(
             "data-trigger=\"hangar-loaner-visibility\"[^>]*data-hidden=\"true\"[^>]*"
                 + "title=\"Ausblenden\"")

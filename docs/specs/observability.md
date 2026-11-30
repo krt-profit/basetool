@@ -2138,7 +2138,8 @@ nothing, so the alert stays silent on a host without one.
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
-  member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058), counted by
+  member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loaner_matrix`: the
+  loaner matrix, one per answer, REQ-XCH-059), counted by
   `ExchangeHangarMetrics`; shown per hour in the row „Hangar" of the „Exchange" dashboard. No
   alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's
   status change or a catalogue trigger is the re-announcement of its ships or loaners

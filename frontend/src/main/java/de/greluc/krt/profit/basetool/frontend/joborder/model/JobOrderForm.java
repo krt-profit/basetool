@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
 
 /** Form-binding object for Job Order input. */
@@ -48,9 +50,13 @@ public class JobOrderForm implements JobOrderVersionEcho {
   private String comment;
 
   /** The order version the edit form observed; empty on a create. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   private Long version;
 
   /** The comment version the edit form observed, echoed beside {@link #version}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   private Long commentVersion;
 
   private String source;

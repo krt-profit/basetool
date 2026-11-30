@@ -409,8 +409,9 @@ public final class ExchangeTestSupport {
      *
      * @param request the request
      * @return {@code clientId capability capability…}, or {@code none}
+     * @throws NumberFormatException when the probe answer's status is not an {@code int}
      */
-    private static ServerResponse context(ServerRequest request) {
+    private static ServerResponse context(ServerRequest request) throws NumberFormatException {
       String answer = request.headers().firstHeader(PROBE_ANSWER);
       if (answer != null) {
         int colon = answer.indexOf(':');
