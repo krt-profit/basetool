@@ -337,9 +337,11 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
   loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
   `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
-  `MAPPING` or `REPAIR` (the daily repair run) — and `added` / `removed` as ship-type ids and
-  `detachedUnits`; the actor is whoever started the trigger, `system` for an automatically applied
-  revision and for the repair run). The admin paths on another member's hangar
+  `MAPPING`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE` or `REPAIR` (the daily repair run) — and `added` /
+  `removed` as ship-type ids and `detachedUnits`; the actor is whoever started the trigger,
+  `system` for an automatically applied revision and for the repair run; a merge records the
+  duplicate loaner it drops the same way, against the account whose row it was, REQ-HANGAR-041).
+  The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
   a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
@@ -1136,10 +1138,14 @@ copied into details. Unchanged rows and rolled-back attempts emit no mutation ev
 owner-domain events do not implement or replace the planned catalogue-admin audit domain.
 
 A ship-type merge (REQ-DATA-042) works the same way: `HANGAR_SHIP_CATALOGUE_REASSIGNED` per hangar
-ship and `MISSION_CATALOGUE_REASSIGNED` per mission unit or mission template, with the retired and
-surviving ship-type ids and a fixed subject token; the catalogue records the merge itself as
-`CATALOGUE_SHIP_TYPE_MERGED`, with the retired id, the evidence token and the number of moved
-references.
+ship, with `loaner=true` for a loaner it carries over, and `MISSION_CATALOGUE_REASSIGNED` per
+mission unit or mission template, with the retired and surviving ship-type ids and a fixed subject
+token; the catalogue records the merge itself as `CATALOGUE_SHIP_TYPE_MERGED`, with the retired id,
+the evidence token, the number of moved references and the loaner totals `members`,
+`loanersAdded` and `loanersRemoved` of the reconcile that follows it. A loaner it drops because the
+member holds one of the survivor is in `HANGAR_LOANERS_RECONCILED` with `trigger=SHIP_TYPE_MERGE`
+(REQ-HANGAR-041). The account merge's `USER_MERGED` counts the loaners it moves and drops under
+`ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
 
 The merge of an item UEX lists twice (REQ-DATA-044) moves the twin's references through the same
 owner-domain events and records the merge itself as `CATALOGUE_ITEM_MERGED`, actor `system`,

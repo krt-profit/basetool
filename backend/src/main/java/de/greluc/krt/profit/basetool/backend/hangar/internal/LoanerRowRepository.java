@@ -86,6 +86,20 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   List<LoanerRow> findLoanerRows(@Param("owners") Collection<UUID> owners);
 
   /**
+   * Lists which of the given members hold a loaner of one type.
+   *
+   * @param shipTypeId the loaner type
+   * @param owners the members, not empty
+   * @return the members among them holding one
+   */
+  @Query(
+      "SELECT s.owner.id FROM Ship s WHERE s.shipType.id = :shipTypeId AND s.owner.id IN :owners"
+          + " AND s.origin ="
+          + LOANER)
+  List<UUID> findOwnersHoldingLoaner(
+      @Param("shipTypeId") UUID shipTypeId, @Param("owners") Collection<UUID> owners);
+
+  /**
    * Lists every ship type a member holds a ship of that is no loaner.
    *
    * @return the distinct ship type ids
