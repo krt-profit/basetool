@@ -48,7 +48,6 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionListDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.ParticipantForm;
 import de.greluc.krt.profit.basetool.frontend.mission.model.UnitForm;
-import de.greluc.krt.profit.basetool.frontend.operation.model.OperationDto;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderListDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefinerySettingsDto;
@@ -161,14 +160,14 @@ public class MissionPageController {
    * @return the available operation options
    */
   private List<OperationReferenceDto> addOperationsToModel(
-      @NotNull Model model, @Nullable OperationDto current) {
+      @NotNull Model model, @Nullable OperationReferenceDto current) {
     List<OperationReferenceDto> linkable =
         SectionFallback.load(
             log, "operation-references", missionClient::operationReferences, List.of());
     List<OperationReferenceDto> options =
         new ArrayList<>(Objects.requireNonNullElse(linkable, List.of()));
     if (current != null && options.stream().noneMatch(option -> current.id().equals(option.id()))) {
-      options.add(new OperationReferenceDto(current.id(), current.name()));
+      options.add(current);
     }
     model.addAttribute("operationsList", options);
     return options;

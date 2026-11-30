@@ -63,9 +63,65 @@ jobs:
           echo "::error::version input is empty."
           exit 1
 
+  resolve:
+    name: Resolve the release's five digests
+    needs: validate-inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: read
+    outputs:
+      digests: ${{ steps.resolve.outputs.digests }}
+
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve every artifact of the version once
+        id: resolve
+        env:
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          OWNER: ${{ env.IMAGE_OWNER }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          digests='{}'
+          for module in backend frontend ingest config keycloak-spi; do
+            image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
+            digest=""
+            for attempt in 1 2 3; do
+              if digest=$(docker buildx imagetools inspect "${image}:${VERSION}" --format '{{.Manifest.Digest}}'); then
+                if [ -n "${digest}" ]; then break; fi
+              fi
+              echo "::warning::digest lookup attempt ${attempt} failed for ${image}:${VERSION}; retrying" >&2
+              sleep $((attempt * 10))
+            done
+            if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::could not resolve ${image}:${VERSION} to a manifest digest after 3 attempts" >&2
+              exit 1
+            fi
+            digests="$(jq -c --arg module "${module}" --arg digest "${digest}" '. + {($module): $digest}' <<<"${digests}")"
+          done
+
+          echo "digests=${digests}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### The release under promotion"
+            echo ""
+            echo "\`${VERSION}\` was resolved once. Every later job scans, verifies, compares and re-tags exactly these digests."
+            echo ""
+            echo "| Artifact | Digest |"
+            echo "|---|---|"
+            jq -r 'to_entries[] | "| `basetool-\(.key)` | `\(.value)` |"' <<<"${digests}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   scan:
     name: Scan (${{ matrix.module }} / ${{ matrix.platform }})
-    needs: validate-inputs
+    needs: resolve
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 15
     permissions:
@@ -90,36 +146,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve source digest
-        id: resolve
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          DIGEST=""
-          for attempt in 1 2 3; do
-            if DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{.Manifest.Digest}}'); then
-              if [ -n "${DIGEST}" ]; then break; fi
-            fi
-            echo "::warning::digest lookup attempt ${attempt} failed for ${IMAGE}:${VERSION}; retrying" >&2
-            sleep $((attempt * 10))
-          done
-          if [ -z "${DIGEST}" ]; then
-            echo "::error::could not resolve ${IMAGE}:${VERSION} after 3 attempts" >&2
-            exit 1
-          fi
-          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
-          echo "ref=${IMAGE}@${DIGEST}" >> "$GITHUB_OUTPUT"
-          echo "Scanning ${IMAGE}:${VERSION} -> ${DIGEST}"
-
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         env:
           TRIVY_PLATFORM: ${{ matrix.platform }}
         with:
           version: ${{ env.TRIVY_VERSION }}
-          image-ref: ${{ steps.resolve.outputs.ref }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}@${{ fromJSON(needs.resolve.outputs.digests)[matrix.module] }}
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -131,7 +164,7 @@ jobs:
           MODULE: ${{ matrix.module }}
           PLATFORM: ${{ matrix.platform }}
           VERSION: ${{ inputs.version }}
-          DIGEST: ${{ steps.resolve.outputs.digest }}
+          DIGEST: ${{ fromJSON(needs.resolve.outputs.digests)[matrix.module] }}
           BYPASS: ${{ inputs.allow_vulnerable }}
           OUTCOME: ${{ job.status }}
         run: |
@@ -161,7 +194,7 @@ jobs:
 
   host-scripts:
     name: Host scripts against stable
-    needs: validate-inputs
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -186,25 +219,26 @@ jobs:
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config
           VERSION: ${{ inputs.version }}
+          DIGEST: ${{ fromJSON(needs.resolve.outputs.digests).config }}
           CONFIRMED: ${{ inputs.host_scripts_installed }}
         run: |
           set -euo pipefail
 
           manifest_of() {
             local cid rc=0
-            cid="$(docker create "${IMAGE}:$1" /bundle)" || return 1
+            cid="$(docker create "$1" /bundle)" || return 1
             docker cp "${cid}:/config/host-scripts.sha256" "$2" || rc=$?
             docker rm -f "${cid}" >/dev/null || true
             return "${rc}"
           }
 
           rc=0
-          if manifest_of stable stable.sha256 && manifest_of "${VERSION}" target.sha256; then
+          if manifest_of "${IMAGE}:stable" stable.sha256 && manifest_of "${IMAGE}@${DIGEST}" target.sha256; then
             scripts/host-scripts-manifest.sh compare stable.sha256 target.sha256 >changes.txt || rc=$?
           else
             rc=2
           fi
-          revision="$(docker image inspect "${IMAGE}:${VERSION}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || true)"
+          revision="$(docker image inspect "${IMAGE}@${DIGEST}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || true)"
 
           {
             echo "### Host scripts against \`stable\`"
@@ -251,7 +285,7 @@ jobs:
 
   approve:
     name: Approve production promotion
-    needs: [validate-inputs, scan, host-scripts]
+    needs: [validate-inputs, resolve, scan, host-scripts]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
@@ -260,6 +294,7 @@ jobs:
       - name: Record approval
         env:
           VERSION: ${{ inputs.version }}
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
           BYPASS: ${{ inputs.allow_vulnerable }}
           HOST_SCRIPTS_CONFIRMED: ${{ inputs.host_scripts_installed }}
         run: |
@@ -269,11 +304,13 @@ jobs:
           if [ "${HOST_SCRIPTS_CONFIRMED}" = "true" ]; then
             echo "Host scripts of '${VERSION}' confirmed installed on both hosts (host_scripts_installed=true)."
           fi
+          echo "Approved digests of '${VERSION}':"
+          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
           echo "Production promotion of '${VERSION}' approved — proceeding to re-tag :stable."
 
   verify:
     name: Verify ${{ matrix.module }}
-    needs: approve
+    needs: [approve, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -304,12 +341,13 @@ jobs:
         with:
           module: ${{ matrix.module }}
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests)[matrix.module] }}
           target-tag: stable
           verify-only: 'true'
 
   same-revision:
     name: One release, five artifacts
-    needs: verify
+    needs: [verify, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -328,7 +366,7 @@ jobs:
         env:
           REGISTRY_HOST: ${{ env.REGISTRY }}
           OWNER: ${{ env.IMAGE_OWNER }}
-          VERSION: ${{ inputs.version }}
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
         run: |
           set -euo pipefail
 
@@ -337,16 +375,16 @@ jobs:
           first_module=""
           first_revision=""
           for module in backend frontend ingest config keycloak-spi; do
-            image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
+            ref="${REGISTRY_HOST}/${OWNER}/basetool-${module}@$(jq -r --arg module "${module}" '.[$module]' <<<"${DIGESTS}")"
             revision=""
             for attempt in 1 2 3; do
-              if revision=$(docker buildx imagetools inspect "${image}:${VERSION}" --format '{{json .Image}}' | jq -r "$REV_JQ"); then
+              if revision=$(docker buildx imagetools inspect "${ref}" --format '{{json .Image}}' | jq -r "$REV_JQ"); then
                 if [ -n "$revision" ]; then break; fi
               fi
               sleep $((attempt * 5))
             done
             if [ -z "$revision" ]; then
-              echo "::error::basetool-${module}:${VERSION} carries no org.opencontainers.image.revision label; refusing to promote an artifact whose source commit cannot be shown" >&2
+              echo "::error::${ref} carries no org.opencontainers.image.revision label; refusing to promote an artifact whose source commit cannot be shown" >&2
               exit 1
             fi
             echo "basetool-${module}: ${revision}"
@@ -354,14 +392,14 @@ jobs:
               first_module="$module"
               first_revision="$revision"
             elif [ "$revision" != "$first_revision" ]; then
-              echo "::error::basetool-${module}:${VERSION} is built from ${revision} but basetool-${first_module}:${VERSION} from ${first_revision}; a release is five artifacts of one commit, and :stable must never mix them" >&2
+              echo "::error::${ref} is built from ${revision} but basetool-${first_module} from ${first_revision}; a release is five artifacts of one commit, and :stable must never mix them" >&2
               exit 1
             fi
           done
 
   promote:
     name: Promote all five artifacts
-    needs: same-revision
+    needs: [same-revision, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -387,6 +425,7 @@ jobs:
         with:
           module: config
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests).config }}
           target-tag: stable
 
       - name: Re-tag basetool-keycloak-spi as :stable
@@ -394,6 +433,7 @@ jobs:
         with:
           module: keycloak-spi
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests)['keycloak-spi'] }}
           target-tag: stable
 
       - name: Re-tag basetool-backend as :stable
@@ -401,6 +441,7 @@ jobs:
         with:
           module: backend
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests).backend }}
           target-tag: stable
 
       - name: Re-tag basetool-ingest as :stable
@@ -408,6 +449,7 @@ jobs:
         with:
           module: ingest
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests).ingest }}
           target-tag: stable
 
       - name: Re-tag basetool-frontend as :stable
@@ -415,11 +457,12 @@ jobs:
         with:
           module: frontend
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests).frontend }}
           target-tag: stable
 
   sync-testing:
     name: Keep testing at or ahead of stable
-    needs: promote
+    needs: [promote, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -448,7 +491,7 @@ jobs:
         id: decide
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config
-          VERSION: ${{ inputs.version }}
+          CONFIG_DIGEST: ${{ fromJSON(needs.resolve.outputs.digests).config }}
         run: |
           set -euo pipefail
 
@@ -467,7 +510,7 @@ jobs:
           }
 
           TESTING_REV="$(revision_of "${IMAGE}:testing")"
-          PROMOTED_REV="$(revision_of "${IMAGE}:${VERSION}")"
+          PROMOTED_REV="$(revision_of "${IMAGE}@${CONFIG_DIGEST}")"
 
           echo "testing revision : ${TESTING_REV:-<none>}"
           echo "promoted revision: ${PROMOTED_REV:-<none>}"
@@ -505,36 +548,17 @@ jobs:
         env:
           REGISTRY_HOST: ${{ env.REGISTRY }}
           OWNER: ${{ env.IMAGE_OWNER }}
-          VERSION: ${{ inputs.version }}
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
         run: |
           set -euo pipefail
 
-          MODULES="backend frontend ingest config keycloak-spi"
-          declare -A DIGESTS
-
-          for module in $MODULES; do
+          for module in backend frontend ingest config keycloak-spi; do
             image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
-            digest=""
-            for attempt in 1 2 3; do
-              if digest=$(docker buildx imagetools inspect "${image}:${VERSION}" --format '{{.Manifest.Digest}}'); then
-                if [ -n "$digest" ]; then break; fi
-              fi
-              echo "::warning::digest lookup attempt ${attempt} failed for ${image}:${VERSION}; retrying" >&2
-              sleep $((attempt * 10))
-            done
-            if [ -z "$digest" ]; then
-              echo "::error::could not resolve ${image}:${VERSION} after 3 attempts" >&2
-              exit 1
-            fi
-            DIGESTS[$module]="$digest"
-          done
-
-          for module in $MODULES; do
-            image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
+            digest="$(jq -r --arg module "${module}" '.[$module]' <<<"${DIGESTS}")"
             docker buildx imagetools create \
               --tag "${image}:testing" \
-              "${image}@${DIGESTS[$module]}"
-            echo "Promoted ${DIGESTS[$module]} -> ${image}:testing"
+              "${image}@${digest}"
+            echo "Promoted ${digest} -> ${image}:testing"
           done
 
       - name: Summarise

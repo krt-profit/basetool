@@ -219,6 +219,27 @@ class DiscordGuildRoleGateAuthenticatorTest {
     verifyNoInteractions(checker, backendChecker);
   }
 
+  /**
+   * An API base URL other than {@code https://discord.com} fails closed before the user's token is
+   * sent anywhere.
+   */
+  @Test
+  void deniesClosed_whenApiBaseUrlIsNotTheDiscordApi() {
+    stubConfig(
+        Map.of(
+            "guildId", "123", "krtMitgliedRoleId", "999", "apiBaseUrl", "http://127.0.0.1:9/api"));
+    stubDenyForm();
+
+    try (LogCapture log = LogCapture.of(DiscordGuildRoleGateAuthenticator.class)) {
+      authenticator("tok", "Maverick", "mav@example.com").authenticate(context);
+
+      assertTrue(log.logged(Level.SEVERE));
+    }
+
+    verify(context).failure(eq(AuthenticationFlowError.ACCESS_DENIED), any());
+    verifyNoInteractions(checker, backendChecker);
+  }
+
   @Test
   void deniesClosed_whenBrokeredTokenMissing() {
     stubConfig(VALID_CONFIG);

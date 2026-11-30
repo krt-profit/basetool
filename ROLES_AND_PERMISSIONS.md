@@ -250,6 +250,11 @@ in the web UI within a minute; neither the login nor the roster sync writes a ro
 only the realm role `Admin`, as the condition of the admin OTP (REQ-SEC-082): whoever gives or
 withdraws the Basetool's `Admin` maps or unmaps it there by hand; the Basetool never reads it.
 
+An account disabled in Keycloak loses every right in the Basetool once the roster sync has seen it
+disabled, and no token of it lifts that lock (REQ-SEC-088). After re-enabling an account in
+Keycloak, an admin runs *Sync now* (`POST /api/v1/users/sync`) so the Basetool lifts the lock at once
+instead of at the next daily sync.
+
 ### Role hierarchy (backend + frontend identical)
 
 ```
@@ -784,7 +789,7 @@ standalone or operation-linked mission (REQ-MISSION-037).
 > None of the three paths lets a caller link a mission to the operation: that needs
 > `canEditOperation`. The mission's operation picker lists editable operations without a current
 > paid-out mark (REQ-MISSION-034). A mission names its operation to everyone who may see the mission, even when
-> they cannot open the operation (REQ-ORG-032).
+> they cannot open the operation (REQ-ORG-032) — its name only, nothing else of the operation.
 >
 > ³ **The third path does not carry the ledger (ADR-0150, REQ-ORG-027).** It is self-issuable —
 > `POST /api/v1/missions/{id}/join` is open for every non-internal mission of every org unit — so

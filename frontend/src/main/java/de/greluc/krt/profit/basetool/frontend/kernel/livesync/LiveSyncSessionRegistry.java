@@ -212,15 +212,44 @@ final class LiveSyncSessionRegistry {
   }
 
   /**
+   * Closes every admitted socket whose handshake ran under the given HTTP session; the close path
+   * books them out.
+   *
+   * @param httpSessionId the id of the HTTP session that ended
+   * @param status the close status carrying the client's reconnect instruction
+   * @return the number of sockets closed
+   */
+  int closeSessionsOf(@NotNull String httpSessionId, @NotNull CloseStatus status) {
+    List<WebSocketSession> bound =
+        sockets().stream()
+            .filter(session ->
+                httpSessionId.equals(
+                    session.getAttributes().get(LiveSyncWebSocketHandler.ATTR_HTTP_SESSION_ID)))
+            .toList();
+    bound.forEach(session -> closeQuietly(session, status));
+    return bound.size();
+  }
+
+  /**
    * Closes one socket with {@link CloseStatus#SERVICE_RESTARTED}, tolerating one already gone.
    *
    * @param session the socket's decorator
    */
   private static void closeForRestart(@NotNull WebSocketSession session) {
+    closeQuietly(session, CloseStatus.SERVICE_RESTARTED);
+  }
+
+  /**
+   * Closes one socket with the given status, tolerating one already gone.
+   *
+   * @param session the socket's decorator
+   * @param status the close status
+   */
+  private static void closeQuietly(@NotNull WebSocketSession session, @NotNull CloseStatus status) {
     try {
-      session.close(CloseStatus.SERVICE_RESTARTED);
+      session.close(status);
     } catch (IOException | RuntimeException e) {
-      log.debug("Live-sync socket could not be closed for the restart; it is already gone", e);
+      log.debug("Live-sync socket could not be closed ({}); it is already gone", status, e);
     }
   }
 

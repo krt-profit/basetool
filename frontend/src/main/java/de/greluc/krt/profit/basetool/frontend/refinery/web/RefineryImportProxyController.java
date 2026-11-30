@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryImportDraft
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderForm;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderStatus;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,6 +42,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -131,9 +133,30 @@ public class RefineryImportProxyController {
       return "redirect:/refinery-orders/create";
     } catch (Exception e) {
       SectionFallback.rethrowHandOff(e);
-      log.error("Refinery import relay failed", e);
+      logRelayFailure(log, "Refinery import relay failed", e);
       redirectAttributes.addFlashAttribute("importErrorKey", "refineryImport.error.failed");
       return "redirect:/refinery-orders/create";
+    }
+  }
+
+  /**
+   * Logs a relay failure that is no backend refusal; shared by {@link #importExtract} and the AJAX
+   * twin in {@code RefineryOrderPageController}.
+   *
+   * <p>A Jackson failure in the cause chain is logged at WARN by class, position and property path,
+   * because its message quotes the extract (REQ-OBS-004); any other failure at ERROR with its stack
+   * trace.
+   *
+   * @param logger the calling controller's logger
+   * @param event a constant naming the failed relay, never user data
+   * @param failure the caught failure
+   */
+  static void logRelayFailure(
+      @NotNull Logger logger, @NotNull String event, @NotNull Exception failure) {
+    if (ParseFailures.isJacksonFailure(failure)) {
+      logger.warn("{} ({})", event, ParseFailures.describe(failure));
+    } else {
+      logger.error("{}", event, failure);
     }
   }
 
@@ -168,7 +191,7 @@ public class RefineryImportProxyController {
       JsonNode extract = EXTRACT_MAPPER.readTree(file.getBytes());
       return extract != null && extract.isObject() ? extract : null;
     } catch (IOException | JacksonException e) {
-      log.warn("Refinery import upload was not parseable JSON: {}", e.getMessage());
+      log.warn("Refinery import upload was not parseable JSON ({})", ParseFailures.describe(e));
       return null;
     }
   }
