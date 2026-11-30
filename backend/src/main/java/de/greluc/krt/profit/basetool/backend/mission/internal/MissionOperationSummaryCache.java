@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.TransactionMemo;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationLookup;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.OperationSummaryProvider;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
@@ -48,9 +48,9 @@ public class MissionOperationSummaryCache implements MissionOperationLookup {
   private final EntityManager entityManager;
 
   @Override
-  public @Nullable MissionOperationSummary operation(@NotNull UUID operationId) {
-    Map<UUID, Optional<MissionOperationSummary>> memo = memoObject().summaries;
-    Optional<MissionOperationSummary> known = memo.get(operationId);
+  public @Nullable MissionOperationReferenceDto operation(@NotNull UUID operationId) {
+    Map<UUID, Optional<MissionOperationReferenceDto>> memo = memoObject().references;
+    Optional<MissionOperationReferenceDto> known = memo.get(operationId);
     if (known != null) {
       return known.orElse(null);
     }
@@ -58,7 +58,7 @@ public class MissionOperationSummaryCache implements MissionOperationLookup {
         TransactionMemo.idsInContext(entityManager, Mission.class, Mission::getOperationId);
     wanted.add(operationId);
     wanted.removeAll(memo.keySet());
-    Map<UUID, MissionOperationSummary> found = operations.operations(wanted);
+    Map<UUID, MissionOperationReferenceDto> found = operations.operations(wanted);
     for (UUID id : wanted) {
       memo.put(id, Optional.ofNullable(found.get(id)));
     }
@@ -72,7 +72,7 @@ public class MissionOperationSummaryCache implements MissionOperationLookup {
   /** One transaction's memo. */
   private static final class Memo {
 
-    /** The looked-up operations by id, empty for an unknown one. */
-    private final Map<UUID, Optional<MissionOperationSummary>> summaries = new HashMap<>();
+    /** The looked-up operation references by id, empty for an unknown operation. */
+    private final Map<UUID, Optional<MissionOperationReferenceDto>> references = new HashMap<>();
   }
 }

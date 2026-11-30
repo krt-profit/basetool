@@ -20,9 +20,9 @@
 package de.greluc.krt.profit.basetool.frontend.mission.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.OperationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
-import de.greluc.krt.profit.basetool.frontend.operation.model.OperationDto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -34,8 +34,9 @@ import java.util.UUID;
  * <p>{@code version} guards the full-update path; the section counters ({@code coreVersion}, {@code
  * scheduleVersion}, {@code flagsVersion}, {@code partyLeadVersion}, {@code owningOrgUnitVersion},
  * {@code ownershipVersion}) are echoed by the matching section forms. {@code partyLeadUser} and
- * {@code partyLeadGuestName} are mutually exclusive. The mission's inventory and refinery orders
- * are not included and are fetched separately.
+ * {@code partyLeadGuestName} are mutually exclusive. {@code operation} carries only the id and name
+ * of the operation the mission belongs to. The mission's inventory and refinery orders are not
+ * included and are fetched separately.
  */
 @DtoMirror
 public record MissionDto(
@@ -53,7 +54,7 @@ public record MissionDto(
     Set<MissionParticipantDto> participants,
     List<MissionUnitDto> assignedUnits,
     List<MissionFrequencyDto> frequencies,
-    OperationDto operation,
+    OperationReferenceDto operation,
     UserReferenceDto owner,
     Set<UserReferenceDto> managers,
     Boolean canEdit,

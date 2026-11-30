@@ -35,7 +35,6 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFinanceTotalsDto;
-import de.greluc.krt.profit.basetool.frontend.operation.model.OperationDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderListDto;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -112,9 +111,9 @@ class MissionDetailPatternRenderTest {
    * Stubs the mission read, the catalogs and an empty finance ledger.
    *
    * @param editable the value of both {@code canEdit} and {@code canManageManagers}
-   * @param operation the operation the mission embeds, or {@code null}
+   * @param operation the operation the mission names, or {@code null}
    */
-  private void stubMission(boolean editable, @Nullable OperationDto operation) {
+  private void stubMission(boolean editable, @Nullable OperationReferenceDto operation) {
     when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(MISSION_ID)))
         .thenReturn(mission(editable, operation));
     when(backendApiClient.getCached(any(CachedCatalog.class), anyTypeRef()))
@@ -147,10 +146,11 @@ class MissionDetailPatternRenderTest {
    * An active mission with no participants, units, goals or steps.
    *
    * @param editable the value of both {@code canEdit} and {@code canManageManagers}
-   * @param operation the operation the mission embeds, or {@code null}
+   * @param operation the operation the mission names, or {@code null}
    * @return the mission
    */
-  private static @NotNull MissionDto mission(boolean editable, @Nullable OperationDto operation) {
+  private static @NotNull MissionDto mission(
+      boolean editable, @Nullable OperationReferenceDto operation) {
     UserReferenceDto manager =
         new UserReferenceDto(UUID.randomUUID(), "manager", null, "Test Manager", 0);
     return new MissionDto(
@@ -391,12 +391,12 @@ class MissionDetailPatternRenderTest {
   }
 
   /**
-   * The operation the mission belongs to, as the mission embeds it.
+   * The operation the mission belongs to, as the mission names it: its id and name.
    *
-   * @return the operation
+   * @return the operation's reference
    */
-  private static @NotNull OperationDto linkedOperation() {
-    return new OperationDto(OPERATION_ID, "Op Nord", null, "ACTIVE", null, 1L, null, null, null);
+  private static @NotNull OperationReferenceDto linkedOperation() {
+    return new OperationReferenceDto(OPERATION_ID, "Op Nord");
   }
 
   /** The create page uses the page head with its back link and the numbered form sections. */
