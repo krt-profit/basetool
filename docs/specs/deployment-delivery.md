@@ -3046,8 +3046,10 @@ but is not registered fails only at login, so both are checked at build time.
 - **One Keycloak line.** `scripts/check-keycloak-version.py` fails when an image tag differs from the
   catalog version in major and minor (the repository pins a minor tag, `26.8`) or, for a tag pinned to
   a patch, in any part; when a tag is neither form; when one of the three runtime pins disappears; and
-  when the pins disagree with each other in tag or digest. Documentation, CHANGELOGs and shell
-  self-tests are not pins. A Dependabot bump of the image to another minor therefore stays red until
+  when the pins disagree with each other in tag or digest. Documentation, CHANGELOGs, shell
+  self-tests and the licence notice list `frontend/oss-bundled-components.json` are not pins; that
+  list names the image by its tag, and `OssBundledComponentsTest` holds the tag to the sandbox
+  Dockerfile's `FROM` (REQ-UI-021). A Dependabot bump of the image to another minor therefore stays red until
   the catalog moves with it and the SPI is rebuilt and re-tested against it; a digest bump within the
   minor passes once all three pins carry it, which the compose follow-up (REQ-OPS-035) arranges.
 - **Every registration loads.** `ServiceRegistrationsTest` reads the six files under
