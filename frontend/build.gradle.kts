@@ -1288,6 +1288,17 @@ val testLoanerPairsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
   }
 
+val testLoanerTextsJs =
+  registerNodeScriptTest(
+    "testLoanerTextsJs",
+    "Regression tests for the loaner texts: an own write keeps the other open editors' unsaved chips, a failed one its own, and kept chips save against their version.",
+    "scripts/loaner-texts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
 val testHiddenLoanersJs =
   registerNodeScriptTest(
     "testHiddenLoanersJs",
@@ -1506,6 +1517,7 @@ tasks.named("check").configure {
     testShipTypePickerJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
+    testLoanerTextsJs,
     testHiddenLoanersJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
