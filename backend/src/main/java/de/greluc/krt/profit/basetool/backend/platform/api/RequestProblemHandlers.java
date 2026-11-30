@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.AppProblemProperties;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -30,7 +31,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.MessageSource;
@@ -53,7 +53,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
-import tools.jackson.databind.DatabindException;
 
 /**
  * Handlers for the 4xx outcomes of a malformed request: validation, an unreadable body, a parameter
@@ -172,8 +171,9 @@ public abstract class RequestProblemHandlers extends SecurityProblemHandlers {
   }
 
   /**
-   * Maps an unreadable request body to 400 with code {@code BAD_REQUEST}, logging the JSON path of
-   * the offending node but no user values.
+   * Maps an unreadable request body to 400 with code {@code BAD_REQUEST}, logging the root cause's
+   * class and the parse failure's class, position and property path, never its message, which
+   * quotes the body (REQ-OBS-004).
    *
    * @param ex Spring's wrapper around the parse failure
    * @param request servlet request for instance URI + access-log enrichment
@@ -182,7 +182,10 @@ public abstract class RequestProblemHandlers extends SecurityProblemHandlers {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ProblemDetail> handleHttpMessageNotReadable(
       @NotNull HttpMessageNotReadableException ex, HttpServletRequest request) {
-    Throwable rootCause = ex.getMostSpecificCause();
+    Map<String, Object> extra = new HashMap<>();
+    extra.put("contentType", String.valueOf(request.getContentType()));
+    extra.put("rootCause", ex.getMostSpecificCause().getClass().getSimpleName());
+    extra.put("parseFailure", ParseFailures.describe(ex));
     ProblemDetail pd =
         problem(
             HttpStatus.BAD_REQUEST,
@@ -191,47 +194,8 @@ public abstract class RequestProblemHandlers extends SecurityProblemHandlers {
             request,
             "bad-request",
             CODE_BAD_REQUEST);
-    Map<String, Object> extra = new HashMap<>();
-    extra.put("contentType", String.valueOf(request.getContentType()));
-    if (rootCause != null) {
-      extra.put("rootCause", rootCause.getClass().getSimpleName());
-      extra.put("causeMessage", maskQuotedValues(rootCause.getMessage()));
-      if (rootCause instanceof DatabindException jme && jme.getPath() != null) {
-        StringBuilder path = new StringBuilder();
-        jme.getPath()
-            .forEach(ref -> {
-              if (ref.getPropertyName() != null) {
-                if (path.length() > 0) {
-                  path.append('.');
-                }
-                path.append(ref.getPropertyName());
-              } else if (ref.getIndex() >= 0) {
-                path.append('[').append(ref.getIndex()).append(']');
-              }
-            });
-        if (path.length() > 0) {
-          extra.put("jsonPath", path.toString());
-        }
-      }
-    }
     logProblem(request, pd, "Unreadable request body", extra);
     return toEntity(pd);
-  }
-
-  /**
-   * Replaces every double-quoted segment of a Jackson parse message with {@code "***"}, removing
-   * the rejected user value while keeping the structural text (REQ-OBS-004).
-   *
-   * @param message the parse cause's message; may be {@code null}
-   * @return the masked message, or {@code null} when {@code message} is {@code null}
-   */
-  @Contract("null -> null")
-  @Nullable
-  static String maskQuotedValues(@Nullable String message) {
-    if (message == null) {
-      return null;
-    }
-    return message.replaceAll("\"[^\"]*\"", "\"***\"");
   }
 
   /**

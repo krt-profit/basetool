@@ -33,6 +33,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
+import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -267,6 +268,26 @@ class LiveSyncWebSocketHandlerTest {
 
     assertThat(service.trackedTopics()).isEmpty();
     assertThat(session.sent).isEmpty();
+  }
+
+  @Test
+  void malformedPayload_isLoggedAtDebugByPositionWithoutItsText() throws Exception {
+    String marker = "SECRETMARKER06";
+    FakeSession session = openMultiplexedSession(oidcUser("user-1", "Alice"));
+    logAppender.list.clear();
+
+    handler.handleTextMessage(session, new TextMessage("{\"type\": " + marker + "}"));
+
+    assertThat(logAppender.list)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+          assertThat(event.getFormattedMessage())
+              .isEqualTo(
+                  "Discarding malformed live-sync message (exception=StreamReadException line=1"
+                      + " column=10)");
+        });
+    assertThat(LogLines.rendered(logAppender.list)).doesNotContain(marker);
   }
 
   @Test

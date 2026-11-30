@@ -455,14 +455,16 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
   observation request-target privacy. The three applications retain bean/binding adapters and depend
   inward on this library; it owns no domain or security wiring ([ADR-0366](../adr/0366-shared-technical-algorithms-have-one-runtime-owner.md)).
 - **`logging-support`** — a plain library, **shipped** inside the three application JARs: the
-  one `LogSafe` and the PII maskers every `logback-spring.xml` names (ADR-0205). Closed to domain
-  meaning — no DTO, no validation rule, no bean — so it cannot become the shared-code module the
-  frontend/backend split deliberately avoids.
+  one `LogSafe`, the PII maskers every `logback-spring.xml` names and `ParseFailures`, which logs a
+  parse failure by class, position and property path instead of its message (ADR-0205). Closed to
+  domain meaning — no DTO, no validation rule, no bean — so it cannot become the shared-code module
+  the frontend/backend split deliberately avoids.
 - **`test-support`** — a test-only library, never shipped: endpoint enumeration and the frontend
   page-route inventory behind the backend and frontend anonymous-surface sweeps, and behind ingest's
   `IngestEndpointSurfaceTest`, which pins the gateway's routed surface to the exchange route table
-  and fails on any mapping under `/v1`; and `ContextShape`, the bean count each application's
-  `ContextShapeTest` ratchets (REQ-OPS-038).
+  and fails on any mapping under `/v1`; `ContextShape`, the bean count each application's
+  `ContextShapeTest` ratchets (REQ-OPS-038); and `LogLines`, which renders a captured log event
+  with its whole throwable chain for the tests that keep input out of the logs (REQ-OBS-001).
 - **`build-logic`** — an included build, not a module of the product and never shipped: the
   `basetool.*` precompiled convention plugins (toolchain, annotation wiring, test and compile
   conventions, Checkstyle, Spotless, JaCoCo, PIT, SpotBugs, CycloneDX, Licensee, Spring Boot and

@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionForm;
 import de.greluc.krt.profit.basetool.frontend.mission.model.PatchMissionCoreRequest;
 import de.greluc.krt.profit.basetool.frontend.mission.model.PatchMissionFlagsRequest;
 import de.greluc.krt.profit.basetool.frontend.mission.model.PatchMissionScheduleRequest;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -150,13 +151,15 @@ public class MissionWriteController {
       String target = creation.save(creation.request(form));
       redirectAttributes.addFlashAttribute("successToast", "notification.success.save");
       return "redirect:" + target;
-    } catch (BackendServiceException | JacksonException | IllegalArgumentException e) {
+    } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.error("Create mission failed", e);
-      redirectAttributes.addFlashAttribute("errorToast", "error.mission.create");
-      redirectAttributes.addFlashAttribute("missionForm", form);
-      return "redirect:/missions/new";
+    } catch (JacksonException | IllegalArgumentException e) {
+      log.warn("Create mission failed on the submitted form ({})", ParseFailures.describe(e));
     }
+    redirectAttributes.addFlashAttribute("errorToast", "error.mission.create");
+    redirectAttributes.addFlashAttribute("missionForm", form);
+    return "redirect:/missions/new";
   }
 
   /**
@@ -180,13 +183,15 @@ public class MissionWriteController {
       applyMissionUpdate(id, form);
       liveSyncLocalBus.publish("missions", MISSIONS_LIST_SECTION);
       redirectAttributes.addFlashAttribute("successToast", "notification.success.save");
-    } catch (BackendServiceException | IllegalArgumentException e) {
+      return "redirect:/missions/" + id;
+    } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.error("Update mission failed", e);
-      redirectAttributes.addFlashAttribute("errorToast", "error.mission.update");
-      redirectAttributes.addFlashAttribute("missionForm", form);
-      return "redirect:/missions/" + id;
+    } catch (IllegalArgumentException e) {
+      log.warn("Update mission failed on the submitted form ({})", ParseFailures.describe(e));
     }
+    redirectAttributes.addFlashAttribute("errorToast", "error.mission.update");
+    redirectAttributes.addFlashAttribute("missionForm", form);
     return "redirect:/missions/" + id;
   }
 
