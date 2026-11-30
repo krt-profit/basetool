@@ -8139,14 +8139,16 @@
     }
     .data-table .cell-relation {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: var(--space-1);
         margin-top: var(--space-1);
         color: var(--color-info-text);
         font-size: var(--fs-xs);
     }
+    /* One line box tall, so the arrow stays centred on the first line when the text wraps. */
     .data-table .cell-relation .krt-icon {
         flex: none;
+        height: 1lh;
     }
     .data-table tr.is-hidden-entry > td:not(:first-child, .cell-actions),
     .data-table
