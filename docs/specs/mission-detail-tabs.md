@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 > **Owner area:** MISSION/UI · **Related ADRs:** [ADR-0044](../adr/0044-mission-ablauf-procedure-steps.md),
 > [ADR-0057](../adr/0057-mission-goals-classified-ordered-children.md)
 
@@ -272,6 +272,19 @@ concept ship is refused with `400 CATALOGUE_SHIP_TYPE_NOT_OFFERED`. A unit that 
 keeps it and stays editable while it keeps it; assigning a ship of a type missions take retypes it.
 The unit head shows the type's chips: „Nicht mehr im Spiel", then „Konzeptschiff" or „Nicht im
 Spiel" (`catalogue/fragments/type-status :: chips`).
+
+A loaner (REQ-HANGAR-035) is assigned like a ship. The hangar select lists the registered
+participants' loaners in the same list as their ships, each with the suffix „· Loaner" („Arrow
+(Kestrel) · Loaner"), and the hint under it says that the participants' ships and loaners are
+offered; `ShipDto.loaner` marks a loaner for every caller, since a loaner carries no pledge data or
+origin the peer redaction would strip. A unit given a loaner takes its type, and without a name the
+type's name, since a loaner has none. Its head reads „— Polaris [Loaner] · Kestrel": the type, the
+chip „Loaner" (`.chip--info`) and the owner. When the loaner stops being held, the unit keeps its
+type and name and loses the loaner with the gap notice of REQ-HANGAR-006 (`LOANER_ENDED`), and the
+crew board refreshes in place; a loaner that returns is a new row and is not assigned again. A unit
+with a type and no ship, after such a gap or by choice, shows the muted chip „nur Typ" in place of
+an owner. *`MissionLoanerIntegrationTest`, `MissionPeerRedactorTest`,
+`MissionPageControllerMvcTest`.*
 
 The finance modal's type is an income/expense segment control mirroring into the classic `type`
 form field. The delete confirmation uses the `--danger` variant and names the consequence per

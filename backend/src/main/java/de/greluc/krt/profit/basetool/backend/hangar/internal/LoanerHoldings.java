@@ -125,6 +125,21 @@ class LoanerHoldings {
   }
 
   /**
+   * Deletes the loaner rows a merge would leave a member twice (REQ-HANGAR-041): each leaves its
+   * mission units with the cause {@link ShipLeaveCause#LOANER_ENDED}, is recorded against the
+   * member whose row it was and counted, as every loaner the reconciler removes.
+   *
+   * @param duplicates the rows to delete, with the member whose row each is
+   * @param trigger the merge
+   * @return what changed
+   */
+  @NotNull
+  LoanerReconcile dropDuplicates(
+      @NotNull List<EndedLoaner> duplicates, @NotNull LoanerTrigger trigger) {
+    return apply(new LoanerPlan(List.of(), duplicates), trigger);
+  }
+
+  /**
    * Applies a plan.
    *
    * @param plan what to add and remove

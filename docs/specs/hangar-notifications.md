@@ -23,6 +23,14 @@ the mission, the unit and the planned start. Taking the ship off the unit, or sw
 supersede, REQ-NOTIF-025); keeping the same ship announces nothing. The notice belongs to the unit
 (`MISSION_UNIT`), so it links to the owner's hangar.
 
+A loaner (REQ-HANGAR-035) is assigned like a ship and tells its owner the same way, naming the
+loaner type. The notice carries the coded `kindCode` (`ShipKind`: `SHIP` or `LOANER`, never the
+origin, which is purchase data); `LOANER` picks the variant
+`notifications.type.HANGAR_SHIP_ASSIGNED.kind.LOANER`, „Dein Loaner {shipType} wurde im Einsatz
+{mission} der Einheit {unit} zugeteilt (Start {start})", and `SHIP`, like a notice stored without a
+kind, keeps the type's own text (REQ-NOTIF-028). Taking the loaner off the unit or swapping it
+clears the notice as for a ship.
+
 ### REQ-HANGAR-006 — A ship leaving a mission tells the mission about its gap, with its cause
 
 When a ship leaves the mission units that carry it, the hangar calls
@@ -53,7 +61,7 @@ one, the type's own text otherwise (REQ-NOTIF-028). A notice stored without a ca
 |-------|----------------------|------|
 | `DELETED` | The ship is deleted: `HangarService#deleteShip`, `#deleteAllShipsForUser` and the patch wipe (REQ-PATCH-015), every path through `HangarShipRemoval`, and the account deletion below | The type's own text: the ship „wurde gelöscht und fällt aus der Planung" |
 | `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions. Or a hangar write retypes the ship to a concept type (REQ-P4K-080): `HangarService#updateShip`, which „Meine Schiffe", the admin member hangar and the Exchange's ship change sets share, releases it the same way, after flushing the retype, so an assignment that locked the ship meanwhile is released too. Finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
-| `LOANER_ENDED` | The member no longer holds the loaner: its last granting ship went or was retyped, or a catalogue trigger stopped granting it (REQ-HANGAR-036). The reconciler deletes the row through `HangarShipRemoval`, which releases every unit carrying it | `.cause.LOANER_ENDED`: the loaner „wird nicht mehr gewährt und fällt aus der Planung" |
+| `LOANER_ENDED` | The member no longer holds the loaner: its last granting ship went or was retyped, or a catalogue trigger stopped granting it (REQ-HANGAR-036), or a merge left the member a second loaner of its type and dropped it (REQ-HANGAR-041). The reconciler deletes the row through `HangarShipRemoval`, which releases every unit carrying it | `.cause.LOANER_ENDED`: the loaner „wird nicht mehr gewährt und fällt aus der Planung" |
 
 The account deletion (REQ-DATA-008) does the same for every ship of the departing member, with the
 cause `DELETED`: `HangarUserErasure` calls `ShipLeavesMissionsObserver#beforeOwnerShipsDelete`
@@ -126,8 +134,9 @@ reconcile, naming every such newly held loaner type in `loanerTypes` (type names
 order). Every reconcile trigger sends it except the member's own hangar import, whose result dialog
 lists the candidates instead („Im Hangar, vermutlich frühere Loaner", REQ-HANGAR-015), and the
 account erasure, which adds no loaner: the first revision applied and every later one, a mapping
-edit, a concept mark or override, a concept ship added or retyped by the member or an
-administrator, an Exchange write and the daily repair run (`LoanerTrigger#hintsFormerLoaners`).
+edit, a concept mark or override, a ship-type or account merge (REQ-HANGAR-041), a concept ship
+added or retyped by the member or an administrator, an Exchange write and the daily repair run
+(`LoanerTrigger#hintsFormerLoaners`).
 Nothing marks a member as told, so a loaner type held anew later tells them again; nothing is
 deleted automatically. On a catalogue trigger it arrives beside `HANGAR_CHANGED_BY_CATALOGUE`
 (REQ-HANGAR-030). The default rule (`V467`) notifies that member (`EVENT_RECIPIENT`) and does not
@@ -140,6 +149,8 @@ import locked them; such a client offers their removal itself, based on `GET
 
 - [x] Each event reaches the member its seeded rule names and never the actor.
 - [x] Unassigning or swapping a ship clears the former owner's notice; keeping it announces nothing.
+- [x] An assigned loaner tells its owner in the loaner wording; an own ship, and a notice stored
+  without a kind, keep the ship wording; swapping the loaner for a ship clears its notice.
 - [x] A ship of a finished mission, a ship in no unit and an admin's own data announce nothing.
 - [x] Deleting a member's account announces the gaps its ships leave in unfinished missions, never to
   that member.
@@ -162,6 +173,8 @@ import locked them; such a client offers their removal itself, based on `GET
   member for example, tells that member once, naming both.
 - [x] A trigger that changes a member's loaners names the loaners added and removed in the same
   notice; a loaner that ends releases its units with the cause `LOANER_ENDED`.
+- [x] A unit that lost its loaner keeps its type and name, and the loaner returning is not assigned
+  to it again.
 - [x] A member's own add of a concept ship, and the first revision applied beside the catalogue
   notice, tell the member once of the possible former loaners of the loaner types they newly
   hold; a type without one is not named, a reconcile adding no such type tells nothing, and the
@@ -182,8 +195,10 @@ import locked them; such a client offers their removal itself, based on `GET
 `HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
 `ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
+`MissionLoanerIntegrationTest`, `ShipAssignedNoticeWordingTest`,
 `HangarImportLoanersIntegrationTest`, `PossibleFormerLoanersNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
+`hangar/api/ShipKind`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,
@@ -197,4 +212,4 @@ import locked them; such a client offers their removal itself, based on `GET
 `V456__rename_ship_left_mission_rule.sql`,
 `V461__seed_catalogue_hangar_change_notification_rule.sql`,
 `V467__seed_possible_former_loaners_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
-#3707, #3710, #3723
+#3707, #3710, #3722, #3723

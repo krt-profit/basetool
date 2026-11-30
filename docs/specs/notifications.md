@@ -108,7 +108,7 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `ORG_LEADERSHIP_ROLE_MISMATCH` | `ORG_LEADERSHIP_ROLE_MISMATCH` | V279 | `ROLE` `ADMIN`; coded `seatCode`, `rankCode`, `mismatchCode`; replaces itself | REQ-ORG-029 |
 | `ORG_LEADERSHIP_ROLE_MISMATCH_CLEARED` | none (no rule) | — | supersedes the member's mismatch notice | REQ-ORG-029 |
 | `ORG_MEMBER_DEPARTED` | `ORG_MEMBER_DEPARTED` | V279 | `ORG_RELATIVE_ROLE` `UNIT_LEADERSHIP` on `RESPONSIBLE` (each unit of the member, the parent Bereich of a vacated seat); coded `reasonCode`, `vacancyCode` | REQ-ORG-030 |
-| `HANGAR_SHIP_ASSIGNED_TO_UNIT` | `HANGAR_SHIP_ASSIGNED` | V280 | `EVENT_RECIPIENT` (the ship's owner); supersedes the owner's earlier notice for the unit | REQ-HANGAR-005 |
+| `HANGAR_SHIP_ASSIGNED_TO_UNIT` | `HANGAR_SHIP_ASSIGNED` | V280 | `EVENT_RECIPIENT` (the ship's owner); supersedes the owner's earlier notice for the unit; coded `kindCode` (`SHIP`, `LOANER`) | REQ-HANGAR-005 |
 | `HANGAR_SHIP_UNASSIGNED_FROM_UNIT` | none (no rule) | — | supersedes the owner's `HANGAR_SHIP_ASSIGNED` for the unit | REQ-HANGAR-005 |
 | `HANGAR_SHIP_LEFT_MISSION` | `HANGAR_SHIP_REMOVED_FROM_UNIT` | V280 + V456 | `MISSION_LEADERSHIP`, `EVENT_RECIPIENT` (the unit's responsible member); coded `causeCode` (`DELETED`, `NOT_FLIGHT_READY`, `LOANER_ENDED`); one notice per released unit | REQ-HANGAR-006 |
 | `HANGAR_FITTED_RESET_FOR_OWNER` | `HANGAR_FITTED_RESET` | V280 | `EVENT_RECIPIENT` (the owner); one per owner per reset | REQ-HANGAR-007 |

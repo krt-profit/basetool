@@ -42,6 +42,7 @@ import java.util.UUID;
  * @param pledge the imported pledge data, or {@code null} when none was imported or not disclosed
  * @param origin the ship's origin, or {@code null} where it is not disclosed (REQ-HANGAR-017)
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023)
+ * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035)
  */
 @DtoMirror
 public record ShipDto(
@@ -57,4 +58,5 @@ public record ShipDto(
     Long owningOrgUnitVersion,
     ShipPledgeDto pledge,
     ShipOriginDto origin,
-    boolean relocationPending) {}
+    boolean relocationPending,
+    boolean loaner) {}

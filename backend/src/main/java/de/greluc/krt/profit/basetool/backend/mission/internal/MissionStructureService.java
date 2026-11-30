@@ -224,7 +224,7 @@ public class MissionStructureService {
 
   /**
    * Resolves the stored unit name: a non-blank caller value, otherwise the ship's hangar name or
-   * the ship type's name.
+   * the ship type's name, which is also what a loaner gives, having no name of its own.
    *
    * @param name the caller-submitted display name (nullable/blank)
    * @param unit the unit with {@code ship} / {@code shipType} already resolved
@@ -452,9 +452,10 @@ public class MissionStructureService {
   }
 
   /**
-   * Collects the ships selectable for this mission's units: every ship owned by a registered
-   * participant, regardless of org unit, except concept ships, which never enter a mission
-   * (REQ-P4K-080), plus every ship already assigned to a unit, so editing a unit keeps its ship.
+   * Collects the ships selectable for this mission's units: every ship and loaner held by a
+   * registered participant, regardless of org unit, except concept ships, which never enter a
+   * mission (REQ-P4K-080), plus every ship already assigned to a unit, so editing a unit keeps its
+   * ship. A loaner is assigned like a ship (REQ-MISSION-006).
    *
    * @param missionId the mission whose selectable unit ships are collected, never {@code null}
    * @return the deduplicated candidate ships, participant ships first
