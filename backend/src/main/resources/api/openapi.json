@@ -44669,7 +44669,7 @@
     },
     "/api/v1/missions/{id}/unit-ship-options" : {
       "get" : {
-        "description" : "Returns the ships a unit of this mission may be crewed with: ships owned by registered participants (regardless of OrgUnit) plus ships already assigned to a unit of the mission. Restricted to callers who may manage the mission.",
+        "description" : "Returns the ships a unit of this mission may be crewed with: ships and loaners held by registered participants (regardless of OrgUnit, concept ships excluded) plus ships already assigned to a unit of the mission; `loaner` marks a loaner. Restricted to callers who may manage the mission.",
         "operationId" : "getUnitShipOptions",
         "parameters" : [ {
           "in" : "path",
@@ -110838,6 +110838,9 @@
           },
           "insurance" : {
             "type" : "string"
+          },
+          "loaner" : {
+            "type" : "boolean"
           },
           "location" : {
             "$ref" : "#/components/schemas/LocationDto"

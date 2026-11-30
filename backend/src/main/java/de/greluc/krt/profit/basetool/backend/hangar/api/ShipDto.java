@@ -46,6 +46,8 @@ import org.jetbrains.annotations.Nullable;
  *     admin (REQ-HANGAR-017)
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023); set on an
  *     admin's view of a member's hangar, {@code false} everywhere else
+ * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035); every caller sees
+ *     it, since a loaner carries no pledge data or origin to withhold
  */
 public record ShipDto(
     UUID id,
@@ -60,7 +62,8 @@ public record ShipDto(
     long owningOrgUnitVersion,
     @Nullable ShipPledgeDto pledge,
     @Nullable ShipOriginDto origin,
-    boolean relocationPending) {
+    boolean relocationPending,
+    boolean loaner) {
 
   /**
    * Returns a copy of this projection with {@link #relocationPending} replaced.
@@ -83,6 +86,7 @@ public record ShipDto(
         owningOrgUnitVersion,
         pledge,
         origin,
-        pending);
+        pending,
+        loaner);
   }
 }
