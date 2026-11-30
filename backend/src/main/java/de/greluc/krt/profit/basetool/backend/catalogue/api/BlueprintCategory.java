@@ -53,6 +53,8 @@ public class BlueprintCategory extends AbstractEntity<UUID> implements P4kKeyedR
   private UUID id;
 
   /** The P4K GUID, the category's identity. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_uuid", nullable = false, unique = true)
   private UUID p4kUuid;
 
@@ -71,21 +73,27 @@ public class BlueprintCategory extends AbstractEntity<UUID> implements P4kKeyedR
   private String nameDe;
 
   /** The last P4K match. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_synced_at")
   @Nullable
   private Instant p4kSyncedAt;
 
   /** When the P4K sweep found the category gone from a complete catalogue, or {@code null}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_deleted_at")
   @Nullable
   private Instant p4kDeletedAt;
 
   /** When an admin hid the category through a P4K review case, or {@code null}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_hidden_at")
   @Nullable
   private Instant p4kHiddenAt;
 
   /** The P4K import run that last matched this category, or {@code null}. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;

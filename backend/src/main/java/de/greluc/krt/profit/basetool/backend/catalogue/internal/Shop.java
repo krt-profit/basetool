@@ -63,6 +63,8 @@ public class Shop extends AbstractEntity<UUID> implements P4kKeyedRow {
   private String shopKey;
 
   /** The name-based UUID of the key, which the shared P4K machinery keys the row by; unique. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_uuid", nullable = false, unique = true)
   private UUID p4kUuid;
 
@@ -128,10 +130,12 @@ public class Shop extends AbstractEntity<UUID> implements P4kKeyedRow {
   private boolean terminalLinkManual;
 
   /** The time of the last P4K match. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_synced_at")
   private Instant p4kSyncedAt;
 
   /** The P4K import run that last matched the shop (REQ-P4K-005), or {@code null}. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
@@ -139,11 +143,15 @@ public class Shop extends AbstractEntity<UUID> implements P4kKeyedRow {
   /**
    * When the sweep found the shop gone from a complete catalogue (REQ-P4K-011), or {@code null}.
    */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_deleted_at")
   @Nullable
   private Instant p4kDeletedAt;
 
   /** When an admin hid the shop through a review case (REQ-P4K-016), or {@code null}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_hidden_at")
   @Nullable
   private Instant p4kHiddenAt;
