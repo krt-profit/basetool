@@ -176,8 +176,9 @@ public class MissionStructureController {
   }
 
   /**
-   * Lists the ships a unit of this mission may be crewed with: ships owned by registered
-   * participants of any org unit plus ships already pinned to one of its units.
+   * Lists the ships a unit of this mission may be crewed with: ships and loaners held by registered
+   * participants of any org unit plus ships already pinned to one of its units; {@code loaner}
+   * marks a loaner.
    *
    * @param id mission id
    * @return the candidate ships for this mission's unit ship pickers
@@ -188,9 +189,10 @@ public class MissionStructureController {
   @Operation(
       summary = "List selectable ships for a mission's units",
       description =
-          "Returns the ships a unit of this mission may be crewed with: ships owned by registered "
-              + "participants (regardless of OrgUnit) plus ships already assigned to a unit of the "
-              + "mission. Restricted to callers who may manage the mission.")
+          "Returns the ships a unit of this mission may be crewed with: ships and loaners held "
+              + "by registered participants (regardless of OrgUnit, concept ships excluded) plus "
+              + "ships already assigned to a unit of the mission; `loaner` marks a loaner. "
+              + "Restricted to callers who may manage the mission.")
   public List<ShipDto> getUnitShipOptions(@PathVariable @NotNull UUID id) {
     return projection.cleanupShipsForPeer(
         missionStructureService.getSelectableUnitShips(id).stream()

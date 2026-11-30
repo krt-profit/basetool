@@ -115,7 +115,20 @@ class MemberHangarPageControllerTest {
             false);
     ShipDto ship =
         new ShipDto(
-            SHIP, "Iron Mule", type, "LTI", null, true, null, null, 3L, 0L, null, null, false);
+            SHIP,
+            "Iron Mule",
+            type,
+            "LTI",
+            null,
+            true,
+            null,
+            null,
+            3L,
+            0L,
+            null,
+            null,
+            false,
+            false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.get(eq("/api/v1/users/{id}"), eq(UserDto.class), eq(MEMBER)))
@@ -214,7 +227,20 @@ class MemberHangarPageControllerTest {
             false);
     ShipDto ship =
         new ShipDto(
-            SHIP, "Iron Mule", type, "LTI", null, true, null, null, 3L, 0L, null, null, true);
+            SHIP,
+            "Iron Mule",
+            type,
+            "LTI",
+            null,
+            true,
+            null,
+            null,
+            3L,
+            0L,
+            null,
+            null,
+            true,
+            false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.get(eq("/api/v1/users/{id}"), eq(UserDto.class), eq(MEMBER)))
@@ -253,7 +279,8 @@ class MemberHangarPageControllerTest {
             ConceptOverrideDto.AUTOMATIC);
     ShipDto ship =
         new ShipDto(
-            SHIP, "Kraken", kraken, "LTI", null, false, null, null, 3L, 0L, null, null, false);
+            SHIP, "Kraken", kraken, "LTI", null, false, null, null, 3L, 0L, null, null, false,
+            false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
@@ -427,6 +454,7 @@ class MemberHangarPageControllerTest {
             4L,
             null,
             null,
+            false,
             false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
