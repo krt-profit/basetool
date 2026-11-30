@@ -58,7 +58,9 @@ included, and pin the hand-kept rows to the Dockerfiles.
 5. **A bundled row is pinned to its image.** Every image reference a row names in its version —
    `eclipse-temurin:27-jre-alpine`, `quay.io/keycloak/keycloak:26.8` — must be a `FROM` of
    `docker/app/Dockerfile` or `docker/sandbox/keycloak/Dockerfile`; a tag bump fails
-   `OssBundledComponentsTest` until the row moves with it.
+   `OssBundledComponentsTest` until the row moves with it. The rows name the tag, not the digest, so
+   `check-keycloak-version.py` (REQ-OPS-040) counts the list among the files that name the image
+   rather than pin it, and a digest-only bump leaves the list alone.
 6. **Every module chip has a label**: `OssLicenseCatalogTest` fails when a module of the generated
    report has no `licenses.module.*` entry in the German or the English bundle.
 7. **Unused third-party artwork is deleted, not listed.** The four logos leave the backend jar.

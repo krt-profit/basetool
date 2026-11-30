@@ -57,7 +57,7 @@ class OssBundledComponentsTest {
       List.of(
           Path.of("../docker/app/Dockerfile"), Path.of("../docker/sandbox/keycloak/Dockerfile"));
 
-  /** An image reference with its tag, e.g. {@code quay.io/keycloak/keycloak:26.8}. */
+  /** An image reference with its tag, e.g. {@code eclipse-temurin:27-jre-alpine}. */
   private static final Pattern IMAGE_REFERENCE =
       Pattern.compile("[a-z0-9][a-z0-9.-]*(?:/[a-z0-9][a-z0-9.-]*)*:[A-Za-z0-9][A-Za-z0-9._-]*");
 
