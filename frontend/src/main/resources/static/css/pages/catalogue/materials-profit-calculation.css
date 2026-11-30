@@ -45,10 +45,6 @@
         margin-bottom: 0.7rem;
     }
 
-    .profit-inputs__chip[hidden] {
-        display: none;
-    }
-
     .profit-inputs__note {
         display: flex;
         flex-direction: column;

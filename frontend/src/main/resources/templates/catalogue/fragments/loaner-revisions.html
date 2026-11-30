@@ -21,14 +21,14 @@
     <span th:text="${row.text.shipText}">Kraken</span>
     <span aria-hidden="true">&rarr;</span>
     <span th:text="${#strings.listJoin(row.text.loanerTexts, ', ')}">Polaris, Ironclad Assault</span>
-    <ul th:unless="${#lists.isEmpty(row.overrides)}" class="loaner-diff-overrides" data-testid="loaner-pending-overrides"
+    <ul th:unless="${#lists.isEmpty(row.overrides)}" class="diff-box__notes" data-testid="loaner-pending-overrides"
         th:attr="aria-label=#{admin.loanerMatrix.diff.overrides}">
-        <li th:each="override : ${row.overrides}" class="loaner-diff-override" data-testid="loaner-pending-override"
+        <li th:each="override : ${row.overrides}" class="diff-box__note" data-testid="loaner-pending-override"
             th:with="settingLabel=#{${'admin.loanerMatrix.pairs.setting.' + override.setting}},
                      pairLabel=#{admin.loanerMatrix.pairs.label(${override.shipType.name}, ${override.loanerType.name})}"
             th:attr="data-setting=${override.setting},data-ship-type-id=${override.shipType.id},data-loaner-type-id=${override.loanerType.id}">
             <span th:text="#{admin.loanerMatrix.diff.override(${settingLabel}, ${pairLabel})}">&bdquo;Nicht gew&auml;hren&ldquo; f&uuml;r Pioneer &rarr; Carrack</span>
-            <span class="chip loaner-diff-override__effect"
+            <span class="chip"
                   th:classappend="${override.setting.name() == 'GRANT'} ? 'chip--info' : 'chip--warning'"
                   th:title="#{${'admin.loanerMatrix.diff.override.' + override.setting + '.title'}}"
                   th:text="#{${'admin.loanerMatrix.diff.override.' + override.setting}}">Greift danach nicht mehr &middot; Eintrag kann weg</span>

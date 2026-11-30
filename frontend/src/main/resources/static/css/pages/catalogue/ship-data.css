@@ -38,7 +38,6 @@
     .data-table tr.is-hidden-entry .sd-type__label > :not(.row-hidden-chip) {
         opacity: 0.45;
     }
-    .row-hidden-chip[hidden],
     .sd-concept[hidden] {
         display: none;
     }

@@ -2529,6 +2529,29 @@
         gap: 0 var(--space-2);
     }
 
+    .diff-box__notes {
+        display: flex;
+        flex-basis: 100%;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin: var(--space-1) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .diff-box__note {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+
+    .diff-box__note > .chip {
+        white-space: normal;
+    }
+
     @media (width <= 768px) {
         .diff-box {
             grid-template-columns: 1fr;
@@ -2816,6 +2839,10 @@
         color: var(--color-gray-1);
         background-color: var(--color-surface-input);
         border: 1px solid var(--color-gray-3);
+    }
+
+    .chip[hidden] {
+        display: none;
     }
 
     .chip .krt-icon {
