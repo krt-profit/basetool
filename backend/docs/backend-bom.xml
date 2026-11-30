@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bom serialNumber="urn:uuid:9a6ab2e9-5534-45d3-bd84-25b09f6d11fa" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
+<bom serialNumber="urn:uuid:3ae7d6d5-ffbc-41f0-8751-e8824882de94" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
   <metadata>
-    <timestamp>2026-11-27T09:31:11Z</timestamp>
+    <timestamp>2026-11-30T09:03:28Z</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -11,15 +11,15 @@
         </component>
       </components>
     </tools>
-    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.2?project_path=%3Abackend">
+    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.3?project_path=%3Abackend">
       <group>de.greluc.krt.profit.basetool</group>
       <name>backend</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.2?project_path=%3Abackend</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.3?project_path=%3Abackend</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="build-system">
-          <url>https://github.com/krt-profit/basetool/actions/runs/45974128920</url>
+          <url>https://github.com/krt-profit/basetool/actions/runs/46386717184</url>
         </reference>
         <reference type="vcs">
           <url>https://github.com/krt-profit/basetool</url>
@@ -142,27 +142,27 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar">
+    <component type="library" bom-ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar">
       <group>com.bucket4j</group>
       <name>bucket4j_jdk17-core</name>
-      <version>8.22.0</version>
+      <version>8.23.0</version>
       <description>Bucket4j core library</description>
       <hashes>
-        <hash alg="MD5">24fc5bff45fd40a7f2411a09061fab2f</hash>
-        <hash alg="SHA-1">b1b37663c8260799e0ab306a715c16a318c0c242</hash>
-        <hash alg="SHA-256">b52fcb9d7f05c6fa1155429eb6d069670d708bbefc26120deef9eb8dc348d5b9</hash>
-        <hash alg="SHA-512">70643b68e61c5be9620e866c69f249e13197c583a6fb5a255e2e2751c1582b71ad6fae448dfa6f6ea3ea4a5d2c50c8ea060b05e2ca806c16c1c33480c411190b</hash>
-        <hash alg="SHA3-256">7715e2b10b44364d2c60b08f6cce891ef1f0b572556277c664171a1762bb890c</hash>
-        <hash alg="SHA3-512">a72e33fa7b5eb425fade3ba71c4aba76bc2abdcb162f5fbbb1f0611d3d2a799d4bf466ba97c9b81375ced3c55e5107dfef56fd3170b622fc82980305bd9c336d</hash>
-        <hash alg="SHA-384">57397a7d3f00957e7ddfe04a8f2934b76a08f20b01288e0733f3e35dbe788789ac7fcca723d75f0f4799a674b48deb61</hash>
-        <hash alg="SHA3-384">76d5d932d239fa20a0f17ddf65eff9b487d96b70925dd276b6562d8e73aab1e70dba4ce71d9047a2ebe116a098df5490</hash>
+        <hash alg="MD5">e9add646b0dce919e0197842e07e489f</hash>
+        <hash alg="SHA-1">5ad4d157e5727599fc5c3d8c3bf207895c66b9b6</hash>
+        <hash alg="SHA-256">9080dea525f81c5c5326abb04e5664273c306000ca6bdc5de13125e57b590928</hash>
+        <hash alg="SHA-512">715dd6b4db9acf30388282223b78470dddd63df1d49b7f3a10327c5cc166684a8cf6365347485d2a1f8a0b542ba6ca4af6cd39406f862b50d4a622d07b15c5c2</hash>
+        <hash alg="SHA3-256">43dc78acdf970715e24ca62cdfb575756d49750532ccd12044fb8c08ec8f38d1</hash>
+        <hash alg="SHA3-512">5c3bf38c924c8547495a8db1b3484bf600f380437140976e024432c6ee23ab9a34676080351f09db3c58df431908b99f6b0ff5fc2c66998a18f5acb0cb4dda78</hash>
+        <hash alg="SHA-384">27289217b55d74a0094b09e605da0f6544e9518fc5c04eaec68e1d605f37f1b217008b81319248a09acd0935bc29a367</hash>
+        <hash alg="SHA3-384">0884e32f87db586c75ac213ce06a474b11f3f77c41bd14e4bca62973cccf0f1f09cf8f650b62f3275d27c6d32e014b3f</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar</purl>
+      <purl>pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="distribution">
@@ -201,145 +201,6 @@
       <externalReferences>
         <reference type="vcs">
           <url>https://github.com/FasterXML/jackson-annotations</url>
-        </reference>
-      </externalReferences>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar">
-      <group>com.fasterxml.jackson.core</group>
-      <name>jackson-core</name>
-      <version>2.23.0</version>
-      <description>Core Jackson processing abstractions (aka Streaming API), implementation for JSON</description>
-      <hashes>
-        <hash alg="MD5">ac1ed6dcfa08b8e12969badbba07132f</hash>
-        <hash alg="SHA-1">a9094d2712ae45481ea9152160a4fbdfdea20659</hash>
-        <hash alg="SHA-256">449798beb4c4ec26de9cc25b39ca2198036883fb905ca968cbef7136d19a25d9</hash>
-        <hash alg="SHA-512">1e47c2fa0cce27452162836f32d0abf69e21667c1c89c12ae2197f5dcfd826355fc7a3dad238dd8a062b1cf719a0803a56612e32e390a20dad30c5d393758ab2</hash>
-        <hash alg="SHA3-256">ed01872fb1854941d09595599aebe8f409afd3483e5ebfffc27b2227c50872d8</hash>
-        <hash alg="SHA3-512">105b8d6aea5e0cad7a984707877915d505102e4b1fb1efa14eb21341b81e01eb18ca6cecdf638ae97494d76976628c99dac0471380655f25eaf8c888d2cd0570</hash>
-        <hash alg="SHA-384">7fd184c39e648599c653a14230137215305cd9545d394f856cf7743e49e9abccc723d5ee9cc8a0635d674cff405c5ab9</hash>
-        <hash alg="SHA3-384">a9fcd5202f23d260dfe48658d54caea5ce99b87cf37659632b5ba79399cd34d83337a901d91cae6f1b9edc2aeaa52ce2</hash>
-      </hashes>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar</purl>
-      <modified>false</modified>
-      <externalReferences>
-        <reference type="vcs">
-          <url>https://github.com/FasterXML/jackson-core</url>
-        </reference>
-      </externalReferences>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar">
-      <group>com.fasterxml.jackson.core</group>
-      <name>jackson-databind</name>
-      <version>2.23.0</version>
-      <description>General data-binding functionality for Jackson: works on core streaming API</description>
-      <hashes>
-        <hash alg="MD5">23bcc15788a045368dfa1b68230313d0</hash>
-        <hash alg="SHA-1">01f6b378f93126e1212a9344717740e4fd21b28f</hash>
-        <hash alg="SHA-256">abd1edd2736c764da03fe6cb7a9de70d48dd0a198aed131604c564bff62f9cc1</hash>
-        <hash alg="SHA-512">3369b5cf5693f19f885b96f4f02d26fe7640096809ca909886aa1ef8f5e9a0dba0cac53372129d813890d910701545e673692f5601b839988159099a619fce10</hash>
-        <hash alg="SHA3-256">8a211a216f6eec5708741bbabe572d369aad6d9398522e13eb1785e21e201323</hash>
-        <hash alg="SHA3-512">bd0b7dc2f81cfb1f98996af0e3a5580adeba50a536b319478aa11af04141ab3a1946c9cbdfafa9d2e745aa96a26215f195de16a0bd61c367c1a9a1499bd5a670</hash>
-        <hash alg="SHA-384">2e61d1e8072fcdb71474fd9a0752d6c00c1cb964353a95adb82853c8aefb9c96f452bbd211a3cde8cd5c921a89069854</hash>
-        <hash alg="SHA3-384">63da5ef9734f5608c4f8d3c42f095158651156c90246519ccf2fb7a9f6ceee30dd356c72ae6bf40a9df2031fa4240d19</hash>
-      </hashes>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar</purl>
-      <modified>false</modified>
-      <externalReferences>
-        <reference type="vcs">
-          <url>https://github.com/FasterXML/jackson-databind</url>
-        </reference>
-      </externalReferences>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.fasterxml.jackson.dataformat/jackson-dataformat-yaml@2.23.0?type=jar">
-      <group>com.fasterxml.jackson.dataformat</group>
-      <name>jackson-dataformat-yaml</name>
-      <version>2.23.0</version>
-      <description>Support for reading and writing YAML-encoded data via Jackson abstractions.</description>
-      <hashes>
-        <hash alg="MD5">d56b979aee765ad78f3a4a31d9a20591</hash>
-        <hash alg="SHA-1">1763696914143f1baf11c283f3f89e850883cb54</hash>
-        <hash alg="SHA-256">971bce7e65b63c7f78965c29aa35370143f01e21a420d02bb3cde32069360689</hash>
-        <hash alg="SHA-512">c21c99742d488fb886a7cc58f66ea4eb1830835f35edf8107474cbefb3f7daaf761bd2704f3ab15692d344c1069e964433272e62ed78932e6209764f40bc96e2</hash>
-        <hash alg="SHA3-256">2340359c6ed8f60a09a36ca76b7f649a2f523b6310aa83a8f98f1d376b892c3d</hash>
-        <hash alg="SHA3-512">fd11591ffa51647735bc55aff847a3dae8a9b3e241eb79b9b751abe883104b597dafd77867f8bdea8a1130643c2505939dce1f1eeb48043b5045c91089316e4d</hash>
-        <hash alg="SHA-384">cdcaf2683a7aa43bde8caf0ae16c7cc68e8c4308de2e4bcadcc0290cb6ada581d29f5605a58c01c3e1cc58e38c416515</hash>
-        <hash alg="SHA3-384">3beed0b792cf79c6557eca6bbf1784a7638836a0e7267063186ae8b5809b40be6c7606b5fd4ec2ffd8d0d68b516153a5</hash>
-      </hashes>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.fasterxml.jackson.dataformat/jackson-dataformat-yaml@2.23.0?type=jar</purl>
-      <modified>false</modified>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.fasterxml.jackson.datatype/jackson-datatype-jsr310@2.23.0?type=jar">
-      <group>com.fasterxml.jackson.datatype</group>
-      <name>jackson-datatype-jsr310</name>
-      <version>2.23.0</version>
-      <description>Add-on module to support JSR-310 (Java 8 Date &amp; Time API) data types.</description>
-      <hashes>
-        <hash alg="MD5">b62ba38693a0a11dc89a467bff26a821</hash>
-        <hash alg="SHA-1">f133f886c8b0794496ef666f3f505d0b77c9c1e0</hash>
-        <hash alg="SHA-256">f348f4de49644afa0ccbff6b018709a5f0f1468c76852e4217051890a0b8528c</hash>
-        <hash alg="SHA-512">c8cf2eb512a6d48593969ff3479531b5cfc5e4308a97e033df81ffd8a0e2157dab735935ccca2cd9d2d121102952dbf028f130ac022959cc105721ea676a08ef</hash>
-        <hash alg="SHA3-256">2962e33c37f994472b3d941b9f7a8ed8079e455f07aee5d56809af4de3849c68</hash>
-        <hash alg="SHA3-512">e17fd2a72ce8cda65226225cefd41860c4b2a93fd4fa9ff79340a19d1c0edc42b857d504fadba30025efeaf4568710960b973d66c9d33605761786973d803bc0</hash>
-        <hash alg="SHA-384">b6d249eb8847f295292a088c6a0733d464c588ebb276d07c60d607e92fb2f32e65aa6429fffcba994ed9f271eb71521a</hash>
-        <hash alg="SHA3-384">7e6e73a9aa16f349d0bf81409038db1f2e4a7596423d2d1d61ae649efc455312503999538cfc0c8558117ea2c0dcb89e</hash>
-      </hashes>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.fasterxml.jackson.datatype/jackson-datatype-jsr310@2.23.0?type=jar</purl>
-      <modified>false</modified>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom">
-      <publisher>FasterXML</publisher>
-      <group>com.fasterxml.jackson</group>
-      <name>jackson-bom</name>
-      <version>2.23.0</version>
-      <description>Bill of Materials pom for getting full, complete set of compatible versions of Jackson components maintained by FasterXML.com</description>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom</purl>
-      <modified>false</modified>
-      <externalReferences>
-        <reference type="website">
-          <url>http://fasterxml.com/</url>
-        </reference>
-        <reference type="vcs">
-          <url>https://github.com/FasterXML/jackson-bom</url>
         </reference>
       </externalReferences>
       <properties>
@@ -443,28 +304,28 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/com.github.luben/zstd-jni@1.5.7-28?type=jar">
+    <component type="library" bom-ref="pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar">
       <publisher>com.github.luben</publisher>
       <group>com.github.luben</group>
       <name>zstd-jni</name>
-      <version>1.5.7-28</version>
+      <version>1.6.0-1</version>
       <description>JNI bindings for Zstd native library that provides fast and high compression lossless algorithm for Java and all JVM languages.</description>
       <hashes>
-        <hash alg="MD5">badb1802cc3bd6bd0ad595074c277586</hash>
-        <hash alg="SHA-1">51aed4564b131034da61b7bc41ecc2c55673704d</hash>
-        <hash alg="SHA-256">95506ee277e830852658b65713b714262a6171121c7e45f09300eb109f44a038</hash>
-        <hash alg="SHA-512">9e6cd745e667457fef35f929d8f3cf9414711901466e54aa7edde6fea0dd86a2223b2d8a17baf7dcd3e71d285d9457f04f6cddb393dc4f39b41dcd53a315e35b</hash>
-        <hash alg="SHA3-256">614cf1a37f7b63bf3b21484aaf4536b0716c67f54d1ddc03cd1ce5ebd9d282c5</hash>
-        <hash alg="SHA3-512">cd232f190708ba86ceb251917a0f6366377a4c457201011805cc381ec5d2518ceb4f5138921f37db8a30aad19660c596785f603afd074929198be6291b81fb0b</hash>
-        <hash alg="SHA-384">f8b76e992f71dec46287ebb105b7594db4ef9c43a4a95ab831e0c414e1b53500975e3e4ffe4bbb180f96658b2a687fef</hash>
-        <hash alg="SHA3-384">0e7346eb7fe48be41a6427de773dad4cf5f87e2abd37a8665fe8af6f24deecf8ba9b405c359058f8db050fc53d87ab46</hash>
+        <hash alg="MD5">0c1ae32148c95d9d8ce3cd781858fd1f</hash>
+        <hash alg="SHA-1">1221261a8bdcba917d5ad7fff9425424a7e6a777</hash>
+        <hash alg="SHA-256">07fe8156007e68217b737b75845af1d6b2a987d789ada966b1c311ba2a1c679b</hash>
+        <hash alg="SHA-512">e68c9e41e3202741ded801b28c91c44563223bfcb006071c0398774b26a4b724b93bbda6dbb034fb93c209e941af97adbec5ed1fc40a6ef812fd26ca277d0915</hash>
+        <hash alg="SHA3-256">b0385f196a48553effa9521e2a62dde5c732920431c32af55c274c56b4edb1a4</hash>
+        <hash alg="SHA3-512">ff7086880057762cd3a04bb9caf4f245a49bb9fa855771f319684ed4b22f64933f152ef14fd709d79bc1baaf3cdb2ea4b22694c03822c8278e51c5918eaf9ef4</hash>
+        <hash alg="SHA-384">e72a46a26996bb6609d637f8935e51b3267c57e8ede11fad750110219702587612684c9417a9d6cfac2b969ed3dc1b2a</hash>
+        <hash alg="SHA3-384">1e146c5964dd696ffa8e3cad92a727c398f7f0ead8f50d84f1b8d04452542e032ab2dbb80a1a1b6b6e5a4c00040aa0bf</hash>
       </hashes>
       <licenses>
         <license>
           <id>BSD-2-Clause</id>
         </license>
       </licenses>
-      <purl>pkg:maven/com.github.luben/zstd-jni@1.5.7-28?type=jar</purl>
+      <purl>pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -850,21 +711,21 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>logging-support</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>technical-support</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -1901,20 +1762,20 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/io.swagger.core.v3/swagger-annotations-jakarta@2.2.55?type=jar">
+    <component type="library" bom-ref="pkg:maven/io.swagger.core.v3/swagger-annotations@3.0.0?type=jar">
       <group>io.swagger.core.v3</group>
-      <name>swagger-annotations-jakarta</name>
-      <version>2.2.55</version>
-      <description>swagger-annotations-jakarta</description>
+      <name>swagger-annotations</name>
+      <version>3.0.0</version>
+      <description>swagger-annotations</description>
       <hashes>
-        <hash alg="MD5">576a29f3692ccc16ec3161faf1af6b47</hash>
-        <hash alg="SHA-1">a8af2e7fdca945d8871316e84a9b3154694e26ba</hash>
-        <hash alg="SHA-256">d464521aac0e9ae2cfead9d2f56e9e8c110ef4b15ad9c046408a087a4c58952b</hash>
-        <hash alg="SHA-512">bde4be280bc11a982555b907ad3eb94c92eec22352607cea936db7da77eba8b693a2a1b34a560946cb16501012e022295cdaf0225cb873b39b00eaabeaf6e62a</hash>
-        <hash alg="SHA3-256">2ca762aefe4eb8a7396f7299116249866ed539b3751c6124246deebe7bee5af9</hash>
-        <hash alg="SHA3-512">47213a991d5cc9ac3f0e1ed1bf10266238035b5b275f14fcf1b03f0233764ca353fa0a40641d655d9bb48e275e4fd03d4ddf6516aec7eb5c996d4ab88387e6f9</hash>
-        <hash alg="SHA-384">82e6121fc4c5a51e04b22da5051e296ad7d380ad5362ace077bac0214d2bd13d2fe41708ccd0f6adeb3273e27a6cc8e6</hash>
-        <hash alg="SHA3-384">5b6112434edb044cc0971f905fdecb168d9e6f3f166cfc7d73d062d88c8c0a3e897bf1936217590e0cae286e3dc6a0fd</hash>
+        <hash alg="MD5">2da1ea2a5584439b874d647fed135d89</hash>
+        <hash alg="SHA-1">737eb69a30831c0a41b552c8a6116db484cdb405</hash>
+        <hash alg="SHA-256">74abdeba223f8038a0708c85b99596334bfb244393a7157c504bf404dfc0350b</hash>
+        <hash alg="SHA-512">4a57898226af0562c87fe2c4334d0d30f090df263243ac946d3b46d7706329b3c064a2da63fec77b4c2fdb69814870db603d7cc8ec64741f2c32a28200f8c8f3</hash>
+        <hash alg="SHA3-256">63709e91f5507e92b45874cf972687e4e01680996fdb7309b70265aedbb3f59c</hash>
+        <hash alg="SHA3-512">1a0bb204f9f8beb923216f36200d31045bd497926f70a13c382ef42f3b12227ee5cd0f8672509d05b851e41362e66a1be4e63045901454a719da48b7f5482e70</hash>
+        <hash alg="SHA-384">54032040ebbaa18c37cf75148bc3ba3d43a789c186b0afc5b104f56ed343c78399ab467b808f87233cc0c9099ec371ea</hash>
+        <hash alg="SHA3-384">e76013f7f554d23a1d1efe4edad8762aae238a5fc9f71268e8c189ab33f8a4c05acbcf24d2737b9714b24ad9907bf670</hash>
       </hashes>
       <licenses>
         <license>
@@ -1922,26 +1783,26 @@
           <url>https://www.apache.org/licenses/LICENSE-2.0</url>
         </license>
       </licenses>
-      <purl>pkg:maven/io.swagger.core.v3/swagger-annotations-jakarta@2.2.55?type=jar</purl>
+      <purl>pkg:maven/io.swagger.core.v3/swagger-annotations@3.0.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/io.swagger.core.v3/swagger-core-jakarta@2.2.55?type=jar">
+    <component type="library" bom-ref="pkg:maven/io.swagger.core.v3/swagger-core@3.0.0?type=jar">
       <group>io.swagger.core.v3</group>
-      <name>swagger-core-jakarta</name>
-      <version>2.2.55</version>
-      <description>swagger-core-jakarta</description>
+      <name>swagger-core</name>
+      <version>3.0.0</version>
+      <description>swagger-core</description>
       <hashes>
-        <hash alg="MD5">12f5e4a252cc99db79a3f0af60f7158b</hash>
-        <hash alg="SHA-1">5fab7a2e1df29cfe3ae569f8b96a3534f5ca15a3</hash>
-        <hash alg="SHA-256">3d72786a7133dbf8569dda19549e0ef3e0d68d01d3b4dd221a96eb1b29263d5f</hash>
-        <hash alg="SHA-512">ba931ba95054dd97eedc25217ce818120c674e2c167b688ab272de92a6a8fb7aff457dbcc04760a3cef10f8ac0f8415e7c80b437ea7bcec47629d6c944fa0bff</hash>
-        <hash alg="SHA3-256">f5603fd12a6206f810a60f953acf41e972c62fe3ee9ab1f52213aaf6c295a9cc</hash>
-        <hash alg="SHA3-512">9b406a4898a7859e5b83956b07295fbfc5399e389a4368a5c35ce9532f7b40bf795eef38408ebd80eeb98525c01497bb2bc01a8ae54ce73ea39e48fb066d5da0</hash>
-        <hash alg="SHA-384">8bd9d886e58a4f166a60a3335ea29313c822ec2214bc6535946fe377c2d70568b2e69dffbcf6ecfbc13182e00d5b07cb</hash>
-        <hash alg="SHA3-384">056e24c4c25cd3f0a35a23a61fc21fd5eb2ab15d965c8f47ba1f49bcdfed8f9ad37ea8f5498d8387ce97f8c613bbc122</hash>
+        <hash alg="MD5">f58917e8c6a64834debb11a5c9cfd966</hash>
+        <hash alg="SHA-1">4efef63b784493fbcf28cb62cd6d9b1ae8c29c75</hash>
+        <hash alg="SHA-256">398eb38f51e3d3b3142c58d5ea35f798b177b48ba894fa5fd65fece97381fc3c</hash>
+        <hash alg="SHA-512">86905e85b8e9d90a3957e8bf767adbb4f66ba6dcb45942b4bf6f69efeb11c16e243a8aaaebb2937ab007ce77d19bd5beb8d0f20c5f4eba86c5240d817d26e32b</hash>
+        <hash alg="SHA3-256">90399f23e60b50964c3a7d88d0608762879fcf1c269b93406619a3ecf94efda8</hash>
+        <hash alg="SHA3-512">bcfb91365990ba08e644840cd43c3e7ab34725159b1e60169f6797713bf4aa96417b1f88928bb93632b491997e212648005f7e5ace657661ad25cadde2a2898a</hash>
+        <hash alg="SHA-384">31d2f4f745f615e845f076ff2d8cd50cf377b2f1596d091617ccd9dca7c271c2b60b8a1e9f3f0078dad68d3118e1e0f0</hash>
+        <hash alg="SHA3-384">7ec98bf81b87d23e3a25957229ce39506461fba375ec1671345e8b88822d94fb62167807fde0ca3f06f58845f75d1607</hash>
       </hashes>
       <licenses>
         <license>
@@ -1949,26 +1810,26 @@
           <url>https://www.apache.org/licenses/LICENSE-2.0</url>
         </license>
       </licenses>
-      <purl>pkg:maven/io.swagger.core.v3/swagger-core-jakarta@2.2.55?type=jar</purl>
+      <purl>pkg:maven/io.swagger.core.v3/swagger-core@3.0.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/io.swagger.core.v3/swagger-models-jakarta@2.2.55?type=jar">
+    <component type="library" bom-ref="pkg:maven/io.swagger.core.v3/swagger-models@3.0.0?type=jar">
       <group>io.swagger.core.v3</group>
-      <name>swagger-models-jakarta</name>
-      <version>2.2.55</version>
-      <description>swagger-models-jakarta</description>
+      <name>swagger-models</name>
+      <version>3.0.0</version>
+      <description>swagger-models</description>
       <hashes>
-        <hash alg="MD5">505e268edc57c851d9f636e3ab4f91fd</hash>
-        <hash alg="SHA-1">1c0f2d4ce28c69ad62a5e4de705aa67e1c55e935</hash>
-        <hash alg="SHA-256">f83577d4090301a49342dd73708ace743ea46fe382e922a9e892368c45cc6a8d</hash>
-        <hash alg="SHA-512">24fe8bc49edc38fc1646daf63acd4c2427fd9a7b87c4d0a0ced4ab5eb50c0c90ac9c3f6768008a525b532d10c2713e46a19c39c3a44e05ed1ec3b93227236e39</hash>
-        <hash alg="SHA3-256">a5215f3df1ce9a9d7464cf4978dee4b7b972ec7059e3efc6aa1fa7cec0ae494f</hash>
-        <hash alg="SHA3-512">f58176678a0b8cb3f444cf8c4778925c1b46b519c0bc4fff28d5e0a0ef7cfb560a519399875ac585c71b37f60e414702a00c4ae7e17a639aeffedfc57622f747</hash>
-        <hash alg="SHA-384">d9d44756794ca183126507c9770fda4f6f5ee6dbe6c4b952bd301458ca09180265c119af7e2dec3fd9c58b4771fb28cb</hash>
-        <hash alg="SHA3-384">822922b7f69efef39a05d4bdf8fdd28846f175c532e6f15d78f2702ee5067d44176f641ddb2fedc584d4157ba2c0ba57</hash>
+        <hash alg="MD5">3cbff61a26c28629e82b4c1385396679</hash>
+        <hash alg="SHA-1">a03fe3bd130d9c906bb3a1c22a0ddb4c5ac03da1</hash>
+        <hash alg="SHA-256">322e2c6a6daad6f9cd8d038fba3ff6fbf50e6f9064355f9b412fe8b4346494b5</hash>
+        <hash alg="SHA-512">cd772bb08b63c675e6bdce0bce7b66cf50040ed13c4cc6cc75cb97114975cccc3649a88a2a0a0d3b5e93decd887280f5436342c78ace196dc87505ca1e23982f</hash>
+        <hash alg="SHA3-256">9c7862adde5370ba279b17851c7930bfbbbf3f4436e0e8d69ab70dfb2ccf4f69</hash>
+        <hash alg="SHA3-512">1f7fc3a4a3ec2d1028ce8783a5d1e7f105c404ec212c3fd9f69374b4194702a879a9a68ae57ae47902eda9a94123d0a9d3e608fffd21ad445920bff47bbfd53d</hash>
+        <hash alg="SHA-384">41120541bed83a21ed76aa24e4e0e7e5fddd13d39b74b23dcb525441e8723fe08c84dc43440def4c33bc1f6879eb99b3</hash>
+        <hash alg="SHA3-384">13137bcde96da3e7f6a2fdd5255fc760be2e6251de4057d09e8302df3d6d4e74429a69e4e4766eea19d37993d3456910</hash>
       </hashes>
       <licenses>
         <license>
@@ -1976,7 +1837,7 @@
           <url>https://www.apache.org/licenses/LICENSE-2.0</url>
         </license>
       </licenses>
-      <purl>pkg:maven/io.swagger.core.v3/swagger-models-jakarta@2.2.55?type=jar</purl>
+      <purl>pkg:maven/io.swagger.core.v3/swagger-models@3.0.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -2616,76 +2477,76 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.flywaydb/flyway-core@13.12.2?type=jar">
+    <component type="library" bom-ref="pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar">
       <group>org.flywaydb</group>
       <name>flyway-core</name>
-      <version>13.12.2</version>
+      <version>13.13.0</version>
       <hashes>
-        <hash alg="MD5">8458e6d94e63af53a3e0f36c97bc3618</hash>
-        <hash alg="SHA-1">2639650c4ea25b8d7d1ecb9e761fd6d14fbf49c3</hash>
-        <hash alg="SHA-256">3c86535d095eeaf53fda16cdd9bdbf9f9fdfb4b0f8aebd816b04069d8aab56a3</hash>
-        <hash alg="SHA-512">47f08c4bd50146814b526de3fbacb6325584f61d1a59bd5af9177c014632b3d887126ecd69437644435badf1b16bdb393cd30a7f62c7f41f9db0b232630d6030</hash>
-        <hash alg="SHA3-256">918d02d89de0e200ec1788143b15d2684f32d1c42cc25dc37aba1eae1d4973c7</hash>
-        <hash alg="SHA3-512">5b4b9a04c0facb4539b723b0decfb30ce42832b9a669e5f61cde6123b967babbefa321814a3ce327a27438f35c7c280ec0f514f3fd341698e7a15fe8e2eb55b4</hash>
-        <hash alg="SHA-384">c286f15fd66e98b7d301c2fa688da65b71db7832e4482b7687ae1b94d0b38224722e11bb3ec1b4f4c986206f2bd5e56e</hash>
-        <hash alg="SHA3-384">345af03d409fc8d36e3916d6f24e094d9fac90b8615596135938faa71f0d8c7d11b7fcbe370f3be2004207dc0b4bdd65</hash>
+        <hash alg="MD5">318ed81a137e8c8e6dde06d219988b9d</hash>
+        <hash alg="SHA-1">0818804bf671e993ac34f2272cd2c73dd578d438</hash>
+        <hash alg="SHA-256">2b86eac1b6b5aeb7bc1f39aa487c5aea1d24b3b433875c3cea95b1d6bc4f9681</hash>
+        <hash alg="SHA-512">ec6fafe9f4eb3749efcfc1fc8297bc133e548f7a1f7fbcf24a513a22a0cce7156037ebabcd2efe4c62fe3621a20e2982a0c5f9983b5d197365580ea7018b95f8</hash>
+        <hash alg="SHA3-256">4db6509b3a77a0916c90d5cdb2ef8502f63212a16e3b51a9e21240d9c831a115</hash>
+        <hash alg="SHA3-512">e4b6f1afbb091c9b7e67bbca63cadc4a9604998aeb21a2ac7d15d5499d638c269112f0fa2a6f761330873a4c082cb3f8fbf1f2aa32ec83405bf53916b18b55a9</hash>
+        <hash alg="SHA-384">9d3ea4aa1827270d012854d74ef4cc717d5653a640530ac01035a300b238d5d293ed4f404191da68433d752ffd0e899d</hash>
+        <hash alg="SHA3-384">b4223db045e49bd6f957d30d1543bda43d405a747b520624f05ac8181890d2ccd4d66da7f006d1715cee356f80c68693</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/org.flywaydb/flyway-core@13.12.2?type=jar</purl>
+      <purl>pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.12.2?type=jar">
+    <component type="library" bom-ref="pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar">
       <group>org.flywaydb</group>
       <name>flyway-database-cockroachdb</name>
-      <version>13.12.2</version>
+      <version>13.13.0</version>
       <hashes>
-        <hash alg="MD5">b185d53d69d6b00c88a3de2c8773f835</hash>
-        <hash alg="SHA-1">8c41cd8e660d9879f450597b6401b7f6526c79e4</hash>
-        <hash alg="SHA-256">e4461be6bfa2e977eaa4204c5afcb366462233ae762dcb629ac3e2944891c6a9</hash>
-        <hash alg="SHA-512">9dfc8a5b6d36f1c3fbd74f0467d5ce9c0b2642c92b00f04ba04f64a80fcc542ad30f258612100043c103677eae965d3af39c7be8700011997e511afac6f602d7</hash>
-        <hash alg="SHA3-256">4f8135395793b2e4400328b56923438d257e940d1e35be20cba308115a392348</hash>
-        <hash alg="SHA3-512">c3dcb5871a135c33156edd1de0d1d2e51a3a865b66897624f8dd02e4e8c4e4a01d151ac9def68eabfebbfd35678b8ba0e5a212925209bb30ccf3b1a8c68e4b5c</hash>
-        <hash alg="SHA-384">12cb36d97f4205c504278b78529c0694d3dd34caa19b0773f77470e8db66e4665520a4b0e37414c9628ab1387904ba5a</hash>
-        <hash alg="SHA3-384">9c28136b8734a78a103d5c80ff0a8bf91ed469303e91f63fedf69491714aef81a759e470935e7176125bf7044a846fa4</hash>
+        <hash alg="MD5">e80795eefd0c16da3f0b75af21c48458</hash>
+        <hash alg="SHA-1">5cba21dfcb2c7b4fa337c1fdd934dfc24857a75a</hash>
+        <hash alg="SHA-256">a4edcb3217c580e83e479e0d85df979399037a6357b387ad4c97347fdc4a3381</hash>
+        <hash alg="SHA-512">8930539e602383bab277ce2719ec0f51ff87741869378b6adea20ec0225e048bb4ed115e8b1070fb2b81fc6c7a48360b406ee182b9510246986686c3882a5abd</hash>
+        <hash alg="SHA3-256">17d1ea17ef71918dbb22c7067b1069ef876620368e17b0dcddb6a197160fd1c5</hash>
+        <hash alg="SHA3-512">d9529e4f2fcbfaf36c06dea3c6fb174da50b235f390798bf2aa0bb7910996ebffb281e6e588fa0a0a0c29c050136e5b656cb443301a9ba830c2a1583cb851b11</hash>
+        <hash alg="SHA-384">66f612a51959ed60d141c33f029ea9ff013c3ef02c7cbccd426d3f734006fe6be19673fb22540b21fc6dbd56970b80e5</hash>
+        <hash alg="SHA3-384">d404cc939cbb3286dc63f8d05fa12aaba86bb13eacca5163a3ecf6a0929278d6c1a1d0792107f1b7c261e9855918dcc7</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.12.2?type=jar</purl>
+      <purl>pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.flywaydb/flyway-database-postgresql@13.12.2?type=jar">
+    <component type="library" bom-ref="pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar">
       <group>org.flywaydb</group>
       <name>flyway-database-postgresql</name>
-      <version>13.12.2</version>
+      <version>13.13.0</version>
       <hashes>
-        <hash alg="MD5">bec1cbc20403ef9c749408bd3ce96c77</hash>
-        <hash alg="SHA-1">a721db723af4071704ea7070bb3a6e21a036108c</hash>
-        <hash alg="SHA-256">ba29d6894e8fd59afadc832a6791f52d61139bee03483ea211e209e0d0201fa2</hash>
-        <hash alg="SHA-512">60b18bc7f6c1270b1aa1be290ec3387ae05d517e6cbeb7d7f6d1e8e27f6295023dca622c13cfbe7daf5fce4d6ca0ebf0915e87fc7fb05cb47c30b13aa99c7ed0</hash>
-        <hash alg="SHA3-256">87f2aa8e3aee9de57402edb953a299c1c7430c4d903754f15cd85e831a5bbc13</hash>
-        <hash alg="SHA3-512">5562b8d194eb89d466a27b80e05de13ed8d7e420c33b889580436dc0781587811910c6eb8b4e0df25bfcc0de41d18c85265f230e5531f97946e886a16b4fdd23</hash>
-        <hash alg="SHA-384">6d4998b290d66f6fcc01c9d50edeaf675456fe960c845f904a6b9768b1957c8c4a1a9dd98587f3a0d1e51723e6ad6b09</hash>
-        <hash alg="SHA3-384">8a5bb534fb4e82a3d48903bcf6816bd3be9d63d5756a80250f5088dde3a34b91f6c76eb55bc07cad46042cb659764e38</hash>
+        <hash alg="MD5">14481759fae7459b94e54708f9b51c82</hash>
+        <hash alg="SHA-1">f6d8180bad8daa09ad1e6c1ef5687edb5fd39563</hash>
+        <hash alg="SHA-256">4eecce17133eb64f960014ee1c6606182730eba7836ce0c46342a348be32661c</hash>
+        <hash alg="SHA-512">d6c5d44715829afd0638b842174795e6785c11626be6c833758d2b9025f4b53594bfa851e2248561d2f1d95c2e4b50971a2c8c1941825dd999e9df670a7b190e</hash>
+        <hash alg="SHA3-256">21de83e4c349a8eb8c1af91c5cecd461c1704ae0660416d98dbeade4b9d7a2d9</hash>
+        <hash alg="SHA3-512">1b9f10dd51280a41cf2d9fb5ebe63e1c64d1c67e8aa240eb48a9cc98b8baf4934fc909adc013d5442baff89ad188b86bd5244634d94f526502766fca98ba813c</hash>
+        <hash alg="SHA-384">9c65d3093da48af8b86bba08107d5b293cc1ed9e42f0a504969b4f065e8d8578c3b0f3bf5a8f19c5e93341ed2b49adf0</hash>
+        <hash alg="SHA3-384">d61cb705582c953f9f8e2229eb25720b7d8deb2127c09b4d098771093a3532f5b22e5312ae6dde36f84a43cf1d185651</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/org.flywaydb/flyway-database-postgresql@13.12.2?type=jar</purl>
+      <purl>pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -3172,32 +3033,29 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.semver4j/semver4j@6.0.0?type=jar">
+    <component type="library" bom-ref="pkg:maven/org.semver4j/semver4j@6.1.0?type=jar">
       <group>org.semver4j</group>
       <name>semver4j</name>
-      <version>6.0.0</version>
+      <version>6.1.0</version>
       <description>Semantic versioning for Java apps.</description>
       <hashes>
-        <hash alg="MD5">fbedac2197067c12480b9307d80b010d</hash>
-        <hash alg="SHA-1">995a8afc0b9d9a700c7858843a36ece815852d72</hash>
-        <hash alg="SHA-256">43d5e02f60e2b1f8ff0c92139f612a547691a1debe6bea32b0a70ba5a3bcbdd7</hash>
-        <hash alg="SHA-512">2ad8fa43b1cc1c48ad45745ff93c382b551295229f81b65bfac491b6e4e390d2c4eea9fb3579b0bfedc899269188db56d0c25e8761c384f8383b835a1c3b4d21</hash>
-        <hash alg="SHA3-256">91ef930b1a8ef306850694251daeb62e3779c5c1eb4b19ba3c0c45c102f1099f</hash>
-        <hash alg="SHA3-512">314bd842c2db08610832029bc01a74dcddd8ac5429238764ad651ddb48602876c709bab7f65862dbf778e4a53311392a7d1fcc20be20d63603aad92e9f1cda50</hash>
-        <hash alg="SHA-384">dc6d9ecb07dc2cd0bdc4339f16abf06ea4464e356f56fffc8396301439fd760b91ea996567196cbba266ce72fa40dd9a</hash>
-        <hash alg="SHA3-384">3c54e80bbbd52bcb01a24346344a93a1ebad014310570deda8acca26caff279f132aef2625496aed7df3226f44d18b06</hash>
+        <hash alg="MD5">4d4153eb8f8fee1be649ad3225022c50</hash>
+        <hash alg="SHA-1">4f798b5a902714be3ce8ec053b259cda65d9bbae</hash>
+        <hash alg="SHA-256">c8a5c0d6253a4be09b60ba031d8541eb8452486689f0ab00008a5a00e8ea4233</hash>
+        <hash alg="SHA-512">7d3bcf91c26dff90011bd43da48804157359538aa56ec7fc72973475716ca0f20f6b07b0af052c18450a7f740fff075f73c0d80201f2ff5c122742de2d3a3097</hash>
+        <hash alg="SHA3-256">fa73a1d5d64359efca1f001f64b6f5ac13c984b6a20cf98888467a074ecaad5d</hash>
+        <hash alg="SHA3-512">9d1d4ec7da3e2531f875705b2f52705db4bf0b9ad19b6511792fbfb850f45fe8ea97e7bf7ca8659206c21b29e8b35e783e23d04f883d5a0ba4552d7a04f40742</hash>
+        <hash alg="SHA-384">6440427a0442c17f282c799f47343c677b1aea90619f3d8bc9e1e001837f54dc7dd2184f5d7122bdae85b837976b1923</hash>
+        <hash alg="SHA3-384">b308a79fd6523b904ea3cb90c799387808fcc19392e478e4e122d51b6debbf468b1ac1064b0dcbf995e488cb62aa7e38</hash>
       </hashes>
       <licenses>
         <license>
           <id>MIT</id>
         </license>
       </licenses>
-      <purl>pkg:maven/org.semver4j/semver4j@6.0.0?type=jar</purl>
+      <purl>pkg:maven/org.semver4j/semver4j@6.1.0?type=jar</purl>
       <modified>false</modified>
       <externalReferences>
-        <reference type="distribution">
-          <url>https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/</url>
-        </reference>
         <reference type="issue-tracker">
           <url>https://github.com/semver4j/semver4j/issues</url>
         </reference>
@@ -3260,51 +3118,85 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.0?type=jar">
-      <group>org.springdoc</group>
-      <name>springdoc-openapi-starter-common</name>
-      <version>3.2.0</version>
+    <component type="library" bom-ref="pkg:maven/org.snakeyaml/snakeyaml-engine@3.0.1?type=jar">
+      <group>org.snakeyaml</group>
+      <name>snakeyaml-engine</name>
+      <version>3.0.1</version>
+      <description>Core YAML 1.2 parser and emitter for Java</description>
       <hashes>
-        <hash alg="MD5">3a26be526ef2f116761fd9d926a17977</hash>
-        <hash alg="SHA-1">721e86da457328d2dcd760a0f522c9d01ee3da82</hash>
-        <hash alg="SHA-256">b994ef0f64af1fb619a5a8867ef0b9a48d97a614df4519d2bf907375783d3aad</hash>
-        <hash alg="SHA-512">9196fd1932f9f743f0747c868ac80548fec213ddeac654d41a1f8f8cc1373cd32fe2fed63669a7cc97afff4e7d7d9f0c592f4d70061f0c5e33f7b0058ce03604</hash>
-        <hash alg="SHA3-256">8839cd9fed268a83135d2dd9c8b2970413f4782f8e1e705265a46471de9159af</hash>
-        <hash alg="SHA3-512">d778992c7606c28342a8d6250b4d74da9343f1c72c80832e87f98b90e933a75ffdc4902843dcf25555772203e8f5efe917b30d0a227a5b376c8a91245af46aea</hash>
-        <hash alg="SHA-384">c13e8c3d5bd7701beef29da3965cdc1a64418a678c4f3a239b974056efa73f8a1c86a1278b984875b0402d980b27b02e</hash>
-        <hash alg="SHA3-384">8c6e7c25dfd20a771b69a851a46be9e6c72eeab68f4c361aab3ee65e98407ac929b6478caea7baa45c66a61598d9ba1b</hash>
+        <hash alg="MD5">e8be69b655e2c9b4d557272e0d47d49c</hash>
+        <hash alg="SHA-1">aaa97268dd9fcf97a3e44c96e6a50961d65199dd</hash>
+        <hash alg="SHA-256">0b638c8806112215e02e58e95cbd9e9a69d4bd540991f47553d053919994cc94</hash>
+        <hash alg="SHA-512">805a64702082e494790263c30dc1846a6d646aed6a09c5c9cfef01a825d5f62e07e15e1fd17a5f185ede5b96819589ae81c33058aa1c310d903fd08608bfbedd</hash>
+        <hash alg="SHA3-256">35298ab59102e294c1f41b33cbfd8bb0bc47579027e8fef2be7d8d4bac981b82</hash>
+        <hash alg="SHA3-512">0949646b9c5d53e6a1e896e90ea41939e7998625c9edd1723b7e0988cef42b098231e5007cc315bf8b4f6f14b9a1383a4b027f86726f05ba584ba6b5ada559eb</hash>
+        <hash alg="SHA-384">ddb81dc05692014c84e0765e914f40acd9c84460d8a91795c5bf5533d37d50921b862084ed254e7e93220e6766bf5c56</hash>
+        <hash alg="SHA3-384">76722dc57ee09662612681928daf9c5b2b872279a9d87f04ad2dd03f83fe093889f7b9715019cdf9cd3f65dd9eadf28f</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.0?type=jar</purl>
+      <purl>pkg:maven/org.snakeyaml/snakeyaml-engine@3.0.1?type=jar</purl>
+      <modified>false</modified>
+      <externalReferences>
+        <reference type="issue-tracker">
+          <url>https://bitbucket.org/snakeyaml/snakeyaml-engine/issues</url>
+        </reference>
+        <reference type="vcs">
+          <url>https://bitbucket.org/snakeyaml/snakeyaml-engine/src</url>
+        </reference>
+      </externalReferences>
+      <properties>
+        <property name="cdx:maven:package:test">false</property>
+      </properties>
+    </component>
+    <component type="library" bom-ref="pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar">
+      <group>org.springdoc</group>
+      <name>springdoc-openapi-starter-common</name>
+      <version>3.2.1</version>
+      <hashes>
+        <hash alg="MD5">6f2700082797b5492d40864032df25c9</hash>
+        <hash alg="SHA-1">cac9b85808cf7147b71c4f2eea4d0eb5654bc94f</hash>
+        <hash alg="SHA-256">8580f0b9e6d68fdc52b974a3190714553a3434b9f10a0ae3ed89bfc41dbebb3e</hash>
+        <hash alg="SHA-512">0d0573ced7d62420c976c479a98e0deeb86c60b8a13611e22f566c8f0c263d9ad411c7556da1116751a8ce0fb22efe39aaa968cd9bb0e158489c6b66a3d667e3</hash>
+        <hash alg="SHA3-256">315c56ea99efb38280ba7102014168b565379a3246cb0e811824943945a44d27</hash>
+        <hash alg="SHA3-512">145a632054454556a8c66089475e1d465888ae16e2b7cc6f50963b285295d54300293bcbfc27535cda43441109e346ff76c3bd2d40028ed8ec53fd2a01d138fb</hash>
+        <hash alg="SHA-384">b5cf911ac4224c733baaf81f3871d7816744f9b87261d56cf1d8be561bc82435e4127ef01bdecd85c76960150bda6171</hash>
+        <hash alg="SHA3-384">3c24f7b9e9e7806696d26c0227c8a6243076af89a1d05a24ca2a570b37ef9c4a827ef1c8d20d620b2d2b26ec699bb0f4</hash>
+      </hashes>
+      <licenses>
+        <license>
+          <id>Apache-2.0</id>
+        </license>
+      </licenses>
+      <purl>pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.0?type=jar">
+    <component type="library" bom-ref="pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar">
       <group>org.springdoc</group>
       <name>springdoc-openapi-starter-webmvc-api</name>
-      <version>3.2.0</version>
+      <version>3.2.1</version>
       <hashes>
-        <hash alg="MD5">dde9cef182a7a1145aeedc22107a51ce</hash>
-        <hash alg="SHA-1">a8737be27c1477fb2c592d661138c3e6540512cf</hash>
-        <hash alg="SHA-256">dd44e26b00b11b2cc723fdf3d96af6bf056e4f9e7e5b24703b4447c61a2af573</hash>
-        <hash alg="SHA-512">66d8bb78565890de0ae84f853ea4be472d0701da6e3265c67538e3f18ceb0e3168474296a6202274ef2724312fa4a026f97c3fad25194b6c25d106f853e38811</hash>
-        <hash alg="SHA3-256">46aec4db1e3315cf109c7e798fe5c6de64bb601e04183fbc239439ecc4073a8d</hash>
-        <hash alg="SHA3-512">d3e0da5e6aa08700a076b33e102f274c7d7ed58f5c7ef9dca496c7aa2764a93c3b6eeb320b592ca72e4ec39f274980e34afe6cb17d34d20cd28198350d1f90ce</hash>
-        <hash alg="SHA-384">468021150f566b553ea54690b6c11968533744e6cf1116afec67ab3b3be82c68bb501248f1fb6b4d56853d903be7f72e</hash>
-        <hash alg="SHA3-384">04aaf90d599736fb6412ac59852361291317813b679694e3be81e5179957e0b1bd213e48c70edbd5c928a50bd5a1dfc7</hash>
+        <hash alg="MD5">e820c3f73dd65b4c4b2a0ebf20da518e</hash>
+        <hash alg="SHA-1">8b1ede53b97fa4faf0b90a403897885c0b1e6ce8</hash>
+        <hash alg="SHA-256">e046d387c44e0c981bee91ba6106298f45d602d946e9e6fdc41b435a51e324fa</hash>
+        <hash alg="SHA-512">f7b5ed3cddaba7e9a4ed1eb6c17b06140d9e6c7bb96b599066527cb5544d7370a8660e2893e78b5318b8c0ac6fd3bc1ad1106793a225cb189d77666280b0f8fb</hash>
+        <hash alg="SHA3-256">0a350182b6e8626986c321b4783dd6b55e1f17d24cfc4b5326961b77e4c2920d</hash>
+        <hash alg="SHA3-512">c73c11dbb497e0979e41068758175be2a281db90242796a81392214bc144f08f9d32860e2bab88a81b3f2d481108813de9bd9c034723ff6bf02e8f3fc0f867de</hash>
+        <hash alg="SHA-384">844a49541b0b4eb1ddf3a834daefc9aa6ba8d3f3e3ce89b33d92a718d7101f78272ac70d0df414d961ccd1a9230d412a</hash>
+        <hash alg="SHA3-384">a7075fd7b72546bc1d16924891eaa3b6343e9407c9ccb9c14f0e45942e66be024eceb18a5dec107ae6bfaa0f4800f728</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.0?type=jar</purl>
+      <purl>pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -6252,6 +6144,32 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
+    <component type="library" bom-ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar">
+      <group>tools.jackson.dataformat</group>
+      <name>jackson-dataformat-yaml</name>
+      <version>3.3.0</version>
+      <description>Support for reading and writing YAML-encoded data via Jackson abstractions.</description>
+      <hashes>
+        <hash alg="MD5">bb5992cfee025c789b2e5ae52bc57347</hash>
+        <hash alg="SHA-1">33ab57bcd75ec04664889d0a925775e7159c050c</hash>
+        <hash alg="SHA-256">0291c4d70e05d01a7381605282a933c8225aa711503bd7c7aed3baa6c1a2fe68</hash>
+        <hash alg="SHA-512">115069462b8b920cde18859a2c7311af3160c23a67cfb6fd0e24aaf402962400412494e4988e5d25b15ffe604b2d9f20a80037360af361848b5e1845843c40fe</hash>
+        <hash alg="SHA3-256">31c5aca8062b30806e443f601eb9bdb9bbbb8d3108227d4e4188a31ea79362c0</hash>
+        <hash alg="SHA3-512">17c6860f5d28658bd1e8e2f23d6c17621b086003107d83372eb78573b16eec8aba4fb3ca91718b2589eed9376a4d11b2a86ceeb0f776f68d7059fc0189b150db</hash>
+        <hash alg="SHA-384">49bee55dc0d4a8f7dc919b36ea23b339b50c320b64af10e22efa10937266e96c20feffe7afc4cc9fff7c784394308e76</hash>
+        <hash alg="SHA3-384">fd7f09ef80f466b68f15894f7f4716a267077348856436fd99aeea7b4a24743cb86a58e36ddfd1185807aed24ece0f93</hash>
+      </hashes>
+      <licenses>
+        <license>
+          <id>Apache-2.0</id>
+        </license>
+      </licenses>
+      <purl>pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar</purl>
+      <modified>false</modified>
+      <properties>
+        <property name="cdx:maven:package:test">false</property>
+      </properties>
+    </component>
     <component type="library" bom-ref="pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom">
       <publisher>FasterXML</publisher>
       <group>tools.jackson</group>
@@ -6291,29 +6209,8 @@
       <dependency ref="pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar"/>
-    <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar"/>
+    <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar"/>
     <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
-    <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar">
-      <dependency ref="pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom"/>
-    </dependency>
-    <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar">
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom"/>
-    </dependency>
-    <dependency ref="pkg:maven/com.fasterxml.jackson.dataformat/jackson-dataformat-yaml@2.23.0?type=jar">
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom"/>
-      <dependency ref="pkg:maven/org.yaml/snakeyaml@2.7?type=jar"/>
-    </dependency>
-    <dependency ref="pkg:maven/com.fasterxml.jackson.datatype/jackson-datatype-jsr310@2.23.0?type=jar">
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom"/>
-    </dependency>
-    <dependency ref="pkg:maven/com.fasterxml.jackson/jackson-bom@2.23.0?type=pom"/>
     <dependency ref="pkg:maven/com.fasterxml/classmate@1.8.0?type=jar"/>
     <dependency ref="pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar">
       <dependency ref="pkg:maven/com.google.errorprone/error_prone_annotations@2.52.0?type=jar"/>
@@ -6322,7 +6219,7 @@
     <dependency ref="pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar">
       <dependency ref="pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/com.github.luben/zstd-jni@1.5.7-28?type=jar"/>
+    <dependency ref="pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar"/>
     <dependency ref="pkg:maven/com.google.errorprone/error_prone_annotations@2.52.0?type=jar"/>
     <dependency ref="pkg:maven/com.google.guava/failureaccess@1.0.3?type=jar"/>
     <dependency ref="pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar">
@@ -6353,22 +6250,22 @@
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/commons-logging/commons-logging@1.4.0?type=jar"/>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.2?project_path=%3Abackend">
-      <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar"/>
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.3?project_path=%3Abackend">
+      <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar"/>
       <dependency ref="pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar"/>
       <dependency ref="pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar"/>
-      <dependency ref="pkg:maven/com.github.luben/zstd-jni@1.5.7-28?type=jar"/>
+      <dependency ref="pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar"/>
       <dependency ref="pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support"/>
       <dependency ref="pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
-      <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.12.2?type=jar"/>
-      <dependency ref="pkg:maven/org.flywaydb/flyway-database-postgresql@13.12.2?type=jar"/>
+      <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar"/>
+      <dependency ref="pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar"/>
       <dependency ref="pkg:maven/org.mapstruct/mapstruct@1.6.3?type=jar"/>
       <dependency ref="pkg:maven/org.postgresql/postgresql@42.7.14?type=jar"/>
-      <dependency ref="pkg:maven/org.semver4j/semver4j@6.0.0?type=jar"/>
-      <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.0?type=jar"/>
+      <dependency ref="pkg:maven/org.semver4j/semver4j@6.1.0?type=jar"/>
+      <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-devtools@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-http-client@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-actuator@4.2.0?type=jar"/>
@@ -6383,11 +6280,11 @@
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-web@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support">
       <dependency ref="pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support">
       <dependency ref="pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/io.lettuce/lettuce-core@7.8.0.RELEASE?type=jar">
@@ -6560,17 +6457,20 @@
       <dependency ref="pkg:maven/io.prometheus/prometheus-metrics-config@1.10.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/io.prometheus/prometheus-metrics-tracer-common@1.10.0?type=jar"/>
-    <dependency ref="pkg:maven/io.swagger.core.v3/swagger-annotations-jakarta@2.2.55?type=jar"/>
-    <dependency ref="pkg:maven/io.swagger.core.v3/swagger-core-jakarta@2.2.55?type=jar">
-      <dependency ref="pkg:maven/io.swagger.core.v3/swagger-annotations-jakarta@2.2.55?type=jar"/>
-      <dependency ref="pkg:maven/io.swagger.core.v3/swagger-models-jakarta@2.2.55?type=jar"/>
+    <dependency ref="pkg:maven/io.swagger.core.v3/swagger-annotations@3.0.0?type=jar"/>
+    <dependency ref="pkg:maven/io.swagger.core.v3/swagger-core@3.0.0?type=jar">
+      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
+      <dependency ref="pkg:maven/io.swagger.core.v3/swagger-annotations@3.0.0?type=jar"/>
+      <dependency ref="pkg:maven/io.swagger.core.v3/swagger-models@3.0.0?type=jar"/>
       <dependency ref="pkg:maven/jakarta.validation/jakarta.validation-api@3.1.1?type=jar"/>
       <dependency ref="pkg:maven/jakarta.xml.bind/jakarta.xml.bind-api@4.0.5?type=jar"/>
-      <dependency ref="pkg:maven/org.apache.commons/commons-lang3@3.21.0?type=jar"/>
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
-      <dependency ref="pkg:maven/org.yaml/snakeyaml@2.7?type=jar"/>
+      <dependency ref="pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"/>
+      <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/io.swagger.core.v3/swagger-models-jakarta@2.2.55?type=jar"/>
+    <dependency ref="pkg:maven/io.swagger.core.v3/swagger-models@3.0.0?type=jar">
+      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
+    </dependency>
     <dependency ref="pkg:maven/jakarta.activation/jakarta.activation-api@2.1.4?type=jar"/>
     <dependency ref="pkg:maven/jakarta.annotation/jakarta.annotation-api@3.0.0?type=jar"/>
     <dependency ref="pkg:maven/jakarta.inject/jakarta.inject-api@2.0.1?type=jar"/>
@@ -6608,13 +6508,13 @@
       <dependency ref="pkg:maven/jakarta.mail/jakarta.mail-api@2.1.5?type=jar"/>
       <dependency ref="pkg:maven/org.eclipse.angus/angus-activation@2.0.3?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.12.2?type=jar"/>
-    <dependency ref="pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.12.2?type=jar">
-      <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.12.2?type=jar"/>
+    <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar"/>
+    <dependency ref="pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar">
+      <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/org.flywaydb/flyway-database-postgresql@13.12.2?type=jar">
-      <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.12.2?type=jar"/>
-      <dependency ref="pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.12.2?type=jar"/>
+    <dependency ref="pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar">
+      <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar"/>
+      <dependency ref="pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/org.glassfish.jaxb/jaxb-core@4.0.9?type=jar">
       <dependency ref="pkg:maven/com.sun.istack/istack-commons-runtime@4.1.2?type=jar"/>
@@ -6660,25 +6560,25 @@
       <dependency ref="pkg:maven/org.checkerframework/checker-qual@3.55.1?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/org.reactivestreams/reactive-streams@1.0.4?type=jar"/>
-    <dependency ref="pkg:maven/org.semver4j/semver4j@6.0.0?type=jar">
+    <dependency ref="pkg:maven/org.semver4j/semver4j@6.1.0?type=jar">
       <dependency ref="pkg:maven/org.jspecify/jspecify@1.0.1?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/org.slf4j/jul-to-slf4j@2.0.20?type=jar">
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
-    <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.0?type=jar">
-      <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson.dataformat/jackson-dataformat-yaml@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/com.fasterxml.jackson.datatype/jackson-datatype-jsr310@2.23.0?type=jar"/>
-      <dependency ref="pkg:maven/io.swagger.core.v3/swagger-core-jakarta@2.2.55?type=jar"/>
+    <dependency ref="pkg:maven/org.snakeyaml/snakeyaml-engine@3.0.1?type=jar"/>
+    <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar">
+      <dependency ref="pkg:maven/io.swagger.core.v3/swagger-core@3.0.0?type=jar"/>
+      <dependency ref="pkg:maven/org.apache.commons/commons-lang3@3.21.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-autoconfigure@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-jackson@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-validation@4.2.0?type=jar"/>
+      <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.0?type=jar">
-      <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.0?type=jar"/>
+    <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar">
+      <dependency ref="pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-web-server@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-webmvc@4.2.0?type=jar"/>
     </dependency>
@@ -7080,6 +6980,12 @@
       <dependency ref="pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"/>
     </dependency>
     <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar">
+      <dependency ref="pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar"/>
+      <dependency ref="pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"/>
+      <dependency ref="pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"/>
+    </dependency>
+    <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar">
+      <dependency ref="pkg:maven/org.snakeyaml/snakeyaml-engine@3.0.1?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"/>

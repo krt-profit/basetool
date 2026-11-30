@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:72f833c6-5478-4eba-adc8-21e7e362ebe4",
+  "serialNumber" : "urn:uuid:15f6d50e-3e11-4631-b608-666435ca0f57",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-11-27T09:31:10Z",
+    "timestamp" : "2026-11-30T09:03:28Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.2?project_path=%3Afrontend",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.3?project_path=%3Afrontend",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "frontend",
-      "version" : "1.27.2",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.2?project_path=%3Afrontend",
+      "version" : "1.27.3",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.3?project_path=%3Afrontend",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/45974128920"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/46386717184"
         },
         {
           "type" : "vcs",
@@ -1027,11 +1027,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "logging-support",
-      "version" : "1.27.2",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support",
+      "version" : "1.27.3",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support",
       "modified" : false,
       "properties" : [
         {
@@ -1042,11 +1042,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "technical-support",
-      "version" : "1.27.2",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support",
+      "version" : "1.27.3",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support",
       "modified" : false,
       "properties" : [
         {
@@ -5856,43 +5856,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.commonmark/commonmark@0.32.0?type=jar",
+      "bom-ref" : "pkg:maven/org.commonmark/commonmark@0.33.0?type=jar",
       "group" : "org.commonmark",
       "name" : "commonmark",
-      "version" : "0.32.0",
+      "version" : "0.33.0",
       "description" : "Core of commonmark-java (a library for parsing Markdown to an AST, modifying the AST and rendering it to HTML or Markdown)",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "146c3e9080c845d190afffe9ad542857"
+          "content" : "db30ab6e1a58579f7dda9a065fd53ec1"
         },
         {
           "alg" : "SHA-1",
-          "content" : "969c4927423056ae6887c6bb4e5a10da9364b443"
+          "content" : "b9c6dff39b5c048037ddfd1510e9ce37ee119d1e"
         },
         {
           "alg" : "SHA-256",
-          "content" : "a7075291a1ff852df6e185963a0016d24913abf689f4f913d017d9ff19a14ac2"
+          "content" : "9f92ba931b9318d091f3491291858eb61b518b0b554cb79520cf645d55c3b533"
         },
         {
           "alg" : "SHA-512",
-          "content" : "8c5bb061ed0bff84ca694c71f05f17f98714354f63a549b37030f93551bf2365c721f1250f2543fc5b4dad9e6ab4fd19e5df3edcf67488b2975ae295c3aa249c"
+          "content" : "89e96fcb8104bdc353cecda82218c5aab11a1724e1117228998d044e220996a2f48fcc44d683e19a0f3c377a227d1aa3e473279a194dc2193382744a23351112"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "58a93b7376b858961c93ebdbb11bdc3a0be9b649f7eb98f5b2a94b275e015506"
+          "content" : "4fe5e2e98a6a6ffa2e4dc3ada0377901df07438308d4fb465fac66803beb86fa"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "08c6dc29203932170def054ae1ff828ceb028f0875f81ccab07ce293c4d89b9bb24321820d9069f90b30045a2be7e9a99713a572976bbc12a6b6b63a64b5aa66"
+          "content" : "a1a39c1b2c0a502209d2427e3b687d423fb806c5de064d89a683a7a031ecf67acf98c65cb7e8c6634c2d304e3d5aa1d31c417500abb84ed7a32d66ef924a9bae"
         },
         {
           "alg" : "SHA-384",
-          "content" : "b41420af2ca8b2a286bea3d92da3ba644b033f9a680d975c0af6d3c269b79cc2d939694168a6faf293fc4ec0e877f4a4"
+          "content" : "cc9b858ab6d3ed247d7ff8f4fc278e592a2779a035b1ffa85f64632b54403d5cfa77ca98ee7117c54c0517471b2d633e"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "b36f2232aabb8d348c998cd0d55b51be65bbcb83b08873ba16afa516bbe410a59bd9a369c35c32cf7ff7bac5dfabcad8"
+          "content" : "d676b702c374bae29d55b8b55b12424b46343785c6a0e9707c96d1efceae8534713f2d2302ec6f69c8e8c3b6b8e155e0"
         }
       ],
       "licenses" : [
@@ -5903,7 +5903,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.commonmark/commonmark@0.32.0?type=jar",
+      "purl" : "pkg:maven/org.commonmark/commonmark@0.33.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -12620,17 +12620,17 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.2?project_path=%3Afrontend",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.3?project_path=%3Afrontend",
       "dependsOn" : [
         "pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar",
-        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support",
         "pkg:maven/io.github.resilience4j/resilience4j-reactor@2.4.0?type=jar",
         "pkg:maven/io.github.resilience4j/resilience4j-spring-boot3@2.4.0?type=jar",
         "pkg:maven/io.micrometer/context-propagation@1.2.1?type=jar",
         "pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
-        "pkg:maven/org.commonmark/commonmark@0.32.0?type=jar",
+        "pkg:maven/org.commonmark/commonmark@0.33.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-actuator@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-cache@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-data-redis@4.2.0?type=jar",
@@ -12648,14 +12648,14 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support",
       "dependsOn" : [
         "pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support",
       "dependsOn" : [
         "pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"
       ]
@@ -13268,7 +13268,7 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/org.commonmark/commonmark@0.32.0?type=jar",
+      "ref" : "pkg:maven/org.commonmark/commonmark@0.33.0?type=jar",
       "dependsOn" : [ ]
     },
     {
