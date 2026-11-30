@@ -101,7 +101,7 @@
                  th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
                  th:data-hidden-loaners="${hiddenLoanerCount}"></div>
             <div class="table-responsive" th:if="${!#lists.isEmpty(myShips)}">
-                <table class="data-table data-table--stack hangar-table">
+                <table class="data-table data-table--stack data-table--wrap-actions hangar-table">
                     <thead>
                         <tr>
                             <th>
@@ -112,7 +112,7 @@
                                     <span th:text="#{hangar.list.ship}">Schiff</span>
                                 </div>
                             </th>
-                            <th th:text="#{hangar.list.location}">Standort</th>
+                            <th class="hangar-cell-loc" th:text="#{hangar.list.location}">Standort</th>
                             <th th:text="#{hangar.ship.insurance}">Versicherung</th>
                             <th class="cell-status" th:text="#{hangar.list.status}">Status</th>
                             <th th:text="#{hangar.ship.owning_unit}">Einheit</th>

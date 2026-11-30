@@ -8246,6 +8246,16 @@
         height: 44px;
         padding-block: 0.5rem;
     }
+    /* Two touch targets per line, so one row with three actions does not widen every row's column. */
+    @media (768px < width <= 1024px) {
+        .data-table--wrap-actions .cell-actions {
+            width: calc(2 * var(--touch-target) + var(--space-2) + 2 * var(--space-4));
+            white-space: normal;
+        }
+        .data-table--wrap-actions td.cell-actions > * {
+            margin-block: calc(var(--space-1) / 2);
+        }
+    }
     @media (width <= 768px) {
         .data-table--stack thead {
             position: absolute;

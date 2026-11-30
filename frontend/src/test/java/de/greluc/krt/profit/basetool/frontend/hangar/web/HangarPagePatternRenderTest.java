@@ -439,7 +439,7 @@ class HangarPagePatternRenderTest {
         .containsPattern("name=\"fitted\" value=\"\" checked=\"checked\"")
         .containsPattern("id=\"hangar-fit-summary\"[^>]*>2 von 3 einsatzbereit<");
     assertThat(html)
-        .contains("class=\"data-table data-table--stack hangar-table\"")
+        .contains("class=\"data-table data-table--stack data-table--wrap-actions hangar-table\"")
         .containsPattern("class=\"cell-title\">Iron Mule<")
         .contains("Drake Cutlass Black")
         .containsPattern("class=\"cell-title\">Drake Cutlass Black<")

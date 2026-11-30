@@ -2194,7 +2194,11 @@ krt-profit/design-system#6), and every work page follows one of three patterns.
    `.cell-actions` (and a control a page lifts the same way) catch a click themselves, and a
    control whose popup is open stacks above the following rows. The chevron is Grau 1 at rest; on
    row hover outside a control and on keyboard focus of the row link it turns house orange and the
-   `.cell-title` is underlined in house orange.
+   `.cell-title` is underlined in house orange. On a phone the row's actions follow the meta line at
+   its end, never beside the title, which wraps only between words. A table whose rows carry
+   different numbers of icon actions takes `.data-table--wrap-actions`: on the tablet class
+   (769–1024 px) the actions wrap at two 44 px targets per line, so one row with three does not
+   widen every row's action column past the box.
 7. **Filters** sit in a `.toolbar` (DS-5): the search always visible, a `.krt-segmented` control for two
    to four exclusive options (DS-6, REQ-UI-028), further filters behind „Filter" with a square `.filter-count`, active
    filters as `.filter-chips` with „Alle zurücksetzen". Filters apply live through `krtFetch`, never
