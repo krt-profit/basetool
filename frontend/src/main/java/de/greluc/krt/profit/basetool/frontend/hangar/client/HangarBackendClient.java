@@ -34,8 +34,8 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResult
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrgUnitRequestDto;
-import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipTypeLoanersDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronConceptShipDto;
@@ -104,45 +104,50 @@ public class HangarBackendClient {
   private final BackendApiClient backendApiClient;
 
   /**
-   * Reads one page of the caller's ships and loaners, filtered by fitted state, origin, kind of
-   * entry and search term (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042).
+   * Reads one page of the caller's ships and loaners under the query's fitted state, origin, kind
+   * of entry, hide marks and search term (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042,
+   * REQ-HANGAR-044).
    *
    * @param page zero-based page index
    * @param size page size
-   * @param fitted the fitted filter, or {@code null} for every entry
-   * @param origin the origin filter, or {@code null} for every entry
-   * @param kind the kind filter, or {@code null} for the own ships and the loaners
-   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
-   *     and the shown loaners (REQ-HANGAR-044)
-   * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
+   * @param query the filters; a {@code null} one does not filter
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
-  public PageResponse<ShipDto> myShips(
-      int page,
-      int size,
-      @Nullable Boolean fitted,
-      @Nullable ShipOrigin origin,
-      @Nullable HangarEntryKind kind,
-      @Nullable LoanerVisibility visibility,
-      @Nullable String search) {
+  public PageResponse<ShipDto> myShips(int page, int size, @NotNull ShipListQuery query) {
     UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath("/api/v1/hangar/my-ships")
             .queryParam("page", page)
             .queryParam("size", size);
-    if (fitted != null) {
-      uri.queryParam("fitted", fitted);
+    if (query.fitted() != null) {
+      uri.queryParam("fitted", query.fitted());
     }
-    if (origin != null) {
-      uri.queryParam("origin", origin.name());
+    if (query.origin() != null) {
+      uri.queryParam("origin", query.origin().name());
     }
+    addKindAndVisibility(uri, query.kind(), query.visibility());
+    return withSearch(uri, query.search(), SHIP_PAGE);
+  }
+
+  /**
+   * Adds the kind and the hide-mark filter of a hangar read to its query string, each only when it
+   * filters.
+   *
+   * @param uri the read's URI under construction
+   * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
+   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
+   *     and the shown loaners
+   */
+  private static void addKindAndVisibility(
+      @NotNull UriComponentsBuilder uri,
+      @Nullable HangarEntryKind kind,
+      @Nullable LoanerVisibility visibility) {
     if (kind != null) {
       uri.queryParam("kind", kind.name());
     }
     if (visibility != null) {
       uri.queryParam("visibility", visibility.name());
     }
-    return withSearch(uri, search, SHIP_PAGE);
   }
 
   /**
@@ -397,25 +402,29 @@ public class HangarBackendClient {
   }
 
   /**
-   * Reads one page of a member's ships for the admin member hangar (REQ-HANGAR-011).
+   * Reads one page of a member's ships and loaners for the admin member hangar under the filter
+   * „Alle · Schiffe · Loaner" and the hide marks (REQ-HANGAR-011, REQ-HANGAR-042, REQ-HANGAR-044).
    *
    * @param memberId the hangar's owner
    * @param page zero-based page index
    * @param size page size
+   * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
    * @param visibility which entries the hide marks let through, or {@code null} for the own ships
-   *     and the shown loaners (REQ-HANGAR-044)
+   *     and the shown loaners
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
   public PageResponse<ShipDto> memberShips(
-      @NotNull UUID memberId, int page, int size, @Nullable LoanerVisibility visibility) {
+      @NotNull UUID memberId,
+      int page,
+      int size,
+      @Nullable HangarEntryKind kind,
+      @Nullable LoanerVisibility visibility) {
     UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath(MEMBER_SHIPS)
             .queryParam("page", page)
             .queryParam("size", size);
-    if (visibility != null) {
-      uri.queryParam("visibility", visibility.name());
-    }
+    addKindAndVisibility(uri, kind, visibility);
     return backendApiClient.get(uri.build().toUriString(), SHIP_PAGE, memberId);
   }
 

@@ -3,17 +3,19 @@
 <body>
 <!--/* The sub line of a loaner row (REQ-HANGAR-042): „Loaner für Hull D, Hull E +1", the full list of granting types in its title, and on phones the location. */-->
 <span th:fragment="tag(ship)" class="cell-sub"
-      th:with="links=${ship.loanerLinks()}, rest=${links != null ? links.grantedByRest() : 0}"
+      th:with="links=${ship.loanerLinks()}, grantedBy=${links != null ? links.grantedBy() : null}, rest=${@loanerNames.rest(grantedBy)},
+               allNames=${@loanerNames.all(grantedBy, #locale)}, shownNames=${@loanerNames.shown(grantedBy, #locale)}"
       ><span class="hangar-row__loaner-for" data-testid="hangar-loaner-for"
-      th:attr="title=${links != null} ? #{hangar.loaner.for(${links.grantedByAll(#locale)})} : null"
-      th:text="${links == null} ? #{hangar.kind.loaners} : (${rest > 0} ? #{hangar.loaner.forMore(${links.grantedByShown(#locale)}, ${rest})} : #{hangar.loaner.for(${links.grantedByShown(#locale)})})">Loaner f&uuml;r Hull D, Hull E</span><span
+      th:attr="title=${links != null} ? #{hangar.loaner.for(${allNames})} : null"
+      th:text="${links == null} ? #{hangar.kind.loaners} : (${rest > 0} ? #{hangar.loaner.forMore(${shownNames}, ${rest})} : #{hangar.loaner.for(${shownNames})})">Loaner f&uuml;r Hull D, Hull E</span><span
       class="hangar-row__loc" th:if="${ship.location != null}" th:text="' · ' + ${ship.location.name}"> · Area18</span></span>
 
 <!--/* The line of a granting ship below its chips: the loaners its type grants the member. */-->
 <span th:fragment="grants(ship)" th:if="${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
       class="cell-relation" data-testid="hangar-ship-grants"
       ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-right"/></svg><span
-      th:text="#{hangar.loaner.grants(${ship.loanerLinks().grantsShown(#locale)})}">Loaner: Idris-P &middot; MPUV Cargo</span></span>
+      th:with="grantNames=${@loanerNames.line(ship.loanerLinks().grants(), #locale)}"
+      th:text="#{hangar.loaner.grants(${grantNames})}">Loaner: Idris-P &middot; MPUV Cargo</span></span>
 
 <!--/* The chip of a loaner its holder hid (REQ-HANGAR-044), shown while the switch lists hidden loaners. */-->
 <span th:fragment="hiddenChip(ship)" th:if="${ship.loanerHidden()}" class="chip chip--muted row-hidden-chip"
@@ -25,7 +27,7 @@
                  hidden=${ship.loanerHidden()}"
         th:class="${hidden} ? 'btn btn-ghost btn-xs' : 'btn btn-ghost btn-icon'"
         th:data-trigger="${trigger}" th:data-testid="${testid}" th:data-action="${action}"
-        th:data-hidden="${!hidden}" th:data-type-name="${typeName}"
+        th:data-target-hidden="${!hidden}" th:data-type-name="${typeName}"
         th:title="${hidden} ? null : #{hangar.loaner.hide}" th:aria-label="${hidden} ? null : #{hangar.loaner.hide}"
         ><svg class="krt-icon" aria-hidden="true"><use th:href="${hidden} ? '#krt-icon-eye' : '#krt-icon-eye-off'"/></svg><th:block
         th:if="${hidden}"> <span th:text="#{hangar.loaner.show}">Einblenden</span></th:block></button>
@@ -43,19 +45,20 @@
 
 <!--/* The selection bar's „Ausblenden" and „Einblenden"; the script enables each while the selection holds a loaner it applies to. */-->
 <th:block th:fragment="bulkVisibility(trigger, prefix)">
-    <button type="button" class="btn btn-outline" th:data-trigger="${trigger}" data-hidden="true" disabled
+    <button type="button" class="btn btn-outline" th:data-trigger="${trigger}" data-target-hidden="true" disabled
             th:data-testid="${prefix + '-bulk-hide'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye-off"/></svg> <span th:text="#{hangar.loaner.hide}">Ausblenden</span></button>
-    <button type="button" class="btn btn-outline" th:data-trigger="${trigger}" data-hidden="false" disabled
+    <button type="button" class="btn btn-outline" th:data-trigger="${trigger}" data-target-hidden="false" disabled
             th:data-testid="${prefix + '-bulk-show'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye"/></svg> <span th:text="#{hangar.loaner.show}">Einblenden</span></button>
 </th:block>
 <!--/* The row action that opens „Loaner bearbeiten", which the script fills from its data attributes. */-->
 <button th:fragment="editButton(ship, trigger, action, testid)" type="button" class="btn btn-ghost btn-icon"
         th:with="typeName=${ship.shipType != null and ship.shipType.name != null ? ship.shipType.displayName(#locale) : ''},
                  makerName=${ship.shipType != null and ship.shipType.manufacturer != null and ship.shipType.manufacturer.name != null ? ship.shipType.manufacturer.displayName(#locale) : ''},
-                 links=${ship.loanerLinks()}"
+                 links=${ship.loanerLinks()},
+                 grantedByNames=${links != null ? @loanerNames.all(links.grantedBy(), #locale) : ''}"
         th:data-trigger="${trigger}" th:data-testid="${testid}" th:data-action="${action}"
         th:data-type-name="${#strings.trim(makerName + ' ' + typeName)}"
-        th:data-granted-by="${links != null ? links.grantedByAll(#locale) : ''}"
+        th:data-granted-by="${grantedByNames}"
         th:data-loc="${ship.location != null ? ship.location.id : ''}"
         th:data-fitted="${ship.fitted}"
         th:data-version="${ship.version}"
@@ -71,14 +74,15 @@
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId=${prefix + '-loaner-modal'}, titleKey='hangar.loaner.edit', titleId=${prefix + '-loaner-modal-title'}, closeTrigger='', closeClass=${prefix + '-close-loaner-modal'}, body=~{::loaner-modal-body})}">
         <th:block th:ref="loaner-modal-body">
             <form th:id="${prefix + '-loaner-form'}" class="m-0" data-loaner-form method="post" th:action="@{/hangar}"
+                  th:aria-describedby="${prefix + '-loaner-hint'}"
                   th:data-testid="${prefix + '-loaner-form'}">
                 <input type="hidden" name="version" data-loaner-version>
                 <div class="krt-modal-body">
                     <dl class="kv-list hangar-loaner-facts" data-testid="hangar-loaner-facts">
                         <dt th:text="#{hangar.loaner.type}">Typ</dt>
-                        <dd data-loaner-type>Polaris</dd>
+                        <dd data-loaner-type data-testid="hangar-loaner-type"></dd>
                         <dt th:text="#{hangar.loaner.grantedBy}">Loaner f&uuml;r</dt>
-                        <dd data-loaner-granted-by>Kraken</dd>
+                        <dd data-loaner-granted-by data-testid="hangar-loaner-granted-by"></dd>
                     </dl>
                     <div class="form-group">
                         <label th:for="${prefix + '-loaner-location'}" th:text="#{hangar.ship.location}">Ort</label>
@@ -93,13 +97,13 @@
                                th:data-testid="${prefix + '-loaner-fitted'}">
                         <label th:for="${prefix + '-loaner-fitted'}" class="ship-fitted-label" th:text="#{hangar.ship.fitted.label}">Fitted (Einsatzbereit)</label>
                     </div>
-                    <p class="form-hint m-0" th:text="#{__${hintKey}__}">Den Loaner vergibt das System, solange du ein gew&auml;hrendes Schiff h&auml;ltst.</p>
+                    <p class="form-hint m-0" th:id="${prefix + '-loaner-hint'}" th:text="#{__${hintKey}__}">Den Loaner vergibt das System, solange du ein gew&auml;hrendes Schiff h&auml;ltst.</p>
                 </div>
                 <div class="krt-modal-foot">
-                    <button type="button" class="btn btn-ghost foot-start hangar-loaner-toggle" data-loaner-hide data-hidden="true"
+                    <button type="button" class="btn btn-ghost foot-start hangar-loaner-toggle" data-loaner-hide data-target-hidden="true"
                             th:data-trigger="${visibilityTrigger}" th:data-testid="${prefix + '-loaner-hide'}"
                             ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye-off"/></svg> <span th:text="#{hangar.loaner.hide}">Ausblenden</span></button>
-                    <button type="button" class="btn btn-ghost foot-start hangar-loaner-toggle" data-loaner-show data-hidden="false" hidden
+                    <button type="button" class="btn btn-ghost foot-start hangar-loaner-toggle" data-loaner-show data-target-hidden="false" hidden
                             th:data-trigger="${visibilityTrigger}" th:data-testid="${prefix + '-loaner-show'}"
                             ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye"/></svg> <span th:text="#{hangar.loaner.show}">Einblenden</span></button>
                     <button type="submit" class="btn btn--cta" th:data-testid="${prefix + '-loaner-submit'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{hangar.ship.save}">Speichern</span></button>

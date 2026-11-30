@@ -24,9 +24,11 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ConceptLoanerGrants;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipForm;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalogListLoader;
@@ -102,11 +104,13 @@ public class MemberHangarPageController {
    * @param userId the member whose hangar is shown
    * @param page zero-based page index; negatives are clamped to 0
    * @param size page size, validated against {@link #PAGE_SIZES}
+   * @param kind optional kind filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042); an unknown value
+   *     means every entry
    * @param hidden {@code true} while the switch „Ausgeblendete Loaner zeigen" lists the hidden
    *     loaners too (REQ-HANGAR-044); anything else leaves them out
    * @param fragment {@code "results"} renders only the ship-list fragment (REQ-FE-005)
-   * @param model model populated with the member, the ship page, the form catalogues and the
-   *     member's hangar live-sync room
+   * @param model model populated with the member, the ship page, the kind and hidden-loaner
+   *     counts, the form catalogues and the member's hangar live-sync room
    * @return the {@code hangar/member-hangar} view, or its {@code memberHangarResults} fragment
    */
   @NotNull
@@ -115,27 +119,40 @@ public class MemberHangarPageController {
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
+      @RequestParam(required = false) String kind,
       @RequestParam(required = false) String hidden,
       @RequestParam(required = false) String fragment,
       Model model) {
     int effectiveSize = size != null && PAGE_SIZES.contains(size) ? size : DEFAULT_PAGE_SIZE;
     int effectivePage = page == null || page < 0 ? 0 : page;
-    HangarListFilter filter = HangarListFilter.of(null, null, null, null, hidden);
+    HangarListFilter filter = HangarListFilter.of(null, null, null, kind, hidden);
+    ShipListQuery listed = filter.query();
     String baseUrl = filter.baseUrl("/admin/members/" + userId + "/hangar");
 
+    CompletableFuture<Long> listedTotal = new CompletableFuture<>();
+    HangarEntryCounter counter =
+        new HangarEntryCounter(
+            parallelPageLoader,
+            query -> hangarClient.memberShips(userId, 0, 1, query.kind(), query.visibility()),
+            listed,
+            listedTotal);
+    CompletableFuture<Long> shownFuture = counter.count(ShipListQuery.ALL, "shown entries");
     CompletableFuture<Long> hiddenFuture =
-        countEntries(userId, LoanerVisibility.HIDDEN, "hidden loaners");
-    CompletableFuture<Long> shownFuture =
-        filter.showHidden()
-            ? countEntries(userId, null, "shown entries")
-            : CompletableFuture.completedFuture(null);
-    PageResponse<ShipDto> ships =
-        loadShips(userId, effectivePage, effectiveSize, filter.visibility(), model);
+        counter.count(ShipListQuery.ALL.withVisibility(LoanerVisibility.HIDDEN), "hidden loaners");
+    CompletableFuture<Long> shipKindFuture =
+        counter.count(listed.withKind(HangarEntryKind.SHIP), "own ships");
+    CompletableFuture<Long> loanerKindFuture =
+        counter.count(listed.withKind(HangarEntryKind.LOANER), "loaners");
+    PageResponse<ShipDto> ships = loadShips(userId, effectivePage, effectiveSize, listed, model);
+    listedTotal.complete(model.containsAttribute("error") ? null : ships.totalElements());
     Long shown = shownFuture.join();
     model.addAttribute("memberId", userId);
     model.addAttribute("ships", ships.content() != null ? ships.content() : List.of());
     model.addAttribute("shipsPage", ships);
     model.addAttribute("shownCount", shown != null ? shown : ships.totalElements());
+    model.addAttribute("kind", filter.kindParam());
+    model.addAttribute("shipKindCount", shipKindFuture.join());
+    model.addAttribute("loanerKindCount", loanerKindFuture.join());
     model.addAttribute("showHidden", filter.showHidden());
     model.addAttribute("hiddenLoanerCount", hiddenFuture.join());
     model.addAttribute("pageSizes", PAGE_SIZES);
@@ -205,35 +222,12 @@ public class MemberHangarPageController {
   }
 
   /**
-   * Counts the member's entries the hide marks let through in parallel, for the count beside the
-   * switch and the head's count (REQ-HANGAR-044).
-   *
-   * @param userId the member
-   * @param visibility which entries to count, {@code null} for the own ships and the shown loaners
-   * @param what what the count is of, for the log
-   * @return the count, completing with {@code null} when it could not be read
-   */
-  private @NotNull CompletableFuture<Long> countEntries(
-      @NotNull UUID userId, @Nullable LoanerVisibility visibility, @NotNull String what) {
-    return parallelPageLoader
-        .<Long>loadAsync(() -> {
-          PageResponse<ShipDto> page = hangarClient.memberShips(userId, 0, 1, visibility);
-          return page == null ? null : page.totalElements();
-        })
-        .exceptionally(e -> {
-          SectionFallback.rethrowHandOff(e);
-          log.warn("Failed to count the member's {} for the admin member hangar", what, e);
-          return null;
-        });
-  }
-
-  /**
    * Reads one page of the member's ships; a failure renders an empty page with an error alert.
    *
    * @param userId the member
    * @param page zero-based page index
    * @param size page size
-   * @param visibility which entries the hide marks let through, {@code null} for the shown ones
+   * @param query the kind of entry and the hide marks of the listed page
    * @param model model that receives the {@code error} key on failure
    * @return the page, never {@code null}
    */
@@ -241,13 +235,15 @@ public class MemberHangarPageController {
       @NotNull UUID userId,
       int page,
       int size,
-      @Nullable LoanerVisibility visibility,
+      @NotNull ShipListQuery query,
       @NotNull Model model) {
     AtomicReference<PageResponse<ShipDto>> ships = new AtomicReference<>();
     if (!SectionFallback.run(
         log,
         "member-ships",
-        () -> ships.set(hangarClient.memberShips(userId, page, size, visibility)))) {
+        () ->
+            ships.set(
+                hangarClient.memberShips(userId, page, size, query.kind(), query.visibility())))) {
       model.addAttribute("error", "error.hangar.ships.load");
     }
     PageResponse<ShipDto> loaded = ships.get();

@@ -8,7 +8,7 @@
         options=${ {{value: 'PLEDGE', labelKey: 'hangar.ship.origin.PLEDGE'},
                     {value: 'IN_GAME', labelKey: 'hangar.ship.origin.IN_GAME'}} })}"></th:block>
     <p class="form-hint" data-origin-locked-hint hidden th:text="#{hangar.ship.origin.locked}">Aus einem Import &ndash; fest als gepledged.</p>
-    <p class="form-hint" data-origin-concept-hint data-testid="ship-origin-concept-hint" hidden th:text="#{hangar.ship.origin.conceptFixed}">Ein Konzeptschiff ist immer gepledged.</p>
+    <p class="form-hint" id="ship-origin-concept-hint" data-origin-concept-hint data-testid="ship-origin-concept-hint" hidden th:text="#{hangar.ship.origin.conceptFixed}">Ein Konzeptschiff ist immer gepledged.</p>
     <p class="form-hint" data-origin-unknown-hint hidden th:text="#{hangar.ship.origin.unknownHint}">Die Herkunft ist noch unbekannt.</p>
     <p class="form-hint" th:text="#{hangar.ship.origin.help}">Ein Patch-Wipe entfernt nur ingame gekaufte Schiffe.</p>
 </fieldset>

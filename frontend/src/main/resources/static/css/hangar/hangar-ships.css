@@ -186,7 +186,7 @@
     .ship-insurance-months[hidden] {
         display: none;
     }
-    .form-group[hidden] {
+    .ship-fitted-row[hidden] {
         display: none;
     }
     .form-group input:where(:not([type='checkbox'], [type='radio'])),

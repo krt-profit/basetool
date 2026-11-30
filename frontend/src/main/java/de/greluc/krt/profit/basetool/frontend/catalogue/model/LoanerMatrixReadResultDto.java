@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
@@ -27,14 +26,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Frontend mirror of what one "read now" of the RSI loaner article came to (REQ-HANGAR-025).
  *
- * @param outcome {@code NEW_REVISION}, {@code UNCHANGED}, {@code RESHAPED} or {@code FAILED}
+ * @param outcome what the read came to
  * @param revisionId the revision the read kept or confirmed, or {@code null}
  * @param stamp that revision's "Last Updated" line, or {@code null}
  * @param rows that revision's row count, {@code 0} without a revision
  */
 @DtoMirror
 public record LoanerMatrixReadResultDto(
-    @BackendEnumAsString String outcome,
+    LoanerMatrixReadOutcome outcome,
     @Nullable UUID revisionId,
     @Nullable String stamp,
     int rows) {}

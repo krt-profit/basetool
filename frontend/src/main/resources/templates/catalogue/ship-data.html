@@ -78,22 +78,24 @@
                             <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)" th:text="#{general.action}">Aktion</th>
                         </tr>
                     </thead>
+                    <tbody>
                     <th:block th:each="st : ${shipTypes}" th:with="conceptRowId=${'sd-concept-' + st.id}">
-                    <tbody class="sd-type">
-                        <tr data-testid="ship-type-row" th:classappend="${st.hidden} ? 'sd-row--hidden' : ''">
+                        <tr data-testid="ship-type-row" th:classappend="${st.hidden} ? 'is-hidden-entry' : ''">
                             <td>
                                 <div class="sd-type__name">
                                     <button sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
-                                            type="button" class="btn-icon sd-type__toggle" aria-expanded="false"
+                                            type="button" class="tree-chevron" aria-expanded="false"
                                             data-trigger="shipdata-concept-toggle" data-testid="ship-type-concept-toggle"
                                             th:attr="aria-controls=${conceptRowId},aria-label=#{shipdata.concept.toggle(${st.displayName(#locale)})},title=#{shipdata.concept.toggle(${st.displayName(#locale)})}"
-                                    ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button>
+                                    >&#9654;</button>
                                     <span class="sd-type__label">
                                         <span class="cell-title" th:text="${st.displayName(#locale)}">Name</span>
                                         <th:block th:replace="~{catalogue/fragments/type-status :: chip(${st})}"></th:block>
                                         <span class="cell-sub" th:if="${st.manufacturer != null}" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${st.manufacturer})}">Hersteller</span>
                                     </span>
                                 </div>
+                                <span class="chip chip--muted row-hidden-chip" data-testid="ship-type-hidden" th:hidden="${!st.hidden}"
+                                      th:text="#{catalogue.hidden}">Ausgeblendet</span>
                             </td>
                             <td th:replace="~{catalogue/fragments/ship-data-loaners :: cell(${loaners}, ${st.id})}">Loaner</td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
@@ -106,19 +108,19 @@
                                 </form>
                             </td>
                         </tr>
-                    </tbody>
-                    <tbody sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
-                           class="sd-concept" th:id="${conceptRowId}" hidden data-testid="ship-type-concept-row"
-                           th:with="override=${st.conceptOverride != null ? st.conceptOverride : T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto).AUTOMATIC}">
-                        <tr>
+                        <tr sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                            class="detail-row sd-concept" th:id="${conceptRowId}" hidden data-testid="ship-type-concept-row"
+                            th:with="override=${st.conceptOverride != null ? st.conceptOverride : T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto).AUTOMATIC}">
                             <td colspan="4">
                                 <div class="sd-concept__body">
                                     <span class="sd-concept__label" th:text="#{shipdata.concept.title}">Konzeptschiff</span>
                                     <div class="sd-concept__setting" data-testid="ship-type-concept-setting"
-                                         th:attr="data-ship-type-id=${st.id},data-version=${override.version},data-state=${override.state.name()},data-ship-type-name=${st.displayName(#locale)}">
-                                        <th:block th:replace="~{kernel/fragments/components :: segmented(name=${'concept-' + st.id}, labelKey='shipdata.concept.title',
+                                         th:attr="data-ship-type-id=${st.id},data-version=${override.version},data-ship-type-name=${st.displayName(#locale)}">
+                                        <th:block th:replace="~{kernel/fragments/components :: segmentedButtons(name=${'concept-' + st.id},
+                                            label=#{shipdata.concept.group(${st.displayName(#locale)})},
                                             variant='krt-segmented--sm', selected=${override.state.name()},
-                                            options=${ {{value: 'AUTOMATIC', labelKey: 'shipdata.concept.override.AUTOMATIC'}, {value: 'CONCEPT_SHIP', labelKey: 'catalogue.typeStatus.CONCEPT_SHIP'}, {value: 'FLIGHT_READY', labelKey: 'catalogue.typeStatus.FLIGHT_READY'}} })}"></th:block>
+                                            options=${ {{value: 'AUTOMATIC', labelKey: 'shipdata.concept.override.AUTOMATIC'}, {value: 'CONCEPT_SHIP', labelKey: 'catalogue.typeStatus.CONCEPT_SHIP'}, {value: 'FLIGHT_READY', labelKey: 'catalogue.typeStatus.FLIGHT_READY'}} },
+                                            trigger='shipdata-concept-setting')}"></th:block>
                                     </div>
                                     <span class="cell-sub sd-concept__sources" data-testid="ship-type-concept-sources"><span th:text="#{shipdata.concept.sources}">Quellen</span>:
                                         <th:block th:if="${override.matrixGrantsLoaners}"><span data-testid="ship-type-concept-source-matrix" th:text="#{shipdata.concept.source.matrix}">Matrix: gew&auml;hrt Loaner</span> &middot;</th:block>
@@ -128,8 +130,8 @@
                                 </div>
                             </td>
                         </tr>
-                    </tbody>
                     </th:block>
+                    </tbody>
                 </table>
             </div>
             <th:block th:if="${error == null and #lists.isEmpty(shipTypes)}">
@@ -174,10 +176,12 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr th:each="m : ${manufacturers}" data-testid="manufacturer-row" th:classappend="${m.hidden} ? 'sd-row--hidden' : ''">
+                        <tr th:each="m : ${manufacturers}" data-testid="manufacturer-row" th:classappend="${m.hidden} ? 'is-hidden-entry' : ''">
                             <td>
                                 <span class="cell-title" th:text="${m.displayName(#locale)}">Name</span>
                                 <span class="cell-sub" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${m})}">Kürzel</span>
+                                <span class="chip chip--muted row-hidden-chip" data-testid="manufacturer-hidden" th:hidden="${!m.hidden}"
+                                      th:text="#{catalogue.hidden}">Ausgeblendet</span>
                             </td>
                             <td th:attr="data-label=#{ship.manufacturer.description}" th:text="${m.description}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">

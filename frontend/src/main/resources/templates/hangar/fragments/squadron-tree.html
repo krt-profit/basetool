@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The type cell of a row of the org-unit tab's trees (REQ-HANGAR-001, REQ-HANGAR-017): the toggle of the owner rows when they may be seen, the type's name, the details the tree adds and the manufacturer mark. */-->
+<div th:fragment="typeCell(shipType, groupId, expandable, details)" class="hangar-tree__type">
+    <span class="hangar-tree__toggle-slot"
+          ><button th:if="${expandable}" type="button" class="btn-icon hangar-tree__toggle"
+                   aria-expanded="false" data-testid="squadron-owners-toggle"
+                   th:attr="aria-controls=${groupId},aria-label=#{hangar.squadron.owners.toggle(${shipType.name})},title=#{hangar.squadron.owners.toggle(${shipType.name})}"
+          ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button></span>
+    <span class="hangar-tree__name">
+        <span class="cell-title" th:text="${shipType.displayName(#locale)}">Cutlass Black</span>
+        <th:block th:replace="${details}"></th:block>
+        <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${shipType.manufacturer})}"></span>
+    </span>
+</div>
+</body>
+</html>

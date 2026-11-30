@@ -23,6 +23,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 
 /** The danger confirmation of a rollback; it lives outside the swapped sections. */
 const MODAL = 'loaner-rollback-confirm-modal';
@@ -32,21 +33,6 @@ const PAGE_URL = '/admin/loaner-matrix';
 
 /** A rollback moves the revision in force, the texts' states and the pairs, which every tab shows. */
 const REFRESH = ['loaner-revisions', 'loaner-texts', 'loaner-pairs'];
-
-/**
- * Fills the numbered placeholders of a message.
- *
- * @param {string} template the message with `{0}`, `{1}` …
- * @param {...(string | number)} values the values in placeholder order
- * @returns {string} the message
- */
-function format(template, ...values) {
-    return values.reduce(
-        (/** @type {string} */ text, value, index) =>
-            text.replace(`{${index}}`, () => String(value)),
-        template,
-    );
-}
 
 /**
  * Wires „Diese Revision anwenden" of an earlier kept revision (REQ-HANGAR-039): the danger
@@ -85,7 +71,7 @@ export function initLoanerRevisionRollback(sections) {
         chosen = revision;
         const message = part('[data-loaner-rollback-message]');
         if (message) {
-            message.textContent = format(LOANER_MATRIX_MSG.rollbackConfirm, revision.stamp);
+            message.textContent = formatLoanerMessage(LOANER_MATRIX_MSG.rollbackConfirm, revision.stamp);
         }
         const impact = part('[data-loaner-rollback-impact]');
         if (impact) {
@@ -106,7 +92,7 @@ export function initLoanerRevisionRollback(sections) {
                 }
                 const dryRun = /** @type {ApiDto<'LoanerImpactDto'> | null} */ (body);
                 if (impact) {
-                    impact.textContent = format(
+                    impact.textContent = formatLoanerMessage(
                         LOANER_MATRIX_MSG.rollbackImpact,
                         dryRun ? dryRun.members || 0 : 0,
                         dryRun ? dryRun.loanersAdded || 0 : 0,
@@ -149,7 +135,7 @@ export function initLoanerRevisionRollback(sections) {
                 const result = /** @type {ApiDto<'LoanerRollbackResultDto'> | null} */ (body);
                 const effect = result && result.effect ? result.effect : null;
                 showFrontendSuccessToast(
-                    format(
+                    formatLoanerMessage(
                         LOANER_MATRIX_MSG.rollbackDone,
                         revision.stamp,
                         effect ? effect.members || 0 : 0,

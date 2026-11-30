@@ -84,9 +84,6 @@
     .loaner-banner a {
         margin-left: var(--space-1);
     }
-    .loaner-pending {
-        border-color: var(--color-warning);
-    }
     .loaner-pending .card-title,
     .loaner-applied .card-title {
         display: flex;
@@ -127,13 +124,9 @@
         font-size: var(--fs-sm);
     }
     .loaner-pairs__hint {
-        margin: 0;
-        padding: 0 var(--space-4) var(--space-3);
+        margin: 0 0 var(--space-3);
         color: var(--color-gray-2-text);
         font-size: var(--fs-sm);
-    }
-    .loaner-pairs__md {
-        padding: 0 var(--space-4) var(--space-4);
     }
     .loaner-pairs__type {
         flex-direction: column;
@@ -160,9 +153,6 @@
         flex-wrap: wrap;
         gap: var(--space-1);
         margin-top: var(--space-1);
-    }
-    .loaner-pair--idle .loaner-pair__loaner {
-        color: var(--color-gray-2-text);
     }
     .loaner-pairs__none {
         margin: 0 0 var(--space-3);

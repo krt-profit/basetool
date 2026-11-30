@@ -2,17 +2,16 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="de">
 <body>
 
-<!--/* The revision that holds until a waiting one applies: its stamp, or that none holds yet. */-->
-<th:block th:fragment="inForce(revision)"><th:block th:if="${revision == null}" th:text="#{admin.loanerMatrix.inForce.none}">noch keine Revision</th:block><th:block
-    th:unless="${revision == null}" th:text="#{admin.loanerMatrix.inForce.revision(${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp})}">die Revision &bdquo;Last Updated: November 12th, 2026&ldquo;</th:block></th:block>
+<!--/* The sentence naming the revision that holds until a waiting one applies, or that none holds yet. */-->
+<th:block th:fragment="holds(revision)"><th:block th:if="${revision == null}" th:text="#{admin.loanerMatrix.holds.none}">Bis dahin gilt noch keine Revision.</th:block><th:block
+    th:unless="${revision == null}" th:text="#{admin.loanerMatrix.holds.revision(${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp})}">Bis dahin gilt die Revision &bdquo;Last Updated: November 12th, 2026&ldquo;.</th:block></th:block>
 
 <!--/* The banner „Loaner-Matrix wartet" (REQ-HANGAR-033), for administrators only: the waiting revision, what it waits for and which revision holds until then. */-->
 <div th:fragment="banner(waiting, linked)" th:if="${waiting != null}" class="alert alert-warning loaner-banner"
      role="status" data-testid="loaner-matrix-banner" th:attr="data-reason=${waiting.reason}">
     <strong th:text="#{admin.loanerMatrix.banner.title}">Loaner-Matrix wartet.</strong>
     <span th:text="#{${'admin.loanerMatrix.banner.' + waiting.reason}(${waiting.revision.stamp != null} ? ${waiting.revision.stamp} : #{admin.loanerMatrix.history.noStamp}, ${waiting.openTexts})}">Die Revision &bdquo;Last Updated: November 20th, 2026&ldquo; braucht noch 3 Best&auml;tigungen.</span>
-    <span><th:block th:text="#{admin.loanerMatrix.banner.holds}">Bis dahin gilt</th:block>
-        <th:block th:replace="~{catalogue/fragments/loaner-revisions :: inForce(${waiting.inForce})}"></th:block>.</span>
+    <span><th:block th:replace="~{catalogue/fragments/loaner-revisions :: holds(${waiting.inForce})}"></th:block></span>
     <a th:if="${linked}" th:href="@{/admin/loaner-matrix}" data-testid="loaner-matrix-banner-link"
        th:text="#{admin.loanerMatrix.banner.link}">Zur Loaner-Matrix</a>
 </div>
@@ -69,8 +68,7 @@
     </dl>
     <p class="loaner-pending__hint" data-testid="loaner-pending-hint">
         <th:block th:text="#{${'admin.loanerMatrix.pending.hint.' + pending.waiting.reason}}">Die Revision wird automatisch angewendet, sobald jeder Text zugeordnet oder ignoriert ist.</th:block>
-        <th:block th:text="#{admin.loanerMatrix.banner.holds}">Bis dahin gilt</th:block>
-        <th:block th:replace="~{catalogue/fragments/loaner-revisions :: inForce(${pending.waiting.inForce})}"></th:block>.
+        <th:block th:replace="~{catalogue/fragments/loaner-revisions :: holds(${pending.waiting.inForce})}"></th:block>
     </p>
     <div th:if="${pending.waiting.pastThreshold()}" class="loaner-pending__foot">
         <button type="button" class="btn btn-outline" data-trigger="loaner-revision-apply-open"

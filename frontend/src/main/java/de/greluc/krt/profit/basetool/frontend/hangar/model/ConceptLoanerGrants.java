@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.frontend.hangar.model;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeNameDto;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -66,17 +65,12 @@ public record ConceptLoanerGrants(@NotNull Map<UUID, List<ShipTypeNameDto>> byTy
   }
 
   /**
-   * Names the loaners one ship type grants.
+   * Lists the loaners one ship type grants.
    *
    * @param shipTypeId the ship type
-   * @param locale the page locale
-   * @return the names separated by a middle dot, or {@code null} when the type grants none
+   * @return the loaner types in the backend's order, empty when the type grants none
    */
-  public @Nullable String namesOf(@Nullable UUID shipTypeId, @Nullable Locale locale) {
-    List<ShipTypeNameDto> loaners = shipTypeId == null ? null : byType.get(shipTypeId);
-    if (loaners == null || loaners.isEmpty()) {
-      return null;
-    }
-    return loaners.stream().map(t -> t.displayName(locale)).collect(Collectors.joining(" · "));
+  public @NotNull List<ShipTypeNameDto> loanersOf(@Nullable UUID shipTypeId) {
+    return shipTypeId == null ? List.of() : byType.getOrDefault(shipTypeId, List.of());
   }
 }

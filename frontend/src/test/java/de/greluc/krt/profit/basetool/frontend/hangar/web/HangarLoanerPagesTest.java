@@ -274,7 +274,7 @@ class HangarLoanerPagesTest {
         .containsPattern(
             "data-trigger=\"hangar-loaner-visibility\"[^>]*data-action=\"/hangar/loaners/"
                 + hidden.id()
-                + "/visibility\"[^>]*data-hidden=\"false\"")
+                + "/visibility\"[^>]*data-target-hidden=\"false\"")
         .contains(">Einblenden</span>")
         .containsPattern("id=\"hangar-show-hidden\"[^>]*checked=\"checked\"")
         .containsPattern("data-testid=\"hangar-hidden-count\"[^>]*>2<")
@@ -300,7 +300,7 @@ class HangarLoanerPagesTest {
     assertThat(html)
         .doesNotContain("is-hidden-entry", "row-hidden-chip")
         .containsPattern(
-            "data-trigger=\"hangar-loaner-visibility\"[^>]*data-hidden=\"true\"[^>]*"
+            "data-trigger=\"hangar-loaner-visibility\"[^>]*data-target-hidden=\"true\"[^>]*"
                 + "title=\"Ausblenden\"")
         .containsPattern("data-testid=\"hangar-hidden-count\"[^>]*hidden")
         .doesNotContainPattern("id=\"hangar-show-hidden\"[^>]*checked");
@@ -397,6 +397,33 @@ class HangarLoanerPagesTest {
             eq(new LoanerBulkVisibilityRequestDto(List.of(id), true)),
             eq(LoanerBulkVisibilityResultDto.class),
             eq(MEMBER));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theAdminMemberHangarFiltersByKindWithItsCounts_andTheHeadCountReadsEveryShownEntry()
+      throws Exception {
+    String ships = "/api/v1/hangar/admin/users/{userId}/ships";
+    when(backendApiClient.get(startsWith(ships), anyTypeRef(), eq(MEMBER)))
+        .thenReturn(page(List.of(loaner(List.of(name("Kraken")))), 1L));
+    when(backendApiClient.get(eq(ships + "?page=0&size=1&kind=SHIP"), anyTypeRef(), eq(MEMBER)))
+        .thenReturn(page(List.of(), 3L));
+    when(backendApiClient.get(eq(ships + "?page=0&size=1"), anyTypeRef(), eq(MEMBER)))
+        .thenReturn(page(List.of(), 4L));
+
+    String html = render("/admin/members/" + MEMBER + "/hangar?kind=LOANER");
+
+    verify(backendApiClient).get(eq(ships + "?page=0&size=50&kind=LOANER"), anyTypeRef(), eq(MEMBER));
+    verify(backendApiClient).get(eq(ships + "?page=0&size=1&kind=SHIP"), anyTypeRef(), eq(MEMBER));
+    verify(backendApiClient).get(eq(ships + "?page=0&size=1"), anyTypeRef(), eq(MEMBER));
+    assertThat(html)
+        .containsPattern("name=\"kind\" value=\"LOANER\" checked=\"checked\"")
+        .containsPattern(
+            "data-testid=\"segment-kind-ship\"[\\s\\S]*?krt-segmented__count\">3<[\\s\\S]*?"
+                + "data-testid=\"segment-kind-loaner\"[\\s\\S]*?krt-segmented__count\">1<")
+        .containsPattern("id=\"member-hangar-count\"[^>]*>4<")
+        .contains("data-kind-ship=\"3\"")
+        .contains("data-kind-loaner=\"1\"");
   }
 
   private org.springframework.test.web.servlet.ResultActions postJson(

@@ -127,14 +127,13 @@ public class ShipDataPageController {
       addLoanerBanner(model);
       return "catalogue/ship-data :: loanerBanner";
     }
-    addLoanerBanner(model);
-    boolean resultsOnly = CatalogueListPaging.wantsResults(fragment);
-    if (resultsOnly) {
+    if (CatalogueListPaging.wantsResults(fragment)) {
       if (!SectionFallback.run(log, "ship-data", () -> addShipTypePage(model, paging))) {
         model.addAttribute("error", "error.shipdata.load");
       }
       return "catalogue/ship-data :: shipTypesResults";
     }
+    addLoanerBanner(model);
 
     if (!model.containsAttribute("manufacturerForm")) {
       model.addAttribute("manufacturerForm", new ManufacturerForm("", "", "", "", ""));

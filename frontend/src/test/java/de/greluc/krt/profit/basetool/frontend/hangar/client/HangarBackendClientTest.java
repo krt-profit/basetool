@@ -26,11 +26,13 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportRespon
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.PossibleLoanerDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
@@ -93,8 +95,14 @@ class HangarBackendClientTest {
     backend.answerJson("[]");
     backend.answerJson("[]");
 
-    client.myShips(2, 50, Boolean.FALSE, null, HangarEntryKind.LOANER, null, "Cutlass & Co");
-    client.myShips(0, 1, null, null, null, null, " ");
+    client.myShips(
+        2,
+        50,
+        ShipListQuery.ALL
+            .withFitted(Boolean.FALSE)
+            .withKind(HangarEntryKind.LOANER)
+            .withSearch("Cutlass & Co"));
+    client.myShips(0, 1, ShipListQuery.ALL.withSearch(" "));
     client.squadronOverview(1, 10, "Cutlass & Co");
     client.squadronOverview(0, 1, null);
     assertThat(client.homeLocations()).isEmpty();
@@ -109,6 +117,21 @@ class HangarBackendClientTest {
     backend.expect("GET", "/api/v1/hangar/squadron-overview?page=0&size=1");
     backend.expect("GET", "/api/v1/locations/home-locations");
     backend.expect("GET", "/api/v1/org-units/me/pickable");
+  }
+
+  /** The admin member hangar's read carries the filter „Alle · Schiffe · Loaner" and the hide marks. */
+  @Test
+  void theMemberHangarReadCarriesTheKindAndTheHideMarks() {
+    backend.answerJson(EMPTY_PAGE);
+    backend.answerJson(EMPTY_PAGE);
+
+    client.memberShips(MEMBER, 0, 50, HangarEntryKind.LOANER, LoanerVisibility.ALL);
+    client.memberShips(MEMBER, 0, 1, HangarEntryKind.SHIP, null);
+
+    backend.expect(
+        "GET",
+        "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=50&kind=LOANER&visibility=ALL");
+    backend.expect("GET", "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=1&kind=SHIP");
   }
 
   /** The box „Nicht flugbereit" reads its unpaged rows with the overview's encoded search. */
@@ -130,7 +153,7 @@ class HangarBackendClientTest {
     backend.answerJson("{\"changed\":1,\"skipped\":0}");
     backend.answerJson("{\"changed\":2,\"skipped\":1}");
 
-    client.myShips(0, 1, null, ShipOrigin.UNKNOWN, null, null, null);
+    client.myShips(0, 1, ShipListQuery.ALL.withOrigin(ShipOrigin.UNKNOWN));
     client.bulkChangeShipOrigin(new ShipBulkOriginRequestDto(List.of(SHIP), "IN_GAME"));
     client.bulkChangeMemberShipOrigin(
         MEMBER, new ShipBulkOriginRequestDto(List.of(SHIP), "PLEDGE"));
@@ -229,7 +252,7 @@ class HangarBackendClientTest {
     backend.answerJson("{}");
     backend.answerEmpty();
 
-    client.memberShips(MEMBER, 1, 10, null);
+    client.memberShips(MEMBER, 1, 10, null, null);
     client.member(MEMBER);
     assertThat(client.memberOrgUnits(MEMBER)).isEmpty();
     client.createMemberShip(

@@ -22,6 +22,7 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 
 /** The danger confirmation of „Diese Revision anwenden"; it lives outside the swapped sections. */
 const MODAL = 'loaner-apply-confirm-modal';
@@ -31,20 +32,6 @@ const PAGE_URL = '/admin/loaner-matrix';
 
 /** Applying moves the revision in force and the texts' resting states, which both tabs show. */
 const REFRESH = ['loaner-revisions', 'loaner-texts'];
-
-/**
- * Fills the numbered placeholders of a message.
- *
- * @param {string} template the message with `{0}`, `{1}` …
- * @param {...(string | number)} values the values in placeholder order
- * @returns {string} the message
- */
-function format(template, ...values) {
-    return values.reduce(
-        (/** @type {string} */ text, value, index) => text.replace(`{${index}}`, String(value)),
-        template,
-    );
-}
 
 /**
  * Wires „Diese Revision anwenden" of a revision waiting past the half-rows threshold
@@ -65,7 +52,7 @@ export function initLoanerRevisionApply(sections) {
         };
         const message = document.querySelector(`#${MODAL} [data-loaner-apply-message]`);
         if (message) {
-            message.textContent = format(
+            message.textContent = formatLoanerMessage(
                 LOANER_MATRIX_MSG.applyConfirm,
                 chosen.stamp,
                 button.dataset.dropped || '0',
@@ -93,7 +80,7 @@ export function initLoanerRevisionApply(sections) {
             onSuccess() {
                 chosen = null;
                 krtModal.close(MODAL);
-                showFrontendSuccessToast(format(LOANER_MATRIX_MSG.applied, revision.stamp));
+                showFrontendSuccessToast(formatLoanerMessage(LOANER_MATRIX_MSG.applied, revision.stamp));
             },
             onConflict() {
                 chosen = null;

@@ -220,7 +220,7 @@ class ShipDataPageControllerMvcTest {
         .andExpect(content().string(containsString("value=\"Avenger Titan\"")))
         .andExpect(content().string(containsString("value=\"Aegis Dynamics\"")))
         .andExpect(content().string(containsString("src=\"/js/catalogue/ship-data.js\"")))
-        .andExpect(PageStylesheets.content(containsString(".sd-row--hidden")))
+        .andExpect(PageStylesheets.content(containsString(".row-hidden-chip[hidden]")))
         .andExpect(content().string(containsString("</html>")));
   }
 
@@ -333,7 +333,8 @@ class ShipDataPageControllerMvcTest {
         .contains("id=\"shipTypesTable\" class=\"data-table data-table--stack\"")
         .contains("id=\"manufacturersTable\" class=\"data-table data-table--stack\"")
         .contains("class=\"btn btn-ghost btn-xs\"")
-        .contains("sd-row--hidden")
+        .contains("class=\"is-hidden-entry\"")
+        .contains("class=\"chip chip--muted row-hidden-chip\"")
         .doesNotContain("krtm-")
         .doesNotContain("hud-box")
         .doesNotContain("class=\"greeting")
@@ -505,13 +506,40 @@ class ShipDataPageControllerMvcTest {
       assertThat(html)
           .contains("data-testid=\"ship-type-concept-toggle\"")
           .containsPattern(
-              "data-testid=\"ship-type-concept-row\"[^>]*hidden|hidden[^>]*data-testid=\"ship-type-concept-row\"")
+              "<tr class=\"detail-row sd-concept\"[^>]*hidden[^>]*data-testid=\"ship-type-concept-row\"")
+          .containsPattern("(?s)<tbody>.*ship-type-row.*ship-type-concept-row.*</tbody>")
+          .doesNotContain("<tbody class=")
           .contains("data-version=\"3\"")
-          .contains("data-state=\"CONCEPT_SHIP\"")
-          .containsPattern("value=\"CONCEPT_SHIP\"\\s+checked")
+          .containsPattern(
+              "class=\"krt-segmented krt-segmented--sm\" role=\"group\"[^>]*"
+                  + "aria-label=\"Konzeptschiff: Avenger Titan\"")
+          .containsPattern(
+              "data-trigger=\"shipdata-concept-setting\" data-value=\"CONCEPT_SHIP\"\\s+"
+                  + "aria-pressed=\"true\"")
+          .containsPattern(
+              "data-trigger=\"shipdata-concept-setting\" data-value=\"AUTOMATIC\"\\s+"
+                  + "aria-pressed=\"false\"")
+          .doesNotContain("type=\"radio\" name=\"concept-")
           .contains("P4K-GUID: ja")
           .contains("data-testid=\"ship-type-concept-contradicted\"");
     }
+  }
+
+  /**
+   * An administrator's swap of the results re-renders the list alone and reads no waiting loaner
+   * matrix revision, which only the banner shows.
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminsResultsSwapReadsNoWaitingRevision() throws Exception {
+    stubCatalogue(false);
+
+    mockMvc.perform(get("/ship-data").param("fragment", "results")).andExpect(status().isOk());
+
+    verify(backendApiClient, never())
+        .get(eq("/api/v1/catalog/admin/loaner-matrix/waiting"), eq(LoanerMatrixWaitingDto.class));
   }
 
   /**

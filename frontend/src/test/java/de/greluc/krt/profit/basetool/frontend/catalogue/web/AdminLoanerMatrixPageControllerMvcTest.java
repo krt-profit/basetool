@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerImpactDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixAppliedDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixPendingDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixReadOutcome;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixReadResultDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRowText;
@@ -107,8 +108,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
     assertThat(html)
         .containsPattern("class=\"page-eyebrow\"[^>]*>Stammdaten<")
         .contains("<h1>Loaner-Matrix</h1>")
-        .contains("id=\"loaner-read-now\"")
-        .contains("btn--cta")
+        .contains("class=\"btn btn-ghost\" id=\"loaner-read-now\"")
+        .doesNotContain("btn--cta")
         .contains("Jetzt lesen")
         .contains("id=\"loaner-revisions\"")
         .containsPattern("<span>Revisionen</span>\\s*<span class=\"tab-count\"[^>]*>1<")
@@ -258,7 +259,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
   void readNowRelaysToTheBackendAndAnswersTheOutcome() throws Exception {
     when(backendApiClient.post(
             eq(OVERVIEW_URI + "/read"), isNull(), eq(LoanerMatrixReadResultDto.class)))
-        .thenReturn(new LoanerMatrixReadResultDto("UNCHANGED", UUID.randomUUID(), "stamp", 52));
+        .thenReturn(new LoanerMatrixReadResultDto(
+                LoanerMatrixReadOutcome.UNCHANGED, UUID.randomUUID(), "stamp", 52));
 
     mockMvc
         .perform(
