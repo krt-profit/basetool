@@ -4694,9 +4694,11 @@ covers the path, so the annotation is the only gate; `GameItemControllerTest` ev
 > Offboarding is withdrawing KRT Member in the Basetool, or disabling or deleting the account in
 > Keycloak (owner decision, 2026-09-07). The local row mirrors Keycloak's presence and `enabled`
 > flag — `in_keycloak`, `enabled_in_keycloak` (V230) — because the ingest gateway's acting-member path
-> (ADR-0129) installs an authentication with no token to refuse, and its liveness guard is the only
-> reader of either. The `basetool_norole_refused_subjects` gauge and `NoRoleBlockSpike` make the
-> role-less population visible.
+> (ADR-0129) installs an authentication with no token to refuse. Its liveness guard reads both; the
+> login path refuses an account whose `enabled_in_keycloak` is `false` (REQ-SEC-088), and the
+> pickers, recipient lists and job-order scopes count only enabled accounts as active. The
+> `basetool_norole_refused_subjects` gauge and `NoRoleBlockSpike` make the role-less population
+> visible.
 
 **Acceptance**
 
@@ -4874,6 +4876,8 @@ and siblings, so the Spring-apps dashboard's cache panels and the `CacheHitRatio
   `issuedAt` key.
 - [x] A pending-approval verdict is not cached: after an approval, the next request of the same
   Keycloak session carries the member's real authorities.
+- [x] A member's departure (disabled in Keycloak, removed, KRT Member withdrawn) evicts their
+  entries like a role change, and a refused deleted or disabled account caches nothing (REQ-SEC-088).
 - [x] Hits and misses are published under `cache="jwt-authorities"`.
 - [x] The properties class sits in `support`, keeping `ArchitectureTest`'s package-cycle and
   `support`-is-a-leaf invariants green.
@@ -6843,6 +6847,13 @@ condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
 - **Never written by login or sync.** The login (`UserReconciliationService#syncUser(Jwt)`) and the
   daily roster sync keep names, e-mail, the Discord link, the enabled state and existence, and
   write no role. An account disabled in Keycloak still departs at the sync.
+- **A token never lifts a lock.** Only the roster sync writes `enabled_in_keycloak`. While it is
+  `false` the login refuses every token of the account with `DisabledAccountException` (`401`)
+  before it writes, activates or grants anything, the bootstrap grant included, and caches nothing.
+  The departure the sync publishes evicts the member's cached authorities, so a token issued before
+  the lock is refused on its next request, warm cache or cold. The lock lifts when the sync sees the
+  account enabled again: the daily pass, or an admin's manual sync right after re-enabling the
+  account in Keycloak.
 - **Approval grants KRT Member.** Approving a registration gives the account KRT Member, recorded
   as an assignment by the approving admin. A new account holds no role until then.
 
@@ -6915,6 +6926,10 @@ says how the realm role `Admin` is kept in step with the Basetool's `Admin`.
 - [x] With `APP_BOOTSTRAP_ADMIN_SUBS` set, the granting request itself is authorised as Admin, and
   concurrent first requests all succeed with one stored grant.
 - [x] A token's realm roles grant nothing; the stored roles authorise, and a login writes none.
+- [x] A token of an account the roster sync recorded as disabled is refused on a warm and on a cold
+  cache, lifts no lock, activates nothing and earns no bootstrap grant; the sync seeing the account
+  enabled again restores access on the next request (`UserReconciliationServiceTest`,
+  `CustomJwtGrantedAuthoritiesConverterTest`, `FirstLoginAuthoritiesIntegrationTest`).
 - [x] A role assigned in the Basetool applies on the member's next request of the same session.
 - [x] Approving a registration grants KRT Member.
 - [x] An account merge moves the source's roles onto the target and bumps both role-set counters

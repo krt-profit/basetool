@@ -250,6 +250,11 @@ in the web UI within a minute; neither the login nor the roster sync writes a ro
 only the realm role `Admin`, as the condition of the admin OTP (REQ-SEC-082): whoever gives or
 withdraws the Basetool's `Admin` maps or unmaps it there by hand; the Basetool never reads it.
 
+An account disabled in Keycloak loses every right in the Basetool once the roster sync has seen it
+disabled, and no token of it lifts that lock (REQ-SEC-088). After re-enabling an account in
+Keycloak, an admin runs *Sync now* (`POST /api/v1/users/sync`) so the Basetool lifts the lock at once
+instead of at the next daily sync.
+
 ### Role hierarchy (backend + frontend identical)
 
 ```
