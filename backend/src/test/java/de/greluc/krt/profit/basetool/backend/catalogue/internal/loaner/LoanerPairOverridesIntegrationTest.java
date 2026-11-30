@@ -81,6 +81,7 @@ class LoanerPairOverridesIntegrationTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private LoanerPairsService pairs;
+  @Autowired private LoanerMatrixOverviewService overviews;
   @Autowired private LoanerPairOverrideShipTypeReferences mergeReferences;
   @Autowired private LoanerGrants grants;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -249,6 +250,52 @@ class LoanerPairOverridesIntegrationTest {
     assertThat(pairOf(kraken, mole).flags())
         .as("an open text of another type's row cannot name the pair")
         .containsExactly(LoanerPairFlag.NO_LONGER_APPLIES_AFTER_WAITING);
+  }
+
+  @Test
+  void theWaitingRevisionsDiffNamesBesideEachRowTheOverridesItAffects() throws Exception {
+    applyFirst();
+    set(kraken, mole, "DO_NOT_GRANT", null).andExpect(status().isOk());
+    set(hullE, carrack, "GRANT", null).andExpect(status().isOk());
+    set(kraken, carrack, "GRANT", null).andExpect(status().isOk());
+
+    matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Hull E", "Arrow, Carrack"}});
+    matrix.mapLoaner("Carrack", carrack);
+
+    LoanerMatrixPendingDto pending = Objects.requireNonNull(overviews.overview().pending());
+    assertThat(pending.waiting().reason()).isEqualTo(LoanerWaitingReason.ROW_THRESHOLD);
+    assertThat(affected(pending.added()))
+        .as("a new row covers the Hull E's own Carrack entry, not the Kraken's")
+        .containsExactly(
+            Map.entry("Kraken", List.of()),
+            Map.entry("Hull E", List.of(named(hullE, carrack, LoanerPairSetting.GRANT))));
+    assertThat(affected(pending.dropped()))
+        .as("the dropped Kraken row takes the switched-off Mole with it")
+        .containsExactly(
+            Map.entry("Kraken", List.of(named(kraken, mole, LoanerPairSetting.DO_NOT_GRANT))),
+            Map.entry("Hull E", List.of()));
+    assertThat(pending.added().get(1).overrides().getFirst().shipType().name())
+        .isEqualTo(hullE.getName());
+    assertThat(pending.added().get(1).overrides().getFirst().loanerType().name())
+        .isEqualTo(carrack.getName());
+  }
+
+  @Test
+  void aWaitingRevisionThatTouchesNoOverridesPairNamesNone() throws Exception {
+    applyFirst();
+    set(kraken, mole, "DO_NOT_GRANT", null).andExpect(status().isOk());
+    set(kraken, carrack, "GRANT", null).andExpect(status().isOk());
+
+    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole Mk II"}, {"Hull E", "Arrow"}});
+
+    LoanerMatrixPendingDto pending = Objects.requireNonNull(overviews.overview().pending());
+    assertThat(pending.waiting().reason()).isEqualTo(LoanerWaitingReason.OPEN_TEXTS);
+    assertThat(affected(pending.added()))
+        .as("the new Kraken row does not name the Carrack")
+        .containsExactly(Map.entry("Kraken", List.of()));
+    assertThat(affected(pending.dropped()))
+        .as("the open Mole Mk II may still be confirmed to the switched-off Mole")
+        .containsExactly(Map.entry("Kraken", List.of()));
   }
 
   @Test
@@ -462,6 +509,34 @@ class LoanerPairOverridesIntegrationTest {
 
   private static LoanerPair pair(@NotNull ShipType ship, @NotNull ShipType loaner) {
     return new LoanerPair(ship.getId(), loaner.getId());
+  }
+
+  /**
+   * Reads each row of one side of the diff box as its ship text with the overrides named beside it.
+   *
+   * @param rows the added or the dropped rows
+   * @return the ship texts in order, each with its overrides as granting type, loaner type, setting
+   */
+  private static List<Map.Entry<String, List<String>>> affected(
+      @NotNull List<LoanerDiffRowDto> rows) {
+    return rows.stream()
+        .map(row ->
+            Map.entry(
+                row.text().shipText(),
+                row.overrides().stream()
+                    .map(entry ->
+                        entry.shipType().id()
+                            + ">"
+                            + entry.loanerType().id()
+                            + ":"
+                            + entry.setting())
+                    .toList()))
+        .toList();
+  }
+
+  private static String named(
+      @NotNull ShipType ship, @NotNull ShipType loaner, @NotNull LoanerPairSetting setting) {
+    return ship.getId() + ">" + loaner.getId() + ":" + setting;
   }
 
   private User user(@NotNull String name) {

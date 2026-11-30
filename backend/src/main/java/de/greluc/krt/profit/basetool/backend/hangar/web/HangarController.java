@@ -429,12 +429,14 @@ public class HangarController {
    * (REQ-HANGAR-002, REQ-HANGAR-011). User id comes from the path (not the JWT) so admins can
    * inspect any user's fleet; a ship a pending relocation locks carries {@code relocationPending}
    * (REQ-PATCH-023), each loaner and granting ship its relation to the other (REQ-HANGAR-042), and
-   * each loaner its hide mark (REQ-HANGAR-044). The kind filter „Alle · Schiffe · Loaner" narrows
-   * the list as on „Meine Schiffe", whose counts are the totals of the narrowed lists.
+   * each loaner its hide mark (REQ-HANGAR-044). The search and the kind filter „Alle · Schiffe ·
+   * Loaner" narrow the list as on „Meine Schiffe", whose counts are the totals of the narrowed
+   * lists.
    *
    * @param userId the hangar's owner
    * @param page zero-based page index
    * @param size page size
+   * @param search optional case-insensitive ship-type/manufacturer name filter; blank means none
    * @param kind optional filter on the kind of entry (REQ-HANGAR-042); absent means the own ships
    *     and the loaners
    * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
@@ -448,11 +450,12 @@ public class HangarController {
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
+      @RequestParam(required = false) String search,
       @RequestParam(required = false) ShipKind kind,
       @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
     Page<Ship> p =
-        hangarService.getMyShipsFiltered(userId, null, null, null, kind, visibility, pageable);
+        hangarService.getMyShipsFiltered(userId, search, null, null, kind, visibility, pageable);
     return hangarPage(userId, p, hangarService.relocationPendingShips(p.getContent()));
   }
 
