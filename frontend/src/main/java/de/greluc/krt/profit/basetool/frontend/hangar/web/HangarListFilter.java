@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.hangar.web;
 
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -26,19 +27,23 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * The list filters of a hangar tab (REQ-HANGAR-002, REQ-HANGAR-017): the search term, the fitted
- * flag and the origin, each absent when it does not filter. They travel together from the query
- * into the backend reads, the model and the pagination links.
+ * The list filters of a hangar tab (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042): the search
+ * term, the fitted flag, the origin and the kind of entry, each absent when it does not filter.
+ * They travel together from the query into the backend reads, the model and the pagination links.
  *
  * @param search the trimmed ship-type/manufacturer term, or {@code null} for none
  * @param fitted the fitted flag to list, or {@code null} for both
  * @param origin the origin to list, or {@code null} for every origin
+ * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
  */
 record HangarListFilter(
-    @Nullable String search, @Nullable Boolean fitted, @Nullable ShipOrigin origin) {
+    @Nullable String search,
+    @Nullable Boolean fitted,
+    @Nullable ShipOrigin origin,
+    @Nullable HangarEntryKind kind) {
 
-  /** No filter: every ship of the tab. */
-  static final HangarListFilter NONE = new HangarListFilter(null, null, null);
+  /** No filter: every entry of the tab. */
+  static final HangarListFilter NONE = new HangarListFilter(null, null, null, null);
 
   /**
    * Reads the filters from the raw query values leniently, so a crafted value filters nothing
@@ -47,21 +52,26 @@ record HangarListFilter(
    * @param search the raw search term; blank means none
    * @param fitted the raw fitted value; anything but {@code true} or {@code false} means both
    * @param origin the raw origin value; an unknown value means every origin
+   * @param kind the raw kind value; an unknown value means every entry
    * @return the filters
    */
   static @NotNull HangarListFilter of(
-      @Nullable String search, @Nullable String fitted, @Nullable String origin) {
-    return new HangarListFilter(searchOf(search), fittedOf(fitted), ShipOrigin.parse(origin));
+      @Nullable String search,
+      @Nullable String fitted,
+      @Nullable String origin,
+      @Nullable String kind) {
+    return new HangarListFilter(
+        searchOf(search), fittedOf(fitted), ShipOrigin.parse(origin), HangarEntryKind.parse(kind));
   }
 
   /**
-   * Reads a search term alone, for a tab without the fitted and origin filters.
+   * Reads a search term alone, for a tab without the other filters.
    *
    * @param search the raw search term; blank means none
    * @return the filter
    */
   static @NotNull HangarListFilter searchOnly(@Nullable String search) {
-    return new HangarListFilter(searchOf(search), null, null);
+    return new HangarListFilter(searchOf(search), null, null, null);
   }
 
   /**
@@ -85,6 +95,16 @@ record HangarListFilter(
   }
 
   /**
+   * Renders the kind filter as the page's filter control holds it.
+   *
+   * @return the kind's name, or an empty string for every entry
+   */
+  @NotNull
+  String kindParam() {
+    return kind == null ? "" : kind.name();
+  }
+
+  /**
    * Builds a tab's pagination base URL keeping the active filters, so paging and the size picker
    * never drop them.
    *
@@ -93,7 +113,7 @@ record HangarListFilter(
    */
   @NotNull
   String baseUrl(@NotNull String path) {
-    if (search == null && fitted == null && origin == null) {
+    if (search == null && fitted == null && origin == null && kind == null) {
       return path;
     }
     UriComponentsBuilder uri = UriComponentsBuilder.fromPath(path);
@@ -105,6 +125,9 @@ record HangarListFilter(
     }
     if (origin != null) {
       uri.queryParam("origin", origin.name());
+    }
+    if (kind != null) {
+      uri.queryParam("kind", kind.name());
     }
     return uri.toUriString();
   }

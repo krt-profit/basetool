@@ -34,6 +34,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>{@link #origin} is required on a create from the web form, where it must be {@code PLEDGE} or
  * {@code IN_GAME}; a connected application's create without one stores {@code UNKNOWN}. On update,
  * {@code null} keeps the stored origin (REQ-HANGAR-017).
+ *
+ * <p>{@link #insurance} is required on every write through the REST API; only the edit of a loaner,
+ * which has none, carries {@code null} (REQ-HANGAR-035, REQ-HANGAR-042).
  */
 public record ShipRequestDto(
     @Nullable String name,
@@ -42,6 +45,7 @@ public record ShipRequestDto(
         @Pattern(
             regexp = "^(0|([1-9]|[1-9][0-9]|1[0-1][0-9]|120)|LTI)$",
             message = "{validation.insurance.pattern}")
+        @Nullable
         String insurance,
     @Nullable UUID locationId,
     boolean fitted,

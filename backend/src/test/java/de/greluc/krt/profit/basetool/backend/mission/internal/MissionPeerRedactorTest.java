@@ -177,6 +177,15 @@ class MissionPeerRedactorTest {
     assertThat(ship.origin()).isNull();
   }
 
+  /** A peer sees that a unit flies a loaner, which carries no pledge data or origin. */
+  @Test
+  void cleanupMissionForPeer_keepsTheLoanerMark() {
+    MissionDto redacted =
+        redactor.cleanupMissionForPeer(missionWithUnit(unitWithShip(fullUser(), true)));
+
+    assertThat(redacted.assignedUnits().getFirst().ship().loaner()).isTrue();
+  }
+
   /** A unit without an assigned ship must not blow up the redaction pass. */
   @Test
   void cleanupUnitForPeer_toleratesAUnitWithoutAShip() {
@@ -192,6 +201,10 @@ class MissionPeerRedactorTest {
   }
 
   private static MissionUnitDto unitWithShipOwnedBy(UserDto owner) {
+    return unitWithShip(owner, false);
+  }
+
+  private static MissionUnitDto unitWithShip(UserDto owner, boolean loaner) {
     ShipDto ship =
         new ShipDto(
             UUID.randomUUID(),
@@ -206,7 +219,9 @@ class MissionPeerRedactorTest {
             0L,
             new ShipPledgeDto("1001", LocalDate.of(2026, 1, 2), BigDecimal.TEN, "USD", true, true),
             new ShipOriginDto(ShipOrigin.IN_GAME, false),
-            false);
+            false,
+            loaner,
+            null);
     return new MissionUnitDto(
         UUID.randomUUID(), "Alpha", null, ship, 8.5, true, null, "note", 1L, List.of());
   }

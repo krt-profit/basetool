@@ -328,7 +328,9 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED`, REQ-HANGAR-010, one summary only when a ship moved; the
   `changed` / `skipped` counts, the distinct `from` units and `to`, never a name) — both also when an
   admin changes a member's ships (REQ-HANGAR-012: the admin is the actor, the member the target
-  user) —, delete (`HANGAR_SHIP_DELETED`, with the
+  user) —; an edit or a unit change of a loaner writes these ship events with the detail
+  `loaner=true`, its subject the loaner's row labelled by its type, and a selection holding loaners
+  adds `loaners=n` to the bulk summary (REQ-HANGAR-042); delete (`HANGAR_SHIP_DELETED`, with the
   number of mission units detached), empty own hangar (`HANGAR_EMPTIED`), import of a hangar or
   Fleetview export (`HANGAR_IMPORTED`, only when it created or updated ships; created / updated /
   already present / unmatched / ambiguous counts, never pledge values or names — REQ-HANGAR-015,
@@ -758,8 +760,8 @@ The coverage list holds the **Patchwechsel** area
   `PATCH_CHANGE_LABEL_CORRECTED` with `from` and `to`; `PATCH_CHANGE_PHASE_ENDED` when an admin ends
   a home-location phase early (subject the patch change; details `pending`, the members still to
   relocate); `PATCH_CHANGE_RELOCATED` per member after the home-location choice (subject and target
-  the member; details `patchChange`, `label`, `location`, `rows`, `ships` and `chosenBy` `SELF`,
-  `ADMIN` or `CLIENT`, REQ-PATCH-027); `HOME_LOCATION_PREFERENCE_SET` when the member's profile
+  the member; details `patchChange`, `label`, `location`, `rows`, `ships` (the own ships), `loaners`
+  (REQ-PATCH-025, REQ-HANGAR-042) and `chosenBy` `SELF`, `ADMIN` or `CLIENT`, REQ-PATCH-027); `HOME_LOCATION_PREFERENCE_SET` when the member's profile
   setting "my home location" changes (subject and target the member; details `location` and
   `source` `PROFILE` or `RELOCATION`, REQ-PATCH-032); `PATCH_CHANGE_AUDIT_EXPORTED` and
   `PATCH_CHANGE_AUDIT_PURGED` as every area records its export and purge. Only the relocation and

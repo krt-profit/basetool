@@ -526,6 +526,8 @@ class ArchitectureTest {
           SubjectAuthentication.class,
           TermsConsentCheck.class,
           ShipDto.class,
+          de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto.class,
+          de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNameDto.class,
           ShipOrigin.class,
           ShipOriginDto.class,
           ShipPledgeDto.class,

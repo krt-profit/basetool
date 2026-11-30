@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.hangar.model.AmbiguousShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportResponseDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
@@ -87,15 +88,16 @@ class HangarBackendClientTest {
     backend.answerJson("[]");
     backend.answerJson("[]");
 
-    client.myShips(2, 50, Boolean.FALSE, null, "Cutlass & Co");
-    client.myShips(0, 1, null, null, " ");
+    client.myShips(2, 50, Boolean.FALSE, null, HangarEntryKind.LOANER, "Cutlass & Co");
+    client.myShips(0, 1, null, null, null, " ");
     client.squadronOverview(1, 10, "Cutlass & Co");
     client.squadronOverview(0, 1, null);
     assertThat(client.homeLocations()).isEmpty();
     assertThat(client.pickableOrgUnits()).isEmpty();
 
     backend.expect(
-        "GET", "/api/v1/hangar/my-ships?page=2&size=50&fitted=false&search=Cutlass%20%26%20Co");
+        "GET",
+        "/api/v1/hangar/my-ships?page=2&size=50&fitted=false&kind=LOANER&search=Cutlass%20%26%20Co");
     backend.expect("GET", "/api/v1/hangar/my-ships?page=0&size=1");
     backend.expect(
         "GET", "/api/v1/hangar/squadron-overview?page=1&size=10&search=Cutlass%20%26%20Co");
@@ -123,7 +125,7 @@ class HangarBackendClientTest {
     backend.answerJson("{\"changed\":1,\"skipped\":0}");
     backend.answerJson("{\"changed\":2,\"skipped\":1}");
 
-    client.myShips(0, 1, null, ShipOrigin.UNKNOWN, null);
+    client.myShips(0, 1, null, ShipOrigin.UNKNOWN, null, null);
     client.bulkChangeShipOrigin(new ShipBulkOriginRequestDto(List.of(SHIP), "IN_GAME"));
     client.bulkChangeMemberShipOrigin(
         MEMBER, new ShipBulkOriginRequestDto(List.of(SHIP), "PLEDGE"));

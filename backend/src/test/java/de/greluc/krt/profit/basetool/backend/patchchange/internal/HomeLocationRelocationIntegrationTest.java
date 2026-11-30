@@ -501,7 +501,9 @@ class HomeLocationRelocationIntegrationTest {
    */
   private @NotNull Set<UUID> memberShipsPending() {
     return hangar.relocationPendingShips(
-        hangar.getMyShips(member, PageRequest.of(0, 50)).getContent());
+        hangar
+            .getMyShipsFiltered(member, null, null, null, null, PageRequest.of(0, 50))
+            .getContent());
   }
 
   /**

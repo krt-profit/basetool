@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarEntryKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -245,17 +246,6 @@ public class HangarService {
   }
 
   /**
-   * Returns paged ship list owned by the user.
-   *
-   * @param userId owner id
-   * @param pageable page request
-   * @return paged ship list owned by the user
-   */
-  public Page<Ship> getMyShips(@NotNull UUID userId, @NotNull Pageable pageable) {
-    return shipRepository.findByOwnerId(userId, pageable);
-  }
-
-  /**
    * Returns the ships among the listed ones that a pending relocation locks, for the „Umzug
    * ausstehend" marker (REQ-PATCH-023): those from before the open home-location phase's live time
    * of an owner who has not chosen yet.
@@ -268,14 +258,16 @@ public class HangarService {
   }
 
   /**
-   * Returns one page of the user's own ships in the personal-hangar order, optionally filtered by
-   * ship-type or manufacturer name, by the fitted flag (REQ-HANGAR-002) and by the effective origin
-   * (REQ-HANGAR-017). Ordering and filtering run in the repository across the whole fleet.
+   * Returns one page of the user's own ships and loaners in the personal-hangar order, optionally
+   * filtered by ship-type or manufacturer name, by the fitted flag (REQ-HANGAR-002), by the
+   * effective origin (REQ-HANGAR-017) and by the kind of entry (REQ-HANGAR-042). Ordering and
+   * filtering run in the repository across the whole fleet.
    *
    * @param userId owner id; only this user's ships are returned
    * @param search optional ship-type/manufacturer name filter; {@code null}/blank means no filter
    * @param fitted optional fitted filter; {@code null} means fitted and unfitted ships
    * @param origin optional origin filter; {@code null} means every origin
+   * @param kind optional kind filter; {@code null} means the own ships and the loaners
    * @param pageable page request, unsorted (the query defines the order)
    * @return one ordered, optionally filtered page of the user's ships
    */
@@ -284,10 +276,12 @@ public class HangarService {
       @Nullable String search,
       @Nullable Boolean fitted,
       @Nullable ShipOrigin origin,
+      @Nullable HangarEntryKind kind,
       @NotNull Pageable pageable) {
     String normalizedSearch =
         search == null || search.isBlank() ? null : LikePatterns.escape(search.trim());
-    return shipRepository.findByOwnerIdFiltered(userId, normalizedSearch, fitted, origin, pageable);
+    return shipRepository.findByOwnerIdFiltered(
+        userId, normalizedSearch, fitted, origin, kind == null ? null : kind.loaners(), pageable);
   }
 
   /**
@@ -435,7 +429,7 @@ public class HangarService {
           saved.getId(),
           saved.getShipType().getName(),
           userId,
-          AuditDetails.of("changed", String.join(",", changed)));
+          LoanerAuditMarks.ofShip(saved, AuditDetails.of("changed", String.join(",", changed))));
       unitLiveSync.shipsChanged(Arrays.asList(saved.getOwningOrgUnit()));
     }
     int detached =
@@ -546,7 +540,8 @@ public class HangarService {
         shipId,
         shipTypeName,
         userId,
-        AuditDetails.of("from", from).with("to", orgUnitRef(target)));
+        LoanerAuditMarks.ofShip(
+            ship, AuditDetails.of("from", from).with("to", orgUnitRef(target))));
     unitLiveSync.shipsChanged(Arrays.asList(current, target));
     return new ShipMove(Entities.require(shipRepository.findById(shipId), "Ship not found"), true);
   }
@@ -642,10 +637,12 @@ public class HangarService {
         null,
         null,
         userId,
-        AuditDetails.of("changed", moving.size())
-            .with("skipped", skipped)
-            .with("from", from)
-            .with("to", orgUnitRef(target)));
+        LoanerAuditMarks.ofShips(
+            moving,
+            AuditDetails.of("changed", moving.size())
+                .with("skipped", skipped)
+                .with("from", from)
+                .with("to", orgUnitRef(target))));
     unitLiveSync.shipsChanged(touched);
     return new BulkMove(moving, new ShipBulkOrgUnitResultDto(moving.size(), skipped));
   }

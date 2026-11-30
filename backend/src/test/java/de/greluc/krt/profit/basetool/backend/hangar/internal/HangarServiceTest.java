@@ -152,14 +152,14 @@ class HangarServiceTest {
     UUID userId = UUID.randomUUID();
     Pageable pageable = PageRequest.of(0, 50);
     Page<Ship> page = new PageImpl<>(List.of(new Ship()));
-    when(shipRepository.findByOwnerIdFiltered(userId, "Cutlass", true, null, pageable))
+    when(shipRepository.findByOwnerIdFiltered(userId, "Cutlass", true, null, null, pageable))
         .thenReturn(page);
 
     Page<Ship> result =
-        hangarService.getMyShipsFiltered(userId, "  Cutlass  ", true, null, pageable);
+        hangarService.getMyShipsFiltered(userId, "  Cutlass  ", true, null, null, pageable);
 
     assertEquals(page, result);
-    verify(shipRepository).findByOwnerIdFiltered(userId, "Cutlass", true, null, pageable);
+    verify(shipRepository).findByOwnerIdFiltered(userId, "Cutlass", true, null, null, pageable);
   }
 
   @Test
@@ -167,11 +167,12 @@ class HangarServiceTest {
     UUID userId = UUID.randomUUID();
     Pageable pageable = PageRequest.of(0, 50);
     Page<Ship> page = new PageImpl<>(List.of());
-    when(shipRepository.findByOwnerIdFiltered(userId, null, null, null, pageable)).thenReturn(page);
+    when(shipRepository.findByOwnerIdFiltered(userId, null, null, null, null, pageable))
+        .thenReturn(page);
 
-    hangarService.getMyShipsFiltered(userId, "   ", null, null, pageable);
+    hangarService.getMyShipsFiltered(userId, "   ", null, null, null, pageable);
 
-    verify(shipRepository).findByOwnerIdFiltered(userId, null, null, null, pageable);
+    verify(shipRepository).findByOwnerIdFiltered(userId, null, null, null, null, pageable);
   }
 
   @Test

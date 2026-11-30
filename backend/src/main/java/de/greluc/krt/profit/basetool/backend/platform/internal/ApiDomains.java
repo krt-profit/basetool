@@ -108,6 +108,7 @@ public final class ApiDomains {
           Map.entry("FrequencyTypeController", "catalogue"),
           Map.entry("GameItemController", "joborder"),
           Map.entry("HangarController", "hangar"),
+          Map.entry("HangarLoanerController", "hangar"),
           Map.entry("InventoryItemController", "inventory"),
           Map.entry("ItemCatalogueDetailsController", "catalogue"),
           Map.entry("JobOrderAssigneeController", "joborder"),

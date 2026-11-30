@@ -31,9 +31,11 @@ import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import {
     createShipSelection,
     formatMessage,
+    loanerUnitContext,
     presetUnitSelect,
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
+import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
@@ -110,9 +112,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
+     * Copies the counts of the filter „Alle · Schiffe · Loaner" the swapped list carries into the
+     * filter's segments (REQ-HANGAR-042).
+     *
+     * @param {HTMLElement} stats the stats element
+     */
+    function syncKindCounts(stats) {
+        if (!filterForm) return;
+        [
+            ['SHIP', 'data-kind-ship'],
+            ['LOANER', 'data-kind-loaner'],
+        ].forEach(([value, name]) => {
+            const count = statOf(stats, name);
+            const input = filterForm.querySelector(`input[name="kind"][value="${value}"]`);
+            const label = input ? input.closest('label') : null;
+            const badge = label ? label.querySelector('.krt-segmented__count') : null;
+            if (badge && count !== null) badge.textContent = String(count);
+        });
+    }
+
+    /**
      * Copies the swapped list's totals into everything outside the list that shows them: the tab
-     * count, the readiness counter, which leaves concept ships out, the origin hint, the
-     * home-location ship count and the enabled state of the two hangar-wide menu entries.
+     * count, the readiness counter, which leaves concept ships out, the origin hint, the kind
+     * counts, the home-location ship count and the enabled state of the two hangar-wide menu
+     * entries.
      */
     function syncHangarStats() {
         const stats = document.getElementById('hangar-stats');
@@ -121,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const fitted = statOf(stats, 'data-fitted');
         const readinessTotal = statOf(stats, 'data-readiness-total');
         syncOriginHint(statOf(stats, 'data-unknown-origin'));
+        syncKindCounts(stats);
 
         const tabCount = document.getElementById('hangar-tab-count-mine');
         if (tabCount && total !== null) {
@@ -369,6 +393,9 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('ship-unit-select')
     );
     const unitBulkMessage = document.getElementById('ship-unit-bulk-message');
+    const unitLoanerHint = unitModal
+        ? /** @type {HTMLElement | null} */ (unitModal.querySelector('[data-loaner-unit-hint]'))
+        : null;
     let unitVersion = '';
     let unitCurrent = '';
     /** @type {string[] | null} */
@@ -387,6 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         bulkShipIds = null;
         if (unitBulkMessage) unitBulkMessage.hidden = true;
+        if (unitLoanerHint) unitLoanerHint.hidden = !loanerUnitContext([btn]).hint;
         unitCurrent = btn.getAttribute('data-org-unit-id') || '';
         unitVersion = btn.getAttribute('data-org-unit-version') || '';
         presetUnitSelect(unitSelect, unitCurrent, btn.getAttribute('data-org-unit-name') || '');
@@ -427,12 +455,18 @@ document.addEventListener('DOMContentLoaded', () => {
             unitCurrent,
             shared ? shared.getAttribute('data-org-unit-name') || '' : '',
         );
+        const loaners = loanerUnitContext(picked);
         if (unitBulkMessage) {
-            unitBulkMessage.textContent = formatMessage(hangarI18n.bulkUnitMessage, [
-                bulkShipIds.length,
-            ]);
+            unitBulkMessage.textContent =
+                loaners.loaners > 0
+                    ? formatMessage(hangarI18n.bulkUnitMessageLoaners, [
+                          bulkShipIds.length,
+                          loaners.loaners,
+                      ])
+                    : formatMessage(hangarI18n.bulkUnitMessage, [bulkShipIds.length]);
             unitBulkMessage.hidden = false;
         }
+        if (unitLoanerHint) unitLoanerHint.hidden = !loaners.hint;
         krtModal.open(unitModal);
     }
 
@@ -595,6 +629,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     initHangarImport(afterHangarWrite);
+
+    bindLoanerDialog({
+        prefix: 'hangar',
+        trigger: 'hangar-edit-loaner',
+        texts: {
+            success: hangarI18n.loanerSuccess,
+            error: hangarI18n.loanerError,
+            conflict: hangarConflict,
+        },
+        onSaved: afterHangarWrite,
+    });
 
     (function () {
         const deleteAllBtn = /** @type {HTMLButtonElement | null} */ (
@@ -825,7 +870,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         filterForm.addEventListener('change', (e) => {
             const target = /** @type {HTMLInputElement | null} */ (e.target);
-            if (!target || (target.name !== 'fitted' && target.name !== 'origin')) {
+            if (!target || !['fitted', 'origin', 'kind'].includes(target.name)) {
                 return;
             }
             clearTimeout(hangarFilterTimer ?? undefined);
@@ -857,7 +902,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (filterForm) {
                 /** @type {NodeListOf<HTMLInputElement>} */ (
-                    filterForm.querySelectorAll('input[name="fitted"]')
+                    filterForm.querySelectorAll('input[name="fitted"], input[name="kind"]')
                 ).forEach((radio) => {
                     radio.checked = radio.value === '';
                 });

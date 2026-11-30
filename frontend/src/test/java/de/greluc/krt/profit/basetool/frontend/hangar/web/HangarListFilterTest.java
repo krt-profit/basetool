@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.hangar.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import org.junit.jupiter.api.Test;
 
@@ -32,18 +33,24 @@ class HangarListFilterTest {
 
   @Test
   void theQueryIsReadLeniently() {
-    assertThat(HangarListFilter.of("  Cutlass ", "TRUE", "IN_GAME"))
-        .isEqualTo(new HangarListFilter("Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME));
-    assertThat(HangarListFilter.of(" ", "maybe", "RENTED")).isEqualTo(HangarListFilter.NONE);
-    assertThat(HangarListFilter.of(null, "false", null).fitted()).isFalse();
+    assertThat(HangarListFilter.of("  Cutlass ", "TRUE", "IN_GAME", "LOANER"))
+        .isEqualTo(
+            new HangarListFilter(
+                "Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME, HangarEntryKind.LOANER));
+    assertThat(HangarListFilter.of(" ", "maybe", "RENTED", "BOAT"))
+        .isEqualTo(HangarListFilter.NONE);
+    assertThat(HangarListFilter.of(null, "false", null, null).fitted()).isFalse();
   }
 
   @Test
   void theFilterControlsHoldTheActiveValuesOrNothing() {
-    HangarListFilter filter = new HangarListFilter(null, Boolean.FALSE, ShipOrigin.PLEDGE);
+    HangarListFilter filter =
+        new HangarListFilter(null, Boolean.FALSE, ShipOrigin.PLEDGE, HangarEntryKind.SHIP);
 
     assertThat(filter.fittedParam()).isEqualTo("false");
     assertThat(filter.originParam()).isEqualTo("PLEDGE");
+    assertThat(filter.kindParam()).isEqualTo("SHIP");
+    assertThat(HangarListFilter.NONE.kindParam()).isEmpty();
     assertThat(HangarListFilter.NONE.fittedParam()).isEmpty();
     assertThat(HangarListFilter.NONE.originParam()).isEmpty();
   }
@@ -51,8 +58,11 @@ class HangarListFilterTest {
   @Test
   void thePaginationLinkKeepsTheActiveFilters() {
     assertThat(HangarListFilter.NONE.baseUrl("/hangar")).isEqualTo("/hangar");
-    assertThat(new HangarListFilter("Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME).baseUrl("/hangar"))
-        .isEqualTo("/hangar?search=Cutlass&fitted=true&origin=IN_GAME");
+    assertThat(
+            new HangarListFilter(
+                    "Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME, HangarEntryKind.LOANER)
+                .baseUrl("/hangar"))
+        .isEqualTo("/hangar?search=Cutlass&fitted=true&origin=IN_GAME&kind=LOANER");
     assertThat(HangarListFilter.searchOnly(" Hull ").baseUrl("/hangar/squadron"))
         .isEqualTo("/hangar/squadron?search=Hull");
   }

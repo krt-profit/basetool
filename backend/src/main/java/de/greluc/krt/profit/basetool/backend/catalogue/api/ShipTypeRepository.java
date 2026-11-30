@@ -134,6 +134,15 @@ public interface ShipTypeRepository
   List<ShipType> findWithForcedConceptOverride();
 
   /**
+   * Lists the ids of every concept ship type ({@link ConceptShips#isConceptShip(ShipType)}), the
+   * types that may grant loaners (REQ-HANGAR-034).
+   *
+   * @return the ids of the concept ship types
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.id IN" + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<UUID> findConceptShipIds();
+
+  /**
    * Lists the ship types the applied loaner matrix revision marks today (REQ-HANGAR-032).
    *
    * @return the ids of every ship type whose {@code loaner_matrix_grants} is set

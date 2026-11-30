@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.frontend.hangar.client;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportResponseDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
@@ -31,6 +33,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipTypeLoanersDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
@@ -83,6 +86,9 @@ public class HangarBackendClient {
   private static final ParameterizedTypeReference<List<SquadronConceptShipDto>> CONCEPT_SHIP_LIST =
       new ParameterizedTypeReference<List<SquadronConceptShipDto>>() {};
 
+  private static final ParameterizedTypeReference<List<ShipTypeLoanersDto>> LOANER_GRANTS =
+      new ParameterizedTypeReference<List<ShipTypeLoanersDto>>() {};
+
   private static final ParameterizedTypeReference<List<LocationDto>> LOCATION_LIST =
       new ParameterizedTypeReference<List<LocationDto>>() {};
 
@@ -94,13 +100,14 @@ public class HangarBackendClient {
   private final BackendApiClient backendApiClient;
 
   /**
-   * Reads one page of the caller's ships, filtered by fitted state, origin and search term
-   * (REQ-HANGAR-002, REQ-HANGAR-017).
+   * Reads one page of the caller's ships and loaners, filtered by fitted state, origin, kind of
+   * entry and search term (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042).
    *
    * @param page zero-based page index
    * @param size page size
-   * @param fitted the fitted filter, or {@code null} for every ship
-   * @param origin the origin filter, or {@code null} for every ship
+   * @param fitted the fitted filter, or {@code null} for every entry
+   * @param origin the origin filter, or {@code null} for every entry
+   * @param kind the kind filter, or {@code null} for the own ships and the loaners
    * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
    * @return the page, or {@code null} when the backend sent no body
    */
@@ -110,6 +117,7 @@ public class HangarBackendClient {
       int size,
       @Nullable Boolean fitted,
       @Nullable ShipOrigin origin,
+      @Nullable HangarEntryKind kind,
       @Nullable String search) {
     UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath("/api/v1/hangar/my-ships")
@@ -121,7 +129,54 @@ public class HangarBackendClient {
     if (origin != null) {
       uri.queryParam("origin", origin.name());
     }
+    if (kind != null) {
+      uri.queryParam("kind", kind.name());
+    }
     return withSearch(uri, search, SHIP_PAGE);
+  }
+
+  /**
+   * Changes the location and the fitted mark of one of the caller's loaners (REQ-HANGAR-042).
+   *
+   * @param loanerId the loaner
+   * @param request the new location and fitted mark and the last-seen version
+   * @return the loaner after the edit, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto updateLoaner(@NotNull UUID loanerId, @NotNull LoanerRequestDto request) {
+    return backendApiClient.put("/api/v1/hangar/loaners/{id}", request, ShipDto.class, loanerId);
+  }
+
+  /**
+   * Changes the location and the fitted mark of a member's loaner on an admin's behalf
+   * (REQ-HANGAR-008, REQ-HANGAR-042).
+   *
+   * @param memberId the loaner's holder
+   * @param loanerId the loaner
+   * @param request the new location and fitted mark and the last-seen version
+   * @return the loaner after the edit, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto updateMemberLoaner(
+      @NotNull UUID memberId, @NotNull UUID loanerId, @NotNull LoanerRequestDto request) {
+    return backendApiClient.put(
+        "/api/v1/hangar/admin/users/{userId}/loaners/{loanerId}",
+        request,
+        ShipDto.class,
+        memberId,
+        loanerId);
+  }
+
+  /**
+   * Reads the loaners each concept ship type grants, for the hint of the ship dialogs
+   * (REQ-HANGAR-042).
+   *
+   * @return one entry per concept ship type that grants a loaner, or {@code null} when the backend
+   *     sent no body
+   */
+  @Nullable
+  public List<ShipTypeLoanersDto> loanerGrants() {
+    return backendApiClient.get("/api/v1/hangar/loaner-grants", LOANER_GRANTS);
   }
 
   /**

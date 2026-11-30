@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.hangar.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
@@ -46,9 +47,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Frontend proxy of the admin member hangar's writes: add, edit and delete a ship of one member
- * (REQ-HANGAR-011), change the org unit of one or several of its ships (REQ-HANGAR-012) and the
- * origin of several (REQ-HANGAR-018), each through the backend's admin hangar paths and ending in
- * an in-place list swap.
+ * (REQ-HANGAR-011), edit a loaner's location and fitted mark (REQ-HANGAR-042), change the org unit
+ * of one or several of its ships (REQ-HANGAR-012) and the origin of several (REQ-HANGAR-018), each
+ * through the backend's admin hangar paths and ending in an in-place list swap.
  */
 @Slf4j
 @RestController
@@ -127,6 +128,33 @@ public class MemberHangarShipProxyController {
                   request.version(),
                   null,
                   ShipOrigin.nameOf(ShipOrigin.choiceOf(request.origin()))));
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Changes the location and the fitted mark of the member's loaner with the last-seen version
+   * (REQ-HANGAR-042); the member is told by the backend.
+   *
+   * @param userId the member
+   * @param loanerId the loaner
+   * @param request the new location and fitted mark and the version as JSON
+   * @return {@code 204} on success, {@code 422} with code {@code VALIDATION} without a version, or
+   *     the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/loaners/{loanerId}/update", headers = "X-Requested-With=XMLHttpRequest")
+  public ResponseEntity<Object> updateLoaner(
+      @PathVariable @NotNull UUID userId,
+      @PathVariable @NotNull UUID loanerId,
+      @RequestBody @Nullable LoanerRequestDto request) {
+    if (request == null || request.version() == null) {
+      return HangarValidationProblem.response();
+    }
+    return relay(
+        log,
+        "update member loaner (ajax)",
+        () -> {
+          hangarClient.updateMemberLoaner(userId, loanerId, request);
           return ResponseEntity.noContent().build();
         });
   }

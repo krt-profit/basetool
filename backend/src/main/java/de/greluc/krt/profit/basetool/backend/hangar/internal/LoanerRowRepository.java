@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import java.time.Instant;
@@ -152,6 +153,30 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
       @Param("locationId") @Nullable UUID locationId,
       @Param("orgUnitId") @Nullable UUID orgUnitId,
       @Param("now") Instant now);
+
+  /**
+   * Lists the ship types of one member's hangar, each with whether it is the type of the member's
+   * own ships or of a loaner, for the relation between the loaners and their granting ships
+   * (REQ-HANGAR-042).
+   *
+   * @param owner the member
+   * @return one row per type and kind
+   */
+  @Query(
+      "SELECT DISTINCT new"
+          + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$HangarType("
+          + "t, CASE WHEN s.origin ="
+          + LOANER
+          + "THEN TRUE ELSE FALSE END) FROM Ship s JOIN s.shipType t WHERE s.owner.id = :owner")
+  List<HangarType> findHangarTypes(@Param("owner") UUID owner);
+
+  /**
+   * One ship type of a member's hangar.
+   *
+   * @param shipType the type
+   * @param loaner whether it is the type of a loaner, not of an own ship
+   */
+  record HangarType(@NotNull ShipType shipType, boolean loaner) {}
 
   /**
    * One ship of a member as the grant rule reads it.

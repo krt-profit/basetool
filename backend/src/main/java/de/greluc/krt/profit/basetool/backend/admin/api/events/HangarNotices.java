@@ -80,11 +80,14 @@ public final class HangarNotices {
   }
 
   /**
-   * An admin added, changed, deleted or changed the org unit of a ship in a member's hangar.
+   * An admin added, changed, deleted or changed the org unit of a ship or a loaner in a member's
+   * hangar. The leading coded {@code kindCode} picks the loaner wording for a loaner
+   * (REQ-HANGAR-008, REQ-HANGAR-042).
    *
    * @param memberId the hangar's owner, the single recipient
    * @param changeCode {@code ADDED}, {@code UPDATED}, {@code DELETED} or {@code ORG_UNIT_CHANGED}
    * @param shipType the ship's type name
+   * @param kindCode {@code SHIP} or {@code LOANER}, the name of the row's {@code ShipKind}
    * @param actor the admin
    * @return the event
    */
@@ -93,8 +96,10 @@ public final class HangarNotices {
       @NotNull UUID memberId,
       @NotNull String changeCode,
       @NotNull String shipType,
+      @NotNull String kindCode,
       @NotNull ActorRef actor) {
     Map<String, String> params = new LinkedHashMap<>();
+    params.put("kindCode", kindCode);
     params.put("actor", actor.name());
     params.put("changeCode", changeCode);
     params.put("shipType", shipType);
