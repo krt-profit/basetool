@@ -22,12 +22,11 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import static de.greluc.krt.profit.basetool.backend.support.StatementCounter.measured;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionListDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionMapper;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationDto;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.operation.internal.Operation;
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationRepository;
@@ -53,9 +52,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Verifies against real Postgres that a page of missions embeds each mission's operation with the
- * same number of SQL statements whether it holds a few or many missions, and that the embedded
- * operation carries every field of {@link MissionOperationDto} (REQ-DATA-003, plan §7.5 P3-8a).
+ * Verifies against real Postgres that a page of missions names each mission's operation with the
+ * same number of SQL statements whether it holds a few or many missions, and that a mission names
+ * its operation by the operation's id and name (REQ-DATA-003, REQ-MISSION-034).
  */
 @SpringBootTest
 class MissionOperationReadNoNPlusOneTest {
@@ -124,12 +123,13 @@ class MissionOperationReadNoNPlusOneTest {
 
     assertThat(few).hasSize(FEW + 1);
     assertThat(many).hasSize(MANY + 1);
+    List<UUID> seeded = operations.stream().map(Operation::getId).toList();
     assertThat(many)
         .filteredOn(row -> row.operation() != null)
         .hasSize(MANY)
         .allSatisfy(row -> {
-          assertThat(row.operation().name()).startsWith("Embed Op");
-          assertThat(row.operation().owningSquadron().id()).isEqualTo(unit.getId());
+          assertThat(row.operation().name()).startsWith("Embed Op " + manyTag);
+          assertThat(row.operation().id()).isIn(seeded);
         });
     assertThat(many).filteredOn(row -> row.operation() == null).hasSize(1);
     assertThat(manyRead.statements())
@@ -140,31 +140,22 @@ class MissionOperationReadNoNPlusOneTest {
   }
 
   @Test
-  void theEmbeddedOperationCarriesEveryFieldOfTheOperationDto() {
+  void aMissionNamesItsOperationByIdAndName() {
     seed(1);
     Operation operation = operations.getFirst();
     Mission linked = missions.getFirst();
     TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
     readOnly.setReadOnly(true);
 
-    MissionOperationDto embedded =
+    MissionOperationReferenceDto named =
         readOnly.execute(_ -> {
           Mission loaded = missionRepository.findById(linked.getId()).orElseThrow();
           MissionDto dto = missionMapper.toDto(loaded);
           return dto.operation();
         });
 
-    assertThat(embedded).isNotNull();
-    assertThat(embedded.id()).isEqualTo(operation.getId());
-    assertThat(embedded.name()).isEqualTo(operation.getName());
-    assertThat(embedded.description()).isEqualTo("Embedded description");
-    assertThat(embedded.status()).isEqualTo(OperationStatus.ACTIVE.name());
-    assertThat(embedded.owningSquadron())
-        .isEqualTo(new SquadronReferenceDto(unit.getId(), unit.getName(), unit.getShorthand()));
-    assertThat(embedded.version()).isNotNull();
-    assertThat(embedded.createdAt()).isNotNull();
-    assertThat(embedded.updatedAt()).isNotNull();
-    assertThat(embedded.payoutPreliminary()).isNull();
+    assertThat(named)
+        .isEqualTo(new MissionOperationReferenceDto(operation.getId(), operation.getName()));
   }
 
   @Test

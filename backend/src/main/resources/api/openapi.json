@@ -104181,7 +104181,7 @@
             "format" : "int64"
           },
           "operation" : {
-            "$ref" : "#/components/schemas/OperationDto"
+            "$ref" : "#/components/schemas/OperationReferenceDto"
           },
           "owner" : {
             "$ref" : "#/components/schemas/UserReferenceDto"
@@ -104459,7 +104459,7 @@
             "type" : "string"
           },
           "operation" : {
-            "$ref" : "#/components/schemas/OperationDto"
+            "$ref" : "#/components/schemas/OperationReferenceDto"
           },
           "owningSquadron" : {
             "$ref" : "#/components/schemas/SquadronReferenceDto"

@@ -245,20 +245,17 @@ public abstract class MissionMapper {
   }
 
   /**
-   * Builds the operation a mission shows from the per-transaction operation memo.
+   * Resolves the operation a mission names from the per-transaction operation memo: its id and
+   * name, the same for every reader (REQ-MISSION-034).
    *
    * @param mission the mission being projected
-   * @return the embedded operation, or {@code null} for a mission without an operation or one whose
-   *     operation no longer exists
+   * @return the operation's reference, or {@code null} for a mission without an operation or one
+   *     whose operation no longer exists
    */
   @Nullable
-  public MissionOperationDto resolveOperation(Mission mission) {
+  public MissionOperationReferenceDto resolveOperation(Mission mission) {
     UUID operationId = mission.getOperationId();
-    if (operationId == null) {
-      return null;
-    }
-    MissionOperationSummary summary = missionOperationLookup.operation(operationId);
-    return summary == null ? null : MissionOperationDto.of(summary);
+    return operationId == null ? null : missionOperationLookup.operation(operationId);
   }
 
   /** Returns {@code true} iff the current caller may edit this mission. */

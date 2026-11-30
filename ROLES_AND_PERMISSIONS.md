@@ -789,7 +789,7 @@ standalone or operation-linked mission (REQ-MISSION-037).
 > None of the three paths lets a caller link a mission to the operation: that needs
 > `canEditOperation`. The mission's operation picker lists editable operations without a current
 > paid-out mark (REQ-MISSION-034). A mission names its operation to everyone who may see the mission, even when
-> they cannot open the operation (REQ-ORG-032).
+> they cannot open the operation (REQ-ORG-032) — its name only, nothing else of the operation.
 >
 > ³ **The third path does not carry the ledger (ADR-0150, REQ-ORG-027).** It is self-issuable —
 > `POST /api/v1/missions/{id}/join` is open for every non-internal mission of every org unit — so

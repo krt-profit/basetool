@@ -675,9 +675,13 @@ gh workflow run promote.yml -f version=1.9.3
 gh workflow run promote.yml -f version=1.9.3 -f host_scripts_installed=true   # after the role run, when the host-scripts job asked for it
 ```
 
+The `resolve` job turns the version into the five artifacts' manifest digests once and lists them in
+its summary; every gate below and the re-tag use exactly those digests, and the approval record
+repeats them, so a tag moved during the run changes nothing (ADR-0155 Amendment 1).
+
 Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
 
-1. **Vulnerability scan** of the three app images at the digest the tag resolves to, both
+1. **Vulnerability scan** of the three app images at the resolved digests, both
    architectures, failing on a fixed HIGH/CRITICAL finding. Break-glass: `-f allow_vulnerable=true`,
    which is announced in the approval record.
 2. **Host scripts**, beside the scan: the manifest of `:stable` against the promoted version's. A

@@ -1185,8 +1185,9 @@ detail gates, create-time stamping, role powers and the oversight reach (ADR-037
   member directory (REQ-ORG-017); the personal notification inbox (REQ-NOTIF-004); the bank's KRT,
   cartel bank and Sonderkonto accounts, the transfer targets and deposits into any active account
   (REQ-BANK-037, REQ-BANK-040, REQ-BANK-042) and the whole bank-staff side (REQ-BANK-008); the
-  operation a mission shows to everyone who may see the mission (REQ-MISSION-034); the refinery
-  orders of every linked mission in an operation's ledger (REQ-ORG-027); connected applications,
+  id and name of the operation a mission shows to everyone who may see the mission, and nothing
+  else of that operation (REQ-MISSION-034); the refinery orders of every linked mission in an
+  operation's ledger (REQ-ORG-027); connected applications,
   which carry no active context and act on the member's whole reach (REQ-BXCH-001, REQ-XCH-009);
   and the administration tools of admins (audit logs, member management, person search, data
   export, account merge and the admin views of one member's hangar, inventory and blueprints).
