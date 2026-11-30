@@ -1,6 +1,6 @@
 # ADR-0421 — Loaners are system-managed ship rows
 
-- **Status:** Accepted.
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
@@ -86,7 +86,8 @@ learn a second kind of entry.
 ## Consequences
 
 - The overviews, the mission assignment, the fitted mark and the location keep working on loaners
-  as on ships; each surface decides in its own slice how it shows them.
+  as on ships; how each surface shows them is in its spec, reached from
+  [`hangar-loaners.md`](../specs/hangar-loaners.md).
 - Every hangar write that can change loaners pays two advisory locks and one reconcile of the
   member: a handful of queries. A catalogue trigger reconciles every member who holds a loaner or a
   granting ship, a few hundred at most.

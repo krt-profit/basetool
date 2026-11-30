@@ -128,7 +128,8 @@ codes, whichever side refuses it.
 | `ORDER_CANCELED` | A refinery-order `pickup` names an order that was cancelled. | Do not retry; pull the feed for the order's status. |
 | `MATERIAL_NOT_AN_OUTPUT` | A store line of a refinery-order `pickup` books a material that is no output of the order's goods. | Book the goods' output materials as the feed shows them. |
 | `RECEIVER_UNKNOWN` | A store line names a receiver who is not among the member's [receivers](resources/store-choices.md#receivers), or a ref that names nobody. | Read the receivers again and let the member pick. |
-| `ORG_UNIT_NOT_ALLOWED` | A store line names a unit that is neither a direct membership of its receiver nor a unit the member is a Logistician of, or names none for a receiver with several memberships. | Offer the receiver's `orgUnits` from the receivers read. |
+| `ORG_UNIT_NOT_ALLOWED` | A store line names a unit that is neither a direct membership of its receiver nor a unit the member is a Logistician of, or names none for a receiver with several memberships. Also a ship `upsert` or a loaner `update` naming an `orgUnit` the member does not directly belong to. | Offer the receiver's `orgUnits` from the receivers read; for a ship or loaner, read the member's units again. |
+| `ORG_UNIT_VERSION_CONFLICT` | A ship `upsert` or a loaner `update` changes the unit without `orgUnitVersion`, or with one the ship or loaner no longer has. | Pull the feed and ask again with the unit and `orgUnitVersion` it shows. |
 | `JOB_ORDER_INVALID` | A store line's job order is unknown, not open or in progress, outside the member's view, or does not need the line's material. | Read the [job orders](resources/store-choices.md#job-orders) for the material again. |
 
 ## Warnings

@@ -128,8 +128,9 @@ muted.
 
 When a catalogue trigger makes ship types concept ships or flight ready again or changes a
 member's loaners (REQ-P4K-081, REQ-HANGAR-036: the administrator's override, an applied loaner
-matrix revision and a mapping edit of the applied one (REQ-HANGAR-031), a P4K GUID arriving on or
-leaving a type the matrix marks, later p4kx's non-flight-ready dataset and a merge),
+matrix revision and a mapping edit of the applied one (REQ-HANGAR-031), a pair override
+(REQ-HANGAR-038), a P4K GUID arriving on or leaving a type the matrix marks, and a ship-type merge
+(REQ-HANGAR-041)),
 `HangarCatalogueLoaners`, the hangar's `LoanerGrantsObserver`, publishes one
 `HANGAR_CHANGED_BY_CATALOGUE` per trigger to each member who holds a ship of a moved type or whose
 loaners the trigger changed, however many such ships, types and loaners they hold: the observer

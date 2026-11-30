@@ -250,36 +250,77 @@ check_mode() {
       exit 1
     }
 
-  local admin
-  admin="$(awk '/location \^~ \/auth\/admin/,/^[[:space:]]*}/' "${dump}")"
-  grep -q 'allow 172.28.15.1;' <<<"${admin}" \
+  local allow_list
+  allow_list="$(awk '
+    /^# configuration file / { in_file = ($4 == "/etc/nginx/edge/include/admin-allow.conf:"); next }
+    in_file && !/^[[:space:]]*(#|$)/ { sub(/^[[:space:]]+/, ""); print }
+  ' "${out}")"
+  grep -qxF 'allow 172.28.15.1;' <<<"${allow_list}" \
     || {
-      echo "FAIL: ${mode}: the ingress-gateway grant is missing from /auth/admin"
+      echo "FAIL: ${mode}: the ingress-gateway grant is missing from include/admin-allow.conf"
       exit 1
     }
-  if [[ -n "${trusted}" ]]; then
-    grep -q 'allow 127.0.0.1;' <<<"${admin}" \
-      || {
-        echo "FAIL: ${mode}: /auth/admin does not admit the tunnel's loopback address - this is the #1885 lockout, reintroduced"
-        exit 1
-      }
-    grep -q 'allow ::1;' <<<"${admin}" \
-      || {
-        echo "FAIL: ${mode}: /auth/admin admits 127.0.0.1 but not ::1 - one word of the ssh command would decide whether the console opens"
-        exit 1
-      }
-  else
-    grep -q 'allow 127.0.0.1;' <<<"${admin}" \
-      && {
-        echo "FAIL: ${mode}: /auth/admin grants loopback on a listener where it is not the tunnel"
-        exit 1
-      }
-  fi
-  grep -q 'deny all;' <<<"${admin}" \
+  [[ "$(tail -n 1 <<<"${allow_list}")" == 'deny all;' ]] \
     || {
-      echo "FAIL: ${mode}: /auth/admin lost its load-bearing 'deny all'"
+      echo "FAIL: ${mode}: include/admin-allow.conf lost its load-bearing closing 'deny all'"
       exit 1
     }
+
+  local admin_location admin
+  for admin_location in '/auth/admin' '/auth/realms/master'; do
+    admin="$(awk -v start="location ^~ ${admin_location} {" '
+      index($0, start) { found = 1 }
+      found { print }
+      found && /^[[:space:]]*}/ { exit }
+    ' "${dump}")"
+    [[ -n "${admin}" ]] \
+      || {
+        echo "FAIL: ${mode}: there is no location ^~ ${admin_location} - the Keycloak admin surface is open"
+        exit 1
+      }
+    grep -qF 'include /etc/nginx/edge/include/admin-allow.conf;' <<<"${admin}" \
+      || {
+        echo "FAIL: ${mode}: ${admin_location} does not include the admin allow-list"
+        exit 1
+      }
+    if [[ -n "${trusted}" ]]; then
+      grep -q 'allow 127.0.0.1;' <<<"${admin}" \
+        || {
+          echo "FAIL: ${mode}: ${admin_location} does not admit the tunnel's loopback address - this is the #1885 lockout, reintroduced"
+          exit 1
+        }
+      grep -q 'allow ::1;' <<<"${admin}" \
+        || {
+          echo "FAIL: ${mode}: ${admin_location} admits 127.0.0.1 but not ::1 - one word of the ssh command would decide whether the console opens"
+          exit 1
+        }
+    else
+      grep -q 'allow 127.0.0.1;' <<<"${admin}" \
+        && {
+          echo "FAIL: ${mode}: ${admin_location} grants loopback on a listener where it is not the tunnel"
+          exit 1
+        }
+    fi
+  done
+
+  grep -qE '^[[:space:]]*proxy_hide_header Strict-Transport-Security;' "${dump}" \
+    || {
+      echo "FAIL: ${mode}: the edge passes an upstream's HSTS header through beside its own"
+      exit 1
+    }
+  [[ "$(grep -cF 'include /etc/nginx/edge/include/error-pages.conf;' "${dump}")" == "$((${#HOSTS[@]} + 1))" ]] \
+    || {
+      echo "FAIL: ${mode}: not every vhost and the plain-HTTP listener include the neutral error pages"
+      exit 1
+    }
+  local grafana_path
+  for grafana_path in /metrics /api/health /swagger; do
+    grep -qE "location = ${grafana_path}[[:space:]]+\{ return 404; \}" "${dump}" \
+      || {
+        echo "FAIL: ${mode}: Grafana's ${grafana_path} is no longer denied at the edge"
+        exit 1
+      }
+  done
 
   local fonts
   fonts="$(awk '/location \^~ \/maintenance\/fonts\/ \{/,/\}/' "${dump}")"

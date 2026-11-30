@@ -45,6 +45,8 @@ through the anonymous Zendesk Help Center API and kept as revisions.**
 2. **The read.** HTTPS to `support.robertsspaceindustries.com` only, the article id from
    configuration, the `en-us` locale, no redirect followed. Every read is conditional with the
    stored `ETag` and sends a `User-Agent` of its own with product, version and a contact URL.
+   A small tokenizer of the Basetool's own (`LoanerArticleHtml`) reduces the body to plain-text
+   rows; the markup is never rendered or kept (REQ-HANGAR-022).
 3. **The weighing against § IV.** The read is a low, unobtrusive volume of a public API that
    `robots.txt` leaves open: one conditional request a week, which an unchanged article answers with
    an empty `304`, at an instant shifted by up to 12 hours so it never recurs at the same minute,
@@ -54,8 +56,8 @@ through the anonymous Zendesk Help Center API and kept as revisions.**
 4. **Revisions, kept and applied whole.** Every content hash the read meets is kept as a revision
    with its raw body, `updated_at`, "Last Updated" line, `ETag` and rows as written; nothing is
    filtered at import. A failed, empty or reshaped read changes nothing. A revision applies only as a
-   whole, once every text in it has an administrator's confirmed mapping (the later slices of
-   REQ-HANGAR).
+   whole, once every text in it has an administrator's confirmed mapping (REQ-HANGAR-027,
+   REQ-HANGAR-031).
 5. **The deliberate exceptions to "the article decides".**
    - A per-pair override (*Automatic* · *Grant* · *Do not grant*) keyed on ship types lets an
      administrator add a pair the article lacks or switch one off; it survives rewordings and
@@ -85,6 +87,8 @@ through the anonymous Zendesk Help Center API and kept as revisions.**
 - **Manual maintenance only** — 50 to 70 rows several times a year, by hand.
 - **An administrator uploading the article** instead of a read — the same text with more work and
   no `ETag`.
+- **An HTML parser library** for the body — a new shipped dependency for one table of one known
+  article.
 - **UEX differences as warnings** — 19 of 21 were stale states, so they warn of nothing.
 - **A daily read** — seven times the requests for a source that changes a few times a year.
 - **A weekly cron at a fixed time, `fixedDelay` with a read at every start, a random instant in a

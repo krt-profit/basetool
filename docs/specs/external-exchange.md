@@ -58,7 +58,7 @@ The exchange API is served by the ingest gateway at `/exchange/v1/**`
 | Method & path | Scope | Purpose |
 | --- | --- | --- |
 | `GET /exchange/v1` | `exchange.connect` | service document: API version, capabilities granted to this token, limits, deprecations, docs URL (the documentation site, `app.exchange.docs-url`, default `https://krt-profit.github.io/basetool/`), minimum client version |
-| `GET /exchange/v1/openapi.json` | anonymous | the committed OpenAPI 3.1 document, served as a static file |
+| `GET /exchange/v1/openapi.json` | anonymous | the committed OpenAPI 3.1 document, served as a static file; its `servers` names the production gateway only (ADR-0424) |
 | `GET /exchange/v1/schemas/<name>.schema.json` | anonymous | the committed JSON Schemas, served at their `$id` (REQ-XCH-011) |
 | `POST /exchange/v1/me/installation` | `exchange.connect` | label this installation (REQ-XCH-007) |
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |

@@ -69,7 +69,7 @@ async function test(name, fn) {
  * Builds a page with a fake body, a scripted fetch and a recording clock, and loads the module.
  *
  * @param {Array<unknown>} answers what each fetch answers, a Response or a function returning one
- * @param {{pageVersion?: string}} [options] the version the page names in its meta tag, if any
+ * @param {{pageBuild?: string}} [options] the build the page names in its meta tag, if any
  */
 function page(answers = [], options = {}) {
     const timers = [];
@@ -135,8 +135,8 @@ function page(answers = [], options = {}) {
             getElementById: (id) => elements.get(id) || null,
             createElement,
             querySelector: (selector) =>
-                selector === 'meta[name="krt-app-version"]' && options.pageVersion
-                    ? { getAttribute: () => options.pageVersion }
+                selector === 'meta[name="krt-app-build"]' && options.pageBuild
+                    ? { getAttribute: () => options.pageBuild }
                     : null,
         },
         location: {
@@ -329,10 +329,10 @@ await test('a failure while the back notice shows turns it back and cancels the 
     assert.equal(p.banner().dataset.state, 'down');
 });
 
-const NEXT_VERSION = { 'X-Basetool-Version': '1.1.0' };
+const NEXT_VERSION = { 'X-Basetool-Build': '0f1e2d3c4b5a6978' };
 
 await test('an answer from another version offers a reload that stays until the member acts', () => {
-    const p = page([], { pageVersion: '1.0.0' });
+    const p = page([], { pageBuild: 'a1b2c3d4e5f60718' });
 
     assert.equal(p.maintenance.observe(reply(200, NEXT_VERSION)), false);
 
@@ -345,8 +345,8 @@ await test('an answer from another version offers a reload that stays until the 
 });
 
 await test('the same version, a missing header or a page without a version offer nothing', () => {
-    const p = page([], { pageVersion: '1.0.0' });
-    p.maintenance.observe(reply(200, { 'X-Basetool-Version': '1.0.0' }));
+    const p = page([], { pageBuild: 'a1b2c3d4e5f60718' });
+    p.maintenance.observe(reply(200, { 'X-Basetool-Build': 'a1b2c3d4e5f60718' }));
     p.maintenance.observe(reply(200));
     assert.equal(p.banner(), null);
 
@@ -356,7 +356,7 @@ await test('the same version, a missing header or a page without a version offer
 });
 
 await test('a closed notice of a new version stays closed on this page', () => {
-    const p = page([], { pageVersion: '1.0.0' });
+    const p = page([], { pageBuild: 'a1b2c3d4e5f60718' });
     p.maintenance.observe(reply(200, NEXT_VERSION));
 
     p.banner().button.listeners.click();
@@ -367,7 +367,7 @@ await test('a closed notice of a new version stays closed on this page', () => {
 });
 
 await test('a window that ends on another version offers the reload instead of the back notice', async () => {
-    const p = page([reply(200, NEXT_VERSION)], { pageVersion: '1.0.0' });
+    const p = page([reply(200, NEXT_VERSION)], { pageBuild: 'a1b2c3d4e5f60718' });
     p.maintenance.enter();
 
     await p.fire(p.live()[0]);
@@ -378,7 +378,7 @@ await test('a window that ends on another version offers the reload instead of t
 });
 
 await test('a transport answer from another version ends the mode with the reload offer', () => {
-    const p = page([], { pageVersion: '1.0.0' });
+    const p = page([], { pageBuild: 'a1b2c3d4e5f60718' });
     p.maintenance.enter();
 
     p.maintenance.observe(reply(201, NEXT_VERSION));
@@ -389,9 +389,9 @@ await test('a transport answer from another version ends the mode with the reloa
 });
 
 await test('a later answer from another version turns the back notice into the reload offer', () => {
-    const p = page([], { pageVersion: '1.0.0' });
+    const p = page([], { pageBuild: 'a1b2c3d4e5f60718' });
     p.maintenance.enter();
-    p.maintenance.observe(reply(200, { 'X-Basetool-Version': '1.0.0' }));
+    p.maintenance.observe(reply(200, { 'X-Basetool-Build': 'a1b2c3d4e5f60718' }));
     const hide = p.live()[0];
 
     p.maintenance.observe(reply(200, NEXT_VERSION));

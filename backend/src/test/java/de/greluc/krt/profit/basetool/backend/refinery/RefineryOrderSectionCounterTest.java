@@ -157,8 +157,7 @@ class RefineryOrderSectionCounterTest {
     good.setOutputMaterial(ore);
     good.setOutputQuantity(10);
     good.setQuality(100);
-    good.setRefineryOrder(order);
-    order.getGoods().add(good);
+    order.addGood(good);
     orderId = refineryOrderRepository.saveAndFlush(order).getId();
     entityManager.clear();
   }

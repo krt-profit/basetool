@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,9 +33,15 @@ enum RefineryOrderSection {
   /** Location, method, timer, status, goods and the store marker. */
   GAME_DATA {
     @Override
-    @Nullable
+    @NotNull
     Long read(@NotNull RefineryOrder order) {
       return order.getGameDataVersion();
+    }
+
+    @Override
+    @Nullable
+    Long echo(@NotNull RefineryOrderUpdate update) {
+      return update.gameDataVersion();
     }
 
     @Override
@@ -47,9 +52,15 @@ enum RefineryOrderSection {
   /** Expenses, other expenses and ore sales. */
   FINANCES {
     @Override
-    @Nullable
+    @NotNull
     Long read(@NotNull RefineryOrder order) {
       return order.getFinancesVersion();
+    }
+
+    @Override
+    @Nullable
+    Long echo(@NotNull RefineryOrderUpdate update) {
+      return update.financesVersion();
     }
 
     @Override
@@ -62,10 +73,19 @@ enum RefineryOrderSection {
    * Reads this section's counter of an order.
    *
    * @param order the order
-   * @return the counter, {@code null} only on a transient request order without an echo
+   * @return the counter
+   */
+  @NotNull
+  abstract Long read(@NotNull RefineryOrder order);
+
+  /**
+   * Reads the counter of this section an update echoes.
+   *
+   * @param update the update
+   * @return the echoed counter, or {@code null} when the caller sent none
    */
   @Nullable
-  abstract Long read(@NotNull RefineryOrder order);
+  abstract Long echo(@NotNull RefineryOrderUpdate update);
 
   /**
    * Writes this section's counter of an order.
@@ -94,6 +114,6 @@ enum RefineryOrderSection {
    * @throws ArithmeticException when the counter is already at {@link Long#MAX_VALUE}
    */
   void advance(@NotNull RefineryOrder order) {
-    write(order, Math.addExact(Objects.requireNonNull(read(order)), 1L));
+    write(order, Math.addExact(read(order), 1L));
   }
 }

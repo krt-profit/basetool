@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderPart
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderQueryService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderStoreService;
+import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderUpdate;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderUpdateRequest;
 import java.time.Instant;
 import java.util.List;
@@ -104,8 +105,8 @@ class RefineryOrderControllerTest {
       when(refineryAccessPolicy.isLogisticianOfOrder(ORDER_ID)).thenReturn(true);
 
       RefineryOrderUpdateRequest incoming = updateRequest();
-      RefineryOrder mapped = new RefineryOrder();
-      when(mapper.toEntity(incoming)).thenReturn(mapped);
+      RefineryOrderUpdate mapped = RefineryOrderUpdate.builder().build();
+      when(mapper.toUpdate(incoming)).thenReturn(mapped);
       RefineryOrder updated = new RefineryOrder();
       when(service.updateRefineryOrderParts(
               eq(OTHER_USER_ID), eq(ORDER_ID), eq(mapped), any(), eq(true)))
@@ -134,7 +135,7 @@ class RefineryOrderControllerTest {
       when(refineryAccessPolicy.isLogisticianOfOrder(ORDER_ID)).thenReturn(true);
 
       RefineryOrderUpdateRequest incoming = updateRequest();
-      when(mapper.toEntity(incoming)).thenReturn(new RefineryOrder());
+      when(mapper.toUpdate(incoming)).thenReturn(RefineryOrderUpdate.builder().build());
       when(service.updateRefineryOrderParts(
               any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
           .thenReturn(new RefineryOrder());
@@ -158,7 +159,7 @@ class RefineryOrderControllerTest {
       when(refineryAccessPolicy.isLogisticianOfOrder(ORDER_ID)).thenReturn(false);
 
       RefineryOrderUpdateRequest incoming = updateRequest();
-      when(mapper.toEntity(incoming)).thenReturn(new RefineryOrder());
+      when(mapper.toUpdate(incoming)).thenReturn(RefineryOrderUpdate.builder().build());
       when(service.updateRefineryOrderParts(
               any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
           .thenReturn(new RefineryOrder());
@@ -330,7 +331,7 @@ class RefineryOrderControllerTest {
     @Test
     void updateUserRefineryOrder_admin_alwaysPassesLogisticianTrue() {
       RefineryOrderUpdateRequest incoming = updateRequest();
-      when(mapper.toEntity(incoming)).thenReturn(new RefineryOrder());
+      when(mapper.toUpdate(incoming)).thenReturn(RefineryOrderUpdate.builder().build());
       when(service.updateRefineryOrderParts(
               any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
           .thenReturn(new RefineryOrder());

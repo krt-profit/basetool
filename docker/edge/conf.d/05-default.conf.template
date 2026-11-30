@@ -21,6 +21,7 @@ server {
   server_name _;
 
   include /etc/nginx/edge/include/acme-challenge.conf;
+  include /etc/nginx/edge/include/error-pages.conf;
 
   location / {
     return 308 https://$host$request_uri;

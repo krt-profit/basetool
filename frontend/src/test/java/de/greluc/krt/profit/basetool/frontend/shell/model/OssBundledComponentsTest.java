@@ -24,15 +24,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Asserts that every directory holding a bundled font file also holds its licence text and that the
- * font is listed in {@code frontend/oss-bundled-components.json} (REQ-UI-021). Runs with the {@code
+ * Asserts that every directory holding a bundled font file also holds its licence text, that the
+ * font is listed in {@code frontend/oss-bundled-components.json}, and that every container image
+ * the list names is still the one its Dockerfile pins (REQ-UI-021, ADR-0422). Runs with the {@code
  * frontend} module as working directory.
  */
 @DisplayName("Bundled third-party files")
@@ -43,7 +49,21 @@ class OssBundledComponentsTest {
       List.of(
           Path.of("src/main/resources/static/fonts"),
           Path.of("../backend/src/main/resources/fonts"),
-          Path.of("../keycloak-theme"));
+          Path.of("../keycloak-theme"),
+          Path.of("../docker/maintenance"));
+
+  /** The Dockerfiles of the published images whose base layers the bundled list names. */
+  private static final List<Path> IMAGE_DOCKERFILES =
+      List.of(
+          Path.of("../docker/app/Dockerfile"), Path.of("../docker/sandbox/keycloak/Dockerfile"));
+
+  /** An image reference with its tag, e.g. {@code eclipse-temurin:27-jre-alpine}. */
+  private static final Pattern IMAGE_REFERENCE =
+      Pattern.compile("[a-z0-9][a-z0-9.-]*(?:/[a-z0-9][a-z0-9.-]*)*:[A-Za-z0-9][A-Za-z0-9._-]*");
+
+  /** A {@code FROM} line; group 1 is the image reference without its digest. */
+  private static final Pattern FROM_LINE =
+      Pattern.compile("^FROM\\s+([^\\s@]+)", Pattern.MULTILINE);
 
   @Test
   @DisplayName("every directory with a font file carries OFL.txt beside it")
@@ -63,14 +83,7 @@ class OssBundledComponentsTest {
   @Test
   @DisplayName("every shipped font family is listed in oss-bundled-components.json")
   void everyFontFamilyIsListed() throws IOException {
-    List<String> listed =
-        JsonMapper.builder()
-            .build()
-            .readValue(Path.of("oss-bundled-components.json").toFile(), OssLicenseReport.class)
-            .components()
-            .stream()
-            .map(OssComponent::name)
-            .toList();
+    List<String> listed = bundledComponents().stream().map(OssComponent::name).toList();
 
     List<String> families =
         fontFiles()
@@ -82,6 +95,42 @@ class OssBundledComponentsTest {
 
     assertThat(families).isNotEmpty();
     assertThat(listed).containsAll(families);
+  }
+
+  @Test
+  @DisplayName("every image a bundled component names is still a base its Dockerfile pins")
+  void everyNamedImageIsStillPinned() throws IOException {
+    Set<String> pinned = new HashSet<>();
+    for (Path dockerfile : IMAGE_DOCKERFILES) {
+      Matcher from = FROM_LINE.matcher(Files.readString(dockerfile));
+      while (from.find()) {
+        pinned.add(from.group(1));
+      }
+    }
+
+    List<String> named =
+        bundledComponents().stream()
+            .flatMap(c -> IMAGE_REFERENCE.matcher(c.version()).results())
+            .map(MatchResult::group)
+            .distinct()
+            .toList();
+
+    assertThat(named)
+        .as("the bundled list names no image; the pattern above is wrong")
+        .isNotEmpty();
+    assertThat(pinned).containsAll(named);
+  }
+
+  /**
+   * The hand-kept components of {@code oss-bundled-components.json}.
+   *
+   * @return every bundled component in file order
+   */
+  private static List<OssComponent> bundledComponents() {
+    return JsonMapper.builder()
+        .build()
+        .readValue(Path.of("oss-bundled-components.json").toFile(), OssLicenseReport.class)
+        .components();
   }
 
   /**

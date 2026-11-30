@@ -29,7 +29,8 @@ once (key to `{container, fragmentValue}`), the `topicClass` whose server-render
 null while the page has no entity id), the page-URL getter, the late-bound i18n dict and keys (both optional for a page that only
 receives), and optionally a `receiver` (`coalesceMs`, `busyTest`, `pill`, `events`, `expand`). The module
 owns the whole choreography and returns `{write, refresh, notify, receiver, sections, allowedKeys}`.
-The head renders one `meta[name="krt-live-sync-sections"]` per `LiveSyncTopicClass` carrying its`n`allowedSections` (`liveSyncSectionKeys`, `LiveSyncSectionKeysTest`): `create` reads the meta of
+A signed-in caller's head renders one `meta[name="krt-live-sync-sections"]` per `LiveSyncTopicClass` carrying its `allowedSections` (`liveSyncSectionKeys`, `LiveSyncSectionKeysTest`); a signed-out visitor's head
+renders none, since no page of theirs is live (ADR-0424). `create` reads the meta of
 `topicClass` and logs and drops a wired key the server did not render, so the relay whitelist is the
 only list of allowed keys (ADR-0289 amendment, #2762):
 
@@ -1390,7 +1391,7 @@ is the same either way. Covered topics and their section whitelists:
 | `hangar-units` (global)  | ships (the unit tab across every unit the viewer sees, ADR-0260)                                                              | no            | authenticated (each viewer re-pulls its own scoped overview)                                          |
 | `blueprints:{userId}`    | list                                                                                                                          | no            | the member whose id it is, and nobody else (local check against the socket's subject, fails closed)   |
 | `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads) |
-| `catalogue-admin` (global) | starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution and after an APPLY) |
+| `catalogue-admin` (global) | starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016), loaner-revisions, loaner-texts, loaner-pairs (the tabs „Revisionen", „Texte" and „Paare" of the page „Loaner-Matrix", REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-040) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution, after an APPLY, and with all three loaner sections after a read of the RSI loaner article, a text mapping, a pair override or a change of the revision in force) |
 
 Mission template lifecycle changes publish the `list` invalidation after commit. The editor stays
 outside the refreshed section so a peer change preserves its draft and revision (REQ-MISSION-035).
@@ -3455,12 +3456,15 @@ version into them through fragment swaps, section refreshes and writes, which ca
 two versions disagree. The page notices the new version and offers a reload; it never reloads by
 itself (issue #3736, option 2).
 
-- **The version.** The frontend sends the running version — the build's `version`, or `dev`
-  without build info (`AppVersion`) — with every answer as `X-Basetool-Version`
-  (`AppVersionHeaderFilter`: pages, fragments, JSON and static files alike). A layout page names
-  the version it was rendered with in `<meta name="krt-app-version">`.
+- **The build.** The frontend names the running build by an opaque identifier — the first 16 hex
+  digits of the SHA-256 of the build's `version` and `time`, or `dev` without build info
+  (`AppBuildId`) — on every answer as `X-Basetool-Build` (`AppBuildHeaderFilter`: pages, fragments,
+  JSON and static files alike). A layout page names the build it was rendered with in
+  `<meta name="krt-app-build">`. Neither names the version, which the layout shows to a signed-in
+  caller only (REQ-UI-026, ADR-0424); the build time makes the identifier unguessable from the
+  public release list.
 - **The check.** Every answer `krtFetch` reads or writes, and the answer of the maintenance probe
-  (REQ-FE-040), goes past `servesAnotherVersion` (`krt-app-version.js`): an answer whose version
+  (REQ-FE-040), goes past `servesAnotherVersion` (`krt-app-version.js`): an answer whose build
   differs from the page's, both known, means a release replaced the page's version. A page without
   the meta tag, or an answer without the header, offers nothing.
 - **The notice.** The maintenance banner (REQ-FE-040) shows a third state, *updated*: "Das
@@ -3476,8 +3480,9 @@ itself (issue #3736, option 2).
 
 **Acceptance**
 
-- [x] Every answer of the frontend carries `X-Basetool-Version` with the running version, `dev`
-  without build info (`AppVersionHeaderFilterTest`).
+- [x] Every answer of the frontend carries `X-Basetool-Build` with the running build's opaque
+  identifier, `dev` without build info, and never the version (`AppBuildHeaderFilterTest`,
+  `AppBuildIdTest`).
 - [x] An answer from another version shows the notice with *Neu laden*, which reloads the page; the
   same version, a missing header or a page without a version show nothing; a closed notice stays
   closed (`krt-maintenance.test.mjs`, `AppVersionNoticeE2eTest`).
@@ -3486,9 +3491,9 @@ itself (issue #3736, option 2).
 - [ ] On production, an open page shows the notice after the next release.
 
 **Enforced by:** `scripts/krt-maintenance.test.mjs` (`:frontend:testMaintenanceJs`),
-`AppVersionHeaderFilterTest`, `AppVersionAdviceTest`, `AppVersionNoticeE2eTest`,
-`MessageBundleConsistencyTest` · **Code:** `kernel/layout/AppVersion`,
-`kernel/layout/AppVersionAdvice`, `kernel/web/AppVersionHeaderFilter`,
+`AppBuildHeaderFilterTest`, `AppBuildIdTest`, `AppVersionAdviceTest`, `AppVersionNoticeE2eTest`,
+`MessageBundleConsistencyTest` · **Code:** `kernel/layout/AppVersion`, `kernel/layout/AppBuildId`,
+`kernel/layout/AppVersionAdvice`, `kernel/web/AppBuildHeaderFilter`,
 `kernel/fragments/head.html` (the meta tag and the texts), `static/js/kernel/krt-app-version.js`,
 `krt-maintenance.js` (`offerReload`, the *updated* state), `static/css/kernel/styles.css` ·
 **Related:** REQ-FE-001, REQ-FE-035, REQ-FE-040, REQ-FE-041

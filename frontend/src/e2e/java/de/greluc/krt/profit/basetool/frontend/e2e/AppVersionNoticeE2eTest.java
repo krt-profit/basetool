@@ -42,8 +42,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * An open page offers a reload once an answer comes from another version than the page was rendered
- * with (REQ-FE-042): every answer names the running version, the page names its own, and an answer
- * from another version shows the notice, whose button reloads the page.
+ * with (REQ-FE-042): every answer names the running build, the page names its own, and an answer
+ * from another build shows the notice, whose button reloads the page.
  */
 @Tag("e2e")
 class AppVersionNoticeE2eTest {
@@ -54,8 +54,8 @@ class AppVersionNoticeE2eTest {
   private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
 
-  /** The header naming the version that answered. */
-  private static final String VERSION_HEADER = "x-basetool-version";
+  /** The header naming the build that answered. */
+  private static final String BUILD_HEADER = "x-basetool-build";
 
   /** The notice of a new version on the page's topmost layer. */
   private static final String NOTICE = "#krt-maintenance-banner[data-state='updated']";
@@ -93,15 +93,15 @@ class AppVersionNoticeE2eTest {
       try {
         E2eSupport.navigate(page, baseUrl + "/missions?showPast=true");
         page.waitForLoadState();
-        String pageVersion =
-            page.locator("meta[name='krt-app-version']").first().getAttribute("content");
+        String pageBuild =
+            page.locator("meta[name='krt-app-build']").first().getAttribute("content");
         APIResponse probe = page.request().head(baseUrl + "/favicon.ico");
-        assertEquals(pageVersion, probe.headers().get(VERSION_HEADER));
+        assertEquals(pageBuild, probe.headers().get(BUILD_HEADER));
         assertThat(page.locator(NOTICE)).hasCount(0);
 
         page.route(
             url -> url.contains("search=E2E"),
-            route -> fulfillFromAnotherVersion(route, pageVersion + "-next"));
+            route -> fulfillFromAnotherBuild(route, pageBuild + "-next"));
         E2eSupport.openFilterPanel(page);
         page.locator("#mission-search").fill("E2E");
 
@@ -123,15 +123,15 @@ class AppVersionNoticeE2eTest {
   }
 
   /**
-   * Answers a request with the real response under another version header.
+   * Answers a request with the real response under another build header.
    *
    * @param route the intercepted request
-   * @param version the version the answer names
+   * @param build the build identifier the answer names
    */
-  private static void fulfillFromAnotherVersion(Route route, String version) {
+  private static void fulfillFromAnotherBuild(Route route, String build) {
     APIResponse real = route.fetch();
     Map<String, String> headers = new HashMap<>(real.headers());
-    headers.put(VERSION_HEADER, version);
+    headers.put(BUILD_HEADER, build);
     route.fulfill(new Route.FulfillOptions().setResponse(real).setHeaders(headers));
   }
 }

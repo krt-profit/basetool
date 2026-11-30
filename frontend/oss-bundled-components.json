@@ -1,15 +1,16 @@
 {
-  "_comment": "Third-party components the Basetool ships that are NOT Maven artifacts, so no Licensee report can see them (REQ-UI-021, ADR-0197). :frontend:generateOssLicenses merges this list into the Open-Source-Lizenzen page. Add an entry whenever a font, an image layer or any other non-Gradle third-party file starts shipping; the licence must be GPL-3.0-compatible or kept separate from the program (a font or a base-image layer is aggregated, not linked). OssBundledComponentsTest pins that every bundled font file is listed here and has its licence text beside it.",
+  "_comment": "Third-party components the Basetool ships that are NOT Maven artifacts, so no Licensee report can see them (REQ-UI-021, ADR-0197, ADR-0422). :frontend:generateOssLicenses merges this list into the Open-Source-Lizenzen page. Add an entry whenever a font, an image layer or any other non-Gradle third-party file starts shipping in an artefact the project publishes, the public sandbox images included; the licence must be GPL-3.0-compatible or kept separate from the program (a font or a base-image layer is aggregated, not linked). Every module name needs a licenses.module.<name> label in both bundles. OssBundledComponentsTest pins that every bundled font file is listed here and has its licence text beside it, and that every image reference named in a version is still a FROM of the Dockerfile that builds the image.",
   "components": [
     {
       "name": "Lato",
       "version": "1.104",
-      "title": "Typeface by Łukasz Dziedzic — web font, Keycloak login theme and PDF exports",
+      "title": "Typeface by Łukasz Dziedzic — web font, Keycloak login theme, maintenance page and PDF exports",
       "url": "https://www.latofonts.com/",
       "modules": [
         "backend",
         "frontend",
-        "keycloak-theme"
+        "keycloak-theme",
+        "maintenance"
       ],
       "licenses": [
         {
@@ -50,8 +51,56 @@
       "licenses": [
         {
           "spdxId": null,
-          "name": "Alpine Linux packages (per package, incl. GPL-2.0-only, MIT, Apache-2.0)",
+          "name": "Alpine Linux packages (per package, incl. GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-or-later, LGPL-2.1-or-later, LGPL-3.0-only, MPL-2.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Libpng, FTL, Bitstream-Vera)",
           "url": "https://pkgs.alpinelinux.org/packages"
+        }
+      ]
+    },
+    {
+      "name": "Keycloak",
+      "version": "26.8 (quay.io/keycloak/keycloak:26.8)",
+      "title": "Identity server of the public exchange-sandbox image basetool-sandbox-keycloak; every library it bundles carries its own licence file inside the image",
+      "url": "https://github.com/keycloak/keycloak",
+      "modules": [
+        "sandbox-keycloak"
+      ],
+      "licenses": [
+        {
+          "spdxId": "Apache-2.0",
+          "name": "Apache License 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        }
+      ]
+    },
+    {
+      "name": "Red Hat build of OpenJDK",
+      "version": "21 (java-21-openjdk-headless in quay.io/keycloak/keycloak:26.8)",
+      "title": "Java runtime of the public exchange-sandbox Keycloak image",
+      "url": "https://openjdk.org/projects/jdk/21/",
+      "modules": [
+        "sandbox-keycloak"
+      ],
+      "licenses": [
+        {
+          "spdxId": "GPL-2.0-with-classpath-exception",
+          "name": "GNU General Public License v2.0 w/Classpath exception",
+          "url": "https://openjdk.org/legal/gplv2+ce.html"
+        }
+      ]
+    },
+    {
+      "name": "Red Hat Universal Base Image 9 Micro",
+      "version": "base layer of quay.io/keycloak/keycloak:26.8",
+      "title": "Operating-system layer of the public exchange-sandbox Keycloak image; the licence text of each package is in /usr/share/licenses inside the image",
+      "url": "https://catalog.redhat.com/software/base-images",
+      "modules": [
+        "sandbox-keycloak"
+      ],
+      "licenses": [
+        {
+          "spdxId": null,
+          "name": "Red Hat UBI packages (per package, redistributable under the UBI EULA)",
+          "url": "https://www.redhat.com/licenses/EULA_Red_Hat_Universal_Base_Image_English_20190422.pdf"
         }
       ]
     }

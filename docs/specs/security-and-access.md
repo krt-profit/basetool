@@ -668,6 +668,11 @@ parameter parser refuses — see REQ-OBS-001 for why that reject must not use `s
 `SsoReAuthenticationEntryPoint` gives legitimate paths with expired sessions a silent
 `prompt=none` Keycloak redirect.
 
+Every refusal of the filter (400, 404, 405) is an empty body set without `sendError`, so no error
+dispatch renders Spring Boot's default error document and the answer names no framework
+(ADR-0424). `/error` is one of the scanner paths: the container's error dispatch reaches it past the
+filter, which skips error dispatches, so only a direct request for it is refused.
+
 ### REQ-SEC-010 — AJAX CSRF token refresh endpoint
 
 The frontend's session/meta CSRF setup is unchanged (`HttpSessionCsrfTokenRepository` +
@@ -4507,7 +4512,7 @@ a method gate.
 | `/`                                                                             | The landing page. Product name, one paragraph, the two login entries, the legal links, the Fan Kit band. **No backend call, no data, no session.**                                                                                                                                                                              |
 | `/impressum`, `/privacy`, `/terms`                                              | Legal obligation: Impressumspflicht, DSGVO information duties, terms readable before agreeing.                                                                                                                                                                                                                                  |
 | `/licenses`                                                                     | The third-party licence notice (REQ-UI-021, ADR-0197): owed to whoever receives the software, and the landing page already serves the bundled font to a visitor with no session. No backend call, no data. |
-| `/error`, `/error/**`                                                           | Error pages carry no data, and an error view that needs a session cannot render the outage that broke it.                                                                                                                                                                                                                       |
+| `/error`, `/error/**`                                                           | Error pages carry no data, and an error view that needs a session cannot render the outage that broke it. Only the container's error dispatch reaches them; `BotProtectionFilter` refuses a direct request with an empty `404` (REQ-SEC-008).                                                                                    |
 | the asset trees, `/favicon.ico`, `/robots.txt`, `/sm/**`, `/**/*.map`           | Assets. The three mechanical entries keep the OAuth2 saved-request replay off a 404 (REQ-SEC-025, ADR-0088).                                                                                                                                                                                                                    |
 | `/manifest.webmanifest`                                                         | The web app manifest, read by a browser on the landing page before any login (REQ-UI-020, ADR-0164). Three localised strings, two colours and the path of an already-public icon; behind the catch-all it would answer `302` into OAuth and installs would name the app after the login page.                                   |
 | `/actuator/health`, `/actuator/health/**`                                       | The container health check (the image's `HEALTHCHECK`, rendered into the Quadlet `HealthCmd` in prod); in prod Actuator lives on the internal management port (ADR-0090).                                                                                                                                                     |
@@ -4527,7 +4532,9 @@ session gate redirects a member away from it.
 > - **The admin console did not become public.** It moved from `keycloak.profit-base.online/admin`
 >   to `/auth/admin` and kept the same bridge-gateway allow-list with its closing `deny all`, which
 >   the nightly external deny probe asserts from a GitHub runner — the only vantage point that can,
->   since an internal probe shares the network position the rule tests.
+>   since an internal probe shares the network position the rule tests. The `master` realm, whose
+>   only client is the console, sits behind the same list (`include/admin-allow.conf`, ADR-0424): its
+>   admin login form and token endpoint are not an internet-facing password check.
 > - **Keycloak now receives this application's session cookie** (`SESSION`, renamed
 >   `__Host-SESSION` on 2026-09-22 — REQ-SEC-025), because a cookie scoped to `/` is
 >   sent to every path on the origin. Recorded rather than mitigated: Keycloak already holds every
@@ -6050,7 +6057,12 @@ set is shaped by what the module serves.
   feature, `clipboard-write` included.
 - **Edge** — every public vhost adds `Strict-Transport-Security: max-age=63072000;
   includeSubDomains; preload` with `always` (`$hsts_header` in `docker/edge/conf.d/00-maps.conf`),
-  so an error page the edge produces itself carries it too.
+  so an error page the edge produces itself carries it too, the maintenance page included. It
+  drops an upstream's own header (`proxy_hide_header` in `include/proxy-common.conf`, ADR-0424), so
+  an answer through the edge carries exactly one: the modules' and Keycloak's values reach a
+  browser only on a request that bypasses the edge, and a browser honours only the first of two.
+  The edge answers its own `403`, `404`, `405`, `413` and `429` with one line of plain text instead
+  of nginx's stock page (`include/error-pages.conf`); an upstream's own error passes through.
 
 `img-src` stays `'self' data:`, so a page never makes a reader's browser contact a third-party
 image host. User-supplied Markdown (`MarkdownRenderer`, the `@markdown` bean) therefore renders an
@@ -6084,6 +6096,8 @@ this requirement first. An inline script is only ever a data bootstrap (REQ-FE-0
 - [x] Production runs `enforce` (since 2026-11-10, #2568; see `deployment.md`).
 - [x] An API response carries the `default-src 'none'` policy and the static headers.
 - [x] The public edge sends HSTS on its first response; its absence raises `EdgeHstsHeaderMissing`.
+- [ ] Every answer through the edge carries exactly one HSTS header (`edge-deny-probe.yml`,
+  `scripts/check-edge-nginx.sh`).
 
 **Enforced by:** `SecurityHeadersTest` (frontend and backend),
 `PurchasingReportForumCopyE2eTest`, `TrustedTypesModeTest`, the Trusted Types collector of

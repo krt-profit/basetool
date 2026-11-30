@@ -34,6 +34,7 @@ import static de.greluc.krt.profit.basetool.frontend.navigation.model.Navigation
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.PURCHASING_DELEGATES;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.PURCHASING_PARTNERS;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.PURCHASING_REPORT;
+import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SIGNED_IN;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SUPPLY;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SUPPLY_INCOMING;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SUPPLY_STATS;
@@ -106,6 +107,9 @@ public class NavigationRegistry {
   private static final String ICON_USER = "user";
 
   private static final String HANDBOOK_URL = "https://github.com/krt-profit/basetool/wiki";
+
+  /** The gate of a link a signed-out visitor does not see: the handbook and the forum threads. */
+  private static final NavigationGate SIGNED_IN_ONLY = NavigationGate.requires(SIGNED_IN);
 
   /** The quick-access-only views that open from a page without being a tab of its tab bar. */
   private static final Map<String, List<String>> PAGE_VIEWS =
@@ -858,17 +862,21 @@ public class NavigationRegistry {
         of("legal.privacy", "/privacy", "nav.privacy"),
         of("legal.terms", "/terms", "nav.terms"),
         of("legal.licenses", "/licenses", "nav.licenses"),
-        of("legal.handbook", HANDBOOK_URL, "footer.handbook").with(EXTERNAL, NOT_INDEXED),
+        of("legal.handbook", HANDBOOK_URL, "footer.handbook")
+            .with(EXTERNAL, NOT_INDEXED)
+            .gate(SIGNED_IN_ONLY),
         of(
                 "legal.changelog",
                 "https://das-kartell.org/forum/thread/9468-profit-basetool-changelog/",
                 "footer.changelog")
-            .with(EXTERNAL, NOT_INDEXED),
+            .with(EXTERNAL, NOT_INDEXED)
+            .gate(SIGNED_IN_ONLY),
         of(
                 "legal.discussion",
                 "https://das-kartell.org/forum/thread/9469-profit-basetool-diskussion-und-sammelthread/",
                 "footer.discussion")
-            .with(EXTERNAL, NOT_INDEXED));
+            .with(EXTERNAL, NOT_INDEXED)
+            .gate(SIGNED_IN_ONLY));
   }
 
   @NotNull

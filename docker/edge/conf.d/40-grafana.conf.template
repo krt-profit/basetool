@@ -13,6 +13,12 @@ server {
   include /etc/nginx/edge/include/hardening.conf;
   include /etc/nginx/edge/include/limits.conf;
   include /etc/nginx/edge/include/maintenance.conf;
+  include /etc/nginx/edge/include/error-pages.conf;
+
+  # Grafana serves these without a login: its own metrics, its version and its API reference.
+  location = /metrics    { return 404; }
+  location = /api/health { return 404; }
+  location = /swagger    { return 404; }
 
   location / {
     include /etc/nginx/edge/include/proxy.conf;
