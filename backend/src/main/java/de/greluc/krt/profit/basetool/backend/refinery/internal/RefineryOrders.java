@@ -81,7 +81,7 @@ final class RefineryOrders {
   static AuditDetails summary(@NotNull RefineryOrder order, @NotNull Object status) {
     return AuditDetails.of("location", locationName(order))
         .with("method", methodName(order))
-        .with("goods", order.getGoods() != null ? order.getGoods().size() : 0)
+        .with("goods", order.getGoods().size())
         .with("status", status);
   }
 

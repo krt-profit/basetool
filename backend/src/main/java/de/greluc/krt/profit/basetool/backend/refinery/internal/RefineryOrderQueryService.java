@@ -179,9 +179,6 @@ public class RefineryOrderQueryService implements CraftabilityYieldSource {
             userId, List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS));
     Map<UUID, Map<Integer, Double>> pooled = new HashMap<>();
     for (RefineryOrder order : orders) {
-      if (order.getGoods() == null) {
-        continue;
-      }
       for (RefineryGood good : order.getGoods()) {
         Material material = good.getOutputMaterial();
         if (material == null
