@@ -37,6 +37,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.UnknownRolePermissionException;
@@ -88,7 +89,7 @@ class RoleServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.ROLE_DESCRIPTION_CHANGED),
+            eq(RoleAuditEventType.ROLE_DESCRIPTION_CHANGED),
             isNull(),
             eq("OFFICER"),
             isNull(),
@@ -273,7 +274,7 @@ class RoleServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.ROLE_PERMISSIONS_CHANGED),
+            eq(RoleAuditEventType.ROLE_PERMISSIONS_CHANGED),
             isNull(),
             eq("OFFICER"),
             isNull(),

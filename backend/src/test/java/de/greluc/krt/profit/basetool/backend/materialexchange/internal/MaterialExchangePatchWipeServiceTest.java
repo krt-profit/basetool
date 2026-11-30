@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -85,7 +85,7 @@ class MaterialExchangePatchWipeServiceTest {
     verify(offerRepository).deleteByIdArray(UuidArrayLiteral.of(List.of(offerId)));
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MARKET_OFFERS_ENDED_BY_PATCH),
+            eq(MarketAuditEventType.MARKET_OFFERS_ENDED_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),
@@ -105,7 +105,7 @@ class MaterialExchangePatchWipeServiceTest {
     verify(offerRepository, never()).deleteByIdArray(anyString());
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MARKET_OFFERS_ENDED_BY_PATCH),
+            eq(MarketAuditEventType.MARKET_OFFERS_ENDED_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),

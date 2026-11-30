@@ -1,6 +1,6 @@
 # Activity audit logs — the unified admin audit trail
 
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-08.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 
 Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-BANK-012),
 [`observability.md`](observability.md) (the log-stream PII rule), [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md).
@@ -563,11 +563,24 @@ non-bank tab offers is still produced, so a removed type leaves the filter in th
 **Enforced by:** `AuditServiceTest`, `AuditQueryIntegrationTest`, `AuditAdminControllerSecurityTest`,
 `RoleServiceTest`, `AdminAuditLogPageControllerTest`,
 per-domain emission assertions in the service tests (for the external assignee
-`JobOrderServiceAssigneeAndListTest` `externalAssignee_*` and `JobOrderAssigneeGrantIntegrationTest`)
+`JobOrderServiceAssigneeAndListTest` `externalAssignee_*` and `JobOrderAssigneeGrantIntegrationTest`),
+`AuditEventTypeTest`, `AuditAdminControllerEventTypeBindingTest`
 · **Code:** `audit/api/AuditRecorder`,
-`audit/api/AuditService`, `audit/api/AuditEvent`, `audit/api/AuditDomain`, `audit/api/AuditEventType`,
-`audit/web/AuditAdminController`,
-`db/migration/V179` · **Decision:** [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md)
+`audit/api/AuditService`, `audit/api/AuditEvent`, `audit/api/AuditDomain`, `audit/api/AuditEventType`
+with the area enums `audit/api/*AuditEventType`, `audit/api/AuditEventTypeConverter`,
+`audit/web/AuditEventTypeFormatter`,
+`audit/web/AuditEventTypeOpenApi`, `audit/web/AuditAdminController`,
+`db/migration/V179` · **Decision:** [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md),
+[ADR-0430](../adr/0430-the-audit-event-types-are-one-enum-per-audited-area-behind-a-sealed-interface.md)
+
+#### Amendment (ADR-0430) — one enum per area
+
+The event types are one closed vocabulary, `AuditEventType`, declared area by area: each
+`AuditDomain` has its own enum (`InventoryAuditEventType` … `PatchChangeAuditEventType`), and the
+enum fixes the domain of every type it declares. A new type goes into its area's enum. A row stores
+the type's constant name, which is unique across all areas; the viewer's `eventType` filter, the
+JSON export, `AuditEventDto.eventType` and the string enum of `openapi.json` carry the same names.
+An empty `eventType` filters on nothing, and a name no area declares is a 400.
 
 #### Amendment (ADR-0298, ADR-0300, ADR-0302)
 

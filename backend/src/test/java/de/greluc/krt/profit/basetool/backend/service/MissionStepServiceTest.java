@@ -31,8 +31,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
@@ -128,7 +128,7 @@ class MissionStepServiceTest {
     verify(missionStepRepository).save(any(MissionStep.class));
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_STEP_ADDED),
+            eq(MissionAuditEventType.MISSION_STEP_ADDED),
             eq(missionId),
             eq(mission.getName()),
             isNull(),
@@ -153,7 +153,8 @@ class MissionStepServiceTest {
     assertEquals("TS 19:30", edited.getMeta());
     assertEquals(4L, result.getStepsVersion());
     verify(auditService)
-        .record(eq(AuditEventType.MISSION_STEP_UPDATED), eq(missionId), any(), isNull(), any());
+        .record(
+            eq(MissionAuditEventType.MISSION_STEP_UPDATED), eq(missionId), any(), isNull(), any());
   }
 
   @Test
@@ -173,7 +174,8 @@ class MissionStepServiceTest {
     assertEquals(0, remaining.getOrderIndex());
     assertEquals(4L, result.getStepsVersion());
     verify(auditService)
-        .record(eq(AuditEventType.MISSION_STEP_REMOVED), eq(missionId), any(), isNull(), any());
+        .record(
+            eq(MissionAuditEventType.MISSION_STEP_REMOVED), eq(missionId), any(), isNull(), any());
   }
 
   @Test
@@ -187,7 +189,7 @@ class MissionStepServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_STEP_REORDERED),
+            eq(MissionAuditEventType.MISSION_STEP_REORDERED),
             eq(missionId),
             any(),
             isNull(),
@@ -210,7 +212,11 @@ class MissionStepServiceTest {
     assertEquals(4L, result.getStepsVersion());
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_STEP_DONE_CHANGED), eq(missionId), any(), isNull(), any());
+            eq(MissionAuditEventType.MISSION_STEP_DONE_CHANGED),
+            eq(missionId),
+            any(),
+            isNull(),
+            any());
   }
 
   @Test
@@ -221,7 +227,7 @@ class MissionStepServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_STEP_ADDED),
+            eq(MissionAuditEventType.MISSION_STEP_ADDED),
             eq(missionId),
             label.capture(),
             isNull(),

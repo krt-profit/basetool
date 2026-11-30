@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import java.util.UUID;
@@ -136,7 +136,7 @@ public class P4kLoanerSettlement implements PendingConceptMarks {
             ? buildVersion
             : runs.findById(runId).map(P4kImportRun::getBuildVersion).orElse(null);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_P4K_LOANERS_SETTLED,
+        CatalogueAuditEventType.CATALOGUE_P4K_LOANERS_SETTLED,
         runId,
         label,
         null,

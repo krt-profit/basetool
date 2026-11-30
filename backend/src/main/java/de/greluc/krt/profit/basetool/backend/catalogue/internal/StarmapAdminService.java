@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -116,7 +116,7 @@ public class StarmapAdminService {
       object.setVisibilityOverride(override);
       objectRepository.saveAndFlush(object);
       auditRecorder.record(
-          AuditEventType.CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN,
+          CatalogueAuditEventType.CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN,
           object.getId(),
           object.getClassName(),
           null,
@@ -219,9 +219,9 @@ public class StarmapAdminService {
     }
     auditRecorder.record(
         switch (action) {
-          case SET -> AuditEventType.CATALOGUE_STARMAP_LINK_SET;
-          case CLEAR -> AuditEventType.CATALOGUE_STARMAP_LINK_CLEARED;
-          case RELEASE -> AuditEventType.CATALOGUE_STARMAP_LINK_RELEASED;
+          case SET -> CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET;
+          case CLEAR -> CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_CLEARED;
+          case RELEASE -> CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_RELEASED;
         },
         id,
         row.name(),

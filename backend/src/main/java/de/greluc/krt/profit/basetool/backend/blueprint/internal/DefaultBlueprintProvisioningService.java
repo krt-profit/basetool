@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +56,7 @@ public class DefaultBlueprintProvisioningService {
     int granted = personalBlueprintRepository.grantDefaultBlueprintsToUser(ownerUserId);
     if (granted > 0) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_DEFAULTS_GRANTED,
+          BlueprintAuditEventType.BLUEPRINT_DEFAULTS_GRANTED,
           null,
           null,
           ownerUserId,
@@ -78,7 +78,7 @@ public class DefaultBlueprintProvisioningService {
     int granted = personalBlueprintRepository.grantDefaultBlueprintsToAllUsers();
     if (granted > 0) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_DEFAULTS_GRANTED,
+          BlueprintAuditEventType.BLUEPRINT_DEFAULTS_GRANTED,
           null,
           null,
           null,

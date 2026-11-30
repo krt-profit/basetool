@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRevocationRow;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
@@ -196,7 +196,7 @@ public class ConnectedAppsService {
     installation.setRevokedAt(now);
     installationRepository.saveAndFlush(installation);
     auditRecorder.record(
-        AuditEventType.EXCHANGE_INSTALLATION_DISCONNECTED,
+        ConnectedAppsAuditEventType.EXCHANGE_INSTALLATION_DISCONNECTED,
         installation.getId(),
         installation.getClient().getClientId(),
         member,
@@ -227,7 +227,7 @@ public class ConnectedAppsService {
     mirror(() -> revocationMirror.revoke(clientId, member, now));
     revocationRepository.upsert(client.getId(), member, now);
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CLIENT_DISCONNECTED,
+        ConnectedAppsAuditEventType.EXCHANGE_CLIENT_DISCONNECTED,
         client.getId(),
         client.getClientId(),
         member,

@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -331,7 +331,7 @@ class JobOrderMoneyCorrectionPlans {
     var audit =
         JobOrderEdit.audited(
             order,
-            AuditEventType.JOB_ORDER_MONEY_CORRECTED,
+            JobOrderAuditEventType.JOB_ORDER_MONEY_CORRECTED,
             AuditDetails.of("operationId", operationId)
                 .with(
                     "correctedOperations",

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -160,7 +160,7 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
               actor));
     }
     auditRecorder.record(
-        AuditEventType.MISSION_UNIT_UPDATED,
+        MissionAuditEventType.MISSION_UNIT_UPDATED,
         release.missionId(),
         release.missionName(),
         null,

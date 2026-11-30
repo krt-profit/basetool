@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -90,7 +90,7 @@ public class BlueprintItemReassignment
   private int record(List<UUID> rows, UUID retiredId, UUID survivorId, String subject) {
     for (UUID id : rows) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_CATALOGUE_REASSIGNED,
+          BlueprintAuditEventType.BLUEPRINT_CATALOGUE_REASSIGNED,
           id,
           null,
           null,

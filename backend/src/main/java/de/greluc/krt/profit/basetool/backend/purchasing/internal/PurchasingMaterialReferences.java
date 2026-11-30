@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -65,7 +65,7 @@ public class PurchasingMaterialReferences implements MaterialReferenceParticipan
     int changed =
         MaterialReferenceParticipant.recordMoved(
             auditRecorder,
-            AuditEventType.PURCHASING_CATALOGUE_REASSIGNED,
+            PurchasingAuditEventType.PURCHASING_CATALOGUE_REASSIGNED,
             reassignments.deals(retiredId, survivorId),
             retiredId,
             survivorId,

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -106,7 +107,7 @@ public class MissionTemplateService {
     MissionTemplate template = new MissionTemplate(owner, request.name().strip(), plan);
     templates.save(template);
     flush();
-    recordChange(template, AuditEventType.MISSION_TEMPLATE_CREATED);
+    recordChange(template, MissionAuditEventType.MISSION_TEMPLATE_CREATED);
     return toDto(template);
   }
 
@@ -136,7 +137,7 @@ public class MissionTemplateService {
     MissionTemplatePlan plan = normalize(request.plan(), shipTypeIdsOf(template.getUnits()));
     if (template.replace(request.name().strip(), plan)) {
       flush();
-      recordChange(template, AuditEventType.MISSION_TEMPLATE_UPDATED);
+      recordChange(template, MissionAuditEventType.MISSION_TEMPLATE_UPDATED);
     }
     return toDto(template);
   }
@@ -153,7 +154,7 @@ public class MissionTemplateService {
     OptimisticLock.checkRequired(template.getVersion(), version, MissionTemplate.class, id);
     templates.delete(template);
     flush();
-    recordChange(template, AuditEventType.MISSION_TEMPLATE_DELETED);
+    recordChange(template, MissionAuditEventType.MISSION_TEMPLATE_DELETED);
   }
 
   /**

@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -316,7 +316,7 @@ class HangarShipOrgUnitChangeIntegrationTest {
 
   private @NotNull List<AuditEvent> unitEvents() {
     return auditEventRepository.findAll().stream()
-        .filter(e -> e.getEventType() == AuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED)
+        .filter(e -> e.getEventType() == HangarAuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED)
         .filter(e -> shipId.equals(e.getSubjectId()))
         .toList();
   }

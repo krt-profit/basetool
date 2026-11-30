@@ -33,8 +33,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.CallerUserProjection;
 import de.greluc.krt.profit.basetool.backend.identity.api.MembershipOperations;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
@@ -234,7 +234,7 @@ class UserServiceAttributesTest {
       ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
       verify(auditRecorder)
           .record(
-              eq(AuditEventType.MEMBER_RANK_CHANGED),
+              eq(RoleAuditEventType.MEMBER_RANK_CHANGED),
               eq(USER_ID),
               isNull(),
               eq(USER_ID),
@@ -255,7 +255,7 @@ class UserServiceAttributesTest {
       ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
       verify(auditRecorder)
           .record(
-              eq(AuditEventType.MEMBER_RANK_CHANGED),
+              eq(RoleAuditEventType.MEMBER_RANK_CHANGED),
               eq(USER_ID),
               isNull(),
               eq(USER_ID),

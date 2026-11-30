@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefineryYield;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefineryYieldRepository;
@@ -93,7 +93,7 @@ public class UexRefinerySyncService {
     log.info("Finished UEX Refining Methods sync: {} added, {} updated", added, updated);
     chunkWriter.runInNewTransaction(() ->
         auditRecorder.record(
-            AuditEventType.REFINERY_METHODS_SYNCED,
+            RefineryAuditEventType.REFINERY_METHODS_SYNCED,
             null,
             null,
             null,
@@ -161,7 +161,7 @@ public class UexRefinerySyncService {
     log.info("Finished UEX Refinery Yields sync: Processed {} yields", processed);
     chunkWriter.runInNewTransaction(() ->
         auditRecorder.record(
-            AuditEventType.REFINERY_YIELDS_SYNCED,
+            RefineryAuditEventType.REFINERY_YIELDS_SYNCED,
             null,
             null,
             null,

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
@@ -140,7 +140,7 @@ public class MaterialRequestService {
     MaterialExchangeRequest saved = requestRepository.saveAndFlush(entity);
 
     auditRecorder.record(
-        AuditEventType.MARKET_REQUEST_CREATED,
+        MarketAuditEventType.MARKET_REQUEST_CREATED,
         saved.getId(),
         requestLabel(saved),
         owner.getId(),
@@ -186,7 +186,7 @@ public class MaterialRequestService {
     MaterialExchangeRequest saved = requestRepository.saveAndFlush(entity);
 
     auditRecorder.record(
-        AuditEventType.MARKET_REQUEST_CREATED,
+        MarketAuditEventType.MARKET_REQUEST_CREATED,
         saved.getId(),
         requestLabel(saved),
         owner.getId(),
@@ -236,7 +236,7 @@ public class MaterialRequestService {
     MaterialExchangeRequest saved = requestRepository.saveAndFlush(entity);
 
     auditRecorder.record(
-        AuditEventType.MARKET_REQUEST_UPDATED,
+        MarketAuditEventType.MARKET_REQUEST_UPDATED,
         requestId,
         requestLabel(entity),
         entity.getOwner().getId(),
@@ -265,7 +265,7 @@ public class MaterialRequestService {
       entity.setStatus(MaterialExchangeRequestStatus.DEACTIVATED);
       requestRepository.saveAndFlush(entity);
       auditRecorder.record(
-          AuditEventType.MARKET_REQUEST_DEACTIVATED,
+          MarketAuditEventType.MARKET_REQUEST_DEACTIVATED,
           entity.getId(),
           requestLabel(entity),
           entity.getOwner() == null ? null : entity.getOwner().getId(),
@@ -332,7 +332,7 @@ public class MaterialRequestService {
     interest.setInterestedUser(viewer);
     interestRepository.save(interest);
     auditRecorder.record(
-        AuditEventType.MARKET_REQUEST_INTEREST_SIGNALLED,
+        MarketAuditEventType.MARKET_REQUEST_INTEREST_SIGNALLED,
         requestId,
         requestLabel(request),
         request.getOwner() == null ? null : request.getOwner().getId(),
@@ -365,7 +365,7 @@ public class MaterialRequestService {
     long removed = interestRepository.deleteByRequestIdAndInterestedUserId(requestId, viewerId);
     if (removed > 0) {
       auditRecorder.record(
-          AuditEventType.MARKET_REQUEST_INTEREST_WITHDRAWN,
+          MarketAuditEventType.MARKET_REQUEST_INTEREST_WITHDRAWN,
           requestId,
           requestLabel(request),
           request.getOwner() == null ? null : request.getOwner().getId(),

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -44,7 +44,8 @@ public class ExchangeConnectionRetentionService {
   /**
    * Deletes every installation disconnected before the cutoff, then every installation a
    * whole-client disconnect before the cutoff ended, then those client revocations, and records one
-   * {@link AuditEventType#EXCHANGE_CONNECTIONS_PURGED} with the counts when anything was deleted.
+   * {@link ConnectedAppsAuditEventType#EXCHANGE_CONNECTIONS_PURGED} with the counts when anything
+   * was deleted.
    *
    * @param cutoff the oldest disconnect still kept
    * @return what was deleted
@@ -58,7 +59,7 @@ public class ExchangeConnectionRetentionService {
     Purged purged = new Purged(installations, revocations);
     if (purged.total() > 0) {
       auditRecorder.record(
-          AuditEventType.EXCHANGE_CONNECTIONS_PURGED,
+          ConnectedAppsAuditEventType.EXCHANGE_CONNECTIONS_PURGED,
           null,
           null,
           null,

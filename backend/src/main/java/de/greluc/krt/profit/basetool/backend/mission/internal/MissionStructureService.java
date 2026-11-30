@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeArchetype;
@@ -218,7 +218,7 @@ public class MissionStructureService {
       notificationPublisher.shipAssigned(mission, missionUnit, missionUnit.getShip());
     }
     return MissionEdit.audited(
-        AuditEventType.MISSION_UNIT_ADDED, AuditDetails.of("unit", missionUnit.getId()));
+        MissionAuditEventType.MISSION_UNIT_ADDED, AuditDetails.of("unit", missionUnit.getId()));
   }
 
   /**
@@ -373,7 +373,7 @@ public class MissionStructureService {
     missionUnitRepository.save(missionUnit);
     announceShipChange(mission, missionUnit, previousShip);
     return MissionEdit.audited(
-        AuditEventType.MISSION_UNIT_UPDATED, AuditDetails.of("unit", unitId));
+        MissionAuditEventType.MISSION_UNIT_UPDATED, AuditDetails.of("unit", unitId));
   }
 
   /**
@@ -512,7 +512,7 @@ public class MissionStructureService {
             throw new NotFoundException("MissionUnit not found in this mission");
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_UNIT_REMOVED, AuditDetails.of("unit", unitId));
+              MissionAuditEventType.MISSION_UNIT_REMOVED, AuditDetails.of("unit", unitId));
         });
   }
 
@@ -570,7 +570,7 @@ public class MissionStructureService {
     missionShip.addCrew(crew);
     missionCrewRepository.save(crew);
     return MissionEdit.audited(
-        AuditEventType.MISSION_CREW_ADDED,
+        MissionAuditEventType.MISSION_CREW_ADDED,
         participant.getUser() != null ? participant.getUser().getId() : null,
         AuditDetails.of("unit", missionUnitId).with("crew", crew.getId()));
   }
@@ -613,7 +613,7 @@ public class MissionStructureService {
           crew.setJobTypes(validateAndFetchJobTypes(jobTypeIds));
           missionCrewRepository.save(crew);
           return MissionEdit.audited(
-              AuditEventType.MISSION_CREW_UPDATED,
+              MissionAuditEventType.MISSION_CREW_UPDATED,
               AuditDetails.of("unit", missionUnitId).with("crew", crewId));
         });
   }
@@ -639,7 +639,7 @@ public class MissionStructureService {
             throw new NotFoundException("Crew member not found in this unit");
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_CREW_REMOVED,
+              MissionAuditEventType.MISSION_CREW_REMOVED,
               AuditDetails.of("unit", missionUnitId).with("crew", crewId));
         });
   }

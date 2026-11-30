@@ -1232,7 +1232,7 @@ class RefineryOrderServiceLifecycleTest {
       verify(auditService)
           .record(
               eq(
-                  de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType
+                  de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType
                       .REFINERY_ORDER_CREATED),
               any(),
               labelCaptor.capture(),

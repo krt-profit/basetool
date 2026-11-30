@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -218,7 +218,7 @@ public class StockLevelService {
     applyAmounts(level, request.minimum(), request.target());
     StockLevel saved = stockLevelRepository.saveAndFlush(level);
     auditRecorder.record(
-        AuditEventType.MIN_STOCK_LEVEL_SET,
+        InventoryAuditEventType.MIN_STOCK_LEVEL_SET,
         saved.getId(),
         saved.subjectName(),
         null,
@@ -269,7 +269,7 @@ public class StockLevelService {
     }
     StockLevel saved = stockLevelRepository.saveAndFlush(level);
     auditRecorder.record(
-        AuditEventType.MIN_STOCK_LEVEL_CHANGED,
+        InventoryAuditEventType.MIN_STOCK_LEVEL_CHANGED,
         saved.getId(),
         saved.subjectName(),
         null,
@@ -298,7 +298,7 @@ public class StockLevelService {
     orderWrites.lockEligibility();
     StockLevel level = requireVersioned(id, version);
     auditRecorder.record(
-        AuditEventType.MIN_STOCK_LEVEL_REMOVED,
+        InventoryAuditEventType.MIN_STOCK_LEVEL_REMOVED,
         level.getId(),
         level.subjectName(),
         null,

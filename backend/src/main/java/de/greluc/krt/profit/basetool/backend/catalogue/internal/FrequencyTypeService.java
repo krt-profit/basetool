@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditChangedFields;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
@@ -101,7 +101,7 @@ public class FrequencyTypeService {
   public FrequencyType createFrequencyType(@NotNull FrequencyType frequencyType) {
     FrequencyType saved = frequencyTypeRepository.save(frequencyType);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_FREQUENCY_TYPE_CREATED,
+        CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_CREATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -129,7 +129,7 @@ public class FrequencyTypeService {
             .compare("active", existing.isActive(), frequencyType.isActive());
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.CATALOGUE_FREQUENCY_TYPE_UPDATED,
+          CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_UPDATED,
           id,
           frequencyType.getName(),
           null,
@@ -156,7 +156,11 @@ public class FrequencyTypeService {
     FrequencyType existing = requireFrequencyType(id);
     existing.setActive(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_FREQUENCY_TYPE_DEACTIVATED, id, existing.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_DEACTIVATED,
+        id,
+        existing.getName(),
+        null,
+        null);
     frequencyTypeRepository.save(existing);
   }
 
@@ -172,7 +176,11 @@ public class FrequencyTypeService {
     FrequencyType existing = requireFrequencyType(id);
     existing.setActive(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_FREQUENCY_TYPE_ACTIVATED, id, existing.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_ACTIVATED,
+        id,
+        existing.getName(),
+        null,
+        null);
     frequencyTypeRepository.save(existing);
   }
 
@@ -196,7 +204,7 @@ public class FrequencyTypeService {
           });
     }
     auditRecorder.record(
-        AuditEventType.CATALOGUE_FREQUENCY_TYPES_REORDERED,
+        CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPES_REORDERED,
         null,
         null,
         null,

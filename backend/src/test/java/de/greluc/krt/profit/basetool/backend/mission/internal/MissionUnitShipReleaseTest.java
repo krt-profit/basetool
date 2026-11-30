@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -96,7 +96,7 @@ class MissionUnitShipReleaseTest {
     verify(missionUnitRepository).save(unit);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MISSION_UNIT_UPDATED),
+            eq(MissionAuditEventType.MISSION_UNIT_UPDATED),
             eq(mission.getId()),
             eq("Op Aurora"),
             isNull(),
@@ -315,7 +315,7 @@ class MissionUnitShipReleaseTest {
       String details = "unit=" + each.unitId() + " shipDetached=" + each.shipId();
       verify(auditRecorder)
           .record(
-              eq(AuditEventType.MISSION_UNIT_UPDATED),
+              eq(MissionAuditEventType.MISSION_UNIT_UPDATED),
               eq(each.missionId()),
               eq("Op Aurora"),
               isNull(),

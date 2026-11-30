@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.identity.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
@@ -46,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Reads and writes a member's profile setting "my home location" (REQ-PATCH-030…032): the member
  * chooses from the curated home locations, and a patch-change relocation overwrites the choice.
- * Every change is audited as {@link AuditEventType#HOME_LOCATION_PREFERENCE_SET}.
+ * Every change is audited as {@link PatchChangeAuditEventType#HOME_LOCATION_PREFERENCE_SET}.
  */
 @Service
 @RequiredArgsConstructor
@@ -160,7 +160,7 @@ public class MemberHomeLocationService implements HomeLocationPreference {
       @NotNull String locationName,
       @NotNull HomeLocationPreferenceSource source) {
     auditRecorder.record(
-        AuditEventType.HOME_LOCATION_PREFERENCE_SET,
+        PatchChangeAuditEventType.HOME_LOCATION_PREFERENCE_SET,
         member,
         null,
         member,

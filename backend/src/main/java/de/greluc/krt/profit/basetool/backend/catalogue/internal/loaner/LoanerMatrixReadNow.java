@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
@@ -115,7 +115,7 @@ public class LoanerMatrixReadNow {
       details = details.with("revision", outcome.revisionId()).with("rows", outcome.rows());
     }
     auditRecorder.record(
-        AuditEventType.CATALOGUE_LOANER_MATRIX_READ_REQUESTED,
+        CatalogueAuditEventType.CATALOGUE_LOANER_MATRIX_READ_REQUESTED,
         outcome.revisionId(),
         outcome.stamp(),
         null,

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -81,7 +81,7 @@ public class RefineryPatchCancellationService implements RefineryPatchCancellati
       eventPublisher.publishEvent(RefineryNotices.readyCleared(order.getId()));
     }
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDERS_CANCELED_BY_PATCH,
+        RefineryAuditEventType.REFINERY_ORDERS_CANCELED_BY_PATCH,
         patchChangeId,
         patchLabel,
         null,

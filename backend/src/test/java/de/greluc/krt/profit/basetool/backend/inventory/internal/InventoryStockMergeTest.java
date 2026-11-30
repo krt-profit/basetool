@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -188,7 +188,11 @@ class InventoryStockMergeTest {
         List.of(victim1, victim2), deleted.getValue(), "every non-survivor row is deleted");
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ITEM_MERGED), eq(survivorId), any(), eq(USER_ID), any());
+            eq(InventoryAuditEventType.INVENTORY_ITEM_MERGED),
+            eq(survivorId),
+            any(),
+            eq(USER_ID),
+            any());
   }
 
   @Test
@@ -222,7 +226,11 @@ class InventoryStockMergeTest {
     verify(inventoryItemRepository).deleteAll(any());
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ITEM_MERGED), eq(survivorId), any(), eq(USER_ID), any());
+            eq(InventoryAuditEventType.INVENTORY_ITEM_MERGED),
+            eq(survivorId),
+            any(),
+            eq(USER_ID),
+            any());
   }
 
   @Test
@@ -345,7 +353,11 @@ class InventoryStockMergeTest {
     verify(inventoryItemRepository).deleteAll(List.of(victim));
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ITEM_MERGED), eq(survivorId), any(), eq(USER_ID), any());
+            eq(InventoryAuditEventType.INVENTORY_ITEM_MERGED),
+            eq(survivorId),
+            any(),
+            eq(USER_ID),
+            any());
   }
 
   @Test

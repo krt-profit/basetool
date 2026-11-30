@@ -28,8 +28,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -107,7 +107,7 @@ class SupplyPatchWipeServiceTest {
     verify(eventPublisher).publishEvent(any(NoticeEvent.class));
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DONATIONS_WITHDRAWN_BY_PATCH),
+            eq(SupplyAuditEventType.DONATIONS_WITHDRAWN_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),
@@ -147,7 +147,7 @@ class SupplyPatchWipeServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DONATIONS_WITHDRAWN_BY_PATCH),
+            eq(SupplyAuditEventType.DONATIONS_WITHDRAWN_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -86,7 +86,7 @@ public class ConceptMarkRecorder {
       ConceptMarkShipCounts ships =
           counts.getOrDefault(shipType.getId(), ConceptMarkShipCounts.NONE);
       auditRecorder.record(
-          AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED,
+          CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED,
           shipType.getId(),
           shipType.getName(),
           null,

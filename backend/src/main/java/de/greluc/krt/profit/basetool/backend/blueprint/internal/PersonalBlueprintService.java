@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
@@ -157,7 +157,7 @@ public class PersonalBlueprintService {
     entity.setSourceClientId(sourceClientId);
     PersonalBlueprint saved = repository.save(entity);
     auditRecorder.record(
-        AuditEventType.BLUEPRINT_ADDED,
+        BlueprintAuditEventType.BLUEPRINT_ADDED,
         saved.getId(),
         product.productName(),
         ownerUserId,
@@ -207,7 +207,7 @@ public class PersonalBlueprintService {
     }
     if (added > 0) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_BATCH_ADDED,
+          BlueprintAuditEventType.BLUEPRINT_BATCH_ADDED,
           null,
           null,
           ownerUserId,
@@ -274,7 +274,7 @@ public class PersonalBlueprintService {
     int removed = repository.deleteRemovableByOwnerUserId(ownerUserId);
     if (removed > 0) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_ALL_REMOVED,
+          BlueprintAuditEventType.BLUEPRINT_ALL_REMOVED,
           null,
           null,
           ownerUserId,
@@ -438,7 +438,7 @@ public class PersonalBlueprintService {
         }
       }
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_PURGED_ALL_USERS,
+          BlueprintAuditEventType.BLUEPRINT_PURGED_ALL_USERS,
           null,
           null,
           null,
@@ -475,7 +475,7 @@ public class PersonalBlueprintService {
     PersonalBlueprint saved = repository.save(entity);
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_UPDATED,
+          BlueprintAuditEventType.BLUEPRINT_UPDATED,
           saved.getId(),
           saved.getProductName(),
           saved.getOwnerUserId(),
@@ -491,7 +491,7 @@ public class PersonalBlueprintService {
    */
   private void recordRemoved(@NotNull PersonalBlueprint entity) {
     auditRecorder.record(
-        AuditEventType.BLUEPRINT_REMOVED,
+        BlueprintAuditEventType.BLUEPRINT_REMOVED,
         entity.getId(),
         entity.getProductName(),
         entity.getOwnerUserId(),

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeArchetype;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeRepository;
@@ -226,7 +226,7 @@ public class MissionParticipantService {
     missionParticipantRepository.save(participant);
     notificationPublisher.participantAdded(mission, participant);
     return MissionEdit.audited(
-        AuditEventType.MISSION_PARTICIPANT_ADDED,
+        MissionAuditEventType.MISSION_PARTICIPANT_ADDED,
         finalUserId,
         AuditDetails.of("participant", participant.getId())
             .with("type", finalUserId != null ? "user" : "external"));
@@ -287,7 +287,7 @@ public class MissionParticipantService {
             ship.removeCrewOf(participantId);
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_PARTICIPANT_REMOVED,
+              MissionAuditEventType.MISSION_PARTICIPANT_REMOVED,
               AuditDetails.of("participant", participantId));
         });
   }
@@ -482,7 +482,7 @@ public class MissionParticipantService {
 
     missionParticipantRepository.saveAndFlush(participant);
     return MissionEdit.audited(
-        AuditEventType.MISSION_PARTICIPANT_UPDATED,
+        MissionAuditEventType.MISSION_PARTICIPANT_UPDATED,
         participant.getUser() != null ? participant.getUser().getId() : null,
         AuditDetails.of("participant", participantId));
   }
@@ -556,7 +556,7 @@ public class MissionParticipantService {
     missionParticipantRepository.save(participant);
     notificationPublisher.checkedIn(mission, participant);
     return MissionEdit.audited(
-        AuditEventType.MISSION_PARTICIPANT_CHECKED_IN, userIdOf(participant), details);
+        MissionAuditEventType.MISSION_PARTICIPANT_CHECKED_IN, userIdOf(participant), details);
   }
 
   /**
@@ -627,7 +627,7 @@ public class MissionParticipantService {
     }
     missionParticipantRepository.save(participant);
     return MissionEdit.audited(
-        AuditEventType.MISSION_PARTICIPANT_CHECKED_OUT, userIdOf(participant), details);
+        MissionAuditEventType.MISSION_PARTICIPANT_CHECKED_OUT, userIdOf(participant), details);
   }
 
   private static void requireRunning(@NotNull Mission mission) {
@@ -669,7 +669,7 @@ public class MissionParticipantService {
           missionParticipantRepository.save(participant);
           missionParticipantRepository.flush();
           return MissionEdit.audited(
-              AuditEventType.MISSION_PARTICIPANT_UPDATED,
+              MissionAuditEventType.MISSION_PARTICIPANT_UPDATED,
               participant.getUser() != null ? participant.getUser().getId() : null,
               AuditDetails.of("participant", participantId).with("field", "payoutPreference"));
         });
@@ -720,7 +720,7 @@ public class MissionParticipantService {
             mission.setPartyLeadGuestName(null);
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_PARTY_LEAD_CHANGED,
+              MissionAuditEventType.MISSION_PARTY_LEAD_CHANGED,
               userId,
               AuditDetails.of(
                   "kind",
@@ -748,7 +748,7 @@ public class MissionParticipantService {
           if (mission.addManager(user)) {
             notificationPublisher.responsibilityAssigned(mission, userId, "MANAGER");
           }
-          return MissionEdit.audited(AuditEventType.MISSION_MANAGER_ADDED, userId, null);
+          return MissionEdit.audited(MissionAuditEventType.MISSION_MANAGER_ADDED, userId, null);
         });
   }
 
@@ -767,7 +767,7 @@ public class MissionParticipantService {
         MissionGate.MANAGE,
         mission -> {
           mission.removeManager(userId);
-          return MissionEdit.audited(AuditEventType.MISSION_MANAGER_REMOVED, userId, null);
+          return MissionEdit.audited(MissionAuditEventType.MISSION_MANAGER_REMOVED, userId, null);
         });
   }
 

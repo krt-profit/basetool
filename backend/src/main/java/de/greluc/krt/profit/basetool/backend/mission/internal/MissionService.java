@@ -23,8 +23,8 @@ import static de.greluc.krt.profit.basetool.backend.mission.internal.MissionSect
 import static de.greluc.krt.profit.basetool.backend.mission.internal.MissionSectionVersions.enforceSectionVersion;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -358,7 +358,7 @@ public class MissionService implements MissionCommands {
 
     Mission saved = missionRepository.save(mission);
     auditRecorder.record(
-        AuditEventType.MISSION_CREATED,
+        MissionAuditEventType.MISSION_CREATED,
         mission.getId(),
         mission.getName(),
         null,
@@ -540,7 +540,7 @@ public class MissionService implements MissionCommands {
           .with("toOperation", Objects.toString(linkedOperationId, "none"));
     }
     auditRecorder.record(
-        AuditEventType.MISSION_UPDATED, mission.getId(), mission.getName(), null, details);
+        MissionAuditEventType.MISSION_UPDATED, mission.getId(), mission.getName(), null, details);
     return saved;
   }
 
@@ -582,7 +582,7 @@ public class MissionService implements MissionCommands {
       missionParticipantRepository.clampCheckedInEndTimes(missionId, actualEndTime);
     }
     auditRecorder.record(
-        AuditEventType.MISSION_UPDATED,
+        MissionAuditEventType.MISSION_UPDATED,
         mission.getId(),
         mission.getName(),
         null,
@@ -609,7 +609,7 @@ public class MissionService implements MissionCommands {
     mission.setIsInternal(isInternal);
     Mission saved = missionRepository.save(mission);
     auditRecorder.record(
-        AuditEventType.MISSION_UPDATED,
+        MissionAuditEventType.MISSION_UPDATED,
         mission.getId(),
         mission.getName(),
         null,
@@ -650,7 +650,7 @@ public class MissionService implements MissionCommands {
     missionRepository.delete(mission);
     notificationPublisher.deleted(mission, deletedParticipants);
     auditRecorder.record(
-        AuditEventType.MISSION_DELETED, deletedMissionId, deletedMissionName, null, null);
+        MissionAuditEventType.MISSION_DELETED, deletedMissionId, deletedMissionName, null, null);
   }
 
   private void validateMissionTimes(Mission mission) {
@@ -695,7 +695,7 @@ public class MissionService implements MissionCommands {
     validateMissionTimes(subMission);
     Mission saved = missionRepository.save(subMission);
     auditRecorder.record(
-        AuditEventType.MISSION_CREATED,
+        MissionAuditEventType.MISSION_CREATED,
         subMission.getId(),
         subMission.getName(),
         null,
@@ -726,7 +726,7 @@ public class MissionService implements MissionCommands {
     missionFrequencyRepository.upsertTypedFrequency(missionId, frequencyTypeId, value);
 
     auditRecorder.record(
-        AuditEventType.MISSION_FREQUENCY_CHANGED,
+        MissionAuditEventType.MISSION_FREQUENCY_CHANGED,
         missionId,
         missionName,
         null,
@@ -756,7 +756,7 @@ public class MissionService implements MissionCommands {
     MissionFrequency saved = missionFrequencyRepository.save(freq);
 
     auditRecorder.record(
-        AuditEventType.MISSION_FREQUENCY_CHANGED,
+        MissionAuditEventType.MISSION_FREQUENCY_CHANGED,
         mission.getId(),
         mission.getName(),
         null,
@@ -810,7 +810,7 @@ public class MissionService implements MissionCommands {
     missionFrequencyRepository.save(freq);
 
     auditRecorder.record(
-        AuditEventType.MISSION_FREQUENCY_CHANGED,
+        MissionAuditEventType.MISSION_FREQUENCY_CHANGED,
         mission.getId(),
         mission.getName(),
         null,
@@ -828,7 +828,7 @@ public class MissionService implements MissionCommands {
     }
 
     auditRecorder.record(
-        AuditEventType.MISSION_FREQUENCY_REMOVED,
+        MissionAuditEventType.MISSION_FREQUENCY_REMOVED,
         mission.getId(),
         mission.getName(),
         null,
@@ -858,7 +858,11 @@ public class MissionService implements MissionCommands {
     mission.setOwnershipVersion(ownershipVersion);
     notificationPublisher.responsibilityAssigned(mission, userId, "OWNER");
     auditRecorder.record(
-        AuditEventType.MISSION_OWNER_CHANGED, mission.getId(), mission.getName(), userId, null);
+        MissionAuditEventType.MISSION_OWNER_CHANGED,
+        mission.getId(),
+        mission.getName(),
+        userId,
+        null);
     return mission;
   }
 
@@ -931,7 +935,7 @@ public class MissionService implements MissionCommands {
     mission.setOwningOrgUnit(target);
     Mission saved = missionRepository.save(mission);
     auditRecorder.record(
-        AuditEventType.MISSION_OWNING_ORG_UNIT_CHANGED,
+        MissionAuditEventType.MISSION_OWNING_ORG_UNIT_CHANGED,
         mission.getId(),
         mission.getName(),
         null,

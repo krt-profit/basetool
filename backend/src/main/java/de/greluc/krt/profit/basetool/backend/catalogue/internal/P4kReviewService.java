@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
@@ -254,12 +254,12 @@ public class P4kReviewService {
             .with("rowId", reviewCase.getRowId());
     auditRecorder.record(
         switch (resolution) {
-          case KEEP -> AuditEventType.CATALOGUE_P4K_REVIEW_KEPT;
-          case HIDE -> AuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN;
+          case KEEP -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_KEPT;
+          case HIDE -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN;
           case ASSIGN ->
               material == null
-                  ? AuditEventType.CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED
-                  : AuditEventType.CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED;
+                  ? CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED
+                  : CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED;
           case APPLIED, RESOLVED ->
               throw new IllegalStateException("A workspace resolution reached the legacy path.");
         },

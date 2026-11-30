@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -117,7 +117,7 @@ public class ExchangeUndoService {
             null,
             orgUnitService.logisticianUnitsByOwnMembership(member));
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CHANGES_UNDONE,
+        ConnectedAppsAuditEventType.EXCHANGE_CHANGES_UNDONE,
         client.getId(),
         client.getClientId(),
         member,
@@ -157,7 +157,7 @@ public class ExchangeUndoService {
       @NotNull UUID runId) {
     Outcome outcome = perform(member, client.getClientId(), since, installationKey, resource, null);
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CHANGES_UNDONE,
+        ConnectedAppsAuditEventType.EXCHANGE_CHANGES_UNDONE,
         client.getId(),
         client.getClientId(),
         member,

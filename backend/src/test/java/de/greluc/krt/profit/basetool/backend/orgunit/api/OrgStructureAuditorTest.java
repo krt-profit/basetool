@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +60,7 @@ class OrgStructureAuditorTest {
   void created_unparentedStaffel_recordsKindAndNoParent() {
     auditor.created(staffel);
 
-    assertThat(recorded(AuditEventType.ORG_UNIT_CREATED, staffel))
+    assertThat(recorded(RoleAuditEventType.ORG_UNIT_CREATED, staffel))
         .isEqualTo("kind=SQUADRON parent=none");
   }
 
@@ -76,7 +77,7 @@ class OrgStructureAuditorTest {
 
     auditor.created(bereich);
 
-    assertThat(recorded(AuditEventType.ORG_UNIT_CREATED, bereich))
+    assertThat(recorded(RoleAuditEventType.ORG_UNIT_CREATED, bereich))
         .isEqualTo("kind=BEREICH parent=ORGANISATIONSLEITUNG:" + ol.getId() + " department=PROFIT");
   }
 
@@ -93,7 +94,7 @@ class OrgStructureAuditorTest {
   void updated_recordsFieldNamesNotValues() {
     auditor.updated(staffel, List.of("name", "shorthand"));
 
-    assertThat(recorded(AuditEventType.ORG_UNIT_UPDATED, staffel))
+    assertThat(recorded(RoleAuditEventType.ORG_UNIT_UPDATED, staffel))
         .isEqualTo("kind=SQUADRON fields=name,shorthand");
   }
 
@@ -110,7 +111,8 @@ class OrgStructureAuditorTest {
 
     auditor.activeChanged(staffel, true);
 
-    assertThat(recorded(AuditEventType.ORG_UNIT_DEACTIVATED, staffel)).isEqualTo("kind=SQUADRON");
+    assertThat(recorded(RoleAuditEventType.ORG_UNIT_DEACTIVATED, staffel))
+        .isEqualTo("kind=SQUADRON");
   }
 
   @Test
@@ -119,7 +121,8 @@ class OrgStructureAuditorTest {
 
     auditor.activeChanged(staffel, false);
 
-    assertThat(recorded(AuditEventType.ORG_UNIT_REACTIVATED, staffel)).isEqualTo("kind=SQUADRON");
+    assertThat(recorded(RoleAuditEventType.ORG_UNIT_REACTIVATED, staffel))
+        .isEqualTo("kind=SQUADRON");
   }
 
   @Test
@@ -138,7 +141,7 @@ class OrgStructureAuditorTest {
 
     auditor.parentChanged(staffel, old);
 
-    assertThat(recorded(AuditEventType.ORG_UNIT_PARENT_CHANGED, staffel))
+    assertThat(recorded(RoleAuditEventType.ORG_UNIT_PARENT_CHANGED, staffel))
         .isEqualTo("kind=SQUADRON from=BEREICH:" + old.getId() + " to=none");
   }
 

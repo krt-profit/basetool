@@ -29,8 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -85,7 +85,7 @@ class LoanerMatrixReadNowTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_LOANER_MATRIX_READ_REQUESTED),
+            eq(CatalogueAuditEventType.CATALOGUE_LOANER_MATRIX_READ_REQUESTED),
             eq(REVISION),
             eq("Last Updated: x"),
             isNull(),
@@ -107,7 +107,7 @@ class LoanerMatrixReadNowTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_LOANER_MATRIX_READ_REQUESTED),
+            eq(CatalogueAuditEventType.CATALOGUE_LOANER_MATRIX_READ_REQUESTED),
             isNull(),
             isNull(),
             isNull(),

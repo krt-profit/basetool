@@ -37,8 +37,8 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
@@ -228,7 +228,12 @@ class PersonalBlueprintServiceTest {
     assertEquals(acquired, saved.getAcquiredAt());
     assertEquals("note", saved.getNote());
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_ADDED), any(), eq("Arclight Pistol"), eq(SUB), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_ADDED),
+            any(),
+            eq("Arclight Pistol"),
+            eq(SUB),
+            any());
   }
 
   @Test
@@ -325,7 +330,8 @@ class PersonalBlueprintServiceTest {
     assertEquals(2, result.skippedUnresolved());
     verify(repository, org.mockito.Mockito.times(1)).save(any());
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_BATCH_ADDED), isNull(), isNull(), eq(SUB), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_BATCH_ADDED), isNull(), isNull(), eq(SUB), any());
   }
 
   @Test
@@ -350,7 +356,7 @@ class PersonalBlueprintServiceTest {
     assertEquals("edited", entity.getNote());
     verify(repository).save(entity);
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_UPDATED), eq(id), eq("N"), eq(SUB), any());
+        .record(eq(BlueprintAuditEventType.BLUEPRINT_UPDATED), eq(id), eq("N"), eq(SUB), any());
   }
 
   @Test
@@ -409,7 +415,7 @@ class PersonalBlueprintServiceTest {
 
     verify(repository).delete(entity);
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_REMOVED), eq(id), any(), eq(SUB), any());
+        .record(eq(BlueprintAuditEventType.BLUEPRINT_REMOVED), eq(id), any(), eq(SUB), any());
   }
 
   @Test
@@ -442,7 +448,8 @@ class PersonalBlueprintServiceTest {
     assertEquals(4, removed);
     verify(repository).deleteRemovableByOwnerUserId(SUB);
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_ALL_REMOVED), isNull(), isNull(), eq(SUB), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_ALL_REMOVED), isNull(), isNull(), eq(SUB), any());
   }
 
   @Test
@@ -681,6 +688,11 @@ class PersonalBlueprintServiceTest {
     assertEquals(7, removed);
     verify(repository).deleteAllRemovable();
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_PURGED_ALL_USERS), isNull(), isNull(), isNull(), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_PURGED_ALL_USERS),
+            isNull(),
+            isNull(),
+            isNull(),
+            any());
   }
 }

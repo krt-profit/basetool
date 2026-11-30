@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
@@ -108,8 +108,8 @@ public class LoanerPairOverrides {
     LoanerGrantOutcome loaners = triggerEffects.settle(LoanerGrantTrigger.PAIR_OVERRIDE);
     auditRecorder.record(
         setting == LoanerPairSetting.AUTOMATIC
-            ? AuditEventType.CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED
-            : AuditEventType.CATALOGUE_LOANER_PAIR_OVERRIDE_SET,
+            ? CatalogueAuditEventType.CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED
+            : CatalogueAuditEventType.CATALOGUE_LOANER_PAIR_OVERRIDE_SET,
         override.getId(),
         shipType.getName() + " → " + loanerType.getName(),
         null,

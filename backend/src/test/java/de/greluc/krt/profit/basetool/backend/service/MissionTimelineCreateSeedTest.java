@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionObjective;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionObjectiveKind;
@@ -119,7 +119,7 @@ class MissionTimelineCreateSeedTest {
     verify(missionRepository, never()).findById(any());
     verify(auditService, times(2))
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_ADDED),
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_ADDED),
             eq(missionId),
             eq(mission.getName()),
             isNull(),
@@ -143,7 +143,7 @@ class MissionTimelineCreateSeedTest {
     verify(missionRepository, never()).findById(any());
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_STEP_ADDED),
+            eq(MissionAuditEventType.MISSION_STEP_ADDED),
             eq(missionId),
             eq(mission.getName()),
             isNull(),
@@ -159,7 +159,7 @@ class MissionTimelineCreateSeedTest {
     ArgumentCaptor<CharSequence> goalDetails = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_ADDED),
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_ADDED),
             eq(missionId),
             any(),
             isNull(),
@@ -170,7 +170,7 @@ class MissionTimelineCreateSeedTest {
     ArgumentCaptor<CharSequence> stepDetails = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_STEP_ADDED),
+            eq(MissionAuditEventType.MISSION_STEP_ADDED),
             eq(missionId),
             any(),
             isNull(),

@@ -28,8 +28,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.internal.AuditHandleAnonymisation;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAuditEventType;
@@ -188,7 +188,8 @@ class HandleAnonymisationServiceTest {
     order.verify(jobOrderRepository).anonymiseHandle(HANDLE, SENTINEL);
     order
         .verify(auditService)
-        .record(eq(AuditEventType.HANDLE_SNAPSHOTS_ANONYMISED), eq(USER), any(), eq(USER), any());
+        .record(
+            eq(RoleAuditEventType.HANDLE_SNAPSHOTS_ANONYMISED), eq(USER), any(), eq(USER), any());
     order
         .verify(bankAuditService)
         .record(eq(BankAuditEventType.HANDLE_SNAPSHOTS_ANONYMISED), any(), any(), eq(USER), any());
@@ -203,7 +204,11 @@ class HandleAnonymisationServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.HANDLE_SNAPSHOTS_ANONYMISED), any(), any(), any(), details.capture());
+            eq(RoleAuditEventType.HANDLE_SNAPSHOTS_ANONYMISED),
+            any(),
+            any(),
+            any(),
+            details.capture());
     assertThat(details.getValue().toString()).doesNotContain(HANDLE);
     assertThat(details.getValue().toString()).contains("activityAudit");
   }
@@ -217,7 +222,11 @@ class HandleAnonymisationServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.HANDLE_SNAPSHOTS_ANONYMISED), any(), any(), any(), details.capture());
+            eq(RoleAuditEventType.HANDLE_SNAPSHOTS_ANONYMISED),
+            any(),
+            any(),
+            any(),
+            details.capture());
     assertThat(details.getValue().toString()).contains("spellings=2");
     assertThat(details.getValue().toString()).doesNotContain("TheirUsername");
   }

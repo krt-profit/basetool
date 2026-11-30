@@ -27,8 +27,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -84,7 +84,7 @@ class HangarPatchWipeServiceTest {
     verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
+            eq(HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),
@@ -105,7 +105,7 @@ class HangarPatchWipeServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
+            eq(HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),

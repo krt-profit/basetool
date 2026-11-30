@@ -24,8 +24,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -57,7 +57,7 @@ class MaterialExchangeItemReassignmentTest {
 
     verify(audit)
         .record(
-            AuditEventType.MARKET_CATALOGUE_REASSIGNED,
+            MarketAuditEventType.MARKET_CATALOGUE_REASSIGNED,
             offer,
             null,
             null,
@@ -68,7 +68,7 @@ class MaterialExchangeItemReassignmentTest {
                 + ";subject=material_exchange_offer");
     verify(audit)
         .record(
-            AuditEventType.MARKET_CATALOGUE_REASSIGNED,
+            MarketAuditEventType.MARKET_CATALOGUE_REASSIGNED,
             request,
             null,
             null,

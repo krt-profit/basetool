@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -148,7 +148,7 @@ public class HangarShipOrgUnitService {
       throw new ObjectOptimisticLockingFailureException(Ship.class, shipId);
     }
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED,
+        HangarAuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED,
         shipId,
         shipTypeName,
         userId,
@@ -245,7 +245,7 @@ public class HangarShipOrgUnitService {
     }
     shipRepository.flush();
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED,
+        HangarAuditEventType.HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED,
         null,
         null,
         userId,
