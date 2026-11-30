@@ -2154,7 +2154,8 @@ order — and once its address record is gone, HTTP-01 fails for it and the whol
 fails with it, every pass, until the served certificate expires. With the flag a changed
 `ACME_HOSTS` issues a certificate for the new set on the next pass, inside or outside the 30-day
 window. The compose service sets it, the generated `acme.env` carries it, and a changed `acme.env`
-restarts `acme`. `AcmeRenewalFailing` reports a pass that fails anyway.
+restarts `acme`. `AcmeRenewalFailing` reports passes that keep failing anyway and clears on the
+next pass that succeeds.
 
 Three properties make the handover correct, and each of them has failed in production:
 
@@ -2190,6 +2191,8 @@ a broken handover is invisible: nothing is observably wrong until they expire.
   `ACME_HOSTS` and never a name merged in from the stored certificate.
 - [ ] `AcmeRenewalFailing` fires on the line the loop writes for a failed pass and on nothing else
   of that pass, asserted against a verbatim production line.
+- [ ] `AcmeRenewalFailing` clears on the line the loop writes for a successful pass, which never
+  counts as a failure, and the loop's script still writes both lines verbatim.
 - [ ] The publishing step runs twice in a row against a volume that already holds certificates, under
   the container's real capability set, and succeeds both times.
 - [ ] Every published file can be opened by the edge's uid, verified in the edge's own image.
