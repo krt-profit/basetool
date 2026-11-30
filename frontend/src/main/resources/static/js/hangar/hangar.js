@@ -39,6 +39,7 @@ import {
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
+import { bindHangarListFilter } from '/js/hangar/hangar-list-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
@@ -874,97 +875,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     syncConceptShip();
 
-    /** @type {number | null} */
-    let hangarFilterTimer = null;
-
-    function filterUrl() {
-        const params = new URLSearchParams();
-        if (filterForm) {
-            const data = new FormData(filterForm);
-            for (const [key, value] of data.entries()) {
-                if (value !== '') {
-                    params.append(key, String(value));
-                }
-            }
-        }
-        const query = params.toString();
-        return `/hangar${query ? `?${query}` : ''}`;
-    }
-
-    /**
-     * Swaps the list for the filter form's current state, or for `url` when given.
-     *
-     * @param {string | null} [url] the list URL to load instead of the form's state
-     */
-    function applyHangarFilter(url) {
-        const target = url || filterUrl();
-        if (!hangarResults) {
-            window.location.assign(target);
-            return;
-        }
-        krtFetch.swap({ url: target, container: hangarResults, history: true });
-    }
-
-    if (filterForm) {
-        filterForm.addEventListener('input', (e) => {
-            const target = /** @type {HTMLElement | null} */ (e.target);
-            if (!target || target.id !== 'hangar-ship-filter') {
-                return;
-            }
-            clearTimeout(hangarFilterTimer ?? undefined);
-            hangarFilterTimer = setTimeout(() => {
-                applyHangarFilter();
-            }, 300);
-        });
-
-        filterForm.addEventListener('change', (e) => {
-            const target = /** @type {HTMLInputElement | null} */ (e.target);
-            if (!target || !['fitted', 'origin', 'kind', 'hidden'].includes(target.name)) {
-                return;
-            }
-            clearTimeout(hangarFilterTimer ?? undefined);
-            applyHangarFilter();
-        });
-
-        filterForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            clearTimeout(hangarFilterTimer ?? undefined);
-            applyHangarFilter();
-        });
-    }
-
-    if (hangarResults) {
-        hangarResults.addEventListener('click', (e) => {
-            const target = /** @type {Element} */ (e.target);
-            const clear = target.closest
-                ? target.closest('[data-testid="empty-state-action"]')
-                : null;
-            if (!clear || !hangarResults.contains(clear)) {
-                return;
-            }
-            e.preventDefault();
-            const input = /** @type {HTMLInputElement | null} */ (
-                document.getElementById('hangar-ship-filter')
-            );
-            if (input) {
-                input.value = '';
-            }
-            if (filterForm) {
-                /** @type {NodeListOf<HTMLInputElement>} */ (
-                    filterForm.querySelectorAll('input[name="fitted"], input[name="kind"]')
-                ).forEach((radio) => {
-                    radio.checked = radio.value === '';
-                });
-                /** @type {NodeListOf<HTMLInputElement>} */ (
-                    filterForm.querySelectorAll('input[name="origin"], input[name="hidden"]')
-                ).forEach((box) => {
-                    box.checked = false;
-                });
-            }
-            clearTimeout(hangarFilterTimer ?? undefined);
-            applyHangarFilter(clear.getAttribute('href'));
-        });
-    }
+    bindHangarListFilter({
+        form: filterForm,
+        results: hangarResults,
+        searchId: 'hangar-ship-filter',
+        listPath: '/hangar',
+    });
 
     krtFetch.bindSwap({ container: '#hangar-results', history: true });
 });

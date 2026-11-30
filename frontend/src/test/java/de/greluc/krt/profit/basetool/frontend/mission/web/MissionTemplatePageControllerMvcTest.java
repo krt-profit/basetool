@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.mission.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -28,7 +29,9 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
@@ -60,6 +63,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.util.HtmlUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Checks the localized management page and its isolated list fragment. */
@@ -70,6 +74,7 @@ class MissionTemplatePageControllerMvcTest {
   private static final UUID ID = UUID.fromString("99999999-8888-7777-6666-555555555555");
   private static final String BASE = "/api/v1/mission-templates";
   private static final String LIST = BASE + "?owningOrgUnitId={ownerId}&page={page}";
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   @Autowired private WebApplicationContext context;
   @MockitoBean private BackendApiClient backendApiClient;
@@ -196,32 +201,9 @@ class MissionTemplatePageControllerMvcTest {
                     "Check landing zone",
                     7L,
                     List.of(mock(MissionCrewDto.class)))));
-    when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(ID)))
-        .thenReturn(mission);
-    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
-        .thenReturn(
-            new MeLayoutResponse(null, null, List.of(), LayoutResponses.missionManager(), 0L));
-    when(backendApiClient.get(eq(BASE + "/owning-org-units"), anyTypeRef()))
-        .thenReturn(List.of(new MissionTemplateOwnerDto(OWNER, "Destination")));
-    when(backendApiClient.get(eq(LIST), anyTypeRef(), eq(OWNER), eq(0)))
-        .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
-
-    String page =
-        MockMvcBuilders.webAppContextSetup(context)
-            .apply(springSecurity())
-            .build()
-            .perform(get("/mission-templates").param("sourceMissionId", ID.toString()))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-
-    var draft = Pattern.compile("data-template-draft=\"([^\"]+)\"").matcher(page);
-    assertThat(draft.find()).isTrue();
-    var mapper = JsonMapper.builder().build();
-    assertThat(mapper.readTree(HtmlUtils.htmlUnescape(draft.group(1))))
+    assertThat(draftOf(mission))
         .isEqualTo(
-            mapper.readTree(
+            JSON.readTree(
                 """
                 {
                   "template":{
@@ -238,12 +220,64 @@ class MissionTemplatePageControllerMvcTest {
                     "steps":[{"title":"Launch","meta":"At 18:00"},{"title":"Extract","meta":null}],
                     "units":[{"name":"Scout","shipTypeId":"%s","note":"Check landing zone","highValueUnit":true,"frequency":127.46}]
                   },
+                  "refusedShipTypes":[],
                   "meetingTime":"2026-11-20T18:30:00Z",
                   "plannedStartTime":"2026-11-20T19:00:00Z",
                   "plannedEndTime":null
                 }
                 """
                     .formatted(OWNER, frequencyTypeId, shipTypeId)));
+  }
+
+  /**
+   * The draft of a mission whose units name a hidden type and a concept ship lists both under
+   * {@code refusedShipTypes}, once each, beside the copied units (REQ-MISSION-036, REQ-P4K-080).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "MISSION_MANAGER"})
+  void listsTheShipTypesMissionsRefuseBesideTheDraftUnits() throws Exception {
+    ShipTypeDto offered = new ShipTypeDto(UUID.randomUUID(), "Gladius", null, null, null, false);
+    ShipTypeDto hidden = new ShipTypeDto(UUID.randomUUID(), "Hull C", null, null, null, true);
+    ShipTypeDto concept =
+        new ShipTypeDto(
+            UUID.randomUUID(),
+            "Pioneer",
+            null,
+            null,
+            null,
+            false,
+            null,
+            false,
+            null,
+            false,
+            true,
+            ShipTypeStatus.CONCEPT_SHIP,
+            ConceptOverrideDto.AUTOMATIC);
+    MissionDto mission = mock(MissionDto.class);
+    when(mission.name()).thenReturn("Convoy");
+    when(mission.assignedUnits())
+        .thenReturn(
+            List.of(
+                unit("Escort", offered),
+                unit("Hauler", hidden),
+                unit("Second hauler", hidden),
+                unit("Outpost", concept)));
+
+    JsonNode draft = draftOf(mission);
+
+    assertThat(draft.path("template").path("units").valueStream())
+        .extracting(row -> row.path("shipTypeId").asString())
+        .containsExactly(
+            offered.id().toString(),
+            hidden.id().toString(),
+            hidden.id().toString(),
+            concept.id().toString());
+    assertThat(draft.path("refusedShipTypes").valueStream())
+        .extracting(type -> type.path("id").asString(), type -> type.path("name").asString())
+        .containsExactly(
+            tuple(hidden.id().toString(), "Hull C"), tuple(concept.id().toString(), "Pioneer"));
   }
 
   @Test
@@ -271,5 +305,49 @@ class MissionTemplatePageControllerMvcTest {
         .build()
         .perform(get("/mission-templates").param("sourceMissionId", ID.toString()))
         .andExpect(status().isForbidden());
+  }
+
+  /**
+   * Opens the page with the mission as the editor's source and reads the draft it embeds.
+   *
+   * @param mission the mission detail the backend returns for {@link #ID}
+   * @return the parsed draft of the page's {@code data-template-draft} attribute
+   * @throws Exception if the request fails
+   */
+  private JsonNode draftOf(MissionDto mission) throws Exception {
+    when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(ID)))
+        .thenReturn(mission);
+    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
+        .thenReturn(
+            new MeLayoutResponse(null, null, List.of(), LayoutResponses.missionManager(), 0L));
+    when(backendApiClient.get(eq(BASE + "/owning-org-units"), anyTypeRef()))
+        .thenReturn(List.of(new MissionTemplateOwnerDto(OWNER, "Destination")));
+    when(backendApiClient.get(eq(LIST), anyTypeRef(), eq(OWNER), eq(0)))
+        .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
+
+    String page =
+        MockMvcBuilders.webAppContextSetup(context)
+            .apply(springSecurity())
+            .build()
+            .perform(get("/mission-templates").param("sourceMissionId", ID.toString()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var draft = Pattern.compile("data-template-draft=\"([^\"]+)\"").matcher(page);
+    assertThat(draft.find()).isTrue();
+    return JSON.readTree(HtmlUtils.htmlUnescape(draft.group(1)));
+  }
+
+  /**
+   * Builds a planned unit of the given type without a ship, a responsible member or crew.
+   *
+   * @param name the unit's display name
+   * @param shipType the unit's ship type
+   * @return the unit
+   */
+  private static MissionUnitDto unit(String name, ShipTypeDto shipType) {
+    return new MissionUnitDto(
+        UUID.randomUUID(), name, shipType, null, null, false, null, null, 0L, List.of());
   }
 }

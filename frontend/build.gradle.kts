@@ -1204,6 +1204,29 @@ val testRefusedShipTypesJs =
     )
   }
 
+val testMissionTemplateSourceJs =
+  registerNodeScriptTest(
+    "testMissionTemplateSourceJs",
+    "Regression tests for the template editor's start from a mission: times of day in the viewer's zone and units of a refused ship type without the type.",
+    "scripts/mission-template-source.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-template-source.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-refused-ship-types.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testNotificationBellLabelJs =
   registerNodeScriptTest(
     "testNotificationBellLabelJs",
@@ -1263,6 +1286,19 @@ val testShipTypePickerJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-type-picker.js"),
+    )
+  }
+
+val testHangarListFilterJs =
+  registerNodeScriptTest(
+    "testHangarListFilterJs",
+    "Regression tests for the hangar lists' filter form: the paused search, the instant controls and the empty state's reset, each swapped in place.",
+    "scripts/hangar-list-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list-filter.js"),
     )
   }
 
@@ -1524,10 +1560,12 @@ tasks.named("check").configure {
     testLocalisedNameJs,
     testRowFocusJs,
     testRefusedShipTypesJs,
+    testMissionTemplateSourceJs,
     testNotificationBellLabelJs,
     testBlueprintStatsJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
+    testHangarListFilterJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

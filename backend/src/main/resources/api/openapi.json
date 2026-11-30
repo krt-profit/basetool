@@ -22817,6 +22817,13 @@
           }
         }, {
           "in" : "query",
+          "name" : "search",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "kind",
           "required" : false,
           "schema" : {

@@ -122,10 +122,12 @@ without a reload.
   active page/size/search; the home-location modal's ship count reflects `totalElements`.
 
 **Enforced by:** `HangarPaginationMvcTest`, `HangarPageControllerMvcTest`, `HangarPagePatternRenderTest`,
-`ShipRepositoryPersonalHangarTest`, `HangarControllerTest`, `HangarPaginationE2eTest` · **Code:**
+`ShipRepositoryPersonalHangarTest`, `HangarControllerTest`, `HangarPaginationE2eTest`,
+`testHangarListFilterJs` · **Code:**
 `HangarController#getMyShips`, `HangarService#getMyShipsFiltered`,
 `ShipRepository#findByOwnerIdFiltered`, `PaginationUtil#createUnsortedPageRequest`,
 `HangarPageController#viewHangar`, `frontend/src/main/resources/templates/hangar/hangar.html`,
+`frontend/src/main/resources/static/js/hangar/hangar-list-filter.js`,
 `frontend/src/main/resources/templates/kernel/fragments/pagination.html` · **Issues:** #773 (performance
 audit item 10), #772 (orders/refinery pagination).
 
@@ -273,6 +275,10 @@ is the repair after a connected application created many ships without a unit.
 
 ### REQ-HANGAR-011 — An admin keeps a member's hangar on its own page
 
+> [!note] Amended 2026-11-30 — the search of „Meine Schiffe"
+> The list carries the ship-type / manufacturer search of „Meine Schiffe" (REQ-HANGAR-002) beside
+> the kind filter, with the same box, pause and in-place swap.
+
 An admin MUST be able to list, add, edit and delete the ships of one member on
 `/admin/members/{id}/hangar`, through the admin endpoints of REQ-HANGAR-008
 (`/api/v1/hangar/admin/users/{userId}/ships`), so the member is told about each change.
@@ -284,6 +290,14 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
   REQ-HANGAR-042), paginated (10 / 50 / 100), with the same columns and rows; the unit changes
   through its own action (REQ-HANGAR-012). A hint says that every change notifies the member, and
   every success toast says so too.
+- **Search.** The toolbar carries the search of „Meine Schiffe" (REQ-HANGAR-002) before the kind
+  filter: the same box and placeholder, `search` on `GET /api/v1/hangar/admin/users/{userId}/ships`
+  filtering case-insensitively on ship-type or manufacturer name across the whole hangar, a swap
+  in place 300 ms after the last keystroke, and the one script both pages share
+  (`hangar/hangar-list-filter.js`). The page count and the kind counts follow the search, the
+  hidden-loaner count does not; paging, the size picker and the live re-pull keep it, and a search
+  without a match shows „Keine Treffer für diese Suche." with „Filter zurücksetzen", which clears
+  the toolbar in place.
 - **Writes.** Add, edit and delete use the ship dialog of „Meine Schiffe" (design system: one CTA in
   the page head and one in the dialog, icon-only edit per row, quiet-danger delete behind a danger
   confirm). An added ship takes the unit picked from the member's stampable units; with more than
@@ -308,15 +322,20 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
   outside them is a `400`; without a pick the member's only stampable unit is stamped, several need
   a pick, and none — a member without `KRT Member` included — leaves the ship without a unit; the
   admin's own active unit never decides it.
+- [x] The search narrows the list, the page count and the kind counts, stays in the paging links
+  and survives a live re-pull; it filters a pause after the last keystroke and in place, and a
+  search without a match offers to clear the filter.
 
 **Enforced by:** `MemberHangarPageControllerTest`, `HangarBackendClientTest`,
+`HangarControllerTest`, `testHangarListFilterJs`, `MemberHangarE2eTest`,
 `MemberEditPageRenderTest`, `RouteGateSnapshotTest`, `HangarIntegrationTest`,
 `HangarNoticeIntegrationTest`, `HangarServiceTest`, `ScopeKernelTest`
 (`resolveOrgUnitForAdminOnBehalf_*`), `OrgUnitStampingStampableUnitsTest` · **Code:**
-`MemberHangarPageController`, `HangarBackendClient`,
-`OrgUnitStampingService#resolveOrgUnitForAdminOnBehalf`,
-`hangar/member-hangar.html`, `hangar/member-hangar.js`, `identity/member-edit.html` · **Issues:**
-#2597 (epic #2595, #2581).
+`MemberHangarPageController`,
+`HangarBackendClient`, `HangarController#getUserShips`,
+`OrgUnitStampingService#resolveOrgUnitForAdminOnBehalf`, `hangar/member-hangar.html`,
+`hangar/member-hangar.js`, `hangar/hangar-list-filter.js`, `identity/member-edit.html` ·
+**Issues:** #2597 (epic #2595, #2581), #3848.
 
 ### REQ-HANGAR-012 — An admin changes the org unit of a member's ships
 
