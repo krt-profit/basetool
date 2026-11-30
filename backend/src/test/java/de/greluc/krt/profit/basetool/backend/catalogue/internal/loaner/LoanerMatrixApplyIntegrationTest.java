@@ -259,7 +259,7 @@ class LoanerMatrixApplyIntegrationTest {
             assertThat(notice.renderParams()).containsEntry("reasonCode", "ROW_THRESHOLD"));
     LoanerMatrixOverviewDto overview = overviews.overview();
     assertThat(Objects.requireNonNull(overview.pending()).dropped())
-        .extracting(LoanerMatrixRowText::shipText)
+        .extracting(row -> row.text().shipText())
         .containsExactly("Hull D, E", "Mustang");
     assertThat(states(overview))
         .containsEntry(second, LoanerRevisionState.WAITING)
