@@ -16,6 +16,10 @@
     .purchasing-actions .overflow-menu:has(.overflow-menu__panel:not([hidden])) {
         z-index: var(--z-popover-raised);
     }
+    .purchasing-csv-download {
+        display: inline-flex;
+        align-items: center;
+    }
     .purchasing-totals {
         margin-bottom: var(--space-4);
     }

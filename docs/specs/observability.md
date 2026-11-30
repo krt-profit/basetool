@@ -2208,6 +2208,12 @@ nothing, so the alert stays silent on a host without one.
   `PurchasingSettlementOverdue` fires when a settlement has been overdue for 3 days (covered by a
   promtool test); the `PURCHASING` audit domain is excluded from `AuditDomainSilenceAnomaly` like
   `SUPPLY`, and the operations dashboard gains the purchasing panels.
+- `basetool_blueprint_import_fuzzy_budget_exhausted_total` counter, no labels — blueprint import
+  previews (an upload or the exchange's blueprint draft) in which more entries needed the fuzzy
+  search than the per-import budget allows, so the later ones were left unmatched for the member to
+  pick by hand (REQ-INV-014). Registered at zero and shown per hour on the operations dashboard. No
+  alert: the input is a member's own file, not a fault; a sustained rate points at crafted uploads
+  or at clients whose names the catalogue no longer knows.
 - The `CATALOGUE` audit domain (ADR-0346) is excluded from `AuditDomainSilenceAnomaly` as well;
   its admin mutations are rare, and a sync outage is reported by the sync monitoring instead
   (`audit_domain_silence_alerts_13_silent_catalogue_is_exempt_test.yml`).
