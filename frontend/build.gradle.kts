@@ -542,9 +542,11 @@ val playwrightSuiteConfig: Test.() -> Unit = {
 
 tasks.register<Test>("e2eTest") {
   description =
-    "Runs the destructive Playwright e2e flows against an isolated stack (JUnit tag: e2e)."
+    "Runs the destructive Playwright e2e flows against an isolated stack (JUnit tag: e2e);" +
+      " -Pe2e.shard=<index>/<total> runs one shard of them."
   playwrightSuiteConfig()
   useJUnitPlatform { includeTags("e2e") }
+  (findProperty("e2e.shard") as String?)?.let { systemProperty("basetool.test.shard", it) }
 }
 
 tasks.register<Test>("smokeTest") {
