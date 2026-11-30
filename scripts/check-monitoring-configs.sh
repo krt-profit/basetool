@@ -128,7 +128,11 @@ check_grafana_plugins() {
   local image cid port health="" versions minimums plugin minimum bundled lowest status=0
   image="$(image_of grafana)" || return 1
   minimums="${MONITORING_DIR}/grafana/plugin-minimums.json"
-  cid="$(docker run -d -p 127.0.0.1::3000 "$image")" || return 1
+  # Anonymous admin on a loopback-only throwaway container needs no credential; preinstall is off
+  # so the reported versions are the ones bundled in the pinned image, not a catalog download.
+  cid="$(docker run -d -p 127.0.0.1::3000 \
+    -e GF_AUTH_ANONYMOUS_ENABLED=true -e GF_AUTH_ANONYMOUS_ORG_ROLE=Admin \
+    -e GF_PLUGINS_PREINSTALL_DISABLED=true "$image")" || return 1
   port="$(docker port "$cid" 3000/tcp | head -n1 | sed 's/.*://')"
   for _ in $(seq 1 60); do
     health="$(curl -fsS "http://127.0.0.1:${port}/api/health" 2>/dev/null || true)"
@@ -140,7 +144,7 @@ check_grafana_plugins() {
     docker rm -f "$cid" >/dev/null
     return 1
   fi
-  versions="$(curl -fsS -u admin:admin "http://127.0.0.1:${port}/api/plugins?type=datasource")" || status=1
+  versions="$(curl -fsS "http://127.0.0.1:${port}/api/plugins?type=datasource")" || status=1
   docker rm -f "$cid" >/dev/null
   [[ "$status" -eq 0 ]] || return 1
   while IFS=$'\t' read -r plugin minimum; do

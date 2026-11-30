@@ -3778,8 +3778,10 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325).
 - **Grafana's bundled data sources meet their minimum versions.** `scripts/check-monitoring-configs.sh`
   starts the pinned Grafana image and refuses one whose bundled data source plugins fall below
   `monitoring/grafana/plugin-minimums.json` (the Prometheus data source at least `13.2.6`, which fixes
-  CVE-2026-106472; Grafana `13.3.2` bundles `13.3.0`), so a Grafana bump cannot bring an older plugin
-  back unnoticed.
+  CVE-2026-106472; Grafana `13.3.2` bundles `13.2.7`), so a Grafana bump cannot bring an older plugin
+  back unnoticed. The check starts the image with plugin preinstall off and anonymous admin on a
+  loopback port, so it reads the versions the digest bundles, not a catalog download: a Grafana
+  with egress and preinstall on may fetch a newer catalog version at startup.
 - **Dependabot alerts** report a new advisory against `main` between scans.
 
 **Acceptance**
