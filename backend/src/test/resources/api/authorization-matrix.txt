@@ -661,6 +661,7 @@ GET /api/v1/settings | SystemSettingController#getAllSettings | pre=hasRole('ADM
 GET /api/v1/settings/{key} | SystemSettingController#getSetting | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/settings/{key} | SystemSettingController#updateSetting | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/ship-types | ShipTypeController#getAllShipTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/ship-types/loaner-pairs | ShipTypeController#getLoanerPairs | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/ship-types/{id} | ShipTypeController#getShipType | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/ship-types/{id}/concept-override | ShipTypeController#updateConceptOverride | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/ship-types/{id}/visibility | ShipTypeController#updateShipTypeVisibility | pre=hasRole('ADMIN') | url=anyRequest -> authenticated

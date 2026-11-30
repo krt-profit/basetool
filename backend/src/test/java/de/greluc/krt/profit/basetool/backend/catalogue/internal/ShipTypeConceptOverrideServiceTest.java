@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -44,6 +45,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -66,6 +69,9 @@ class ShipTypeConceptOverrideServiceTest {
 
   private static final UUID ID = UUID.fromString("7c0e0000-0000-4000-8000-0000000c0001");
 
+  private static final LiveSyncTopic CATALOGUE_ROOM =
+      LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
+
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private ShipTypeMapper shipTypeMapper;
   @Mock private AuditRecorder auditRecorder;
@@ -87,7 +93,8 @@ class ShipTypeConceptOverrideServiceTest {
             new CatalogueTriggerEffects(
                 new ConceptMarkRecorder(List.of(hangarObserver, missionObserver), auditRecorder),
                 List.of(loanerObserver),
-                adminLiveSync),
+                adminLiveSync,
+                new CatalogueLoanersLiveSync(liveSyncPublisher)),
             liveSyncPublisher);
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any()))
@@ -167,6 +174,24 @@ class ShipTypeConceptOverrideServiceTest {
   }
 
   @Test
+  void aMarkTheOverrideMovesRefreshesTheLoanerColumnOfEveryOpenShipDataPage() {
+    stored(ConceptOverride.AUTOMATIC, ConceptOverride.CONCEPT_SHIP);
+    when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
+            ID, ConceptOverride.CONCEPT_SHIP, 0L))
+        .thenReturn(1);
+    List<ShipTypeStatusChange> marked =
+        changes(ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    when(hangarObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
+    when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
+
+    service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
+
+    verify(liveSyncPublisher).publishAfterCommit(CATALOGUE_ROOM, List.of("loaners"));
+    verify(liveSyncPublisher).publishAfterCommit(CATALOGUE_ROOM, List.of("catalogue"));
+    verify(adminLiveSync).loanerMatrixChanged();
+  }
+
+  @Test
   void anOverrideThatLeavesTheMarkAloneTellsNoObserver() {
     stored(ConceptOverride.AUTOMATIC, ConceptOverride.FLIGHT_READY);
     when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
@@ -175,7 +200,8 @@ class ShipTypeConceptOverrideServiceTest {
 
     service.change(ID, ConceptOverride.FLIGHT_READY, 0L);
 
-    verifyNoInteractions(hangarObserver, missionObserver, loanerObserver);
+    verifyNoInteractions(hangarObserver, missionObserver, loanerObserver, adminLiveSync);
+    verify(liveSyncPublisher, never()).publishAfterCommit(CATALOGUE_ROOM, List.of("loaners"));
   }
 
   @Test

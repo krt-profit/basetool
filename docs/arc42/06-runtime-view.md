@@ -527,7 +527,9 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
    (the effective pairs a member's ship types grant: the revision's pairs without those an
    administrator set to *Do not grant*, plus those set to *Grant*) and `PossibleLoanerTypes`
    (every resolved pair), always through the current mappings, so a mapping edit or a pair
-   override takes effect at once.
+   override takes effect at once. `/ship-data` reads the pairs of the tab „Paare"
+   (`LoanerPairsService`) once per list for its column „Loaner", and every trigger announces
+   `loaners` in the global catalogue room so its open pages follow (REQ-ADMIN-001).
 6. **A rollback.** An administrator puts an earlier kept revision in force again after a danger
    confirmation that shows its dry run (`LoanerRevisionImpacts`); `LoanerMatrixApplications`
    records the application with `mode=ROLLBACK` and runs steps 3 and 5 as for any apply. It holds
@@ -535,6 +537,7 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
 
 Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-matrix.md),
 [REQ-P4K-081](../specs/p4k-catalogue.md),
+[REQ-ADMIN-001](../specs/admin-catalog-completeness.md),
 [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md).
 
 ## 6.19 The loaners follow a trigger
