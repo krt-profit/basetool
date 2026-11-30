@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import java.util.Set;
@@ -104,10 +105,36 @@ public record UnitShipRelease(
    */
   @NotNull
   UnitShipRelease withoutResponsible(@NotNull UUID memberId) {
+    return replacingResponsible(memberId, null);
+  }
+
+  /**
+   * Returns this release with the merge's target as its responsible member when that member is the
+   * merge's source, since the merge moves the source's unit responsibilities onto the target later
+   * in its transaction (REQ-HANGAR-041).
+   *
+   * @param merge the account merge the ship leaves in
+   * @return this release, or a copy whose {@link #responsibleUserId()} is the merge's target
+   */
+  @NotNull
+  UnitShipRelease withResponsibleMerged(@NotNull AccountMerge merge) {
+    return replacingResponsible(merge.source(), merge.target());
+  }
+
+  /**
+   * Returns this release with {@code replacement} as its responsible member when that member is
+   * {@code memberId}.
+   *
+   * @param memberId the member to replace
+   * @param replacement the member named instead, or {@code null} for none
+   * @return this release, or a copy with the replaced responsible member
+   */
+  @NotNull
+  private UnitShipRelease replacingResponsible(@NotNull UUID memberId, @Nullable UUID replacement) {
     if (!memberId.equals(responsibleUserId)) {
       return this;
     }
     return new UnitShipRelease(
-        unitId, unitName, missionId, missionName, missionStatus, null, shipId, shipTypeName);
+        unitId, unitName, missionId, missionName, missionStatus, replacement, shipId, shipTypeName);
   }
 }
