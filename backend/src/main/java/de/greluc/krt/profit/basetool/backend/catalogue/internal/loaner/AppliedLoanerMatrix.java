@@ -63,6 +63,12 @@ public class AppliedLoanerMatrix implements LoanerGrants, PossibleLoanerTypes {
 
   @Override
   @Transactional(readOnly = true)
+  public @NotNull Set<LoanerPair> grantedByConceptShips() {
+    return grantedBy(shipTypes.findConceptShipIds());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public @NotNull Set<LoanerPair> possibleLoaners() {
     return Set.copyOf(applied().pairs());
   }

@@ -233,7 +233,8 @@ One kept revision is **in force**: the one the newest application names
 Applications are never changed or deleted, so the history knows every revision that was ever in
 force. Before the first application no revision is in force and nothing is granted or marked.
 
-- **All or nothing.** The newest kept revision is *pending* while it was never applied. It
+- **All or nothing.** The newest kept revision is *pending* while it was never applied and no
+  rollback set it aside (REQ-HANGAR-039). It
   applies only as a whole and only when every text of it is resolved (REQ-HANGAR-027); until then
   the revision in force stays and the pending one *waits for confirmations*. A failed, reshaped or
   unchanged read keeps no revision and applies none (REQ-HANGAR-022, REQ-HANGAR-023).
@@ -328,7 +329,7 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
   none waits). Every read, mapping write and apply announces `loaner-revisions` in the
   `CATALOGUE_ADMIN` room, on which both pages re-render it in place.
 - **The notice** `LOANER_MATRIX_REVISION_WAITING` goes to the role `ADMIN` (a `ROLE` selector,
-  seeded rule `62200000-0000-0000-0000-000000000068`, `V464`, actor excluded) when a revision
+  seeded rule `62200000-0000-0000-0000-000000000068`, `V471`, actor excluded) when a revision
   starts waiting: a read keeps a revision that waits, or the last confirmation leaves it waiting
   past the threshold. It names the stamp `revision`, the number `open` of open texts and the coded
   `reasonCode` (`OPEN_TEXTS`, `ROW_THRESHOLD`), links to `/admin/loaner-matrix` and can be muted.
@@ -403,7 +404,8 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
 
 - **Which revision.** Any kept revision other than the one in force and the pending one
   (REQ-HANGAR-031), whose texts are all resolved: one in force before, or one that never applied
-  and no longer waits. The pending revision has its own release.
+  and no longer waits, a revision an earlier rollback set aside included. The pending revision has
+  its own release.
 - **The dry run.** „Diese Revision anwenden" in the revision history opens a danger confirmation
   naming the revision and the dry run of REQ-HANGAR-037 against it under the current mappings and
   pair overrides: the members touched, the loaners added and removed and how many of the removed a
@@ -419,8 +421,11 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
   toast name the effect.
 - **It holds until the article changes.** The revision stays in force until a newer revision
   applies; the next new revision is read, waits and applies automatically as usual, measured
-  against the revision now in force. A revision that waits keeps waiting by the same rules, and its
-  waiting notice stays.
+  against the revision now in force. The revision that was pending at the rollback is *set aside*
+  (`loaner_matrix_revision.set_aside_at`): it no longer waits and never applies automatically, so
+  a read that finds the article unchanged keeps the rollback in force; the rollback's applied notice
+  supersedes its waiting notice, and an administrator can put it in force like any earlier kept
+  revision once its texts are resolved.
 - **No master switch.** Loaners start with the first applied revision and stay; nothing turns them
   all off. A single type's loaners stop through the concept-ship override *Flight ready*
   (REQ-P4K-081), by ignoring its text (REQ-HANGAR-027) or with *Do not grant* (REQ-HANGAR-038).
@@ -552,7 +557,9 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
   (`LoanerPairOverridesIntegrationTest`).
 - [x] A rollback puts an earlier revision in force with the counts its dry run showed and records
   `mode=ROLLBACK`; the revision in force, the pending one and one with an open text are refused;
-  the next new revision applies as usual (`LoanerMatrixRollbackIntegrationTest`).
+  a revision that waited past the threshold is set aside, so a read that finds the article
+  unchanged does not apply it; the next new revision applies as usual
+  (`LoanerMatrixRollbackIntegrationTest`).
 - [x] `basetool_loaner_matrix_flags` counts the resting pairs and the flagged overrides
   (`LoanerMatrixFlagGaugesTest`); `LoanerMassRemoval` counts pair-override removals
   (`monitoring/prometheus/tests/loaner_mass_removal_test.yml`).

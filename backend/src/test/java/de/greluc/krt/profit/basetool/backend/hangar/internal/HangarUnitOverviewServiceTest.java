@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCounts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
@@ -101,8 +102,7 @@ class HangarUnitOverviewServiceTest {
         .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
     ShipType arrow = shipType("Arrow");
     when(shipRepository.countShipsByType(false, squadronId, Set.of(), null, pageable))
-        .thenReturn(
-            new PageImpl<>(List.<Object[]>of(new Object[] {arrow, 2L, 1L, 1L}), pageable, 1));
+        .thenReturn(new PageImpl<>(List.of(new ShipTypeCounts(arrow, 2L, 1L, 1L)), pageable, 1));
     Ship own = shipOf(arrow, "ada", squadronId);
     Ship loaner = shipOf(arrow, "bob", squadronId);
     loaner.setOrigin(ShipOrigin.LOANER);
@@ -163,8 +163,8 @@ class HangarUnitOverviewServiceTest {
     when(requestScopeResolver.currentUnitOverviewScope())
         .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
     ShipType fighter = shipType("Fighter");
-    Page<Object[]> counts =
-        new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 1L, 1L, 0L}), pageable, 1);
+    Page<ShipTypeCounts> counts =
+        new PageImpl<>(List.of(new ShipTypeCounts(fighter, 1L, 1L, 0L)), pageable, 1);
     when(shipRepository.countShipsByType(false, squadronId, Set.of(), null, pageable))
         .thenReturn(counts);
     Ship inScopeShip = shipOf(fighter, "pilot", squadronId);
@@ -193,8 +193,7 @@ class HangarUnitOverviewServiceTest {
     ShipType fighter = shipType("Fighter");
     when(shipRepository.countShipsByType(
             eq(false), isNull(), eq(Set.of(reachedUnit, foreignUnit)), isNull(), eq(pageable)))
-        .thenReturn(
-            new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 3L, 0L, 0L}), pageable, 1));
+        .thenReturn(new PageImpl<>(List.of(new ShipTypeCounts(fighter, 3L, 0L, 0L)), pageable, 1));
     Ship reached = shipOf(fighter, "reached", reachedUnit);
     Ship foreign = shipOf(fighter, "foreign", foreignUnit);
     Ship ownerless = shipOf(fighter, "ownerless", null);
@@ -219,7 +218,7 @@ class HangarUnitOverviewServiceTest {
     Pageable pageable = PageRequest.of(0, 10);
     when(requestScopeResolver.currentUnitOverviewScope())
         .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
-    Page<Object[]> empty = new PageImpl<>(List.of(), pageable, 0);
+    Page<ShipTypeCounts> empty = new PageImpl<>(List.of(), pageable, 0);
     when(shipRepository.countShipsByType(
             eq(false), eq(squadronId), eq(Set.of()), any(), eq(pageable)))
         .thenReturn(empty);

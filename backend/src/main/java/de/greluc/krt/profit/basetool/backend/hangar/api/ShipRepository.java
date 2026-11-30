@@ -45,12 +45,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ShipRepository extends JpaRepository<Ship, UUID> {
 
+  /** The JPQL constructor of a {@link ShipTypeCounts} row. */
+  String SHIP_TYPE_COUNTS =
+      "de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository$ShipTypeCounts";
+
+  /** The JPQL path of the loaner origin, the one spelling every fragment uses. */
+  String LOANER_ORIGIN = " de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER ";
+
   /**
    * The ship aliased {@code s} is no loaner the system keeps (REQ-HANGAR-035): the exchange's ship
    * reads and writes and the hangar import see only the member's own ships.
    */
-  String NOT_LOANER =
-      " s.origin <> de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER ";
+  String NOT_LOANER = " s.origin <>" + LOANER_ORIGIN;
+
+  /** The ship aliased {@code s} is a loaner the system keeps (REQ-HANGAR-035). */
+  String IS_LOANER = " s.origin =" + LOANER_ORIGIN;
 
   /**
    * A member's own ships with their type, location and org unit, as the exchange reads them; a
@@ -124,9 +133,7 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @param owner the member
    * @return {@code true} when the member holds a loaner of that id
    */
-  @Query(
-      "SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND s.owner.id = :owner"
-          + " AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER")
+  @Query("SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + IS_LOANER)
   boolean isLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
@@ -138,9 +145,7 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return the loaner, locked for this transaction, if the member holds a loaner of that id
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query(
-      "SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner"
-          + " AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER")
+  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + IS_LOANER)
   Optional<Ship> lockLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
@@ -241,7 +246,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * reads ids only and names nothing of the query around it.
    */
   String HIDDEN_LOANER =
-      " (s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER"
+      " ("
+          + IS_LOANER
           + " AND EXISTS (SELECT hideMark FROM LoanerHideMark hideMark"
           + " WHERE hideMark.ownerId = s.owner.id AND hideMark.shipTypeId = s.shipType.id)) ";
 
@@ -281,6 +287,16 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   boolean isHiddenLoaner(@Param("id") UUID id);
 
   /**
+   * Picks the hidden loaners out of the given hangar entries (REQ-HANGAR-044), for the marks of one
+   * page of the hangar lists and the selection of a hide or show; nothing is locked.
+   *
+   * @param ids the entries, not empty
+   * @return the ids of the hidden loaners among them
+   */
+  @Query("SELECT s.id FROM Ship s WHERE s.id IN :ids AND" + HIDDEN_LOANER)
+  List<UUID> findHiddenLoanerIds(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Counts a member's shown loaners, the mass-change guard's denominator of the exchange's loaner
    * change sets, which count a hide as a removal (REQ-XCH-060).
    *
@@ -288,8 +304,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return the number of loaners the member holds and has not hidden
    */
   @Query(
-      "SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner"
-          + " AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER"
+      "SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner AND"
+          + IS_LOANER
           + " AND"
           + NOT_HIDDEN_LOANER)
   long countShownLoanersOf(@Param("owner") UUID owner);
@@ -541,13 +557,11 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * loaners only, {@code false} the member's own ships only, {@code null} both.
    */
   String MY_SHIPS_KIND_FILTER =
-      """
-      AND (:loaners IS NULL
-      OR (:loaners = true
-      AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER)
-      OR (:loaners = false
-      AND s.origin <> de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER))
-      """;
+      " AND (:loaners IS NULL OR (:loaners = true AND"
+          + IS_LOANER
+          + ") OR (:loaners = false AND"
+          + NOT_LOANER
+          + ")) ";
 
   /**
    * The personal-hangar switch „Ausgeblendete Loaner zeigen" (REQ-HANGAR-044): {@code false} leaves
@@ -565,22 +579,18 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * that type (REQ-HANGAR-042), with the row id as the stable tiebreaker.
    */
   String MY_SHIPS_ORDER =
-      """
-      ORDER BY
-      LOWER(COALESCE(m.name, '')) ASC,
-      LOWER(COALESCE(st.name, '')) ASC,
-      CASE WHEN s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER
-      THEN 1 ELSE 0 END ASC,
-      CASE WHEN s.insurance = 'LTI' THEN 1
-      WHEN s.insurance IS NULL OR s.insurance = '0' THEN 3
-      ELSE 2 END ASC,
-      CASE WHEN s.insurance IS NULL OR s.insurance = 'LTI' OR s.insurance = '0' THEN 0
-      ELSE cast(s.insurance as integer) END DESC,
-      LOWER(COALESCE(l.name, '')) ASC,
-      CASE WHEN s.fitted = true THEN 0 ELSE 1 END ASC,
-      LOWER(COALESCE(s.name, '')) ASC,
-      s.id ASC
-      """;
+      " ORDER BY LOWER(COALESCE(m.name, '')) ASC, LOWER(COALESCE(st.name, '')) ASC,"
+          + " CASE WHEN"
+          + IS_LOANER
+          + "THEN 1 ELSE 0 END ASC,"
+          + " CASE WHEN s.insurance = 'LTI' THEN 1"
+          + " WHEN s.insurance IS NULL OR s.insurance = '0' THEN 3 ELSE 2 END ASC,"
+          + " CASE WHEN s.insurance IS NULL OR s.insurance = 'LTI' OR s.insurance = '0' THEN 0"
+          + " ELSE cast(s.insurance as integer) END DESC,"
+          + " LOWER(COALESCE(l.name, '')) ASC,"
+          + " CASE WHEN s.fitted = true THEN 0 ELSE 1 END ASC,"
+          + " LOWER(COALESCE(s.name, '')) ASC,"
+          + " s.id ASC ";
 
   /**
    * One page of the calling user's own ships, ordered server-side by the hangar's multi-key
@@ -688,17 +698,17 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @param query optional case-insensitive contains-filter on ship-type/manufacturer name; {@code
    *     null} returns every type in scope
    * @param pageable page request (sortable by {@code shipType.name})
-   * @return one row per ship type: {@code [ShipType, totalCount, fittedCount, loanerCount]}
+   * @return one row per ship type with its counts
    */
   @Query(
       value =
-          """
-          SELECT s.shipType, COUNT(s), SUM(CASE WHEN s.fitted = true THEN 1 ELSE 0 END),
-          SUM(CASE WHEN s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER
-          THEN 1 ELSE 0 END)
-          FROM Ship s LEFT JOIN s.shipType.manufacturer m
-          WHERE
-          """
+          "SELECT new "
+              + SHIP_TYPE_COUNTS
+              + "(s.shipType, COUNT(s), SUM(CASE WHEN s.fitted = true THEN 1 ELSE 0 END),"
+              + " SUM(CASE WHEN"
+              + IS_LOANER
+              + "THEN 1 ELSE 0 END))"
+              + " FROM Ship s LEFT JOIN s.shipType.manufacturer m WHERE"
               + ShipScope.TRIPLE
               + " AND"
               + COUNTS_FOR_READINESS
@@ -714,7 +724,7 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
               + " AND"
               + COUNTS_FOR_READINESS
               + OVERVIEW_SEARCH)
-  Page<Object[]> countShipsByType(
+  Page<ShipTypeCounts> countShipsByType(
       @Param("isAdminAllScope") boolean isAdminAllScope,
       @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
       @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds,
@@ -853,4 +863,14 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @param count the number of its ships in scope, at least one
    */
   record ShipTypeCount(@NotNull ShipType shipType, long count) {}
+
+  /**
+   * One row of {@link #countShipsByType}: a ship type with its ships in scope.
+   *
+   * @param shipType the ship type
+   * @param total the number of its ships in scope, at least one
+   * @param fitted how many of them are fitted
+   * @param loaners how many of them are loaners
+   */
+  record ShipTypeCounts(@NotNull ShipType shipType, long total, long fitted, long loaners) {}
 }

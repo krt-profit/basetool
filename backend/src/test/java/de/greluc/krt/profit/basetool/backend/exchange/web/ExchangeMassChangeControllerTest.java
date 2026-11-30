@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -172,7 +173,8 @@ class ExchangeMassChangeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.clientName").value("VerseKit"))
         .andExpect(jsonPath("$.dryRun").value(true))
-        .andExpect(jsonPath("$.applied").value(6));
+        .andExpect(jsonPath("$.applied").value(6))
+        .andExpect(jsonPath("$.hiddenLoaners").doesNotExist());
     assertThat(owned()).hasSize(6);
 
     massChange("confirm", staged("blueprints", changeSet))
@@ -228,7 +230,10 @@ class ExchangeMassChangeControllerTest {
     massChange("preview", staged("loaners", changeSet))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.resource").value("loaners"))
-        .andExpect(jsonPath("$.applied").value(5));
+        .andExpect(jsonPath("$.applied").value(5))
+        .andExpect(jsonPath("$.hiddenLoaners.length()").value(5))
+        .andExpect(jsonPath("$.hiddenLoaners[0].name").value(startsWith("Loaner 0 ")))
+        .andExpect(jsonPath("$.hiddenLoaners[4].name").value(startsWith("Loaner 4 ")));
     assertThat(hiddenMarks()).isZero();
 
     massChange("confirm", staged("loaners", changeSet))

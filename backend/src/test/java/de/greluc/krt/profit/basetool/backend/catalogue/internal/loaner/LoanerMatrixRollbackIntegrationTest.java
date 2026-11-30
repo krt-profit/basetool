@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -78,11 +79,7 @@ class LoanerMatrixRollbackIntegrationTest {
   private static final String[][] SECOND = {{"Kraken", "Polaris"}, {"Hull E", "Arrow"}};
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
   @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private LoanerMatrixOverviewService overviews;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
@@ -103,11 +100,8 @@ class LoanerMatrixRollbackIntegrationTest {
   @BeforeEach
   void setUp() {
     jdbc.update("DELETE FROM loaner_pair_override");
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    matrix = LoanerMatrixFixture.reset(context);
     admin = user("rollback-admin");
     kraken = shipType("Kraken", false);
     hullE = shipType("Hull E", false);
@@ -192,6 +186,34 @@ class LoanerMatrixRollbackIntegrationTest {
     matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Hull E", "Arrow"}, {"Hull E", "Mole"}});
 
     assertThat(modes()).containsExactly("AUTOMATIC", "AUTOMATIC", "ROLLBACK", "AUTOMATIC");
+  }
+
+  @Test
+  void aRollbackSetsAsideTheRevisionThatWaits_soAnUnchangedReadKeepsTheRollbackInForce()
+      throws Exception {
+    User ada = user("rollback-waiting-ada");
+    ship(ada, kraken);
+    UUID first = applyFirst();
+    matrix.keep(SECOND);
+    UUID waiting = matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull E", "Mole"}});
+    assertThat(overviews.waiting())
+        .as("it drops both rows of the revision in force")
+        .satisfies(
+            banner -> assertThat(banner.reason()).isEqualTo(LoanerWaitingReason.ROW_THRESHOLD));
+    events.clear();
+
+    perform(post(BASE + "/revisions/{id}/rollback", first)).andExpect(status().isOk());
+    revisions.confirmUnchanged(Instant.now(), UUID.randomUUID());
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(modes()).containsExactly("AUTOMATIC", "AUTOMATIC", "ROLLBACK");
+    assertThat(loanerTypes(ada)).containsExactlyInAnyOrder(polaris.getId(), mole.getId());
+    assertThat(overviews.waiting()).isNull();
+    assertThat(notices(NotificationEventType.LOANER_MATRIX_REVISION_APPLIED))
+        .as("the rollback supersedes the waiting notice")
+        .hasSize(1);
+    assertThat(applicable(waiting)).as("an administrator can still put it in force").isTrue();
   }
 
   private UUID applyFirst() {

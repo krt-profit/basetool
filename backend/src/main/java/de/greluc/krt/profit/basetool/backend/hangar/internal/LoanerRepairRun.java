@@ -83,7 +83,7 @@ class LoanerRepairRun {
    * Takes the member's loaner locks and brings their loaners in line, inside the caller's
    * transaction.
    *
-   * @param member the member
+   * @param member the member whose loaners are repaired
    * @return what changed, empty when the member's loaners matched
    */
   private @NotNull LoanerReconcile repair(@NotNull UUID member) {

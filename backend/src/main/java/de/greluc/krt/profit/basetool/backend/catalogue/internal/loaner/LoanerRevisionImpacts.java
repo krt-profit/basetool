@@ -43,7 +43,7 @@ public class LoanerRevisionImpacts {
   private final LoanerPairOverrideRepository overrides;
   private final ShipTypeRepository shipTypes;
   private final LoanerImpactPreview impactPreview;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Computes what putting an earlier kept revision in force again would do now.

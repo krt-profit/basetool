@@ -23,12 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
@@ -43,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -60,12 +56,8 @@ class ExchangeShipLoanerCountsIntegrationTest {
   private static final String TAG = "Xlc" + UUID.randomUUID().toString().substring(0, 8);
   private static final String LTI = "{\"kind\":\"LTI\"}";
 
+  @Autowired private ApplicationContext context;
   @Autowired private ExchangeShipWriteService writeService;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private RoleRepository roleRepository;
@@ -79,13 +71,10 @@ class ExchangeShipLoanerCountsIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     kraken = shipType("Kraken", false);
     polaris = shipType("Polaris", true);
     ShipType mole = shipType("Mole", true);
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}});
     matrix.mapShip("Kraken", kraken);
     matrix.mapLoaner("Polaris", polaris);

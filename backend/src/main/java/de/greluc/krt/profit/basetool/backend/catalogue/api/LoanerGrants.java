@@ -43,4 +43,14 @@ public interface LoanerGrants {
   @NotNull
   @Unmodifiable
   Set<LoanerPair> grantedBy(@NotNull Collection<UUID> shipTypeIds);
+
+  /**
+   * Lists the pairs every concept ship grants, the hidden types included: the matrix as members see
+   * it on {@code /ship-data}.
+   *
+   * @return the granted pairs, each once
+   */
+  @NotNull
+  @Unmodifiable
+  Set<LoanerPair> grantedByConceptShips();
 }

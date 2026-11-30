@@ -42,7 +42,7 @@ public enum LoanerPairMark {
   /**
    * Marks one pair of the tab „Paare".
    *
-   * @param pair the pair
+   * @param pair the pair as the tab lists it, with its setting and flags
    * @return its mark
    */
   static @NotNull LoanerPairMark of(@NotNull LoanerPairDto pair) {

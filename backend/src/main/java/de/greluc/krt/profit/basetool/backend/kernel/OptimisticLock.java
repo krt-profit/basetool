@@ -93,9 +93,21 @@ public final class OptimisticLock {
       long clientVersion,
       @NotNull Class<?> entityType,
       @Nullable Object identifier) {
-    if (persistedVersion == null || persistedVersion != clientVersion) {
+    if (!isCurrent(persistedVersion, clientVersion)) {
       throw conflict(entityType, identifier, persistedVersion, clientVersion);
     }
+  }
+
+  /**
+   * Tells whether {@link #checkRequired} would pass, for a caller that refuses a stale version in
+   * its own way instead of raising 409, such as one op of an exchange change set.
+   *
+   * @param persistedVersion the entity's current {@code @Version}; {@code null} is never current
+   * @param clientVersion the caller's last-seen version
+   * @return {@code true} when the persisted version is present and equals {@code clientVersion}
+   */
+  public static boolean isCurrent(@Nullable Long persistedVersion, long clientVersion) {
+    return persistedVersion != null && persistedVersion == clientVersion;
   }
 
   /**

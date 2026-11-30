@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Map;
@@ -84,8 +85,8 @@ class LoanerRepairRunTest {
     verify(memberLoaners).lock(DRIFTED);
     assertThat(
             registry
-                .get(LoanerMetrics.LOANER_REPAIRS)
-                .tag(LoanerMetrics.TAG_CHANGE, LoanerMetrics.ADDED)
+                .get(HangarMetricNames.LOANER_REPAIRS)
+                .tag(HangarMetricNames.TAG_CHANGE, HangarMetricNames.LOANER_CHANGE_ADDED)
                 .counter()
                 .count())
         .isEqualTo(1.0);

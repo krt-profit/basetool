@@ -27,8 +27,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reads the {@link LoanerMatrixState} from the kept revisions and their applications
- * (REQ-HANGAR-031). The newest kept revision is pending while it was never applied; it waits while
- * a text of it is open, or while it drops more than half of the rows of the revision in force.
+ * (REQ-HANGAR-031). The newest kept revision is pending while it was never applied and no rollback
+ * set it aside (REQ-HANGAR-039); it waits while a text of it is open, or while it drops more than
+ * half of the rows of the revision in force.
  */
 @Component
 @RequiredArgsConstructor
@@ -57,6 +58,7 @@ class LoanerMatrixStates {
     LoanerMatrixState.Pending pending =
         revisions
             .findFirstByOrderByFirstReadAtDesc()
+            .filter(newest -> newest.getSetAsideAt() == null)
             .filter(newest -> !applications.existsByRevisionId(newest.getId()))
             .map(newest -> pending(newest, inForce))
             .orElse(null);

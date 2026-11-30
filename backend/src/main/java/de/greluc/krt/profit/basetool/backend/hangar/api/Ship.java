@@ -213,6 +213,15 @@ public class Ship extends AbstractEntity<UUID> {
   }
 
   /**
+   * Reads the owning org unit's id without initialising the lazy reference.
+   *
+   * @return the unit's id, or {@code null} for a ship in no unit
+   */
+  public @Nullable UUID owningOrgUnitId() {
+    return owningOrgUnit == null ? null : owningOrgUnit.getId();
+  }
+
+  /**
    * Whether the stored insurance fits the row, checked by Bean Validation on every write: a loaner
    * has none, every other ship a non-blank one.
    *

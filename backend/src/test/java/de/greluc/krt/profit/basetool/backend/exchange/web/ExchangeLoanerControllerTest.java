@@ -42,10 +42,10 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -57,6 +57,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -90,14 +91,13 @@ class ExchangeLoanerControllerTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MeterRegistry meterRegistry;
 
+  @RegisterExtension final CommittedRows committed = new CommittedRows();
+
   private MockMvc mockMvc;
   private UUID member;
   private UUID other;
   private String client;
   private boolean wasEnabled;
-  private final List<UUID> shipTypes = new ArrayList<>();
-  private final List<UUID> locations = new ArrayList<>();
-  private final List<UUID> orgUnits = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
@@ -114,7 +114,7 @@ class ExchangeLoanerControllerTest {
     registered.setStatus(ExchangeClientStatus.ACTIVE);
     registered.setCapabilities(
         EnumSet.of(ExchangeCapability.CONNECT, ExchangeCapability.HANGAR_READ));
-    clientRepository.saveAndFlush(registered);
+    committed.exchangeClient(clientRepository.saveAndFlush(registered).getId());
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
     wasEnabled = settings.isEnabled();
@@ -123,18 +123,7 @@ class ExchangeLoanerControllerTest {
   }
 
   @AfterEach
-  void tearDown() {
-    jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
-    for (UUID id : List.of(member, other)) {
-      jdbc.update("DELETE FROM hangar_loaner_hidden WHERE owner_id = ?", id);
-      jdbc.update("DELETE FROM ship WHERE owner_id = ?", id);
-      jdbc.update("DELETE FROM org_unit_membership WHERE user_id = ?", id);
-      jdbc.update("DELETE FROM user_roles WHERE user_id = ?", id);
-      jdbc.update("DELETE FROM app_user WHERE id = ?", id);
-    }
-    shipTypes.forEach(id -> jdbc.update("DELETE FROM ship_type WHERE id = ?", id));
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
-    orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
+  void restoreExchangeSwitch() {
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
     settings.setEnabled(wasEnabled);
@@ -400,7 +389,7 @@ class ExchangeLoanerControllerTest {
   /**
    * Builds the JSON path of one loaner's entry on a page.
    *
-   * @param loaner the loaner
+   * @param loaner the loaner's id
    * @return the filter path
    */
   private static @NotNull String entry(@NotNull UUID loaner) {
@@ -434,8 +423,8 @@ class ExchangeLoanerControllerTest {
   /**
    * Reads the member's loaner feed from a cursor.
    *
-   * @param cursor the cursor
-   * @return the page
+   * @param cursor the feed cursor an earlier page ended with
+   * @return the page's body
    * @throws Exception if the request fails
    */
   private @NotNull String feedFrom(@NotNull String cursor) throws Exception {
@@ -464,8 +453,8 @@ class ExchangeLoanerControllerTest {
   /**
    * Performs a request.
    *
-   * @param request the request
-   * @return the result
+   * @param request the relayed request
+   * @return the response to assert on
    * @throws Exception if the request fails
    */
   private ResultActions read(@NotNull MockHttpServletRequestBuilder request) throws Exception {
@@ -475,7 +464,7 @@ class ExchangeLoanerControllerTest {
   /**
    * Inserts and commits an own ship.
    *
-   * @param owner the owner
+   * @param owner the member who owns the ship
    * @param type the ship type
    * @return the ship's id
    */
@@ -496,7 +485,7 @@ class ExchangeLoanerControllerTest {
    * @param owner the member holding it
    * @param type the loaner type
    * @param location the location, or {@code null}
-   * @param grantingTypes the granting types
+   * @param grantingTypes the types of the member's ships that grant it
    * @return the loaner's id
    */
   private @NotNull UUID loaner(
@@ -533,9 +522,9 @@ class ExchangeLoanerControllerTest {
   }
 
   /**
-   * Seeds an org unit.
+   * Seeds an active special command.
    *
-   * @return its id
+   * @return the new unit's id
    */
   private @NotNull UUID orgUnit() {
     UUID id = UUID.randomUUID();
@@ -545,45 +534,42 @@ class ExchangeLoanerControllerTest {
         id,
         "Unit " + id,
         "U" + id.toString().substring(0, 8));
-    orgUnits.add(id);
-    return id;
+    return committed.orgUnit(id);
   }
 
   /**
-   * Seeds a ship type.
+   * Seeds a ship type, its name made unique by its id.
    *
-   * @param name the name
-   * @return its id
+   * @param name the name before the id
+   * @return the new type's id
    */
   private @NotNull UUID shipType(@NotNull String name) {
     UUID id = UUID.randomUUID();
     jdbc.update("INSERT INTO ship_type (id, name) VALUES (?, ?)", id, name + " " + id);
-    shipTypes.add(id);
-    return id;
+    return committed.shipType(id);
   }
 
   /**
-   * Seeds a location.
+   * Seeds a visible location on a city of its own.
    *
-   * @param name the unique name
-   * @return its id
+   * @param name the location's unique name
+   * @return the new location's id
    */
   private @NotNull UUID location(@NotNull String name) {
     UUID id = UUID.randomUUID();
-    TestPlaces.insertLocation(jdbc, id, name);
-    locations.add(id);
+    committed.city(TestPlaces.insertLocation(jdbc, id, name));
     return id;
   }
 
   /**
-   * Seeds a member.
+   * Seeds an active KRT member.
    *
-   * @param username the username prefix
-   * @return the member
+   * @param username the username prefix, made unique by a random suffix
+   * @return the saved member
    */
   private @NotNull User user(@NotNull String username) {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername(username + "-" + UUID.randomUUID());
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
     user.setInKeycloak(true);
@@ -594,8 +580,8 @@ class ExchangeLoanerControllerTest {
   /**
    * Adds the gateway's identity and the relay headers with the read capability for the member.
    *
-   * @param request the request
-   * @return the request
+   * @param request the request to relay
+   * @return the same request, relayed
    */
   private @NotNull MockHttpServletRequestBuilder relayed(
       @NotNull MockHttpServletRequestBuilder request) {
@@ -605,9 +591,9 @@ class ExchangeLoanerControllerTest {
   /**
    * Adds the gateway's identity and the relay headers with the read capability for one member.
    *
-   * @param request the request
+   * @param request the request to relay
    * @param who the member the client acts for
-   * @return the request
+   * @return the same request, relayed
    */
   private @NotNull MockHttpServletRequestBuilder relayedFor(
       @NotNull MockHttpServletRequestBuilder request, @NotNull UUID who) {
@@ -617,10 +603,10 @@ class ExchangeLoanerControllerTest {
   /**
    * Adds the gateway's identity and the relay headers.
    *
-   * @param request the request
+   * @param request the request to relay
    * @param capabilities the relayed capabilities
    * @param who the member the client acts for
-   * @return the request
+   * @return the same request, relayed
    */
   private @NotNull MockHttpServletRequestBuilder relayedWith(
       @NotNull MockHttpServletRequestBuilder request,

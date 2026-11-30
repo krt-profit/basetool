@@ -17,27 +17,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.hangar.api;
+package de.greluc.krt.profit.basetool.backend.platform.internal;
 
-/**
- * The kinds of entry „Meine Schiffe" lists, the filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042):
- * the member's own ships and the loaners the system keeps for them.
- */
-public enum HangarEntryKind {
-  /** A ship the member owns, of any origin but {@link ShipOrigin#LOANER}. */
-  SHIP,
-  /** A loaner the member's ships grant (REQ-HANGAR-035). */
-  LOANER;
+import java.time.Clock;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Provides the clock a component takes by constructor injection, so a test can pass its own. */
+@Configuration(proxyBeanMethods = false)
+public class ClockConfig {
 
   /**
-   * Whether the entries of this kind are loaners, the flag the list query filters on.
+   * The system clock in UTC.
    *
-   * @return {@code true} for {@link #LOANER}
+   * @return the clock every injected {@link Clock} reads
    */
-  public boolean loaners() {
-    return switch (this) {
-      case SHIP -> false;
-      case LOANER -> true;
-    };
+  @Bean
+  @NotNull
+  public Clock clock() {
+    return Clock.systemUTC();
   }
 }

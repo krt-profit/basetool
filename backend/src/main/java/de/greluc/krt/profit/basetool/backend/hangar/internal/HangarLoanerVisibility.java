@@ -31,7 +31,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -67,16 +67,19 @@ public class HangarLoanerVisibility {
   private final AuditRecorder auditRecorder;
   private final HangarAdminNotifier adminNotifier;
   private final HangarUnitLiveSync unitLiveSync;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
-   * Lists the loaner types a member hid, for the marks of one page of the hangar lists.
+   * Picks the hidden loaners out of the listed entries of a member's hangar, for the marks of one
+   * page of the hangar lists, through the one rule every reader applies ({@link
+   * ShipRepository#HIDDEN_LOANER}).
    *
-   * @param owner the member
-   * @return the hidden types' ids
+   * @param entries the listed entries
+   * @return the ids of the hidden loaners among them
    */
-  public @NotNull @Unmodifiable Set<UUID> hiddenTypes(@NotNull UUID owner) {
-    return Set.copyOf(marks.findHiddenShipTypeIds(owner));
+  public @NotNull @Unmodifiable Set<UUID> hiddenAmong(@NotNull Collection<Ship> entries) {
+    List<UUID> loaners = entries.stream().filter(Ship::isLoaner).map(Ship::getId).toList();
+    return loaners.isEmpty() ? Set.of() : Set.copyOf(shipRepository.findHiddenLoanerIds(loaners));
   }
 
   /**
@@ -192,27 +195,20 @@ public class HangarLoanerVisibility {
                 .findFirst(),
             "Loaner not found");
     ShipOwnership.requireOwner(loaner, userId);
-    UUID shipTypeId = loaner.getShipType().getId();
-    boolean changed =
-        hidden
-            ? marks.hide(userId, shipTypeId, Instant.now(clock)) > 0
-            : marks.show(userId, List.of(shipTypeId)) > 0;
-    if (!changed) {
+    if (shipRepository.isHiddenLoaner(loanerId) == hidden) {
       return new Change(loaner, false, 0);
     }
+    int detached = mark(userId, List.of(loaner), hidden);
     AuditDetails details = AuditDetails.of("hidden", hidden);
-    int detached = 0;
     if (hidden) {
-      detached = shipLeavesMissionsObserver.shipLeaves(loanerId, ShipLeaveCause.LOANER_HIDDEN);
       details = details.with("detachedUnits", detached);
     }
     auditRecorder.record(
         AuditEventType.HANGAR_LOANER_VISIBILITY_CHANGED,
-        shipTypeId,
+        loaner.getShipType().getId(),
         loaner.getShipType().getName(),
         userId,
         details);
-    unitLiveSync.shipsChanged(Arrays.asList(loaner.getOwningOrgUnit()));
     return new Change(loaner, true, detached);
   }
 
@@ -228,42 +224,60 @@ public class HangarLoanerVisibility {
   private @NotNull BulkChange changeAll(
       @NotNull UUID userId, @NotNull List<UUID> shipIds, boolean hidden) {
     locks.forMembers(List.of(userId));
-    Set<UUID> hiddenTypes = hiddenTypes(userId);
+    Set<UUID> hiddenLoaners =
+        shipIds.isEmpty() ? Set.of() : Set.copyOf(shipRepository.findHiddenLoanerIds(shipIds));
     BulkShipSelection selection =
         BulkShipSelection.lock(
             shipRepository,
             userId,
             shipIds,
-            ship -> ship.isLoaner() && hiddenTypes.contains(ship.getShipType().getId()) != hidden);
+            ship -> ship.isLoaner() && hiddenLoaners.contains(ship.getId()) != hidden);
     List<Ship> changing = selection.changing();
     int skipped = selection.skipped();
     if (changing.isEmpty()) {
       return new BulkChange(List.of(), new LoanerBulkVisibilityResultDto(0, skipped));
     }
+    int detached = mark(userId, changing, hidden);
     AuditDetails details =
         AuditDetails.of("hidden", hidden).with("changed", changing.size()).with("skipped", skipped);
     if (hidden) {
-      Instant now = Instant.now(clock);
-      int detached = 0;
-      for (Ship loaner : changing) {
+      details = details.with("detachedUnits", detached);
+    }
+    auditRecorder.record(
+        AuditEventType.HANGAR_LOANERS_BULK_VISIBILITY_CHANGED, null, null, userId, details);
+    return new BulkChange(changing, new LoanerBulkVisibilityResultDto(changing.size(), skipped));
+  }
+
+  /**
+   * Sets or clears the marks of loaners whose mark changes: a hidden loaner leaves its mission
+   * units with the gap cause {@link ShipLeaveCause#LOANER_HIDDEN}, and the unit overviews of the
+   * loaners' units refresh after the commit.
+   *
+   * @param userId the loaners' holder
+   * @param loaners the loaners, each in the other state than requested, locked
+   * @param hidden the requested state
+   * @return how many mission units released the loaners; 0 for a show
+   */
+  private int mark(@NotNull UUID userId, @NotNull List<Ship> loaners, boolean hidden) {
+    int detached = 0;
+    if (hidden) {
+      Instant now = clock.instant();
+      for (Ship loaner : loaners) {
         marks.hide(userId, loaner.getShipType().getId(), now);
         detached +=
             shipLeavesMissionsObserver.shipLeaves(loaner.getId(), ShipLeaveCause.LOANER_HIDDEN);
       }
-      details = details.with("detachedUnits", detached);
     } else {
-      marks.show(userId, changing.stream().map(loaner -> loaner.getShipType().getId()).toList());
+      marks.show(userId, loaners.stream().map(loaner -> loaner.getShipType().getId()).toList());
     }
-    auditRecorder.record(
-        AuditEventType.HANGAR_LOANERS_BULK_VISIBILITY_CHANGED, null, null, userId, details);
-    unitLiveSync.shipsChanged(changing.stream().map(Ship::getOwningOrgUnit).toList());
-    return new BulkChange(changing, new LoanerBulkVisibilityResultDto(changing.size(), skipped));
+    unitLiveSync.shipsChanged(loaners.stream().map(Ship::getOwningOrgUnit).toList());
+    return detached;
   }
 
   /**
    * The outcome of hiding or showing one loaner.
    *
-   * @param loaner the loaner
+   * @param loaner the loaner, locked
    * @param changed whether its mark changed
    * @param detachedUnits how many mission units released the loaner because it was hidden
    */

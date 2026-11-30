@@ -111,7 +111,7 @@ class P4kConceptOverrideReportTest {
    *
    * @param name its name, made unique
    * @param p4kUuid its P4K GUID, or {@code null}
-   * @param override the override
+   * @param override the concept-ship override it is saved with
    * @return the ship type as saved
    */
   private ShipType overridden(String name, UUID p4kUuid, ConceptOverride override) {

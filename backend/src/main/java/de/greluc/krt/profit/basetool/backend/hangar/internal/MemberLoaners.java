@@ -50,7 +50,7 @@ class MemberLoaners {
   /**
    * Brings the member's loaners in line with their ships; the caller took {@link #lock(UUID)}.
    *
-   * @param member the member
+   * @param member the member whose ships the write changed
    * @param trigger the write
    * @return what changed
    */

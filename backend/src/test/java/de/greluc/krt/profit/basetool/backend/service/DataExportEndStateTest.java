@@ -58,6 +58,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.MaterialClaim;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderParticipationRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.MaterialClaimRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
@@ -77,6 +78,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -257,13 +259,14 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO ship (id, version, created_at, updated_at, ship_type_id, location_id,"
               + " fitted, owner_id, owning_org_unit_id, owning_org_unit_version, origin,"
-              + " origin_locked) VALUES (?, 0, now(), now(), ?, ?, FALSE, ?, ?, 0, 'LOANER',"
-              + " FALSE)",
+              + " origin_locked, loaner_granting_types) VALUES (?, 0, now(), now(), ?, ?, FALSE, ?,"
+              + " ?, 0, 'LOANER', FALSE, CAST(? AS uuid[]))",
           UUID.randomUUID(),
           loanerType.getId(),
           location.getId(),
           owner.getId(),
-          squadron.getId());
+          squadron.getId(),
+          UuidArrayLiteral.of(List.of(shipType.getId())));
       jdbc.update(
           "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?,"
               + " now())",

@@ -95,6 +95,7 @@ class LoanerMatrixApplyIntegrationTest {
   @Autowired private LoanerMatrixRevisions revisions;
   @Autowired private LoanerMatrixTextRepository texts;
   @Autowired private LoanerMatrixOverviewService overviews;
+  @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerGrants grants;
   @Autowired private PossibleLoanerTypes possibleLoanerTypes;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -340,6 +341,47 @@ class LoanerMatrixApplyIntegrationTest {
   }
 
   @Test
+  void aConfirmationBySelectionRecordsEachTextWithItsOwnLoanerTotals() throws Exception {
+    User ada = user("selection-ada");
+    ship(ada, kraken, ShipOrigin.PLEDGE);
+    keep(new String[][] {{kraken.getName(), polaris.getName()}});
+    map(LoanerTextKind.SHIP, kraken.getName(), kraken);
+    map(LoanerTextKind.LOANER, polaris.getName(), polaris);
+    jdbc.update(
+        "UPDATE loaner_matrix_text SET resolution = 'OPEN' WHERE kind = 'LOANER' AND text = ?",
+        polaris.getName());
+    LoanerMatrixText inForce = text(LoanerTextKind.LOANER, polaris.getName());
+    LoanerMatrixText elsewhere =
+        texts.saveAndFlush(LoanerMatrixText.open(LoanerTextKind.LOANER, mole.getName()));
+
+    mappings.confirmSelected(
+        List.of(
+            new LoanerTextChoice(inForce.getId(), inForce.getVersion(), List.of(arrow.getId())),
+            new LoanerTextChoice(
+                elsewhere.getId(), elsewhere.getVersion(), List.of(mole.getId()))));
+    entityManager.flush();
+
+    assertThat(auditOf("CATALOGUE_LOANER_TEXT_CONFIRMED"))
+        .filteredOn(row -> row.get("subject_id").equals(inForce.getId()))
+        .last()
+        .satisfies(row ->
+            assertThat(row.get("details"))
+                .isEqualTo(
+                    "kind=LOANER to="
+                        + arrow.getId()
+                        + " members=1 loanersAdded=1 loanersRemoved=1"));
+    assertThat(auditOf("CATALOGUE_LOANER_TEXT_CONFIRMED"))
+        .filteredOn(row -> row.get("subject_id").equals(elsewhere.getId()))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row.get("details"))
+                .isEqualTo(
+                    "kind=LOANER to="
+                        + mole.getId()
+                        + " members=0 loanersAdded=0 loanersRemoved=0"));
+  }
+
+  @Test
   void aReadListsEveryConceptOverrideThatContradictsTheMatrix() throws Exception {
     keep(FIRST);
     resolveFirst();
@@ -402,7 +444,7 @@ class LoanerMatrixApplyIntegrationTest {
    * Maps a text to ship types as the test's admin.
    *
    * @param kind the text's kind
-   * @param text the text
+   * @param text the text as the article writes it
    * @param types the ship types
    * @throws Exception when the request fails
    */
@@ -424,7 +466,7 @@ class LoanerMatrixApplyIntegrationTest {
    * Sets a text to ignore as the test's admin.
    *
    * @param kind the text's kind
-   * @param text the text
+   * @param text the text as the article writes it
    * @throws Exception when the request fails
    */
   private void ignore(@NotNull LoanerTextKind kind, @NotNull String text) throws Exception {

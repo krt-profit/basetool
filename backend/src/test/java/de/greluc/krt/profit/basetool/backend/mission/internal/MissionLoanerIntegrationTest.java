@@ -29,12 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -89,11 +84,6 @@ class MissionLoanerIntegrationTest {
   private static final String TAG = "MissionLoaner" + UUID.randomUUID().toString().substring(0, 8);
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private HangarService hangarService;
   @Autowired private HangarLoanerVisibility loanerVisibility;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -117,8 +107,6 @@ class MissionLoanerIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     kraken = shipType("Kraken", false);
     polaris = shipType("Polaris", true);
     ShipType mustang = shipType("Mustang", true);
@@ -127,8 +115,7 @@ class MissionLoanerIntegrationTest {
     krakenShip = ship(ada, kraken);
     arrowShip = ship(ada, arrow);
 
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Mustang", "Arrow"}});
     matrix.mapShip("Kraken", kraken);
     matrix.mapShip("Mustang", mustang);

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerPair;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -28,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository.HangarType;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository.LoanerRow;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -45,11 +45,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Relates the entries of a member's hangar to the member's loaners (REQ-HANGAR-042), computed per
- * page from two batch reads and never stored: the ship types of the member's hangar and the pairs
- * its concept ships grant under the applied loaner matrix ({@link LoanerGrants}). A granting pair
- * whose loaner the member does not hold is left out. Also names the loaners each concept ship type
- * grants, for the ship dialog's hint.
+ * Relates the entries of a member's hangar to the member's loaners (REQ-HANGAR-042), per page from
+ * three batch reads: the ship types of the member's hangar, the granting types each loaner row
+ * keeps (REQ-HANGAR-036), the source the loaner feed and the export read too, and the member's hide
+ * marks (REQ-HANGAR-044), so a hidden loaner is named on no granting ship. Also names the loaners
+ * each concept ship type grants under the applied loaner matrix ({@link LoanerGrants}), for the
+ * ship dialog's hint.
  */
 @Component
 @RequiredArgsConstructor
@@ -57,13 +58,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarLoanerLinks {
 
   private final LoanerRowRepository rows;
+  private final LoanerHideMarkRepository hideMarks;
   private final LoanerGrants grants;
   private final ShipTypeRepository shipTypes;
 
   /**
    * Relates the listed entries of a member's hangar to the member's loaners: a loaner to the
-   * distinct types of the member's ships that grant it, a granting ship to the loaners its type
-   * grants.
+   * distinct types of the member's ships it keeps as granting it, a granting ship to the loaners
+   * that keep its type, the hidden ones left out.
    *
    * @param owner the hangar's owner
    * @param ships the listed entries, all of the owner
@@ -80,24 +82,28 @@ public class HangarLoanerLinks {
     for (HangarType held : rows.findHangarTypes(owner)) {
       (held.loaner() ? loanerTypes : ownTypes).put(held.shipType().getId(), held.shipType());
     }
-    List<UUID> granting =
-        ownTypes.values().stream()
-            .filter(ConceptShips::isConceptShip)
-            .map(ShipType::getId)
-            .toList();
+    Set<UUID> hidden = Set.copyOf(hideMarks.findHiddenShipTypeIds(owner));
     Map<UUID, List<ShipTypeNameDto>> grantsOf = new HashMap<>();
     Map<UUID, List<ShipTypeNameDto>> grantedBy = new HashMap<>();
-    Set<LoanerPair> pairs = granting.isEmpty() ? Set.of() : grants.grantedBy(granting);
-    for (LoanerPair pair : pairs) {
-      ShipType loaner = loanerTypes.get(pair.loanerTypeId());
-      ShipType grantor = ownTypes.get(pair.shipTypeId());
-      if (loaner != null && grantor != null) {
-        grantsOf
-            .computeIfAbsent(grantor.getId(), _ -> new ArrayList<>())
-            .add(ShipTypeNameDto.of(loaner));
+    for (LoanerRow row : rows.findLoanerRows(List.of(owner))) {
+      ShipType loaner = loanerTypes.get(row.shipTypeId());
+      List<UUID> granting = row.grantingTypes();
+      if (loaner == null || granting == null) {
+        continue;
+      }
+      for (UUID grantingType : granting) {
+        ShipType grantor = ownTypes.get(grantingType);
+        if (grantor == null) {
+          continue;
+        }
         grantedBy
             .computeIfAbsent(loaner.getId(), _ -> new ArrayList<>())
             .add(ShipTypeNameDto.of(grantor));
+        if (!hidden.contains(loaner.getId())) {
+          grantsOf
+              .computeIfAbsent(grantor.getId(), _ -> new ArrayList<>())
+              .add(ShipTypeNameDto.of(loaner));
+        }
       }
     }
     Map<UUID, ShipLoanerLinksDto> links = new HashMap<>();
@@ -120,11 +126,10 @@ public class HangarLoanerLinks {
    * @return one entry per concept ship type that grants a loaner, ordered by the type's id
    */
   public @NotNull @Unmodifiable List<ShipTypeLoanersDto> conceptTypeGrants() {
-    List<UUID> concept = shipTypes.findConceptShipIds();
-    if (concept.isEmpty()) {
+    Set<LoanerPair> pairs = grants.grantedByConceptShips();
+    if (pairs.isEmpty()) {
       return List.of();
     }
-    Set<LoanerPair> pairs = grants.grantedBy(concept);
     Map<UUID, ShipType> loaners =
         shipTypes
             .findAllById(pairs.stream().map(LoanerPair::loanerTypeId).collect(Collectors.toSet()))

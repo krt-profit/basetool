@@ -67,11 +67,6 @@ class ShipDataLoanerPairsIntegrationTest {
   private static final String[][] ARTICLE = {{"Kraken", "Polaris, Mole"}, {"Hull E", "Arrow"}};
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private LoanerPairsService pairs;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -88,8 +83,6 @@ class ShipDataLoanerPairsIntegrationTest {
   @BeforeEach
   void setUp() {
     jdbc.update("DELETE FROM loaner_pair_override");
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     kraken = shipType("Kraken", false, false);
     hullE = shipType("Hull E", false, false);
@@ -97,8 +90,7 @@ class ShipDataLoanerPairsIntegrationTest {
     mole = shipType("Mole", true, false);
     arrow = shipType("Arrow", true, false);
     carrack = shipType("Carrack", true, false);
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(ARTICLE);
     matrix.mapShip("Kraken", kraken);
     matrix.mapShip("Hull E", hullE);

@@ -88,9 +88,10 @@ enum LoanerTrigger {
   /**
    * Whether a reconcile of this trigger sends {@code HANGAR_POSSIBLE_FORMER_LOANERS} to a member
    * who newly holds a loaner of a type they own import-locked ships of (REQ-HANGAR-043). The import
-   * lists them in its own result dialog instead (REQ-HANGAR-015), and the erasure adds none.
+   * lists them in its own result dialog instead (REQ-HANGAR-015), the erasure adds none, and the
+   * daily repair run changes nothing a member sees beyond the repaired loaners.
    *
-   * @return {@code false} for {@link #IMPORT} and {@link #ERASURE}
+   * @return {@code false} for {@link #IMPORT}, {@link #ERASURE} and {@link #REPAIR}
    */
   boolean hintsFormerLoaners() {
     return switch (this) {
@@ -102,10 +103,9 @@ enum LoanerTrigger {
           OVERRIDE,
           PAIR_OVERRIDE,
           SHIP_TYPE_MERGE,
-          ACCOUNT_MERGE,
-          REPAIR ->
+          ACCOUNT_MERGE ->
           true;
-      case IMPORT, ERASURE -> false;
+      case IMPORT, ERASURE, REPAIR -> false;
     };
   }
 

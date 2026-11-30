@@ -42,15 +42,16 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +65,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -99,15 +101,13 @@ class ExchangeLoanerWriteControllerTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MeterRegistry meterRegistry;
 
+  @RegisterExtension final CommittedRows committed = new CommittedRows();
+
   private MockMvc mockMvc;
   private UUID member;
   private UUID other;
   private String client;
   private boolean wasEnabled;
-  private final List<UUID> shipTypes = new ArrayList<>();
-  private final List<UUID> locations = new ArrayList<>();
-  private final List<UUID> orgUnits = new ArrayList<>();
-  private final List<UUID> missions = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
@@ -127,7 +127,7 @@ class ExchangeLoanerWriteControllerTest {
             ExchangeCapability.CONNECT,
             ExchangeCapability.HANGAR_READ,
             ExchangeCapability.HANGAR_WRITE));
-    clientRepository.saveAndFlush(registered);
+    committed.exchangeClient(clientRepository.saveAndFlush(registered).getId());
     knownClients.invalidate();
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
@@ -137,21 +137,7 @@ class ExchangeLoanerWriteControllerTest {
   }
 
   @AfterEach
-  void tearDown() {
-    jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
-    missions.forEach(id -> jdbc.update("DELETE FROM mission_unit WHERE mission_id = ?", id));
-    missions.forEach(id -> jdbc.update("DELETE FROM mission WHERE id = ?", id));
-    for (UUID id : List.of(member, other)) {
-      jdbc.update("DELETE FROM hangar_loaner_hidden WHERE owner_id = ?", id);
-      jdbc.update("DELETE FROM ship WHERE owner_id = ?", id);
-      jdbc.update("DELETE FROM user_roles WHERE user_id = ?", id);
-      jdbc.update("DELETE FROM app_user WHERE id = ?", id);
-    }
-    orgUnits.forEach(
-        id -> jdbc.update("DELETE FROM org_unit_membership WHERE org_unit_id = ?", id));
-    orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
-    shipTypes.forEach(id -> jdbc.update("DELETE FROM ship_type WHERE id = ?", id));
-    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
+  void restoreExchangeSwitch() {
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
     settings.setEnabled(wasEnabled);
@@ -377,13 +363,7 @@ class ExchangeLoanerWriteControllerTest {
     jdbc.update("UPDATE ship SET fitted = FALSE, version = version + 1 WHERE id = ?", touchedInWeb);
     jdbc.update("DELETE FROM ship WHERE id = ?", ended);
 
-    mockMvc
-        .perform(
-            post("/api/v1/connected-apps/" + client + "/undo")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"since\":\"" + Instant.now().minus(1, ChronoUnit.HOURS) + "\"}")
-                .with(
-                    jwt().jwt(t -> t.subject(member.toString()).claim("azp", "basetool-frontend"))))
+    undo()
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restored").value(2))
         .andExpect(jsonPath("$.skipped.length()").value(2))
@@ -399,6 +379,23 @@ class ExchangeLoanerWriteControllerTest {
         .as("the hidden loaner is shown, the ended one's mark stays")
         .hasSize(1);
     assertThat(column("fitted", touchedInWeb, Boolean.class)).isFalse();
+  }
+
+  @Test
+  void aRewriteOfTheGrantingTypesLeavesTheUndoPossible() throws Exception {
+    UUID loaner = loaner(member, shipType("Polaris"), null, false);
+    change(ops(hide(loaner))).andExpect(jsonPath("$.applied").value(1));
+    jdbc.update(
+        "UPDATE ship SET loaner_granting_types = CAST(? AS uuid[]) WHERE id = ?",
+        UuidArrayLiteral.of(List.of(shipType("Kraken"))),
+        loaner);
+
+    undo()
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restored").value(1))
+        .andExpect(jsonPath("$.skipped.length()").value(0));
+
+    assertThat(hiddenTypes()).isEmpty();
   }
 
   @Test
@@ -420,8 +417,8 @@ class ExchangeLoanerWriteControllerTest {
   /**
    * Builds one update op.
    *
-   * @param loaner the loaner
-   * @param version the version
+   * @param loaner the loaner's id
+   * @param version the loaner version the op sends
    * @param location the location as JSON, or {@code null} to leave it out
    * @param fitted the fitted mark, or {@code null} to leave it out
    * @return the op as JSON
@@ -476,9 +473,9 @@ class ExchangeLoanerWriteControllerTest {
   /**
    * Adds the gateway's identity and the relay headers.
    *
-   * @param request the request
+   * @param request the request to relay
    * @param capabilities the relayed capabilities
-   * @return the request
+   * @return the same request, relayed
    */
   private @NotNull MockHttpServletRequestBuilder relayed(
       @NotNull MockHttpServletRequestBuilder request, @NotNull String capabilities) {
@@ -488,6 +485,20 @@ class ExchangeLoanerWriteControllerTest {
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, client)
         .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, capabilities)
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);
+  }
+
+  /**
+   * Undoes the member's writes of the client of the last hour from „Verbundene Anwendungen".
+   *
+   * @return the undo's response
+   * @throws Exception when the request cannot be performed
+   */
+  private ResultActions undo() throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/connected-apps/" + client + "/undo")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"since\":\"" + Instant.now().minus(1, ChronoUnit.HOURS) + "\"}")
+            .with(jwt().jwt(t -> t.subject(member.toString()).claim("azp", "basetool-frontend"))));
   }
 
   private @NotNull List<ExchangeJournalEntry> journal() {
@@ -503,7 +514,7 @@ class ExchangeLoanerWriteControllerTest {
    * Reads the details of the audit events of a type about a subject.
    *
    * @param type the event type
-   * @param subject the subject
+   * @param subject the audit event's subject id
    * @return each event's details as {@code key=value} pairs in stored order
    */
   private @NotNull List<String> audit(@NotNull String type, @NotNull UUID subject) {
@@ -553,7 +564,7 @@ class ExchangeLoanerWriteControllerTest {
 
   private @NotNull User user(@NotNull String prefix) {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername(prefix + "-" + UUID.randomUUID());
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
     user.setInKeycloak(true);
@@ -579,7 +590,7 @@ class ExchangeLoanerWriteControllerTest {
    * @param type the loaner type
    * @param location the location, or {@code null}
    * @param fitted whether it is fitted
-   * @return its id
+   * @return the new loaner's id
    */
   private @NotNull UUID loaner(
       @NotNull UUID owner, @NotNull UUID type, @Nullable UUID location, boolean fitted) {
@@ -603,14 +614,12 @@ class ExchangeLoanerWriteControllerTest {
         id,
         name + " " + id,
         UUID.randomUUID());
-    shipTypes.add(id);
-    return id;
+    return committed.shipType(id);
   }
 
   private @NotNull UUID location(@NotNull String name) {
     UUID id = UUID.randomUUID();
-    TestPlaces.insertLocation(jdbc, id, name + " " + id);
-    locations.add(id);
+    committed.city(TestPlaces.insertLocation(jdbc, id, name + " " + id));
     return id;
   }
 
@@ -627,8 +636,7 @@ class ExchangeLoanerWriteControllerTest {
         id,
         "Unit " + id,
         "U" + id.toString().substring(0, 6));
-    orgUnits.add(id);
-    return id;
+    return committed.orgUnit(id);
   }
 
   private void joins(@NotNull UUID orgUnit) {
@@ -639,8 +647,7 @@ class ExchangeLoanerWriteControllerTest {
   private @NotNull UUID mission() {
     UUID id = UUID.randomUUID();
     jdbc.update("INSERT INTO mission (id, name, version) VALUES (?, ?, 0)", id, "Op " + id);
-    missions.add(id);
-    return id;
+    return committed.mission(id);
   }
 
   private @NotNull UUID missionUnit(@NotNull UUID mission, @NotNull UUID ship) {

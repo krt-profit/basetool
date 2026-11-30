@@ -366,7 +366,7 @@ class ShipRepositoryPersonalHangarTest {
         .countShipsByType(true, null, Set.of(), escapedFragment, PageRequest.of(0, 50))
         .getContent()
         .stream()
-        .<Object>map(row -> row[0])
+        .<Object>map(ShipRepository.ShipTypeCounts::shipType)
         .toList();
   }
 

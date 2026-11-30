@@ -212,7 +212,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       return true;
     }
     Ship current = ship.get();
-    UUID currentUnit = orgUnitIdOf(current);
+    UUID currentUnit = current.owningOrgUnitId();
     long unitVersion = current.getOwningOrgUnitVersion();
     shipCommands.updateShip(member, shipId, dto);
     if (unit != null && !Objects.equals(unit.id(), currentUnit)) {
@@ -300,16 +300,6 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   }
 
   /**
-   * Reads a ship's org unit id without initialising a lazy reference.
-   *
-   * @param ship the ship
-   * @return its org unit's id, or {@code null} for none
-   */
-  static @Nullable UUID orgUnitIdOf(@NotNull Ship ship) {
-    return ship.getOwningOrgUnit() == null ? null : ship.getOwningOrgUnit().getId();
-  }
-
-  /**
    * What the journal holds of a ship: its synced fields and its org unit.
    *
    * @param shipType the ship type, or {@code null} when the state names none
@@ -343,7 +333,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
           ship.getLocation() == null ? null : ship.getLocation().getId(),
           ship.isFitted(),
           ship.effectiveOrigin(),
-          new RecordedOrgUnit(orgUnitIdOf(ship)));
+          new RecordedOrgUnit(ship.owningOrgUnitId()));
     }
 
     /**

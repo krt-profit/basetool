@@ -44,6 +44,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -111,7 +112,14 @@ class LoanerMatrixReaderIntegrationTest {
     client.initClient();
     reader =
         new LoanerMatrixReader(
-            client, parser, revisions, syncRuns, report, liveSync, meterRegistry);
+            client,
+            parser,
+            revisions,
+            syncRuns,
+            report,
+            liveSync,
+            meterRegistry,
+            Clock.systemUTC());
   }
 
   @AfterEach
@@ -171,7 +179,7 @@ class LoanerMatrixReaderIntegrationTest {
 
     assertThat(result.outcome()).isEqualTo(LoanerMatrixReadOutcome.UNCHANGED);
     assertThat(result.revisionId()).isEqualTo(first.getId());
-    assertThat(revisionRepository.count()).isEqualTo(1);
+    assertThat(newestRevision()).as("no new revision").isEqualTo(first.getId());
     assertThat(revisionRepository.findById(first.getId()).orElseThrow().getLastReadAt())
         .isAfter(first.getLastReadAt());
     assertThat(latestAttempt().getStatus()).isEqualTo(SyncRunStatus.UNCHANGED);
@@ -181,14 +189,15 @@ class LoanerMatrixReaderIntegrationTest {
   @Test
   void aNewUpdateTimeWithTheSameContentIsNoNewRevision() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
-    reader.read();
+    UUID first = reader.read().revisionId();
     server.reset();
     expectArticle(FIRST_ETAG, SECOND_ETAG, "2026-11-20T09:00:00Z", recordedBody());
 
     LoanerMatrixReadResultDto result = reader.read();
 
     assertThat(result.outcome()).isEqualTo(LoanerMatrixReadOutcome.UNCHANGED);
-    assertThat(revisionRepository.count()).isEqualTo(1);
+    assertThat(result.revisionId()).isEqualTo(first);
+    assertThat(newestRevision()).as("no new revision").isEqualTo(first);
     assertThat(revisionRepository.findFirstByOrderByFirstReadAtDesc().orElseThrow().getEtag())
         .isEqualTo(SECOND_ETAG);
     assertThat(latestAttempt().getStatus()).isEqualTo(SyncRunStatus.UNCHANGED);
@@ -197,7 +206,7 @@ class LoanerMatrixReaderIntegrationTest {
   @Test
   void aNewContentHashKeepsASecondRevisionAndReportsWhatItAddsAndDrops() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
-    reader.read();
+    UUID first = reader.read().revisionId();
     server.reset();
     String changed = recordedBody().replace("<td>Hull C, Arrow</td>", "<td>Hull C</td>");
     expectArticle(FIRST_ETAG, SECOND_ETAG, "2026-11-20T09:00:00Z", changed);
@@ -206,7 +215,8 @@ class LoanerMatrixReaderIntegrationTest {
     LoanerMatrixReadResultDto result = reader.read();
 
     assertThat(result.outcome()).isEqualTo(LoanerMatrixReadOutcome.NEW_REVISION);
-    assertThat(revisionRepository.count()).isEqualTo(2);
+    assertThat(result.revisionId()).isNotEqualTo(first);
+    assertThat(revisionRepository.findAllById(List.of(first, result.revisionId()))).hasSize(2);
     assertThat(events("LOANER_ROW_ADDED") - addedBefore).isEqualTo(1);
     assertThat(events("LOANER_ROW_DROPPED")).isEqualTo(1);
     assertThat(
@@ -285,7 +295,7 @@ class LoanerMatrixReaderIntegrationTest {
   @Test
   void aReshapedBodyChangesNothingAndThePartialAttemptNamesTheRule() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
-    reader.read();
+    UUID first = reader.read().revisionId();
     server.reset();
     expectArticle(FIRST_ETAG, SECOND_ETAG, "2026-11-20T09:00:00Z", "<p>The matrix moved.</p>");
     double reshapedBefore = reshapedCount();
@@ -293,7 +303,7 @@ class LoanerMatrixReaderIntegrationTest {
     LoanerMatrixReadResultDto result = reader.read();
 
     assertThat(result.outcome()).isEqualTo(LoanerMatrixReadOutcome.RESHAPED);
-    assertThat(revisionRepository.count()).isEqualTo(1);
+    assertThat(newestRevision()).as("no new revision").isEqualTo(first);
     assertThat(revisionRepository.findFirstByOrderByFirstReadAtDesc().orElseThrow().getEtag())
         .isEqualTo(FIRST_ETAG);
     assertThat(latestAttempt().getStatus()).isEqualTo(SyncRunStatus.PARTIAL);
@@ -330,14 +340,23 @@ class LoanerMatrixReaderIntegrationTest {
   @Test
   void aFailedReadIsRecordedAsFailedAndChangesNothing() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
-    reader.read();
+    UUID first = reader.read().revisionId();
     server.reset();
     server.expect(requestTo(ARTICLE_URL)).andRespond(withServerError());
 
     assertThatThrownBy(() -> reader.read()).isInstanceOf(LoanerArticleReadException.class);
 
-    assertThat(revisionRepository.count()).isEqualTo(1);
+    assertThat(newestRevision()).as("no new revision").isEqualTo(first);
     assertThat(latestAttempt().getStatus()).isEqualTo(SyncRunStatus.FAILED);
+  }
+
+  /**
+   * Reads the id of the newest kept revision.
+   *
+   * @return the id of the revision the latest kept read wrote
+   */
+  private UUID newestRevision() {
+    return revisionRepository.findFirstByOrderByFirstReadAtDesc().orElseThrow().getId();
   }
 
   private void expectArticle(String ifNoneMatch, String etag, String updatedAt, String body) {

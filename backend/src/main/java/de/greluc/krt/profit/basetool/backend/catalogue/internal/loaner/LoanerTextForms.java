@@ -53,7 +53,7 @@ final class LoanerTextForms {
   /**
    * Returns why a text is confirmed only on its own.
    *
-   * @param text the text
+   * @param text the stored text with its kind, wording and resolution
    * @param proposal the ship type the matching proposes for it, or {@code null} for none
    * @return {@link LoanerTextFlag#GROUPED} for a grouped form, else {@link
    *     LoanerTextFlag#NO_PROPOSAL} for an open text without a proposal, else {@code null}

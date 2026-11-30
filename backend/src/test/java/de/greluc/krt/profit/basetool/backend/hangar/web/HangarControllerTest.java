@@ -377,7 +377,7 @@ class HangarControllerTest {
         .thenReturn(page);
     when(shipMapper.toOwnerDto(s)).thenReturn(d);
 
-    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null);
+    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null, null);
 
     verify(hangarService)
         .getMyShipsFiltered(

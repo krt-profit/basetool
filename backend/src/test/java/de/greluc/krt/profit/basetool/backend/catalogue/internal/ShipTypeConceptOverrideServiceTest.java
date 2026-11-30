@@ -244,8 +244,8 @@ class ShipTypeConceptOverrideServiceTest {
   /**
    * Builds the ship type the game files list, with the given override.
    *
-   * @param override the override
-   * @return the ship type
+   * @param override the concept-ship override it carries
+   * @return the ship type with the test's id and a P4K GUID
    */
   private static @NotNull ShipType type(@NotNull ConceptOverride override) {
     ShipType type = new ShipType();

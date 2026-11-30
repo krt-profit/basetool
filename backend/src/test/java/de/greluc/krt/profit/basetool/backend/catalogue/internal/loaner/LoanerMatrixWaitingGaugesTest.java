@@ -124,7 +124,7 @@ class LoanerMatrixWaitingGaugesTest {
    *
    * @param open how many of its texts are open
    * @param reason why it waits, or {@code null} when it may apply
-   * @return the state
+   * @return the matrix with no revision in force and that one pending
    */
   private static @NotNull LoanerMatrixState waiting(
       int open, @Nullable LoanerWaitingReason reason) {

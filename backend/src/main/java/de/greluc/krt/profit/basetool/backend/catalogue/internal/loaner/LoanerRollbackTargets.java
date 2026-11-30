@@ -108,7 +108,7 @@ class LoanerRollbackTargets {
   /**
    * A revision to put in force again.
    *
-   * @param revision the revision
+   * @param revision the kept revision to put in force again
    * @param matrix its reading through the current mappings, every text resolved
    */
   record Target(@NotNull LoanerMatrixRevision revision, @NotNull ResolvedLoanerMatrix matrix) {}

@@ -58,14 +58,17 @@ class LoanerMatrixResolver {
         rows.findByRevisionIdOrderByPosition(revisionId).stream()
             .map(row -> {
               LoanerMatrixRowText text = row.text();
-              Set<UUID> shipTypes =
-                  mapped(known, new LoanerTextKey(LoanerTextKind.SHIP, text.shipText()), open);
+              LoanerTextKey ship = new LoanerTextKey(LoanerTextKind.SHIP, text.shipText());
+              Set<UUID> shipTypes = mapped(known, ship, open);
               Set<UUID> loanerTypes = new LinkedHashSet<>();
-              text.loanerTexts()
-                  .forEach(loaner ->
-                      loanerTypes.addAll(
-                          mapped(known, new LoanerTextKey(LoanerTextKind.LOANER, loaner), open)));
-              return new ResolvedLoanerMatrix.Row(text, shipTypes, loanerTypes);
+              boolean loanerTextOpen = false;
+              for (String loaner : text.loanerTexts()) {
+                LoanerTextKey key = new LoanerTextKey(LoanerTextKind.LOANER, loaner);
+                loanerTypes.addAll(mapped(known, key, open));
+                loanerTextOpen |= open.contains(key);
+              }
+              return new ResolvedLoanerMatrix.Row(
+                  text, shipTypes, loanerTypes, open.contains(ship), loanerTextOpen);
             })
             .toList();
     return new ResolvedLoanerMatrix(resolved, open.size());

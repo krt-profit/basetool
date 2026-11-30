@@ -80,11 +80,6 @@ class LoanerPairOverridesIntegrationTest {
   private static final String[][] FIRST = {{"Kraken", "Polaris, Mole"}, {"Hull E", "Arrow"}};
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private LoanerPairsService pairs;
   @Autowired private LoanerPairOverrideShipTypeReferences mergeReferences;
   @Autowired private LoanerGrants grants;
@@ -109,11 +104,8 @@ class LoanerPairOverridesIntegrationTest {
   @BeforeEach
   void setUp() {
     jdbc.update("DELETE FROM loaner_pair_override");
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    matrix = LoanerMatrixFixture.reset(context);
     admin = user("pairs-admin");
     kraken = shipType("Kraken", false);
     hullE = shipType("Hull E", false);
@@ -195,8 +187,7 @@ class LoanerPairOverridesIntegrationTest {
         "an unknown type");
     set(kraken, carrack, "AUTOMATIC", null).andExpect(status().isOk());
 
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM loaner_pair_override", Long.class))
-        .isZero();
+    assertThat(overrides()).isEmpty();
     assertThat(auditOf("CATALOGUE_LOANER_PAIR_OVERRIDE_SET")).isEmpty();
     assertThat(auditOf("CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED")).isEmpty();
   }
@@ -240,6 +231,24 @@ class LoanerPairOverridesIntegrationTest {
     assertThat(lapsed.flags()).containsExactly(LoanerPairFlag.NO_LONGER_APPLIES);
     assertThat(granting(kraken).flagged()).isTrue();
     assertThat(granting(kraken).effectiveLoaners()).isEqualTo(1);
+  }
+
+  @Test
+  void anOpenTextOfTheWaitingRevisionFlagsNoSwitchedOffPairItMayStillName() throws Exception {
+    applyFirst();
+    set(kraken, mole, "DO_NOT_GRANT", null).andExpect(status().isOk());
+
+    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole Mk II"}, {"Hull E", "Arrow"}});
+
+    assertThat(pairOf(kraken, mole).flags())
+        .as("the open Mole Mk II may still be confirmed to the Mole")
+        .isEmpty();
+
+    matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Hull E", "Arrow, Mole Mk II"}});
+
+    assertThat(pairOf(kraken, mole).flags())
+        .as("an open text of another type's row cannot name the pair")
+        .containsExactly(LoanerPairFlag.NO_LONGER_APPLIES_AFTER_WAITING);
   }
 
   @Test
@@ -403,7 +412,8 @@ class LoanerPairOverridesIntegrationTest {
         .queryForList(
             "SELECT s.name AS ship, l.name AS loaner, o.setting FROM loaner_pair_override o"
                 + " JOIN ship_type s ON s.id = o.ship_type_id"
-                + " JOIN ship_type l ON l.id = o.loaner_type_id")
+                + " JOIN ship_type l ON l.id = o.loaner_type_id WHERE s.name LIKE ?",
+            TAG + " %")
         .stream()
         .collect(
             Collectors.toMap(

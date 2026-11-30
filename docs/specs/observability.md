@@ -1665,7 +1665,8 @@ nothing, so the alert stays silent on a host without one.
   slice to open on the sync-report page, where the records behind a conflict are listed.
 - `basetool_catalogue_attempt_active{source,aggregate}` identifies in-flight attempts;
   `basetool_catalogue_attempt_started_timestamp_seconds{source,aggregate}` records their actual
-  start. `CatalogueAttemptRunningTooLong` watches source sweeps active for more than two hours.
+  start. `CatalogueAttemptRunningTooLong` watches source sweeps and the RSI read's
+  `LOANER_MATRIX` attempt active for more than two hours.
 - `basetool_catalogue_attempt_last_complete_timestamp_seconds{source,aggregate}` moves only after
   `SUCCESS` or `UNCHANGED`. Source `CATALOGUE` freshness therefore means all required slices were
   applied, not merely that a scheduler callback returned. Partial or failed Wiki slices continue
@@ -4508,9 +4509,10 @@ alerts never carry `source="P4K"`.
   the revision before it stays in force; the administrators already got the notice „Loaner-Matrix
   wartet". The panels 19 and 20 of the row „Loaner" show both gauges. **Enforced by:**
   `LoanerMatrixWaitingGaugesTest`, `tests/loaner_matrix_revision_waiting_test.yml`.
-- **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`,
-  REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or removes
-  (`change="removed"`); `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
+- **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`, names in
+  `HangarMetricNames`, REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or
+  removes (`change="removed"`), once the trigger's transaction commits, so a trigger that rolls back
+  counts nothing; `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
   `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`,
   `ship_type_merge`, `account_merge`, `repair` — a merge counts the duplicates it drops and the
   reconcile after it, REQ-HANGAR-041; the daily repair run counts as `repair`; a rollback counts as
@@ -4520,7 +4522,7 @@ alerts never carry `source="P4K"`.
   members' own writes, Exchange writes, account merges and erasures do not count. Panel 21 of the
   row „Loaner" shows the changes per hour by trigger. **Enforced by:**
   `LoanerReconcileIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
-  `LoanerAccountMergeIntegrationTest`,
+  `LoanerAccountMergeIntegrationTest`, `LoanerMetricsTest`,
   `tests/loaner_mass_removal_test.yml`.
 - **Loaner repairs.** The daily repair run is the `ScheduledJob` `loaner_reconcile`
   (`LoanerRepairTask`, REQ-HANGAR-036): executions, duration, last success, the enabled gauge, and

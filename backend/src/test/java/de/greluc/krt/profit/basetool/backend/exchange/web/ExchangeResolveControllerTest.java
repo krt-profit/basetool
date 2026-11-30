@@ -480,7 +480,7 @@ class ExchangeResolveControllerTest {
    * Saves a ship type, gives it a P4K GUID when the game files list it and marks it a concept ship
    * through the administrator's override.
    *
-   * @param name the name
+   * @param name the type's catalogue name
    * @param inTheGameFiles whether it holds a P4K GUID
    * @param conceptShip whether the override marks it a concept ship
    * @return the saved ship type, as the database holds it

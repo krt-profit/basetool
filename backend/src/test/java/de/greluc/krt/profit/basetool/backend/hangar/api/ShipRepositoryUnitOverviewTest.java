@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCounts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
@@ -92,15 +93,15 @@ class ShipRepositoryUnitOverviewTest {
     ship(arrow, alpha, false);
     ship(kraken, alpha, true);
 
-    Page<Object[]> rows = typeRows(false, alpha.getId(), Set.of(), TAG);
+    Page<ShipTypeCounts> rows = typeRows(false, alpha.getId(), Set.of(), TAG);
 
     assertThat(rows.getTotalElements()).isEqualTo(1L);
     assertThat(rows.getContent())
         .singleElement()
         .satisfies(row -> {
-          assertThat(row[0]).isEqualTo(arrow);
-          assertThat(((Number) row[1]).longValue()).isEqualTo(2L);
-          assertThat(((Number) row[2]).longValue()).isEqualTo(1L);
+          assertThat(row.shipType()).isEqualTo(arrow);
+          assertThat(row.total()).isEqualTo(2L);
+          assertThat(row.fitted()).isEqualTo(1L);
         });
   }
 
@@ -110,16 +111,16 @@ class ShipRepositoryUnitOverviewTest {
     loaner(owner, arrow, alpha, true);
     loaner(otherOwner(), arrow, bravo, true);
 
-    Page<Object[]> rows = typeRows(false, alpha.getId(), Set.of(), TAG);
+    Page<ShipTypeCounts> rows = typeRows(false, alpha.getId(), Set.of(), TAG);
 
     assertThat(rows.getTotalElements()).isEqualTo(1L);
     assertThat(rows.getContent())
         .singleElement()
         .satisfies(row -> {
-          assertThat(row[0]).isEqualTo(arrow);
-          assertThat(((Number) row[1]).longValue()).as("an own Arrow and a loaner").isEqualTo(2L);
-          assertThat(((Number) row[2]).longValue()).as("the fitted loaner").isEqualTo(1L);
-          assertThat(((Number) row[3]).longValue()).as("davon Loaner").isEqualTo(1L);
+          assertThat(row.shipType()).isEqualTo(arrow);
+          assertThat(row.total()).as("an own Arrow and a loaner").isEqualTo(2L);
+          assertThat(row.fitted()).as("the fitted loaner").isEqualTo(1L);
+          assertThat(row.loaners()).as("davon Loaner").isEqualTo(1L);
         });
   }
 
@@ -129,7 +130,7 @@ class ShipRepositoryUnitOverviewTest {
 
     assertThat(typeRows(false, alpha.getId(), Set.of(), TAG).getContent())
         .singleElement()
-        .satisfies(row -> assertThat(((Number) row[3]).longValue()).isZero());
+        .satisfies(row -> assertThat(row.loaners()).isZero());
   }
 
   @Test
@@ -207,9 +208,9 @@ class ShipRepositoryUnitOverviewTest {
    * @param pin the pinned unit, or {@code null}
    * @param memberUnits the caller's units without a pin
    * @param search the search term
-   * @return the page of {@code [ShipType, count, fitted]} rows
+   * @return the page of the type rows with their counts
    */
-  private Page<Object[]> typeRows(
+  private Page<ShipTypeCounts> typeRows(
       boolean adminAll, @Nullable UUID pin, Collection<UUID> memberUnits, String search) {
     return shipRepository.countShipsByType(
         adminAll, pin, memberUnits, search, PageRequest.of(0, 50));

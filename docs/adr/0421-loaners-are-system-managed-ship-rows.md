@@ -55,9 +55,10 @@ learn a second kind of entry.
    hashed into the key). Such a write takes both at its start and waits; an edit of a loaner's
    location, fitted mark or unit takes neither. The lock order becomes history → Profit hierarchy →
    material scopes → lots → rows → loaner grants → member loaners → ships. A catalogue trigger
-   holds the global lock exclusively, so it takes no member lock; the P4K import takes the global
-   lock at its end only and reads the marks fresh, so members' hangar writes do not wait for a
-   whole import.
+   holds the global lock exclusively, so it takes no member lock, and takes it before its first
+   ship-type write, the P4K import and a P4K review attaching a GUID included; a concept-ship
+   override, which takes the lock and then writes a ship type, thus never waits for a ship-type
+   row a running import holds while the import waits for the lock.
 5. **The `catalogue` / `hangar` seam stays one-way.** `catalogue` (rank 2) holds the matrix, its
    revisions and mappings, the concept mark and its override. It offers the narrow read
    `LoanerGrants` and announces every trigger once, at its end, through the `@ObserverSpi`
@@ -91,8 +92,8 @@ learn a second kind of entry.
 - Every hangar write that can change loaners pays two advisory locks and one reconcile of the
   member: a handful of queries. A catalogue trigger reconciles every member who holds a loaner or a
   granting ship, a few hundred at most.
-- The members' hangar writes wait while a catalogue trigger runs; a long P4K import makes them wait
-  only for its final step, or from its first ship-type merge on.
+- The members' hangar writes wait while a catalogue trigger runs, a long P4K import included,
+  since it holds the loaner-grants lock from its first ship-type write to its commit.
 - A loaner row in a ship-type merge or an account merge needs its own rule, since the unique index
   would otherwise fail the merge: the loaner the member already holds stays and the moving one goes
   (REQ-HANGAR-041).

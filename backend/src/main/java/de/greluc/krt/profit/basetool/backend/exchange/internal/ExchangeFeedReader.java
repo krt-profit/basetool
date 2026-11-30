@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRemov
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTombstoneDto;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeLabels;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -387,6 +388,60 @@ public class ExchangeFeedReader {
      */
     public @NotNull String nextCursor() {
       return ExchangeFeedCursor.feed(next).format();
+    }
+
+    /**
+     * Reads the page's keys as row ids, for a resource keyed by its row's id.
+     *
+     * @return the ids in feed order
+     */
+    public @NotNull @Unmodifiable List<UUID> ids() {
+      return keys.stream().map(UUID::fromString).toList();
+    }
+
+    /**
+     * Splits the page's keys, in feed order, into the entries the reader still finds and the
+     * tombstones of the rest, each named as the feed recorded it.
+     *
+     * @param current the current entry by key; a key that is gone is absent
+     * @param <D> the entry
+     * @return the entries and the tombstones
+     */
+    public <D> @NotNull Split<D> split(@NotNull Map<String, D> current) {
+      List<D> items = new ArrayList<>();
+      List<ExchangeTombstoneDto> removed = new ArrayList<>();
+      for (String key : keys) {
+        D entry = current.get(key);
+        if (entry != null) {
+          items.add(entry);
+        } else {
+          removed.add(tombstone(key, key));
+        }
+      }
+      return new Split<>(items, removed);
+    }
+  }
+
+  /**
+   * One feed page's entries and tombstones, in feed order.
+   *
+   * @param items the entries the reader still finds
+   * @param removed the tombstones of the keys that are gone
+   * @param <D> the entry
+   */
+  public record Split<D>(
+      @NotNull @Unmodifiable List<D> items,
+      @NotNull @Unmodifiable List<ExchangeTombstoneDto> removed) {
+
+    /**
+     * Copies the lists so the split stays immutable.
+     *
+     * @param items the entries
+     * @param removed the tombstones
+     */
+    public Split {
+      items = List.copyOf(items);
+      removed = List.copyOf(removed);
     }
   }
 

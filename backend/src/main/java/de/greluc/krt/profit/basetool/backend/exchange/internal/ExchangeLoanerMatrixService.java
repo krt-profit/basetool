@@ -65,7 +65,7 @@ public class ExchangeLoanerMatrixService {
    */
   @Transactional(readOnly = true)
   public @NotNull ExchangeLoanerMatrixDto matrix(@NotNull ExchangeCaller caller) {
-    Set<LoanerPair> granted = grants.grantedBy(shipTypes.findConceptShipIds());
+    Set<LoanerPair> granted = grants.grantedByConceptShips();
     Set<LoanerPair> possible = possibleLoanerTypes.possibleLoaners();
     Map<UUID, ExchangeItemRefDto> named = named(granted, possible);
     ExchangeLoanerMatrixDto matrix =
@@ -101,7 +101,7 @@ public class ExchangeLoanerMatrixService {
   /**
    * Groups pairs by granting ship type, both levels sorted by name.
    *
-   * @param pairs the pairs
+   * @param pairs the pairs of a granting type and a loaner type to group
    * @param named the reference by ship type id
    * @return one entry per granting type with at least one pair
    */

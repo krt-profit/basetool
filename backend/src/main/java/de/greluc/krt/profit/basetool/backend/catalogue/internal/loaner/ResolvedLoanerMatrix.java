@@ -61,6 +61,23 @@ record ResolvedLoanerMatrix(@NotNull @Unmodifiable List<Row> rows, int openTexts
   }
 
   /**
+   * Lists the distinct texts the revision holds, its ship texts and its loaner texts.
+   *
+   * @return the texts' keys
+   */
+  @NotNull
+  Set<LoanerTextKey> textKeys() {
+    Set<LoanerTextKey> keys = new LinkedHashSet<>();
+    for (Row row : rows) {
+      keys.add(new LoanerTextKey(LoanerTextKind.SHIP, row.text().shipText()));
+      row.text()
+          .loanerTexts()
+          .forEach(loaner -> keys.add(new LoanerTextKey(LoanerTextKind.LOANER, loaner)));
+    }
+    return keys;
+  }
+
+  /**
    * Lists the ship types the revision names as granting loaners: those a confirmed ship text of a
    * row with loaners maps to, whatever its loaner texts resolve to.
    *
@@ -93,16 +110,36 @@ record ResolvedLoanerMatrix(@NotNull @Unmodifiable List<Row> rows, int openTexts
   }
 
   /**
+   * Whether the revision names a pair, or may still name it once its open texts are confirmed: a
+   * row with loaners whose ship text maps to the pair's ship type or is open, and one of whose
+   * loaner texts maps to the pair's loaner type or is open.
+   *
+   * @param pair the granting type and the loaner type asked about
+   * @return {@code false} only when no confirmation of an open text can make the revision name it
+   */
+  boolean mayName(@NotNull LoanerPair pair) {
+    return rows.stream()
+        .filter(row -> !row.text().loanerTexts().isEmpty())
+        .anyMatch(row ->
+            (row.shipTextOpen() || row.shipTypes().contains(pair.shipTypeId()))
+                && (row.loanerTextOpen() || row.loanerTypes().contains(pair.loanerTypeId())));
+  }
+
+  /**
    * One row read through the mappings.
    *
    * @param text the row as the article writes it
    * @param shipTypes the types its ship text is confirmed to; empty while open or ignored
    * @param loanerTypes the types its loaner texts are confirmed to, each once
+   * @param shipTextOpen whether its ship text is still open
+   * @param loanerTextOpen whether one of its loaner texts is still open
    */
   record Row(
       @NotNull LoanerMatrixRowText text,
       @NotNull @Unmodifiable Set<UUID> shipTypes,
-      @NotNull @Unmodifiable Set<UUID> loanerTypes) {
+      @NotNull @Unmodifiable Set<UUID> loanerTypes,
+      boolean shipTextOpen,
+      boolean loanerTextOpen) {
 
     /**
      * Copies the sets so the row stays immutable.
@@ -110,6 +147,8 @@ record ResolvedLoanerMatrix(@NotNull @Unmodifiable List<Row> rows, int openTexts
      * @param text the row as the article writes it
      * @param shipTypes the types its ship text is confirmed to
      * @param loanerTypes the types its loaner texts are confirmed to
+     * @param shipTextOpen whether its ship text is still open
+     * @param loanerTextOpen whether one of its loaner texts is still open
      */
     Row {
       shipTypes = Set.copyOf(shipTypes);

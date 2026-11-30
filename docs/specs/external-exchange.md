@@ -1881,9 +1881,11 @@ A loaner (`LOANER`, keyed by its `loanerId`, REQ-XCH-060) journals its type, loc
 unit and hide mark (`LOANER_UPDATE`, `LOANER_HIDE`, `LOANER_SHOW`). Its undo takes the member's
 loaner locks (REQ-HANGAR-036) and puts the location and fitted mark back through the Hangar's loaner
 edit, the unit through the unit change behind its counter (only to one of the member's stampable
-units or none) and the hide mark, while the member still holds the loaner and its latest change-log
-entry is the client's last write; one changed since is `CHANGED_AFTERWARDS`, one no longer held, or
-whose earlier place is gone, is `GONE`. No undo creates or removes a loaner: a ship undo brings the
+units or none) and the hide mark, while the member still holds the loaner and those four fields read
+as the client's last write left them; one whose location, fitted mark, unit or hide mark changed
+since is `CHANGED_AFTERWARDS`, one no longer held, or whose earlier place is gone, is `GONE`. A
+change of the loaner's granting types (REQ-HANGAR-036), which brings it into the loaner feed, does
+not block the undo. No undo creates or removes a loaner: a ship undo brings the
 loaners in line with the restored ships, and a loaner that returns gets a new `loanerId`.
 
 The member undoes from „Verbundene Anwendungen" with `POST /api/v1/connected-apps/{clientId}/undo
@@ -4430,10 +4432,14 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
   named loaner of the member (`ShipRepository#lockLoanerOf`).
 - **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal
   class, `ExchangeLoanerJournal`, kept 90 days and undone from „Verbundene Anwendungen" and by the
-  administrator's bulk undo (REQ-XCH-034). A `hide` is journaled as a removal.
+  administrator's bulk undo (REQ-XCH-034). A `hide` is journaled as a removal. The undo judges a
+  loaner changed afterwards by the fields it restores (location, fitted mark, unit, hide mark), so
+  a rewrite of the loaner's granting types alone does not block it (REQ-XCH-022).
 - **Mass-change guard.** A `hide` counts as a removal against the member's shown loaners
   (`ShipRepository#countShownLoanersOf`); an `update` and a `show` never count. A held-back batch is
-  staged under the resource `loaners` and confirmed by the member like a ship batch (REQ-XCH-021).
+  staged under the resource `loaners` and confirmed by the member like a ship batch (REQ-XCH-021);
+  its preview and confirmation name the loaner types the batch hides, in name order
+  (`hiddenLoaners`).
 - **Scope.** `exchange.hangar.write`, no new capability; its label reads „Schiffe und Loaner im
   Hangar ändern" / "Change the ships and loaners in the hangar", on the consent page as well.
   Existing consents keep covering it: a loaner write can do less than a ship write already may.
@@ -4458,10 +4464,11 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 - [x] An own ship's id is `IS_SHIP`, another member's loaner and an unknown id are `UNMATCHED`, a
   loaner no longer held is `REMOVED_ELSEWHERE`. *`ExchangeLoanerWriteControllerTest`.*
 - [x] The guard holds back a batch of hides against the shown loaners, never one of updates; the
-  member previews and confirms it under `loaners`. *`ExchangeLoanerWriteControllerTest`,
-  `ExchangeMassChangeControllerTest`.*
-- [x] The undo puts a loaner back, skips one changed afterwards and one no longer held.
-  *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
+  member previews it with the hidden loaner types and confirms it under `loaners`.
+  *`ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`.*
+- [x] The undo puts a loaner back, skips one changed afterwards and one no longer held; a rewrite
+  of its granting types does not block it. *`ExchangeLoanerWriteControllerTest`,
+  `ExchangeBulkUndoControllerTest`.*
 - [x] The relocation lock refuses the exchange's edit and unit change of a loaner from before the
   live time; the member on the web may write. *`HomeLocationRelocationIntegrationTest`.*
 - [x] The gateway relays the change set to its backend route under `exchange.hangar.write`, refuses

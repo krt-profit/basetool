@@ -28,12 +28,7 @@ import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -53,15 +48,17 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The rooms a catalogue trigger refreshes for the unit overview against Postgres (REQ-HANGAR-013):
- * the room of every unit where a loaner came or went, of every unit whose box „Nicht flugbereit"
- * names what its concept ships grant, and the all-units room; a unit the trigger leaves alone hears
- * nothing.
+ * The rooms a catalogue trigger refreshes against Postgres (REQ-HANGAR-013, REQ-HANGAR-042): for
+ * the unit overview the room of every unit where a loaner came or went, of every unit whose box
+ * „Nicht flugbereit" names what its concept ships grant, and the all-units room, while a unit the
+ * trigger leaves alone hears nothing; and the own hangar of a member whose kept loaner changed its
+ * granting types.
  *
  * <p>Runs in a rolled-back transaction, so the frames are asserted as they are handed to the
  * publisher for the commit.
@@ -77,11 +74,7 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
     {"Kraken", "Polaris, Mole"}, {"Hull D, E", "Hull C"}, {"Mustang", "Arrow"}
   };
 
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
+  @Autowired private ApplicationContext context;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
   @Autowired private UserRepository userRepository;
@@ -109,10 +102,7 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
-    matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    matrix = LoanerMatrixFixture.reset(context);
     kraken = shipType("Kraken", false);
     hullD = shipType("Hull D", false);
     hullE = shipType("Hull E", false);
@@ -165,6 +155,23 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
     assertThat(rooms())
         .as("Bob's Hull C left the unit it was moved to")
         .contains(room(arrowUnit), room(hullUnit), room(odinUnit));
+  }
+
+  @Test
+  void aTriggerThatOnlyChangesWhichTypesGrantAKeptLoanerRefreshesTheMembersHangar() {
+    User erin = user("erin");
+    ship(erin, kraken, krakenUnit);
+    ship(erin, hullE, hullUnit);
+    applyMatrix();
+    entityManager.flush();
+    entityManager.clear();
+    clearInvocations(publisher);
+
+    matrix.mapShip("Hull D, E", hullD, hullE, kraken);
+
+    assertThat(rooms())
+        .as("Erin keeps her Hull C, now granted by the Kraken as well")
+        .contains(LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, erin.getId()).canonical());
   }
 
   /** Keeps the revision and resolves every text of it, so it applies. */

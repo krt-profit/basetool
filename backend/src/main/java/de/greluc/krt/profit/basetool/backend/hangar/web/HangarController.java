@@ -19,10 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.web;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.HangarEntryKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -149,7 +149,7 @@ public class HangarController {
       @RequestParam(required = false) String search,
       @RequestParam(required = false) Boolean fitted,
       @RequestParam(required = false) ShipOrigin origin,
-      @RequestParam(required = false) HangarEntryKind kind,
+      @RequestParam(required = false) ShipKind kind,
       @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
     UUID owner = userService.getUserIdFromJwt(jwt);
@@ -171,15 +171,14 @@ public class HangarController {
   private @NotNull PageResponse<ShipDto> hangarPage(
       @NotNull UUID owner, @NotNull Page<Ship> page, @NotNull Set<UUID> pending) {
     Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(owner, page.getContent());
-    Set<UUID> hiddenTypes = loanerVisibility.hiddenTypes(owner);
+    Set<UUID> hidden = loanerVisibility.hiddenAmong(page.getContent());
     return PageResponse.of(
         page.map(ship ->
             shipMapper
                 .toOwnerDto(ship)
                 .withRelocationPending(pending.contains(ship.getId()))
                 .withLoanerLinks(links.get(ship.getId()))
-                .withLoanerHidden(
-                    ship.isLoaner() && hiddenTypes.contains(ship.getShipType().getId()))));
+                .withLoanerHidden(hidden.contains(ship.getId()))));
   }
 
   /**
@@ -426,11 +425,14 @@ public class HangarController {
    * (REQ-HANGAR-002, REQ-HANGAR-011). User id comes from the path (not the JWT) so admins can
    * inspect any user's fleet; a ship a pending relocation locks carries {@code relocationPending}
    * (REQ-PATCH-023), each loaner and granting ship its relation to the other (REQ-HANGAR-042), and
-   * each loaner its hide mark (REQ-HANGAR-044).
+   * each loaner its hide mark (REQ-HANGAR-044). The kind filter „Alle · Schiffe · Loaner" narrows
+   * the list as on „Meine Schiffe", whose counts are the totals of the narrowed lists.
    *
    * @param userId the hangar's owner
    * @param page zero-based page index
    * @param size page size
+   * @param kind optional filter on the kind of entry (REQ-HANGAR-042); absent means the own ships
+   *     and the loaners
    * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
    *     own ships and the shown loaners
    * @return paged ship DTOs
@@ -442,10 +444,11 @@ public class HangarController {
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
+      @RequestParam(required = false) ShipKind kind,
       @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
     Page<Ship> p =
-        hangarService.getMyShipsFiltered(userId, null, null, null, null, visibility, pageable);
+        hangarService.getMyShipsFiltered(userId, null, null, null, kind, visibility, pageable);
     return hangarPage(userId, p, hangarService.relocationPendingShips(p.getContent()));
   }
 

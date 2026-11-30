@@ -51,4 +51,20 @@ public record ShipRequestDto(
     boolean fitted,
     @Nullable Long version,
     @Nullable UUID owningOrgUnitId,
-    @Nullable ShipOrigin origin) {}
+    @Nullable ShipOrigin origin) {
+
+  /**
+   * Builds the edit of a loaner's location and fitted mark: it keeps the loaner's type and names no
+   * name, insurance, unit or origin, which a loaner edit may not set (REQ-HANGAR-042).
+   *
+   * @param shipTypeId the loaner's own type
+   * @param locationId the location, or {@code null} for none
+   * @param fitted whether the loaner is fitted
+   * @param version the loaner's version the member last saw
+   * @return the update payload
+   */
+  public static ShipRequestDto loanerEdit(
+      UUID shipTypeId, @Nullable UUID locationId, boolean fitted, @Nullable Long version) {
+    return new ShipRequestDto(null, shipTypeId, null, locationId, fitted, version, null, null);
+  }
+}

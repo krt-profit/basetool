@@ -82,7 +82,7 @@ record LoanerPlan(
   /**
    * A loaner a member newly holds.
    *
-   * @param member the member
+   * @param member the member who newly holds it
    * @param loanerTypeId the loaner type
    * @param sharedUnit the unit all its granting ships share, {@code null} for none; read only when
    *     {@code shared} holds
@@ -99,7 +99,7 @@ record LoanerPlan(
     /**
      * Copies the granting types so the loaner stays immutable.
      *
-     * @param member the member
+     * @param member the member who newly holds it
      * @param loanerTypeId the loaner type
      * @param sharedUnit the unit all its granting ships share, {@code null} for none
      * @param shared whether all its granting ships share one unit (or all have none)
@@ -114,7 +114,7 @@ record LoanerPlan(
    * A loaner row a member no longer holds.
    *
    * @param shipId the row
-   * @param member the member
+   * @param member the member whose row it is
    * @param loanerTypeId the loaner type
    */
   record EndedLoaner(@NotNull UUID shipId, @NotNull UUID member, @NotNull UUID loanerTypeId) {}
@@ -123,14 +123,17 @@ record LoanerPlan(
    * A loaner row a member keeps whose granting types differ from the ones stored on it.
    *
    * @param shipId the row
+   * @param member the member holding it
    * @param grantingTypes the distinct granting types now, in ascending order
    */
-  record RegrantedLoaner(@NotNull UUID shipId, @NotNull @Unmodifiable List<UUID> grantingTypes) {
+  record RegrantedLoaner(
+      @NotNull UUID shipId, @NotNull UUID member, @NotNull @Unmodifiable List<UUID> grantingTypes) {
 
     /**
      * Copies the granting types so the loaner stays immutable.
      *
      * @param shipId the row
+     * @param member the member holding it
      * @param grantingTypes the distinct granting types now, in ascending order
      */
     RegrantedLoaner {

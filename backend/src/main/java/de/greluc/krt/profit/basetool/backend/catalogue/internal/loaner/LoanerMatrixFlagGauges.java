@@ -86,7 +86,7 @@ public class LoanerMatrixFlagGauges implements BusinessGaugeSource {
   /**
    * Registers one kind's series.
    *
-   * @param registry the registry
+   * @param registry the registry the series joins
    * @param kind the {@code kind} label
    * @param value the value the series reads
    */
@@ -101,7 +101,7 @@ public class LoanerMatrixFlagGauges implements BusinessGaugeSource {
    * Counts the pairs carrying a flag.
    *
    * @param listed the pairs of the tab „Paare"
-   * @param flag the flag
+   * @param flag the flag the pairs are counted by
    * @return how many carry it
    */
   private static long count(@NotNull List<LoanerPairDto> listed, @NotNull LoanerPairFlag flag) {

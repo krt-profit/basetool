@@ -55,7 +55,7 @@ final class ExchangeShipLinkPlan {
    * Starts from the stored links.
    *
    * @param linkRepository the stored links, inside the caller's transaction
-   * @param caller the caller
+   * @param caller the client, installation and member whose links are planned
    */
   ExchangeShipLinkPlan(
       @NotNull ExchangeShipLinkRepository linkRepository, @NotNull ExchangeCaller caller) {

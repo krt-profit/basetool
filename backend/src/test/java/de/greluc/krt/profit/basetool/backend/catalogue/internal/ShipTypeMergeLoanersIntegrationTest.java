@@ -25,15 +25,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerChangeCounts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
@@ -52,6 +49,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -73,18 +71,11 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   private static final String TAG = "TypeMerge" + UUID.randomUUID().toString().substring(0, 8);
 
-  /** The counter of {@code basetool_loaner_changes_total}. */
-  private static final String LOANER_CHANGES = "basetool.loaner.changes";
-
   /** The advisory-lock space of the loaner-grants lock. */
   private static final int LOANER_GRANTS = ShipTypeRepository.LOANER_GRANTS_LOCK_SPACE;
 
+  @Autowired private ApplicationContext context;
   @Autowired private ShipTypeMergeService merges;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
   @Autowired private UserRepository userRepository;
@@ -103,10 +94,7 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
-    matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    matrix = LoanerMatrixFixture.reset(context);
     kraken = shipType("Kraken", false);
     hullD = shipType("Hull D", false);
     polaris = shipType("Polaris", true);
@@ -128,7 +116,7 @@ class ShipTypeMergeLoanersIntegrationTest {
     double removedBefore = changes("ship_type_merge", "removed");
     events.clear();
 
-    mergePolaris();
+    LoanerChangeCounts.countedAtCommit(this::mergePolaris);
 
     assertThat(loanerIds(ada)).containsExactly(adasSurvivorLoaner);
     assertThat(loanerIds(dave)).containsExactly(davesSurvivorLoaner);
@@ -376,9 +364,9 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   private double changes(@NotNull String trigger, @NotNull String change) {
     return meterRegistry
-        .get(LOANER_CHANGES)
-        .tag("trigger", trigger)
-        .tag("change", change)
+        .get(HangarMetricNames.LOANER_CHANGES)
+        .tag(HangarMetricNames.TAG_TRIGGER, trigger)
+        .tag(HangarMetricNames.TAG_CHANGE, change)
         .counter()
         .count();
   }

@@ -524,7 +524,7 @@ class ExchangeShipControllerTest {
   /**
    * Reads the member's feed from a cursor and checks that it holds no change.
    *
-   * @param cursor the cursor
+   * @param cursor the feed cursor an earlier page ended with
    * @return the cursor the empty page ends with
    * @throws Exception if the request fails
    */
@@ -544,7 +544,7 @@ class ExchangeShipControllerTest {
    * Reads the type status a page gives one ship.
    *
    * @param body the page
-   * @param ship the ship
+   * @param ship the ship's id
    * @return its {@code typeStatus}, once per entry of the ship
    */
   private static @NotNull List<String> typeStatusOf(@NotNull String body, @NotNull UUID ship) {
@@ -555,7 +555,7 @@ class ExchangeShipControllerTest {
    * Sets a ship type's concept-ship override through the catalogue's own route, with {@link #other}
    * as the administrator.
    *
-   * @param shipType the ship type
+   * @param shipType the ship type's id
    * @param state the override wanted
    * @param version the override counter sent
    * @throws Exception if the request fails
@@ -678,9 +678,9 @@ class ExchangeShipControllerTest {
   /**
    * Seeds a ship type with or without a P4K GUID.
    *
-   * @param name the name
+   * @param name the name before the id that makes it unique
    * @param guid the P4K GUID, or {@code null} for a type the game files do not list
-   * @return its id
+   * @return the new type's id
    */
   private @NotNull UUID shipType(@NotNull String name, @Nullable UUID guid) {
     UUID id = UUID.randomUUID();
@@ -733,9 +733,9 @@ class ExchangeShipControllerTest {
   /**
    * Adds the gateway's identity and the relay headers with the read capability for one member.
    *
-   * @param request the request
+   * @param request the request to relay
    * @param who the member the client acts for
-   * @return the request
+   * @return the same request, relayed
    */
   private @NotNull MockHttpServletRequestBuilder relayedFor(
       @NotNull MockHttpServletRequestBuilder request, @NotNull UUID who) {
@@ -757,10 +757,10 @@ class ExchangeShipControllerTest {
   /**
    * Adds the gateway's identity and the relay headers.
    *
-   * @param request the request
+   * @param request the request to relay
    * @param capabilities the relayed capabilities
    * @param who the member the client acts for
-   * @return the request
+   * @return the same request, relayed
    */
   private @NotNull MockHttpServletRequestBuilder relayedWith(
       @NotNull MockHttpServletRequestBuilder request,

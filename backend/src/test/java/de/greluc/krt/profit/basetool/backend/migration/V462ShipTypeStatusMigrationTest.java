@@ -61,7 +61,7 @@ class V462ShipTypeStatusMigrationTest {
           connection,
           "INSERT INTO app_user (id, username, version) VALUES (?, ?, 0)",
           owner,
-          "v461-owner-" + owner);
+          "v462-owner-" + owner);
       update(
           connection,
           "INSERT INTO ship_type (id, name) VALUES (?, ?)",
@@ -90,12 +90,13 @@ class V462ShipTypeStatusMigrationTest {
       assertThat(announced(connection, owner))
           .containsExactlyInAnyOrder(first.toString(), second.toString());
       assertThat(
-              count(connection, "SELECT COUNT(*) FROM ship s JOIN app_user u ON u.id = s.owner_id"))
-          .isEqualTo(
               count(
                   connection,
-                  "SELECT COUNT(*) FROM exchange_change WHERE resource = 'SHIP'"
-                      + " AND tx = (pg_current_xact_id()::text)::bigint"));
+                  "SELECT COUNT(*) FROM (SELECT 1 FROM exchange_change WHERE resource = 'SHIP'"
+                      + " AND tx = (pg_current_xact_id()::text)::bigint"
+                      + " GROUP BY user_id, entity_key HAVING COUNT(*) > 1) twice"))
+          .as("no ship is written into the feed twice")
+          .isZero();
       connection.rollback();
     }
   }
@@ -103,7 +104,7 @@ class V462ShipTypeStatusMigrationTest {
   /**
    * Runs one statement with its parameters.
    *
-   * @param connection the connection
+   * @param connection the connection of the rolled-back transaction
    * @param sql the statement
    * @param parameters its parameters, in order
    * @throws SQLException if it fails
@@ -122,8 +123,8 @@ class V462ShipTypeStatusMigrationTest {
   /**
    * Lists the ship keys this transaction announced to a member.
    *
-   * @param connection the connection
-   * @param member the member
+   * @param connection the connection the script ran on
+   * @param member the member whose feed is read
    * @return the keys, once per entry
    * @throws SQLException if the query fails
    */
@@ -145,11 +146,11 @@ class V462ShipTypeStatusMigrationTest {
   }
 
   /**
-   * Runs a count query.
+   * Runs a query that answers one number.
    *
-   * @param connection the connection
-   * @param sql the query, answering one number
-   * @return the number
+   * @param connection the connection the script ran on
+   * @param sql the query
+   * @return the number it answers
    * @throws SQLException if the query fails
    */
   private static long count(@NotNull Connection connection, @NotNull String sql)

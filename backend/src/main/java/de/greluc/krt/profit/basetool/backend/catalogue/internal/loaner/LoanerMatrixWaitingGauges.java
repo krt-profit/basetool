@@ -30,10 +30,8 @@ import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -44,7 +42,7 @@ import org.springframework.stereotype.Component;
  * revision waits. The alert {@code LoanerMatrixRevisionWaiting} fires past 7 days.
  */
 @Component
-@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+@RequiredArgsConstructor
 public class LoanerMatrixWaitingGauges implements BusinessGaugeSource {
 
   private final LoanerMatrixStates states;
@@ -53,16 +51,6 @@ public class LoanerMatrixWaitingGauges implements BusinessGaugeSource {
   private final Map<LoanerWaitingReason, AtomicLong> ages =
       new EnumMap<>(LoanerWaitingReason.class);
   private final AtomicLong openTexts = new AtomicLong();
-
-  /**
-   * Creates the gauges on the system clock.
-   *
-   * @param states reads the waiting revision
-   */
-  @Autowired
-  public LoanerMatrixWaitingGauges(@NotNull LoanerMatrixStates states) {
-    this(states, Clock.systemUTC());
-  }
 
   @Override
   public void register(@NotNull MeterRegistry registry) {

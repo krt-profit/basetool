@@ -35,8 +35,8 @@ public final class ConceptOverrideFixtures {
   /**
    * Sets the override of an in-memory ship type.
    *
-   * @param shipType the ship type
-   * @param override the override
+   * @param shipType the unsaved ship type to change
+   * @param override the concept-ship override it gets
    * @return {@code shipType}
    */
   @Contract("_, _ -> param1")

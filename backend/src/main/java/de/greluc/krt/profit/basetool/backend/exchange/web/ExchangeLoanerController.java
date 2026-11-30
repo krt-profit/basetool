@@ -66,7 +66,7 @@ public class ExchangeLoanerController {
    * @param cursor the cursor of the last page, or absent for a new snapshot
    * @param limit the page size, at most 1000
    * @param authentication the relayed acting member the gate admitted
-   * @return the page
+   * @return the snapshot or feed page of the member's loaners
    */
   @NotNull
   @GetMapping

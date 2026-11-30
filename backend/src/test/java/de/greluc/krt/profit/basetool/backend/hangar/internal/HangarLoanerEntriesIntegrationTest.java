@@ -21,7 +21,11 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -37,12 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
@@ -52,6 +51,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
@@ -60,6 +60,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -105,11 +106,6 @@ class HangarLoanerEntriesIntegrationTest {
   };
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipRelocation shipRelocation;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
@@ -144,8 +140,6 @@ class HangarLoanerEntriesIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     kraken = shipType("Kraken", false);
     hullD = shipType("Hull D", false);
     hullE = shipType("Hull E", false);
@@ -165,8 +159,7 @@ class HangarLoanerEntriesIntegrationTest {
     ship(ada, hullE, "Hull E of Ada");
     ship(ada, kraken, "Kraken of Ada");
     ownHullC = ship(ada, hullC, "Own Hull C");
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(FIRST);
     matrix.mapShip("Kraken", kraken);
     matrix.mapShip("Hull D, E", hullD, hullE);
@@ -374,6 +367,46 @@ class HangarLoanerEntriesIntegrationTest {
   }
 
   @Test
+  void theLinesReadTheGrantingTypesTheLoanerKeeps_andAHiddenLoanerIsNotNamedOnItsGrantingShip()
+      throws Exception {
+    jdbc.update(
+        "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?, ?)",
+        ada.getId(),
+        mole.getId(),
+        Timestamp.from(Instant.now()));
+    jdbc.update(
+        "UPDATE ship SET loaner_granting_types = CAST(? AS uuid[]) WHERE id = ?",
+        UuidArrayLiteral.of(List.of(hullD.getId())),
+        loanerId(polaris));
+
+    myShips("&visibility=ALL")
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(entry(ownShipId(kraken)) + ".loanerLinks.grants[*].name").value(empty()))
+        .andExpect(
+            jsonPath(entry(ownShipId(hullD)) + ".loanerLinks.grants[*].name")
+                .value(containsInAnyOrder(hullC.getName(), polaris.getName())))
+        .andExpect(
+            jsonPath(entry(loanerId(polaris)) + ".loanerLinks.grantedBy[*].name")
+                .value(contains(hullD.getName())))
+        .andExpect(
+            jsonPath(entry(loanerId(mole)) + ".loanerLinks.grantedBy[*].name")
+                .value(contains(kraken.getName())));
+  }
+
+  @Test
+  void theAdminMemberHangarFiltersByKind_withTheCountsOfMeineSchiffe() throws Exception {
+    adminShips("&kind=LOANER")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].loaner").value(everyItem(is(true))));
+    adminShips("&kind=SHIP")
+        .andExpect(jsonPath("$.totalElements").value(4))
+        .andExpect(jsonPath("$.content[*].loaner").value(everyItem(is(false))));
+    adminShips("").andExpect(jsonPath("$.totalElements").value(7));
+  }
+
+  @Test
   void theLoanerGrantsNameTheLoanersOfEachConceptType() throws Exception {
     mockMvc
         .perform(get("/api/v1/hangar/loaner-grants").with(as(ada)))
@@ -389,6 +422,32 @@ class HangarLoanerEntriesIntegrationTest {
 
   private ResultActions myShips(@NotNull String query) throws Exception {
     return mockMvc.perform(get("/api/v1/hangar/my-ships?size=50" + query).with(as(ada)));
+  }
+
+  private ResultActions adminShips(@NotNull String query) throws Exception {
+    return mockMvc.perform(
+        get("/api/v1/hangar/admin/users/" + ada.getId() + "/ships?size=50" + query)
+            .with(asAdmin()));
+  }
+
+  /**
+   * Selects one entry of a hangar page by its id.
+   *
+   * @param id the entry's id
+   * @return the JSON path of the entry
+   */
+  private static String entry(@NotNull UUID id) {
+    return "$.content[?(@.id == '" + id + "')]";
+  }
+
+  private UUID ownShipId(@NotNull ShipType type) {
+    entityManager.flush();
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT id FROM ship WHERE owner_id = ? AND ship_type_id = ? AND origin <> 'LOANER'",
+            UUID.class,
+            ada.getId(),
+            type.getId()));
   }
 
   private ResultActions editLoaner(

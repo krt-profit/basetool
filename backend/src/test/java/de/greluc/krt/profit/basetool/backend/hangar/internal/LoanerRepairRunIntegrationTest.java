@@ -23,12 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -46,6 +42,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -53,6 +50,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -77,12 +75,8 @@ class LoanerRepairRunIntegrationTest {
   /** One row of a concept ship granting two loaners. */
   private static final String[][] MATRIX = {{"Kraken", "Polaris, Mole"}};
 
+  @Autowired private ApplicationContext context;
   @Autowired private LoanerRepairRun repairRun;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private LoanerRowRepository loanerRows;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
@@ -101,16 +95,13 @@ class LoanerRepairRunIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     // Loaner rows other test classes committed would be repaired too and skew the counts.
     jdbc.update("DELETE FROM ship WHERE origin = 'LOANER'");
     kraken = shipType("Kraken", false);
     polaris = shipType("Polaris", true);
     mole = shipType("Mole", true);
     arrow = shipType("Arrow", true);
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(MATRIX);
     matrix.mapShip("Kraken", kraken);
     matrix.mapLoaner("Polaris", polaris);
@@ -126,9 +117,10 @@ class LoanerRepairRunIntegrationTest {
     events.clear();
     Map<String, Double> before = counts();
 
-    int checked = repairRun.repairAll();
+    AtomicInteger checked = new AtomicInteger();
+    LoanerChangeCounts.countedAtCommit(() -> checked.set(repairRun.repairAll()));
 
-    assertThat(checked).isEqualTo(1);
+    assertThat(checked.get()).isEqualTo(1);
     assertThat(loanerTypes(ada)).containsExactlyInAnyOrder(polaris.getId(), mole.getId());
     assertThat(reconciled(ada))
         .singleElement()
@@ -177,6 +169,21 @@ class LoanerRepairRunIntegrationTest {
     assertThat(events.stream(NoticeEvent.class)).isEmpty();
   }
 
+  @Test
+  void aRepairThatAddsALoanerOfAPossibleFormerLoanersTypeTellsTheMemberNothing() {
+    User carol = user("carol");
+    ship(carol, kraken);
+    Ship imported = ship(carol, polaris);
+    imported.setOriginLocked(true);
+    shipRepository.saveAndFlush(imported);
+    events.clear();
+
+    repairRun.repairAll();
+
+    assertThat(loanerTypes(carol)).containsExactlyInAnyOrder(polaris.getId(), mole.getId());
+    assertThat(notices(NotificationEventType.HANGAR_POSSIBLE_FORMER_LOANERS)).isEmpty();
+  }
+
   private List<UUID> loanerTypes(@NotNull User member) {
     entityManager.flush();
     return jdbc.queryForList(
@@ -206,22 +213,22 @@ class LoanerRepairRunIntegrationTest {
    * @return each count by {@code repairs} or {@code changes} and the change label
    */
   private Map<String, Double> counts() {
-    return Stream.of(LoanerMetrics.ADDED, LoanerMetrics.REMOVED)
+    return Stream.of(HangarMetricNames.LOANER_CHANGE_ADDED, HangarMetricNames.LOANER_CHANGE_REMOVED)
         .flatMap(change ->
             Stream.of(
                 Map.entry(
                     "repairs " + change,
                     meterRegistry
-                        .get(LoanerMetrics.LOANER_REPAIRS)
-                        .tag(LoanerMetrics.TAG_CHANGE, change)
+                        .get(HangarMetricNames.LOANER_REPAIRS)
+                        .tag(HangarMetricNames.TAG_CHANGE, change)
                         .counter()
                         .count()),
                 Map.entry(
                     "changes " + change,
                     meterRegistry
-                        .get(LoanerMetrics.LOANER_CHANGES)
-                        .tag(LoanerMetrics.TAG_TRIGGER, "repair")
-                        .tag(LoanerMetrics.TAG_CHANGE, change)
+                        .get(HangarMetricNames.LOANER_CHANGES)
+                        .tag(HangarMetricNames.TAG_TRIGGER, "repair")
+                        .tag(HangarMetricNames.TAG_CHANGE, change)
                         .counter()
                         .count())))
         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -255,14 +262,14 @@ class LoanerRepairRunIntegrationTest {
     return shipTypeRepository.saveAndFlush(type);
   }
 
-  private void ship(@NotNull User owner, @NotNull ShipType type) {
+  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
     Ship ship = new Ship();
     ship.setName("Private name " + UUID.randomUUID());
     ship.setShipType(type);
     ship.setInsurance("LTI");
     ship.setOwner(owner);
     ship.setOrigin(ShipOrigin.PLEDGE);
-    shipRepository.saveAndFlush(ship);
+    return shipRepository.saveAndFlush(ship);
   }
 
   private Mission mission(@NotNull String status) {

@@ -80,7 +80,7 @@ public class CatalogueTriggerEffects {
   /**
    * Hands the trigger to every loaner observer once.
    *
-   * @param trigger the trigger
+   * @param trigger the catalogue trigger the observers reconcile for
    * @param changes the status changes it moved
    * @return the sum of what the observers changed
    */
