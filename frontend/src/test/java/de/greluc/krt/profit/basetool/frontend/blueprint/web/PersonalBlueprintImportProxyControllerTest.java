@@ -82,13 +82,13 @@ class PersonalBlueprintImportProxyControllerTest {
     backendApiClient = RealBackendApiClient.mockExecutingOver(webClient);
     ingestHandoffService = mock(IngestHandoffService.class);
     StaticMessageSource messages = new StaticMessageSource();
-    messages.addMessage(
-        PersonalBlueprintImportProxyController.EMPTY_KEY, Locale.getDefault(), "Leere Datei.");
-    messages.addMessage(
-        PersonalBlueprintImportProxyController.TOO_LARGE_KEY, Locale.getDefault(), "Zu gross.");
+    messages.addMessage(BlueprintExportUploadGate.EMPTY_KEY, Locale.getDefault(), "Leere Datei.");
+    messages.addMessage(BlueprintExportUploadGate.TOO_LARGE_KEY, Locale.getDefault(), "Zu gross.");
     controller =
         new PersonalBlueprintImportProxyController(
-            new BlueprintBackendClient(backendApiClient), ingestHandoffService, messages);
+            new BlueprintBackendClient(backendApiClient),
+            ingestHandoffService,
+            new BlueprintExportUploadGate(messages));
   }
 
   /**
@@ -213,7 +213,7 @@ class PersonalBlueprintImportProxyControllerTest {
             "file",
             "big.json",
             "application/json",
-            new byte[(int) PersonalBlueprintImportProxyController.MAX_EXPORT_BYTES + 1]);
+            new byte[(int) BlueprintExportUploadGate.MAX_EXPORT_BYTES + 1]);
 
     ResponseEntity<Object> refused = controller.preview(file);
 

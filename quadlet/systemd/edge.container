@@ -12,7 +12,7 @@ ReadOnly=true
 DropCapability=ALL
 NoNewPrivileges=true
 Tmpfs=/tmp:rw,noexec,nosuid,size=64m
-Tmpfs=/var/cache/nginx:rw,noexec,nosuid,size=64m
+Tmpfs=/var/cache/nginx:rw,noexec,nosuid,size=64m,mode=1777
 PublishPort=127.0.0.1:8080:8080
 PublishPort=[::1]:8080:8080
 PublishPort=127.0.0.1:8443:8443
@@ -30,7 +30,7 @@ Volume=/etc/basetool/monitoring/certs/grafana.crt:/etc/nginx/grafana-upstream.cr
 Volume=/opt/basetool/docker/maintenance/static:/usr/share/nginx/html/maintenance:ro
 EnvironmentFile=/etc/basetool/env.d/edge.env
 Exec=/bin/sh /etc/nginx/edge/render-and-run.sh
-HealthCmd=wget -q -O /dev/null http://127.0.0.1:8081/healthz
+HealthCmd=sh /etc/nginx/edge/healthcheck.sh
 HealthInterval=30s
 HealthTimeout=5s
 HealthRetries=3

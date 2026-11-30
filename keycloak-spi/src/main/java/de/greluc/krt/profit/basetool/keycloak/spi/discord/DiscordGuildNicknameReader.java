@@ -90,7 +90,9 @@ public class DiscordGuildNicknameReader {
     HttpResponse<String> response;
     try {
       response =
-          httpClient.send(buildRequest(url, accessToken), BoundedResponseBodyHandlers.utf8(65_536));
+          httpClient.send(
+              buildRequest(url, accessToken),
+              BoundedResponseBodyHandlers.utf8(DiscordHttp.MAX_RESPONSE_BYTES));
     } catch (IOException e) {
       log.debugf(
           e,

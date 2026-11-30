@@ -70,7 +70,9 @@ Beyond roles there are three mechanisms that are easy to miss:
   `INTERNAL_TLS_VERIFY_HOSTNAME` and fallback mounts; the committed test material already has the
   shape (ADR-0139 amendment 1). Production completed the rollout on 2026-09-25: each service on
   its own leaf since v1.12.0, every anchor the CA alone since step 4 the same evening.
-- **Forwarded headers are one family** — the edge sends `X-Forwarded-*`, and only that family is
+- **Forwarded headers are one family, and the edge writes all of it** — the edge sends
+  `X-Forwarded-Host`, `-Proto` and `-For` from what it derived itself and drops a client's
+  `X-Forwarded-Port`, `-Prefix`, `-Ssl` and `Forwarded` (REQ-SEC-091, ADR-0426); only that family is
   read: by the frontend's `ForwardedHeaderFilter` and the ingest's `RemoteIpValve`, each set to it
   explicitly; a standard `Forwarded` header and `X-Forwarded-Prefix` are never applied, and the
   backend reads none (REQ-SEC-011, REQ-INGEST-005, ADR-0272). A `Location` Tomcat writes stays

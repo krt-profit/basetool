@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ParsedEntry;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -73,8 +74,8 @@ public final class BlueprintExportParser {
    * @param objectMapper the caller's JSON mapper
    * @param file the uploaded blueprint export JSON
    * @return parsed entries in first-seen order, possibly empty
-   * @throws BadRequestException if the file is empty, too large, not valid JSON, or carries no
-   *     blueprint array
+   * @throws BadRequestException if the file is empty, too large, not valid JSON, holds an entry of
+   *     the wrong shape, or carries no blueprint array
    */
   public static @NotNull List<ParsedEntry> parse(
       @NotNull ObjectMapper objectMapper, @NotNull MultipartFile file) {
@@ -88,17 +89,14 @@ public final class BlueprintExportParser {
     try {
       root = objectMapper.readTree(file.getInputStream());
     } catch (IOException | JacksonException e) {
-      log.warn("Blueprint import: failed to parse JSON — {}", e.getMessage());
-      throw new BadRequestException("error.personalBlueprint.import.unreadable");
+      throw unreadable(e);
     }
 
     List<BlueprintExportEntryDto> raw;
-    if (root != null && root.isArray()) {
-      raw = objectMapper.convertValue(root, new TypeReference<List<BlueprintExportEntryDto>>() {});
-    } else if (root != null && root.isObject()) {
-      raw = objectMapper.convertValue(root, BlueprintExportFileDto.class).blueprints();
-    } else {
-      raw = null;
+    try {
+      raw = bindEntries(objectMapper, root);
+    } catch (JacksonException e) {
+      throw unreadable(e);
     }
     if (raw == null) {
       throw new BadRequestException("error.personalBlueprint.import.noBlueprints");
@@ -150,6 +148,38 @@ public final class BlueprintExportParser {
   }
 
   /**
+   * Binds the parsed upload's entries from a bare array or from the {@code blueprints} array of an
+   * object.
+   *
+   * @param objectMapper the caller's JSON mapper
+   * @param root the parsed upload, or {@code null}
+   * @return the entries, or {@code null} when the upload carries no blueprint array
+   * @throws JacksonException if an entry does not bind to {@link BlueprintExportEntryDto}
+   */
+  private static @Nullable List<BlueprintExportEntryDto> bindEntries(
+      @NotNull ObjectMapper objectMapper, @Nullable JsonNode root) {
+    if (root != null && root.isArray()) {
+      return objectMapper.convertValue(root, new TypeReference<List<BlueprintExportEntryDto>>() {});
+    }
+    if (root != null && root.isObject()) {
+      return objectMapper.convertValue(root, BlueprintExportFileDto.class).blueprints();
+    }
+    return null;
+  }
+
+  /**
+   * Logs an upload that does not read or bind by class, position and property path, and returns the
+   * refusal the caller throws (REQ-OBS-004).
+   *
+   * @param failure the read or bind failure
+   * @return the {@code unreadable} refusal
+   */
+  private static @NotNull BadRequestException unreadable(@NotNull Exception failure) {
+    log.warn("Blueprint import: unreadable upload ({})", ParseFailures.describe(failure));
+    return new BadRequestException("error.personalBlueprint.import.unreadable");
+  }
+
+  /**
    * Resolves an entry's acquisition instant from {@code ts} (epoch seconds) or, failing that,
    * {@code receivedAt} (ISO-8601); a malformed value counts as absent.
    *
@@ -176,7 +206,7 @@ public final class BlueprintExportParser {
     try {
       return Instant.parse(iso.trim());
     } catch (DateTimeParseException _) {
-      log.debug("Blueprint import: ignoring unparseable receivedAt '{}'", iso);
+      log.debug("Blueprint import: ignoring an unparseable receivedAt");
       return null;
     }
   }

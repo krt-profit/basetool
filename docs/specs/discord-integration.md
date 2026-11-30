@@ -138,6 +138,13 @@ nickname the REQ-SEC-022 precheck needs from that one answer; it used to read th
 second time for the nickname. All Discord calls of the provider JAR share one `HttpClient`
 (`DiscordHttp.CLIENT`) instead of three.
 
+**The user's token goes to Discord and nowhere else.** The gate's configurable `apiBaseUrl` is
+accepted only as `https://discord.com` (default port, no user info, `DiscordHttp.isDiscordApi`);
+any other value denies the login before the brokered token is sent. Every Discord answer — the
+profile (`DiscordProfileReader`), the guild member and the nickname read, error answers included —
+is read through the same byte budget (`DiscordHttp.MAX_RESPONSE_BYTES`, 64 KiB), so an oversized
+answer fails the call instead of being buffered.
+
 **Acceptance**
 
 - [x] In-guild **and** holds `KRT-Mitglied` (HTTP 200, `roles[]` ∋ role id) ⇒ login allowed.
@@ -159,6 +166,9 @@ second time for the nickname. All Discord calls of the provider JAR share one `H
 
 - [x] The gate makes exactly one Discord call per first login; the precheck's nickname comes from
   that call's member object (`DiscordGuildRoleGateAuthenticatorTest`).
+- [x] An `apiBaseUrl` other than `https://discord.com` denies the login without a Discord call;
+  a profile or member answer above 64 KiB, an error answer included, fails the call
+  (`DiscordHttpTest`, `DiscordProfileReaderTest`, `DiscordGuildRoleGateAuthenticatorTest`).
 - [x] A denial (this gate or REQ-SEC-022) drops the brokered Discord context
   (`AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE`) from the authentication session, so a retry
   in the same browser starts a fresh first-broker-login. Otherwise Keycloak detects a *nested first

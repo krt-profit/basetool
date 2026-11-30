@@ -124,11 +124,55 @@ check_loki() {
     "$image" -config.file=/etc/loki/loki-config.yml -verify-config
 }
 
+check_grafana_plugins() {
+  local image cid port health="" versions minimums plugin minimum bundled lowest status=0
+  image="$(image_of grafana)" || return 1
+  minimums="${MONITORING_DIR}/grafana/plugin-minimums.json"
+  # Anonymous admin on a loopback-only throwaway container needs no credential; preinstall is off
+  # so the reported versions are the ones bundled in the pinned image, not a catalog download.
+  cid="$(docker run -d -p 127.0.0.1::3000 \
+    -e GF_AUTH_ANONYMOUS_ENABLED=true -e GF_AUTH_ANONYMOUS_ORG_ROLE=Admin \
+    -e GF_PLUGINS_PREINSTALL_DISABLED=true "$image")" || return 1
+  port="$(docker port "$cid" 3000/tcp | head -n1 | sed 's/.*://')"
+  for _ in $(seq 1 60); do
+    health="$(curl -fsS "http://127.0.0.1:${port}/api/health" 2>/dev/null || true)"
+    [[ -n "$health" ]] && break
+    sleep 2
+  done
+  if [[ -z "$health" ]]; then
+    echo "the pinned Grafana image did not become healthy" >&2
+    docker rm -f "$cid" >/dev/null
+    return 1
+  fi
+  versions="$(curl -fsS "http://127.0.0.1:${port}/api/plugins?type=datasource")" || status=1
+  docker rm -f "$cid" >/dev/null
+  [[ "$status" -eq 0 ]] || return 1
+  while IFS=$'\t' read -r plugin minimum; do
+    bundled="$(jq -r --arg id "$plugin" '.[] | select(.id == $id) | .info.version' <<<"$versions")"
+    if [[ -z "$bundled" ]]; then
+      echo "the pinned Grafana image bundles no '${plugin}' data source" >&2
+      status=1
+      continue
+    fi
+    lowest="$(printf '%s\n%s\n' "$minimum" "$bundled" | sort -V | head -n1)"
+    if [[ "$lowest" != "$minimum" ]]; then
+      echo "the pinned Grafana image bundles '${plugin}' ${bundled}, below the required ${minimum}" >&2
+      status=1
+    else
+      echo "grafana data source ${plugin}: ${bundled} (>= ${minimum})"
+    fi
+  done < <(jq -r 'to_entries[] | [.key, .value.minimum] | @tsv' "$minimums")
+  return "$status"
+}
+
 run_check "prometheus: promtool check config" check_prometheus
 run_check "alertmanager: amtool check-config (rendered template)" check_alertmanager
 run_check "alloy: fmt --test" check_alloy_fmt
 run_check "alloy: validate (empty output)" check_alloy_validate
 run_check "loki: -verify-config" check_loki
+if [[ "${CHECK_GRAFANA_PLUGINS:-1}" == "1" ]]; then
+  run_check "grafana: bundled data source plugins meet their minimum versions" check_grafana_plugins
+fi
 
 if [[ "${#failures[@]}" -ne 0 ]]; then
   echo "FAIL: ${#failures[@]} monitoring config check(s) failed: ${failures[*]}" >&2

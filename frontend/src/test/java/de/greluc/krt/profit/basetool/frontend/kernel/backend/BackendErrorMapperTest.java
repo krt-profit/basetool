@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.mock;
 
 import ch.qos.logback.classic.Level;
@@ -28,6 +29,7 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
+import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.micrometer.core.instrument.Counter;
@@ -39,12 +41,15 @@ import java.util.List;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.codec.DecodingException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.oauth2.client.ClientAuthorizationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Unit tests for {@link BackendErrorMapper}: one case per {@link BackendErrorMapper.Outcome}, each
@@ -221,6 +226,38 @@ class BackendErrorMapperTest {
     assertThat(mapped).hasMessage("Error on GET data from backend").hasCause(error);
     assertThat(levels()).containsExactly(Level.ERROR);
     assertThat(count(MetricNames.REASON_UNKNOWN, "GET")).isEqualTo(1.0d);
+  }
+
+  @Test
+  void aJsonFailureIsAnUnexpected500ThatCarriesNoPartOfTheBody() {
+    String marker = "SECRETMARKER06";
+    JacksonException parse =
+        catchThrowableOfType(
+            JacksonException.class,
+            () -> JsonMapper.builder().build().readTree("{\"name\": " + marker + "}"));
+    DecodingException error =
+        new DecodingException("JSON decoding error: " + parse.getMessage(), parse);
+
+    assertThat(BackendErrorMapper.classify(error))
+        .isInstanceOf(BackendErrorMapper.Unexpected.class);
+    BackendServiceException mapped =
+        (BackendServiceException) mapper.map(error, "POST", URI_TEMPLATE);
+
+    assertThat(mapped.getStatusCode()).isEqualTo(500);
+    assertThat(mapped).hasMessage("JSON failure on POST " + URI_TEMPLATE).hasNoCause();
+    assertThat(appender.list)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+          assertThat(event.getFormattedMessage())
+              .isEqualTo(
+                  "Backend JSON failure on POST "
+                      + URI_TEMPLATE
+                      + ": exception=DecodingException cause=StreamReadException line=1"
+                      + " column=10");
+        });
+    assertThat(LogLines.rendered(appender.list)).doesNotContain(marker);
+    assertThat(count(MetricNames.REASON_UNKNOWN, "POST")).isEqualTo(1.0d);
   }
 
   @Test

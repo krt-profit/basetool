@@ -563,10 +563,10 @@ assert_eq "$(grep -cE '^(create|update|delete) client-scopes/s-kc-admin-api(/|$)
 assert_eq "$(query "$state" "[client('basetool-sc-extractor')['consentRequired'], client('basetool-sc-extractor')['attributes']['dpop.bound.access.tokens']]")" \
   "[True, 'true']" "the extractor asks for consent and binds every token to DPoP (H1)"
 assert_eq "$(query "$state" "sorted(client('basetool-frontend')['redirectUris'])")" \
-  "['https://testing.example/*', 'https://testing.example/login/oauth2/code/keycloak']" \
-  "the frontend's redirect URIs come from --public-origin"
+  "['https://testing.example/login/oauth2/code/keycloak']" \
+  "the frontend's only redirect URI is its exact callback on --public-origin"
 assert_eq "$(query "$state" "client('basetool-frontend')['attributes']['post.logout.redirect.uris']")" \
-  "https://testing.example/*##https://testing.example" "the post-logout list comes from --public-origin"
+  "https://testing.example" "the only post-logout target is the bare --public-origin the frontend sends"
 assert_eq "$(query "$state" "client('basetool-frontend')['baseUrl']")" \
   "https://testing.example/" "the frontend's baseUrl comes from --public-origin (REQ-SEC-071)"
 assert_not_contains "$(cat "${state}/state.json")" "profit-base.online" "no production hostname is written into another realm"
@@ -782,6 +782,8 @@ assert_eq "$(query "$state" "'testing-only-mapper' in mappers('basetool-frontend
 assert_contains "$output" "mapper 'testing-only-mapper' is not in the production shape" "and reported"
 assert_eq "$(query "$state" "'https://testing-only.example/*' in client('basetool-frontend')['redirectUris']")" "True" "a testing-only redirect URI is kept"
 assert_contains "$output" "redirect URI 'https://testing-only.example/*' is not in the production shape" "and reported"
+assert_eq "$(query "$state" "'https://testing.example/*' in client('basetool-frontend')['redirectUris']")" "False" \
+  "the frontend's retired wildcard callback on its own origin is removed, not kept (ADR-0202 amendment 11)"
 assert_eq "$(query "$state" "[n for n in ('acr', 'basic') if n in scope_names('default', 'basetool-frontend')]")" \
   "['acr', 'basic']" "scopes production's frontend lacks stay assigned"
 assert_contains "$output" "basetool-frontend: default scope 'basic' is not in the production shape" "and are reported"
@@ -1420,7 +1422,42 @@ assert_eq "$(cat "${state}/rc")" "0" "the apply succeeds and verifies clean"
 assert_eq "$(query "$state" "mappers('grafana')")" "['client roles']" "only the client-role mapper is left"
 rm -rf "$state"
 
-echo "26. an existing basetool-frontend gets the amr mapper, and a drifted one is corrected (REQ-SEC-082)"
+echo "26. the frontend's wildcard callbacks of the old production shape narrow to the exact callback and the bare origin (ADR-0202 amendment 11)"
+state="$(mktemp -d)"
+make_stub "$state" empty
+run_provisioner "$state" --apply >/dev/null
+STUB_STATE="$state" "$PYTHON" -c '
+import json, os, pathlib
+p = pathlib.Path(os.environ["STUB_STATE"]) / "state.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+fe = next(c for c in d["clients"] if c["clientId"] == "basetool-frontend")
+fe["redirectUris"] = ["https://testing.example/login/oauth2/code/keycloak", "https://testing.example/*"]
+fe["attributes"]["post.logout.redirect.uris"] = "https://testing.example/*##https://testing.example"
+p.write_text(json.dumps(d), encoding="utf-8")
+'
+before="$(cat "${state}/state.json")"
+output="$(run_provisioner "$state")"
+assert_eq "$(cat "${state}/rc")" "2" "a realm in the old production shape plans a change"
+planned="$(printf '%s\n' "$output" | sed '/^\[only on this realm/,$d' | grep -E '^  [-+~=] ' | sort)"
+expected="$(printf '%s\n' \
+  "  - redirect URI https://testing.example/* withheld (the web login returns to its exact callback only, ADR-0202 amendment 11)" \
+  "  ~ attribute post.logout.redirect.uris: https://testing.example/*##https://testing.example -> 'https://testing.example'" | sort)"
+assert_eq "$planned" "$expected" "the plan removes the wildcard callback and narrows the post-logout list, nothing else"
+assert_not_contains "$output" "redirect URI 'https://testing.example/*' is not in the production shape" \
+  "the retired wildcard is removed, not merely reported"
+assert_eq "$(cat "${state}/state.json")" "$before" "the dry run writes nothing"
+output="$(run_provisioner "$state" --apply)"
+assert_eq "$(cat "${state}/rc")" "0" "the apply succeeds and verifies clean"
+assert_eq "$(query "$state" "client('basetool-frontend')['redirectUris']")" \
+  "['https://testing.example/login/oauth2/code/keycloak']" "only the exact callback is left"
+assert_eq "$(query "$state" "client('basetool-frontend')['attributes']['post.logout.redirect.uris']")" \
+  "https://testing.example" "only the bare origin is a post-logout target"
+output="$(run_provisioner "$state" --apply)"
+assert_contains "$output" "No changes" "a second apply is empty"
+assert_eq "$(writes_in "$state")" "0" "and sends no write"
+rm -rf "$state"
+
+echo "27. an existing basetool-frontend gets the amr mapper, and a drifted one is corrected (REQ-SEC-082)"
 state="$(mktemp -d)"
 make_stub "$state" empty
 run_provisioner "$state" --apply >/dev/null

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-11
+- **Amended:** 2026-11-30 — D9: a mission shows its operation's id and name, nothing else of it
 - **Deciders:** @greluc
 - **Amends:** [ADR-0300](0300-officer-reach-is-derived-per-org-unit-and-the-keycloak-officer-role-is-retired.md)
   — decision 2: the active context drives role powers and writes, not only visibility; decision 4:
@@ -170,3 +171,20 @@ A tab with unsaved input that is told to stay keeps the previous labels until it
 - **Storing the choice on `app_user` or in the navigation preferences.** Rejected: a column on
   `app_user` bumps the account's version on every switch, and the navigation module ranks below the
   scope module that validates the choice.
+
+## Amendment 1 (2026-11-30) — a mission shows its operation's name, not the operation
+
+**Context.** D9 lets a mission keep showing its operation to everyone who may see the mission, and
+the owner's intent was the operation's name. The mission DTOs carried the whole operation instead:
+its description, status, owning unit, timestamps and version reached a member of another unit who
+reads a public mission but may not open the operation (security analysis 2026-11-30, finding 05).
+
+**Decision.** What D9 makes cross-unit is the operation's **id and name**. The mission detail, its
+list rows and every mission write response name the operation as `{id, name}`
+(`MissionOperationReferenceDto`, schema `OperationReferenceDto`), the same for every caller, admins
+included; the operation module projects only those two columns for it. Everything else of the
+operation stays behind the operation's own read gates (`canSeeOperation`, `canSeeOperationLedger`).
+
+**Consequences.** A reader who may not open the operation learns its name and its id, which links to
+a page that refuses them, and nothing more. A client that read the operation's status or owner from
+a mission reads it from `GET /api/v1/operations/{id}` instead; the web reads only the name and id.

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.backend;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -200,8 +201,13 @@ public final class BackendErrorMapper {
             null);
       }
       case Unexpected(Throwable cause) -> {
-        log.error("Unexpected backend error on {} {}: {}", method, uri, cause.getMessage(), cause);
         count(MetricNames.REASON_UNKNOWN, method);
+        if (ParseFailures.isJacksonFailure(cause)) {
+          log.error(
+              "Backend JSON failure on {} {}: {}", method, uri, ParseFailures.describe(cause));
+          yield new BackendServiceException("JSON failure on " + method + " " + uri, null, 500);
+        }
+        log.error("Unexpected backend error on {} {}: {}", method, uri, cause.getMessage(), cause);
         yield new BackendServiceException("Error on " + method + " data from backend", cause, 500);
       }
     };

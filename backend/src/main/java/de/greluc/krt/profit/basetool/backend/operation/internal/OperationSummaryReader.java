@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.operation.internal;
 
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.OperationLinkability;
 import de.greluc.krt.profit.basetool.backend.mission.api.OperationSummaryProvider;
 import java.util.Collection;
@@ -32,8 +32,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tells the mission module the name, status and owner of the operations its missions belong to, and
- * whether the caller may link a mission to an operation, by the operation edit rule.
+ * Tells the mission module the id and name of the operations its missions belong to, and whether
+ * the caller may link a mission to an operation, by the operation edit rule.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,13 +45,14 @@ public class OperationSummaryReader implements OperationSummaryProvider {
 
   @Override
   @Transactional(readOnly = true)
-  public @NotNull Map<UUID, MissionOperationSummary> operations(@NotNull Collection<UUID> ids) {
-    Map<UUID, MissionOperationSummary> byId = new HashMap<>();
+  public @NotNull Map<UUID, MissionOperationReferenceDto> operations(
+      @NotNull Collection<UUID> ids) {
+    Map<UUID, MissionOperationReferenceDto> byId = new HashMap<>();
     if (ids.isEmpty()) {
       return byId;
     }
-    for (MissionOperationSummary summary : operationRepository.findSummaries(ids)) {
-      byId.put(summary.id(), summary);
+    for (MissionOperationReferenceDto reference : operationRepository.findMissionReferences(ids)) {
+      byId.put(reference.id(), reference);
     }
     return byId;
   }

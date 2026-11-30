@@ -227,6 +227,9 @@ link), so a host compromise is contained by revoking one token.
   config bundle.
 - [ ] The runbook provisions a dedicated Nextcloud account with an app password and quota, not a
   public/anonymous share link.
+- [ ] Every manual restic call in the runbook reads `backup.env` inside the target process; no
+  command line it gives carries a credential value, because `sudo` and auditd log command lines
+  and both logs reach Loki (REQ-OBS-007 `host_credential_mask`).
 
 **Enforced by:** `/etc/basetool/deploy/backup.env` (host) · `scripts/backup.sh` (sources it, never logs it) · **Runbook:** [`docs/backup.md`](../backup.md) → *Set up the Nextcloud target*
 
