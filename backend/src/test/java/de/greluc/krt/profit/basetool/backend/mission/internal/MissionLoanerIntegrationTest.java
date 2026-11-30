@@ -28,7 +28,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -37,7 +36,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
@@ -45,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventT
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
@@ -86,9 +85,7 @@ class MissionLoanerIntegrationTest {
   @Autowired private WebApplicationContext context;
   @Autowired private HangarService hangarService;
   @Autowired private HangarLoanerVisibility loanerVisibility;
-  @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionParticipantService missionParticipantService;
@@ -97,6 +94,7 @@ class MissionLoanerIntegrationTest {
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
 
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType polaris;
   private User ada;
@@ -107,20 +105,23 @@ class MissionLoanerIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    kraken = shipType("Kraken", false);
-    polaris = shipType("Polaris", true);
-    ShipType mustang = shipType("Mustang", true);
-    ShipType arrow = shipType("Arrow", true);
-    ada = user("ada");
-    krakenShip = ship(ada, kraken);
-    arrowShip = ship(ada, arrow);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    polaris = seed.shipType("Polaris", true);
+    ShipType mustang = seed.shipType("Mustang", true);
+    ShipType arrow = seed.shipType("Arrow", true);
+    ada = seed.user("ada");
+    krakenShip = seed.ship(ada, kraken);
+    arrowShip = seed.ship(ada, arrow);
 
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Mustang", "Arrow"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Mustang", mustang);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Arrow", arrow);
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            new String[][] {{"Kraken", "Polaris"}, {"Mustang", "Arrow"}},
+            Map.of(
+                "Kraken", List.of(kraken),
+                "Mustang", List.of(mustang),
+                "Polaris", List.of(polaris),
+                "Arrow", List.of(arrow)));
     loaner = loanerOf(ada, polaris);
 
     Mission mission = new Mission();
@@ -304,29 +305,5 @@ class MissionLoanerIntegrationTest {
 
   private MockMvc mockMvc() {
     return MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name);
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 }
