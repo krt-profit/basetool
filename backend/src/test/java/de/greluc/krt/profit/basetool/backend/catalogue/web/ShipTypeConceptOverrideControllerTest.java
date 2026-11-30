@@ -236,10 +236,10 @@ class ShipTypeConceptOverrideControllerTest {
   /**
    * Sends an override change of the test's ship type.
    *
-   * @param caller the caller
+   * @param caller the signed-in user the request runs as
    * @param state the override wanted
    * @param version the counter sent
-   * @return the result
+   * @return the response to assert on
    * @throws Exception when the request fails
    */
   private ResultActions change(
@@ -251,10 +251,10 @@ class ShipTypeConceptOverrideControllerTest {
   /**
    * Sends an override request body for a ship type.
    *
-   * @param caller the caller
+   * @param caller the signed-in user the request runs as
    * @param id the ship type
-   * @param body the body
-   * @return the result
+   * @param body the JSON request body
+   * @return the response to assert on
    * @throws Exception when the request fails
    */
   private ResultActions send(
@@ -267,7 +267,7 @@ class ShipTypeConceptOverrideControllerTest {
   /**
    * Reads the audit events of a type recorded for the test's ship type.
    *
-   * @param eventType the event type
+   * @param eventType the audit event type's name
    * @return the events with their details, actor and label
    */
   private List<Map<String, Object>> events(@NotNull String eventType) {

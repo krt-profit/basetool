@@ -28,13 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerPairsService;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
@@ -95,11 +90,6 @@ class ExchangeLoanerMatrixControllerTest {
   private static final int PUBLISHED_NAME = 200;
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private LoanerPairsService pairsService;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
@@ -118,14 +108,11 @@ class ExchangeLoanerMatrixControllerTest {
   @BeforeEach
   void setUp() {
     jdbc.update("DELETE FROM loaner_pair_override");
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     mockMvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(context.getBean(FilterChainProxy.class))
             .build();
-    matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    matrix = LoanerMatrixFixture.reset(context);
     member = member().getId();
     client = "vk-" + UUID.randomUUID().toString().substring(0, 8);
     ExchangeClient registered = new ExchangeClient();
@@ -312,8 +299,8 @@ class ExchangeLoanerMatrixControllerTest {
   /**
    * Performs a request.
    *
-   * @param request the request
-   * @return the result
+   * @param request the relayed request
+   * @return the response to assert on
    * @throws Exception if the request fails
    */
   private @NotNull ResultActions read(@NotNull MockHttpServletRequestBuilder request)
@@ -325,7 +312,7 @@ class ExchangeLoanerMatrixControllerTest {
    * Builds the gateway's relayed read of the matrix for the member.
    *
    * @param capabilities the relayed capabilities
-   * @return the request
+   * @return the relayed read of the matrix
    */
   private @NotNull MockHttpServletRequestBuilder relayed(@NotNull String capabilities) {
     return get(PATH)
@@ -371,7 +358,7 @@ class ExchangeLoanerMatrixControllerTest {
   /**
    * Seeds the member the client acts for.
    *
-   * @return the member
+   * @return the saved member
    */
   private @NotNull User member() {
     User user = new User();

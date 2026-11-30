@@ -190,7 +190,7 @@ class SandboxSeedConceptShipTest {
   /**
    * Builds a ship-type reference by its name.
    *
-   * @param name the name
+   * @param name the ship type's catalogue name
    * @return the reference
    */
   private static @NotNull ExchangeItemRef byName(@NotNull String name) {

@@ -19,16 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,90 +41,66 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 class LoanerLocksIntegrationTest {
 
-  /** How long a probe write waits for a lock before it gives up. */
-  private static final String PROBE_TIMEOUT = "SET LOCAL lock_timeout = '300ms'";
-
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private MemberLoaners memberLoaners;
   @Autowired private JdbcTemplate jdbc;
 
-  private ExecutorService holder;
   private TransactionTemplate transactions;
+  private LockRace race;
 
   @BeforeEach
   void setUp() {
-    holder = Executors.newSingleThreadExecutor();
     transactions = new TransactionTemplate(transactionManager);
+    race = new LockRace(transactions, jdbc);
   }
 
   @AfterEach
   void tearDown() {
-    holder.shutdownNow();
+    race.close();
   }
 
   @Test
   void aMemberSideWriteWaitsWhileACatalogueTriggerHoldsTheLoanerGrantsLock() throws Exception {
-    CountDownLatch release = new CountDownLatch(1);
-    Future<?> trigger = hold(shipTypes::lockLoanerGrants, release);
+    LockRace.Held<Integer> trigger = race.hold(null, shipTypes::lockLoanerGrants);
 
-    assertThatThrownBy(() -> probe(UUID.randomUUID()))
-        .rootCause()
-        .hasMessageContaining("lock timeout");
+    Future<Void> write = race.startWaiting(null, () -> lockMember(UUID.randomUUID()));
 
-    release.countDown();
-    trigger.get(10, TimeUnit.SECONDS);
-    assertThatCode(() -> probe(UUID.randomUUID())).doesNotThrowAnyException();
+    trigger.commit();
+    LockRace.finish(write);
   }
 
   @Test
   void writesOfTwoMembersShareTheGrantsLock_whileTwoWritesOfOneMemberQueue() throws Exception {
     UUID member = UUID.randomUUID();
-    CountDownLatch release = new CountDownLatch(1);
-    Future<?> write = hold(() -> memberLoaners.lock(member), release);
+    LockRace.Held<Void> write = race.hold(null, () -> lockMemberHere(member));
 
-    assertThatCode(() -> probe(UUID.randomUUID())).doesNotThrowAnyException();
-    assertThatThrownBy(() -> probe(member)).rootCause().hasMessageContaining("lock timeout");
+    LockRace.finish(race.start(null, () -> lockMember(UUID.randomUUID())));
+    Future<Void> sameMember = race.startWaiting(null, () -> lockMember(member));
 
-    release.countDown();
-    write.get(10, TimeUnit.SECONDS);
+    write.commit();
+    LockRace.finish(sameMember);
   }
 
   /**
-   * Takes a lock in a transaction of another thread and holds it until released.
+   * Takes a member's loaner locks in a transaction of its own, which commits at once.
    *
-   * @param lock what takes the lock
-   * @param release counted down to end the transaction
-   * @return the holding thread's work
-   * @throws InterruptedException when the wait for the lock is interrupted
+   * @param member the member whose write takes the locks
+   * @return {@code null}, so the write fits a {@link java.util.function.Supplier}
    */
-  private Future<?> hold(@NotNull Runnable lock, @NotNull CountDownLatch release)
-      throws InterruptedException {
-    CountDownLatch held = new CountDownLatch(1);
-    Future<?> work =
-        holder.submit(() ->
-            transactions.executeWithoutResult(_ -> {
-              lock.run();
-              held.countDown();
-              try {
-                release.await(10, TimeUnit.SECONDS);
-              } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-              }
-            }));
-    held.await(10, TimeUnit.SECONDS);
-    return work;
+  private Void lockMember(@NotNull UUID member) {
+    transactions.executeWithoutResult(_ -> memberLoaners.lock(member));
+    return null;
   }
 
   /**
-   * Takes a member's loaner locks in a transaction of its own that waits at most briefly.
+   * Takes a member's loaner locks in the transaction the race holds open.
    *
-   * @param member the member
+   * @param member the member whose write takes the locks
+   * @return {@code null}, so the write fits a {@link java.util.function.Supplier}
    */
-  private void probe(@NotNull UUID member) {
-    transactions.executeWithoutResult(_ -> {
-      jdbc.execute(PROBE_TIMEOUT);
-      memberLoaners.lock(member);
-    });
+  private Void lockMemberHere(@NotNull UUID member) {
+    memberLoaners.lock(member);
+    return null;
   }
 }

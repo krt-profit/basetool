@@ -41,12 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
@@ -111,11 +106,6 @@ class HangarLoanerEntriesIntegrationTest {
   };
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipRelocation shipRelocation;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
@@ -150,8 +140,6 @@ class HangarLoanerEntriesIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     kraken = shipType("Kraken", false);
     hullD = shipType("Hull D", false);
     hullE = shipType("Hull E", false);
@@ -171,8 +159,7 @@ class HangarLoanerEntriesIntegrationTest {
     ship(ada, hullE, "Hull E of Ada");
     ship(ada, kraken, "Kraken of Ada");
     ownHullC = ship(ada, hullC, "Own Hull C");
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(FIRST);
     matrix.mapShip("Kraken", kraken);
     matrix.mapShip("Hull D, E", hullD, hullE);

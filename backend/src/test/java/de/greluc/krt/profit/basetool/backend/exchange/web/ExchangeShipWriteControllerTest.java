@@ -849,7 +849,7 @@ class ExchangeShipWriteControllerTest {
    * Inserts a loaner row of the member, as the reconciler keeps one.
    *
    * @param type the loaner type
-   * @return its id
+   * @return the new loaner's id
    */
   private @NotNull UUID loaner(@NotNull UUID type) {
     UUID id = UUID.randomUUID();
@@ -906,7 +906,7 @@ class ExchangeShipWriteControllerTest {
    *
    * @param name the ship's name
    * @param type its type
-   * @return its id
+   * @return the new ship's id
    */
   private @NotNull UUID pledgedShip(@NotNull String name, @NotNull UUID type) {
     UUID id = ship(member, name, type, "LTI");
@@ -919,7 +919,7 @@ class ExchangeShipWriteControllerTest {
    *
    * @param name its name
    * @param hidden whether an administrator hid it
-   * @return its id
+   * @return the new type's id
    */
   private @NotNull UUID conceptType(@NotNull String name, boolean hidden) {
     UUID id = shipType(name);

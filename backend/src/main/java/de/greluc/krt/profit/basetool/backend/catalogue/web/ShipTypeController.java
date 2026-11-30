@@ -162,8 +162,9 @@ public class ShipTypeController {
       summary = "Set a ship type's concept-ship override.",
       description =
           "AUTOMATIC lets the sources decide, CONCEPT_SHIP and FLIGHT_READY force the mark. A"
-              + " concept ship leaves every picker and no write may set it anew. The request names"
-              + " the wanted override, so repeating it changes nothing.")
+              + " concept ship stays holdable unless hidden: the hangar pickers offer it and a"
+              + " hangar write may set it, while no mission, template or profit calculation takes"
+              + " it. The request names the wanted override, so repeating it changes nothing.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The ship type."),
     @ApiResponse(responseCode = "400", description = "The request names no override or counter."),

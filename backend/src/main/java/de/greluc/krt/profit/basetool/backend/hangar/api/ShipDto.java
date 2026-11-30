@@ -24,11 +24,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDto;
 import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Data transfer record carrying Ship payload.
+ * Data transfer record carrying Ship payload; a list projection replaces the per-page fields with
+ * the {@code with…} copies Lombok generates.
  *
  * @param id the ship's id
  * @param name the ship's own name, or {@code null}
@@ -68,89 +69,7 @@ public record ShipDto(
     long owningOrgUnitVersion,
     @Nullable ShipPledgeDto pledge,
     @Nullable ShipOriginDto origin,
-    boolean relocationPending,
+    @With boolean relocationPending,
     boolean loaner,
-    @Nullable ShipLoanerLinksDto loanerLinks,
-    boolean loanerHidden) {
-
-  /**
-   * Returns a copy of this projection with {@link #relocationPending} replaced.
-   *
-   * @param pending whether a pending relocation locks the ship
-   * @return a copy of this DTO carrying {@code pending}
-   */
-  @NotNull
-  public ShipDto withRelocationPending(boolean pending) {
-    return new ShipDto(
-        id,
-        name,
-        shipType,
-        insurance,
-        location,
-        fitted,
-        owner,
-        owningSquadron,
-        version,
-        owningOrgUnitVersion,
-        pledge,
-        origin,
-        pending,
-        loaner,
-        loanerLinks,
-        loanerHidden);
-  }
-
-  /**
-   * Returns a copy of this projection with {@link #loanerLinks} replaced.
-   *
-   * @param links how the entry relates to the member's loaners, or {@code null} for no relation
-   * @return a copy of this DTO carrying {@code links}
-   */
-  @NotNull
-  public ShipDto withLoanerLinks(@Nullable ShipLoanerLinksDto links) {
-    return new ShipDto(
-        id,
-        name,
-        shipType,
-        insurance,
-        location,
-        fitted,
-        owner,
-        owningSquadron,
-        version,
-        owningOrgUnitVersion,
-        pledge,
-        origin,
-        relocationPending,
-        loaner,
-        links,
-        loanerHidden);
-  }
-
-  /**
-   * Returns a copy of this projection with {@link #loanerHidden} replaced.
-   *
-   * @param hidden whether the entry is a loaner its holder hid
-   * @return a copy of this DTO carrying {@code hidden}
-   */
-  @NotNull
-  public ShipDto withLoanerHidden(boolean hidden) {
-    return new ShipDto(
-        id,
-        name,
-        shipType,
-        insurance,
-        location,
-        fitted,
-        owner,
-        owningSquadron,
-        version,
-        owningOrgUnitVersion,
-        pledge,
-        origin,
-        relocationPending,
-        loaner,
-        loanerLinks,
-        hidden);
-  }
-}
+    @With @Nullable ShipLoanerLinksDto loanerLinks,
+    @With boolean loanerHidden) {}

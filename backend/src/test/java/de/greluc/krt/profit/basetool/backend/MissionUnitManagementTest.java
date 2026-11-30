@@ -534,7 +534,7 @@ class MissionUnitManagementTest {
    * Saves a ship type the game files list and the override marks a concept ship; the override write
    * clears the persistence context.
    *
-   * @return the ship type
+   * @return the saved concept ship type
    */
   private ShipType markedConceptShip() {
     ShipType javelin = new ShipType();

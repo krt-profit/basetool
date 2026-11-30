@@ -114,7 +114,7 @@ class HangarTypeStatusLiveSyncTest {
   /**
    * Builds the changes of a trigger that moved one type.
    *
-   * @param type the type
+   * @param type the moved type's id
    * @param from its status before
    * @param to its status after
    * @return the trigger's changes

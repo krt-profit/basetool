@@ -265,7 +265,7 @@ class MissionUnitShipOptionsTest {
    * Saves a ship type the override marks a concept ship; the override write clears the persistence
    * context.
    *
-   * @return the ship type
+   * @return the saved concept ship type
    */
   private ShipType conceptShipType() {
     ShipType javelin = new ShipType();

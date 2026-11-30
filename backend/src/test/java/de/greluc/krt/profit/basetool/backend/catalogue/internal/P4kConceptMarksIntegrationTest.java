@@ -26,12 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixParser;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -45,6 +40,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,12 +61,8 @@ class P4kConceptMarksIntegrationTest {
 
   private static final String TAG = "P4kMarks" + UUID.randomUUID().toString().substring(0, 8);
 
+  @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
-  @Autowired private LoanerMatrixParser parser;
-  @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
   @Autowired private UserRepository userRepository;
@@ -84,14 +76,11 @@ class P4kConceptMarksIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     hullD = shipType("Hull D", false);
     hullC = shipType("Hull C", true);
     ada = user();
     ship(ada, hullD);
-    LoanerMatrixFixture matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
     matrix.keep(new String[][] {{"Hull D", "Hull C"}});
     matrix.mapShip("Hull D", hullD);
     matrix.mapLoaner("Hull C", hullC);

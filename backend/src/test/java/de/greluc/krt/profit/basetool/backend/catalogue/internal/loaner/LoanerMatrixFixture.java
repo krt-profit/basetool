@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Keeps loaner matrix revisions and resolves their texts for tests of other packages, through the
@@ -34,7 +36,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * @param parser the article parser
  * @param revisions the revision keeper
- * @param texts the texts
+ * @param texts the repository of the registered texts
  * @param mappings the mapping writes
  * @param applications the revision applications
  * @param entityManager the test's entity manager
@@ -46,6 +48,26 @@ public record LoanerMatrixFixture(
     @NotNull LoanerTextMappings mappings,
     @NotNull LoanerMatrixApplications applications,
     @NotNull EntityManager entityManager) {
+
+  /**
+   * Removes every kept revision and text, which the matrix tests own between them, and builds the
+   * fixture from the test's application context.
+   *
+   * @param context the test's application context, which holds the catalogue's services
+   * @return a fixture over an empty matrix
+   */
+  public static @NotNull LoanerMatrixFixture reset(@NotNull ApplicationContext context) {
+    JdbcTemplate jdbc = context.getBean(JdbcTemplate.class);
+    jdbc.update("DELETE FROM loaner_matrix_text");
+    jdbc.update("DELETE FROM loaner_matrix_revision");
+    return new LoanerMatrixFixture(
+        context.getBean(LoanerMatrixParser.class),
+        context.getBean(LoanerMatrixRevisions.class),
+        context.getBean(LoanerMatrixTextRepository.class),
+        context.getBean(LoanerTextMappings.class),
+        context.getBean(LoanerMatrixApplications.class),
+        context.getBean(EntityManager.class));
+  }
 
   /**
    * Keeps a revision read now; one whose texts are all resolved applies at once.
@@ -79,7 +101,7 @@ public record LoanerMatrixFixture(
   /**
    * Maps a ship text to ship types.
    *
-   * @param text the text
+   * @param text the ship text as the article writes it
    * @param types the ship types
    */
   public void mapShip(@NotNull String text, @NotNull ShipType... types) {
@@ -89,7 +111,7 @@ public record LoanerMatrixFixture(
   /**
    * Maps a loaner text to ship types.
    *
-   * @param text the text
+   * @param text the loaner text as the article writes it
    * @param types the ship types
    */
   public void mapLoaner(@NotNull String text, @NotNull ShipType... types) {
@@ -99,7 +121,7 @@ public record LoanerMatrixFixture(
   /**
    * Sets a loaner text to ignore.
    *
-   * @param text the text
+   * @param text the loaner text as the article writes it
    */
   public void ignoreLoaner(@NotNull String text) {
     LoanerMatrixText stored = text(LoanerTextKind.LOANER, text);

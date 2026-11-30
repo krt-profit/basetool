@@ -69,8 +69,8 @@ class ConceptOverrideBusinessGaugesTest {
   /**
    * Builds a ship type the game files list, with an override.
    *
-   * @param override the override
-   * @return the ship type
+   * @param override the concept-ship override it gets
+   * @return the unsaved ship type with a P4K GUID
    */
   private static ShipType shipType(ConceptOverride override) {
     ShipType shipType = new ShipType();

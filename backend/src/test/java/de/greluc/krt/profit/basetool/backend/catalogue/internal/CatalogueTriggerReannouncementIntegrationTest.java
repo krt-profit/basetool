@@ -135,7 +135,7 @@ class CatalogueTriggerReannouncementIntegrationTest {
   /**
    * Runs a step in a transaction of its own that commits.
    *
-   * @param step the step
+   * @param step the catalogue writes of one trigger
    */
   private void inTransaction(@NotNull Runnable step) {
     transactions.executeWithoutResult(_ -> step.run());

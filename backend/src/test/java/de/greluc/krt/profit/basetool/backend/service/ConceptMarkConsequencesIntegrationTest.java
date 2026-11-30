@@ -323,7 +323,7 @@ class ConceptMarkConsequencesIntegrationTest {
   /**
    * Saves a ship of a member.
    *
-   * @param owner the owner
+   * @param owner the member who owns it
    * @param type the ship's type
    * @param origin the stored origin
    * @param fitted whether it is marked fitted
@@ -411,7 +411,7 @@ class ConceptMarkConsequencesIntegrationTest {
   /**
    * Reads the {@code HANGAR_SHIP_UPDATED} rows recorded for a ship.
    *
-   * @param ship the ship
+   * @param ship the ship whose audit rows are read
    * @return the rows with their details, target, actor and label
    */
   private List<Map<String, Object>> shipUpdates(@NotNull Ship ship) {

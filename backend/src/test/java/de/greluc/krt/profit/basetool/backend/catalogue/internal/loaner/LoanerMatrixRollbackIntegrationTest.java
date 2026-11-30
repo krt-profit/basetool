@@ -79,11 +79,7 @@ class LoanerMatrixRollbackIntegrationTest {
   private static final String[][] SECOND = {{"Kraken", "Polaris"}, {"Hull E", "Arrow"}};
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoanerMatrixParser parser;
   @Autowired private LoanerMatrixRevisions revisions;
-  @Autowired private LoanerMatrixTextRepository texts;
-  @Autowired private LoanerTextMappings mappings;
-  @Autowired private LoanerMatrixApplications applications;
   @Autowired private LoanerMatrixOverviewService overviews;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
@@ -104,11 +100,8 @@ class LoanerMatrixRollbackIntegrationTest {
   @BeforeEach
   void setUp() {
     jdbc.update("DELETE FROM loaner_pair_override");
-    jdbc.update("DELETE FROM loaner_matrix_text");
-    jdbc.update("DELETE FROM loaner_matrix_revision");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    matrix =
-        new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
+    matrix = LoanerMatrixFixture.reset(context);
     admin = user("rollback-admin");
     kraken = shipType("Kraken", false);
     hullE = shipType("Hull E", false);

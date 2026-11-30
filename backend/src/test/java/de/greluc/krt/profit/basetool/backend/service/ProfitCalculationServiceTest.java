@@ -584,7 +584,7 @@ class ProfitCalculationServiceTest {
    * @param id its id
    * @param name its name
    * @param scu its cargo capacity, or {@code null}
-   * @return the ship type
+   * @return the unsaved ship type with a P4K GUID
    */
   private static ShipType newShip(UUID id, String name, Integer scu) {
     ShipType s = new ShipType();

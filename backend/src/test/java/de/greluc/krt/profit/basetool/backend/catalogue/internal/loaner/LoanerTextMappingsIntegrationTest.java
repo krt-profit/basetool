@@ -300,7 +300,7 @@ class LoanerTextMappingsIntegrationTest {
   }
 
   private void clean() {
-    jdbc.update("DELETE FROM loaner_matrix_text WHERE text LIKE '" + PREFIX + "%'");
-    jdbc.update("DELETE FROM ship_type WHERE name LIKE '" + PREFIX + "%'");
+    jdbc.update("DELETE FROM loaner_matrix_text WHERE text LIKE ?", PREFIX + "%");
+    jdbc.update("DELETE FROM ship_type WHERE name LIKE ?", PREFIX + "%");
   }
 }

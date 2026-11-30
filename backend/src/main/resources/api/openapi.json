@@ -80065,7 +80065,7 @@
     },
     "/api/v1/ship-types/{id}/concept-override" : {
       "put" : {
-        "description" : "AUTOMATIC lets the sources decide, CONCEPT_SHIP and FLIGHT_READY force the mark. A concept ship leaves every picker and no write may set it anew. The request names the wanted override, so repeating it changes nothing.",
+        "description" : "AUTOMATIC lets the sources decide, CONCEPT_SHIP and FLIGHT_READY force the mark. A concept ship stays holdable unless hidden: the hangar pickers offer it and a hangar write may set it, while no mission, template or profit calculation takes it. The request names the wanted override, so repeating it changes nothing.",
         "operationId" : "updateConceptOverride",
         "parameters" : [ {
           "in" : "path",

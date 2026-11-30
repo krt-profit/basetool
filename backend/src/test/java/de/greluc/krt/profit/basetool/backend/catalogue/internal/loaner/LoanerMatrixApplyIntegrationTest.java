@@ -441,7 +441,7 @@ class LoanerMatrixApplyIntegrationTest {
    * Maps a text to ship types as the test's admin.
    *
    * @param kind the text's kind
-   * @param text the text
+   * @param text the text as the article writes it
    * @param types the ship types
    * @throws Exception when the request fails
    */
@@ -463,7 +463,7 @@ class LoanerMatrixApplyIntegrationTest {
    * Sets a text to ignore as the test's admin.
    *
    * @param kind the text's kind
-   * @param text the text
+   * @param text the text as the article writes it
    * @throws Exception when the request fails
    */
   private void ignore(@NotNull LoanerTextKind kind, @NotNull String text) throws Exception {

@@ -480,7 +480,7 @@ class ExchangeJournalStateTest {
      * A concept ship type with the journal's ship type id and no P4K GUID (REQ-P4K-081).
      *
      * @param hidden whether an administrator hid it, so no member may hold it
-     * @return the ship type
+     * @return the concept ship type, hidden or not
      */
     private ShipType conceptType(boolean hidden) {
       ShipType shipType =

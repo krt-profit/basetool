@@ -191,7 +191,7 @@ class HangarRetypeToConceptShipIntegrationTest {
    * @param request the edit route
    * @param ship the ship as saved
    * @param type the type to set
-   * @param caller the caller
+   * @param caller the member or administrator the edit runs as
    * @throws Exception when the request fails
    */
   private void retype(
@@ -223,7 +223,7 @@ class HangarRetypeToConceptShipIntegrationTest {
   /**
    * The member as the caller of their own hangar.
    *
-   * @param member the member
+   * @param member the member whose token the request carries
    * @return the request post-processor
    */
   private static RequestPostProcessor owner(@NotNull User member) {

@@ -167,11 +167,9 @@ class HangarConceptShipIntegrationTest {
 
   @Test
   void aNewShipOfAConceptTypeBoughtInGameIsRefused() throws Exception {
-    long before = shipRepository.count();
-
     create(concept, false, ShipOrigin.IN_GAME).andExpect(status().isBadRequest());
 
-    assertThat(shipRepository.count()).isEqualTo(before);
+    assertThat(shipRepository.countOwnedBy(owner.getId())).isZero();
   }
 
   @Test

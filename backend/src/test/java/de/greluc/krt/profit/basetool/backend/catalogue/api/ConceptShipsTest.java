@@ -40,7 +40,7 @@ class ConceptShipsTest {
    * Builds a ship type the P4K matched, with the given override.
    *
    * @param override the administrator's override
-   * @return the ship type
+   * @return a matched type that holds a P4K GUID
    */
   private static ShipType listed(ConceptOverride override) {
     ShipType shipType = new ShipType();
@@ -55,7 +55,7 @@ class ConceptShipsTest {
    * Builds a ship type only UEX or the Wiki wrote, with the given override.
    *
    * @param override the administrator's override
-   * @return the ship type
+   * @return a type that holds no P4K GUID
    */
   private static ShipType withoutGuid(ConceptOverride override) {
     ShipType shipType = listed(override);

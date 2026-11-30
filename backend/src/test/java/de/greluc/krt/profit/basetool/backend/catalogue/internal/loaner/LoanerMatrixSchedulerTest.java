@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,6 +37,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,23 +115,25 @@ class LoanerMatrixSchedulerTest {
     when(attempts.lastAttempt()).thenReturn(null);
     when(reader.read())
         .thenReturn(LoanerMatrixReadResultDto.without(LoanerMatrixReadOutcome.FAILED));
+    CountDownLatch held = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
     Thread holder =
         Thread.ofVirtual()
             .start(() ->
                 coordinator.runExclusively(
                     "UEX",
                     () -> {
-                      try {
-                        Thread.sleep(200);
-                      } catch (InterruptedException _) {
-                        Thread.currentThread().interrupt();
-                      }
+                      held.countDown();
+                      awaitQuietly(release);
                     }));
-    Thread.sleep(50);
+    assertThat(held.await(5, TimeUnit.SECONDS)).as("the other sync holds the lock").isTrue();
 
-    scheduler.readIfDue();
+    Thread firing = Thread.ofVirtual().start(scheduler::readIfDue);
+
+    verify(reader, after(200).never()).read();
+    release.countDown();
     holder.join();
-
+    firing.join();
     verify(reader).read();
   }
 
@@ -171,6 +176,19 @@ class LoanerMatrixSchedulerTest {
                 .gauge()
                 .value())
         .isEqualTo(1.0);
+  }
+
+  /**
+   * Waits until the test releases the held lock, keeping the interrupt flag when interrupted.
+   *
+   * @param release the latch the test counts down to release the lock
+   */
+  private static void awaitQuietly(CountDownLatch release) {
+    try {
+      release.await(5, TimeUnit.SECONDS);
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private double executions(String outcome) {
