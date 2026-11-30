@@ -293,7 +293,9 @@ holds back the re-apply of another service's missing container. `--force` bypass
 ### REQ-OPS-004 — Host configuration delivered as a promotable, digest-pinned artifact
 
 The host configuration — both compose files, the maintenance page (`docker/maintenance/`), the edge
-configuration (`docker/edge/`), the ACME publishing loop (`docker/acme/`), the Keycloak login theme
+configuration (`docker/edge/`), the ACME publishing loop (`docker/acme/`), the databases' init
+scripts (`docker/postgres/`, REQ-DATA-050 — a changed one restarts no database, because it runs only
+on an empty data directory), the Keycloak login theme
 (`keycloak-theme/`), the monitoring configuration (`monitoring/`) and the **Quadlet units with their
 environment templates** (`quadlet/`) — is delivered to the host as the signed `basetool-config` OCI
 artifact over the same pull-only, digest-pinned, deliberately-promoted GHCR channel as the app

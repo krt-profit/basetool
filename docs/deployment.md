@@ -72,6 +72,7 @@ The layout and the realm name are decided in
 - **Configuration rides the image channel (REQ-OPS-004, ADR-0049).** The signed `basetool-config`
   bundle (`docker/config/Dockerfile`, `FROM scratch`) carries `docker-compose.yml`,
   `docker-compose.monitoring.yml`, `docker/maintenance`, `docker/edge`, `docker/acme`,
+  `docker/postgres` (the database init scripts the two database units mount),
   `keycloak-theme`, `monitoring` and **`quadlet/`** — the unit files and their `env.d` templates.
   It is promoted in lock-step with the app images and the `basetool-keycloak-spi` JAR bundle
   (ADR-0055), so a promoted unit change reaches the host by the next tick. It also carries
@@ -182,7 +183,11 @@ UPOD="sudo -u basetool podman"
    them the apps cannot load the OIDC issuer and never become healthy.
 3. **Place the operator-provided files** in the next section. Podman refuses a missing bind-mount
    source outright (`statfs …: no such file or directory`), so every file in the table has to exist
-   before the first deploy.
+   before the first deploy. `basetool.env` names each service's database login next to the
+   superuser — `BACKEND_DB_USER` / `BACKEND_DB_PASSWORD`, `KEYCLOAK_DB_USER` /
+   `KEYCLOAK_DB_PASSWORD` — and the first deploy refuses without them; on the empty data directories
+   the database containers' init scripts create both owner roles from them
+   ([Service database logins](#service-database-logins)).
 4. **First deploy:**
 
    ```bash
@@ -947,7 +952,9 @@ install -m 0600 lib/common.sh lib/container-runtime.sh /root/testing-reset/lib/
 ```
 
 It takes the deploy lock, stops `frontend`, `ingest` and `backend`, drops and recreates the Basetool
-database and starts them again; Flyway rebuilds the schema on the backend's start. Keycloak, Redis
+database, runs the database's init scripts on it again — which hand it to `BACKEND_DB_USER` and create
+the extensions (REQ-DATA-050) — and starts them again; Flyway rebuilds the schema on the backend's
+start, as the owner role. A failed hand-over leaves the writers stopped. Keycloak, Redis
 and every other volume stay. Then delete the seed accounts from the workstation:
 
 ```powershell
@@ -1113,14 +1120,16 @@ The GHCR account name is masked in Loki (REQ-OBS-004); only the on-host log file
 
 ### Host-config and unit changes
 
-A change to either compose file, `docker/edge`, `docker/acme`, the maintenance page, the Keycloak
-theme, `monitoring/` or `quadlet/` rides the same path as an app release: regenerate the units if
-compose changed (`generate-quadlet.py`), merge, cut a release, promote. The next tick stages the
+A change to either compose file, `docker/edge`, `docker/acme`, `docker/postgres`, the maintenance
+page, the Keycloak theme, `monitoring/` or `quadlet/` rides the same path as an app release:
+regenerate the units if compose changed (`generate-quadlet.py`), merge, cut a release, promote.
+The next tick stages the
 bundle, installs the changed units, renders `env.d/` and restarts exactly the services whose
 definition moved — a changed unit file, pin or rendered `env.d/<svc>.env` — the application services
 in the release's gated restart window, the monitoring units in the non-gating monitoring apply after
 it. A change to an `env.d` template alone (`quadlet/env.d/<svc>.env.tmpl`) therefore restarts that
-one service, with no hand restart. Dependabot's image-pin bumps take this path too.
+one service, with no hand restart. Dependabot's image-pin bumps take this path too. A change to
+`docker/postgres` restarts nothing: the init scripts run only on an empty data directory.
 
 **Renaming or retiring a unit** rides it as well. The old unit keeps running through the pull and is
 stopped in the release's restart window, its file removed once it is down; a failed release puts it
@@ -1610,6 +1619,90 @@ against it before `--force`, because the running cluster does not start on a new
 When bumping a third-party image, re-check the container still starts under its unit's hardening
 (`ReadOnly=true`, `DropCapability=ALL`, its own `User=`, REQ-OPS-014); the health gate rolls a
 failure back, but catching it in review is cheaper.
+
+### Service database logins
+
+The backend and Keycloak log in to their databases as owner roles that are not superusers
+(REQ-DATA-050, ADR-0428): `BACKEND_DB_USER` owns `krt_basetool` on `db-backend`, `KEYCLOAK_DB_USER`
+owns `keycloak` on `db-keycloak`, each with its database, its `public` schema and every object in
+it. The superuser of `POSTGRES_USER` / `KC_POSTGRES_USER` stays for administration — the backup's
+`pg_dump`, a restore, a major upgrade, the `monitoring` role — and no service logs in with it.
+
+| `basetool.env` | Read by | Notes |
+|---|---|---|
+| `BACKEND_DB_USER`, `BACKEND_DB_PASSWORD` | backend (`SPRING_DATASOURCE_*`), `db-backend` (`DB_OWNER_*`) | required; the suggested name is `basetool_backend` |
+| `KEYCLOAK_DB_USER`, `KEYCLOAK_DB_PASSWORD` | keycloak (`KC_DB_*`), `db-keycloak` (`DB_OWNER_*`) | required; the suggested name is `basetool_keycloak` |
+
+The databases use their pair only in `docker/postgres/initdb/` (mounted read-only at
+`/docker-entrypoint-initdb.d`), which runs on an empty data directory: it creates the role, sets
+its password and hands it the database; in `db-backend` it also creates `pg_trgm`, `btree_gist` and
+`pg_stat_statements`. On a **fresh host** that is all — the first deploy initialises both
+databases with the roles in place.
+
+An unset variable makes the `env.d` render refuse: `deploy.sh` logs
+`FATAL: rendering /etc/basetool/env.d from the bundle's templates failed`, puts the previous config
+tree back, stops nothing and leaves the running release up. On an existing host that refusal is the
+rollout gate of the release that brings the owner roles: it applies only once the steps below have
+run.
+
+**Existing hosts — once, testing host first, then production.** Steps 1, 2, 4, 5, 7 and 8 are
+writes and need the owner's per-action approval; steps 3, 6 and 9 only read. Run the SQL steps from
+a checkout of the release tag on the workstation; from PowerShell, strip the carriage returns first
+(`` (Get-Content scripts\db-owner-migration.sql -Raw) -replace "`r","" | ssh … ``).
+
+1. **The host scripts.** The release changes `scripts/lib/deploy-config.sh` (it mirrors
+   `docker/postgres`), so [the host scripts comparison](#before-a-promotion-the-host-scripts) shows it
+   and the role's `deploy,scripts` tags run from the tag first.
+2. **A fresh backup:** `systemctl start basetool-backup.service`, then
+   `tail -n 3 /var/log/basetool/backup.log` ends with `backup complete`.
+3. **Dry run**, read-only, per database — the backend:
+
+   ```sh
+   ssh <host> 'cd / && sudo -n -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -v owner=basetool_backend -f -"' \
+       < scripts/db-owner-migration.sql
+   ```
+
+   and Keycloak, on `db-keycloak` with `-p 15433 -v owner=basetool_keycloak`. Each prints
+   `pending|role|<role>|missing`, one `pending|<kind>|<object>|<owner>` line per object, then
+   `summary|pending=<n>|foreign=0` and `password|role|<role>|unset: …`. A `foreign|…` line is an
+   object of a third role: stop and find out why it exists before going on.
+4. **Hand the databases over:** the same two commands with `-v mode=apply` added. Each prints
+   `changed|role|<role>|missing`, a `changed|…` line per object and `summary|changed=<n>|foreign=0`
+   with the `<n>` of step 3, in one transaction (`lock_timeout` 10 s: on a timeout nothing changed,
+   run it again). The running release keeps working, because the superuser reaches every object
+   whoever owns it.
+5. **Set each role's password**, interactively, so it reaches neither the shell history nor the
+   server log; generate it with `openssl rand -base64 32` and keep it in the password manager:
+
+   ```sh
+   ssh -t <host> 'cd / && sudo -u basetool podman exec -it db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432"'
+   #   SET pg_stat_statements.track_utility = off;
+   #   \password basetool_backend
+   ```
+
+   and the same on `db-keycloak` (`-p 15433`, `\password basetool_keycloak`). The `SET` keeps even
+   the password's hash out of `pg_stat_statements`.
+6. **Report again** (step 3): `summary|pending=0|foreign=0` and no `password|` line, for both.
+7. **Name the logins in `/etc/basetool/basetool.env`** (keep it LF, owner `deploy`):
+   `BACKEND_DB_USER=basetool_backend`, `BACKEND_DB_PASSWORD=<step 5>`,
+   `KEYCLOAK_DB_USER=basetool_keycloak`, `KEYCLOAK_DB_PASSWORD=<step 5>`.
+8. **Deploy:** promote the release, or — when it was promoted before step 7 and the ticks were
+   refused — `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. Expect
+   `env.d: db-backend.env differs from the one it replaced` (and `db-keycloak`, `backend`,
+   `keycloak`): both databases restart once in the window. It ends with `deploy successful`.
+9. **Verify:**
+   - `python scripts/check-conformance.py --ssh greluc@<host> --sudo --only database-logins-unprivileged`
+     passes and names `backend as basetool_backend; keycloak as basetool_keycloak`;
+   - the backend logs `The backend's database login is not a superuser.`, and
+     `basetool_database_login_superuser` reads `0` (`DatabaseLoginSuperuser` silent);
+   - step 3 once more reports `summary|pending=0|foreign=0` for both databases, which also catches an
+     object the previous release created between steps 4 and 8.
+
+**Rollback.** Point a service back at the superuser: set its `*_DB_USER` / `*_DB_PASSWORD` to the
+values of `POSTGRES_USER` / `POSTGRES_PASSWORD` (or the `KC_POSTGRES_*` pair) and run
+`cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply`. The objects stay with the owner
+role, which the superuser does not need; `DatabaseLoginSuperuser` fires until the login points at
+the owner role again. Promoting the previous release works too: it ignores the new variables.
 
 ### Keycloak provider JAR
 
