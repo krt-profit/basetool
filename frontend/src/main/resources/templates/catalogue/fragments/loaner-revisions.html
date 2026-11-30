@@ -91,7 +91,7 @@
     </div>
     <dl class="kv-list loaner-matrix-facts">
         <dt th:text="#{admin.loanerMatrix.history.revision}">Revision</dt>
-        <dd class="data-value" th:text="${applied.revision.stamp != null} ? ${applied.revision.stamp} : #{admin.loanerMatrix.history.noStamp}">Last Updated: November 12th, 2026</dd>
+        <dd><span class="data-value" th:text="${applied.revision.stamp != null} ? ${applied.revision.stamp} : #{admin.loanerMatrix.history.noStamp}">Last Updated: November 12th, 2026</span></dd>
         <dt th:text="#{admin.loanerMatrix.applied.at}">Angewendet</dt>
         <dd data-testid="loaner-applied-at">
             <span class="utc-time" th:text="${applied.application.appliedAt}">2026-11-13T06:00:00Z</span>

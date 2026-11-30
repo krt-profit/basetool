@@ -15,9 +15,11 @@
         margin: 0;
         font-size: 1.15rem;
     }
+    /* The chevron stays beside the type's first line on every width; the label wraps instead. */
     .sd-type__name {
         display: flex;
-        align-items: center;
+        flex-wrap: nowrap;
+        align-items: baseline;
         gap: var(--space-2);
         min-width: 0;
     }
@@ -30,6 +32,11 @@
     }
     .sd-type__label > .cell-sub {
         flex-basis: 100%;
+    }
+    /* The hidden chip sits in the label, deeper than the kernel's hidden-entry rule reaches. */
+    .data-table tr.is-hidden-entry .sd-type__name > .tree-chevron,
+    .data-table tr.is-hidden-entry .sd-type__label > :not(.row-hidden-chip) {
+        opacity: 0.45;
     }
     .row-hidden-chip[hidden],
     .sd-concept[hidden] {

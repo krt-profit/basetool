@@ -92,10 +92,10 @@
                                         <span class="cell-title" th:text="${st.displayName(#locale)}">Name</span>
                                         <th:block th:replace="~{catalogue/fragments/type-status :: chip(${st})}"></th:block>
                                         <span class="cell-sub" th:if="${st.manufacturer != null}" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${st.manufacturer})}">Hersteller</span>
+                                        <span class="chip chip--muted row-hidden-chip" data-testid="ship-type-hidden" th:hidden="${!st.hidden}"
+                                              th:text="#{catalogue.hidden}">Ausgeblendet</span>
                                     </span>
                                 </div>
-                                <span class="chip chip--muted row-hidden-chip" data-testid="ship-type-hidden" th:hidden="${!st.hidden}"
-                                      th:text="#{catalogue.hidden}">Ausgeblendet</span>
                             </td>
                             <td th:replace="~{catalogue/fragments/ship-data-loaners :: cell(${loaners}, ${st.id})}">Loaner</td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
