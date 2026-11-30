@@ -648,13 +648,15 @@ selects save on `change` through `krtFetch.write` with the row `version` (no sav
 conflicts through the shared reload-confirm. And
 **notification-rules** dropped its `location.reload()` after save / delete: it re-swaps its
 `admin/notification-rules :: rules` table fragment (`?fragment=rules`) instead (REQ-NOTIF-007).
-Neither page takes part in the live multi-user sync — no admin catalogue page does, except the org
-structure.
+Neither page takes part in the live multi-user sync. Of the admin pages above, the P4K import page
+joins the `catalogue-admin` room and the sync reports page the `admin-dashboard` room; the room
+table of REQ-FE-015 lists every admin page that joins one.
 
 The **exchange registry** page (`/admin/exchange-clients`, REQ-XCH-003) follows the same shape: every
 register, edit, suspend, activate and switch re-swaps its `admin/exchange-clients :: registry`
 fragment (`?fragment=registry`), which holds the global switch and the client table, so the switch,
-each row's status and its echoed `data-version` move together. It joins no peer sync either.
+each row's status and its echoed `data-version` move together. It joins the `exchange-clients`
+room of REQ-FE-015, so a peer admin's change re-pulls the same fragment.
 
 The member's **connected applications** page (`/connected-apps`, REQ-XCH-032) re-swaps its
 `connected-apps :: apps` fragment after either disconnect. It shows only the member's own
