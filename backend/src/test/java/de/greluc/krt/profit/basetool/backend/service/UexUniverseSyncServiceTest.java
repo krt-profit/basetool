@@ -541,7 +541,7 @@ class UexUniverseSyncServiceTest {
 
   @Test
   void syncCities_createsNoLocation_whenBothNamesAreHeld() {
-    City city = savedCity(8, "Krt Taken");
+    savedCity(8, "Krt Taken");
     when(uexClient.getCities()).thenReturn(fetched(List.of(cityDto(8, "Krt Taken", 1))));
 
     Location firstTaken = new Location();

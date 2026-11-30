@@ -37,6 +37,7 @@ class RoleReadModelTest {
     RoleDto snapshot = RoleMapper.snapshot(role);
     assertThat(snapshot.permissions()).containsExactlyInAnyOrder("known.permission", null);
     source.add("later.permission");
+    assertThat(role.getPermissions()).doesNotContain("later.permission");
     assertThat(snapshot.permissions()).doesNotContain("later.permission");
     assertThatThrownBy(() -> snapshot.permissions().add("mutation"))
         .isInstanceOf(UnsupportedOperationException.class);

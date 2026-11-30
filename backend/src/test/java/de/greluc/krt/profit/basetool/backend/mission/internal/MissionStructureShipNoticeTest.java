@@ -89,13 +89,13 @@ class MissionStructureShipNoticeTest {
     for (Ship s : Set.of(ship, otherShip)) {
       MissionParticipant participant = new MissionParticipant();
       participant.setUser(s.getOwner());
-      mission.getParticipants().add(participant);
+      mission.addParticipant(participant);
     }
     unit = new MissionUnit();
     unit.setId(UUID.randomUUID());
     unit.setMission(mission);
     unit.setName("Alpha");
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     org.mockito.Mockito.lenient()
         .when(missionRepository.findById(mission.getId()))
         .thenReturn(Optional.of(mission));

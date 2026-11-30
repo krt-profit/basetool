@@ -191,7 +191,7 @@ class RetainedSeatWithoutKrtMemberIntegrationTest {
   }
 
   private void withStoredKrtMember(User user) {
-    user.getRoles().add(roleRepository.findByCodeIgnoreCase(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCodeIgnoreCase(Roles.KRT_MEMBER).orElseThrow());
     userRepository.save(user);
   }
 

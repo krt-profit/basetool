@@ -34,14 +34,19 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * A single fulfilment event on an {@link JobOrderType#ITEM} {@link JobOrder}: the hand-over of
@@ -56,12 +61,14 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 @Table(name = "job_order_item_handover")
 public class JobOrderItemHandover extends AbstractEntity<UUID> {
 
   @Getter(onMethod_ = @__(@Override))
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
+  @ToString.Include
   private UUID id;
 
   /** Owning item order. */
@@ -71,6 +78,7 @@ public class JobOrderItemHandover extends AbstractEntity<UUID> {
 
   /** Instant the handover was performed (UTC). */
   @Column(name = "handover_time", nullable = false)
+  @ToString.Include
   private Instant handoverTime;
 
   /** Handle of the recipient the items were handed to. */
@@ -118,7 +126,20 @@ public class JobOrderItemHandover extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderItemHandoverEntry> entries = new HashSet<>();
+
+  /**
+   * Returns the delivered item-line quantities of this handover.
+   *
+   * @return a read-only view of the managed entries; add one through {@link #addEntry}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderItemHandoverEntry> getEntries() {
+    return Collections.unmodifiableSet(entries);
+  }
 
   /**
    * Adds a delivered-line entry and keeps the bidirectional back-reference in sync.

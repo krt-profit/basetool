@@ -74,7 +74,7 @@ public class MissionDataLeakTest {
     MissionParticipant participant = new MissionParticipant();
     participant.setMission(publicMission);
     participant.setUser(testUser);
-    publicMission.getParticipants().add(participant);
+    publicMission.addParticipant(participant);
 
     missionRepository.save(publicMission);
   }

@@ -212,10 +212,13 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
    * The P4K GUID, the row's identity in the catalogue and unique per kind (REQ-P4K-007); the SC
    * Wiki UUID stays in {@code scwiki_uuid}.
    */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_uuid", unique = true)
   private UUID p4kUuid;
 
   /** Last successful KRT P4K Reader import touch; non-null marks P4K participation. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_synced_at")
   private Instant p4kSyncedAt;
 
@@ -223,6 +226,8 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
    * When the P4K sweep found the row gone from a complete catalogue (REQ-P4K-011), or {@code null};
    * a later match clears it.
    */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_deleted_at")
   @Nullable
   private Instant p4kDeletedAt;
@@ -231,11 +236,14 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
    * When an admin hid the row through a P4K review case (REQ-P4K-016), or {@code null}; no match
    * clears it.
    */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_hidden_at")
   @Nullable
   private Instant p4kHiddenAt;
 
   /** The P4K import run that last matched this row (REQ-P4K-005), or {@code null}. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;

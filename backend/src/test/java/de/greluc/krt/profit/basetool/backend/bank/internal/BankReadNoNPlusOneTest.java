@@ -131,7 +131,7 @@ class BankReadNoNPlusOneTest {
   void requestQueueMarksConfirmCapabilityStatementBounded_independentOfRowCount() throws Exception {
     User employee = newUser("queue-emp-" + UUID.randomUUID());
     employee.setApprovalStatus(ApprovalStatus.ACTIVE);
-    employee.getRoles().add(roleRepository.findByCode(Roles.BANK_EMPLOYEE).orElseThrow());
+    employee.addRole(roleRepository.findByCode(Roles.BANK_EMPLOYEE).orElseThrow());
     userRepository.save(employee);
     List<BankAccount> depositOnly = new ArrayList<>();
     for (int i = 0; i < QUEUE_ACCOUNTS; i++) {

@@ -35,15 +35,19 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /** Operation JPA entity. */
 @TenantScoped("owningOrgUnit")
@@ -73,11 +77,13 @@ public class Operation extends AbstractEntity<UUID> {
 
   /**
    * Read-only view of the missions linked to this operation; the link is written only through
-   * {@code Mission.operationId}.
+   * {@code Mission.operationId}. Read through {@link #getMissions()}; the loaded view changes
+   * through {@link #addMission(Mission)} / {@link #clearMissions()}.
    */
   @OneToMany
   @JoinColumn(name = "operation_id", insertable = false, updatable = false)
   @OrderBy("plannedStartTime DESC")
+  @Getter(AccessLevel.NONE)
   private Set<Mission> missions = new HashSet<>();
 
   /**
@@ -91,4 +97,30 @@ public class Operation extends AbstractEntity<UUID> {
   @JoinColumn(name = "owning_org_unit_id")
   @Nullable
   private OrgUnit owningOrgUnit;
+
+  /**
+   * Returns the linked missions; a loaded view lists the latest planned start first.
+   *
+   * @return an unmodifiable view of the missions whose {@code operationId} is this operation
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<Mission> getMissions() {
+    return Collections.unmodifiableSet(missions);
+  }
+
+  /**
+   * Adds a mission to the loaded view; writes nothing, since the link is {@code
+   * Mission.operationId}.
+   *
+   * @param mission a mission whose {@code operationId} is this operation
+   */
+  public void addMission(@NotNull Mission mission) {
+    missions.add(mission);
+  }
+
+  /** Empties the loaded view once the missions' {@code operationId} links are cleared. */
+  public void clearMissions() {
+    missions.clear();
+  }
 }

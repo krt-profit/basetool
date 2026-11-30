@@ -136,7 +136,7 @@ public class JobOrderMaterialLines {
       } else if (line.getCreditedAmount() > 0) {
         throw new BadRequestException(HANDED_OVER_LINE_REQUIRED);
       } else {
-        order.getMaterials().remove(line);
+        order.removeMaterial(line);
       }
     }
     desired.values().forEach(order::addMaterial);

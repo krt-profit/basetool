@@ -160,7 +160,7 @@ public final class InventoryAllocations {
     slice.setJobOrderId(orderId);
     slice.setAmount(amount);
     slice.setDelivered(delivered);
-    item.getJobOrderAllocations().add(slice);
+    item.addJobOrderAllocation(slice);
     return slice;
   }
 
@@ -179,7 +179,7 @@ public final class InventoryAllocations {
     slice.setInventoryItem(item);
     slice.setMissionId(missionId);
     slice.setAmount(amount);
-    item.getMissionAllocations().add(slice);
+    item.addMissionAllocation(slice);
     return slice;
   }
 
@@ -242,7 +242,7 @@ public final class InventoryAllocations {
     }
     double reduced = (slice.getAmount() != null ? slice.getAmount() : 0.0) - amount;
     if (ScuAmounts.roundToScuScale(reduced) <= 0.0) {
-      item.getJobOrderAllocations().remove(slice);
+      item.removeJobOrderAllocation(slice);
     } else {
       slice.setAmount(reduced);
     }
@@ -263,7 +263,7 @@ public final class InventoryAllocations {
     }
     double reduced = (slice.getAmount() != null ? slice.getAmount() : 0.0) - amount;
     if (ScuAmounts.roundToScuScale(reduced) <= 0.0) {
-      item.getMissionAllocations().remove(slice);
+      item.removeMissionAllocation(slice);
     } else {
       slice.setAmount(reduced);
     }

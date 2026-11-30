@@ -270,41 +270,11 @@ class MissionPageControllerTest {
                 new MissionBackendClient(backendApiClient),
                 mock(FrontendAuthHelperService.class),
                 PARALLEL));
-    OidcUser user = mock(OidcUser.class);
 
     when(backendApiClient.delete(anyString(), eq(Void.class), any(Object[].class)))
         .thenReturn(null);
 
-    String view =
-        controller.deleteParticipant(id, participantId, user, mock(RedirectAttributes.class));
-
-    assertEquals("redirect:/missions/" + id, view);
-    verify(backendApiClient)
-        .delete(
-            eq("/api/v1/missions/{id}/participants/{participantId}"),
-            eq(Void.class),
-            eq(id),
-            eq(participantId));
-  }
-
-  @Test
-  void deleteParticipant_Anonymous_ShouldCallPublicWebClient() {
-    UUID id = UUID.randomUUID();
-    UUID participantId = UUID.randomUUID();
-    BackendApiClient backendApiClient = mock(BackendApiClient.class);
-    MissionParticipantWriteController controller =
-        new MissionParticipantWriteController(
-            new MissionBackendClient(backendApiClient),
-            new MissionPageController(
-                new MissionBackendClient(backendApiClient),
-                mock(FrontendAuthHelperService.class),
-                PARALLEL));
-
-    when(backendApiClient.delete(anyString(), eq(Void.class), any(Object[].class)))
-        .thenReturn(null);
-
-    String view =
-        controller.deleteParticipant(id, participantId, null, mock(RedirectAttributes.class));
+    String view = controller.deleteParticipant(id, participantId, mock(RedirectAttributes.class));
 
     assertEquals("redirect:/missions/" + id, view);
     verify(backendApiClient)

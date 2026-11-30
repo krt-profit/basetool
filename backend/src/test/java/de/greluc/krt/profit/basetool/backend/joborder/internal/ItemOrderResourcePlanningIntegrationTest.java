@@ -183,7 +183,7 @@ class ItemOrderResourcePlanningIntegrationTest extends MaterialContributionTestS
       previous = blueprints.save(previous);
       var order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
       order.setType(de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType.ITEM);
-      order.getMaterials().clear();
+      order.clearMaterials();
       var item =
           de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItem.builder()
               .gameItem(output)

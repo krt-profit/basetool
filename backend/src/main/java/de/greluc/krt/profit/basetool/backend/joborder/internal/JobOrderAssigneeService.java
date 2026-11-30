@@ -138,10 +138,7 @@ public class JobOrderAssigneeService {
         Entities.require(
             jobOrderRepository.findById(jobOrderId), () -> "JobOrder not found: " + jobOrderId);
     responsibilityGuard.assertWritable(jobOrder);
-    boolean removed =
-        jobOrder
-            .getAssignees()
-            .removeIf(a -> a.getUser() != null && a.getUser().getId().equals(userId));
+    boolean removed = jobOrder.removeAssigneeOf(userId);
     JobOrder saved = jobOrderRepository.saveAndFlush(jobOrder);
     if (removed) {
       eventPublisher.publishEvent(

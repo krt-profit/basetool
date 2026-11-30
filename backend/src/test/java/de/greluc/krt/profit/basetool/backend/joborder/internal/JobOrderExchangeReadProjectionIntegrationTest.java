@@ -144,7 +144,7 @@ class JobOrderExchangeReadProjectionIntegrationTest extends MaterialContribution
             transactionTemplate.execute(_ -> {
               JobOrder order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
               order.setType(JobOrderType.ITEM);
-              order.getMaterials().clear();
+              order.clearMaterials();
               GameItem item = new GameItem();
               item.setName("Projection output " + UUID.randomUUID());
               item = gameItems.saveAndFlush(item);
@@ -155,14 +155,13 @@ class JobOrderExchangeReadProjectionIntegrationTest extends MaterialContribution
               blueprint = blueprints.saveAndFlush(blueprint);
               JobOrderItem line =
                   JobOrderItem.builder()
-                      .jobOrder(order)
                       .gameItem(item)
                       .blueprint(blueprint)
                       .amount(5)
                       .manufacturedAmount(3)
                       .deliveredAmount(2)
                       .build();
-              order.getItems().add(line);
+              order.addItem(line);
               UUID lineId =
                   jobOrderRepository.saveAndFlush(order).getItems().iterator().next().getId();
               return new ItemLine(lineId, item.getId(), 5, 3, 2, 3);
@@ -251,7 +250,7 @@ class JobOrderExchangeReadProjectionIntegrationTest extends MaterialContribution
     transactionTemplate.executeWithoutResult(_ -> {
       JobOrder order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
       order.setType(JobOrderType.AUEC);
-      order.getMaterials().clear();
+      order.clearMaterials();
       jobOrderRepository.saveAndFlush(order);
       moneyTargets.saveAndFlush(new JobOrderMoneyTarget(order.getId(), new BigDecimal("1000")));
     });

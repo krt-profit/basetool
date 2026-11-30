@@ -41,6 +41,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
@@ -59,15 +60,18 @@ import org.jetbrains.annotations.UnmodifiableView;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 public class NotificationRule extends AbstractEntity<UUID> {
 
   /** Primary key; database-generated UUID. */
   @Getter(onMethod_ = @__(@Override))
+  @ToString.Include
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
 
   /** The trigger this rule matches. */
+  @ToString.Include
   @Enumerated(EnumType.STRING)
   @Column(name = "event_type", nullable = false, length = 64)
   private NotificationEventType eventType;

@@ -40,34 +40,58 @@ import org.jetbrains.annotations.Unmodifiable;
  * out. No holder, amount per person, provision, fee, movement, recipient, commitment, claim, Bank
  * state, history or other member's note is ever carried.
  *
- * @param id the order's id, the feed key
- * @param number the order's display number
- * @param kind the order's kind
- * @param status the lifecycle status
- * @param priority the queue position, {@code null} while the order is terminal
- * @param requestingUnit the requesting org unit
- * @param responsibleUnit the responsible org unit
- * @param supportingUnits the actively supporting org units
- * @param createdAt when the order was created
- * @param updatedAt the last change of a carried field: the instant of the order's fingerprint
- * @param relations the member's current own relations to the order, in a fixed order
- * @param comment the author's comment, or {@code null}
- * @param contact the author's contact handle on MATERIAL and ITEM orders; left out on aUEC orders
- *     and when the order names none
- * @param responsibilityInvalid whether the responsible unit lost its valid Profit responsibility
- * @param link the absolute {@code https} URL of the order's page in the Basetool
- * @param assignees the assignees who do not withhold their name
- * @param versions the section versions a client write echoes
- * @param materials a MATERIAL order's progress per material and quality floor; left out otherwise
- * @param items an ITEM order's progress per item line; left out otherwise
- * @param target an aUEC order's target in whole aUEC; left out otherwise
- * @param netHandedOver an aUEC order's net handover to the requester in whole aUEC; left out
- *     otherwise
- * @param remaining an aUEC order's target less the net handover, never negative; left out otherwise
- * @param overpaid an aUEC order's net handover beyond the target, never negative; left out
- *     otherwise
- * @param settlementOpen whether a terminal aUEC order still holds purpose-bound funds or an
- *     overpayment; left out on MATERIAL and ITEM orders
+ * <dl>
+ *   <dt>{@code id}
+ *   <dd>the order's id, the feed key
+ *   <dt>{@code number}
+ *   <dd>the order's display number
+ *   <dt>{@code kind}
+ *   <dd>the order's kind
+ *   <dt>{@code status}
+ *   <dd>the lifecycle status
+ *   <dt>{@code priority}
+ *   <dd>the queue position, {@code null} while the order is terminal
+ *   <dt>{@code requestingUnit}
+ *   <dd>the requesting org unit
+ *   <dt>{@code responsibleUnit}
+ *   <dd>the responsible org unit
+ *   <dt>{@code supportingUnits}
+ *   <dd>the actively supporting org units
+ *   <dt>{@code createdAt}
+ *   <dd>when the order was created
+ *   <dt>{@code updatedAt}
+ *   <dd>the last change of a carried field: the instant of the order's fingerprint
+ *   <dt>{@code relations}
+ *   <dd>the member's current own relations to the order, in a fixed order
+ *   <dt>{@code comment}
+ *   <dd>the author's comment, or {@code null}
+ *   <dt>{@code contact}
+ *   <dd>the author's contact handle on MATERIAL and ITEM orders; left out on aUEC orders and when
+ *       the order names none
+ *   <dt>{@code responsibilityInvalid}
+ *   <dd>whether the responsible unit lost its valid Profit responsibility
+ *   <dt>{@code link}
+ *   <dd>the absolute {@code https} URL of the order's page in the Basetool
+ *   <dt>{@code assignees}
+ *   <dd>the assignees who do not withhold their name
+ *   <dt>{@code versions}
+ *   <dd>the section versions a client write echoes
+ *   <dt>{@code materials}
+ *   <dd>a MATERIAL order's progress per material and quality floor; left out otherwise
+ *   <dt>{@code items}
+ *   <dd>an ITEM order's progress per item line; left out otherwise
+ *   <dt>{@code target}
+ *   <dd>an aUEC order's target in whole aUEC; left out otherwise
+ *   <dt>{@code netHandedOver}
+ *   <dd>an aUEC order's net handover to the requester in whole aUEC; left out otherwise
+ *   <dt>{@code remaining}
+ *   <dd>an aUEC order's target less the net handover, never negative; left out otherwise
+ *   <dt>{@code overpaid}
+ *   <dd>an aUEC order's net handover beyond the target, never negative; left out otherwise
+ *   <dt>{@code settlementOpen}
+ *   <dd>whether a terminal aUEC order still holds purpose-bound funds or an overpayment; left out
+ *       on MATERIAL and ITEM orders
+ * </dl>
  */
 @Builder
 public record ExchangeJobOrderDto(

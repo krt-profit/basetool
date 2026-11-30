@@ -235,9 +235,7 @@ class NavigationShortcutsE2eTest {
         "nav-shortcuts-switch",
         page -> {
           E2eSupport.navigate(page, STACK.baseUrl() + "/profile");
-          int version =
-              Integer.parseInt(
-                  page.locator("[data-appearance-state]").getAttribute("data-version"));
+          int version = appearanceVersion(page);
 
           page.getByTestId("profile-shortcuts-switch").uncheck();
 
@@ -334,6 +332,17 @@ class NavigationShortcutsE2eTest {
       page.getByTestId("nav-user-toggle").click();
     }
     page.getByTestId("nav-shortcuts-open").click();
+  }
+
+  /**
+   * Reads the version the appearance settings carry.
+   *
+   * @param page the profile page
+   * @return the {@code data-version} of {@code [data-appearance-state]}
+   * @throws NumberFormatException when the attribute is not an {@code int}
+   */
+  private static int appearanceVersion(Page page) throws NumberFormatException {
+    return Integer.parseInt(page.locator("[data-appearance-state]").getAttribute("data-version"));
   }
 
   private static void run(Path state, String label, Consumer<Page> scenario) {

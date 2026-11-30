@@ -71,14 +71,13 @@ class MissionCreateFrequencies {
     for (MissionTemplatePlan.Frequency row : rows) {
       UUID typeId = row.frequencyTypeId();
       MissionFrequency frequency = new MissionFrequency();
-      frequency.setMission(mission);
       if (typeId == null) {
         frequency.setName(Objects.requireNonNull(row.name()));
       } else {
         frequency.setFrequencyType(frequencyTypes.getReferenceById(typeId));
       }
       frequency.setValue(row.value());
-      mission.getFrequencies().add(frequency);
+      mission.addFrequency(frequency);
       MissionFrequency saved = missionFrequencies.save(frequency);
       auditRecorder.record(
           AuditEventType.MISSION_FREQUENCY_CHANGED,

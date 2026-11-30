@@ -137,7 +137,7 @@ class ErasureRegisterIntegrationTest {
     admin.setUsername("register-admin-" + tag);
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     userRepository.save(admin);
   }
 

@@ -632,7 +632,7 @@ class PatchChangeCurrencyWipeIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(name);
-    user.getRoles().add(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return users.saveAndFlush(user).getId();
   }
 }

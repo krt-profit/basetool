@@ -18,7 +18,7 @@
 </div>
 
 <!--/* One row as the article writes it: the ship text and its loaner texts. */-->
-<li th:fragment="row(row)" class="loaner-diff__row">
+<li th:fragment="row(row)" class="diff-box__row">
     <span th:text="${row.shipText}">Kraken</span>
     <span aria-hidden="true">&rarr;</span>
     <span th:text="${#strings.listJoin(row.loanerTexts, ', ')}">Polaris, Ironclad Assault</span>
@@ -43,20 +43,20 @@
             <span th:text="#{admin.loanerMatrix.pending.rows(${revision.rowCount})}">53 Zeilen</span>
         </span>
     </p>
-    <dl class="loaner-diff" data-testid="loaner-pending-diff">
+    <dl class="diff-box" data-testid="loaner-pending-diff">
         <dt th:text="#{admin.loanerMatrix.diff.added}">Neu</dt>
         <dd>
-            <ul th:unless="${#lists.isEmpty(pending.added)}" class="loaner-diff__rows" data-testid="loaner-pending-added">
+            <ul th:unless="${#lists.isEmpty(pending.added)}" class="diff-box__rows" data-testid="loaner-pending-added">
                 <th:block th:each="row : ${pending.added}"><li th:replace="~{catalogue/fragments/loaner-revisions :: row(${row})}"></li></th:block>
             </ul>
-            <span th:if="${#lists.isEmpty(pending.added)}" class="muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
+            <span th:if="${#lists.isEmpty(pending.added)}" class="text-muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
         </dd>
         <dt th:text="#{admin.loanerMatrix.diff.dropped}">Entf&auml;llt</dt>
         <dd>
-            <ul th:unless="${#lists.isEmpty(pending.dropped)}" class="loaner-diff__rows" data-testid="loaner-pending-dropped">
+            <ul th:unless="${#lists.isEmpty(pending.dropped)}" class="diff-box__rows" data-testid="loaner-pending-dropped">
                 <th:block th:each="row : ${pending.dropped}"><li th:replace="~{catalogue/fragments/loaner-revisions :: row(${row})}"></li></th:block>
             </ul>
-            <span th:if="${#lists.isEmpty(pending.dropped)}" class="muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
+            <span th:if="${#lists.isEmpty(pending.dropped)}" class="text-muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
         </dd>
         <dt th:text="#{admin.loanerMatrix.diff.impact}">Wirkung</dt>
         <dd data-testid="loaner-pending-impact" th:with="impact=${pending.impact}">

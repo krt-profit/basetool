@@ -89,7 +89,8 @@ final class ExchangeRegistryMirrorDocument {
    * @throws JacksonException when the text is no readable document
    */
   @NotNull
-  static Optional<ExchangeRegistrySnapshot> read(@NotNull JsonMapper mapper, @NotNull String raw) {
+  static Optional<ExchangeRegistrySnapshot> read(@NotNull JsonMapper mapper, @NotNull String raw)
+      throws JacksonException {
     JsonNode document = mapper.readTree(raw);
     JsonNode version = document.path(SCHEMA_VERSION_FIELD);
     if (!version.isInt() || version.intValue() != SCHEMA_VERSION) {

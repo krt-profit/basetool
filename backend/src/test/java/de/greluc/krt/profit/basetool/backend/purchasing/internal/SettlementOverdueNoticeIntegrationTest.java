@@ -120,8 +120,7 @@ class SettlementOverdueNoticeIntegrationTest {
     transactionTemplate.executeWithoutResult(_ -> {
       PurchasingSetting setting =
           settingRepository.findById(PurchasingSetting.SINGLETON_ID).orElseThrow();
-      setting.getGoverningAreaIds().clear();
-      setting.getGoverningAreaIds().addAll(areasBefore);
+      setting.replaceGoverningAreaIds(areasBefore);
       settingRepository.save(setting);
     });
   }
@@ -162,8 +161,7 @@ class SettlementOverdueNoticeIntegrationTest {
     transactionTemplate.executeWithoutResult(_ -> {
       PurchasingSetting setting =
           settingRepository.findById(PurchasingSetting.SINGLETON_ID).orElseThrow();
-      setting.getGoverningAreaIds().clear();
-      setting.getGoverningAreaIds().add(areaId);
+      setting.replaceGoverningAreaIds(Set.of(areaId));
       settingRepository.save(setting);
     });
     systemSettings.putSettingValue("purchasing.enabled", "true");

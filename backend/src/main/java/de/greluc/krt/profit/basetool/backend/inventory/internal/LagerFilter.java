@@ -40,22 +40,40 @@ import org.jetbrains.annotations.Unmodifiable;
  * read applies the dimensions that belong to it and ignores the others: the squadron-wide reads
  * ignore the personal flags and the flat lists ignore the stolen flags and the attribute lists.
  *
- * @param materialIds the materials to narrow to ({@code MATERIAL} only)
- * @param gameItemIds the game items to narrow to ({@code ITEM} only)
- * @param locationIds the storage locations to narrow to, valid for both catalogs
- * @param minQuality the quality floor ({@code MATERIAL} only)
- * @param jobOrderIds the earmarking job orders to narrow to
- * @param missionIds the earmarking missions to narrow to ({@code MATERIAL} only)
- * @param personalOnly whether only the caller's private rows count
- * @param nonPersonalOnly whether only the caller's shared rows count
- * @param stolenOnly whether only stock marked „gestohlen" counts
- * @param nonStolenOnly whether only stock not marked „gestohlen" counts
- * @param kinds the item categories to narrow to ({@code ITEM} only)
- * @param componentTypes the ship component types to narrow to ({@code ITEM} only)
- * @param sizes the component sizes to narrow to ({@code ITEM} only)
- * @param grades the component grades to narrow to ({@code ITEM} only)
- * @param itemClasses the component classes to narrow to ({@code ITEM} only)
- * @param catalog the stock catalog the read targets
+ * <dl>
+ *   <dt>{@code materialIds}
+ *   <dd>the materials to narrow to ({@code MATERIAL} only)
+ *   <dt>{@code gameItemIds}
+ *   <dd>the game items to narrow to ({@code ITEM} only)
+ *   <dt>{@code locationIds}
+ *   <dd>the storage locations to narrow to, valid for both catalogs
+ *   <dt>{@code minQuality}
+ *   <dd>the quality floor ({@code MATERIAL} only)
+ *   <dt>{@code jobOrderIds}
+ *   <dd>the earmarking job orders to narrow to
+ *   <dt>{@code missionIds}
+ *   <dd>the earmarking missions to narrow to ({@code MATERIAL} only)
+ *   <dt>{@code personalOnly}
+ *   <dd>whether only the caller's private rows count
+ *   <dt>{@code nonPersonalOnly}
+ *   <dd>whether only the caller's shared rows count
+ *   <dt>{@code stolenOnly}
+ *   <dd>whether only stock marked „gestohlen" counts
+ *   <dt>{@code nonStolenOnly}
+ *   <dd>whether only stock not marked „gestohlen" counts
+ *   <dt>{@code kinds}
+ *   <dd>the item categories to narrow to ({@code ITEM} only)
+ *   <dt>{@code componentTypes}
+ *   <dd>the ship component types to narrow to ({@code ITEM} only)
+ *   <dt>{@code sizes}
+ *   <dd>the component sizes to narrow to ({@code ITEM} only)
+ *   <dt>{@code grades}
+ *   <dd>the component grades to narrow to ({@code ITEM} only)
+ *   <dt>{@code itemClasses}
+ *   <dd>the component classes to narrow to ({@code ITEM} only)
+ *   <dt>{@code catalog}
+ *   <dd>the stock catalog the read targets
+ * </dl>
  */
 @Builder
 public record LagerFilter(

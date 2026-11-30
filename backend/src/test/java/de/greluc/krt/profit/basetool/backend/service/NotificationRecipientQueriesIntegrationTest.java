@@ -106,7 +106,7 @@ class NotificationRecipientQueriesIntegrationTest {
     mission.setName("Recipient queries " + UUID.randomUUID());
     mission.setStatus("PLANNED");
     mission.setOwner(owner);
-    mission.getManagers().add(manager);
+    mission.addManager(manager);
     missionId = missionRepository.saveAndFlush(mission).getId();
     participant(mission, userById(users, CHECKED_IN), Instant.now());
     participant(mission, userById(users, WAITING), null);

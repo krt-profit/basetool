@@ -36,7 +36,7 @@ class BoundedResponseBodyHandlersTest {
   @Test
   void acceptsExactBudgetAndUtf8() {
     var subscriber = BoundedResponseBodyHandlers.utf8(4).apply(null);
-    var subscription = new Subscription();
+    var subscription = new RecordingSubscription();
     subscriber.onSubscribe(subscription);
     subscriber.onNext(List.of(ByteBuffer.wrap("test".getBytes(StandardCharsets.UTF_8))));
     subscriber.onComplete();
@@ -47,7 +47,7 @@ class BoundedResponseBodyHandlersTest {
   @Test
   void rejectsOneOversizedChunkAndCancelsImmediately() {
     var subscriber = BoundedResponseBodyHandlers.utf8(4).apply(null);
-    var subscription = new Subscription();
+    var subscription = new RecordingSubscription();
     subscriber.onSubscribe(subscription);
     subscriber.onNext(List.of(ByteBuffer.wrap(new byte[5])));
     assertTrue(subscription.cancelled);
@@ -58,7 +58,7 @@ class BoundedResponseBodyHandlersTest {
   @Test
   void rejectsChunkedOverflowWithoutRetainingLaterBuffers() {
     var subscriber = BoundedResponseBodyHandlers.utf8(4).apply(null);
-    var subscription = new Subscription();
+    var subscription = new RecordingSubscription();
     subscriber.onSubscribe(subscription);
     subscriber.onNext(List.of(ByteBuffer.wrap(new byte[3])));
     subscriber.onNext(List.of(ByteBuffer.wrap(new byte[2])));
@@ -75,7 +75,7 @@ class BoundedResponseBodyHandlersTest {
   }
 
   /** Records cancellation without performing I/O. */
-  private static final class Subscription implements Flow.Subscription {
+  private static final class RecordingSubscription implements Flow.Subscription {
     private boolean cancelled;
 
     @Override

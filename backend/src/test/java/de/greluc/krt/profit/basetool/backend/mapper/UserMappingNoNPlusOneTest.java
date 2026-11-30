@@ -204,7 +204,7 @@ class UserMappingNoNPlusOneTest {
       MissionParticipant participant = new MissionParticipant();
       participant.setMission(mission);
       participant.setUser(newMember("perf-roster-" + i + "-" + UUID.randomUUID()));
-      mission.getParticipants().add(participant);
+      mission.addParticipant(participant);
     }
     return missionRepository.save(mission).getId();
   }

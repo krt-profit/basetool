@@ -33,15 +33,20 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.OptimisticLock;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * The single row of purchasing settings (REQ-PUR-002): the governing Bereiche, the funding account,
@@ -65,13 +70,16 @@ public class PurchasingSetting extends AbstractEntity<UUID> {
 
   /**
    * The Bereiche whose Bereichsleiter and Bereichskoordinatoren govern purchasing; the Bereich
-   * Profit until an admin changes it.
+   * Profit until an admin changes it. Read through {@link #getGoverningAreaIds()}; changed through
+   * {@link #replaceGoverningAreaIds(Collection)}.
    */
   @ElementCollection(fetch = FetchType.EAGER)
   @CollectionTable(
       name = "purchasing_setting_governing_area",
       joinColumns = @JoinColumn(name = "setting_id"))
   @Column(name = "area_id")
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<UUID> governingAreaIds = new HashSet<>();
 
   /** The bank account tranches are paid from, a plain id into the bank module. */
@@ -117,11 +125,59 @@ public class PurchasingSetting extends AbstractEntity<UUID> {
   @Column(name = "paused_at")
   private Instant pausedAt;
 
-  /** The quality tiers a need may ask for and still be bought; empty means none. */
+  /**
+   * The quality tiers a need may ask for and still be bought; empty means none. Read through {@link
+   * #getAllowedQualityTierIds()}; changed through {@link
+   * #replaceAllowedQualityTierIds(Collection)}.
+   */
   @ElementCollection(fetch = FetchType.EAGER)
   @CollectionTable(
       name = "purchasing_setting_allowed_tier",
       joinColumns = @JoinColumn(name = "setting_id"))
   @Column(name = "quality_tier_id")
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<UUID> allowedQualityTierIds = new HashSet<>();
+
+  /**
+   * Returns the Bereiche that govern purchasing.
+   *
+   * @return an unmodifiable view of the governing Bereich ids
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<UUID> getGoverningAreaIds() {
+    return Collections.unmodifiableSet(governingAreaIds);
+  }
+
+  /**
+   * Makes the governing Bereiche exactly the given ones, keeping the managed collection.
+   *
+   * @param areaIds the Bereich ids that govern purchasing afterwards
+   */
+  public void replaceGoverningAreaIds(@NotNull Collection<UUID> areaIds) {
+    governingAreaIds.clear();
+    governingAreaIds.addAll(areaIds);
+  }
+
+  /**
+   * Returns the quality tiers purchasing may buy.
+   *
+   * @return an unmodifiable view of the allowed quality tier ids
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<UUID> getAllowedQualityTierIds() {
+    return Collections.unmodifiableSet(allowedQualityTierIds);
+  }
+
+  /**
+   * Makes the allowed quality tiers exactly the given ones, keeping the managed collection.
+   *
+   * @param tierIds the quality tier ids purchasing may buy afterwards
+   */
+  public void replaceAllowedQualityTierIds(@NotNull Collection<UUID> tierIds) {
+    allowedQualityTierIds.clear();
+    allowedQualityTierIds.addAll(tierIds);
+  }
 }
