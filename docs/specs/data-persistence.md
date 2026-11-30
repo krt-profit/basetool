@@ -459,7 +459,10 @@ Invariants that must hold:
   apply rewrites — `evict(MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG)` — at **apply-enqueue** time:
   the apply runs as an async backend job, so the eviction is deliberately eager; the brief window in which
   a concurrent read could re-cache pre-apply data is bounded by the domain TTL and the action is rare and
-  admin-only.
+  admin-only. The ship-type and manufacturer visibility toggles of `/ship-data` (classic **and** AJAX)
+  evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
+  `catalogue` room after the commit (`CatalogueLiveSync`), and the Redis consumer of every frontend
+  instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
 - **Per-principal calls are never URI-cached.** `/api/v1/users/me`, `/api/v1/me/capabilities`,
   `/api/v1/org-units/me/active`, `/api/v1/org-units/me/switchable` and `/api/v1/me/layout` share a URI across users; a URI-keyed cache would cross-contaminate
   them, so they remain plain `get(...)`.
@@ -487,13 +490,16 @@ and AJAX, including a partial save where a later PUT throws — clears the catal
 create does not. (`AdminLocationsPageControllerTest`): the visibility / home-location toggles evict
 `LOCATION`. (`AdminUexPageControllerTest`): the terminal-visibility toggle (classic and AJAX) evicts
 `TERMINAL`. (`AdminP4kImportPageControllerTest`): an apply evicts
-`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG`.
+`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG`. (`CatalogueVisibilityLiveSyncTest`): a committed
+ship-type or manufacturer visibility change announces the `catalogue` room, a rolled-back one does
+not. (`RedisLiveSyncFanoutTest`): that frame evicts `SHIP_TYPE` and `MANUFACTURER`.
 
 A committed source catalogue change invalidates `MATERIAL`, `LOCATION`, `SHIP_TYPE`,
 `REFINING_METHOD`, `TERMINAL`, `MANUFACTURER` and `ITEM_CATALOG` in the frontend Redis consumer
 before browser rooms receive the notification. Org-structure and unrelated settings caches stay
-intact. The same ordering applies after a changed P4K APPLY; preview and no-op runs emit no data
-change. `FrontendCacheSplitTest` and Redis fanout tests verify both the cache scope and ordering.
+intact. The same ordering applies after a changed P4K APPLY and after a ship-type or manufacturer
+visibility change; preview and no-op runs emit no data change. `FrontendCacheSplitTest` and Redis
+fanout tests verify both the cache scope and ordering.
 
 ### REQ-DATA-008 — User deletion reassigns or clears every `app_user` FK that lacks an `ON DELETE` clause
 
