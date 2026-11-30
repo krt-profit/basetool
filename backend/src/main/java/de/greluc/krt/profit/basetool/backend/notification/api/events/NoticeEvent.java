@@ -38,30 +38,50 @@ import org.jetbrains.annotations.Unmodifiable;
  * <p>Every collection is copied on construction and a {@code null} collection means empty, so the
  * event stays immutable and the builder can leave out what an event does not carry.
  *
- * @param eventType the trigger type
- * @param actorSub the acting member, or {@code null}
- * @param entityType the loose entity-type tag stored on the notification
- * @param entityId the loose entity id stored on the notification
- * @param contextOrgUnits the org units the event exposes by role
- * @param displayOrgUnit the subject's explicit unit, independent of recipient selection
- * @param contextAccountId the bank account the event concerns
- * @param contextBankRequestId the bank booking request the event concerns
- * @param contextRecipientUserId the single member the event is directed at
- * @param contextRecipientUserIds the members the event lists
- * @param contextMissionId the mission the event concerns
- * @param contextMissionOnlyNotCheckedIn whether the mission's participants narrow to the not
- *     checked in
- * @param contextExchangeClientId the registry client the event concerns
- * @param contextAllExchangeClients whether the event concerns every client's holders
- * @param observedRevision the revisions observed by an action prompt
- * @param renderParams the render parameters stored on the notification
- * @param resolvesNotificationTypes the types superseded for everyone
- * @param resolvesNotificationTypesForRecipients the types superseded for {@code
- *     supersedeRecipients}
- * @param supersedeRecipients the members whose notices are superseded
- * @param reconcileRecipients the members whose notice is reconciled
- * @param replacesUnreadNotificationTypes the types whose new notice replaces the recipient's unread
- *     one
+ * <dl>
+ *   <dt>{@code eventType}
+ *   <dd>the trigger type
+ *   <dt>{@code actorSub}
+ *   <dd>the acting member, or {@code null}
+ *   <dt>{@code entityType}
+ *   <dd>the loose entity-type tag stored on the notification
+ *   <dt>{@code entityId}
+ *   <dd>the loose entity id stored on the notification
+ *   <dt>{@code contextOrgUnits}
+ *   <dd>the org units the event exposes by role
+ *   <dt>{@code displayOrgUnit}
+ *   <dd>the subject's explicit unit, independent of recipient selection
+ *   <dt>{@code contextAccountId}
+ *   <dd>the bank account the event concerns
+ *   <dt>{@code contextBankRequestId}
+ *   <dd>the bank booking request the event concerns
+ *   <dt>{@code contextRecipientUserId}
+ *   <dd>the single member the event is directed at
+ *   <dt>{@code contextRecipientUserIds}
+ *   <dd>the members the event lists
+ *   <dt>{@code contextMissionId}
+ *   <dd>the mission the event concerns
+ *   <dt>{@code contextMissionOnlyNotCheckedIn}
+ *   <dd>whether the mission's participants narrow to the not checked in
+ *   <dt>{@code contextExchangeClientId}
+ *   <dd>the registry client the event concerns
+ *   <dt>{@code contextAllExchangeClients}
+ *   <dd>whether the event concerns every client's holders
+ *   <dt>{@code observedRevision}
+ *   <dd>the revisions observed by an action prompt
+ *   <dt>{@code renderParams}
+ *   <dd>the render parameters stored on the notification
+ *   <dt>{@code resolvesNotificationTypes}
+ *   <dd>the types superseded for everyone
+ *   <dt>{@code resolvesNotificationTypesForRecipients}
+ *   <dd>the types superseded for {@code supersedeRecipients}
+ *   <dt>{@code supersedeRecipients}
+ *   <dd>the members whose notices are superseded
+ *   <dt>{@code reconcileRecipients}
+ *   <dd>the members whose notice is reconciled
+ *   <dt>{@code replacesUnreadNotificationTypes}
+ *   <dd>the types whose new notice replaces the recipient's unread one
+ * </dl>
  */
 @Builder(toBuilder = true)
 public record NoticeEvent(

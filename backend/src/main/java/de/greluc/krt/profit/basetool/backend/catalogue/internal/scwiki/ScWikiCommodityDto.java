@@ -31,15 +31,26 @@ import lombok.Builder;
  *
  * <p>{@code uuid} is the join key across Wiki and UEX when both carry one.
  *
- * @param uuid SC Wiki commodity UUID (matches the UEX commodity UUID when both exist)
- * @param key Wiki internal key (e.g. {@code "Agricium"})
- * @param name display name; subject to the junk filter of {@code ScWikiCommoditySyncService}
- * @param slug URL slug (lowercased, dash-separated form of {@code key})
- * @param kind taxonomy label, often empty and unreliable for filtering
- * @param densityGramPerCc physical density in g/cc (Wiki only)
- * @param isMineable whether the Wiki flags the commodity as mineable
- * @param hasHarvestables whether the Wiki flags the commodity as a harvestable source
- * @param tier rarity label, stored as tier 1 ({@code common}) to 5 ({@code legendary})
+ * <dl>
+ *   <dt>{@code uuid}
+ *   <dd>SC Wiki commodity UUID (matches the UEX commodity UUID when both exist)
+ *   <dt>{@code key}
+ *   <dd>Wiki internal key (e.g. {@code "Agricium"})
+ *   <dt>{@code name}
+ *   <dd>display name; subject to the junk filter of {@code ScWikiCommoditySyncService}
+ *   <dt>{@code slug}
+ *   <dd>URL slug (lowercased, dash-separated form of {@code key})
+ *   <dt>{@code kind}
+ *   <dd>taxonomy label, often empty and unreliable for filtering
+ *   <dt>{@code densityGramPerCc}
+ *   <dd>physical density in g/cc (Wiki only)
+ *   <dt>{@code isMineable}
+ *   <dd>whether the Wiki flags the commodity as mineable
+ *   <dt>{@code hasHarvestables}
+ *   <dd>whether the Wiki flags the commodity as a harvestable source
+ *   <dt>{@code tier}
+ *   <dd>rarity label, stored as tier 1 ({@code common}) to 5 ({@code legendary})
+ * </dl>
  */
 @Builder
 @JsonIgnoreProperties(ignoreUnknown = true)

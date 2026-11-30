@@ -205,7 +205,7 @@ class OperationPayoutServiceTest {
       ghost.setStartTime(T0);
       ghost.setEndTime(T0_PLUS_60M);
       ghost.setPayoutPreference(PayoutPreference.PAYOUT);
-      m.getParticipants().add(ghost);
+      m.addParticipant(ghost);
       stubOperation(Set.of(m));
 
       assertTrue(
@@ -223,7 +223,7 @@ class OperationPayoutServiceTest {
       deleted.setStartTime(T0);
       deleted.setEndTime(T0_PLUS_60M);
       deleted.setPayoutPreference(PayoutPreference.PAYOUT);
-      m.getParticipants().add(deleted);
+      m.addParticipant(deleted);
       stubOperation(Set.of(m));
 
       List<OperationPayoutDto> result = operationPayoutService.getOperationPayouts(OPERATION_ID);
@@ -249,7 +249,7 @@ class OperationPayoutServiceTest {
         deleted.setStartTime(T0);
         deleted.setEndTime(T0_PLUS_60M);
         deleted.setPayoutPreference(PayoutPreference.PAYOUT);
-        m.getParticipants().add(deleted);
+        m.addParticipant(deleted);
       }
       stubOperation(Set.of(m));
 
@@ -299,7 +299,7 @@ class OperationPayoutServiceTest {
       guest.setStartTime(T0);
       guest.setEndTime(T0_PLUS_60M);
       guest.setPayoutPreference(PayoutPreference.PAYOUT);
-      m.getParticipants().add(guest);
+      m.addParticipant(guest);
       stubOperation(Set.of(m));
 
       List<OperationPayoutDto> result = operationPayoutService.getOperationPayouts(OPERATION_ID);
@@ -552,7 +552,7 @@ class OperationPayoutServiceTest {
       p.setStartTime(start);
       p.setEndTime(end);
       p.setPayoutPreference(pref);
-      mission.getParticipants().add(p);
+      mission.addParticipant(p);
     }
 
     @SuppressWarnings("unused")
@@ -715,7 +715,7 @@ class OperationPayoutServiceTest {
       guest.setStartTime(T0);
       guest.setEndTime(T0_PLUS_60M);
       guest.setPayoutPreference(PayoutPreference.PAYOUT);
-      m.getParticipants().add(guest);
+      m.addParticipant(guest);
       stubOperation(Set.of(m));
 
       MissionFinanceEntry expense =
@@ -1051,7 +1051,7 @@ class OperationPayoutServiceTest {
       p.setStartTime(start);
       p.setEndTime(end);
       p.setPayoutPreference(pref);
-      mission.getParticipants().add(p);
+      mission.addParticipant(p);
       return p;
     }
 
@@ -1362,7 +1362,7 @@ class OperationPayoutServiceTest {
       p.setStartTime(T0);
       p.setEndTime(T0_PLUS_60M);
       p.setPayoutPreference(PayoutPreference.PAYOUT);
-      m.getParticipants().add(p);
+      m.addParticipant(p);
 
       Operation op = new Operation();
       op.setId(OPERATION_ID);

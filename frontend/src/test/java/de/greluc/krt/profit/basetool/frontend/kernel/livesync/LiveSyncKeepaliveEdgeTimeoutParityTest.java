@@ -51,9 +51,11 @@ class LiveSyncKeepaliveEdgeTimeoutParityTest {
    * survives one missed tick.
    *
    * @throws IOException if the edge configuration cannot be read
+   * @throws NumberFormatException if the captured timeout is not a {@code long}
    */
   @Test
-  void keepaliveInterval_leavesAtLeastDoubleMarginUnderTheEdgeReadTimeout() throws IOException {
+  void keepaliveInterval_leavesAtLeastDoubleMarginUnderTheEdgeReadTimeout()
+      throws IOException, NumberFormatException {
     String conf = Files.readString(EDGE_NGINX_CONF, StandardCharsets.UTF_8);
     Matcher matcher = PROXY_READ_TIMEOUT.matcher(conf);
     assertThat(matcher.find())

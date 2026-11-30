@@ -135,7 +135,7 @@ class JobOrderStockLockRaceIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername("order-lock-" + tag);
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     logistician = userRepository.save(user);
     createdProfitRoot = orgUnitRepository.findActiveProfitRootIds().isEmpty();
     var profit = ProfitHierarchyFixtures.persistedProfitArea(orgUnitRepository);
@@ -278,14 +278,12 @@ class JobOrderStockLockRaceIntegrationTest {
                   .blueprint(blueprintRepository.getReferenceById(blueprintId))
                   .amount(1)
                   .build();
-          line.getMaterials()
-              .add(
-                  JobOrderItemMaterial.builder()
-                      .jobOrderItem(line)
-                      .material(materialRepository.getReferenceById(materialId))
-                      .requiredQuantity(REQUIRED)
-                      .qualityTier(qualityTierRepository.findByCode("NONE").orElseThrow())
-                      .build());
+          line.addMaterial(
+              JobOrderItemMaterial.builder()
+                  .material(materialRepository.getReferenceById(materialId))
+                  .requiredQuantity(REQUIRED)
+                  .qualityTier(qualityTierRepository.findByCode("NONE").orElseThrow())
+                  .build());
           order.addItem(line);
           JobOrder saved = jobOrderRepository.saveAndFlush(order);
           return new ItemOrder(saved.getId(), saved.getItems().iterator().next().getId());

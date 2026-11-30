@@ -603,8 +603,9 @@ class RedisAclFrontendIntegrationTest {
    *
    * @param admin a template authenticated as {@code admin}, which may run {@code INFO}.
    * @return {@code INFO stats}' {@code acl_access_denied_cmd}.
+   * @throws NumberFormatException if Redis reports the counter as something other than a number.
    */
-  private static long deniedCommands(StringRedisTemplate admin) {
+  private static long deniedCommands(StringRedisTemplate admin) throws NumberFormatException {
     Properties stats =
         admin.execute(
             (org.springframework.data.redis.core.RedisCallback<Properties>)

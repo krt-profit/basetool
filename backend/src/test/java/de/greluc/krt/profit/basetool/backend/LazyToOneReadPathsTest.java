@@ -394,7 +394,7 @@ class LazyToOneReadPathsTest {
         participant.setUser(member);
         participant.setDesiredMissionJobType(pilot);
         participant.setPlannedMissionJobType(pilot);
-        mission.getParticipants().add(participant);
+        mission.addParticipant(participant);
 
         MissionUnit unit = new MissionUnit();
         unit.setMission(mission);
@@ -405,8 +405,8 @@ class LazyToOneReadPathsTest {
         MissionCrew crew = new MissionCrew();
         crew.setMissionUnit(unit);
         crew.setParticipant(participant);
-        unit.getCrew().add(crew);
-        mission.getAssignedUnits().add(unit);
+        unit.addCrew(crew);
+        mission.addAssignedUnit(unit);
       }
       seed.missionId = missionRepository.save(mission).getId();
       for (RefineryOrder order : seed.pendingOrders) {

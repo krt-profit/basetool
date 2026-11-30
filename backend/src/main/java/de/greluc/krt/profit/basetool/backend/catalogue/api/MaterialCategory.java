@@ -79,26 +79,34 @@ public class MaterialCategory extends AbstractEntity<UUID> implements P4kKeyedRo
   private MaterialCategory parent;
 
   /** The P4K GUID, the row's identity in the catalogue and unique. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_uuid", unique = true)
   @Nullable
   private UUID p4kUuid;
 
   /** The last P4K match, or {@code null}. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_synced_at")
   @Nullable
   private Instant p4kSyncedAt;
 
   /** When the P4K sweep found the group gone from a complete catalogue, or {@code null}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_deleted_at")
   @Nullable
   private Instant p4kDeletedAt;
 
   /** When an admin hid the group through a P4K review case, or {@code null}. */
+  @Getter(onMethod_ = @__(@Override))
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_hidden_at")
   @Nullable
   private Instant p4kHiddenAt;
 
   /** The P4K import run that last matched this group, or {@code null}. */
+  @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;

@@ -2154,7 +2154,8 @@ order — and once its address record is gone, HTTP-01 fails for it and the whol
 fails with it, every pass, until the served certificate expires. With the flag a changed
 `ACME_HOSTS` issues a certificate for the new set on the next pass, inside or outside the 30-day
 window. The compose service sets it, the generated `acme.env` carries it, and a changed `acme.env`
-restarts `acme`. `AcmeRenewalFailing` reports a pass that fails anyway.
+restarts `acme`. `AcmeRenewalFailing` reports passes that keep failing anyway and clears on the
+next pass that succeeds.
 
 Three properties make the handover correct, and each of them has failed in production:
 
@@ -2190,6 +2191,8 @@ a broken handover is invisible: nothing is observably wrong until they expire.
   `ACME_HOSTS` and never a name merged in from the stored certificate.
 - [ ] `AcmeRenewalFailing` fires on the line the loop writes for a failed pass and on nothing else
   of that pass, asserted against a verbatim production line.
+- [ ] `AcmeRenewalFailing` clears on the line the loop writes for a successful pass, which never
+  counts as a failure, and the loop's script still writes both lines verbatim.
 - [ ] The publishing step runs twice in a row against a volume that already holds certificates, under
   the container's real capability set, and succeeds both times.
 - [ ] Every published file can be opened by the edge's uid, verified in the edge's own image.
@@ -4150,6 +4153,33 @@ before it).
 (`image list`, `image untag` in `basetool_host_deploy_podman_subcommands`) ·
 `scripts/container-runtime.test.sh` · `scripts/deploy.test.sh`
 (`scenario_podman_drops_a_superseded_digest_name`) · **Related:** REQ-OPS-035, ADR-0194
+
+### REQ-OPS-065 — The Gradle daemon starts on the JDK GitHub Code Quality picks
+
+**Status:** Accepted
+
+GitHub Code Quality extracts Java without a build (`build-mode: none`) and asks Gradle for the
+dependency graph first. It starts Gradle with the lowest JDK that the Spring Boot plugin
+recommends and the runner has installed, JDK 17. When the Gradle daemon cannot start there, the
+extraction carries on without a classpath. It then drops the code after every type it cannot
+resolve and reports reads, parameters and format arguments in that code as unused.
+
+- **`org.gradle.jvmargs` holds only options JDK 17 accepts.** An option that needs a later JDK goes
+  on the JVM that runs on the project toolchain: the test, PIT and forked compiler JVMs of the
+  build conventions.
+- **The daemon may print the JDK's `sun.misc.Unsafe` notice.** It names a call that Lombok makes
+  inside the compiler. The notice is only a warning, and it does not justify a daemon option that
+  JDK 17 rejects.
+
+**Acceptance**
+
+- [x] `./gradlew --no-daemon --no-configuration-cache help` passes with JDK 17 as `JAVA_HOME`, and
+  fails while `org.gradle.jvmargs` carries `--sun-misc-unsafe-memory-access=allow`.
+- [ ] The next Code Quality run on `main` logs the resolved dependency graph and no
+  `Running gradle to determine the project dependency graph failed`.
+
+**Enforced by:** `gradle.properties` · `.github/workflows/codeql.yml` (the JDK 17 configuration
+step) · **Related:** REQ-OPS-046
 
 ## Open questions
 

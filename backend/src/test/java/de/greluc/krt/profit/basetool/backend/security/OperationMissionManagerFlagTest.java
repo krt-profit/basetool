@@ -144,7 +144,7 @@ class OperationMissionManagerFlagTest {
     User u = new User();
     u.setId(UUID.randomUUID());
     u.setUsername(username);
-    u.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    u.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     u = userRepository.save(u);
     OrgUnitMembership m = new OrgUnitMembership();
     m.setId(new OrgUnitMembershipId(u.getId(), Squadron.IRIDIUM_ID));

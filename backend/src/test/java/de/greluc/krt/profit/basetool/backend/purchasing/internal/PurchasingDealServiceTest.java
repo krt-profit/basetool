@@ -596,7 +596,7 @@ class PurchasingDealServiceTest {
         need(MATERIAL_ID, null, tier, false, 100.0, 0.0, true, null, NeedStatus.OPEN), activeOrg());
     when(settingsService.classesInOrder()).thenReturn(classes());
     PurchasingSetting setting = new PurchasingSetting();
-    setting.getAllowedQualityTierIds().add(UUID.randomUUID());
+    setting.replaceAllowedQualityTierIds(Set.of(UUID.randomUUID()));
     when(settingsService.current()).thenReturn(setting);
 
     assertProblem(

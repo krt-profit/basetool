@@ -328,15 +328,14 @@ class ExchangeJobOrderCreateTest {
                 .getResponse()
                 .getContentAsString());
 
-    JsonNode item = null;
-    for (JsonNode candidate : page.get("items")) {
-      if (candidate.get("id").asString().equals(id.toString())) {
-        item = candidate;
-      }
-    }
-    assertThat(item).as("the created order in the member's snapshot").isNotNull();
-    assertThat(item.get("relations").get(0).asString()).isEqualTo("requesting");
-    assertThat(item.get("kind").asString()).isEqualTo("AUEC");
+    assertThat(page.get("items"))
+        .as("the created order in the member's snapshot")
+        .filteredOn(candidate -> candidate.get("id").asString().equals(id.toString()))
+        .singleElement()
+        .satisfies(item -> {
+          assertThat(item.get("relations").get(0).asString()).isEqualTo("requesting");
+          assertThat(item.get("kind").asString()).isEqualTo("AUEC");
+        });
   }
 
   @Test

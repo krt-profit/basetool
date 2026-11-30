@@ -396,7 +396,7 @@ class JobOrderHandoverServiceTest {
   void createHandover_shouldReject_whenAmountExceedsOwnOrderSlice_withSiblingOrder() {
     JobOrder siblingOrder = new JobOrder();
     siblingOrder.setId(UUID.randomUUID());
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     inventoryItem.setAmount(100.0);
     InventoryAllocations.addJobOrder(inventoryItem, order.getId(), 20.0, false);
     InventoryAllocations.addJobOrder(inventoryItem, siblingOrder.getId(), 70.0, false);
@@ -483,7 +483,7 @@ class JobOrderHandoverServiceTest {
 
   @Test
   void createHandover_shouldThrowException_whenJobOrderIsNullOnInventoryItem() {
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
 
     JobOrderHandoverItemCreateDto itemDto =
         new JobOrderHandoverItemCreateDto(inventoryId, 5.0, null, null);
@@ -670,7 +670,7 @@ class JobOrderHandoverServiceTest {
   void createHandover_shouldThrowException_whenItemDoesNotBelongToOrder() {
     JobOrder otherOrder = new JobOrder();
     otherOrder.setId(UUID.randomUUID());
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     InventoryAllocations.addJobOrder(
         inventoryItem, otherOrder.getId(), inventoryItem.getAmount(), false);
 
@@ -739,7 +739,7 @@ class JobOrderHandoverServiceTest {
       createHandover_shouldCompleteOrder_whenLastRemainingMaterialHandedOverAfterPreviousPartialHandover() {
     jobOrderMaterial.setAmount(4.0);
     inventoryItem.setAmount(4.0);
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     InventoryAllocations.addJobOrder(inventoryItem, order.getId(), 4.0, false);
 
     JobOrderHandoverItemCreateDto itemDto =
@@ -929,7 +929,7 @@ class JobOrderHandoverServiceTest {
   void createHandover_subEpsilonResidual_deletesRowAndUnlinksMaterial() {
     inventoryItem.setAmount(10.00003);
     jobOrderMaterial.setAmount(10.00003);
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     InventoryAllocations.addJobOrder(inventoryItem, order.getId(), 10.00003, false);
 
     JobOrderHandoverItemCreateDto itemDto =
@@ -967,7 +967,7 @@ class JobOrderHandoverServiceTest {
   void createHandover_residualAboveEpsilon_savesRow_withoutDeleteOrUnlink() {
     inventoryItem.setAmount(10.0002);
     jobOrderMaterial.setAmount(50.0);
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     InventoryAllocations.addJobOrder(inventoryItem, order.getId(), 10.0002, false);
 
     JobOrderHandoverItemCreateDto itemDto =

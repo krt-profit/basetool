@@ -3,9 +3,11 @@
 
 Each alert in :data:`SIGNATURES` lists log lines it must fire on and must stay silent on
 (REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, and Keycloak and acme
-lines recorded verbatim from production. The line filters are applied in pipeline order, with
-Python's ``re`` standing in for RE2. After a Temurin or lego bump or a change of the logging code,
-re-record the lines rather than editing them to fit the filter.
+lines recorded verbatim from production. An alert in :data:`CLEARED_BY` also lists the lines its
+``unless`` leg must match, and :data:`WRITTEN_BY` names the repository file that must write a
+recorded line verbatim. The line filters are applied in pipeline order, with Python's ``re``
+standing in for RE2. After a Temurin or lego bump or a change of the logging code, re-record the
+lines rather than editing them to fit the filter.
 
 Usage:
     check-loki-rule-signatures.py            # check the committed rules
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -105,7 +108,19 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
     ),
 }
 
+CLEARED_BY: dict[str, list[str]] = {
+    "AcmeRenewalFailing": [
+        "acme: run/renew succeeded",
+    ],
+}
+
+WRITTEN_BY: dict[str, str] = {
+    "acme: run/renew failed, will retry on the next pass": "docker/acme/publish-loop.sh",
+    "acme: run/renew succeeded": "docker/acme/publish-loop.sh",
+}
+
 FILTER = re.compile(r'(\|~|\|=|!~|!=)\s*"((?:[^"\\]|\\.)*)"')
+UNLESS = re.compile(r'"(?:[^"\\]|\\.)*"|`[^`]*`|\bunless\b')
 
 
 def logql_string(raw: str) -> str:
@@ -129,6 +144,18 @@ def line_filters(expr: str) -> list[tuple[str, str]]:
     range_start = expr.find("[", selector_end)
     pipeline = expr[selector_end + 1 : range_start if range_start != -1 else len(expr)]
     return [(op, logql_string(value)) for op, value in FILTER.findall(pipeline)]
+
+
+def split_unless(expr: str) -> tuple[str, str | None]:
+    """Split a LogQL expression at its first ``unless`` keyword outside a string literal.
+
+    :param expr: the rule's ``expr``.
+    :return: the firing leg and the clearing leg, or the whole expression and ``None``.
+    """
+    for match in UNLESS.finditer(expr):
+        if match.group() == "unless":
+            return expr[: match.start()], expr[match.end() :]
+    return expr, None
 
 
 def passes(line: str, filters: list[tuple[str, str]]) -> bool:
@@ -177,7 +204,7 @@ def check(exprs: dict[str, str], signatures: dict[str, tuple[list[str], list[str
         if alert not in exprs:
             failures.append(f"{alert}: no such alert in the rule file")
             continue
-        filters = line_filters(exprs[alert])
+        filters = line_filters(split_unless(exprs[alert])[0])
         if not filters:
             failures.append(f"{alert}: no line filter found in its expression")
             continue
@@ -189,6 +216,101 @@ def check(exprs: dict[str, str], signatures: dict[str, tuple[list[str], list[str
             for line in silent
             if passes(line, filters)
         ]
+    return failures
+
+
+def check_clearing(
+    exprs: dict[str, str],
+    cleared_by: dict[str, list[str]],
+    signatures: dict[str, tuple[list[str], list[str]]],
+) -> list[str]:
+    """Check that each clearing line matches the alert's ``unless`` leg and only that leg.
+
+    :param exprs: alert name to expression.
+    :param cleared_by: alert name to the lines that must clear it.
+    :param signatures: alert name to (must-fire, must-not-fire) lines; a must-fire line must not
+        clear the alert.
+    :return: human-readable failures; empty when everything matches.
+    """
+    failures = []
+    for alert, lines in cleared_by.items():
+        if alert not in exprs:
+            failures.append(f"{alert}: no such alert in the rule file")
+            continue
+        fire_leg, clear_leg = split_unless(exprs[alert])
+        if clear_leg is None:
+            failures.append(f"{alert}: its expression has no 'unless' leg, so nothing clears it")
+            continue
+        fire_filters, clear_filters = line_filters(fire_leg), line_filters(clear_leg)
+        if not clear_filters:
+            failures.append(f"{alert}: no line filter found in its 'unless' leg")
+            continue
+        failures += [
+            f"{alert}: is NOT cleared by {line!r}"
+            for line in lines
+            if not passes(line, clear_filters)
+        ]
+        failures += [
+            f"{alert}: counts {line!r}, which clears it, as a failure"
+            for line in lines
+            if passes(line, fire_filters)
+        ]
+        failures += [
+            f"{alert}: is cleared by {line!r}, a line it must fire on"
+            for line in signatures.get(alert, ([], []))[0]
+            if passes(line, clear_filters)
+        ]
+    return failures
+
+
+def check_written(written_by: dict[str, str], root: Path) -> list[str]:
+    """Check that each recorded line is still written verbatim by the file named for it.
+
+    :param written_by: recorded line to the path, relative to ``root``, of the file that writes it.
+    :param root: the directory the paths are relative to.
+    :return: human-readable failures; empty when every file still holds its line.
+    """
+    failures = []
+    for line, relative in written_by.items():
+        path = root / relative
+        if not path.is_file():
+            failures.append(f"{relative}: does not exist, but must write {line!r}")
+        elif line not in path.read_text(encoding="utf-8"):
+            failures.append(f"{relative}: no longer writes {line!r}")
+    return failures
+
+
+def selftest_clearing() -> int:
+    """Check that a missing or crossed ``unless`` leg and a line no file writes are reported.
+
+    :return: the number of cases that did not hold.
+    """
+    acme = {k: v for k, v in SIGNATURES.items() if k == "AcmeRenewalFailing"}
+    count = 'sum(count_over_time({app="x"} |= "%s" [26h]))'
+    broken = {
+        "a rule without an 'unless' leg": count % "acme: run/renew failed",
+        "a clearing leg that matches a firing line": (
+            f"({count % 'acme: run/renew'} > 1) unless ({count % 'acme: run/renew'} > 0)"
+        ),
+    }
+    failures = 0
+    for case, expr in broken.items():
+        if not check_clearing({"AcmeRenewalFailing": expr}, CLEARED_BY, acme):
+            print(f"  [FAIL] {case} was not reported")
+            failures += 1
+    if split_unless(count % "unless")[1] is not None:
+        print("  [FAIL] an 'unless' inside a string literal split the expression")
+        failures += 1
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "loop.sh").write_text('echo "acme: run/renew"\n', encoding="utf-8")
+        unwritten = {
+            "a line the file no longer writes": "loop.sh",
+            "a file that does not exist": "gone.sh",
+        }
+        for case, relative in unwritten.items():
+            if not check_written({"acme: run/renew succeeded": relative}, Path(tmp)):
+                print(f"  [FAIL] {case} was not reported")
+                failures += 1
     return failures
 
 
@@ -220,6 +342,7 @@ def selftest() -> int:
     if not check({}, SIGNATURES):
         print("  [FAIL] a missing alert was not reported")
         failures += 1
+    failures += selftest_clearing()
     print("selftest: FAILED" if failures else "selftest: passed")
     return 1 if failures else 0
 
@@ -231,13 +354,20 @@ def main() -> int:
     """
     if "--selftest" in sys.argv:
         return selftest()
-    failures = check(load_exprs(RULES), SIGNATURES)
+    exprs = load_exprs(RULES)
+    failures = (
+        check(exprs, SIGNATURES)
+        + check_clearing(exprs, CLEARED_BY, SIGNATURES)
+        + check_written(WRITTEN_BY, REPO)
+    )
     for failure in failures:
         print(f"FAIL {failure}")
     if failures:
         return 1
     print(
-        f"OK: {len(SIGNATURES)} alert(s) fire on their recorded lines and stay silent on the others."
+        f"OK: {len(SIGNATURES)} alert(s) fire on their recorded lines and stay silent on the others,"
+        f" {len(CLEARED_BY)} clear on theirs, and {len(WRITTEN_BY)} recorded line(s) are still"
+        " written by their source."
     )
     return 0
 

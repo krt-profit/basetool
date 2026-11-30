@@ -65,7 +65,6 @@ import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -203,9 +202,9 @@ class ExchangeDemandServiceTest {
     JobOrder variants = order(JobOrderType.ITEM);
     GameItem arrowhead = gameItem("Arrowhead Sniper Rifle");
     GameItem helmet = gameItem("ORC-mkX Helmet");
-    exact.getItems().add(line(arrowhead, "Arrowhead Sniper Rifle", 5, 1));
-    variants.getItems().add(line(helmet, "ORC-mkX Helmet", 3, 0));
-    variants.getItems().add(line(arrowhead, "Arrowhead Sniper Rifle", 2, 0));
+    exact.addItem(line(arrowhead, "Arrowhead Sniper Rifle", 5, 1));
+    variants.addItem(line(helmet, "ORC-mkX Helmet", 3, 0));
+    variants.addItem(line(arrowhead, "Arrowhead Sniper Rifle", 2, 0));
     givenOrders(exact, variants);
     when(requirementResolver.requirementsOf(any())).thenReturn(List.of());
     when(stockReads.gameItemStockOfOrders(any()))
@@ -235,8 +234,8 @@ class ExchangeDemandServiceTest {
     shield.setGrade("A");
     shield.setItemClass(ShipComponentClass.MILITARY);
     GameItem helmet = gameItem("ORC-mkX Helmet");
-    order.getItems().add(line(shield, "FR-66", 2, 0));
-    order.getItems().add(line(helmet, "ORC-mkX Helmet", 1, 0));
+    order.addItem(line(shield, "FR-66", 2, 0));
+    order.addItem(line(helmet, "ORC-mkX Helmet", 1, 0));
     givenOrders(order);
     when(orgUnitService.logisticianUnitsByOwnMembership(MEMBER)).thenReturn(Set.of(UNIT));
     when(requirementResolver.requirementsOf(any())).thenReturn(List.of());
@@ -320,7 +319,7 @@ class ExchangeDemandServiceTest {
     JobOrder items = order(JobOrderType.ITEM);
     items.setResponsibleOrgUnit(squadron(UNIT, "Alpha"));
     GameItem helmet = gameItem("ORC-mkX Helmet");
-    items.getItems().add(line(helmet, "ORC-mkX Helmet", 5, 1));
+    items.addItem(line(helmet, "ORC-mkX Helmet", 5, 1));
     givenOrders(covered, items);
     when(orgUnitService.logisticianUnitsByOwnMembership(MEMBER)).thenReturn(Set.of(UNIT));
     requires(covered, QualityTierFixtures.noneDto(), 2.0, 5.0);
@@ -412,8 +411,6 @@ class ExchangeDemandServiceTest {
     order.setId(UUID.randomUUID());
     order.setStatus(JobOrderStatus.OPEN);
     order.setType(type);
-    order.setItems(new LinkedHashSet<>());
-    order.setMaterials(new LinkedHashSet<>());
     return order;
   }
 

@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
-import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,8 +46,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
  * oversight seat).
  *
  * <p>The hub keeps the predicate for the member's own capability view, so both stay live and the
- * test keeps comparing them. The matrix covers an admin, an officer without a seat, a member of no
- * unit, and a member holding each membership role in turn.
+ * test keeps comparing them. The matrix covers an admin, a member of no unit, and a member holding
+ * each membership role in turn.
  */
 class BlueprintAccessPolicyDifferentialTest {
 
@@ -57,7 +56,6 @@ class BlueprintAccessPolicyDifferentialTest {
    *
    * @param name the scenario label
    * @param admin whether the caller holds ROLE_ADMIN
-   * @param officer whether the caller reaches ROLE_OFFICER
    * @param seat the role of the caller's one membership, or {@code null} for none
    */
   private record Caller(String name, boolean admin, MembershipRole seat) {}
@@ -99,7 +97,6 @@ class BlueprintAccessPolicyDifferentialTest {
               orgUnits,
               mock(OrgUnitCascadeService.class),
               new MockHttpServletRequest());
-      AccessGateService accessGateService = new AccessGateService(resolver, authHelper);
       BlueprintAccessPolicy policy = new BlueprintAccessPolicy(resolver);
 
       boolean restated =

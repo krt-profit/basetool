@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
-import java.util.HashSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
@@ -101,7 +100,7 @@ public class DataInitializer {
     Role role = new Role();
     role.setCode(code);
     role.setName(displayName);
-    role.setPermissions(new HashSet<>(permissions));
+    role.setPermissions(permissions);
     roleRepository.save(role);
   }
 }

@@ -81,7 +81,7 @@ class HangarShipBulkOrgUnitConcurrencyIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername("bulk-lock-" + user.getId());
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     User saved = userRepository.saveAndFlush(user);
     owner = saved.getId();
     OrgUnitMembership membership = new OrgUnitMembership();

@@ -201,7 +201,7 @@ class UserAccountErasureSeamTest {
     admin.setUsername("erasure-admin-" + admin.getId());
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     return userRepository.saveAndFlush(admin);
   }
 

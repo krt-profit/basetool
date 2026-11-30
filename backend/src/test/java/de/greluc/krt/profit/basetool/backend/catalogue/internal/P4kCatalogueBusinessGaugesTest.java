@@ -88,7 +88,7 @@ class P4kCatalogueBusinessGaugesTest {
   @Test
   void theLastRunsCountsAppearPerKindAndOutcome() {
     P4kImportRun last = run(0.4d);
-    last.getKinds().add(kind(P4kKind.ITEM, 10, 2, 3, 4, 1, 5));
+    last.setKinds(List.of(kind(P4kKind.ITEM, 10, 2, 3, 4, 1, 5)));
     when(runRepository.findTop2ByOrderByAppliedAtDesc()).thenReturn(List.of(last));
 
     gauges.sample();

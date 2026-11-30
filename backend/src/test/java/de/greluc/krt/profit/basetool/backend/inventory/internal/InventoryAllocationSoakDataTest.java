@@ -167,16 +167,13 @@ class InventoryAllocationSoakDataTest {
       blueprint.setOutputItem(gameItem);
       blueprint.setOutputName(gameItem.getName());
       blueprintRepository.save(blueprint);
-      order
-          .getItems()
-          .add(
-              JobOrderItem.builder()
-                  .jobOrder(order)
-                  .gameItem(gameItem)
-                  .blueprint(blueprint)
-                  .amount((int) amount)
-                  .manufacturedAmount((int) amount)
-                  .build());
+      order.addItem(
+          JobOrderItem.builder()
+              .gameItem(gameItem)
+              .blueprint(blueprint)
+              .amount((int) amount)
+              .manufacturedAmount((int) amount)
+              .build());
       item.setGameItem(gameItem);
       catalogId = gameItem.getId();
     } else {

@@ -493,7 +493,7 @@ class JobOrderItemProductionServiceTest {
 
   @Test
   void bookProduction_consumedEntryHasNoOrderSlice_throwsBadRequest() {
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     JobOrderItemProductionCreateDto dto =
         new JobOrderItemProductionCreateDto(
             1,
@@ -514,7 +514,7 @@ class JobOrderItemProductionServiceTest {
   @Test
   void bookProduction_consumesFullStock_deletesEntry_stillAudits() {
     inventoryItem.setAmount(40.0);
-    inventoryItem.getJobOrderAllocations().clear();
+    inventoryItem.removeJobOrderAllocationsIf(_ -> true);
     InventoryAllocations.addJobOrder(inventoryItem, order.getId(), 40.0, false);
     JobOrderItemProductionCreateDto dto =
         new JobOrderItemProductionCreateDto(
@@ -541,7 +541,7 @@ class JobOrderItemProductionServiceTest {
 
   @Test
   void bookProduction_lineWithoutMaterials_emptyConsumption_bumpsManufactured_noInventoryWrites() {
-    line.getMaterials().clear();
+    line.replaceMaterials(List.of());
     JobOrderItemProductionCreateDto dto =
         new JobOrderItemProductionCreateDto(1, LINE_VERSION, List.of(), List.of(), defaultBookIn());
 
@@ -584,7 +584,7 @@ class JobOrderItemProductionServiceTest {
    * @return the line's game item.
    */
   private GameItem givenProducibleLineWithoutMaterials() {
-    line.getMaterials().clear();
+    line.replaceMaterials(List.of());
     GameItem gameItem = new GameItem();
     gameItem.setId(UUID.randomUUID());
     gameItem.setName("Quantum Drive");
@@ -812,7 +812,7 @@ class JobOrderItemProductionServiceTest {
 
   @Test
   void bookProduction_bookIn_lineWithoutGameItem_throwsBadRequest() {
-    line.getMaterials().clear();
+    line.replaceMaterials(List.of());
     line.setGameItem(null);
     JobOrderItemProductionCreateDto dto =
         new JobOrderItemProductionCreateDto(

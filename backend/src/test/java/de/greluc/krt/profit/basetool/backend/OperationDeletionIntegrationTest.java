@@ -119,7 +119,7 @@ class OperationDeletionIntegrationTest {
     mission.setStatus("PLANNED");
     mission = missionRepository.save(mission);
 
-    operation.getMissions().add(mission);
+    operation.addMission(mission);
     operationRepository.save(operation);
   }
 

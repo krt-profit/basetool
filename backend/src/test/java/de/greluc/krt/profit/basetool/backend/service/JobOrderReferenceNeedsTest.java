@@ -61,7 +61,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -310,7 +309,8 @@ class JobOrderReferenceNeedsTest {
   @DisplayName("two lines for one game item are summed, matching the order-detail panel")
   void itemOrder_sumsLinesNamingTheSameGameItem() {
     JobOrder order = newOrder(JobOrderType.ITEM);
-    order.setItems(new HashSet<>(Set.of(itemLine(6, 0, 1), itemLine(4, 0, 2))));
+    order.addItem(itemLine(6, 0, 1));
+    order.addItem(itemLine(4, 0, 2));
     givenOrders(order);
     givenLinkedItemStock();
 
@@ -413,7 +413,7 @@ class JobOrderReferenceNeedsTest {
    */
   private static JobOrder itemOrder(int ordered, int manufactured, int delivered) {
     JobOrder order = newOrder(JobOrderType.ITEM);
-    order.setItems(new HashSet<>(Set.of(itemLine(ordered, manufactured, delivered))));
+    order.addItem(itemLine(ordered, manufactured, delivered));
     return order;
   }
 
@@ -465,7 +465,7 @@ class JobOrderReferenceNeedsTest {
     line.setMaterial(material);
     line.setAmount(amount);
     line.setQualityTier(tier);
-    order.setMaterials(new HashSet<>(Set.of(line)));
+    order.addMaterial(line);
     when(materialMapper.toDto(material)).thenReturn(materialDto("SCU"));
     return order;
   }
@@ -482,7 +482,6 @@ class JobOrderReferenceNeedsTest {
     order.setDisplayId(1042);
     order.setStatus(JobOrderStatus.OPEN);
     order.setType(type);
-    order.setMaterials(new HashSet<>());
     return order;
   }
 

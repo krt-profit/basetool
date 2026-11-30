@@ -914,7 +914,7 @@ class MissionTemplateHttpTest {
     planner.setUsername("template-planner-" + planner.getId());
     planner.setApprovalStatus(ApprovalStatus.ACTIVE);
     planner.setInKeycloak(true);
-    planner.getRoles().add(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    planner.addRole(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
     users.saveAndFlush(planner);
 
     for (UUID owner : owners) {

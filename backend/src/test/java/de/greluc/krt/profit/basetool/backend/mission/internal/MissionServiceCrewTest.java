@@ -81,11 +81,11 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     MissionCrew crew = new MissionCrew();
     crew.setId(crewId);
-    unit.getCrew().add(crew);
+    unit.addCrew(crew);
 
     JobType jobType = new JobType();
     jobType.setId(jobTypeId);
@@ -145,7 +145,7 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -166,11 +166,11 @@ class MissionServiceCrewTest {
     mission.setId(missionId);
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     MissionCrew crew = new MissionCrew();
     crew.setId(crewId);
     crew.setVersion(5L);
-    unit.getCrew().add(crew);
+    unit.addCrew(crew);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -193,11 +193,11 @@ class MissionServiceCrewTest {
     mission.setId(missionId);
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     MissionCrew crew = new MissionCrew();
     crew.setId(crewId);
     crew.setVersion(7L);
-    unit.getCrew().add(crew);
+    unit.addCrew(crew);
 
     JobType jobType = new JobType();
     jobType.setId(jobTypeId);
@@ -225,7 +225,7 @@ class MissionServiceCrewTest {
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
     unit.setVersion(9L);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -247,11 +247,11 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     MissionCrew crew = new MissionCrew();
     crew.setId(crewId);
-    unit.getCrew().add(crew);
+    unit.addCrew(crew);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -274,7 +274,7 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -295,11 +295,11 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     MissionParticipant participant = new MissionParticipant();
     participant.setId(participantId);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
 
     JobType missionJobType = new JobType();
     missionJobType.setId(jobTypeId);
@@ -329,7 +329,7 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -356,11 +356,11 @@ class MissionServiceCrewTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     MissionParticipant participant = new MissionParticipant();
     participant.setId(participantId);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
 
     JobType crewJobType = new JobType();
     crewJobType.setId(jobTypeId);

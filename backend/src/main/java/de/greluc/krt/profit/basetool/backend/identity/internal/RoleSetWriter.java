@@ -79,10 +79,9 @@ public class RoleSetWriter {
     }
     user.setRolesVersion(expectedVersion + 1);
     if (assigned) {
-      user.getRoles()
-          .add(Entities.require(roleRepository.findByCode(role.getCode()), "Role not found"));
+      user.addRole(Entities.require(roleRepository.findByCode(role.getCode()), "Role not found"));
     } else {
-      user.getRoles().removeIf(held -> role.getCode().equals(held.getCode()));
+      user.removeRole(role.getCode());
     }
     recorder.changed(user, role, assigned, actorId);
   }

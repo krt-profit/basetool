@@ -137,9 +137,7 @@ class NavigationPersonalisationE2eTest {
           E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
           page.evaluate("() => { window.__favouritesMarker = 'still-here'; }");
           assertThat(page.getByTestId("nav-favourites")).hasCount(0);
-          int version =
-              Integer.parseInt(
-                  page.locator("[data-favourites-state]").getAttribute("data-version"));
+          int version = stateVersion(page, "data-version");
 
           page.getByTestId("nav-star").click();
 
@@ -213,6 +211,18 @@ class NavigationPersonalisationE2eTest {
     assertThat(page.locator("#sidebar")).hasClass(Pattern.compile("\\bis-editing\\b"));
   }
 
+  /**
+   * Reads one version the navigation state carries.
+   *
+   * @param page the page whose navigation is read
+   * @param attribute the version attribute of {@code [data-favourites-state]}
+   * @return the version
+   * @throws NumberFormatException when the attribute is not an {@code int}
+   */
+  private static int stateVersion(Page page, String attribute) throws NumberFormatException {
+    return Integer.parseInt(page.locator("[data-favourites-state]").getAttribute(attribute));
+  }
+
   /** Types a page name into the quick access and checks whether a row opens the path. */
   private static void assertQuickAccessOffers(
       Page page, String term, String href, boolean offered) {
@@ -278,12 +288,8 @@ class NavigationPersonalisationE2eTest {
           E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
           page.getByTestId("nav-star").click();
           assertThat(page.getByTestId("nav-favourite-missions.list")).hasCount(1);
-          int favouritesVersion =
-              Integer.parseInt(
-                  page.locator("[data-favourites-state]").getAttribute("data-version"));
-          int hiddenVersion =
-              Integer.parseInt(
-                  page.locator("[data-favourites-state]").getAttribute("data-hidden-version"));
+          int favouritesVersion = stateVersion(page, "data-version");
+          int hiddenVersion = stateVersion(page, "data-hidden-version");
           startEditing(page);
 
           page.locator(HIDE_MISSIONS).click();

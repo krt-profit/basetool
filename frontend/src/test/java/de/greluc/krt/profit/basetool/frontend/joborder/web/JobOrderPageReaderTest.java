@@ -101,19 +101,17 @@ class JobOrderPageReaderTest {
     log.setLevel(previousLevel);
   }
 
-  private static JobOrderDto order(
-      String type, boolean readOnly, List<JobOrderItemHandoverDto> handovers) {
-    return order(type, readOnly, handovers, !readOnly);
+  private static JobOrderDto order(String type, List<JobOrderItemHandoverDto> handovers) {
+    return order(type, handovers, true);
   }
 
   private static JobOrderDto order(
-      String type, boolean readOnly, List<JobOrderItemHandoverDto> handovers, boolean canEdit) {
-    return order(type, readOnly, handovers, canEdit, false);
+      String type, List<JobOrderItemHandoverDto> handovers, boolean canEdit) {
+    return order(type, handovers, canEdit, false);
   }
 
   private static JobOrderDto order(
       String type,
-      boolean readOnly,
       List<JobOrderItemHandoverDto> handovers,
       boolean canEdit,
       boolean canEditAsRequester) {
@@ -202,7 +200,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void orderListReadsOrdersSettingsAndSquadrons() {
-    JobOrderDto o = order("MATERIAL", false, List.of());
+    JobOrderDto o = order("MATERIAL", List.of());
     stubList(page(List.of(o)));
     when(client.settings()).thenReturn(new JobOrderSettingsDto(10, 20));
     when(client.squadrons())
@@ -289,7 +287,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aLogisticianReadsTheFullItemOrderDetail() {
-    JobOrderDto o = order("ITEM", false, List.of());
+    JobOrderDto o = order("ITEM", List.of());
     UUID gameItemId = UUID.randomUUID();
     JobOrderItemStockGroupDto group =
         new JobOrderItemStockGroupDto(
@@ -330,7 +328,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aLogisticianWhoReadsTheOrderOnlyAsItsAssigneeMayNotAssign() {
-    when(client.order(ID)).thenReturn(order("MATERIAL", false, List.of(), false));
+    when(client.order(ID)).thenReturn(order("MATERIAL", List.of(), false));
     when(client.settings()).thenReturn(new JobOrderSettingsDto(5, 6));
     when(client.orphanedInventory(ID)).thenReturn(List.of());
 
@@ -343,7 +341,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aRequesterWriterReadsOnlyItsEditMaterialCatalogBesidesTheOrder() {
-    when(client.order(ID)).thenReturn(order("MATERIAL", true, List.of(), false, true));
+    when(client.order(ID)).thenReturn(order("MATERIAL", List.of(), false, true));
     when(client.jobOrderMaterials()).thenReturn(List.of(material()));
     when(client.settings()).thenReturn(new JobOrderSettingsDto(5, 6));
     when(client.orphanedInventory(ID)).thenReturn(List.of());
@@ -361,7 +359,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aFragmentReadSkipsTheSectionsItDoesNotRender() {
-    when(client.order(ID)).thenReturn(order("ITEM", false, List.of()));
+    when(client.order(ID)).thenReturn(order("ITEM", List.of()));
     when(client.jobOrderMaterials()).thenReturn(List.of());
     when(client.squadrons()).thenReturn(page(List.of()));
     when(client.activeOrgUnitsAllKinds()).thenReturn(List.of());
@@ -380,7 +378,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aLogisticianDetailFetchesEachLookupExactlyOnce() {
-    when(client.order(ID)).thenReturn(order("ITEM", false, List.of()));
+    when(client.order(ID)).thenReturn(order("ITEM", List.of()));
     when(client.jobOrderMaterials()).thenReturn(List.of());
     when(client.squadrons()).thenReturn(page(List.of()));
     when(client.activeOrgUnitsAllKinds()).thenReturn(List.of(option()));
@@ -395,7 +393,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void anItemsFragmentReadDoesNotFetchTheBlueprintCoverage() {
-    when(client.order(ID)).thenReturn(order("ITEM", false, List.of()));
+    when(client.order(ID)).thenReturn(order("ITEM", List.of()));
 
     reader.readOrderDetail(ID, logistician(), "items");
 
@@ -404,7 +402,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aMaterialOrderDetailDoesNotFetchTheItemStock() {
-    when(client.order(ID)).thenReturn(order("MATERIAL", false, List.of()));
+    when(client.order(ID)).thenReturn(order("MATERIAL", List.of()));
 
     reader.readOrderDetail(ID, logistician(), null);
 
@@ -414,7 +412,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void everyOptionalDetailPartFailsAloneToItsDefaultWithOneLogLine() {
-    when(client.order(ID)).thenReturn(order("ITEM", false, List.of()));
+    when(client.order(ID)).thenReturn(order("ITEM", List.of()));
     when(client.jobOrderMaterials()).thenThrow(backendDown());
     when(client.squadrons()).thenThrow(backendDown());
     when(client.activeOrgUnitsAllKinds()).thenThrow(backendDown());
@@ -472,7 +470,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aLostSessionInAParallelDetailPartPropagatesUnwrapped() {
-    when(client.order(ID)).thenReturn(order("MATERIAL", false, List.of()));
+    when(client.order(ID)).thenReturn(order("MATERIAL", List.of()));
     when(client.jobOrderMaterials()).thenThrow(lostSession());
     when(client.squadrons()).thenReturn(page(List.of()));
     when(client.activeOrgUnitsAllKinds()).thenReturn(List.of());
@@ -483,7 +481,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void aLostSessionOnTheCurrentUserLookupPropagates() {
-    when(client.order(ID)).thenReturn(order("MATERIAL", false, List.of()));
+    when(client.order(ID)).thenReturn(order("MATERIAL", List.of()));
     when(client.currentUser()).thenThrow(lostSession());
 
     assertThatThrownBy(
@@ -542,7 +540,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void itemEditReadsTheCatalogsOfAnEditableOrder() {
-    JobOrderDto o = order("ITEM", false, List.of());
+    JobOrderDto o = order("ITEM", List.of());
     when(client.order(ID)).thenReturn(o);
     when(client.jobOrderMaterials()).thenReturn(List.of(material()));
     when(client.orderableItemProbe()).thenReturn(null);
@@ -572,7 +570,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void itemEditBlocksAnOrderThatIsNoItemOrder() {
-    when(client.order(ID)).thenReturn(order("MATERIAL", false, List.of()));
+    when(client.order(ID)).thenReturn(order("MATERIAL", List.of()));
 
     assertThat(reader.readItemEdit(ID).access())
         .isEqualTo(JobOrderPageReader.ItemEditAccess.NOT_AN_ITEM_ORDER);
@@ -588,7 +586,7 @@ class JobOrderPageReaderTest {
 
   @Test
   void requesterPermissionOpensItemNeedWithoutProcessingOptions() {
-    when(client.order(ID)).thenReturn(order("ITEM", false, List.of(), false, true));
+    when(client.order(ID)).thenReturn(order("ITEM", List.of(), false, true));
 
     JobOrderPageReader.ItemEditPage edit = reader.readItemEdit(ID);
 
@@ -602,7 +600,7 @@ class JobOrderPageReaderTest {
     JobOrderItemHandoverDto handover =
         new JobOrderItemHandoverDto(
             UUID.randomUUID(), ID, Instant.now(), null, "R", null, null, List.of(), 1L);
-    when(client.order(ID)).thenReturn(order("ITEM", false, List.of(handover)));
+    when(client.order(ID)).thenReturn(order("ITEM", List.of(handover)));
 
     JobOrderPageReader.ItemEditPage edit = reader.readItemEdit(ID);
 

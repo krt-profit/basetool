@@ -350,7 +350,7 @@ public class SupplyDonationService {
     SupplyDonation donation = lockPledged(id, request.version());
     UUID unitId = donation.getReceivingOrgUnitId();
     requireManager(unitId);
-    double received = ScuAmounts.roundToScuScale(request.receivedAmount());
+    double received = ScuAmounts.roundToScuScale(request.receivedAmount().doubleValue());
     if (received <= 0.0 || received > donation.getPledgedAmount() + 5e-4) {
       throw new BadRequestException("The received amount must be between zero and the pledge");
     }

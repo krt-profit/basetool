@@ -119,14 +119,11 @@ class ExchangeBankRequestWritesTest {
     JsonNode queue =
         body(relay.read(world.user(Actor.MANAGEMENT), "/queue", Map.of("limit", "500")), 200);
 
-    JsonNode item = null;
-    for (JsonNode candidate : queue.path("open")) {
-      if (id.equals(candidate.path("id").asString())) {
-        item = candidate;
-      }
-    }
-    assertThat(item).as("the raised request is in the open queue").isNotNull();
-    assertThat(item.path("client").asString()).isEqualTo(relay.client());
+    assertThat(queue.path("open"))
+        .as("the raised request is in the open queue")
+        .filteredOn(candidate -> id.equals(candidate.path("id").asString()))
+        .singleElement()
+        .satisfies(item -> assertThat(item.path("client").asString()).isEqualTo(relay.client()));
   }
 
   @Test

@@ -204,8 +204,19 @@ class MaterialsProfitCalculationRendersE2eTest {
                 "(els, name) => els.map((el) => el.getAttribute(name)).filter((v) => v !== '')",
                 attribute)
             instanceof List<?> raw
-        ? raw.stream().map(value -> Double.parseDouble(String.valueOf(value))).toList()
+        ? raw.stream().map(MaterialsProfitCalculationRendersE2eTest::decimal).toList()
         : List.of();
+  }
+
+  /**
+   * Reads one attribute value as a number.
+   *
+   * @param value the attribute value the page returned
+   * @return the number
+   * @throws NumberFormatException when the value is not a decimal number
+   */
+  private static double decimal(Object value) throws NumberFormatException {
+    return Double.parseDouble(String.valueOf(value));
   }
 
   /**
@@ -217,8 +228,19 @@ class MaterialsProfitCalculationRendersE2eTest {
   private static List<Integer> ranks(Locator rows) {
     return rows.evaluateAll("els => els.map((el) => el.getAttribute('data-rank'))")
             instanceof List<?> raw
-        ? raw.stream().map(value -> Integer.parseInt(String.valueOf(value))).toList()
+        ? raw.stream().map(MaterialsProfitCalculationRendersE2eTest::rank).toList()
         : List.of();
+  }
+
+  /**
+   * Reads one row's profit rank.
+   *
+   * @param value the {@code data-rank} value the page returned
+   * @return the rank
+   * @throws NumberFormatException when the value is not an {@code int}
+   */
+  private static int rank(Object value) throws NumberFormatException {
+    return Integer.parseInt(String.valueOf(value));
   }
 
   /**

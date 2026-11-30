@@ -143,7 +143,10 @@ await test('every interpolated value is escaped like the retired escapeHtml', ()
 
 await test('null and undefined render as nothing, numbers and booleans as text', () => {
     const krtHtml = loadKrtHtml();
-    assert.equal(String(krtHtml`${null}|${undefined}|${0}|${false}|${1.5}`), '||0|false|1.5');
+    for (const nothing of [null, undefined]) {
+        assert.equal(String(krtHtml`<b>${nothing}</b>`), '<b></b>');
+    }
+    assert.equal(String(krtHtml`${0}|${false}|${1.5}`), '0|false|1.5');
 });
 
 await test('nested markup and arrays of markup are not escaped twice', () => {

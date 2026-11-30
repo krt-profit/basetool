@@ -115,6 +115,7 @@ public record GameItemReferenceDto(
    * @param locale the page locale
    * @return the German name on a German page when there is one, else the name
    */
+  @Override
   public String displayName(@Nullable Locale locale) {
     return LocalisedNames.display(name, nameDe, locale);
   }

@@ -143,8 +143,7 @@ class AdminDashboardE2eTest {
           E2eSupport.navigate(page, STACK.baseUrl() + "/admin");
           page.getByTestId("dashboard-customise").click();
 
-          int version =
-              Integer.parseInt(page.locator("#dashboard-board").getAttribute("data-version"));
+          int version = boardVersion(page);
           page.getByTestId("dashboard-widget-admin-hub").getByTestId("dashboard-remove").click();
           assertThat(page.locator(WIDE)).hasCount(0);
           assertThat(page.locator("#dashboard-board"))
@@ -235,6 +234,17 @@ class AdminDashboardE2eTest {
     } catch (IOException e) {
       throw new IllegalStateException("Could not keep the session of " + username, e);
     }
+  }
+
+  /**
+   * Reads the layout version the board carries.
+   *
+   * @param page the page showing the board
+   * @return the board's {@code data-version}
+   * @throws NumberFormatException when the attribute is not an {@code int}
+   */
+  private static int boardVersion(Page page) throws NumberFormatException {
+    return Integer.parseInt(page.locator("#dashboard-board").getAttribute("data-version"));
   }
 
   private static void run(Path state, String label, Consumer<Page> scenario) {

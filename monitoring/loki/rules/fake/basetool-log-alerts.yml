@@ -131,13 +131,13 @@ groups:
           description: "The edge access log shows a sustained 429 rate — the per-IP limiter (or the backend rate limiter) is rejecting a flood. Check source IPs in the edge stream."
 
       - alert: AcmeRenewalFailing
-        expr: 'sum(count_over_time({app="acme"} |= "acme: run/renew failed" [26h])) > 1'
+        expr: '(sum(count_over_time({app="acme"} |= "acme: run/renew failed" [26h])) > 1) unless (sum(count_over_time({app="acme"} |= "acme: run/renew succeeded" [26h])) > 0)'
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "ACME certificate renewal is failing"
-          description: "Two consecutive passes of the acme loop failed to obtain a certificate. The edge keeps serving the current one, which is still valid, but every vhost expires together — check `journalctl CONTAINER_NAME=acme --since -13h` for lego's own ERROR line (passes are 12 hours apart), and that the HTTP-01 challenge path through the edge still answers. One name without an address record (`no valid A records found`) fails the whole multi-SAN order: drop it from ACME_HOSTS."
+          description: "Every pass of the acme loop in the last 26 hours failed, at least two of them; the next pass that succeeds clears this. The edge keeps serving the current certificate, which is still valid, but every vhost expires together — check `journalctl CONTAINER_NAME=acme --since -13h` for lego's own ERROR line (passes are 12 hours apart), and that the HTTP-01 challenge path through the edge still answers. One name without an address record (`no valid A records found`) fails the whole multi-SAN order: drop it from ACME_HOSTS."
 
       - alert: AuditdSshTamper
         expr: 'sum(count_over_time({app="host-auditd"} |= `type=SYSCALL` |~ `key="(sshd-config|sshd-authkeys)"` [5m])) > 0'

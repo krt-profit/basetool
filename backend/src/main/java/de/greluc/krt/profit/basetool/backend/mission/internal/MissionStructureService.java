@@ -174,7 +174,6 @@ public class MissionStructureService {
     final UUID responsibleUserId = attributes.responsibleUserId();
 
     MissionUnit missionUnit = new MissionUnit();
-    missionUnit.setMission(mission);
 
     if (shipTypeId != null) {
       ShipType shipType =
@@ -210,7 +209,7 @@ public class MissionStructureService {
 
     missionUnit.setFrequency(MissionUnitFrequency.normalize(frequency));
 
-    mission.getAssignedUnits().add(missionUnit);
+    mission.addAssignedUnit(missionUnit);
     missionUnitRepository.save(missionUnit);
     if (missionUnit.getShip() != null) {
       notificationPublisher.shipAssigned(mission, missionUnit, missionUnit.getShip());
@@ -458,7 +457,7 @@ public class MissionStructureService {
         missionId,
         MissionGate.MANAGE,
         mission -> {
-          if (!mission.getAssignedUnits().removeIf(u -> u.getId().equals(unitId))) {
+          if (!mission.removeAssignedUnit(unitId)) {
             throw new NotFoundException("MissionUnit not found in this mission");
           }
           return MissionEdit.audited(
@@ -487,7 +486,7 @@ public class MissionStructureService {
       @NotNull UUID missionUnitId,
       @NotNull UUID participantId,
       @NotNull Set<UUID> jobTypeIds) {
-    MissionUnit missionShip =
+    final MissionUnit missionShip =
         Entities.require(
             mission.getAssignedUnits().stream()
                 .filter(ms -> ms != null && ms.getId() != null && ms.getId().equals(missionUnitId))
@@ -511,14 +510,13 @@ public class MissionStructureService {
     }
 
     MissionCrew crew = new MissionCrew();
-    crew.setMissionUnit(missionShip);
     crew.setParticipant(participant);
 
     Set<JobType> jobTypes = validateAndFetchJobTypes(jobTypeIds);
 
     crew.setJobTypes(jobTypes);
 
-    missionShip.getCrew().add(crew);
+    missionShip.addCrew(crew);
     missionCrewRepository.save(crew);
     return MissionEdit.audited(
         AuditEventType.MISSION_CREW_ADDED,
@@ -586,7 +584,7 @@ public class MissionStructureService {
                       .filter(u -> u.getId().equals(missionUnitId))
                       .findFirst(),
                   "MissionUnit not found");
-          if (!missionUnit.getCrew().removeIf(c -> c.getId().equals(crewId))) {
+          if (!missionUnit.removeCrew(crewId)) {
             throw new NotFoundException("Crew member not found in this unit");
           }
           return MissionEdit.audited(
