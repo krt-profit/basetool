@@ -82,9 +82,7 @@ class TestShardTest {
   /** A single shard holds every class. */
   @Test
   void theOnlyShardHoldsEveryClass() {
-    TestShard only = new TestShard(1, 1);
-
-    assertThat(sampleClasses()).allMatch(only::holds);
+    assertThat(sampleClasses()).allMatch(new TestShard(1, 1)::holds);
   }
 
   /** For two to four shards, every class belongs to exactly one of them, and none stays empty. */
