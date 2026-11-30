@@ -110,7 +110,7 @@
 <!--/* A history entry's state: „Wartet", „Angewendet" or „Früher angewendet", nothing for a revision never applied that no longer waits. */-->
 <th:block th:fragment="state(entry)">
     <span th:if="${entry.state != null}" class="chip" data-testid="loaner-history-state"
-          th:classappend="${entry.state == 'WAITING'} ? 'chip--warning' : (${entry.state == 'APPLIED'} ? 'chip--success' : 'chip--muted')"
+          th:classappend="${entry.state.name() == 'WAITING'} ? 'chip--warning' : (${entry.state.name() == 'APPLIED'} ? 'chip--success' : 'chip--muted')"
           th:text="#{${'admin.loanerMatrix.history.state.' + entry.state}}">Angewendet</span>
 </th:block>
 
