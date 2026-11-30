@@ -3468,8 +3468,8 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 **Code:** `ExchangeOrgStockWriteService`, `ExchangeOrgStockRoster`, `ExchangeOrgStockTargets`,
 `ExchangeLotCatalogue`, `PoolEntryCommands` / `InventoryPoolEntryCommands`,
 `InventoryItemService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
-`#orgStockMembers` / `#orgStockTargets`, `ExchangeController#orgStockChanges` / `#orgStockMembers`
-/ `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
+`#orgStockMembers` / `#orgStockTargets`, `ExchangeChangeSetController#orgStockChanges`,
+`ExchangeController#orgStockMembers` / `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
 capability, the roster, `book-in` and `book-out` built (#2589); `sell`, the moves, `note` and
 `stolen` built (#2590); the earmark ops and the targets built (#2591)
 
@@ -3955,7 +3955,8 @@ the order) (REQ-XCH-030).
 **Enforced by:** `ExchangeRefineryOrderWriteControllerTest`, `ExchangeRefineryOrderRouteTest`,
 `ExchangeWireContractTest`, `ExchangeGoldenAnswerTest` · **Code:**
 ``ExchangeRefineryOrderWriteService`, `ExchangeRefineryOrderRun`, `ExchangeRefineryOrderState`,
-`ExchangeRefineryOrderReferences`, `RefineryExchangeWriter`/`RefineryExchangeWrites`, `V370`, `V374` · **Status:** implemented
+`ExchangeRefineryOrderReferences`, `RefineryExchangeWriter`/`RefineryExchangeWrites`,
+`ExchangeChangeSetController` (gateway), `V370`, `V374` · **Status:** implemented
 for `create`, `update` and the goods ops — #3168, `cancel` and `delete` — #3169, and `pickup`
 without store lines — #3170
 
@@ -4481,8 +4482,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 **Enforced by:** `ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`,
 `ExchangeBulkUndoControllerTest`, `HomeLocationRelocationIntegrationTest`, `ExchangeChangeRouteTest`,
 `ExchangeFieldRatchetTest`, `ExchangeResourceTest` · **Code:** `ExchangeLoanerWriteService`,
-`ExchangeLoanerJournal`, `ExchangeLoanerController`, `LoanerCommands`, `HangarLoanerCommands`,
-`change-set.schema.json#/$defs/loanerChangeSet`, `V470__exchange_loaner_write.sql` · **Docs:**
+`ExchangeLoanerJournal`, `ExchangeLoanerController`, `ExchangeChangeSetController` (gateway),
+`LoanerCommands`, `HangarLoanerCommands`, `change-set.schema.json#/$defs/loanerChangeSet`, `V470__exchange_loaner_write.sql` · **Docs:**
 [`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3727,
 decisions #3679, #3681 and #3683
 
