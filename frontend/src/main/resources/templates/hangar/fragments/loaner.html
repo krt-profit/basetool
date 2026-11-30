@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The sub line of a loaner row (REQ-HANGAR-042): „Loaner für Hull D, Hull E +1", the full list of granting types in its title, and on phones the location. */-->
+<span th:fragment="tag(ship)" class="cell-sub"
+      th:with="links=${ship.loanerLinks()}, rest=${links != null ? links.grantedByRest() : 0}"
+      ><span class="hangar-row__loaner-for" data-testid="hangar-loaner-for"
+      th:attr="title=${links != null} ? #{hangar.loaner.for(${links.grantedByAll(#locale)})} : null"
+      th:text="${links == null} ? #{hangar.kind.loaners} : (${rest > 0} ? #{hangar.loaner.forMore(${links.grantedByShown(#locale)}, ${rest})} : #{hangar.loaner.for(${links.grantedByShown(#locale)})})">Loaner f&uuml;r Hull D, Hull E</span><span
+      class="hangar-row__loc" th:if="${ship.location != null}" th:text="' · ' + ${ship.location.name}"> · Area18</span></span>
+
+<!--/* The line of a granting ship below its chips: the loaners its type grants the member. */-->
+<span th:fragment="grants(ship)" th:if="${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
+      class="hangar-row__grants" data-testid="hangar-ship-grants"
+      ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-right"/></svg><span
+      th:text="#{hangar.loaner.grants(${ship.loanerLinks().grantsShown(#locale)})}">Loaner: Idris-P &middot; MPUV Cargo</span></span>
+
+<!--/* The row action that opens „Loaner bearbeiten", which the script fills from its data attributes. */-->
+<button th:fragment="editButton(ship, trigger, action, testid)" type="button" class="btn btn-ghost btn-icon"
+        th:with="typeName=${ship.shipType != null and ship.shipType.name != null ? ship.shipType.displayName(#locale) : ''},
+                 makerName=${ship.shipType != null and ship.shipType.manufacturer != null and ship.shipType.manufacturer.name != null ? ship.shipType.manufacturer.displayName(#locale) : ''},
+                 links=${ship.loanerLinks()}"
+        th:data-trigger="${trigger}" th:data-testid="${testid}" th:data-action="${action}"
+        th:data-type-name="${#strings.trim(makerName + ' ' + typeName)}"
+        th:data-granted-by="${links != null ? links.grantedByAll(#locale) : ''}"
+        th:data-loc="${ship.location != null ? ship.location.id : ''}"
+        th:data-fitted="${ship.fitted}"
+        th:data-version="${ship.version}"
+        th:title="#{hangar.loaner.edit}" th:aria-label="#{hangar.loaner.edit}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg></button>
+
+<!--/*
+  The dialog „Loaner bearbeiten" (REQ-HANGAR-042): the facts type and granting types, the location
+  and the fitted switch; the script fills it from the row's edit button.
+*/-->
+<th:block th:fragment="dialog(prefix, locations, hintKey)">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId=${prefix + '-loaner-modal'}, titleKey='hangar.loaner.edit', titleId=${prefix + '-loaner-modal-title'}, closeTrigger='', closeClass=${prefix + '-close-loaner-modal'}, body=~{::loaner-modal-body})}">
+        <th:block th:ref="loaner-modal-body">
+            <form th:id="${prefix + '-loaner-form'}" class="m-0" data-loaner-form method="post" th:action="@{/hangar}"
+                  th:data-testid="${prefix + '-loaner-form'}">
+                <input type="hidden" name="version" data-loaner-version>
+                <div class="krt-modal-body">
+                    <dl class="kv-list hangar-loaner-facts" data-testid="hangar-loaner-facts">
+                        <dt th:text="#{hangar.loaner.type}">Typ</dt>
+                        <dd data-loaner-type>Polaris</dd>
+                        <dt th:text="#{hangar.loaner.grantedBy}">Loaner f&uuml;r</dt>
+                        <dd data-loaner-granted-by>Kraken</dd>
+                    </dl>
+                    <div class="form-group">
+                        <label th:for="${prefix + '-loaner-location'}" th:text="#{hangar.ship.location}">Ort</label>
+                        <select th:id="${prefix + '-loaner-location'}" name="locationId" data-loaner-location
+                                th:data-testid="${prefix + '-loaner-location'}">
+                            <option value="" th:text="#{hangar.ship.select_location}">Bitte w&auml;hlen...</option>
+                            <option th:each="loc : ${locations}" th:value="${loc.id}" th:text="${loc.name}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group flex-gap-sm">
+                        <input type="checkbox" th:id="${prefix + '-loaner-fitted'}" name="fitted" data-loaner-fitted
+                               th:data-testid="${prefix + '-loaner-fitted'}">
+                        <label th:for="${prefix + '-loaner-fitted'}" class="ship-fitted-label" th:text="#{hangar.ship.fitted.label}">Fitted (Einsatzbereit)</label>
+                    </div>
+                    <p class="form-hint m-0" th:text="#{__${hintKey}__}">Den Loaner vergibt das System, solange du ein gew&auml;hrendes Schiff h&auml;ltst.</p>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="submit" class="btn btn--cta" th:data-testid="${prefix + '-loaner-submit'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{hangar.ship.save}">Speichern</span></button>
+                </div>
+            </form>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

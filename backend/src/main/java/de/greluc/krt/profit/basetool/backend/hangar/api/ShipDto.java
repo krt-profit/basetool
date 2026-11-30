@@ -48,6 +48,9 @@ import org.jetbrains.annotations.Nullable;
  *     admin's view of a member's hangar, {@code false} everywhere else
  * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035); every caller sees
  *     it, since a loaner carries no pledge data or origin to withhold
+ * @param loanerLinks how the entry relates to the member's loaners (REQ-HANGAR-042); set on the
+ *     lists of „Meine Schiffe" and the admin member hangar for a loaner and a granting ship, {@code
+ *     null} everywhere else
  */
 public record ShipDto(
     UUID id,
@@ -63,7 +66,8 @@ public record ShipDto(
     @Nullable ShipPledgeDto pledge,
     @Nullable ShipOriginDto origin,
     boolean relocationPending,
-    boolean loaner) {
+    boolean loaner,
+    @Nullable ShipLoanerLinksDto loanerLinks) {
 
   /**
    * Returns a copy of this projection with {@link #relocationPending} replaced.
@@ -87,6 +91,33 @@ public record ShipDto(
         pledge,
         origin,
         pending,
-        loaner);
+        loaner,
+        loanerLinks);
+  }
+
+  /**
+   * Returns a copy of this projection with {@link #loanerLinks} replaced.
+   *
+   * @param links how the entry relates to the member's loaners, or {@code null} for no relation
+   * @return a copy of this DTO carrying {@code links}
+   */
+  @NotNull
+  public ShipDto withLoanerLinks(@Nullable ShipLoanerLinksDto links) {
+    return new ShipDto(
+        id,
+        name,
+        shipType,
+        insurance,
+        location,
+        fitted,
+        owner,
+        owningSquadron,
+        version,
+        owningOrgUnitVersion,
+        pledge,
+        origin,
+        relocationPending,
+        loaner,
+        links);
   }
 }

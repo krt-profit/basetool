@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ConceptLoanerGrants;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipForm;
@@ -102,6 +104,9 @@ public class HangarPageController {
   /** Reads the caller's home location, where a new ship starts (REQ-PATCH-033). */
   private final HomeLocationPreferenceReader homeLocationReader;
 
+  /** Reads the loaners the concept ship types of the type picker grant (REQ-HANGAR-042). */
+  private final LoanerGrantsLoader loanerGrantsLoader;
+
   /**
    * Publishes the ship-import upload cap to every hangar view for the client-side size check.
    *
@@ -137,6 +142,8 @@ public class HangarPageController {
    * @param search optional ship-type/manufacturer filter, applied by the backend
    * @param fitted optional fitted filter, {@code true} or {@code false}; anything else means both
    * @param origin optional origin filter (REQ-HANGAR-017); an unknown value means every origin
+   * @param kind optional kind filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042); an unknown value
+   *     means every entry
    * @param fragment {@code "results"} renders only the ship-table fragment (REQ-FE-005)
    * @param model model populated with the ship form, ship page, counters, reference catalogs and
    *     pagination state
@@ -150,6 +157,7 @@ public class HangarPageController {
       @RequestParam(required = false) String search,
       @RequestParam(required = false) String fitted,
       @RequestParam(required = false) String origin,
+      @RequestParam(required = false) String kind,
       @RequestParam(required = false) String fragment,
       Model model) {
     int effectiveSize =
@@ -158,7 +166,7 @@ public class HangarPageController {
     return showMine(
         effectivePage,
         effectiveSize,
-        HangarListFilter.of(search, fitted, origin),
+        HangarListFilter.of(search, fitted, origin, kind),
         "results".equalsIgnoreCase(fragment),
         model);
   }
@@ -184,8 +192,6 @@ public class HangarPageController {
       model.addAttribute("shipForm", new ShipForm());
     }
     String effectiveSearch = filter.search();
-    Boolean fittedFilter = filter.fitted();
-    ShipOrigin originFilter = filter.origin();
 
     AtomicBoolean shipsFailed = new AtomicBoolean(false);
 
@@ -194,7 +200,12 @@ public class HangarPageController {
             .<PageResponse<ShipDto>>loadAsync(() -> {
               PageResponse<ShipDto> p =
                   hangarClient.myShips(
-                      effectivePage, effectiveSize, fittedFilter, originFilter, effectiveSearch);
+                      effectivePage,
+                      effectiveSize,
+                      filter.fitted(),
+                      filter.origin(),
+                      filter.kind(),
+                      effectiveSearch);
               return p != null
                   ? p
                   : new PageResponse<>(List.of(), effectivePage, effectiveSize, 0L, 0, List.of());
@@ -209,33 +220,17 @@ public class HangarPageController {
 
     CompletableFuture<Long> listedFuture =
         shipsFuture.thenApply(p -> shipsFailed.get() ? null : p.totalElements());
-    CompletableFuture<Long> allFuture =
-        segmentCount(null, fittedFilter, listedFuture, originFilter, effectiveSearch);
-    CompletableFuture<Long> readyFuture =
-        segmentCount(Boolean.TRUE, fittedFilter, listedFuture, originFilter, effectiveSearch);
-    CompletableFuture<Long> notReadyFuture =
-        segmentCount(Boolean.FALSE, fittedFilter, listedFuture, originFilter, effectiveSearch);
+    CompletableFuture<Long> allFuture = entryCount(null, null, filter, listedFuture);
+    CompletableFuture<Long> readyFuture = entryCount(Boolean.TRUE, null, filter, listedFuture);
+    CompletableFuture<Long> notReadyFuture = entryCount(Boolean.FALSE, null, filter, listedFuture);
+    CompletableFuture<Long> shipKindFuture =
+        entryCount(filter.fitted(), HangarEntryKind.SHIP, filter, listedFuture);
+    CompletableFuture<Long> loanerKindFuture =
+        entryCount(filter.fitted(), HangarEntryKind.LOANER, filter, listedFuture);
 
-    CompletableFuture<Long> unknownOriginFuture =
-        parallelPageLoader
-            .<Long>loadAsync(
-                () -> totalOf(hangarClient.myShips(0, 1, null, ShipOrigin.UNKNOWN, null)))
-            .exceptionally(e -> {
-              SectionFallback.rethrowHandOff(e);
-              log.warn("Failed to count my ships of unknown origin", e);
-              return null;
-            });
-
+    CompletableFuture<Long> unknownOriginFuture = countUnknownOrigin();
     CompletableFuture<Long> unitTypeCountFuture =
-        fragmentOnly
-            ? CompletableFuture.completedFuture(null)
-            : parallelPageLoader
-                .<Long>loadAsync(() -> totalOf(hangarClient.squadronOverview(0, 1, null)))
-                .exceptionally(e -> {
-                  SectionFallback.rethrowHandOff(e);
-                  log.warn("Failed to count the org-unit overview for the hangar tab", e);
-                  return null;
-                });
+        fragmentOnly ? CompletableFuture.completedFuture(null) : countUnitTypes();
 
     CompletableFuture<List<ShipTypeDto>> shipTypesFuture =
         parallelPageLoader.loadAsync(() ->
@@ -259,18 +254,26 @@ public class HangarPageController {
             ? CompletableFuture.completedFuture(Optional.empty())
             : parallelPageLoader.loadAsync(homeLocationReader::formDefault);
 
+    CompletableFuture<ConceptLoanerGrants> loanerGrantsFuture =
+        fragmentOnly
+            ? CompletableFuture.completedFuture(ConceptLoanerGrants.NONE)
+            : loanerGrantsLoader.load();
+
     CompletableFuture.allOf(
             shipsFuture,
             allFuture,
             readyFuture,
             notReadyFuture,
+            shipKindFuture,
+            loanerKindFuture,
             unknownOriginFuture,
             unitTypeCountFuture,
             shipTypesFuture,
             locationsFuture,
             manufacturersFuture,
             homeLocationsFuture,
-            shipLocationDefaultFuture)
+            shipLocationDefaultFuture,
+            loanerGrantsFuture)
         .join();
 
     List<ShipTypeDto> shipTypes = shipTypesFuture.join();
@@ -305,6 +308,9 @@ public class HangarPageController {
     model.addAttribute("search", effectiveSearch);
     model.addAttribute("fitted", filter.fittedParam());
     model.addAttribute("origin", filter.originParam());
+    model.addAttribute("kind", filter.kindParam());
+    model.addAttribute("shipKindCount", shipKindFuture.join());
+    model.addAttribute("loanerKindCount", loanerKindFuture.join());
     model.addAttribute("unknownOriginCount", unknownOriginFuture.join());
     model.addAttribute("paginationBaseUrl", filter.baseUrl("/hangar"));
     model.addAttribute("shipTypes", shipTypes);
@@ -318,7 +324,39 @@ public class HangarPageController {
     }
     model.addAttribute("unitOptions", fetchDirectOrgUnits());
     model.addAttribute("shipLocationDefault", shipLocationDefaultFuture.join().orElse(null));
+    model.addAttribute("loanerGrants", loanerGrantsFuture.join());
     return "hangar/hangar";
+  }
+
+  /**
+   * Counts the caller's ships of unknown origin in parallel, for the hint of REQ-HANGAR-017.
+   *
+   * @return the count, completing with {@code null} when it could not be read
+   */
+  private @NotNull CompletableFuture<Long> countUnknownOrigin() {
+    return parallelPageLoader
+        .<Long>loadAsync(
+            () -> totalOf(hangarClient.myShips(0, 1, null, ShipOrigin.UNKNOWN, null, null)))
+        .exceptionally(e -> {
+          SectionFallback.rethrowHandOff(e);
+          log.warn("Failed to count my ships of unknown origin", e);
+          return null;
+        });
+  }
+
+  /**
+   * Counts the ship types of the org-unit tab in parallel, for its tab count.
+   *
+   * @return the count, completing with {@code null} when it could not be read
+   */
+  private @NotNull CompletableFuture<Long> countUnitTypes() {
+    return parallelPageLoader
+        .<Long>loadAsync(() -> totalOf(hangarClient.squadronOverview(0, 1, null)))
+        .exceptionally(e -> {
+          SectionFallback.rethrowHandOff(e);
+          log.warn("Failed to count the org-unit overview for the hangar tab", e);
+          return null;
+        });
   }
 
   /**
@@ -351,32 +389,32 @@ public class HangarPageController {
   }
 
   /**
-   * Counts the caller's ships of one segment of „Alle · Bereit · Nicht bereit" under the search and
-   * the origin filter, for the tab count and the readiness counter (REQ-HANGAR-002): the listed
-   * page's total when the segment is the active one, else one single-entry page read. The backend
-   * leaves concept ships out of „Bereit" and „Nicht bereit".
+   * Counts the caller's entries of one segment of „Alle · Bereit · Nicht bereit" and one kind of
+   * „Alle · Schiffe · Loaner" under the search and the origin filter, for the tab count, the
+   * readiness counter (REQ-HANGAR-002) and the kind counts (REQ-HANGAR-042): the listed page's
+   * total when both are the active ones, else one single-entry page read. The backend leaves
+   * concept ships out of „Bereit" and „Nicht bereit".
    *
-   * @param segment the segment, {@code null} for „Alle"
-   * @param fittedFilter the active segment
+   * @param fitted the segment, {@code null} for „Alle"
+   * @param kind the kind, {@code null} for „Alle"
+   * @param filter the active filters
    * @param listedFuture the listed page's total, {@code null} when the page could not be read
-   * @param origin the origin filter, or {@code null}
-   * @param search the search term, or {@code null}
    * @return the count, completing with {@code null} when it could not be read
    */
-  private @NotNull CompletableFuture<Long> segmentCount(
-      @Nullable Boolean segment,
-      @Nullable Boolean fittedFilter,
-      @NotNull CompletableFuture<Long> listedFuture,
-      @Nullable ShipOrigin origin,
-      @Nullable String search) {
-    if (Objects.equals(segment, fittedFilter)) {
+  private @NotNull CompletableFuture<Long> entryCount(
+      @Nullable Boolean fitted,
+      @Nullable HangarEntryKind kind,
+      @NotNull HangarListFilter filter,
+      @NotNull CompletableFuture<Long> listedFuture) {
+    if (Objects.equals(fitted, filter.fitted()) && kind == filter.kind()) {
       return listedFuture;
     }
     return parallelPageLoader
-        .<Long>loadAsync(() -> totalOf(hangarClient.myShips(0, 1, segment, origin, search)))
+        .<Long>loadAsync(() ->
+            totalOf(hangarClient.myShips(0, 1, fitted, filter.origin(), kind, filter.search())))
         .exceptionally(e -> {
           SectionFallback.rethrowHandOff(e);
-          log.warn("Failed to count my ships for the readiness counter", e);
+          log.warn("Failed to count my hangar entries for a counter", e);
           return null;
         });
   }
@@ -482,7 +520,7 @@ public class HangarPageController {
         fragmentOnly
             ? CompletableFuture.completedFuture(null)
             : parallelPageLoader
-                .<Long>loadAsync(() -> totalOf(hangarClient.myShips(0, 1, null, null, null)))
+                .<Long>loadAsync(() -> totalOf(hangarClient.myShips(0, 1, null, null, null, null)))
                 .exceptionally(e -> {
                   SectionFallback.rethrowHandOff(e);
                   log.warn("Failed to count my ships for the hangar tab", e);

@@ -46,17 +46,19 @@ public interface ShipRelocation {
   List<ShipRelocationCount> countByLocation(@NotNull UUID owner, @NotNull Instant createdBefore);
 
   /**
-   * Moves the owner's ships created before an instant, or without a creation time, to the target
-   * location inside the caller's transaction; ships already there stay and are not counted. The
-   * owner's and the units' hangar pages refresh after the commit, also when nothing moved, because
-   * the owner's lock ends.
+   * Moves the owner's ships and loaners created before an instant, or without a creation time, to
+   * the target location inside the caller's transaction; entries already there stay and are not
+   * counted. The owner's and the units' hangar pages refresh after the commit, also when nothing
+   * moved, because the owner's lock ends.
    *
    * @param owner the owner
    * @param createdBefore the instant
    * @param targetLocationId the target location
-   * @return how many ships moved
+   * @return how many own ships and how many loaners moved
    */
-  int relocate(@NotNull UUID owner, @NotNull Instant createdBefore, @NotNull UUID targetLocationId);
+  @NotNull
+  ShipRelocationMoved relocate(
+      @NotNull UUID owner, @NotNull Instant createdBefore, @NotNull UUID targetLocationId);
 
   /**
    * Tells the owners' and their units' open hangar pages after the commit that the relocation lock

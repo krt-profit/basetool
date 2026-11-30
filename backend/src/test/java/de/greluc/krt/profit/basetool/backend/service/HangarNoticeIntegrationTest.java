@@ -162,7 +162,8 @@ class HangarNoticeIntegrationTest {
   @Test
   void aFittedResetAndAnAdminsChangesReachTheMemberOnly() {
     creationService.createFromEvent(HangarNotices.fittedReset(OWNER, 3, ACTING));
-    creationService.createFromEvent(HangarNotices.hangarChanged(OWNER, "ADDED", "Carrack", ACTING));
+    creationService.createFromEvent(
+        HangarNotices.hangarChanged(OWNER, "ADDED", "Carrack", "SHIP", ACTING));
     creationService.createFromEvent(HangarNotices.shipsOrgUnitChanged(OWNER, 4, ACTING));
     creationService.createFromEvent(
         HangarNotices.blueprintsChanged(OWNER, "IMPORTED", "5×", ACTING));

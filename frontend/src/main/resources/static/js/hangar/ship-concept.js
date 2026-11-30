@@ -21,7 +21,8 @@
  * Wires the concept-ship rule of a ship dialog (REQ-HANGAR-017): while the chosen type is a
  * concept ship, the dialog shows the hint with the type's status chip, offers no fitted switch and
  * fixes the origin on PLEDGE. A chosen option marks a concept ship with `data-concept-ship="true"`
- * and names its status in `data-type-status`.
+ * and names its status in `data-type-status` and the loaners it grants in `data-loaners`, which
+ * the hint's `[data-concept-grants]` shows (REQ-HANGAR-042).
  *
  * @param {object} options the dialog's parts
  * @param {HTMLSelectElement} options.typeSelect the ship-type select
@@ -41,6 +42,9 @@ export function bindConceptShipType({ typeSelect, hint, fittedRow, fitted, origi
               ),
           )
         : [];
+    const grants = hint
+        ? /** @type {HTMLElement | null} */ (hint.querySelector('[data-concept-grants]'))
+        : null;
     const sync = () => {
         const option = typeSelect.selectedOptions[0];
         const concept = Boolean(option) && option.dataset.conceptShip === 'true';
@@ -49,6 +53,13 @@ export function bindConceptShipType({ typeSelect, hint, fittedRow, fitted, origi
         chips.forEach((chip) => {
             chip.hidden = chip.dataset.typeStatusChip !== status;
         });
+        if (grants) {
+            const loaners = concept ? option.dataset.loaners || '' : '';
+            grants.textContent = loaners
+                ? String(grants.dataset.template || '').replace('{0}', loaners)
+                : '';
+            grants.hidden = !loaners;
+        }
         if (fittedRow) fittedRow.hidden = concept;
         if (fitted && concept) fitted.checked = false;
         originField.fixByType(concept);

@@ -446,13 +446,6 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   List<Ship> findByOwnerId(UUID ownerId);
 
   /**
-   * Derived Spring-Data query - returns entities matching {@code OwnerId}. Eagerly fetches the
-   * configured relations via {@code @EntityGraph}.
-   */
-  @EntityGraph(attributePaths = {"shipType", "location", "owner", "owningOrgUnit"})
-  Page<Ship> findByOwnerId(UUID ownerId, Pageable pageable);
-
-  /**
    * The personal-hangar origin filter on the effective origin: a ship locked by an import reads as
    * {@code PLEDGE} whatever origin it stores (REQ-HANGAR-017).
    */
@@ -483,12 +476,30 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       )
       """;
 
-  /** The personal-hangar order of REQ-HANGAR-002, with the row id as the stable tiebreaker. */
+  /**
+   * The personal-hangar filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042): {@code true} lists the
+   * loaners only, {@code false} the member's own ships only, {@code null} both.
+   */
+  String MY_SHIPS_KIND_FILTER =
+      """
+      AND (:loaners IS NULL
+      OR (:loaners = true
+      AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER)
+      OR (:loaners = false
+      AND s.origin <> de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER))
+      """;
+
+  /**
+   * The personal-hangar order of REQ-HANGAR-002, a type's loaner after the member's own ships of
+   * that type (REQ-HANGAR-042), with the row id as the stable tiebreaker.
+   */
   String MY_SHIPS_ORDER =
       """
       ORDER BY
       LOWER(COALESCE(m.name, '')) ASC,
       LOWER(COALESCE(st.name, '')) ASC,
+      CASE WHEN s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER
+      THEN 1 ELSE 0 END ASC,
       CASE WHEN s.insurance = 'LTI' THEN 1
       WHEN s.insurance IS NULL OR s.insurance = '0' THEN 3
       ELSE 2 END ASC,
@@ -504,14 +515,16 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * One page of the calling user's own ships, ordered server-side by the hangar's multi-key
    * comparator and optionally filtered by a case-insensitive search term (REQ-HANGAR-002).
    *
-   * <p>Order: manufacturer, ship type, insurance tier (LTI, then numeric by amount descending, then
-   * unset), location, fitted first, ship name, id.
+   * <p>Order: manufacturer, ship type, own ships before the loaner, insurance tier (LTI, then
+   * numeric by amount descending, then unset), location, fitted first, ship name, id.
    *
    * @param ownerId the owning user id; only this user's ships are returned
    * @param search optional case-insensitive ship-type/manufacturer name filter; {@code null}/blank
    *     returns every ship the user owns
    * @param fitted optional fitted filter; {@code null} returns fitted and unfitted ships
    * @param origin optional filter on the effective origin; {@code null} returns every origin
+   * @param loaners optional kind filter: {@code true} the loaners only, {@code false} the own ships
+   *     only, {@code null} both
    * @param pageable page and size only; the ordering lives in the query, so pass it unsorted
    * @return one ordered page of the user's ships
    */
@@ -528,6 +541,7 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           """
               + MY_SHIPS_FITTED_FILTER
               + EFFECTIVE_ORIGIN_FILTER
+              + MY_SHIPS_KIND_FILTER
               + MY_SHIPS_SEARCH
               + MY_SHIPS_ORDER,
       countQuery =
@@ -539,12 +553,14 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           """
               + MY_SHIPS_FITTED_FILTER
               + EFFECTIVE_ORIGIN_FILTER
+              + MY_SHIPS_KIND_FILTER
               + MY_SHIPS_SEARCH)
   Page<Ship> findByOwnerIdFiltered(
       @Param("ownerId") UUID ownerId,
       @Param("search") @Nullable String search,
       @Param("fitted") @Nullable Boolean fitted,
       @Param("origin") @Nullable ShipOrigin origin,
+      @Param("loaners") @Nullable Boolean loaners,
       Pageable pageable);
 
   /**

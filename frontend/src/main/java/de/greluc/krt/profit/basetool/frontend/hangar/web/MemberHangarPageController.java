@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ConceptLoanerGrants;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipForm;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
@@ -90,6 +91,9 @@ public class MemberHangarPageController {
   /** Reads the cached reference catalogues behind the ship form. */
   private final CachedCatalogListLoader catalogListLoader;
 
+  /** Reads the loaners the concept ship types of the type picker grant (REQ-HANGAR-042). */
+  private final LoanerGrantsLoader loanerGrantsLoader;
+
   /**
    * Renders the member's hangar, paginated, with the ship form's catalogues and the member's org
    * units for the add dialog's owner picker; {@code fragment=results} renders only the ship list.
@@ -156,8 +160,14 @@ public class MemberHangarPageController {
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(
                 CachedCatalog.MANUFACTURERS, MANUFACTURER_PAGE_TYPE, "manufacturers"));
+    CompletableFuture<ConceptLoanerGrants> loanerGrantsFuture = loanerGrantsLoader.load();
     CompletableFuture.allOf(
-            memberFuture, unitsFuture, shipTypesFuture, locationsFuture, manufacturersFuture)
+            memberFuture,
+            unitsFuture,
+            shipTypesFuture,
+            locationsFuture,
+            manufacturersFuture,
+            loanerGrantsFuture)
         .join();
 
     List<ShipTypeDto> shipTypes = shipTypesFuture.join();
@@ -173,6 +183,7 @@ public class MemberHangarPageController {
     model.addAttribute("shipTypes", shipTypes);
     model.addAttribute("locations", locations);
     model.addAttribute("manufacturers", manufacturers);
+    model.addAttribute("loanerGrants", loanerGrantsFuture.join());
     model.addAttribute("memberHangarLiveSyncTopic", "hangar:" + userId);
     return "hangar/member-hangar";
   }

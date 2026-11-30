@@ -10,11 +10,11 @@ catalogue side ([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md)) reads the 
 revisions, resolves its texts and applies a revision as a whole; it offers the narrow read
 `LoanerGrants` (REQ-HANGAR-032). This spec is the member side: which loaners a member holds, the
 rows the system keeps for them, the reconciler that keeps the rows equal to the grant rule at every
-trigger, the dry run of a pending revision, and the loaners through the account and ship-type
-merges. The surfaces that show and use loaners („Meine
-Schiffe", the unit overview, the missions, the import, the Exchange's loaner routes) join this
-spec with their slices; until then a loaner row reads as a ship of its type with the origin
-`LOANER`.
+trigger, the dry run of a pending revision, the loaners through the account and
+ship-type merges, and the loaner entry of „Meine Schiffe" and the admin member hangar
+(REQ-HANGAR-042). The other surfaces that show and use loaners (the unit overview, the
+missions, the import, the Exchange's loaner routes) join this spec with their slices;
+until then a loaner row reads there as a ship of its type with the origin `LOANER`.
 
 ## Requirements
 
@@ -267,3 +267,80 @@ follow the merges with the slice that brings them.
 `catalogue/internal/loaner/LoanerMatrixApplications`,
 `catalogue/internal/loaner/LoanerMatrixMarks` · **ADR:**
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+
+### REQ-HANGAR-042 — A loaner shows in „Meine Schiffe" and the admin member hangar
+
+„Meine Schiffe" (REQ-HANGAR-002) and the admin member hangar (REQ-HANGAR-011) list each held loaner
+as an entry of its own, in one server-side page with the member's ships.
+
+- **Row.** The type as title and the chip „Loaner" (`chip--info`) where a ship carries its origin
+  chip. The sub line „Loaner für Hull D, Hull E" names every distinct type among the member's ships
+  that grant it, never a ship's name; from three types on it reads „Loaner für Hull D, Hull E +1"
+  with the full list in its tooltip. Insurance „–"; location, status and unit as for a ship. Row
+  actions „Einheit ändern" and edit; no delete.
+- **Granting ship.** Its row gains the line „→ Loaner: Idris-P · MPUV Cargo" below its chips, in the
+  info tint. With a concept type chosen, the ship dialog's hint of REQ-HANGAR-002 adds „Gewährt
+  Loaner: …" (`GET /api/v1/hangar/loaner-grants`).
+- **Relation.** The tag and the granting line are computed per page and never stored, from two batch
+  reads: the ship types of the member's hangar and `LoanerGrants` for its concept ship types
+  (`HangarLoanerLinks`, carried as `ShipDto.loanerLinks`). A granting pair whose loaner the member
+  does not hold is left out.
+- **Order.** By the type in the fixed order of REQ-HANGAR-002, a type's loaner after the member's
+  own ships of that type; the admin member hangar lists in the same order.
+- **Toolbar.** The search matches a loaner by its own type and manufacturer name. The filter
+  „Alle · Schiffe · Loaner" (`kind=SHIP|LOANER`) narrows the list and its count; its two segments
+  show their counts under the other filters. The origin filter and the unknown-origin hint
+  (REQ-HANGAR-017) leave loaners out; the fitted segment includes them. The tab count, the
+  readiness counter „n von m einsatzbereit" and the summary of REQ-HANGAR-016 count a loaner as a
+  ship (fitted when its mark is set) and follow neither the fitted segment nor the kind filter.
+- **Dialog „Loaner bearbeiten".** The facts Typ and „Loaner für" (every granting type), the
+  location and the fitted switch, a hint that the system grants it while the member holds a
+  granting ship and that it has no name, insurance or origin; foot „Speichern", no delete. It writes
+  `PUT /api/v1/hangar/loaners/{id}` (admin: `/admin/users/{userId}/loaners/{loanerId}`) with
+  `locationId`, `fitted` and the required `version` (`HangarLoanerService`): a stale version is a
+  `409`, another member's loaner a `403`, an id that names no loaner a `404`. Every other write a
+  loaner does not take stays refused (REQ-HANGAR-035).
+- **Unit.** „Einheit ändern", single and bulk, under REQ-HANGAR-009 / -010 with the loaner's own
+  counter: a unit outside the member's stampable units is a `400`, another member's loaner a `403`.
+  The dialog's bulk message counts the loaners of the selection, and its hint says that a loaner
+  keeps its unit when the granting ship changes units.
+- **Bulk and whole-hangar actions.** Loaners are selectable. The two origin marks skip them and
+  count them as skipped (REQ-HANGAR-018); the officer's fitted reset clears and counts them like
+  ships (REQ-HANGAR-007); „Home-Location für alle setzen" sets their location; the patch change
+  relocates them with the ships under its relocation lock and counts them apart (REQ-PATCH-023 /
+  -025); „Hangar leeren" deletes the ships and the loaners leave with them (REQ-HANGAR-036).
+- **Admin member hangar.** The same rows, actions and dialog under the admin chrome, with the info
+  line that the member is told of every change; every success toast adds „Das Mitglied wird
+  benachrichtigt." The member hears each edit and unit change in the loaner wording of
+  REQ-HANGAR-008.
+- **Audit.** The loaner's edit and unit change record `HANGAR_SHIP_UPDATED` and
+  `HANGAR_SHIP_ORG_UNIT_CHANGED` with the detail `loaner=true`, the subject the loaner's row labelled
+  by its type; a bulk unit change's `HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED` carries `loaners=n` when
+  the selection held loaners.
+- **Live update.** The writing page swaps its list in place and tells the member's other open
+  hangar pages and the admin member hangar through `hangar:{member}`; the reconciler's changes,
+  those of the catalogue included, reach the same room (REQ-HANGAR-036, REQ-FE-001 / -010).
+
+**Acceptance**
+
+- [x] A loaner follows the own ships of its type, names its granting types (two, then „+n"), and a
+  granting ship names its loaners; the filter, the search and the origin filter treat loaners as
+  above.
+- [x] The member and an admin change a loaner's location and fitted mark; the edit is audited with
+  `loaner=true`, a stale version answers `409`, another member's loaner `403`, a ship `404`; the
+  admin's edit tells the member in the loaner wording.
+- [x] A loaner changes its own unit, single and in bulk, audited as a loaner; a foreign unit is a
+  `400`.
+- [x] The readiness counts a loaner; the officer's reset clears and counts it; the home location
+  for all and the patch relocation move it.
+- [x] Both pages render the row, the tag, the granting line, the filter with its counts and the
+  dialog, and send the loaner edit to their own backend path.
+
+**Enforced by:** `HangarLoanerEntriesIntegrationTest`, `ShipRepositoryPersonalHangarTest`,
+`HangarLoanerPagesTest`, `LoanerChangedByAdminNoticeWordingTest`, `HangarListFilterTest`,
+`HangarBackendClientTest` · **Code:** `hangar/internal/HangarLoanerLinks`,
+`hangar/internal/HangarLoanerService`, `hangar/internal/LoanerAuditMarks`,
+`hangar/web/HangarLoanerController`, `hangar/api/ShipRepository#findByOwnerIdFiltered`,
+`frontend/.../hangar/web/HangarLoanerProxyController`,
+`frontend/.../templates/hangar/fragments/loaner.html`, `frontend/.../js/hangar/loaner-dialog.js` ·
+**ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)

@@ -60,6 +60,26 @@
         font-size: var(--fs-2xs);
         font-variant-numeric: tabular-nums;
     }
+    .hangar-row__grants {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        margin-top: var(--space-1);
+        color: var(--color-info-text);
+        font-size: var(--fs-xs);
+    }
+    .hangar-row__grants .krt-icon {
+        flex: 0 0 auto;
+    }
+    .ship-unit-loaner-hint {
+        margin: var(--space-2) 0 0;
+    }
+    .ship-unit-loaner-hint[hidden] {
+        display: none;
+    }
+    .hangar-loaner-facts {
+        margin: 0 0 var(--space-4);
+    }
     .hangar-table .hangar-cell-ins {
         width: 1%;
         white-space: nowrap;

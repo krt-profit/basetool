@@ -213,6 +213,7 @@ POST /api/v1/frequency-types/{id}/activate | FrequencyTypeController#activateFre
 GET /api/v1/game-items | GameItemController#getGameItems | pre=isAuthenticated() and (#orderable or hasAnyRole('ADMIN','LOGISTICIAN','KRT_MEMBER')) | url=anyRequest -> authenticated
 GET /api/v1/game-items/{gameItemId}/blueprints | GameItemController#getBlueprintsForItem | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/game-items/{id}/catalogue | ItemCatalogueDetailsController#get | pre=hasAnyRole('ADMIN','LOGISTICIAN','KRT_MEMBER') | url=anyRequest -> authenticated
+PUT /api/v1/hangar/admin/users/{userId}/loaners/{loanerId} | HangarLoanerController#updateUserLoaner | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/hangar/admin/users/{userId}/ships | HangarController#getUserShips | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/hangar/admin/users/{userId}/ships | HangarController#addUserShip | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/hangar/admin/users/{userId}/ships/bulk-org-unit | HangarController#bulkChangeUserShipsOrgUnit | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
@@ -221,6 +222,8 @@ DELETE /api/v1/hangar/admin/users/{userId}/ships/{shipId} | HangarController#del
 PUT /api/v1/hangar/admin/users/{userId}/ships/{shipId} | HangarController#updateUserShip | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/hangar/admin/users/{userId}/ships/{shipId}/org-unit | HangarController#changeUserShipOrgUnit | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/hangar/import/ships | HangarController#importShips | pre=isAuthenticated() | url=POST /api/v1/hangar/import/ships -> authenticated
+GET /api/v1/hangar/loaner-grants | HangarLoanerController#getLoanerGrants | pre=hasAnyAuthority('HANGAR_READ','HANGAR_WRITE','ROLE_ADMIN') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
+PUT /api/v1/hangar/loaners/{id} | HangarLoanerController#updateMyLoaner | pre=isAuthenticated() and @hangarAccessPolicy.canEditShip(#id) | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
 GET /api/v1/hangar/my-ships | HangarController#getMyShips | pre=isAuthenticated() | url=GET /api/v1/hangar/my-ships -> authenticated
 GET /api/v1/hangar/my-ships/readiness | HangarController#getMyReadiness | pre=isAuthenticated() | url=GET /api/v1/hangar/my-ships/readiness -> authenticated
 DELETE /api/v1/hangar/ships | HangarController#deleteAllMyShips | pre=hasAuthority('HANGAR_WRITE') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)

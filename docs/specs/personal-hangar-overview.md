@@ -73,6 +73,11 @@ already in the DOM:
   werden.", offers no fitted switch and shows the origin fixed on „Gepledged" with „Ein
   Konzeptschiff ist immer gepledged." (REQ-HANGAR-017). The admin member hangar shows the same
   (REQ-HANGAR-011).
+- **Loaners.** The page lists the member's loaners with the ships ([REQ-HANGAR-042](hangar-loaners.md#req-hangar-042--a-loaner-shows-in-meine-schiffe-and-the-admin-member-hangar)): a type's
+  loaner follows the member's own ships of that type in the fixed order, the optional `kind`
+  (`SHIP` / `LOANER`) is the filter „Alle · Schiffe · Loaner" with a count on each of its two
+  segments, the origin filter leaves loaners out, and the tab count and „n von m einsatzbereit"
+  count a loaner as a ship and follow neither the fitted segment nor the kind filter.
 - `/my-ships` is per-user data and MUST stay **uncached** (never routed through the shared
   `getCached`); only the reference catalogs (ship types, locations, manufacturers) are cached.
 
@@ -146,7 +151,8 @@ another member's hangar, the file or Fleetview import, the fitted reset of a cal
 application through the exchange API (REQ-XCH-017), which writes through the same create, update and
 delete and is recorded with its client. A run that changed nothing records nothing. The subject is the ship,
 labelled by its ship type, never by its free-text name; details hold ids, counts and changed field
-names, never values. Deleting a ship first detaches it from mission units and records
+names, never values; an edit or a unit change of a loaner carries `loaner=true`, a bulk unit change
+over loaners `loaners=n` (REQ-HANGAR-042). Deleting a ship first detaches it from mission units and records
 `MISSION_UNIT_UPDATED` in the Missionen area for each; so does the account deletion for the
 departing member's ships (REQ-DATA-008).
 
@@ -272,9 +278,10 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
 - **Access.** The page and its writes are `ROLE_ADMIN` only (frontend class gate, backend
   `hasRole('ADMIN')`); anyone else gets 403. The member edit page links to it in its page head, and
   only for an admin.
-- **List.** The member's ships, ordered by name and paginated (10 / 50 / 100), with the same columns as
-  „Meine Schiffe"; the unit changes through its own action (REQ-HANGAR-012). A hint says that every
-  change notifies the member.
+- **List.** The member's ships and loaners in the fixed order of „Meine Schiffe" (REQ-HANGAR-002,
+  REQ-HANGAR-042), paginated (10 / 50 / 100), with the same columns and rows; the unit changes
+  through its own action (REQ-HANGAR-012). A hint says that every change notifies the member, and
+  every success toast says so too.
 - **Writes.** Add, edit and delete use the ship dialog of „Meine Schiffe" (design system: one CTA in
   the page head and one in the dialog, icon-only edit per row, quiet-danger delete behind a danger
   confirm). An added ship takes the unit picked from the member's stampable units; with more than
@@ -531,6 +538,8 @@ whole hangar.
   come from one aggregate statement, and a member without ships reads `0` / `0`.
 - **Concept ships.** A ship of a concept type (REQ-P4K-081) counts in neither figure and carries
   no fitted mark: every hangar write stores it unfitted (`ShipRepository#COUNTS_FOR_READINESS`).
+- **Loaners.** A loaner counts as a ship: in the total, and as fitted while its mark is set
+  (REQ-HANGAR-042).
 - **Gate.** Any authenticated caller, like `/my-ships`: no hangar permission is needed.
 - **Not cached.** The response is personal data and is served `no-store` with the rest of
   `/api/v1/hangar/**` (REQ-SEC-031).
@@ -593,7 +602,8 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   as `origin {value, locked}` on the owner's hangar endpoints and the admin member hangar; the unit
   overview, `/ships`, the mission views and the mission peer redaction never do. Each row of
   „Meine Schiffe" and the admin member hangar shows it as a chip under the ship name: „Gepledged"
-  (primary), „Ingame gekauft" (warning), „Herkunft unbekannt" (muted).
+  (primary), „Ingame gekauft" (warning), „Herkunft unbekannt" (muted), and „Loaner" (info) on a
+  loaner's row (REQ-HANGAR-042).
 - **Hint and filter.** „Meine Schiffe" shows a hint with the number of the caller's ships of
   unknown origin (one single-entry read of `/my-ships?origin=UNKNOWN`, whole fleet) while it is
   above zero, and the switch „Herkunft unbekannt" in the toolbar, which filters the list in place
@@ -644,8 +654,9 @@ with the selection bar of REQ-HANGAR-010 / -012.
 - **Locks.** The ships are locked pessimistically in ascending id order, as in REQ-HANGAR-010, and
   checked before the first write: an unknown ship refuses the whole selection with `404`, a ship of
   another member with `403`; `UNKNOWN` as the target is a `400`. Ships that already have the origin,
-  ships an import locked to `PLEDGE` and, for „Als ingame gekauft markieren", ships of a concept
-  type, which are always `PLEDGE` (REQ-HANGAR-017), are skipped and counted; the toast names them
+  ships an import locked to `PLEDGE`, loaners (REQ-HANGAR-035) and, for „Als ingame gekauft
+  markieren", ships of a concept type, which are always `PLEDGE` (REQ-HANGAR-017), are skipped and
+  counted; the toast names them
   among the skipped. Every changed ship's `version` goes up, so an edit dialog opened before the
   action 409s.
 - **Audit.** One `HANGAR_SHIPS_BULK_ORIGIN_CHANGED` summary (REQ-HANGAR-004) with `changed` and

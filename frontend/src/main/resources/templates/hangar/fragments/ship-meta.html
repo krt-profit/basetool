@@ -5,7 +5,7 @@
     <span class="hangar-row__meta" th:if="${ship.pledge != null or ship.origin != null}">
         <span th:if="${ship.origin != null}" class="chip" data-testid="hangar-ship-origin"
               th:with="originKey=${'hangar.ship.origin.' + ship.origin.value}"
-              th:classappend="${ship.origin.value == 'IN_GAME'} ? 'chip--warning' : (${ship.origin.value == 'PLEDGE'} ? 'chip--primary' : 'chip--muted')"
+              th:classappend="${ship.origin.value == 'IN_GAME'} ? 'chip--warning' : (${ship.origin.value == 'PLEDGE'} ? 'chip--primary' : (${ship.origin.value == 'LOANER'} ? 'chip--info' : 'chip--muted'))"
               th:attr="title=${ship.origin.locked} ? #{hangar.ship.origin.locked} : null,data-origin=${ship.origin.value}"
               th:text="#{${originKey}}">Gepledged</span>
         <span th:if="${ship.pledge != null}" class="hangar-row__pledge" data-testid="hangar-ship-pledge"

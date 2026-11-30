@@ -153,7 +153,8 @@ public class MissionPeerRedactor {
         null,
         null,
         dto.relocationPending(),
-        dto.loaner());
+        dto.loaner(),
+        null);
   }
 
   /**

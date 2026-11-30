@@ -35,6 +35,20 @@ export function formatMessage(template, args) {
 }
 
 /**
+ * Reads what the "Einheit ändern" dialog says about loaners for a selection's checkboxes or a
+ * row's unit button (REQ-HANGAR-042): how many loaners it holds, and whether the hint that a loaner
+ * keeps its unit applies, because a loaner or a ship that grants one is involved.
+ *
+ * @param {Element[]} entries the selected checkboxes, or the one unit button
+ * @returns {{ loaners: number, hint: boolean }} the loaner count and whether the hint shows
+ */
+export function loanerUnitContext(entries) {
+    const loaners = entries.filter((el) => el.getAttribute('data-loaner') === 'true').length;
+    const grants = entries.some((el) => el.getAttribute('data-grants') === 'true');
+    return { loaners, hint: loaners > 0 || grants };
+}
+
+/**
  * Presets the unit picker to a current unit, offering a unit the owner has since left as its own
  * option instead of silently clearing it.
  *

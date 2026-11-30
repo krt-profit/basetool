@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
 import de.greluc.krt.profit.basetool.frontend.hangar.web.HangarPageController;
+import de.greluc.krt.profit.basetool.frontend.hangar.web.LoanerGrantsLoader;
 import de.greluc.krt.profit.basetool.frontend.identity.client.IdentityBackendClient;
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.identity.web.ProfileHomeLocationProxyController;
@@ -122,7 +123,7 @@ class SharedFallbackSessionGateHandoffMvcTest {
   @Test
   void theHangarsParallelReadRedirectsTheFirstRefusalAndDiscardsThePass() throws Exception {
     HangarBackendClient hangarClient = mock(HangarBackendClient.class);
-    when(hangarClient.myShips(anyInt(), anyInt(), any(), any(), any())).thenThrow(refusal);
+    when(hangarClient.myShips(anyInt(), anyInt(), any(), any(), any(), any())).thenThrow(refusal);
     CachedCatalogListLoader catalogs = mock(CachedCatalogListLoader.class);
     when(catalogs.loadPageContent(any(), any(), anyString())).thenAnswer(_ -> new ArrayList<>());
 
@@ -130,7 +131,8 @@ class SharedFallbackSessionGateHandoffMvcTest {
             hangarClient,
             new ParallelPageLoader(),
             catalogs,
-            mock(HomeLocationPreferenceReader.class)))
+            mock(HomeLocationPreferenceReader.class),
+            new LoanerGrantsLoader(hangarClient, new ParallelPageLoader())))
         .perform(get("/hangar").param("fragment", "results").session(session))
         .andExpect(status().isFound())
         .andExpect(redirectedUrl(gate.pagePath()));

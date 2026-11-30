@@ -28,9 +28,11 @@ import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import {
     createShipSelection,
     formatMessage,
+    loanerUnitContext,
     presetUnitSelect,
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
+import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 
@@ -78,6 +80,18 @@ function initMemberHangar() {
      */
     function message(key) {
         return root ? root.dataset[key] || '' : '';
+    }
+
+    /**
+     * Reads a localized toast and adds that the member is told, as every toast of this page says
+     * (REQ-HANGAR-042).
+     *
+     * @param {string} key the data attribute name in camel case
+     * @returns {string} the toast, empty when missing
+     */
+    function told(key) {
+        const text = message(key);
+        return text ? `${text} ${message('memberTold')}` : '';
     }
 
     /**
@@ -320,7 +334,7 @@ function initMemberHangar() {
                     owningOrgUnitId: !isUpdate && owner && owner.value ? owner.value : null,
                     origin: originField.read(),
                 },
-                successMessage: message(isUpdate ? 'updateSuccess' : 'addSuccess'),
+                successMessage: told(isUpdate ? 'updateSuccess' : 'addSuccess'),
                 errorMessage: message(isUpdate ? 'updateError' : 'addError'),
                 onSuccess() {
                     closeSavedShipModal();
@@ -343,7 +357,7 @@ function initMemberHangar() {
             .write({
                 method: 'POST',
                 url: safeSameOriginUrl(action, action),
-                successMessage: message('deleteSuccess'),
+                successMessage: told('deleteSuccess'),
                 errorMessage: message('deleteError'),
                 onSuccess() {
                     krtModal.close(confirmModal);
@@ -389,6 +403,9 @@ function initMemberHangar() {
         document.getElementById('member-ship-unit-select')
     );
     const unitBulkMessage = document.getElementById('member-ship-unit-bulk-message');
+    const unitLoanerHint = unitModal
+        ? /** @type {HTMLElement | null} */ (unitModal.querySelector('[data-loaner-unit-hint]'))
+        : null;
     let unitVersion = '';
     let unitCurrent = '';
     /** @type {string[] | null} */
@@ -407,6 +424,7 @@ function initMemberHangar() {
         );
         bulkShipIds = null;
         if (unitBulkMessage) unitBulkMessage.hidden = true;
+        if (unitLoanerHint) unitLoanerHint.hidden = !loanerUnitContext([btn]).hint;
         unitCurrent = btn.getAttribute('data-org-unit-id') || '';
         unitVersion = btn.getAttribute('data-org-unit-version') || '';
         presetUnitSelect(unitSelect, unitCurrent, btn.getAttribute('data-org-unit-name') || '');
@@ -447,12 +465,18 @@ function initMemberHangar() {
             unitCurrent,
             shared ? shared.getAttribute('data-org-unit-name') || '' : '',
         );
+        const loaners = loanerUnitContext(picked);
         if (unitBulkMessage) {
-            unitBulkMessage.textContent = formatMessage(message('bulkUnitMessage'), [
-                bulkShipIds.length,
-            ]);
+            unitBulkMessage.textContent =
+                loaners.loaners > 0
+                    ? formatMessage(message('bulkUnitMessageLoaners'), [
+                          bulkShipIds.length,
+                          loaners.loaners,
+                      ])
+                    : formatMessage(message('bulkUnitMessage'), [bulkShipIds.length]);
             unitBulkMessage.hidden = false;
         }
+        if (unitLoanerHint) unitLoanerHint.hidden = !loaners.hint;
         krtModal.open(unitModal);
     }
 
@@ -470,8 +494,8 @@ function initMemberHangar() {
             origin: btn.getAttribute('data-origin') || '',
             texts: {
                 none: message('bulkOriginNone'),
-                success: message('bulkOriginSuccess'),
-                partial: message('bulkOriginSuccessPartial'),
+                success: told('bulkOriginSuccess'),
+                partial: told('bulkOriginSuccessPartial'),
                 error: message('bulkOriginError'),
             },
             conflict,
@@ -518,8 +542,8 @@ function initMemberHangar() {
                           krtModal.close(modalEl);
                           reportBulkUnitOutcome(body, {
                               none: message('bulkUnitNone'),
-                              success: message('bulkUnitSuccess'),
-                              partial: message('bulkUnitSuccessPartial'),
+                              success: told('bulkUnitSuccess'),
+                              partial: told('bulkUnitSuccessPartial'),
                           });
                           selectedShips.clear();
                           renderSelection();
@@ -533,7 +557,7 @@ function initMemberHangar() {
                           orgUnitId: chosen || null,
                           owningOrgUnitVersion: unitVersion === '' ? null : Number(unitVersion),
                       },
-                      successMessage: message('unitSuccess'),
+                      successMessage: told('unitSuccess'),
                       errorMessage: message('unitError'),
                       conflict,
                       onSuccess() {
@@ -546,6 +570,17 @@ function initMemberHangar() {
             });
         });
     }
+
+    bindLoanerDialog({
+        prefix: 'member',
+        trigger: 'member-hangar-edit-loaner',
+        texts: {
+            success: told('loanerSuccess'),
+            error: message('loanerError'),
+            conflict,
+        },
+        onSaved: afterWrite,
+    });
 
     krtFetch.bindSwap({ container: RESULTS, history: true });
 }

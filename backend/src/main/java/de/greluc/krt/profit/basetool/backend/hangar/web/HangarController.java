@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.web;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarEntryKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
@@ -29,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResp
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
@@ -51,6 +54,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -113,10 +117,12 @@ public class HangarController {
   private final UserService userService;
   private final ShipMapper shipMapper;
   private final HangarAccessPolicy hangarAccessPolicy;
+  private final HangarLoanerLinks loanerLinks;
 
   /**
-   * Returns one page of the calling user's own ships in the fixed personal-hangar order, with the
-   * order and the optional search spanning the whole fleet (REQ-HANGAR-002).
+   * Returns one page of the calling user's own ships and loaners in the fixed personal-hangar
+   * order, with the order and the optional search spanning the whole fleet (REQ-HANGAR-002); each
+   * loaner and granting ship carries its relation to the other (REQ-HANGAR-042).
    *
    * @param jwt caller's JWT — its {@code sub} claim derives the owner; never read from the URL
    * @param page zero-based page index
@@ -125,6 +131,8 @@ public class HangarController {
    * @param fitted optional fitted filter; absent means fitted and unfitted ships
    * @param origin optional filter on the effective origin (REQ-HANGAR-017); absent means every
    *     origin
+   * @param kind optional filter on the kind of entry (REQ-HANGAR-042); absent means the own ships
+   *     and the loaners
    * @return one ordered, optionally filtered page of the caller's ships
    */
   @GetMapping("/my-ships")
@@ -135,12 +143,14 @@ public class HangarController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String search,
       @RequestParam(required = false) Boolean fitted,
-      @RequestParam(required = false) ShipOrigin origin) {
+      @RequestParam(required = false) ShipOrigin origin,
+      @RequestParam(required = false) HangarEntryKind kind) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
-    Page<Ship> p =
-        hangarService.getMyShipsFiltered(
-            userService.getUserIdFromJwt(jwt), search, fitted, origin, pageable);
-    return PageResponse.of(p.map(shipMapper::toOwnerDto));
+    UUID owner = userService.getUserIdFromJwt(jwt);
+    Page<Ship> p = hangarService.getMyShipsFiltered(owner, search, fitted, origin, kind, pageable);
+    Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(owner, p.getContent());
+    return PageResponse.of(
+        p.map(ship -> shipMapper.toOwnerDto(ship).withLoanerLinks(links.get(ship.getId()))));
   }
 
   /**
@@ -383,10 +393,14 @@ public class HangarController {
   }
 
   /**
-   * Admin-only: lists a target user's hangar. User id comes from the path (not the JWT) so admins
-   * can inspect any user's fleet; a ship a pending relocation locks carries {@code
-   * relocationPending} (REQ-PATCH-023).
+   * Admin-only: lists a target user's ships and loaners in the order of „Meine Schiffe"
+   * (REQ-HANGAR-002, REQ-HANGAR-011). User id comes from the path (not the JWT) so admins can
+   * inspect any user's fleet; a ship a pending relocation locks carries {@code relocationPending}
+   * (REQ-PATCH-023), and each loaner and granting ship its relation to the other (REQ-HANGAR-042).
    *
+   * @param userId the hangar's owner
+   * @param page zero-based page index
+   * @param size page size
    * @return paged ship DTOs
    */
   @GetMapping("/admin/users/{userId}/ships")
@@ -395,16 +409,17 @@ public class HangarController {
   public PageResponse<ShipDto> getUserShips(
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
-      @RequestParam(required = false) Integer size,
-      @RequestParam(required = false) String sort) {
-    Pageable pageable =
-        PaginationUtil.createPageRequest(
-            page, size, sort, Set.of("name", "insurance", "fitted", "id"), "name");
-    Page<Ship> p = hangarService.getMyShips(userId, pageable);
+      @RequestParam(required = false) Integer size) {
+    Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
+    Page<Ship> p = hangarService.getMyShipsFiltered(userId, null, null, null, null, pageable);
     Set<UUID> pending = hangarService.relocationPendingShips(p.getContent());
+    Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(userId, p.getContent());
     return PageResponse.of(
         p.map(ship ->
-            shipMapper.toOwnerDto(ship).withRelocationPending(pending.contains(ship.getId()))));
+            shipMapper
+                .toOwnerDto(ship)
+                .withRelocationPending(pending.contains(ship.getId()))
+                .withLoanerLinks(links.get(ship.getId()))));
   }
 
   /** Admin-only: adds a ship to a target user's hangar. */

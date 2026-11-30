@@ -85,6 +85,7 @@
       "hangar/hangar-import.js",
       "hangar/hangar-squadron.js",
       "hangar/hangar.js",
+      "hangar/loaner-dialog.js",
       "hangar/member-hangar.js",
       "hangar/ship-concept.js",
       "hangar/ship-origin.js",

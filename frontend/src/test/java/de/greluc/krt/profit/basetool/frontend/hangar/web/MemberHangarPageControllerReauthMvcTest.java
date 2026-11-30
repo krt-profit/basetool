@@ -54,7 +54,11 @@ class MemberHangarPageControllerReauthMvcTest {
   void setUp() {
     mockMvc =
         ReauthPageMvc.standalone(
-            new MemberHangarPageController(client, new ParallelPageLoader(), catalogs));
+            new MemberHangarPageController(
+                client,
+                new ParallelPageLoader(),
+                catalogs,
+                new LoanerGrantsLoader(client, new ParallelPageLoader())));
     ReauthPageMvc.signInMember("ADMIN");
   }
 

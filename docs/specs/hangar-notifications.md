@@ -77,11 +77,12 @@ the departing member is never its `EVENT_RECIPIENT`.
 clears them and publishes one `HANGAR_FITTED_RESET_FOR_OWNER` per owner with their count; ships the
 relocation lock keeps from the caller (REQ-PATCH-023) are neither cleared nor counted. A ship of a
 concept type carries no fitted mark and is skipped too (REQ-HANGAR-016, REQ-P4K-081): the reset's
-statements leave it out (`ShipRepository#FITTED_FOR_RESET`). The default rule notifies the owner and
-excludes the actor, so an officer resetting their own ships hears nothing.
+statements leave it out (`ShipRepository#FITTED_FOR_RESET`). A loaner (REQ-HANGAR-042) is cleared
+and counted like a ship, in the audit's `ships` and in the owner's `count`. The default rule
+notifies the owner and excludes the actor, so an officer resetting their own ships hears nothing.
 
 **Enforced by:** `ShipRepositoryPersonalHangarTest#resetAllFittedScoped_skipsAConceptShip`,
-`HangarServiceTest`.
+`HangarServiceTest`, `HangarLoanerEntriesIntegrationTest`.
 
 ### REQ-HANGAR-008 — An admin changing a member's hangar or blueprints tells the member
 
@@ -99,6 +100,17 @@ with the `count` for several, never naming the origin; `PersonalBlueprintService
 `BLUEPRINT_PURGED_BY_ADMIN` to each member who lost some, with a hint to re-import or re-sync. The coded
 `changeCode` is `ADDED`, `UPDATED`, `DELETED`, `ORG_UNIT_CHANGED` or `IMPORTED`. An admin changing their
 own data hears nothing.
+
+**Loaners (REQ-HANGAR-042).** `HangarLoanerService#updateLoanerByAdmin` (the loaner's location and
+fitted mark, `PUT /hangar/admin/users/{userId}/loaners/{loanerId}`) and the unit change of a
+member's loaner publish `HANGAR_CHANGED_BY_ADMIN` in the loaner wording „{actor} hat in deinem
+Hangar einen Loaner {change}: {shipType}", named by the loaner's type: the leading coded
+`kindCode`, the name of the row's `ShipKind` (`SHIP` or `LOANER`, on every such notice), picks the variant `notifications.type.HANGAR_CHANGED_BY_ADMIN.kind.LOANER`
+(REQ-NOTIF-028), and `changeCode` is `UPDATED` or `ORG_UNIT_CHANGED`. A bulk unit change counts a
+loaner as a ship in `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`.
+
+**Enforced by:** `HangarNoticeIntegrationTest`, `HangarLoanerEntriesIntegrationTest`,
+`LoanerChangedByAdminNoticeWordingTest`.
 
 ### REQ-HANGAR-030 — A catalogue change of a held ship type tells its holders once
 
