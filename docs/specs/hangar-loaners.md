@@ -101,6 +101,16 @@ and applies the difference to their loaner rows, synchronously in the transactio
   mapping edit (`MAPPING`). The catalogue announces each trigger once at its end through the
   `@ObserverSpi` `LoanerGrantsObserver`, after its `ShipTypeStatusObserver`s
   (`CatalogueTriggerEffects`).
+- **The daily repair run** (`REPAIR`), a safety net: the scheduled job `loaner_reconcile`
+  (`LoanerRepairTask`, daily at 03:30 UTC, `app.hangar.loaner-reconcile.cron`, switched off with
+  `app.hangar.loaner-reconcile.enabled=false`) reconciles every member who holds a loaner or a ship
+  of a type that grants one; no other member's loaners can differ from the grant rule. It takes
+  them member by member, each in a transaction of its own under the member-side locks below, so
+  it never holds the loaner-grants lock for longer than one member. Any loaner it adds or removes
+  is a difference no trigger reconciled, hence a defect: it is repaired, audited as the system
+  actor with `trigger=REPAIR`, counted and alerted (REQ-OBS-011). A removed assigned loaner leaves
+  its unit with `LOANER_ENDED` as every removal does; the member gets no catalogue notice. A member
+  whose repair fails is skipped and logged, and the run fails after the others.
 - **Locks.** Two advisory levels come before any ship row: the global loaner-grants lock (`LOAN`),
   taken exclusively by every catalogue trigger and in shared mode by every member-side write above,
   then the per-member loaner locks (`LNRM`), in ascending key order, the member's id hashed into
@@ -111,7 +121,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   the global lock at its end, after its GUID writes, and reads the marks fresh.
 - **Audit.** One `HANGAR_LOANERS_RECONCILED` per member and reconcile that changed something,
   target the member, no subject, details `trigger`, `added` and `removed` (ship-type ids) and
-  `detachedUnits`; the actor is whoever started the trigger, `system` for an automatic revision.
+  `detachedUnits`; the actor is whoever started the trigger, `system` for an automatic revision
+  and for the repair run.
   The causing catalogue event (`CATALOGUE_P4K_APPLIED`, `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`,
   `CATALOGUE_LOANER_REVISION_APPLIED`, the `CATALOGUE_LOANER_TEXT_*` events of a mapping write)
   carries the totals `members`, `loanersAdded` and `loanersRemoved`; every text of one confirmation
@@ -123,7 +134,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   notice.
 - **Monitoring.** `basetool_loaner_changes_total{trigger,change}` counts every loaner added or
   removed; the alert `LoanerMassRemoval` fires when catalogue triggers remove more than 20 loaners
-  within an hour (REQ-OBS-011).
+  within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
+  `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
 - **Live update.** Every member whose loaners changed gets a refresh of `hangar:{member}` after the
   commit, and the units of the added loaners a refresh of their overviews (REQ-FE-001).
 
@@ -138,15 +150,26 @@ and applies the difference to their loaner rows, synchronously in the transactio
 - [x] A P4K GUID arriving on a matrix-marked type ends its loaners with the cause `P4K`; one leaving
   brings them back.
 - [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock.
+- [x] The repair run gives a drifted member a missing loaner and ends a stray one, releasing its
+  unit with `LOANER_ENDED`, as the system actor with `trigger=REPAIR`, counted as repairs and as
+  changes of the trigger `repair`, without a catalogue notice.
+- [x] The repair run writes, counts and notifies nothing for a member whose loaners match.
+- [x] A member whose repair fails is skipped; the others are repaired and counted, then the run
+  fails.
+- [x] The run records as `loaner_reconcile` with the members it checked as items and publishes its
+  enabled gauge; `ScheduledJobStale` and `LoanerDriftRepaired` fire and stay silent as stated.
 
-**Enforced by:** `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
+**Enforced by:** `LoanerReconcileIntegrationTest`, `LoanerRepairRunIntegrationTest`,
+`LoanerRepairRunTest`, `LoanerRepairTaskTest`, `P4kConceptMarksIntegrationTest`,
 `LoanerLocksIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `ShipTypeConceptOverrideServiceTest`, `HangarChangedByCatalogueNoticeWordingTest`,
-`ShipLeftMissionNoticeWordingTest`, `tests/loaner_mass_removal_test.yml` · **Code:**
-`hangar/internal/LoanerHoldings`, `hangar/internal/LoanerPlanner`, `hangar/internal/LoanerLocks`,
-`hangar/internal/MemberLoaners`, `hangar/internal/HangarCatalogueLoaners`,
-`hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
-`catalogue/internal/CatalogueTriggerEffects`, `catalogue/internal/P4kConceptMarks` · **ADR:**
+`ShipLeftMissionNoticeWordingTest`, `tests/loaner_mass_removal_test.yml`,
+`tests/loaner_drift_repaired_test.yml`, `tests/scheduled_job_stale_loaner_reconcile_test.yml` ·
+**Code:** `hangar/internal/LoanerHoldings`, `hangar/internal/LoanerPlanner`,
+`hangar/internal/LoanerLocks`, `hangar/internal/MemberLoaners`,
+`hangar/internal/HangarCatalogueLoaners`, `hangar/internal/LoanerRepairRun`,
+`hangar/internal/LoanerRepairTask`, `hangar/internal/LoanerMetrics`,
+`catalogue/api/LoanerGrantsObserver`, `catalogue/internal/CatalogueTriggerEffects`, `catalogue/internal/P4kConceptMarks` · **ADR:**
 [ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners

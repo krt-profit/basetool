@@ -83,6 +83,12 @@ public enum ScheduledJob {
   LOANER_MATRIX_SYNC("loaner_matrix_sync"),
 
   /**
+   * The daily loaner repair run ({@code LoanerRepairTask}, REQ-HANGAR-036); its items are the
+   * members it checked.
+   */
+  LOANER_RECONCILE("loaner_reconcile"),
+
+  /**
    * The 60-second approval/work-queue depth sampler ({@code BusinessMetricsCollector#refresh}).
    * Wrapped so a wedged sampler surfaces (its {@code last_success} freezes) rather than silently
    * feeding every {@code *ApprovalOverdue} alert stale queue gauges.

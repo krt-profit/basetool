@@ -54,7 +54,10 @@ enum LoanerTrigger {
   OVERRIDE,
 
   /** The account erasure, which deletes the member's ships and loaners with them. */
-  ERASURE;
+  ERASURE,
+
+  /** The daily repair run, which reconciles every member as a safety net. */
+  REPAIR;
 
   /**
    * Returns the reconcile trigger a catalogue trigger is.

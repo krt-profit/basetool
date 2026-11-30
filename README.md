@@ -469,6 +469,17 @@ these canonical Spring properties control the rest:
 When the computed instant has passed (after downtime or before the first read), the read follows
 a random 5 to 60 minutes after the start (REQ-HANGAR-024).
 
+### Loaner repair run
+
+A daily run reconciles the loaners of every member who holds a loaner or a granting ship as a
+safety net; any loaner it has to add or remove is a defect and fires `LoanerDriftRepaired`
+([`hangar-loaners.md`](docs/specs/hangar-loaners.md), REQ-HANGAR-036).
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `app.hangar.loaner-reconcile.cron` | `0 30 3 * * *` | When the run starts, in UTC. |
+| `app.hangar.loaner-reconcile.enabled` | `true` | `false` switches the run off; `ScheduledJobStale` then stays silent for it. |
+
 ### API conventions
 
 - **Errors** — RFC 7807 Problem Details (`application/problem+json`) with `type`/`title`/`status`/`detail`/`instance`; validation errors add a field→message `errors` object.

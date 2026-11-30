@@ -550,6 +550,11 @@ Authority: [REQ-HANGAR-031…033](../specs/hangar-loaner-matrix.md),
    counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
    hangar room refreshes after the commit. A catalogue trigger gets the totals back through
    `LoanerGrantsObserver` (6.17, step 5).
+5. **The daily repair.** The scheduled job `loaner_reconcile` (`LoanerRepairRun`) runs the same
+   plan and apply for every member who holds a loaner or a granting ship, one member per
+   transaction under the member-side locks of step 1, with the trigger `REPAIR` and the system as
+   actor. What it changes is a drift no trigger reconciled: `basetool_loaner_repairs_total` counts
+   it and `LoanerDriftRepaired` fires.
 
 Authority: [REQ-HANGAR-034…037](../specs/hangar-loaners.md),
 [ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md).
