@@ -144,10 +144,11 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     List<RefineryGood> goods = new ArrayList<>();
     if (edit.goods() != null) {
       for (RefineryExchangeEdit.Good good : edit.goods()) {
-        goods.add(newGood(order, good));
+        RefineryGood row = newGood(good);
+        order.addGood(row);
+        goods.add(row);
       }
     }
-    order.getGoods().addAll(goods);
     RefineryOrder saved = refineryOrderRepository.save(order);
     auditRecorder.record(
         AuditEventType.REFINERY_ORDER_CREATED,
@@ -472,28 +473,23 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
       } else if (good.id() != null) {
         reinserted.add(good);
       } else {
-        added.add(newGood(order, good));
+        added.add(newGood(good));
       }
     }
-    order
-        .getGoods()
-        .removeIf(good -> RefineryExchangeReads.served(good) && !kept.contains(good.getId()));
-    order.getGoods().addAll(added);
+    order.removeGoodsIf(good -> RefineryExchangeReads.served(good) && !kept.contains(good.getId()));
+    added.forEach(order::addGood);
     return reinserted;
   }
 
   /**
-   * Builds a new row of a good, not yet part of the order's goods.
+   * Builds a new row of a good, not yet part of an order's goods.
    *
-   * @param order the order the row belongs to
    * @param good the good's values; its id is not used
    * @return the row
    * @throws BadRequestException when the input material may not be refined
    */
-  private @NotNull RefineryGood newGood(
-      @NotNull RefineryOrder order, @NotNull RefineryExchangeEdit.Good good) {
+  private @NotNull RefineryGood newGood(@NotNull RefineryExchangeEdit.Good good) {
     RefineryGood row = new RefineryGood();
-    row.setRefineryOrder(order);
     setInput(row, input(good.inputMaterialId()));
     row.setInputQuantity(good.inputQuantity());
     row.setOutputQuantity(good.outputQuantity());

@@ -68,9 +68,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderStor
 import de.greluc.krt.profit.basetool.backend.repository.*;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -241,15 +239,13 @@ class RefineryOrderTest {
     order.setExpenses(500.00);
     order.setMissionId(mission.getId());
 
-    Set<RefineryGood> goods = new HashSet<>();
     RefineryGood good1 = new RefineryGood();
     good1.setInputMaterial(quantanium);
     good1.setInputQuantity(32);
     good1.setOutputMaterial(quantanium);
     good1.setOutputQuantity(32);
     good1.setQuality(100);
-    goods.add(good1);
-    order.setGoods(goods);
+    order.addGood(good1);
 
     String response =
         mockMvc
@@ -299,7 +295,7 @@ class RefineryOrderTest {
     good2.setOutputMaterial(gold);
     good2.setOutputQuantity(100);
     good2.setQuality(100);
-    updatePayload.setGoods(new HashSet<>(Set.of(good2)));
+    updatePayload.addGood(good2);
 
     mockMvc
         .perform(
@@ -358,7 +354,7 @@ class RefineryOrderTest {
     good.setOutputMaterial(quantanium);
     good.setOutputQuantity(32);
     good.setQuality(100);
-    order.setGoods(new HashSet<>(Set.of(good)));
+    order.addGood(good);
     long before = refineryOrderRepository.count();
 
     mockMvc
@@ -393,8 +389,7 @@ class RefineryOrderTest {
     good.setOutputMaterial(quantanium);
     good.setOutputQuantity(100);
     good.setQuality(100);
-    good.setRefineryOrder(order);
-    order.setGoods(new HashSet<>(Set.of(good)));
+    order.addGood(good);
     order = refineryOrderRepository.save(order);
 
     RefineryOrder updatePayload = new RefineryOrder();
@@ -410,7 +405,7 @@ class RefineryOrderTest {
     updatedGood.setOutputMaterial(quantanium);
     updatedGood.setOutputQuantity(100);
     updatedGood.setQuality(100);
-    updatePayload.setGoods(new HashSet<>(Set.of(updatedGood)));
+    updatePayload.addGood(updatedGood);
     mockMvc
         .perform(
             put("/api/v1/refinery-orders/users/" + user1.getId() + "/" + order.getId())
@@ -463,8 +458,7 @@ class RefineryOrderTest {
     good.setOutputMaterial(quantanium);
     good.setOutputQuantity(100);
     good.setQuality(100);
-    good.setRefineryOrder(order);
-    order.setGoods(new HashSet<>(Set.of(good)));
+    order.addGood(good);
     order = refineryOrderRepository.save(order);
 
     User user2 = new User();
@@ -521,15 +515,13 @@ class RefineryOrderTest {
     order.setLocation(station);
     order.setStartedAt(Instant.now());
 
-    Set<RefineryGood> goods = new HashSet<>();
     RefineryGood good = new RefineryGood();
     good.setInputMaterial(refinedMaterial);
     good.setInputQuantity(50);
     good.setOutputMaterial(refinedMaterial);
     good.setOutputQuantity(50);
     good.setQuality(100);
-    goods.add(good);
-    order.setGoods(goods);
+    order.addGood(good);
 
     mockMvc
         .perform(
@@ -560,15 +552,13 @@ class RefineryOrderTest {
     order.setExpenses(500.00);
     order.setMissionId(null);
 
-    Set<RefineryGood> goods = new HashSet<>();
     RefineryGood good1 = new RefineryGood();
     good1.setInputMaterial(quantanium);
     good1.setInputQuantity(32);
     good1.setOutputMaterial(quantanium);
     good1.setOutputQuantity(32);
     good1.setQuality(100);
-    goods.add(good1);
-    order.setGoods(goods);
+    order.addGood(good1);
 
     String response =
         mockMvc
@@ -648,16 +638,13 @@ class RefineryOrderTest {
     order.setLocation(station);
     order.setOwner(user1);
     order.setRefiningMethod(dinyx);
-    Set<RefineryGood> goods = new HashSet<>();
     RefineryGood good = new RefineryGood();
     good.setInputMaterial(quantanium);
     good.setInputQuantity(100);
     good.setOutputMaterial(quantanium);
     good.setOutputQuantity(100);
     good.setQuality(100);
-    goods.add(good);
-    order.setGoods(goods);
-    good.setRefineryOrder(order);
+    order.addGood(good);
     order = refineryOrderRepository.save(order);
     UUID orderId = order.getId();
 
@@ -840,8 +827,7 @@ class RefineryOrderTest {
     good.setOutputMaterial(quantanium);
     good.setOutputQuantity(100);
     good.setQuality(100);
-    good.setRefineryOrder(order);
-    order.setGoods(new HashSet<>(Set.of(good)));
+    order.addGood(good);
     return refineryOrderRepository.save(order);
   }
 

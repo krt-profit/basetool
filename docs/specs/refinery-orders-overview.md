@@ -287,7 +287,7 @@ rule.
 **Enforced by:** `RefineryOrderServiceLifecycleTest` (`UpdateRefineryOrderTests`, `clientSuppliedServerManagedFields_areIgnoredOnCreate`),
 `RefineryOrderStoreServiceTest`, `RefineryOrderTest` (`storeRefusesAJobOrderOfAnotherSquadronLikeAnUnknownOne`),
 `ExchangeRefineryStoreControllerTest`
-· **Code:** `RefineryOrderService.updateRefineryOrder` / `RefineryOrderStoreService.storeRefineryOrder`,
+· **Code:** `RefineryOrderService.updateRefineryOrderParts` / `RefineryOrderStoreService.storeRefineryOrder`,
 `RefineryOrderStoreBooking`, `RefineryExchangeWrites.pickUp`,
 `JobOrderVisibility`
 
@@ -301,7 +301,9 @@ starts `OPEN`, unstored. The update request keeps `status` (the edit form sets i
 an owner or org unit never changes on an update. A logistician who orders for another member posts to
 `POST /api/v1/refinery-orders/users/{userId}`, whose gate reads the member from the path
 (`canManageUserRefineryOrders`, REQ-SEC-005); the web create form picks that path when the owner it
-shows differs from the signed-in member. The read DTO `RefineryOrderDto` is unchanged.
+shows differs from the signed-in member. The read DTO `RefineryOrderDto` is unchanged. The service
+applies an update from its own payload, `RefineryOrderUpdate`, never from a transient order: an
+absent `status` keeps the order's status, and absent goods keep the goods it holds.
 
 `GET /api/v1/refinery-orders/settings` answers the refinery rounding mode that converts units to SCU
 (`roundingMode`, a `java.math.RoundingMode` name, default `UP`) to every authenticated caller. The
@@ -309,8 +311,9 @@ web reads it instead of `GET /api/v1/settings/refinery.rounding.mode`; the admin
 value through `/api/v1/settings/{key}`, which only ADMIN may read (REQ-SEC-083).
 
 **Enforced by:** `RefineryOrderControllerTest` (`CreateMyRefineryOrderTests`, `UpdateRequestShapeTests`),
-`RefineryOrderMapperTest`, `RefinerySettingsServiceTest`, `SmallRestPathCutTest` · **Code:**
-`RefineryOrderCreateRequest`, `RefineryOrderUpdateRequest`, `RefinerySettingsController`
+`RefineryOrderMapperTest`, `RefineryOrderGoodsTest`, `RefinerySettingsServiceTest`,
+`SmallRestPathCutTest` · **Code:** `RefineryOrderCreateRequest`, `RefineryOrderUpdateRequest`,
+`RefineryOrderUpdate`, `RefinerySettingsController`
 
 ### REQ-REFINERY-025 — The input amount of a good is optional
 

@@ -40,8 +40,9 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderProvenanc
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryYieldBonusDto;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -247,7 +248,55 @@ class RefineryOrderMapperTest {
   }
 
   @Test
-  void toEntity_fromAnUpdateRequest_linksTheMissionByItsId() {
+  void toEntity_addsTheCreateRequestsGoodsWithTheirBackReference() {
+    RefineryOrderCreateRequest request =
+        new RefineryOrderCreateRequest(
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            List.of(good(null, 10), good(null, 20)),
+            null);
+
+    RefineryOrder entity = mapper.toEntity(request);
+
+    assertEquals(2, entity.getGoods().size());
+    for (RefineryGood good : entity.getGoods()) {
+      assertSame(entity, good.getRefineryOrder());
+    }
+  }
+
+  @Test
+  void toUpdate_carriesTheRequestsGoodsInTheirOrder() {
+    UUID heldId = UUID.randomUUID();
+
+    RefineryOrderUpdate update =
+        mapper.toUpdate(updateRequest("OPEN", List.of(good(heldId, 10), good(null, 20))));
+
+    List<RefineryGood> goods = update.goods();
+    assertNotNull(goods);
+    assertEquals(List.of(10, 20), goods.stream().map(RefineryGood::getInputQuantity).toList());
+    assertEquals(heldId, goods.getFirst().getId());
+    assertNull(goods.getLast().getId());
+    assertNull(goods.getFirst().getRefineryOrder());
+  }
+
+  @Test
+  void toUpdate_withoutGoods_suppliesNone() {
+    assertNull(mapper.toUpdate(updateRequest("OPEN", null)).goods());
+  }
+
+  @Test
+  void toUpdate_withoutAStatus_carriesNone() {
+    assertNull(mapper.toUpdate(updateRequest(null, List.of())).status());
+  }
+
+  @Test
+  void toUpdate_linksTheMissionByItsId() {
     UUID missionId = UUID.randomUUID();
     RefineryOrderUpdateRequest request =
         new RefineryOrderUpdateRequest(
@@ -265,11 +314,11 @@ class RefineryOrderMapperTest {
             null,
             null);
 
-    assertEquals(missionId, mapper.toEntity(request).getMissionId());
+    assertEquals(missionId, mapper.toUpdate(request).missionId());
   }
 
   @Test
-  void toEntity_withoutAMissionReference_leavesTheOrderUnlinked() {
+  void toUpdate_withoutAMissionReference_leavesTheOrderUnlinked() {
     RefineryOrderUpdateRequest request =
         new RefineryOrderUpdateRequest(
             null,
@@ -286,11 +335,11 @@ class RefineryOrderMapperTest {
             null,
             null);
 
-    assertNull(mapper.toEntity(request).getMissionId());
+    assertNull(mapper.toUpdate(request).missionId());
   }
 
   @Test
-  void toEntity_fromAnUpdateRequest_marksAMissionReferenceWithoutAnId() {
+  void toUpdate_marksAMissionReferenceWithoutAnId() {
     RefineryOrderUpdateRequest withoutId =
         new RefineryOrderUpdateRequest(
             null,
@@ -337,12 +386,9 @@ class RefineryOrderMapperTest {
             null,
             null);
 
-    org.junit.jupiter.api.Assertions.assertTrue(
-        mapper.toEntity(withoutId).isMissionReferenceWithoutId());
-    org.junit.jupiter.api.Assertions.assertFalse(
-        mapper.toEntity(absent).isMissionReferenceWithoutId());
-    org.junit.jupiter.api.Assertions.assertFalse(
-        mapper.toEntity(withId).isMissionReferenceWithoutId());
+    assertTrue(mapper.toUpdate(withoutId).missionReferenceWithoutId());
+    assertFalse(mapper.toUpdate(absent).missionReferenceWithoutId());
+    assertFalse(mapper.toUpdate(withId).missionReferenceWithoutId());
   }
 
   @Test
@@ -388,32 +434,21 @@ class RefineryOrderMapperTest {
   }
 
   @Test
-  void toEntity_fromAnUpdateRequest_carriesStatusAndCountersButNoIdentity() {
+  void toUpdate_carriesTheValuesStatusAndCounters() {
     RefineryOrderUpdateRequest request =
         new RefineryOrderUpdateRequest(
-            null,
-            null,
-            null,
-            30L,
-            1.0,
-            2.0,
-            3.0,
-            null,
-            "IN_PROGRESS",
-            java.util.List.of(),
-            java.util.Set.of(),
-            7L,
-            3L);
+            null, null, null, 30L, 1.0, 2.0, 3.0, null, "IN_PROGRESS", List.of(), Set.of(), 7L, 3L);
 
-    RefineryOrder entity = mapper.toEntity(request);
+    RefineryOrderUpdate update = mapper.toUpdate(request);
 
-    assertNull(entity.getId());
-    assertNull(entity.getOwner());
-    assertNull(entity.getOwningOrgUnit());
-    assertEquals(RefineryOrderStatus.IN_PROGRESS, entity.getStatus());
-    assertNull(entity.getVersion());
-    assertEquals(7L, entity.getGameDataVersion());
-    assertEquals(3L, entity.getFinancesVersion());
+    assertEquals(30L, update.durationMinutes());
+    assertEquals(1.0, update.expenses());
+    assertEquals(2.0, update.otherExpenses());
+    assertEquals(3.0, update.oreSales());
+    assertEquals(RefineryOrderStatus.IN_PROGRESS, update.status());
+    assertEquals(List.of(), update.goods());
+    assertEquals(7L, update.gameDataVersion());
+    assertEquals(3L, update.financesVersion());
   }
 
   @Test
@@ -421,7 +456,7 @@ class RefineryOrderMapperTest {
     assertNull(mapper.toDto((RefineryOrder) null));
     assertNull(mapper.toListDto(null, false));
     assertNull(mapper.toEntity((RefineryOrderCreateRequest) null));
-    assertNull(mapper.toEntity((RefineryOrderUpdateRequest) null));
+    assertNull(mapper.toUpdate(null));
   }
 
   @Test
@@ -444,10 +479,8 @@ class RefineryOrderMapperTest {
     g2.setInputMaterial(b);
     g2.setInputQuantity(50);
 
-    Set<RefineryGood> goods = new HashSet<>();
-    goods.add(g1);
-    goods.add(g2);
-    order.setGoods(goods);
+    order.addGood(g1);
+    order.addGood(g2);
 
     RefineryOrderDto dto =
         mapper.toDto(
@@ -478,9 +511,7 @@ class RefineryOrderMapperTest {
     RefineryGood g = new RefineryGood();
     g.setInputMaterial(a);
     g.setInputQuantity(100);
-    Set<RefineryGood> goods = new HashSet<>();
-    goods.add(g);
-    order.setGoods(goods);
+    order.addGood(g);
 
     RefineryOrderDto dto =
         mapper.toDto(order, Map.of(UUID.randomUUID(), new RefineryYieldBonusDto(5, null, null)));
@@ -500,9 +531,7 @@ class RefineryOrderMapperTest {
     RefineryGood g = new RefineryGood();
     g.setInputMaterial(a);
     g.setInputQuantity(100);
-    Set<RefineryGood> goods = new HashSet<>();
-    goods.add(g);
-    order.setGoods(goods);
+    order.addGood(g);
 
     RefineryOrderDto dto = mapper.toDto(order, Map.of());
 
@@ -522,5 +551,41 @@ class RefineryOrderMapperTest {
     m.setName(name);
     m.setType(MaterialType.RAW);
     return m;
+  }
+
+  /**
+   * An inbound good without materials.
+   *
+   * @param id the id of a held good, or {@code null} for a new one
+   * @param inputQuantity the input amount
+   * @return the good
+   */
+  private static RefineryGoodDto good(UUID id, int inputQuantity) {
+    return new RefineryGoodDto(id, null, inputQuantity, null, 1, 500, null);
+  }
+
+  /**
+   * An update request without location, mission or method that writes every part.
+   *
+   * @param status the status name, or {@code null}
+   * @param goods the goods, or {@code null}
+   * @return the request
+   */
+  private static RefineryOrderUpdateRequest updateRequest(
+      String status, List<RefineryGoodDto> goods) {
+    return new RefineryOrderUpdateRequest(
+        null,
+        null,
+        null,
+        30L,
+        null,
+        null,
+        null,
+        null,
+        status,
+        goods,
+        EnumSet.allOf(RefineryOrderPart.class),
+        0L,
+        0L);
   }
 }
