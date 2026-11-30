@@ -573,7 +573,12 @@ assert_not_contains "$(cat "${state}/state.json")" "profit-base.online" "no prod
 assert_eq "$(query "$state" "sorted(r['name'] for r in d['roles'] if r['name'] in ('Admin', 'KRT Member', 'Bank Employee', 'Bank Management'))")" \
   "['Admin']" "no retired application realm role is left or created, and the admin-OTP marker Admin stays (ADR-0355, REQ-SEC-082)"
 assert_eq "$(query "$state" "mappers('basetool-frontend')")" \
-  "['description', 'discord_guild_nickname', 'discord_user_id', 'rank', 'sub']" "the frontend's claim mappers exist"
+  "['amr', 'description', 'discord_guild_nickname', 'discord_user_id', 'rank', 'sub']" "the frontend's claim mappers exist"
+assert_eq "$(query "$state" "[(m['protocolMapper'], m['config']) for m in d['client_mappers'][client('basetool-frontend')['id']] if m['name'] == 'amr']")" \
+  "[('oidc-amr-mapper', {'access.token.claim': 'true', 'id.token.claim': 'false', 'lightweight.claim': 'false'})]" \
+  "the frontend's amr mapper puts the login's second factor into the access token only (REQ-SEC-082)"
+assert_eq "$(query "$state" "[c['clientId'] for c in d['clients'] for m in d['client_mappers'].get(c['id'], []) if m['protocolMapper'] == 'oidc-hardcoded-claim-mapper']")" \
+  "[]" "no client of the production shape carries a hardcoded claim"
 assert_eq "$(query "$state" "[p['name'] for p in d['policies']['policies']]")" \
   "['someone-elses-policy']" "no client policy is written and a foreign policy survives"
 assert_eq "$(query "$state" "[p['name'] for p in d['profiles']['profiles']]")" \
@@ -1271,6 +1276,26 @@ assert_contains "$(query "$state" "scope_names('default', 'basetool-seed')")" "'
   "the seed client's service account carries the Admin API audience it creates the accounts with"
 assert_contains "$output" "SEED_CLIENT_SECRET" "the operator is told where the seed secret goes"
 assert_not_contains "$output" "re-render env.d" "the seed secret goes into no host .env"
+assert_eq "$(query "$state" "[(m['name'], m['protocolMapper'], m['config']['claim.name'], m['config']['claim.value'], m['config']['jsonType.label'], m['config']['access.token.claim'], m['config']['id.token.claim']) for m in d['client_mappers'][client('basetool-seed')['id']]]")" \
+  "[('amr-hardcoded-otp', 'oidc-hardcoded-claim-mapper', 'amr', '[\"otp\"]', 'JSON', 'true', 'false')]" \
+  "the seed client's access tokens carry amr [\"otp\"]: its password grant runs no OTP Form (REQ-SEC-082)"
+assert_eq "$(query "$state" "'amr-hardcoded-otp' in mappers('basetool-frontend')")" "False" \
+  "the frontend never carries the hardcoded claim"
+STUB_STATE="$state" "$PYTHON" -c '
+import json, os, pathlib
+p = pathlib.Path(os.environ["STUB_STATE"]) / "state.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+seed = next(c["id"] for c in d["clients"] if c["clientId"] == "basetool-seed")
+d["client_mappers"][seed] = []
+p.write_text(json.dumps(d), encoding="utf-8")
+'
+output="$(run_provisioner "$state" --seed-client)"
+assert_eq "$(printf '%s\n' "$output" | sed '/^\[only on this realm/,$d' | grep -E '^  [-+~=] ')" \
+  "  + basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr" \
+  "a seed client created before the claim gets exactly that mapper planned"
+run_provisioner "$state" --seed-client --apply >/dev/null
+assert_eq "$(cat "${state}/rc")" "0" "and the apply verifies clean"
+assert_eq "$(query "$state" "mappers('basetool-seed')")" "['amr-hardcoded-otp']" "the seed client carries it again"
 output="$(run_provisioner "$state")"
 assert_contains "$output" "client 'basetool-seed' is not in the production shape" \
   "a later run without --seed-client reports the seed client and keeps it"
@@ -1427,6 +1452,44 @@ assert_eq "$(query "$state" "client('basetool-frontend')['redirectUris']")" \
   "['https://testing.example/login/oauth2/code/keycloak']" "only the exact callback is left"
 assert_eq "$(query "$state" "client('basetool-frontend')['attributes']['post.logout.redirect.uris']")" \
   "https://testing.example" "only the bare origin is a post-logout target"
+output="$(run_provisioner "$state" --apply)"
+assert_contains "$output" "No changes" "a second apply is empty"
+assert_eq "$(writes_in "$state")" "0" "and sends no write"
+rm -rf "$state"
+
+echo "27. an existing basetool-frontend gets the amr mapper, and a drifted one is corrected (REQ-SEC-082)"
+state="$(mktemp -d)"
+make_stub "$state" empty
+run_provisioner "$state" --apply >/dev/null
+edit_amr_mapper() {
+  STUB_STATE="$1" EDIT="$2" "$PYTHON" -c '
+import json, os, pathlib
+p = pathlib.Path(os.environ["STUB_STATE"]) / "state.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+fe = next(c["id"] for c in d["clients"] if c["clientId"] == "basetool-frontend")
+if os.environ["EDIT"] == "remove":
+    d["client_mappers"][fe] = [m for m in d["client_mappers"][fe] if m["name"] != "amr"]
+else:
+    next(m for m in d["client_mappers"][fe] if m["name"] == "amr")["config"]["id.token.claim"] = "true"
+p.write_text(json.dumps(d), encoding="utf-8")
+'
+}
+edit_amr_mapper "$state" remove
+before="$(cat "${state}/state.json")"
+output="$(run_provisioner "$state")"
+assert_eq "$(cat "${state}/rc")" "2" "a frontend without the amr mapper plans a change"
+assert_eq "$(printf '%s\n' "$output" | sed '/^\[only on this realm/,$d' | grep -E '^  [-+~=] ')" \
+  "  + basetool-frontend: mapper 'amr' -> oidc-amr-mapper" "the plan adds exactly the amr mapper"
+assert_eq "$(cat "${state}/state.json")" "$before" "the dry run writes nothing"
+output="$(run_provisioner "$state" --apply)"
+assert_eq "$(cat "${state}/rc")" "0" "the apply succeeds and verifies clean"
+assert_eq "$(query "$state" "'amr' in mappers('basetool-frontend')")" "True" "the frontend carries the amr mapper"
+edit_amr_mapper "$state" drift
+output="$(run_provisioner "$state")"
+assert_eq "$(printf '%s\n' "$output" | sed '/^\[only on this realm/,$d' | grep -E '^  [-+~=] ')" \
+  "  ~ basetool-frontend: mapper 'amr': id.token.claim: true -> false" "an amr mapper that also feeds the ID token is planned back"
+run_provisioner "$state" --apply >/dev/null
+assert_eq "$(cat "${state}/rc")" "0" "and corrected by the apply"
 output="$(run_provisioner "$state" --apply)"
 assert_contains "$output" "No changes" "a second apply is empty"
 assert_eq "$(writes_in "$state")" "0" "and sends no write"

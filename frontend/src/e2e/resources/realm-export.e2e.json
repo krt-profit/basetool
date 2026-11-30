@@ -1381,6 +1381,22 @@
           "name": "aud-basetool-backend",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "amr",
+            "claim.value": "[\"otp\"]",
+            "id.token.claim": "false",
+            "introspection.token.claim": "false",
+            "jsonType.label": "JSON",
+            "lightweight.claim": "false",
+            "userinfo.token.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "amr-hardcoded-otp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
         }
       ],
       "publicClient": false,

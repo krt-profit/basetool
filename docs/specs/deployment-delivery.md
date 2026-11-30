@@ -2674,6 +2674,12 @@ there.
   amendment 3, `REQ-SEC-071`) — an added field, not in the 2026-09-22 production snapshot, so that
   Keycloak's error pages for the web login link back to the app. Production carries it, equal to
   what the provisioner converges to.
+- **`basetool-frontend` carries the `amr` mapper** (`oidc-amr-mapper`, access token only;
+  REQ-SEC-082, ADR-0202 amendment 12): an added mapper that names the login's second factor, which
+  hardening step 11 marks on every OTP Form. A frontend without it gets
+  `+ basetool-frontend: mapper 'amr' -> oidc-amr-mapper`, a drifted one is corrected. Production and
+  the testing host get it before the release that relies on it
+  ([`deployment.md` → *Admin OTP in the access token*](../deployment.md#admin-otp-in-the-access-token-amr)).
 - **The retired Android client is deleted wherever it is found** (owner decision 2026-10-17,
   ADR-0268, ADR-0202 amendment 7, #2674): the client policy `krt-mobile-dpop-policy` is detached
   first, the client profile `krt-mobile-dpop` removed next, and the client `basetool-android` —
@@ -3631,6 +3637,9 @@ neither tool can reach production (ADR-0279).
   `provision-keycloak-realm.py --seed-client`, which refuses a production origin before it reads the
   realm. The testing backend accepts it through `BASETOOL_BACKEND_ACCEPTED_CLIENT_IDS` in the testing
   `basetool.env` (REQ-SEC-024); the release default stays `basetool-frontend,basetool-ingest-gateway`.
+  Its access tokens carry the hardcoded `amr: ["otp"]` (`amr-hardcoded-otp`, REQ-SEC-082) in place
+  of the second factor its password grant cannot present, so `seed-admin` keeps its admin rights
+  when the backend asks the token for one.
 - **It assigns the roles in the Basetool.** Keycloak holds no Basetool role (ADR-0355): `seed-admin`
   earns Admin as a subject of `APP_BOOTSTRAP_ADMIN_SUBS` in the testing `basetool.env` (REQ-SEC-088),
   and the seed then assigns every other planned role through `PUT /api/v1/users/{id}/roles/{role}`
