@@ -49,6 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class LoanerTextMappingsIntegrationTest {
 
   private static final String PREFIX = "Mappings test ";
+  private static final String NO_LOANER_CHANGE = " members=0 loanersAdded=0 loanersRemoved=0";
 
   @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerMatrixTextReads reads;
@@ -84,7 +85,7 @@ class LoanerTextMappingsIntegrationTest {
     assertThat(confirmed.version()).isGreaterThan(0);
     assertThat(audit("CATALOGUE_LOANER_TEXT_CONFIRMED", text.getId()))
         .containsEntry("subject_label", PREFIX + "Nautilus")
-        .containsEntry("details", "kind=SHIP to=" + sortedIds(nautilus, solstice));
+        .containsEntry("details", "kind=SHIP to=" + sortedIds(nautilus, solstice) + NO_LOANER_CHANGE);
   }
 
   @Test
@@ -163,11 +164,16 @@ class LoanerTextMappingsIntegrationTest {
     assertThat(unignored.status()).isEqualTo(LoanerTextStatus.CONFIRMED);
     assertThat(audit("CATALOGUE_LOANER_TEXT_REMAPPED", text.getId()))
         .containsEntry(
-            "details", "kind=SHIP from=" + first.getId() + " to=" + sortedIds(first, second));
+            "details",
+            "kind=SHIP from="
+                + first.getId()
+                + " to="
+                + sortedIds(first, second)
+                + NO_LOANER_CHANGE);
     assertThat(audit("CATALOGUE_LOANER_TEXT_IGNORED", text.getId()))
-        .containsEntry("details", "kind=SHIP from=" + sortedIds(first, second));
+        .containsEntry("details", "kind=SHIP from=" + sortedIds(first, second) + NO_LOANER_CHANGE);
     assertThat(audit("CATALOGUE_LOANER_TEXT_UNIGNORED", text.getId()))
-        .containsEntry("details", "kind=SHIP to=" + second.getId());
+        .containsEntry("details", "kind=SHIP to=" + second.getId() + NO_LOANER_CHANGE);
   }
 
   @Test

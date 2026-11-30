@@ -105,6 +105,18 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
+   * Locks a ship in share mode for a mission unit write that assigns it, so a retype or a concept
+   * mark that holds the row commits first and the write reads the ship's type as committed, and a
+   * retype that comes second waits for the write (REQ-HANGAR-006, REQ-P4K-080).
+   *
+   * @param id the ship's id
+   * @return the ship, locked in share mode for this transaction, if it exists
+   */
+  @Lock(LockModeType.PESSIMISTIC_READ)
+  @Query("SELECT s FROM Ship s WHERE s.id = :id")
+  Optional<Ship> lockForAssignment(@Param("id") UUID id);
+
+  /**
    * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
    * (REQ-XCH-017); nothing is locked.
    *

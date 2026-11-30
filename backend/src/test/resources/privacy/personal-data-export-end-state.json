@@ -295,6 +295,22 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "hangarLoaners",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "SYSTEM" ],
+    "rows" : [ {
+      "loaner_type" : "Zzz Export Loaner",
+      "location" : "Zzz Export Hub",
+      "fitted" : false,
+      "org_unit" : "IRIDIUM",
+      "granted_by" : "Zzz Export Hull",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "homeLocationChoices",
     "right" : "ART_15",
     "activity" : "OPERATIONS",

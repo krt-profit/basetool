@@ -74,30 +74,33 @@ public class HangarExportSections implements PersonalDataExportSection {
                     + " location, fitted mark and unit as the member set them.",
                 """
                 SELECT t.name AS loaner_type, l.name AS location, s.fitted, o.name AS org_unit,
-                       (SELECT string_agg(DISTINCT gt.name, ', ' ORDER BY gt.name)
-                          FROM ship g
-                          JOIN ship_type gt ON gt.id = g.ship_type_id
-                          JOIN loaner_matrix_text_ship_type sm ON sm.ship_type_id = gt.id
-                          JOIN loaner_matrix_text st ON st.id = sm.text_id
-                               AND st.kind = 'SHIP' AND st.resolution = 'CONFIRMED'
-                          JOIN loaner_matrix_row r ON r.ship_text = st.text
-                          JOIN loaner_matrix_row_loaner rl ON rl.row_id = r.id
-                          JOIN loaner_matrix_text lt ON lt.text = rl.loaner_text
-                               AND lt.kind = 'LOANER' AND lt.resolution = 'CONFIRMED'
-                          JOIN loaner_matrix_text_ship_type lm ON lm.text_id = lt.id
-                               AND lm.ship_type_id = s.ship_type_id
-                         WHERE g.owner_id = s.owner_id AND g.origin <> 'LOANER'
-                           AND (gt.concept_override = 'CONCEPT_SHIP'
-                                OR (gt.concept_override = 'AUTOMATIC' AND gt.loaner_matrix_grants
-                                    AND gt.p4k_uuid IS NULL))
-                           AND r.revision_id = (SELECT a.revision_id
-                                                  FROM loaner_matrix_application a
-                                                 ORDER BY a.applied_at DESC LIMIT 1)) AS granted_by,
-                       s.created_at, s.updated_at
+                       gb.granted_by, s.created_at, s.updated_at
                 FROM ship s
                   LEFT JOIN ship_type t ON t.id = s.ship_type_id
                   LEFT JOIN location l ON l.id = s.location_id
                   LEFT JOIN org_unit o ON o.id = s.owning_org_unit_id
+                  LEFT JOIN (
+                    SELECT lm.ship_type_id AS loaner_type_id,
+                           string_agg(DISTINCT gt.name, ', ' ORDER BY gt.name) AS granted_by
+                    FROM ship g
+                      JOIN ship_type gt ON gt.id = g.ship_type_id
+                      JOIN loaner_matrix_text_ship_type sm ON sm.ship_type_id = gt.id
+                      JOIN loaner_matrix_text st ON st.id = sm.text_id
+                           AND st.kind = 'SHIP' AND st.resolution = 'CONFIRMED'
+                      JOIN loaner_matrix_row r ON r.ship_text = st.text
+                      JOIN loaner_matrix_row_loaner rl ON rl.row_id = r.id
+                      JOIN loaner_matrix_text lt ON lt.text = rl.loaner_text
+                           AND lt.kind = 'LOANER' AND lt.resolution = 'CONFIRMED'
+                      JOIN loaner_matrix_text_ship_type lm ON lm.text_id = lt.id
+                    WHERE g.owner_id = :userId AND g.origin <> 'LOANER'
+                      AND (gt.concept_override = 'CONCEPT_SHIP'
+                           OR (gt.concept_override = 'AUTOMATIC' AND gt.loaner_matrix_grants
+                               AND gt.p4k_uuid IS NULL))
+                      AND r.revision_id = (SELECT a.revision_id
+                                             FROM loaner_matrix_application a
+                                            ORDER BY a.applied_at DESC LIMIT 1)
+                    GROUP BY lm.ship_type_id
+                  ) gb ON gb.loaner_type_id = s.ship_type_id
                 WHERE s.owner_id = :userId AND s.origin = 'LOANER' ORDER BY s.created_at
                 """)
             .processedAs(
@@ -106,10 +109,6 @@ public class HangarExportSections implements PersonalDataExportSection {
                 "loaner_type",
                 "ship_type.name: a hull from the synced catalogue, as for hangar.ship_type.")
             .keeping("location", "location.name; see warehouseContributions.location.")
-            .keeping("org_unit", "org_unit.name; see orgUnitMemberships.org_unit.")
-            .keeping(
-                "granted_by",
-                "ship_type.name of the member's own ships whose type the applied loaner matrix"
-                    + " grants the loaner for; catalogue names, no free text."));
+            .keeping("org_unit", "org_unit.name; see orgUnitMemberships.org_unit."));
   }
 }
