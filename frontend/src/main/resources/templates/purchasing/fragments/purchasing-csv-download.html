@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="csvDownload(from, to)" class="purchasing-csv-download" data-testid="purchasing-report-csv-download">
+    <a class="btn btn-ghost" id="purchasing-report-csv" data-testid="purchasing-report-csv"
+       th:href="@{/api/proxy/purchasing/report/export(from=${from},to=${to})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-download"/></svg> <span th:text="#{purchasing.report.csv}">CSV</span></a>
+    <th:block th:replace="~{kernel/fragments/scu-hint :: fieldHint('purchasing.report.csv.hint')}"></th:block>
+</span>
+</body>
+</html>

@@ -67,6 +67,18 @@ ${RT_CLI} exec -i db-backend sh -c \
     fail "createdb failed; the writers stay stopped until the database exists again"
   }
 
+log "handing the new database to the backend's owner role (REQ-DATA-050)"
+# shellcheck disable=SC2016
+${RT_CLI} exec -i db-backend sh -c \
+  'set -- /docker-entrypoint-initdb.d/*.sql; [ -f "$1" ] || { echo "no init script is mounted" >&2; exit 1; }
+   for f in "$@"; do
+     PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1
+   done' \
+  || {
+    STOPPED=false
+    fail "the init scripts failed; the writers stay stopped until the owner role owns the database"
+  }
+
 restart_writers
 trap - EXIT
 log "done: Flyway rebuilds the schema on the backend's start; re-seed with scripts/seed-briefing.py"

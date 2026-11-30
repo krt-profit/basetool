@@ -290,6 +290,11 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    denied` per entry. Verify the payload instead — every expected file present and non-empty, and
    `gzip -t` on each archive.
 
+   Step 6 needs `scripts/db-owner-migration.sql` of the deployed release, which no host script
+   carries. Copy it from a checkout of that release tag (`scp scripts/db-owner-migration.sql
+   greluc@<host>:`), then
+   `install -m 0644 /home/greluc/db-owner-migration.sql /var/lib/basetool/backup/restore/`.
+
 2. **Restore host config** from `${R}/config/`:
 
    ```bash
@@ -368,12 +373,23 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
      > "${R}/erased-accounts.current.txt" || echo "current database unreadable -- use the other sources of step 7"
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists "$POSTGRES_DB"'
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 "$POSTGRES_DB"'
+   ${PODMAN} exec -i db-backend sh -c 'for f in /docker-entrypoint-initdb.d/*.sql; do PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1; done'
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --no-owner -d "$POSTGRES_DB"' < "${R}/krt_basetool.dump"
+   ${PODMAN} exec -i db-backend sh -c 'psql -X -U "$POSTGRES_USER" -p 15432 -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v mode=apply -f -' \
+     < /var/lib/basetool/backup/restore/db-owner-migration.sql
    # repeat for db-keycloak on port 15433 with keycloak.dump
    ```
 
    > Restore Keycloak from **`keycloak.dump`**, not `realm-export.json` — the dump is the source of
    > truth (live client secrets + users); the export only seeds an empty realm.
+
+   The services log in as owner roles, not as the superuser (REQ-DATA-050). The init scripts, run
+   again on the recreated database, make the role of `BACKEND_DB_USER` / `KEYCLOAK_DB_USER` its owner
+   with the password from the restored `basetool.env` (and create the backend's extensions); the
+   restore runs as the superuser, so `db-owner-migration.sql` then hands it every restored object. It
+   ends with `summary|changed=<n>|foreign=0`; without it the backend's Flyway and Keycloak's
+   Liquibase fail on objects they do not own. Run it again without `-v mode=apply` to see
+   `summary|pending=0|foreign=0`.
 
 7. **Re-apply the deletions made since the snapshot** before any member can sign in. The privacy
    policy promises it (section 17), and both restored databases still hold every account deleted
@@ -423,7 +439,9 @@ compromise** (ransomware, intrusion — as opposed to hardware loss or an accide
 secrets must be assumed exposed: **rotate them once the stack is back up** (REQ-OPS-010). At
 minimum —
 
-- the backend/Keycloak **database passwords** (`POSTGRES_PASSWORD`, `KC_POSTGRES_PASSWORD`) and the
+- the backend/Keycloak **database passwords** (`POSTGRES_PASSWORD`, `KC_POSTGRES_PASSWORD`, and the
+  owner roles' `BACKEND_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, set in the database with `\password`
+  as in [`deployment.md` → *Service database logins*](deployment.md#service-database-logins)) and the
   **Redis passwords** (`REDIS_SESSION_PASSWORD`, `REDIS_SESSION_EXPORTER_PASSWORD`,
   `REDIS_SESSION_FRONTEND_PASSWORD`, `REDIS_PASSWORD`, `REDIS_EXPORTER_PASSWORD` and the per-service
   `REDIS_FRONTEND_PASSWORD` / `_BACKEND_` / `_INGEST_`) in `/etc/basetool/basetool.env`,

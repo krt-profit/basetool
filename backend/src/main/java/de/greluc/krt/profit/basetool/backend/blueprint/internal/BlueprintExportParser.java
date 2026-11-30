@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ParsedEntry;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.io.IOException;
@@ -44,7 +45,8 @@ import tools.jackson.databind.ObjectMapper;
  * Parses an uploaded blueprint export into de-duplicated {@link ParsedEntry} records (REQ-INV-014).
  *
  * <p>Accepts a {@code {"blueprints": [...]}} object or a bare array. The upload is capped at {@link
- * #MAX_IMPORT_BYTES} and {@link #MAX_IMPORT_ENTRIES} distinct entries.
+ * #MAX_IMPORT_BYTES}, {@link #MAX_IMPORT_ENTRIES} distinct entries and {@link #MAX_NAME_LENGTH}
+ * characters per product name.
  */
 @Slf4j
 public final class BlueprintExportParser {
@@ -63,6 +65,14 @@ public final class BlueprintExportParser {
    */
   private static final int MAX_IMPORT_ENTRIES = 20_000;
 
+  /**
+   * Longest product name an entry may carry, in characters: the width of {@code
+   * blueprint.output_name} and {@code blueprint_external_alias.external_name}, so a longer name can
+   * neither name a product nor be learned as an alias. Checked before any matching, it also bounds
+   * the cost of each fuzzy comparison.
+   */
+  static final int MAX_NAME_LENGTH = DtoConstraints.MAX_NAME;
+
   private BlueprintExportParser() {}
 
   /**
@@ -75,7 +85,8 @@ public final class BlueprintExportParser {
    * @param file the uploaded blueprint export JSON
    * @return parsed entries in first-seen order, possibly empty
    * @throws BadRequestException if the file is empty, too large, not valid JSON, holds an entry of
-   *     the wrong shape, or carries no blueprint array
+   *     the wrong shape, carries no blueprint array, more than {@link #MAX_IMPORT_ENTRIES} distinct
+   *     entries or a kept entry whose trimmed name is longer than {@link #MAX_NAME_LENGTH}
    */
   public static @NotNull List<ParsedEntry> parse(
       @NotNull ObjectMapper objectMapper, @NotNull MultipartFile file) {
@@ -113,6 +124,13 @@ public final class BlueprintExportParser {
         continue;
       }
       String name = entry.productName().trim();
+      if (name.length() > MAX_NAME_LENGTH) {
+        log.info(
+            "Blueprint import: a name of {} characters refused, the cap is {}",
+            name.length(),
+            MAX_NAME_LENGTH);
+        throw new BadRequestException("error.personalBlueprint.import.nameTooLong");
+      }
       String tag = StringNormalization.trimToNull(entry.tag());
       Instant acquiredAt = acquiredAtOf(entry);
       String dedupKey = tag != null ? "t:" + tag.toLowerCase(Locale.ROOT) : "n:" + name;
@@ -157,7 +175,7 @@ public final class BlueprintExportParser {
    * @throws JacksonException if an entry does not bind to {@link BlueprintExportEntryDto}
    */
   private static @Nullable List<BlueprintExportEntryDto> bindEntries(
-      @NotNull ObjectMapper objectMapper, @Nullable JsonNode root) {
+      @NotNull ObjectMapper objectMapper, @Nullable JsonNode root) throws JacksonException {
     if (root != null && root.isArray()) {
       return objectMapper.convertValue(root, new TypeReference<List<BlueprintExportEntryDto>>() {});
     }
