@@ -96,7 +96,7 @@ class BankOpenRequestCapConcurrencyTest {
   @Test
   void aRaiseThatRacesTheLastFreeSlotIsRefusedWithTheCap() throws Exception {
     seed();
-    BankActor actor = actors.forExchange(member);
+    BankActor actor = actors.withoutAdmin(member);
     for (int held = 1; held < properties.openRequestCap(); held++) {
       asMember(() -> writes.raise(actor, deposit(), CLIENT, null));
     }

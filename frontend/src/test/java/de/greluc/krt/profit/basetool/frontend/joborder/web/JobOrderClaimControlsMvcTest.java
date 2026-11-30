@@ -107,6 +107,7 @@ class JobOrderClaimControlsMvcTest {
             false,
             (true || false || false),
             true,
+            false,
             false));
   }
 

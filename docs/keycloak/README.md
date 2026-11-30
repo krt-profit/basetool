@@ -110,6 +110,14 @@ not hand-edit the output, and do not cross-contaminate it with this reference.
 > the mapper here breaks every e2e test with a 401 — `E2eAudienceEnforcementParityTest` fails first
 > with an explanation.
 
+> **And one thing they deliberately do not: the `amr` claim.** The backend grants the stored `Admin`
+> only to a token whose `amr` lists `otp` (REQ-SEC-082, ADR-0427). Production gets the claim from
+> Keycloak's AMR mapper after a real OTP step; the e2e and sandbox realms' `basetool-frontend`
+> carries a hardcoded `amr: ["otp"]` (`amr-hardcoded-otp`, added by
+> `build-sandbox-realm.py`, whose self-test requires it) instead, so the throwaway admins sign in
+> without a device and still reach the admin surfaces. Never copy it into a real realm: it would
+> attest a factor nobody presented.
+
 ## Provenance & sanitization
 
 `realm-config.reference.json` is **generated**, not hand-edited. Refresh it with:

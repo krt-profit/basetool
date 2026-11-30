@@ -26,7 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The one place the exchange builds the bank actor of a caller: {@link BankActors#forExchange} for
+ * The one place the exchange builds the bank actor of a caller: {@link BankActors#withoutAdmin} for
  * the admitted member, so every bank read and write of the exchange decides for the member's roles
  * without Admin, their memberships and grants (REQ-BXCH-001).
  */
@@ -44,6 +44,6 @@ class ExchangeBankActors {
    */
   @NotNull
   BankActor of(@NotNull ExchangeCaller caller) {
-    return bankActors.forExchange(caller.member());
+    return bankActors.withoutAdmin(caller.member());
   }
 }

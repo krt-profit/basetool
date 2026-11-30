@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.bank.internal;
 
-import de.greluc.krt.profit.basetool.backend.bank.api.BankActors;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankBookingRequestType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedAttempt;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedEffectHandler;
@@ -48,7 +47,6 @@ class BankLinkedDecisions {
   private final BankLinkedAttemptRepository attempts;
   private final ObjectProvider<BankLinkedEffectHandler> handlers;
   private final BankCaller caller;
-  private final BankActors actors;
   private final BankAccessRules policy;
 
   /**
@@ -160,7 +158,7 @@ class BankLinkedDecisions {
   @NotNull
   BankStaffRights rights() {
     UUID actor = caller.userId();
-    return policy.staffRights(actor == null ? caller.actor() : actors.of(actor));
+    return policy.staffRights(actor == null ? caller.actor() : caller.freshActorOf(actor));
   }
 
   /**

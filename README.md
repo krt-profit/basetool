@@ -335,6 +335,8 @@ pathlib.Path("realm-export.json").write_text(json.dumps(realm, indent=2), encodi
 PY
 ```
 
+The backend grants the Basetool's `Admin` role only to an access token whose `amr` claim lists `otp` (REQ-SEC-082, ADR-0427). A test realm that should sign an admin in as admin needs that claim on `basetool-frontend`: the AMR mapper with an OTP step, as the hardening script sets up, or — for a throwaway realm only — the hardcoded `amr` claim the E2E and exchange sandbox realms carry (mapper `amr-hardcoded-otp`, added by `scripts/build-sandbox-realm.py`). Without it the admin keeps their other roles and sees the step-up notice.
+
 If you only need the stack to *start* (health checks, a UI smoke test that does not log in), a minimal realm is enough — `{"realm": "basetool", "enabled": true, "sslRequired": "none", "clients": [...], "users": [...]}` with the two clients `basetool-backend` and `backend-service`, the latter with `serviceAccountsEnabled: true` and its secret matching `KEYCLOAK_ADMIN_CLIENT_SECRET`.
 
 `POSTGRES_DB` is not free-form: the backend's `application-dev.yml` names `krt_basetool`, and although the compose-supplied `SPRING_DATASOURCE_URL` environment variable overrides that, keeping the two aligned avoids a confusing "database does not exist" on first boot.

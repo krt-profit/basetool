@@ -668,6 +668,11 @@ protection for a host that has not got the check yet, and it is how the first in
 > split, Rocky 10.3 with Podman 6, both hosts) →
 > [`RELEASE_1.26.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.26.0_PRODUCTION_RUNBOOK.md).
 
+> [!warning] The first release with ADR-0427 waits for the realm
+> It grants `Admin` only to a token that attests the OTP, so it is promoted only after the
+> provisioner and hardening run that adds the AMR mapper, and after the token check of
+> [*Admin needs the second factor in the token*](#admin-needs-the-second-factor-in-the-token-adr-0427).
+
 ```bash
 gh workflow run promote.yml -f version=1.9.3
 gh workflow run promote.yml -f version=1.9.3 -f host_scripts_installed=true   # after the role run, when the host-scripts job asked for it
@@ -1792,6 +1797,34 @@ whoever withdraws it unmaps the realm role; an admin without the realm role is n
 second factor. To check that both agree, compare a read-only count of the `ADMIN` holders in
 `user_roles` against *Realm roles → `Admin` → Users in role*. The one-time switch to this model is
 recorded in [`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md).
+
+#### Admin needs the second factor in the token (ADR-0427)
+
+The backend grants the stored `Admin` only to an access token whose `amr` claim lists `otp`
+(REQ-SEC-082). Keycloak writes that claim only once the realm carries the AMR mapper on
+`basetool-frontend` and the OTP references of the hardened admin flows, which the provisioner and
+hardening run adds (its own runbook step). **The first release carrying ADR-0427 reaches
+production only after that run.** Promoted before it, every admin keeps their member rights but
+loses `Admin` and sees the step-up notice until the run is done; nothing else breaks.
+
+Before promoting, verify that tokens carry the claim:
+
+1. Read-only, on production: the frontend client's mappers list the AMR mapper with the access-token
+   claim on —
+   `kcadm.sh get clients -r basetool -q clientId=basetool-frontend --fields id`, then
+   `kcadm.sh get clients/<id>/protocol-mappers/models -r basetool --fields name,protocolMapper,config`;
+   expected: one entry with `"protocolMapper" : "oidc-amr-mapper"` and
+   `"access.token.claim" : "true"`.
+2. On the testing host, with the release promoted to testing first: sign in as a test admin with the
+   OTP. The admin menu is there and no *Mit zweitem Faktor anmelden* notice shows — the backend saw
+   `"amr":["otp"]`. A notice after an OTP sign-in means the token lacks the claim: fix the realm
+   before promoting.
+
+**After promoting**, sign in on production with the OTP and check the same: admin menu, no notice.
+The panel *Admin role withheld for want of a second factor/hour* (Basetool operations dashboard,
+`basetool_admin_second_factor_withheld_total`) stays flat while admins sign in with the OTP.
+**Rollback:** the change carries no migration, so promoting the previous release restores the old
+behaviour; running the realm step is the fix forward.
 
 ### Updating the operational scripts and units
 

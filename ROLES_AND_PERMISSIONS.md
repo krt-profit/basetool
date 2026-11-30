@@ -250,6 +250,14 @@ in the web UI within a minute; neither the login nor the roster sync writes a ro
 only the realm role `Admin`, as the condition of the admin OTP (REQ-SEC-082): whoever gives or
 withdraws the Basetool's `Admin` maps or unmaps it there by hand; the Basetool never reads it.
 
+**`Admin` requires the second factor** (REQ-SEC-082, ADR-0427): the stored `Admin` grants
+`ROLE_ADMIN` and the permissions only it carries only when the access token's `amr` claim lists
+`otp`, i.e. the admin signed in with the OTP. Without it the request holds the member's other roles,
+the memberships they unlock and the marker `ADMIN_SECOND_FACTOR_REQUIRED`, which no gate matches;
+the bank's actor drops `Admin` too, the web shows no admin surface and offers *Mit zweitem Faktor
+anmelden*. An admin who holds no other role is not a role-less account: they see the notice, not
+the no-role page. Every "Admin" column below assumes the second factor.
+
 ### Role hierarchy (backend + frontend identical)
 
 ```

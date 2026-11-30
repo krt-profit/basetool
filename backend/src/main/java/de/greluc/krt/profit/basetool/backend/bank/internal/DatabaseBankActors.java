@@ -68,7 +68,7 @@ class DatabaseBankActors implements BankActors {
 
   @Override
   @NotNull
-  public BankActor forExchange(@NotNull UUID userId) {
+  public BankActor withoutAdmin(@NotNull UUID userId) {
     return load(userId, Set.of(Roles.ADMIN));
   }
 

@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The bank reads of the exchange (REQ-BXCH-002): builds the member's actor without the Admin role
- * ({@link BankActors#forExchange}), asks {@link BankAccountReads}, which the bank access policy
+ * ({@link BankActors#withoutAdmin}), asks {@link BankAccountReads}, which the bank access policy
  * decides, and shapes the allow-listed answers. A hidden, closed or unknown account answers the
  * same {@code 404 NOT_FOUND}; a counterparty who withholds their name loses the handle
  * (REQ-XCH-044). Every read served and every {@code 404} is counted (REQ-OBS-024).

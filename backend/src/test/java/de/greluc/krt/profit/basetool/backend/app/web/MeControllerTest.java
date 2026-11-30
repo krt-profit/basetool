@@ -255,6 +255,21 @@ class MeControllerTest {
     verify(authHelperService).isAdmin();
   }
 
+  /**
+   * The step-up flag is the authentication's own answer, on the capabilities read and inside the
+   * layout read alike (REQ-SEC-082).
+   */
+  @Test
+  void getCapabilities_adminSecondFactorRequiredFollowsTheWithheldAdminRole() {
+    when(authHelperService.adminSecondFactorRequired()).thenReturn(true);
+    assertTrue(controller.getCapabilities().adminSecondFactorRequired());
+    assertTrue(
+        controller.getLayout(null, UUID.randomUUID()).capabilities().adminSecondFactorRequired());
+
+    when(authHelperService.adminSecondFactorRequired()).thenReturn(false);
+    assertFalse(controller.getCapabilities().adminSecondFactorRequired());
+  }
+
   @Test
   void getCapabilities_canMarkStolenIsTheServerSwitch() {
     when(inventoryProperties.stolenMarkingEnabled()).thenReturn(true);
