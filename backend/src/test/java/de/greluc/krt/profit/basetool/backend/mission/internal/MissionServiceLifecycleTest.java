@@ -163,7 +163,7 @@ class MissionServiceLifecycleTest {
       Mission sub = new Mission();
       sub.setId(UUID.randomUUID());
       sub.setParent(mission);
-      mission.getSubMissions().add(sub);
+      mission.addSubMission(sub);
 
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(mission));
 
@@ -180,7 +180,7 @@ class MissionServiceLifecycleTest {
 
       Mission sub = new Mission();
       sub.setParent(mission);
-      mission.getSubMissions().add(sub);
+      mission.addSubMission(sub);
 
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(mission));
 
@@ -230,7 +230,7 @@ class MissionServiceLifecycleTest {
       Mission mission = newMission();
       MissionFrequency freq = new MissionFrequency();
       freq.setId(frequencyId);
-      mission.getFrequencies().add(freq);
+      mission.addFrequency(freq);
 
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(mission));
 
@@ -245,7 +245,7 @@ class MissionServiceLifecycleTest {
       Mission mission = newMission();
       MissionFrequency unsaved = new MissionFrequency();
       unsaved.setId(null);
-      mission.getFrequencies().add(unsaved);
+      mission.addFrequency(unsaved);
 
       when(missionRepository.findById(MISSION_ID)).thenReturn(Optional.of(mission));
 

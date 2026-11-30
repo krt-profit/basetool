@@ -185,7 +185,7 @@ class JobOrderItemHandoverPlanningIntegrationTest extends MaterialContributionTe
     return transactionTemplate.execute(_ -> {
       var order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
       order.setType(JobOrderType.ITEM);
-      order.getMaterials().clear();
+      order.clearMaterials();
       List<Source> result = new ArrayList<>();
       for (int index = 0; index < 2; index++) {
         GameItem item = new GameItem();
@@ -196,15 +196,13 @@ class JobOrderItemHandoverPlanningIntegrationTest extends MaterialContributionTe
         blueprint.setOutputItem(item);
         blueprint.setOutputName(item.getName());
         blueprint = blueprints.saveAndFlush(blueprint);
-        JobOrderItem line =
+        order.addItem(
             JobOrderItem.builder()
-                .jobOrder(order)
                 .gameItem(item)
                 .blueprint(blueprint)
                 .amount(3)
                 .manufacturedAmount(2)
-                .build();
-        order.getItems().add(line);
+                .build());
       }
       jobOrderRepository.saveAndFlush(order);
       for (var line : order.getItems()) {

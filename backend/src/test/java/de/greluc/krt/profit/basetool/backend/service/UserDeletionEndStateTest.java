@@ -354,7 +354,7 @@ class UserDeletionEndStateTest {
     admin.setUsername("end-admin-" + tag);
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     return userRepository.save(admin);
   }
 
@@ -513,8 +513,8 @@ class UserDeletionEndStateTest {
     mission.setName("End Mission " + tag);
     mission.setStatus("PLANNED");
     mission.setIsInternal(false);
-    mission.getManagers().add(leaver);
-    mission.getManagers().add(stayer);
+    mission.addManager(leaver);
+    mission.addManager(stayer);
     Operation operation = new Operation();
     operation.setName("End Operation " + tag);
     operation.setStatus(OperationStatus.ACTIVE);
@@ -524,12 +524,12 @@ class UserDeletionEndStateTest {
     gone.setMission(mission);
     gone.setUser(leaver);
     gone.setComment("leaver comment " + tag);
-    mission.getParticipants().add(gone);
+    mission.addParticipant(gone);
     MissionParticipant kept = new MissionParticipant();
     kept.setMission(mission);
     kept.setUser(stayer);
     kept.setComment("stayer comment " + tag);
-    mission.getParticipants().add(kept);
+    mission.addParticipant(kept);
     mission = missionRepository.save(mission);
     goneParticipantId = gone.getId();
     missionService.updateMissionOwner(mission.getId(), leaver.getId(), 0L);

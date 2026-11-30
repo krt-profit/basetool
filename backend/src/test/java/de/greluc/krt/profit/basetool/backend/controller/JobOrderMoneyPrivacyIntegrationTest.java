@@ -950,7 +950,7 @@ class JobOrderMoneyPrivacyIntegrationTest {
 
   private UUID member(String name) {
     User user = account(name);
-    user.getRoles().add(roles.findByNameIgnoreCase(Roles.ADMIN).orElseThrow());
+    user.addRole(roles.findByNameIgnoreCase(Roles.ADMIN).orElseThrow());
     OrgUnitMembership membership = new OrgUnitMembership();
     membership.setId(new OrgUnitMembershipId(user.getId(), requester));
     membership.setUser(user);

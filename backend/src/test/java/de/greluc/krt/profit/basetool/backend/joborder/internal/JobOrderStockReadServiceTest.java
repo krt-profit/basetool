@@ -111,7 +111,7 @@ class JobOrderStockReadServiceTest {
     slice.setJobOrderId(jobOrder.getId());
     slice.setAmount(3.0);
     slice.setDelivered(true);
-    item.getJobOrderAllocations().add(slice);
+    item.addJobOrderAllocation(slice);
 
     when(jobOrderRepository.findById(jobOrderId)).thenReturn(Optional.of(jobOrder));
     when(inventoryItemRepository.findByJobOrderIdOrdered(jobOrderId)).thenReturn(List.of(item));
@@ -165,7 +165,7 @@ class JobOrderStockReadServiceTest {
       slice.setJobOrderId(((JobOrder) sliceSpec[0]).getId());
       slice.setAmount((Double) sliceSpec[1]);
       slice.setDelivered((Boolean) sliceSpec[2]);
-      row.getJobOrderAllocations().add(slice);
+      row.addJobOrderAllocation(slice);
     }
     return row;
   }

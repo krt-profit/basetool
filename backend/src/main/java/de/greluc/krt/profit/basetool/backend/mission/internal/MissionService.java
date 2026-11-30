@@ -645,10 +645,7 @@ public class MissionService implements MissionCommands {
 
     missionDeletionObserver.beforeMissionDelete(missionId);
 
-    if (mission.getSubMissions() != null) {
-      mission.getSubMissions().forEach(sub -> sub.setParent(null));
-      mission.getSubMissions().clear();
-    }
+    mission.detachSubMissions();
 
     missionRepository.delete(mission);
     notificationPublisher.deleted(mission, deletedParticipants);
@@ -753,10 +750,9 @@ public class MissionService implements MissionCommands {
     Mission mission = Entities.require(missionRepository.findById(missionId), "Mission not found");
 
     MissionFrequency freq = new MissionFrequency();
-    freq.setMission(mission);
     freq.setName(name.trim());
     freq.setValue(value);
-    mission.getFrequencies().add(freq);
+    mission.addFrequency(freq);
     MissionFrequency saved = missionFrequencyRepository.save(freq);
 
     auditRecorder.record(
@@ -827,9 +823,7 @@ public class MissionService implements MissionCommands {
   public Mission removeMissionFrequency(@NotNull UUID missionId, @NotNull UUID frequencyId) {
     Mission mission = Entities.require(missionRepository.findById(missionId), "Mission not found");
 
-    boolean removed =
-        mission.getFrequencies().removeIf(f -> f.getId() != null && f.getId().equals(frequencyId));
-    if (!removed) {
+    if (!mission.removeFrequency(frequencyId)) {
       throw new NotFoundException("Frequency not found in this mission");
     }
 

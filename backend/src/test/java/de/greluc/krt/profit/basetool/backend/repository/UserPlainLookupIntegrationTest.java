@@ -35,8 +35,9 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceUnitUtil;
 import java.util.UUID;
-import org.hibernate.Hibernate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,7 @@ class UserPlainLookupIntegrationTest {
   @Autowired private TransactionTemplate transactionTemplate;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private WebApplicationContext context;
+  @Autowired private EntityManagerFactory entityManagerFactory;
 
   private final JsonMapper objectMapper = JsonMapper.builder().build();
 
@@ -82,7 +84,7 @@ class UserPlainLookupIntegrationTest {
       User user = new User();
       user.setId(UUID.randomUUID());
       user.setUsername("plain-lookup-" + UUID.randomUUID());
-      user.getRoles().add(role);
+      user.addRole(role);
       userId = userRepository.save(user).getId();
       ShipType type = new ShipType();
       type.setName("Plain lookup " + UUID.randomUUID());
@@ -103,9 +105,10 @@ class UserPlainLookupIntegrationTest {
   void plainLookupLeavesRolesLazy_graphedLookupFetchesThem() {
     User plain = userRepository.findPlainById(userId).orElseThrow();
     User graphed = userRepository.findById(userId).orElseThrow();
+    PersistenceUnitUtil loadState = entityManagerFactory.getPersistenceUnitUtil();
 
-    assertThat(Hibernate.isInitialized(plain.getRoles())).isFalse();
-    assertThat(Hibernate.isInitialized(graphed.getRoles())).isTrue();
+    assertThat(loadState.isLoaded(plain, "roles")).isFalse();
+    assertThat(loadState.isLoaded(graphed, "roles")).isTrue();
     assertThat(graphed.getRoles()).extracting(Role::getName).contains(roleName);
   }
 

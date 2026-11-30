@@ -131,7 +131,7 @@ class UserDeletionForeignKeyIntegrityTest {
     admin.setUsername("fk-admin-" + tag);
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     userRepository.save(admin);
 
     User exMember = new User();
@@ -286,7 +286,7 @@ class UserDeletionForeignKeyIntegrityTest {
     admin.setUsername("mem-admin-" + tag);
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     userRepository.save(admin);
 
     User exMember = new User();
@@ -352,7 +352,7 @@ class UserDeletionForeignKeyIntegrityTest {
     admin.setUsername("purge-admin-" + tag);
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     userRepository.save(admin);
 
     User exMember = new User();

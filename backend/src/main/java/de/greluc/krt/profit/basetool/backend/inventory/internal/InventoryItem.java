@@ -54,6 +54,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -266,7 +267,51 @@ public class InventoryItem extends AbstractEntity<UUID> implements StockRow {
   @BatchSize(size = 100)
   @OrderBy("createdAt ASC, id ASC")
   @ToString.Exclude
+  @Getter(AccessLevel.NONE)
   private List<InventoryJobOrderAllocation> jobOrderAllocations = new ArrayList<>();
+
+  /**
+   * Returns the job-order slices as a read-only view; a slice is added or removed only through
+   * {@link #addJobOrderAllocation}, {@link #removeJobOrderAllocation} and {@link
+   * #removeJobOrderAllocationsIf}.
+   *
+   * @return the unmodifiable view of the slices, oldest first
+   */
+  @NotNull
+  @UnmodifiableView
+  public List<InventoryJobOrderAllocation> getJobOrderAllocations() {
+    return Collections.unmodifiableList(jobOrderAllocations);
+  }
+
+  /**
+   * Adds a job-order slice to this entry.
+   *
+   * @param slice the slice, already pointing at this entry
+   */
+  public void addJobOrderAllocation(@NotNull InventoryJobOrderAllocation slice) {
+    jobOrderAllocations.add(slice);
+  }
+
+  /**
+   * Removes a job-order slice from this entry; the orphan removal deletes its row.
+   *
+   * @param slice the slice
+   * @return {@code true} when the entry held the slice
+   */
+  public boolean removeJobOrderAllocation(@NotNull InventoryJobOrderAllocation slice) {
+    return jobOrderAllocations.remove(slice);
+  }
+
+  /**
+   * Removes every job-order slice the filter matches; the orphan removal deletes their rows.
+   *
+   * @param filter selects the slices to remove
+   * @return {@code true} when a slice was removed
+   */
+  public boolean removeJobOrderAllocationsIf(
+      @NotNull Predicate<? super InventoryJobOrderAllocation> filter) {
+    return jobOrderAllocations.removeIf(filter);
+  }
 
   /**
    * The mission quantity slices of this entry (Variante C, REQ-INV-027) — the mission counterpart
@@ -278,7 +323,51 @@ public class InventoryItem extends AbstractEntity<UUID> implements StockRow {
   @BatchSize(size = 100)
   @OrderBy("createdAt ASC, id ASC")
   @ToString.Exclude
+  @Getter(AccessLevel.NONE)
   private List<InventoryMissionAllocation> missionAllocations = new ArrayList<>();
+
+  /**
+   * Returns the mission slices as a read-only view; a slice is added or removed only through {@link
+   * #addMissionAllocation}, {@link #removeMissionAllocation} and {@link
+   * #removeMissionAllocationsIf}.
+   *
+   * @return the unmodifiable view of the slices, oldest first
+   */
+  @NotNull
+  @UnmodifiableView
+  public List<InventoryMissionAllocation> getMissionAllocations() {
+    return Collections.unmodifiableList(missionAllocations);
+  }
+
+  /**
+   * Adds a mission slice to this entry.
+   *
+   * @param slice the slice, already pointing at this entry
+   */
+  public void addMissionAllocation(@NotNull InventoryMissionAllocation slice) {
+    missionAllocations.add(slice);
+  }
+
+  /**
+   * Removes a mission slice from this entry; the orphan removal deletes its row.
+   *
+   * @param slice the slice
+   * @return {@code true} when the entry held the slice
+   */
+  public boolean removeMissionAllocation(@NotNull InventoryMissionAllocation slice) {
+    return missionAllocations.remove(slice);
+  }
+
+  /**
+   * Removes every mission slice the filter matches; the orphan removal deletes their rows.
+   *
+   * @param filter selects the slices to remove
+   * @return {@code true} when a slice was removed
+   */
+  public boolean removeMissionAllocationsIf(
+      @NotNull Predicate<? super InventoryMissionAllocation> filter) {
+    return missionAllocations.removeIf(filter);
+  }
 
   /**
    * The donation quantity slices of this entry (REQ-INV-057): what its owner pledged as a donation

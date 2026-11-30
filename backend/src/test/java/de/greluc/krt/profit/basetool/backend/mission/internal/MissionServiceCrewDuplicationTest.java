@@ -75,16 +75,16 @@ class MissionServiceCrewDuplicationTest {
 
     MissionUnit unit = new MissionUnit();
     unit.setId(unitId);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
 
     MissionParticipant participant = new MissionParticipant();
     participant.setId(participantId);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
 
     MissionCrew existingCrew = new MissionCrew();
     existingCrew.setMissionUnit(unit);
     existingCrew.setParticipant(participant);
-    unit.getCrew().add(existingCrew);
+    unit.addCrew(existingCrew);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -107,20 +107,20 @@ class MissionServiceCrewDuplicationTest {
 
     MissionUnit unit1 = new MissionUnit();
     unit1.setId(unitId1);
-    mission.getAssignedUnits().add(unit1);
+    mission.addAssignedUnit(unit1);
 
     MissionUnit unit2 = new MissionUnit();
     unit2.setId(unitId2);
-    mission.getAssignedUnits().add(unit2);
+    mission.addAssignedUnit(unit2);
 
     MissionParticipant participant = new MissionParticipant();
     participant.setId(participantId);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
 
     MissionCrew existingCrew = new MissionCrew();
     existingCrew.setMissionUnit(unit1);
     existingCrew.setParticipant(participant);
-    unit1.getCrew().add(existingCrew);
+    unit1.addCrew(existingCrew);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 

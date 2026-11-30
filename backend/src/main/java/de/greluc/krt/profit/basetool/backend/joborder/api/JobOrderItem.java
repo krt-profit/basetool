@@ -33,15 +33,21 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * One ordered finished-item line of an {@link JobOrderType#ITEM} {@link JobOrder}: the requested
@@ -57,12 +63,14 @@ import org.jetbrains.annotations.Nullable;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 @Table(name = "job_order_item")
 public class JobOrderItem extends AbstractEntity<UUID> {
 
   @Getter(onMethod_ = @__(@Override))
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
+  @ToString.Include
   private UUID id;
 
   /** Owning item order. */
@@ -86,11 +94,13 @@ public class JobOrderItem extends AbstractEntity<UUID> {
 
   /** Number of whole units of {@link #gameItem} requested on this line. */
   @Column(nullable = false)
+  @ToString.Include
   private Integer amount;
 
   /** Number of whole units already delivered via item handovers; starts at zero. */
   @Column(name = "delivered_amount", nullable = false)
   @Builder.Default
+  @ToString.Include
   private Integer deliveredAmount = 0;
 
   /**
@@ -100,6 +110,7 @@ public class JobOrderItem extends AbstractEntity<UUID> {
    */
   @Column(name = "manufactured_amount", nullable = false)
   @Builder.Default
+  @ToString.Include
   private Integer manufacturedAmount = 0;
 
   /**
@@ -118,7 +129,21 @@ public class JobOrderItem extends AbstractEntity<UUID> {
       orphanRemoval = true,
       fetch = FetchType.LAZY)
   @Builder.Default
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<JobOrderItemMaterial> materials = new HashSet<>();
+
+  /**
+   * Returns the snapshotted material requirements.
+   *
+   * @return a read-only view of the managed requirements; change them through {@link #addMaterial}
+   *     and {@link #replaceMaterials}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<JobOrderItemMaterial> getMaterials() {
+    return Collections.unmodifiableSet(materials);
+  }
 
   /**
    * Adds a derived material requirement and keeps the bidirectional back-reference in sync.
@@ -129,5 +154,16 @@ public class JobOrderItem extends AbstractEntity<UUID> {
   public void addMaterial(JobOrderItemMaterial material) {
     materials.add(material);
     material.setJobOrderItem(this);
+  }
+
+  /**
+   * Replaces every material requirement; orphan removal deletes the dropped rows at flush.
+   *
+   * @param replacement the new requirement rows; each is mutated so its {@code jobOrderItem}
+   *     back-link points at this line.
+   */
+  public void replaceMaterials(@NotNull Collection<JobOrderItemMaterial> replacement) {
+    materials.clear();
+    replacement.forEach(this::addMaterial);
   }
 }

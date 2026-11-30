@@ -231,17 +231,32 @@ public class Mission extends AbstractEntity<UUID> {
   @OptimisticLock(excluded = true)
   private Long owningOrgUnitVersion = 0L;
 
+  /**
+   * Participants of the mission. Read through {@link #getParticipants()}; changed through {@link
+   * #addParticipant(MissionParticipant)} / {@link #removeParticipant(UUID)}.
+   */
   @OneToMany(mappedBy = "mission", cascade = CascadeType.ALL, orphanRemoval = true)
   @OptimisticLock(excluded = true)
+  @Getter(AccessLevel.NONE)
   private Set<MissionParticipant> participants = new HashSet<>();
 
+  /**
+   * Units of the mission in ascending name order. Read through {@link #getAssignedUnits()}; changed
+   * through {@link #addAssignedUnit(MissionUnit)} / {@link #removeAssignedUnit(UUID)}.
+   */
   @OneToMany(mappedBy = "mission", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("name ASC")
   @OptimisticLock(excluded = true)
+  @Getter(AccessLevel.NONE)
   private Set<MissionUnit> assignedUnits = new LinkedHashSet<>();
 
+  /**
+   * Radio frequencies of the mission. Read through {@link #getFrequencies()}; changed through
+   * {@link #addFrequency(MissionFrequency)} / {@link #removeFrequency(UUID)}.
+   */
   @OneToMany(mappedBy = "mission", cascade = CascadeType.ALL, orphanRemoval = true)
   @OptimisticLock(excluded = true)
+  @Getter(AccessLevel.NONE)
   private Set<MissionFrequency> frequencies = new HashSet<>();
 
   @OneToMany(mappedBy = "mission", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -276,8 +291,13 @@ public class Mission extends AbstractEntity<UUID> {
   @Nullable
   private Mission parent;
 
+  /**
+   * Missions whose {@link #parent} is this one. Read through {@link #getSubMissions()}; changed
+   * through {@link #addSubMission(Mission)} / {@link #detachSubMissions()}.
+   */
   @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL)
   @OptimisticLock(excluded = true)
+  @Getter(AccessLevel.NONE)
   private Set<Mission> subMissions = new HashSet<>();
 
   @Column(name = "operation_id")
@@ -321,12 +341,17 @@ public class Mission extends AbstractEntity<UUID> {
   @Nullable
   private String partyLeadGuestName;
 
+  /**
+   * Co-managers who edit the mission with the owner's privileges. Read through {@link
+   * #getManagers()}; changed through {@link #addManager(User)} / {@link #removeManager(UUID)}.
+   */
   @ManyToMany
   @JoinTable(
       name = "mission_managers",
       joinColumns = @JoinColumn(name = "mission_id"),
       inverseJoinColumns = @JoinColumn(name = "user_id"))
   @OptimisticLock(excluded = true)
+  @Getter(AccessLevel.NONE)
   private Set<User> managers = new HashSet<>();
 
   /**
@@ -346,6 +371,166 @@ public class Mission extends AbstractEntity<UUID> {
   @OptimisticLock(excluded = true)
   @Nullable
   private OrgUnit owningOrgUnit;
+
+  /**
+   * Returns the participants; mutations go through {@link #addParticipant(MissionParticipant)} /
+   * {@link #removeParticipant(UUID)}.
+   *
+   * @return an unmodifiable view of the mission's participants
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<MissionParticipant> getParticipants() {
+    return Collections.unmodifiableSet(participants);
+  }
+
+  /**
+   * Adds a participant and points it at this mission, so the bidirectional association stays
+   * consistent before the cascade persists it.
+   *
+   * @param participant the participant to attach to this mission
+   */
+  public void addParticipant(@NotNull MissionParticipant participant) {
+    participant.setMission(this);
+    participants.add(participant);
+  }
+
+  /**
+   * Removes the participant with the given id (orphan-removal then deletes the row on flush).
+   *
+   * @param participantId the id of the participant to remove
+   * @return {@code true} if a participant was removed, {@code false} if none had that id
+   */
+  public boolean removeParticipant(@NotNull UUID participantId) {
+    return participants.removeIf(p -> participantId.equals(p.getId()));
+  }
+
+  /**
+   * Returns the units ordered by name; mutations go through {@link #addAssignedUnit(MissionUnit)} /
+   * {@link #removeAssignedUnit(UUID)}.
+   *
+   * @return an unmodifiable view of the mission's units
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<MissionUnit> getAssignedUnits() {
+    return Collections.unmodifiableSet(assignedUnits);
+  }
+
+  /**
+   * Adds a unit and points it at this mission, so the bidirectional association stays consistent
+   * before the cascade persists it.
+   *
+   * @param unit the unit to attach to this mission
+   */
+  public void addAssignedUnit(@NotNull MissionUnit unit) {
+    unit.setMission(this);
+    assignedUnits.add(unit);
+  }
+
+  /**
+   * Removes the unit with the given id (orphan-removal then deletes the row and its crew on flush).
+   *
+   * @param unitId the id of the unit to remove
+   * @return {@code true} if a unit was removed, {@code false} if none had that id
+   */
+  public boolean removeAssignedUnit(@NotNull UUID unitId) {
+    return assignedUnits.removeIf(u -> unitId.equals(u.getId()));
+  }
+
+  /**
+   * Returns the radio frequencies; mutations go through {@link #addFrequency(MissionFrequency)} /
+   * {@link #removeFrequency(UUID)}.
+   *
+   * @return an unmodifiable view of the mission's frequencies
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<MissionFrequency> getFrequencies() {
+    return Collections.unmodifiableSet(frequencies);
+  }
+
+  /**
+   * Adds a frequency and points it at this mission, so the bidirectional association stays
+   * consistent before the cascade persists it.
+   *
+   * @param frequency the frequency to attach to this mission
+   */
+  public void addFrequency(@NotNull MissionFrequency frequency) {
+    frequency.setMission(this);
+    frequencies.add(frequency);
+  }
+
+  /**
+   * Removes the frequency with the given id (orphan-removal then deletes the row on flush); a
+   * frequency without an id never matches.
+   *
+   * @param frequencyId the id of the frequency to remove
+   * @return {@code true} if a frequency was removed, {@code false} if none had that id
+   */
+  public boolean removeFrequency(@NotNull UUID frequencyId) {
+    return frequencies.removeIf(f -> frequencyId.equals(f.getId()));
+  }
+
+  /**
+   * Returns the sub-missions; mutations go through {@link #addSubMission(Mission)} / {@link
+   * #detachSubMissions()}.
+   *
+   * @return an unmodifiable view of the missions whose parent is this one
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<Mission> getSubMissions() {
+    return Collections.unmodifiableSet(subMissions);
+  }
+
+  /**
+   * Adds a sub-mission and makes this mission its parent.
+   *
+   * @param subMission the mission to place under this one
+   */
+  public void addSubMission(@NotNull Mission subMission) {
+    subMission.setParent(this);
+    subMissions.add(subMission);
+  }
+
+  /** Clears the parent of every sub-mission and empties the collection; the sub-missions stay. */
+  public void detachSubMissions() {
+    subMissions.forEach(sub -> sub.setParent(null));
+    subMissions.clear();
+  }
+
+  /**
+   * Returns the co-managers; mutations go through {@link #addManager(User)} / {@link
+   * #removeManager(UUID)}.
+   *
+   * @return an unmodifiable view of the mission's co-managers
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<User> getManagers() {
+    return Collections.unmodifiableSet(managers);
+  }
+
+  /**
+   * Adds a co-manager.
+   *
+   * @param manager the user to add
+   * @return {@code true} if the user was not a co-manager yet
+   */
+  public boolean addManager(@NotNull User manager) {
+    return managers.add(manager);
+  }
+
+  /**
+   * Removes the co-manager with the given user id.
+   *
+   * @param userId the id of the user to remove
+   * @return {@code true} if a co-manager was removed, {@code false} if none had that id
+   */
+  public boolean removeManager(@NotNull UUID userId) {
+    return managers.removeIf(u -> userId.equals(u.getId()));
+  }
 
   /**
    * Returns the Ablauf steps ordered by {@code orderIndex}; mutations go through {@link

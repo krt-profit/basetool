@@ -97,7 +97,7 @@ class HangarShipOrgUnitChangeIntegrationTest {
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     owner = saveUser("unit-owner");
-    owner.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    owner.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     stranger = saveUser("unit-stranger");
     ownersCommand = saveCommand("Owner SK", "OSK");
     foreignCommand = saveCommand("Foreign SK", "FSK");

@@ -125,7 +125,7 @@ class MissionUnitCrewTest {
     unit.setShipType(shipType);
     unit.setShip(ship);
     unit.setName("Test Unit");
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     mission = missionRepository.save(mission);
     unit = mission.getAssignedUnits().iterator().next();
 

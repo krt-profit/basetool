@@ -75,7 +75,6 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -766,9 +765,8 @@ class JobOrderServiceAssigneeAndListTest {
     }
 
     @Test
-    void orderWithNullMaterials_emitsEmptyMaterialsList() {
+    void orderWithoutMaterials_emitsEmptyMaterialsList() {
       JobOrder o = newJobOrder(JobOrderStatus.OPEN);
-      o.setMaterials(null);
       when(requestScopeResolver.canViewJobOrders()).thenReturn(true);
       when(jobOrderRepository.findReadableActiveWithMaterials(
               true, null, Set.of(PROCESSING_UNIT_ID), new UUID(0L, 0L)))
@@ -777,9 +775,7 @@ class JobOrderServiceAssigneeAndListTest {
       List<JobOrderReferenceDto> result = queryService.findAllActiveReference(false);
 
       assertEquals(1, result.size());
-      assertTrue(
-          result.get(0).materials().isEmpty(),
-          "null materials on the entity must surface as an empty list, NOT NPE");
+      assertTrue(result.get(0).materials().isEmpty());
     }
 
     @Test
@@ -788,7 +784,7 @@ class JobOrderServiceAssigneeAndListTest {
       JobOrderMaterial mat = new JobOrderMaterial();
       mat.setId(UUID.randomUUID());
       mat.setMaterial(new de.greluc.krt.profit.basetool.backend.catalogue.api.Material());
-      o.setMaterials(new HashSet<>(Set.of(mat)));
+      o.addMaterial(mat);
       when(requestScopeResolver.canViewJobOrders()).thenReturn(true);
       when(jobOrderRepository.findReadableActiveWithMaterials(
               true, null, Set.of(PROCESSING_UNIT_ID), new UUID(0L, 0L)))

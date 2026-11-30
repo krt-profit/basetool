@@ -238,7 +238,7 @@ class RefineryMissionLinkContractTest {
     }
     mission = missionRepository.saveAndFlush(mission);
     if (operation != null) {
-      operation.getMissions().add(mission);
+      operation.addMission(mission);
     }
     return mission;
   }

@@ -45,11 +45,10 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import jakarta.persistence.EntityManager;
-import java.util.Collection;
+import jakarta.persistence.PersistenceUnitUtil;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -123,14 +122,14 @@ class PagedFindersNoCollectionFetchTest {
       entityManager.flush();
       entityManager.clear();
 
-      assertUnfetched(userRepository.findAll(PAGE).getContent(), User::getRoles);
-      assertUnfetched(userRepository.searchByName("paged-", PAGE).getContent(), User::getRoles);
+      assertUnfetched(userRepository.findAll(PAGE).getContent(), "roles");
+      assertUnfetched(userRepository.searchByName("paged-", PAGE).getContent(), "roles");
       assertUnfetched(
           userRepository
               .findByUsernameContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(
                   "paged-", "paged-", PAGE)
               .getContent(),
-          User::getRoles);
+          "roles");
       assertUnfetched(
           missionRepository
               .searchMissions(
@@ -147,7 +146,7 @@ class PagedFindersNoCollectionFetchTest {
                   true,
                   PAGE)
               .getContent(),
-          Mission::getParticipants);
+          "participants");
       List<JobOrderStatus> statuses = List.of(JobOrderStatus.values());
       List<JobOrder> scoped =
           jobOrderRepository
@@ -164,15 +163,15 @@ class PagedFindersNoCollectionFetchTest {
                   java.util.List.of(JobOrderType.values()),
                   PAGE)
               .getContent();
-      assertUnfetched(scoped, JobOrder::getMaterials);
-      assertUnfetched(scoped, JobOrder::getAssignees);
-      assertUnfetched(scoped, JobOrder::getHandovers);
+      assertUnfetched(scoped, "materials");
+      assertUnfetched(scoped, "assignees");
+      assertUnfetched(scoped, "handovers");
       assertUnfetched(
           jobOrderRepository
               .findRequestedOrders(
                   statuses, Set.of(staffel.getId()), java.util.List.of(JobOrderType.values()), PAGE)
               .getContent(),
-          JobOrder::getMaterials);
+          "materials");
     });
   }
 
@@ -189,13 +188,17 @@ class PagedFindersNoCollectionFetchTest {
     }
   }
 
-  /** Every row's collection must still be a lazy proxy: no graph fetched it with the page. */
-  private static <T> void assertUnfetched(
-      List<T> rows, Function<T, ? extends Collection<?>> collection) {
+  /**
+   * Every row's collection attribute must still be unloaded: no graph fetched it with the page. The
+   * load state is read from the mapped field, since a getter may return a read-only view.
+   */
+  private void assertUnfetched(List<?> rows, String collectionAttribute) {
+    PersistenceUnitUtil persistence =
+        entityManager.getEntityManagerFactory().getPersistenceUnitUtil();
     assertFalse(rows.isEmpty(), "the seeded row must be on the page");
-    for (T row : rows) {
+    for (Object row : rows) {
       assertFalse(
-          Hibernate.isInitialized(collection.apply(row)),
+          persistence.isLoaded(row, collectionAttribute),
           "a paged finder fetched a collection with the page (REQ-DATA-003)");
     }
   }
@@ -205,7 +208,7 @@ class PagedFindersNoCollectionFetchTest {
     user.setId(UUID.randomUUID());
     user.setUsername(username);
     Role role = roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow();
-    user.getRoles().add(role);
+    user.addRole(role);
     return userRepository.save(user);
   }
 
@@ -221,7 +224,7 @@ class PagedFindersNoCollectionFetchTest {
     MissionParticipant participant = new MissionParticipant();
     participant.setMission(mission);
     participant.setUser(participantUser);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
     missionRepository.save(mission);
   }
 

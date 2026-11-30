@@ -75,8 +75,8 @@ class MissionServiceUnassignedParticipantsTest {
     p1.setId(UUID.randomUUID());
     MissionParticipant p2 = new MissionParticipant();
     p2.setId(UUID.randomUUID());
-    mission.getParticipants().add(p1);
-    mission.getParticipants().add(p2);
+    mission.addParticipant(p1);
+    mission.addParticipant(p2);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -98,16 +98,16 @@ class MissionServiceUnassignedParticipantsTest {
     assigned.setId(UUID.randomUUID());
     MissionParticipant unassigned = new MissionParticipant();
     unassigned.setId(UUID.randomUUID());
-    mission.getParticipants().add(assigned);
-    mission.getParticipants().add(unassigned);
+    mission.addParticipant(assigned);
+    mission.addParticipant(unassigned);
 
     MissionUnit unit = new MissionUnit();
     unit.setId(UUID.randomUUID());
     MissionCrew crew = new MissionCrew();
     crew.setId(UUID.randomUUID());
     crew.setParticipant(assigned);
-    unit.getCrew().add(crew);
-    mission.getAssignedUnits().add(unit);
+    unit.addCrew(crew);
+    mission.addAssignedUnit(unit);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -127,15 +127,15 @@ class MissionServiceUnassignedParticipantsTest {
 
     MissionParticipant p = new MissionParticipant();
     p.setId(UUID.randomUUID());
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     MissionUnit unit = new MissionUnit();
     unit.setId(UUID.randomUUID());
     MissionCrew crew = new MissionCrew();
     crew.setId(UUID.randomUUID());
     crew.setParticipant(p);
-    unit.getCrew().add(crew);
-    mission.getAssignedUnits().add(unit);
+    unit.addCrew(crew);
+    mission.addAssignedUnit(unit);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 

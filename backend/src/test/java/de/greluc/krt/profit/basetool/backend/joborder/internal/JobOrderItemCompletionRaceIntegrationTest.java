@@ -262,7 +262,7 @@ class JobOrderItemCompletionRaceIntegrationTest extends MaterialContributionTest
               actor.getId(),
               order.getResponsibleOrgUnit().getId());
           order.setType(JobOrderType.ITEM);
-          order.getMaterials().clear();
+          order.clearMaterials();
           List<UUID> itemIds = new ArrayList<>();
           List<UUID> blueprintIds = new ArrayList<>();
           for (int index = 0; index < 2; index++) {
@@ -275,16 +275,13 @@ class JobOrderItemCompletionRaceIntegrationTest extends MaterialContributionTest
             blueprint.setOutputName(item.getName());
             blueprint = blueprints.saveAndFlush(blueprint);
             blueprintIds.add(blueprint.getId());
-            order
-                .getItems()
-                .add(
-                    JobOrderItem.builder()
-                        .jobOrder(order)
-                        .gameItem(item)
-                        .blueprint(blueprint)
-                        .amount(1)
-                        .manufacturedAmount(1)
-                        .build());
+            order.addItem(
+                JobOrderItem.builder()
+                    .gameItem(item)
+                    .blueprint(blueprint)
+                    .amount(1)
+                    .manufacturedAmount(1)
+                    .build());
           }
           jobOrderRepository.saveAndFlush(order);
           var lines = order.getItems().stream().map(JobOrderItem::getId).sorted().toList();

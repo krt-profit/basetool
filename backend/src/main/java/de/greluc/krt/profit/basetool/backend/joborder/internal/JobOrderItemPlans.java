@@ -307,15 +307,15 @@ public class JobOrderItemPlans {
       target.setGameItem(require(itemRefs, line.gameItemId()));
       target.setBlueprint(require(blueprintRefs, line.payload().blueprintId()));
       target.setAmount(line.payload().amount());
-      target.getMaterials().clear();
-      for (JobOrderItemPlan.MaterialLine material : line.materials()) {
-        target.addMaterial(
-            JobOrderItemMaterial.builder()
-                .material(require(materialRefs, material.materialId()))
-                .requiredQuantity(material.requiredQuantity())
-                .qualityTier(require(tierRefs, material.qualityTierId()))
-                .build());
-      }
+      target.replaceMaterials(
+          line.materials().stream()
+              .map(material ->
+                  JobOrderItemMaterial.builder()
+                      .material(require(materialRefs, material.materialId()))
+                      .requiredQuantity(material.requiredQuantity())
+                      .qualityTier(require(tierRefs, material.qualityTierId()))
+                      .build())
+              .toList());
     }
   }
 

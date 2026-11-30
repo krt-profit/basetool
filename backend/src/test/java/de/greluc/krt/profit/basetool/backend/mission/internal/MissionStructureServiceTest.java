@@ -62,7 +62,7 @@ class MissionStructureServiceTest {
     MissionUnit unit = new MissionUnit();
     UUID unitId = UUID.randomUUID();
     unit.setId(unitId);
-    existing.getAssignedUnits().add(unit);
+    existing.addAssignedUnit(unit);
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(existing));
 
     Mission result = missionStructureService.removeMissionUnit(missionId, unitId);

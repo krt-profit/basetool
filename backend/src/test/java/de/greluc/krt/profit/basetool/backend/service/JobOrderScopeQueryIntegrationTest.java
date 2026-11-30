@@ -266,7 +266,7 @@ class JobOrderScopeQueryIntegrationTest {
     UUID assigneeId = assignNewUser(orderRespB);
     transactionTemplate.executeWithoutResult(_ -> {
       JobOrder order = jobOrderRepository.findById(orderRespB).orElseThrow();
-      order.getAssignees().clear();
+      order.removeAssigneeOf(assigneeId);
       jobOrderRepository.saveAndFlush(order);
     });
 
@@ -319,7 +319,7 @@ class JobOrderScopeQueryIntegrationTest {
     UUID assigneeId = assignNewUser(orderRespB);
     transactionTemplate.executeWithoutResult(_ -> {
       JobOrder order = jobOrderRepository.findById(orderRespB).orElseThrow();
-      order.getAssignees().clear();
+      order.removeAssigneeOf(assigneeId);
       jobOrderRepository.saveAndFlush(order);
     });
 

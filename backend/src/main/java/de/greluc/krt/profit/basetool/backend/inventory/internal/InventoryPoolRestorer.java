@@ -194,14 +194,14 @@ class InventoryPoolRestorer {
     orderWrites.assertRow(row);
     orderWrites.assertOrders(target.jobOrders().keySet());
     Map<UUID, Double> orders = new HashMap<>(target.jobOrders());
-    row.getJobOrderAllocations().removeIf(slice -> !orders.containsKey(slice.getJobOrderId()));
+    row.removeJobOrderAllocationsIf(slice -> !orders.containsKey(slice.getJobOrderId()));
     for (InventoryJobOrderAllocation slice : row.getJobOrderAllocations()) {
       slice.setAmount(rounded(Objects.requireNonNull(orders.remove(slice.getJobOrderId()))));
     }
     orders.forEach(
         (order, amount) -> InventoryAllocations.addJobOrder(row, order, rounded(amount), false));
     Map<UUID, Double> missions = new HashMap<>(target.missions());
-    row.getMissionAllocations().removeIf(slice -> !missions.containsKey(slice.getMissionId()));
+    row.removeMissionAllocationsIf(slice -> !missions.containsKey(slice.getMissionId()));
     for (InventoryMissionAllocation slice : row.getMissionAllocations()) {
       slice.setAmount(rounded(Objects.requireNonNull(missions.remove(slice.getMissionId()))));
     }

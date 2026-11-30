@@ -38,6 +38,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.NotNull;
 
 /** Role JPA entity. */
 @Entity
@@ -75,11 +76,22 @@ public class Role extends AbstractEntity<Long> {
   @Column(nullable = false)
   private Long permissionsVersion = 0L;
 
+  /** The stored permissions; written through {@link #setPermissions(Set)}, which copies them. */
   @ElementCollection(fetch = FetchType.LAZY)
   @CollectionTable(name = "role_permissions", joinColumns = @JoinColumn(name = "role_id"))
   @Column(name = "permission")
   @ToString.Exclude
   private Set<String> permissions = new HashSet<>();
+
+  /**
+   * Replaces the stored permissions with a copy of the given ones, {@code null} members included,
+   * so the caller's set stays independent of the role.
+   *
+   * @param permissions the new permissions
+   */
+  public void setPermissions(@NotNull Set<String> permissions) {
+    this.permissions = new HashSet<>(permissions);
+  }
 
   /**
    * Returns the stored permissions that can be granted as authorities.

@@ -173,7 +173,7 @@ class MissionParticipantBulkCheckInTest {
     participant.setMission(mission);
     participant.setStartTime(start);
     participant.setEndTime(end);
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
     return participant;
   }
 }

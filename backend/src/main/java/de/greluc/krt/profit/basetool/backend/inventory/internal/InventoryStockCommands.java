@@ -672,7 +672,7 @@ public class InventoryStockCommands implements StockCommands {
       if (removed.isEmpty()) {
         continue;
       }
-      row.getJobOrderAllocations().removeAll(removed);
+      removed.forEach(row::removeJobOrderAllocation);
       row.setUpdatedAt(Instant.now());
       orderWrites.assertRow(row);
       for (InventoryJobOrderAllocation slice : removed) {

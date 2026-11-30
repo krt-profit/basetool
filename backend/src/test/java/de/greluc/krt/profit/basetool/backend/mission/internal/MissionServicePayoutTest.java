@@ -68,7 +68,7 @@ class MissionServicePayoutTest {
     MissionParticipant p = new MissionParticipant();
     p.setId(participantId);
     p.setMission(mission);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -94,7 +94,7 @@ class MissionServicePayoutTest {
     p.setId(participantId);
     p.setMission(mission);
     p.setStartTime(originalArrival);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -120,7 +120,7 @@ class MissionServicePayoutTest {
     p.setId(participantId);
     p.setMission(mission);
     p.setStartTime(Instant.now().minusSeconds(3600));
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -144,7 +144,7 @@ class MissionServicePayoutTest {
     p.setId(participantId);
     p.setMission(mission);
     p.setPayoutPreference(PayoutPreference.PAYOUT);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -171,7 +171,7 @@ class MissionServicePayoutTest {
     p.setId(participantId);
     p.setMission(mission);
     p.setStartTime(Instant.now().minusSeconds(3 * 3600));
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
@@ -200,7 +200,7 @@ class MissionServicePayoutTest {
     p.setId(participantId);
     p.setMission(mission);
     p.setStartTime(startAfterEnd);
-    mission.getParticipants().add(p);
+    mission.addParticipant(p);
 
     when(missionRepository.findById(missionId)).thenReturn(Optional.of(mission));
 
