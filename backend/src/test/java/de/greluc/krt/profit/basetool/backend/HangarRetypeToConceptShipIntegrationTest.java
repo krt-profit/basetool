@@ -25,21 +25,17 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
@@ -79,9 +75,6 @@ class HangarRetypeToConceptShipIntegrationTest {
   private static final String TAG = "ConceptRetype" + UUID.randomUUID().toString().substring(0, 8);
 
   @Autowired private WebApplicationContext context;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionUnitRepository missionUnitRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -91,6 +84,7 @@ class HangarRetypeToConceptShipIntegrationTest {
   private final JsonMapper objectMapper = JsonMapper.builder().build();
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
   private ShipType cutlass;
   private ShipType gladius;
   private ShipType javelin;
@@ -100,17 +94,18 @@ class HangarRetypeToConceptShipIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    ada = user("retype-ada");
-    bob = user("retype-bob");
-    cutlass = shipType(TAG + " Cutlass", false);
-    gladius = shipType(TAG + " Gladius", false);
-    javelin = shipType(TAG + " Javelin", true);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    ada = seed.user("retype-ada");
+    bob = seed.user("retype-bob");
+    cutlass = seed.shipType("Cutlass", true);
+    gladius = seed.shipType("Gladius", true);
+    javelin = seed.markConcept(seed.shipType("Javelin", true));
   }
 
   @Test
   void aShipRetypedToAConceptTypeLeavesItsPlannedAndActiveUnits_whileFinishedMissionsKeepIt()
       throws Exception {
-    Ship ship = ship(ada, cutlass);
+    Ship ship = seed.ship(ada, cutlass);
     Mission open = mission("PLANNED");
     Mission running = mission("ACTIVE");
     Mission done = mission("COMPLETED");
@@ -151,8 +146,8 @@ class HangarRetypeToConceptShipIntegrationTest {
 
   @Test
   void anAdminRetypingAMembersShipToAConceptTypeReleasesItsUnitsAsTheActor() throws Exception {
-    User admin = user("retype-admin");
-    Ship ship = ship(ada, cutlass);
+    User admin = seed.user("retype-admin");
+    Ship ship = seed.ship(ada, cutlass);
     UUID alpha = unit(mission("PLANNED"), "Alpha", ship, ada);
     entityManager.flush();
 
@@ -175,7 +170,7 @@ class HangarRetypeToConceptShipIntegrationTest {
 
   @Test
   void aShipRetypedToAFlightReadyTypeStaysInItsUnits() throws Exception {
-    Ship ship = ship(ada, cutlass);
+    Ship ship = seed.ship(ada, cutlass);
     UUID alpha = unit(mission("PLANNED"), "Alpha", ship, bob);
     entityManager.flush();
 
@@ -230,43 +225,6 @@ class HangarRetypeToConceptShipIntegrationTest {
     return jwt()
         .jwt(builder -> builder.subject(member.getId().toString()))
         .authorities(new SimpleGrantedAuthority("HANGAR_WRITE"));
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  /**
-   * Saves a ship type the game files list.
-   *
-   * @param name its name
-   * @param concept whether the override marks it a concept ship
-   * @return the saved type
-   */
-  private ShipType shipType(@NotNull String name, boolean concept) {
-    ShipType type = new ShipType();
-    type.setName(name);
-    type.setP4kUuid(UUID.randomUUID());
-    ShipType saved = shipTypeRepository.saveAndFlush(type);
-    if (!concept) {
-      return saved;
-    }
-    shipTypeRepository.changeConceptOverrideIfVersionMatches(
-        saved.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
-    return shipTypeRepository.findById(saved.getId()).orElseThrow();
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Retype probe " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 
   private Mission mission(@NotNull String status) {
