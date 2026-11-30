@@ -649,6 +649,23 @@ groups:
             access; otherwise remove the subject from APP_BOOTSTRAP_ADMIN_SUBS and check
             Administration -> Protokoll (Rollen tab) for the bootstrap grant.
 
+      - alert: AdminOtpMarkerOutOfStep
+        expr: >-
+          sum(increase(basetool_admin_otp_marker_writes_total{outcome="failure"}[26h])) > 0
+          or max(basetool_admin_otp_marker_drift) > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The admin-OTP realm role is not in step with the Basetool's admins"
+          description: >-
+            The backend could not map or remove the Keycloak realm role Admin, which makes the
+            admin login ask for a second factor, or the last roster sync left accounts whose realm
+            role disagrees with their Basetool Admin role (REQ-SEC-082). An admin without the realm
+            role is not asked for an OTP. Read the backend log for "Admin-OTP marker", fix
+            the cause (Keycloak reachable, backend-service still holds manage-users, the realm role
+            Admin exists), then run Jetzt synchronisieren on the member page.
+
       - alert: AccountErasureKeycloakDeleteFailed
         expr: sum(increase(basetool_account_deletion_keycloak_failures_total[24h])) > 0
         for: 10m
