@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipQueryService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -73,6 +75,9 @@ class RetainedSeatWithoutKrtMemberIntegrationTest {
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private OrgUnitMembershipRepository orgUnitMembershipRepository;
 
+  /** Removes the two units and the holder accounts each test commits, with their memberships. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private OrgUnit bereich;
   private OrgUnit squadron;
 
@@ -86,9 +91,11 @@ class RetainedSeatWithoutKrtMemberIntegrationTest {
     area.setName("Seat-Bereich-" + tag);
     area.setShorthand("SB" + tag);
     bereich = bereichRepository.save(area);
+    committed.orgUnit(bereich.getId());
     squadron =
         OrgUnitFixtures.persistedSquadron(
             squadronRepository, "Seat-Staffel-" + tag, "SS" + tag, area);
+    committed.orgUnit(squadron.getId());
   }
 
   @AfterEach
@@ -217,7 +224,7 @@ class RetainedSeatWithoutKrtMemberIntegrationTest {
   private User holder(
       OrgUnit unit, MembershipRole rank, boolean logistician, boolean missionManager) {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername("retained-seat-" + user.getId());
     user = userRepository.save(user);
     OrgUnitMembership membership = new OrgUnitMembership();

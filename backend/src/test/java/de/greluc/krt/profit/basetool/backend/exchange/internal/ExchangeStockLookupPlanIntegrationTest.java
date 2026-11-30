@@ -111,7 +111,7 @@ class ExchangeStockLookupPlanIntegrationTest {
     jdbc.update("DELETE FROM app_user WHERE id = ?", member);
     jdbc.update("DELETE FROM material WHERE id = ?", material);
     jdbc.update("DELETE FROM game_item WHERE id = ?", item);
-    jdbc.update("DELETE FROM location WHERE id = ?", location);
+    TestPlaces.deleteLocation(jdbc, location);
   }
 
   @Test

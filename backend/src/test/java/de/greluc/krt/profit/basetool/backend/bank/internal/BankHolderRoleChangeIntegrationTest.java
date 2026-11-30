@@ -26,8 +26,10 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.identity.internal.AssignableRole;
 import de.greluc.krt.profit.basetool.backend.identity.internal.UserRoleAssignmentService;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -46,6 +48,9 @@ class BankHolderRoleChangeIntegrationTest {
   @Autowired private UserRepository userRepository;
   @Autowired private BankHolderRepository holderRepository;
   @Autowired private TransactionTemplate transactionTemplate;
+
+  /** Removes the accounts each test commits, with their roles. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   @Test
   void aCommittedBankRoleMakesTheMemberAHolderAndItsWithdrawalDeactivatesIt() {
@@ -81,6 +86,8 @@ class BankHolderRoleChangeIntegrationTest {
     user.setId(UUID.randomUUID());
     user.setUsername("u-" + UUID.randomUUID());
     user.setDisplayName("Banker");
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    committed.user(saved.getId());
+    return saved;
   }
 }

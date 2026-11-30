@@ -49,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Duration;
@@ -62,6 +63,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,6 +97,13 @@ class SupplyDonationResourcePlanningIntegrationTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private SupplySettingsService settings;
   @Autowired private ObjectMapper json;
+
+  /**
+   * Removes the units, account, material and place each test commits, with the order, donations and
+   * stock on them.
+   */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private MockMvc mvc;
   private boolean enabled;
   private @Nullable UUID governingArea;
@@ -432,7 +441,7 @@ class SupplyDonationResourcePlanningIntegrationTest {
   private Fixture seed(boolean actualMergeTarget) {
     return transactions.execute(_ -> {
       User holder = new User();
-      holder.setId(UUID.randomUUID());
+      holder.setId(committed.user(UUID.randomUUID()));
       holder.setUsername("donation-plan-" + UUID.randomUUID());
       holder.setApprovalStatus(ApprovalStatus.ACTIVE);
       holder.setInKeycloak(true);
@@ -448,9 +457,11 @@ class SupplyDonationResourcePlanningIntegrationTest {
       material.setName("Donation input " + UUID.randomUUID());
       material.setType(MaterialType.RAW);
       material = materials.saveAndFlush(material);
+      committed.material(material.getId());
       Location location = new Location();
       location.setName("Donation place " + UUID.randomUUID());
       location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
+      committed.city(location.getCity().getId());
       JobOrder invalid = new JobOrder();
       invalid.setResponsibleOrgUnit(other);
       invalid.setRequestingOrgUnit(other);
@@ -475,11 +486,14 @@ class SupplyDonationResourcePlanningIntegrationTest {
 
   /** Creates an active unit outside the valid Profit order-processing hierarchy. */
   private OrgUnit unit() {
-    return OrgUnitFixtures.persistedSquadron(
-        squadrons,
-        "Donation pool " + UUID.randomUUID(),
-        "DP" + UUID.randomUUID().toString().substring(0, 6),
-        null);
+    OrgUnit unit =
+        OrgUnitFixtures.persistedSquadron(
+            squadrons,
+            "Donation pool " + UUID.randomUUID(),
+            "DP" + UUID.randomUUID().toString().substring(0, 6),
+            null);
+    committed.orgUnit(unit.getId());
+    return unit;
   }
 
   /** Creates the scalar physical stock fixture without exercising a mutation under test. */

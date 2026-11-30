@@ -91,15 +91,14 @@ public final class TestPlaces {
 
   /**
    * Deletes a location {@link #insertLocation} or {@link #insertHomeLocation} inserted, with its
-   * city.
+   * city; does nothing when the location is gone already.
    *
    * @param jdbc the test's JDBC template
    * @param id the location's id
    */
   public static void deleteLocation(@NotNull JdbcTemplate jdbc, @NotNull UUID id) {
-    UUID city = jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, id);
-    jdbc.update("DELETE FROM location WHERE id = ?", id);
-    jdbc.update("DELETE FROM city WHERE id = ?", city);
+    jdbc.queryForList("DELETE FROM location WHERE id = ? RETURNING city_id", UUID.class, id)
+        .forEach(city -> jdbc.update("DELETE FROM city WHERE id = ?", city));
   }
 
   /**

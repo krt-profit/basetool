@@ -127,7 +127,7 @@ class ExchangeRefineryOrderControllerTest {
       jdbc.update("DELETE FROM user_roles WHERE user_id = ?", id);
       jdbc.update("DELETE FROM app_user WHERE id = ?", id);
     }
-    jdbc.update("DELETE FROM location WHERE id = ?", refinery);
+    TestPlaces.deleteLocation(jdbc, refinery);
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     methods.forEach(id -> jdbc.update("DELETE FROM refining_method WHERE id = ?", id));
     orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));

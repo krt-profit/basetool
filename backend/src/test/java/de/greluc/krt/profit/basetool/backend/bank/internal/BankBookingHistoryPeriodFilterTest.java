@@ -21,11 +21,13 @@ package de.greluc.krt.profit.basetool.backend.bank.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
@@ -43,12 +45,19 @@ class BankBookingHistoryPeriodFilterTest {
   @Autowired private BankAccountRepository accountRepository;
   @Autowired private BankHolderRepository holderRepository;
 
+  /** Removes the bank account, holder and deposit the test commits. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @Test
   void periodFilteredHistoryRunsOnPostgresAndFiltersByWindow() {
     BankHolder holder = newHolder("period-holder-" + UUID.randomUUID());
     BankAccount account = newAccount("Period Konto " + UUID.randomUUID());
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(account.getId(), holder.getId(), new BigDecimal("4242"), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(
+                    account.getId(), holder.getId(), new BigDecimal("4242"), null))
+            .id());
     Instant now = Instant.now();
     Instant ninetyDaysAgo = now.minus(Duration.ofDays(90));
 
@@ -82,7 +91,9 @@ class BankBookingHistoryPeriodFilterTest {
     account.setName(name);
     account.setType(BankAccountType.SPECIAL);
     account.setStatus(BankAccountStatus.ACTIVE);
-    return accountRepository.save(account);
+    BankAccount saved = accountRepository.save(account);
+    committed.bankAccount(saved.getId());
+    return saved;
   }
 
   /** Persists an active holder with the given handle. */
@@ -90,6 +101,8 @@ class BankBookingHistoryPeriodFilterTest {
     BankHolder holder = new BankHolder();
     holder.setHandle(handle);
     holder.setActive(true);
-    return holderRepository.save(holder);
+    BankHolder saved = holderRepository.save(holder);
+    committed.bankHolder(saved.getId());
+    return saved;
   }
 }

@@ -30,8 +30,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredientKi
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
@@ -47,6 +49,9 @@ class ItemOrderSubassemblyQuantityIntegrationTest {
   @Autowired private GameItemRepository gameItems;
   @Autowired private TransactionTemplate transactions;
 
+  /** Removes the game item each test commits, with its own recipe and the ingredient naming it. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @Test
   void previewRefusesUnrepresentableSubassemblyCountInsteadOfReturningWrappedUnits()
       throws Exception {
@@ -55,6 +60,7 @@ class ItemOrderSubassemblyQuantityIntegrationTest {
           GameItem component = new GameItem();
           component.setName("Subassembly boundary " + UUID.randomUUID());
           component = gameItems.save(component);
+          committed.gameItem(component.getId());
           Blueprint child = new Blueprint();
           child.setOutputItem(component);
           child.setOutputName(component.getName());
@@ -67,7 +73,7 @@ class ItemOrderSubassemblyQuantityIntegrationTest {
           ingredient.setQuantityUnits(Integer.MAX_VALUE);
           ingredient.setOrderIndex(0);
           parent.addIngredient(ingredient);
-          return blueprints.saveAndFlush(parent).getId();
+          return committed.blueprint(blueprints.saveAndFlush(parent).getId());
         });
     var mvc =
         MockMvcBuilders.webAppContextSetup(context)

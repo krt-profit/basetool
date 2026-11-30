@@ -42,11 +42,13 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -80,6 +82,9 @@ class DelegatedAppointmentControllerSecurityTest {
   private final UUID bereichId = UUID.randomUUID();
   private final UUID targetUser = UUID.randomUUID();
 
+  /** Removes the units and accounts each test commits, with their memberships. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -92,9 +97,10 @@ class DelegatedAppointmentControllerSecurityTest {
    */
   private UUID seedStaffel() {
     String tag = UUID.randomUUID().toString().substring(0, 8);
-    return OrgUnitFixtures.persistedSquadron(
-            squadronRepository, "Pin-Staffel-" + tag, "PS" + tag, null)
-        .getId();
+    return committed.orgUnit(
+        OrgUnitFixtures.persistedSquadron(
+                squadronRepository, "Pin-Staffel-" + tag, "PS" + tag, null)
+            .getId());
   }
 
   /**
@@ -109,6 +115,7 @@ class DelegatedAppointmentControllerSecurityTest {
     leader.setId(UUID.randomUUID());
     leader.setUsername("pin-leader-" + leader.getId());
     leader = userRepository.save(leader);
+    committed.user(leader.getId());
     OrgUnitMembership seat = new OrgUnitMembership();
     seat.setId(new OrgUnitMembershipId(leader.getId(), staffelId));
     seat.setUser(leader);

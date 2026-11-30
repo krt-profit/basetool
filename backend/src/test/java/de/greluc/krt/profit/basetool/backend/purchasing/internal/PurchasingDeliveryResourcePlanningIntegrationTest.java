@@ -58,12 +58,14 @@ import de.greluc.krt.profit.basetool.backend.supply.api.PurchaseReason;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyNeeds;
 import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyNeed;
 import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyNeedRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,6 +98,13 @@ class PurchasingDeliveryResourcePlanningIntegrationTest {
   @Autowired private PurchasingDealRepository deals;
   @Autowired private PurchasingDealDeliveryRepository deliveries;
   @Autowired private ObjectMapper json;
+
+  /**
+   * Removes the units, accounts, material and place each test commits, with the order, need, deal
+   * and stock on them.
+   */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private MockMvc mvc;
   private String enabledBefore;
 
@@ -221,9 +230,11 @@ class PurchasingDeliveryResourcePlanningIntegrationTest {
       material.setType(MaterialType.RAW);
       material.setQuantityType(QuantityType.SCU);
       material = materials.saveAndFlush(material);
+      committed.material(material.getId());
       Location location = new Location();
       location.setName("Purchase place " + UUID.randomUUID());
       location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
+      committed.city(location.getCity().getId());
       JobOrder invalid = new JobOrder();
       invalid.setResponsibleOrgUnit(other);
       invalid.setRequestingOrgUnit(other);
@@ -252,6 +263,7 @@ class PurchasingDeliveryResourcePlanningIntegrationTest {
       partner.setContactVia(PartnerContact.OTHER);
       partner.setStatus(PartnerStatus.ACTIVE);
       partner = partners.saveAndFlush(partner);
+      committed.purchasingPartner(partner.getId());
       PurchasingDeal deal = new PurchasingDeal();
       deal.setNeedId(need.getId());
       deal.setRaisingOrgUnitId(pool.getId());
@@ -287,7 +299,7 @@ class PurchasingDeliveryResourcePlanningIntegrationTest {
   /** Persists an active synthetic acceptance participant. */
   private User user() {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername("purchase-plan-" + UUID.randomUUID());
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
     user.setInKeycloak(true);
@@ -297,10 +309,13 @@ class PurchasingDeliveryResourcePlanningIntegrationTest {
 
   /** Persists a pool outside the valid Profit order-processing hierarchy. */
   private OrgUnit unit() {
-    return OrgUnitFixtures.persistedSquadron(
-        squadrons,
-        "Purchase pool " + UUID.randomUUID(),
-        "PP" + UUID.randomUUID().toString().substring(0, 6),
-        null);
+    OrgUnit unit =
+        OrgUnitFixtures.persistedSquadron(
+            squadrons,
+            "Purchase pool " + UUID.randomUUID(),
+            "PP" + UUID.randomUUID().toString().substring(0, 6),
+            null);
+    committed.orgUnit(unit.getId());
+    return unit;
   }
 }

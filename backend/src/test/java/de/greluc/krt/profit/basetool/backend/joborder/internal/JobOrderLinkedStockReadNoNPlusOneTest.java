@@ -129,7 +129,10 @@ class JobOrderLinkedStockReadNoNPlusOneTest {
         case JobOrder order -> jobOrderRepository.deleteById(order.getId());
         case Material material -> materialRepository.deleteById(material.getId());
         case GameItem gameItem -> gameItemRepository.deleteById(gameItem.getId());
-        case Location location -> locationRepository.deleteById(location.getId());
+        case Location location -> {
+          locationRepository.deleteById(location.getId());
+          cityRepository.deleteById(location.getCity().getId());
+        }
         case User user -> userRepository.deleteById(user.getId());
         default -> throw new IllegalStateException("unexpected " + entity);
       }
