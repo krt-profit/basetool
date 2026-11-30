@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.keycloak.spi.gate;
 
 import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordGuildNicknameReader;
+import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordHttp;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import java.net.URI;
@@ -114,6 +115,13 @@ public class DiscordGuildRoleGateAuthenticator implements Authenticator {
     if (guildId == null || roleId == null) {
       log.error(
           "Discord guild/role gate is misconfigured (missing guildId/roleId); failing closed.");
+      deny(context, ERROR_MESSAGE_KEY);
+      return;
+    }
+    if (!DiscordHttp.isDiscordApi(apiBaseUrl)) {
+      log.error(
+          "Discord guild/role gate is misconfigured (apiBaseUrl is not https://discord.com);"
+              + " failing closed without sending the user's token.");
       deny(context, ERROR_MESSAGE_KEY);
       return;
     }

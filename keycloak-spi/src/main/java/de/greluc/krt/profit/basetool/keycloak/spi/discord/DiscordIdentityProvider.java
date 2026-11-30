@@ -22,11 +22,7 @@ package de.greluc.krt.profit.basetool.keycloak.spi.discord;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.ws.rs.core.UriBuilder;
-import java.io.IOException;
-import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -36,11 +32,9 @@ import org.keycloak.broker.oidc.OAuth2IdentityProviderConfig;
 import org.keycloak.broker.oidc.mappers.AbstractJsonUserAttributeMapper;
 import org.keycloak.broker.provider.AuthenticationRequest;
 import org.keycloak.broker.provider.BrokeredIdentityContext;
-import org.keycloak.broker.provider.IdentityBrokerException;
 import org.keycloak.broker.social.SocialIdentityProvider;
 import org.keycloak.events.EventBuilder;
 import org.keycloak.models.KeycloakSession;
-import org.keycloak.util.JsonSerialization;
 
 /**
  * OAuth 2.0 identity provider that brokers a Discord login into Keycloak, mapping the {@code GET
@@ -94,6 +88,9 @@ public class DiscordIdentityProvider
   private static final DiscordGuildNicknameReader NICKNAME_READER =
       new DiscordGuildNicknameReader(HTTP_CLIENT, HTTP_TIMEOUT);
 
+  private static final DiscordProfileReader PROFILE_READER =
+      new DiscordProfileReader(HTTP_CLIENT, HTTP_TIMEOUT, PROFILE_URL);
+
   /**
    * Creates the provider and pins the Discord OAuth2 endpoints onto its config.
    *
@@ -127,29 +124,9 @@ public class DiscordIdentityProvider
 
   @Override
   protected @NotNull BrokeredIdentityContext doGetFederatedIdentity(@NotNull String accessToken) {
-    HttpRequest request =
-        HttpRequest.newBuilder(URI.create(PROFILE_URL))
-            .timeout(HTTP_TIMEOUT)
-            .header("Authorization", "Bearer " + accessToken)
-            .header("Accept", "application/json")
-            .GET()
-            .build();
-    try {
-      HttpResponse<String> response =
-          HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-      if (response.statusCode() != 200) {
-        throw new IdentityBrokerException(
-            "Discord profile request returned HTTP " + response.statusCode());
-      }
-      JsonNode profile = JsonSerialization.readValue(response.body(), JsonNode.class);
-      enrichWithGuildNickname(profile, accessToken);
-      return extractIdentityFromProfile(null, profile);
-    } catch (IOException e) {
-      throw new IdentityBrokerException("Could not obtain the Discord user profile", e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IdentityBrokerException("Interrupted while obtaining the Discord user profile", e);
-    }
+    JsonNode profile = PROFILE_READER.read(accessToken);
+    enrichWithGuildNickname(profile, accessToken);
+    return extractIdentityFromProfile(null, profile);
   }
 
   /**
