@@ -7,6 +7,7 @@ import de.greluc.krt.profit.basetool.conventions.ShippedLicenseReport
 import de.greluc.krt.profit.basetool.conventions.backendModuleDirectories
 import de.greluc.krt.profit.basetool.conventions.registerNodeScriptTest
 import java.io.File
+import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 buildscript {
   dependencies {
@@ -340,8 +341,18 @@ val backendDtoMirrorTrees = backendModuleDirectories().map { it.dir("src/main/ja
 
 val updateSnapshots = providers.gradleProperty("updateSnapshots").map { "true" }.orElse("false")
 
+val frontendBootJar = tasks.named<BootJar>("bootJar").flatMap { it.archiveFile }
+
 tasks.named<Test>("test") {
   systemProperty("basetool.updateSnapshots", updateSnapshots.get())
+
+  val bootJar = frontendBootJar
+  inputs.file(bootJar).withPropertyName("frontendBootJar").withPathSensitivity(PathSensitivity.NONE)
+  jvmArgumentProviders.add(
+    CommandLineArgumentProvider {
+      listOf("-Dbasetool.frontendBootJar=" + bootJar.get().asFile.absolutePath)
+    },
+  )
 
   inputs
     .files(backendDtoMirrorTrees.map { fileTree(it) { include("**/*.java") } })

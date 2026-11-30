@@ -40,22 +40,27 @@ jar is missing from the report.
    so the page can no longer leave out a jar that ships.
 4. **The Licensee gate is unchanged.** It keeps checking the whole `runtimeClasspath`, so a
    development-only dependency still has to carry an allowed licence.
+5. **The copied rule is checked against the real artefact.** `OssLicenseCatalogTest` reads the
+   frontend's boot jar and fails on a `BOOT-INF/lib` jar no frontend row names (the project's own
+   libraries and `spring-boot-jarmode-tools` aside) and on a frontend row with no jar there.
 
 ## Consequences
 
 - The page lists 225 libraries instead of 251 for the same build; nothing that ships disappears.
   Checked against boot jars built from the tree: each report equals `BOOT-INF/lib` minus the
   project's own libraries and `spring-boot-jarmode-tools`.
-- A Spring Boot release that changes which jar types it leaves out, or how `bootJar` assembles its
-  classpath, needs `BOOT_UNPACKED_JAR_TYPES` re-read against the new plugin. A missed addition
-  fails the build (a packed jar Licensee did not report); a missed removal over-lists silently.
+- A Spring Boot release that packs or leaves out other jars fails the frontend's tests until
+  `BOOT_UNPACKED_JAR_TYPES` follows, in either direction. The backend and ingest reports use the
+  same rule and are not compared jar by jar.
+- `:frontend:test` builds the frontend boot jar first.
 - The frontend build resolves each Boot module's `productionRuntimeClasspath` and reads the
   manifests of its jars, which `bootJar` resolves anyway.
 
 ## Alternatives considered
 
-- **Read the built boot jars.** Exact, but the frontend's resources would depend on the frontend's
-  own boot jar, a cycle, and every page build would assemble all three applications.
+- **Generate the rows from the built boot jars.** Exact, but the frontend's resources would depend
+  on the frontend's own boot jar, a cycle, and every page build would assemble all three
+  applications. A test may read the boot jar, because nothing the jar contains depends on a test.
 - **Filter the starters by name** (`spring-boot-starter*`) — rejected: it misses a starter of
   another group, and `development-tool` is a manifest property, not a name.
 - **Keep listing the runtime classpath and say so on the page** — rejected: the notice is owed for

@@ -1564,8 +1564,9 @@ app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web p
   `META-INF/resources/logos/` holds only the org mark `krt.*` the PDF exports use.
 
 Tests: `OssLicenseCatalogTest` (the generated report exists, merges the modules, contains no
-AspectJ and no development tool, starter or multiplatform root coordinate, every library carries an
-allowed SPDX licence, and every module chip has a label in both bundles), `OssLicensesControllerTest` (public, rendered, linked beside the terms in the footer),
+AspectJ and no development tool, starter or multiplatform root coordinate, its frontend rows name
+exactly the third-party jars of the frontend boot jar, every library carries an allowed SPDX
+licence, and every module chip has a label in both bundles), `OssLicensesControllerTest` (public, rendered, linked beside the terms in the footer),
 `OssBundledComponentsTest` (`OFL.txt` beside every font, every font family listed, every named
 image still pinned by its Dockerfile), and the public-page
 entries in `AnonymousSurfaceSweepMvcTest`, `PublicPathsTest`, `TermsGateTest` and
