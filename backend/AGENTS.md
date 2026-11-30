@@ -63,6 +63,8 @@ The frontend half is in [`frontend/AGENTS.md`](../frontend/AGENTS.md).
 
 Full rules: [`docs/agents/backend-testing.md`](../docs/agents/backend-testing.md).
 
+- **Assert on the fixture's own rows**: every class shares one database, in no fixed order, and
+  many leave rows behind — narrow a squadron-wide read or its assertion to the fixture's data.
 - **Wire a real collaborator through the constructor** (`new X(...)` in `@BeforeEach`), never with
   `@InjectMocks` plus `ReflectionTestUtils.setField` / `Field.set` on a final field (JEP 500).
 - **Reuse a Spring test context, do not open one** (REQ-OPS-041, `TestContextBudgetTest`, budget

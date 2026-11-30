@@ -142,8 +142,8 @@ lego v5.8.1 and nginx 1.31.10 images, the rebuilt `postgres:18-alpine`, `redis:8
 BuildKit digests, `github/codeql-action` v4.39.5, `sigstore/cosign-installer` v4.1.4, Redoc 3.2.0,
 markdownlint-cli 0.50.1, zizmor 1.33.1, ansible-lint 26.11.1, PyYAML 6.0.4 and the npm lockfile
 patches. springdoc 3.2.1 runs on swagger-core 3 and Jackson 3, so it no longer brings Jackson 2's
-`jackson-datatype-jsr310`; the backend declares that module itself, because Hibernate's Jackson 2
-JSON format mapper needs it for the `java.time` fields of JSON columns. The markdownlint
+`jackson-datatype-jsr310`; the backend needs none, because its JSON columns are mapped by an
+explicit Jackson 3 mapper (REQ-DATA-049, ADR-0417). The markdownlint
 `minimatch` override and keycloak-spi's Byte Buddy flag are gone, their drop conditions met; the Guava and OpenTelemetry floors are recorded under *Security floors and
 overrides*. Still held, each for its written reason: node-exporter v1.13 (both hosts run the EPEL
 package 1.12.1, REQ-OPS-032), PostgreSQL 19 and the arm64 runner label (actionlint 1.7.12 is still
