@@ -3815,7 +3815,9 @@ member's loaners does. A loaner only the source held moves with its location, fi
 and mission assignment. Where both held one of a type, the partial unique index would refuse the
 move, so the target's stays and the source's goes first, releasing its mission units with the gap
 notice (`LOANER_ENDED`) and recorded in `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`
-against the source. The target's loaners are reconciled once the ships moved. `USER_MERGED`
+against the source. Since the unit responsibilities move only at position 90
+(`MissionUserReassignment`), a unit the source is responsible for addresses that notice to the
+target. The target's loaners are reconciled once the ships moved. `USER_MERGED`
 reports the own ships under `ship.owner_id` and the loaners moved and dropped under
 `ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
 

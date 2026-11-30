@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository.LoanerRow;
@@ -62,8 +63,9 @@ class LoanerMerges {
 
   /**
    * Drops the source's loaners of the types the target holds, before the account merge moves the
-   * source's ships; the source's other loaners move with them. The hide marks are aligned first
-   * ({@link #alignAccountMarks}).
+   * source's ships; the source's other loaners move with them. A unit the source is responsible for
+   * addresses a dropped loaner's gap notice to the target. The hide marks are aligned first ({@link
+   * #alignAccountMarks}).
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -85,7 +87,10 @@ class LoanerMerges {
             .filter(row -> targetTypes.contains(row.shipTypeId()))
             .map(row -> new EndedLoaner(row.shipId(), source, row.shipTypeId()))
             .toList();
-    drop(duplicates, LoanerTrigger.ACCOUNT_MERGE);
+    if (!duplicates.isEmpty()) {
+      holdings.dropDuplicates(duplicates, new AccountMerge(source, target));
+      entityManager.flush();
+    }
     return new AccountLoaners(sourceLoaners.size() - duplicates.size(), duplicates.size());
   }
 
@@ -125,7 +130,8 @@ class LoanerMerges {
     if (duplicates.isEmpty()) {
       return ships;
     }
-    drop(duplicates, LoanerTrigger.SHIP_TYPE_MERGE);
+    holdings.dropDuplicates(duplicates, LoanerTrigger.SHIP_TYPE_MERGE);
+    entityManager.flush();
     Set<UUID> dropped = duplicates.stream().map(EndedLoaner::shipId).collect(Collectors.toSet());
     return ships.stream().filter(ship -> !dropped.contains(ship.getId())).toList();
   }
@@ -207,20 +213,6 @@ class LoanerMerges {
    */
   private static @NotNull Set<UUID> typesOf(@NotNull List<LoanerRow> loaners) {
     return loaners.stream().map(LoanerRow::shipTypeId).collect(Collectors.toSet());
-  }
-
-  /**
-   * Drops the duplicates and writes their deletion before the merge moves the rows that remain.
-   *
-   * @param duplicates the loaner rows to drop
-   * @param trigger the merge
-   */
-  private void drop(@NotNull List<EndedLoaner> duplicates, @NotNull LoanerTrigger trigger) {
-    if (duplicates.isEmpty()) {
-      return;
-    }
-    holdings.dropDuplicates(duplicates, trigger);
-    entityManager.flush();
   }
 
   /**

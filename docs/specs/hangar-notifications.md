@@ -72,6 +72,11 @@ context. The notice is the same, because its text names no actor; the actor is t
 or the system actor when no member is signed in (the scheduled execution of a deletion request), and
 the departing member is never its `EVENT_RECIPIENT`.
 
+The account merge drops a source's loaner of a type the target holds before it moves the source's
+unit responsibilities (REQ-HANGAR-041). The hangar releases it through the overload of
+`ShipLeavesMissionsObserver#shipLeaves` that carries the merge's `AccountMerge`, and a unit the
+source is responsible for names the target as its `EVENT_RECIPIENT`, the account the member keeps.
+
 ### REQ-HANGAR-007 — A bulk reset of the fitted marks tells each owner
 
 `HangarFittedResetService#resetAllFittedStatus` counts the fitted ships per owner in the caller's scope before it

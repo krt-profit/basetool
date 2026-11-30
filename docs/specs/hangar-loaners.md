@@ -240,8 +240,12 @@ follow the merges by the same rule (REQ-HANGAR-044).
 - **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
   takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the
   account rows. Before the ships move it drops the source's loaners of the types the target holds;
-  the source's other loaners move with its ships. The target is reconciled afterwards
-  (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source
+  the source's other loaners move with its ships. The merge moves the source's unit
+  responsibilities only later (`MissionUserReassignment`), so a dropped loaner leaves its units
+  through `ShipLeavesMissionsObserver#shipLeaves` with the merge's `AccountMerge`: a unit the source
+  is responsible for addresses its gap notice to the target, any other unit to its responsible
+  member as before, and the mission leadership is told as always. The target is reconciled
+  afterwards (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source
   account, whose row it was, with `trigger=ACCOUNT_MERGE`; `USER_MERGED` counts the own ships moved
   under `ship.owner_id` and the loaners moved and dropped under `ship.owner_id.loaners` and
   `ship.owner_id.loaners.dropped`.
@@ -266,6 +270,8 @@ follow the merges by the same rule (REQ-HANGAR-044).
 - [x] An account merge moves a loaner only the source held with its state and assignment, keeps the
   target's of a type both held and drops the source's, with the gap notice when it was assigned;
   the target is reconciled afterwards.
+- [x] The gap notice of a dropped, assigned loaner whose unit the source is responsible for reaches
+  the target account; a unit another member is responsible for tells that member.
 - [x] `USER_MERGED` counts the loaners moved and dropped, and the dropped one is in
   `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`.
 - [x] A ship-type merge moves a loaner of the merged type onto the survivor with its state and

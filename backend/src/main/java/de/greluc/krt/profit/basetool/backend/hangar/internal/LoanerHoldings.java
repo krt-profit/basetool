@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -49,6 +50,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -106,7 +108,7 @@ class LoanerHoldings {
    */
   @NotNull
   LoanerReconcile reconcile(@NotNull Collection<UUID> members, @NotNull LoanerTrigger trigger) {
-    return apply(planner.plan(members, grants), trigger);
+    return apply(planner.plan(members, grants), trigger, this::end);
   }
 
   /**
@@ -144,7 +146,37 @@ class LoanerHoldings {
   @NotNull
   LoanerReconcile dropDuplicates(
       @NotNull List<EndedLoaner> duplicates, @NotNull LoanerTrigger trigger) {
-    return apply(new LoanerPlan(List.of(), duplicates, List.of()), trigger);
+    return apply(new LoanerPlan(List.of(), duplicates, List.of()), trigger, this::end);
+  }
+
+  /**
+   * Deletes the source's loaner rows an account merge would leave the target twice
+   * (REQ-HANGAR-041), as {@link #dropDuplicates(List, LoanerTrigger)} does with {@link
+   * LoanerTrigger#ACCOUNT_MERGE}; a unit the source is responsible for addresses the gap notice to
+   * the target, since the merge moves the unit responsibilities later.
+   *
+   * @param duplicates the source's rows to delete
+   * @param merge the account merge
+   * @return what changed
+   */
+  @NotNull
+  LoanerReconcile dropDuplicates(
+      @NotNull List<EndedLoaner> duplicates, @NotNull AccountMerge merge) {
+    return apply(
+        new LoanerPlan(List.of(), duplicates, List.of()),
+        LoanerTrigger.ACCOUNT_MERGE,
+        ships -> shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED, merge));
+  }
+
+  /**
+   * Deletes loaner rows a member no longer holds, releasing their mission units with the cause
+   * {@link ShipLeaveCause#LOANER_ENDED}.
+   *
+   * @param ships the locked loaner rows
+   * @return how many mission units they were detached from
+   */
+  private int end(@NotNull List<Ship> ships) {
+    return shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED);
   }
 
   /**
@@ -154,10 +186,15 @@ class LoanerHoldings {
    *
    * @param plan what to rewrite, add and remove
    * @param trigger what made the members reconcile
+   * @param removal deletes one member's locked loaner rows the plan removes and returns how many
+   *     mission units they were detached from
    * @return what changed on the members' loaners
    */
   @NotNull
-  private LoanerReconcile apply(@NotNull LoanerPlan plan, @NotNull LoanerTrigger trigger) {
+  private LoanerReconcile apply(
+      @NotNull LoanerPlan plan,
+      @NotNull LoanerTrigger trigger,
+      @NotNull ToIntFunction<List<Ship>> removal) {
     Set<UUID> regranted = new TreeSet<>();
     for (RegrantedLoaner loaner : plan.regranted()) {
       rows.rewriteGrantingTypes(loaner.shipId(), UuidArrayLiteral.of(loaner.grantingTypes()));
@@ -169,7 +206,7 @@ class LoanerHoldings {
     }
     Map<UUID, Set<UUID>> removedByMember = new HashMap<>();
     Map<UUID, Integer> detachedByMember = new HashMap<>();
-    remove(plan.removed(), removedByMember, detachedByMember);
+    remove(plan.removed(), removal, removedByMember, detachedByMember);
     Map<UUID, Set<UUID>> addedByMember = add(plan.added());
     Map<UUID, MemberChange> changes = new TreeMap<>();
     for (UUID member : plan.members()) {
@@ -199,11 +236,14 @@ class LoanerHoldings {
    * units.
    *
    * @param ended the rows to delete
+   * @param removal deletes one member's locked rows and returns how many units they were detached
+   *     from
    * @param removedByMember collects the removed loaner types by member
    * @param detachedByMember collects the released units by member
    */
   private void remove(
       @NotNull List<EndedLoaner> ended,
+      @NotNull ToIntFunction<List<Ship>> removal,
       @NotNull Map<UUID, Set<UUID>> removedByMember,
       @NotNull Map<UUID, Integer> detachedByMember) {
     if (ended.isEmpty()) {
@@ -218,7 +258,7 @@ class LoanerHoldings {
       if (ships.isEmpty()) {
         return;
       }
-      detachedByMember.put(member, shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED));
+      detachedByMember.put(member, removal.applyAsInt(ships));
       removedByMember.put(
           member,
           ships.stream().map(ship -> ship.getShipType().getId()).collect(Collectors.toSet()));
