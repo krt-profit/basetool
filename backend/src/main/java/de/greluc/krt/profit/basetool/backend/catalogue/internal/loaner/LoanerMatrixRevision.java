@@ -85,4 +85,12 @@ public class LoanerMatrixRevision {
   /** The number of table rows below the header. */
   @Column(name = "row_count", nullable = false)
   private int rowCount;
+
+  /**
+   * When a rollback set this revision aside while it was pending (REQ-HANGAR-039), absent for every
+   * other revision; a revision set aside is never pending again.
+   */
+  @Nullable
+  @Column(name = "set_aside_at")
+  private Instant setAsideAt;
 }

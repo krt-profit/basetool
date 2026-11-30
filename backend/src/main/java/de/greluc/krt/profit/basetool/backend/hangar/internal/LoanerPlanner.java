@@ -117,7 +117,8 @@ class LoanerPlanner {
       if (granting == null) {
         removed.add(new EndedLoaner(row.shipId(), row.ownerId(), row.shipTypeId()));
       } else if (!granting.types.equals(stored(row))) {
-        regranted.add(new RegrantedLoaner(row.shipId(), List.copyOf(granting.types)));
+        regranted.add(
+            new RegrantedLoaner(row.shipId(), row.ownerId(), List.copyOf(granting.types)));
       }
     }
     removed.sort(Comparator.comparing(EndedLoaner::shipId));

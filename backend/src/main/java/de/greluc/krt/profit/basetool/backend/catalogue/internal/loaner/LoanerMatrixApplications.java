@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkCause
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.time.Clock;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -67,7 +68,7 @@ public class LoanerMatrixApplications {
   private final AuthHelperService authHelper;
   private final CatalogueAdminLiveSync liveSync;
   private final LoanerRollbackTargets rollbackTargets;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Reads why the pending revision waits, before a mapping write changes anything.
@@ -96,6 +97,18 @@ public class LoanerMatrixApplications {
   @Transactional(propagation = Propagation.MANDATORY)
   public void revisionKept() {
     settle(states.current(), true, null);
+  }
+
+  /**
+   * Lists the texts the revision in force holds; a mapping write on any other text changes no
+   * member's loaners and no concept mark.
+   *
+   * @return the texts of the revision in force, empty before the first applied revision
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  @NotNull
+  Set<LoanerTextKey> inForceTexts() {
+    return states.current().appliedMatrix().textKeys();
   }
 
   /**
@@ -174,8 +187,9 @@ public class LoanerMatrixApplications {
 
   /**
    * Puts an earlier kept revision in force again, the administrator as actor (REQ-HANGAR-039). It
-   * stays in force until a newer revision applies; a revision that waits keeps waiting and applies
-   * by the usual rules, measured against the revision now in force.
+   * stays in force until a newer revision applies: the revision pending at the rollback is set
+   * aside, so it neither waits nor applies automatically, and the rollback's applied notice
+   * supersedes its waiting notice.
    *
    * @param revisionId the revision the administrator chose
    * @return the revision, now in force, with what the rollback did to the members' loaners
@@ -188,6 +202,10 @@ public class LoanerMatrixApplications {
     shipTypes.lockLoanerGrants();
     LoanerMatrixState state = states.current();
     LoanerRollbackTargets.Target target = rollbackTargets.require(state, revisionId);
+    LoanerMatrixState.Pending pending = state.pending();
+    if (pending != null) {
+      pending.revision().setSetAsideAt(clock.instant());
+    }
     LoanerGrantOutcome loaners =
         apply(
             state,
@@ -240,8 +258,7 @@ public class LoanerMatrixApplications {
   }
 
   /**
-   * Puts a revision in force under the current actor. It supersedes the waiting notice unless a
-   * revision still waits, which only a rollback leaves.
+   * Puts a revision in force under the current actor and supersedes the waiting notice.
    *
    * @param state the matrix before the apply
    * @param revision the revision to apply
@@ -275,9 +292,7 @@ public class LoanerMatrixApplications {
         revision.getStamp(),
         null,
         loaners.addTo(details));
-    if (mode != LoanerApplyMode.ROLLBACK || state.pending() == null) {
-      eventPublisher.publishEvent(LoanerMatrixNotices.applied(actorSub()));
-    }
+    eventPublisher.publishEvent(LoanerMatrixNotices.applied(actorSub()));
     liveSync.loanerMatrixChanged();
     return loaners;
   }

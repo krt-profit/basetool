@@ -510,19 +510,21 @@ Sandbox Helmet besides the default blueprints, one lot of Sandbox Metal and SBX 
 both are `resolved`, Sandbox Hauler with `holdable: true` and `typeStatus: "FLIGHT_READY"`, Sandbox
 Concept Cruiser with `holdable: true` and `typeStatus: "CONCEPT_SHIP"`. In `/me/ships`, SBX Concept
 Cruiser One reads `typeStatus` `CONCEPT_SHIP` and `origin` `PLEDGE`, the other two ships
-`FLIGHT_READY`. Then sign in to the web as `sandbox-admin` and set the concept-ship setting of
-Sandbox Concept Cruiser on `/ship-data` to *Automatic*: your next pull with the cursor carries SBX
-Concept Cruiser One again with `NOT_IN_GAME`, since the type has no game-file GUID, and resolving it
-answers `holdable: false`. Set it back to *Concept ship*, or [`reset`](#start-reset-stop).
+`FLIGHT_READY`. The applied loaner matrix marks the type a concept ship, and its concept-ship
+setting reads *Automatic*. Then sign in to the web as `sandbox-admin` and set the concept-ship
+setting of Sandbox Concept Cruiser on `/ship-data` to *Flight ready*: your next pull with the cursor
+carries SBX Concept Cruiser One again with `NOT_IN_GAME`, since the type is no concept ship and has
+no game-file GUID, and resolving it answers `holdable: false`. Set it back to *Automatic*, or
+[`reset`](#start-reset-stop).
 
 **Loaners.** `GET /exchange/v1/me/loaners` answers one loaner for `sandbox-member`: `shipType`
 Sandbox Loaner Fighter, `grantedBy` `[{"name": "Sandbox Concept Cruiser", …}]`, `hidden: false`,
 and no name, insurance or `origin`; it is not in `/me/ships`. As `sandbox-member-2` the snapshot is
 empty. Keep the cursor, then hide the loaner in the web as `sandbox-member` (*Hangar*, the loaner's
 row): your next pull carries it again with `hidden: true`, and showing it again brings it back with
-`hidden: false`. Set the concept-ship setting of Sandbox Concept Cruiser to *Automatic*, as in
+`hidden: false`. Set the concept-ship setting of Sandbox Concept Cruiser to *Flight ready*, as in
 [Ship type status](#reading): the type no longer grants, and the next pull answers the loaner as a
-tombstone. Set it back to *Concept ship*: the loaner is granted again as a new entry with a new
+tombstone. Set it back to *Automatic*: the loaner is granted again as a new entry with a new
 `loanerId`. [`reset`](#start-reset-stop) brings back the seeded loaner. This scenario follows
 `SandboxSeedLoanerTest` and has not been run against a live sandbox yet.
 
@@ -531,8 +533,8 @@ Cruiser with Sandbox Loaner Fighter, and `possibleLoaners` with two, Sandbox Con
 Sandbox Hauler, each with Sandbox Loaner Fighter: the row of the flight-ready Sandbox Hauler grants
 nothing, yet a Fleetview export may list its loaner. The answer is the same as `sandbox-member-2`,
 and a token without `exchange.hangar.read` is refused `403 SCOPE_MISSING`. Set the concept-ship
-setting of Sandbox Concept Cruiser to *Automatic*, as in [Ship type status](#reading): `items` is
-empty, while `possibleLoaners` keeps both entries. Set it back to *Concept ship*, or
+setting of Sandbox Concept Cruiser to *Flight ready*, as in [Ship type status](#reading): `items`
+is empty, while `possibleLoaners` keeps both entries. Set it back to *Automatic*, or
 [`reset`](#start-reset-stop). This scenario follows `SandboxSeedLoanerTest` and has not been run
 against a live sandbox yet.
 
@@ -561,9 +563,9 @@ and without `origin` gives `applied: 1`, and the feed shows the new ship with `o
 An `upsert` of SBX Concept Cruiser One with its `shipId` and `version` and `"origin": "IN_GAME"` is
 refused per op: `{"result": "rejected", "reason": "ORIGIN_SET_BY_TYPE"}`; send it without
 `origin` or with `PLEDGE`. Then set the concept-ship setting of Sandbox Concept Cruiser to
-*Automatic*, as in [Ship type status](#reading): the same create is refused per op as
+*Flight ready*, as in [Ship type status](#reading): the same create is refused per op as
 `SHIP_TYPE_NOT_HOLDABLE`, while the `upsert` of SBX Concept Cruiser One, which keeps its type,
-still applies. Set the setting back to *Concept ship*, or [`reset`](#start-reset-stop).
+still applies. Set the setting back to *Automatic*, or [`reset`](#start-reset-stop).
 
 **Ships: loaners in the result.** Create a second ship of Sandbox Concept Cruiser as above: the
 result carries `loanersAdded: 0`, since `sandbox-member` already holds the Sandbox Loaner Fighter.

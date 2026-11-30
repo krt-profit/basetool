@@ -57,7 +57,7 @@ public class LoanerMatrixReader {
   private final SyncReportService report;
   private final CatalogueAdminLiveSync liveSync;
   private final MeterRegistry meterRegistry;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Reads the article once and records the attempt; the open matrix pages hear of it either way.

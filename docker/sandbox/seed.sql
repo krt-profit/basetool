@@ -119,13 +119,16 @@ VALUES ('5a4d0000-0000-4000-8000-000000001301', 0, now(), now(), 'Sandbox Hauler
         'Sandbox Manufacturer Miner', '5a4d0000-0000-4000-8000-000000001392')
 ON CONFLICT (id) DO UPDATE SET p4k_uuid = EXCLUDED.p4k_uuid;
 
--- A concept ship type without a P4K GUID, marked by the concept-ship override (REQ-P4K-081).
+-- A concept ship type without a P4K GUID, marked by the applied loaner matrix revision below as a
+-- real apply marks it (REQ-HANGAR-032, REQ-P4K-081); its concept-ship override stays AUTOMATIC.
 INSERT INTO ship_type (id, version, created_at, updated_at, name, manufacturer_id, hidden, scu,
-                       uex_vehicle_id, class_name, name_full, concept_override)
+                       uex_vehicle_id, class_name, name_full, concept_override,
+                       loaner_matrix_grants)
 VALUES ('5a4d0000-0000-4000-8000-000000001303', 0, now(), now(), 'Sandbox Concept Cruiser',
         '5a4d0000-0000-4000-8000-000000001001', false, 16, 990103, 'SBXM_Concept_Cruiser',
-        'Sandbox Manufacturer Concept Cruiser', 'CONCEPT_SHIP')
-ON CONFLICT (id) DO UPDATE SET concept_override = EXCLUDED.concept_override;
+        'Sandbox Manufacturer Concept Cruiser', 'AUTOMATIC', true)
+ON CONFLICT (id) DO UPDATE SET concept_override = EXCLUDED.concept_override,
+                               loaner_matrix_grants = EXCLUDED.loaner_matrix_grants;
 
 INSERT INTO material (id, version, created_at, updated_at, name, type, quantity_type, code,
                       id_commodity, refined_material_id, is_raw, is_refined, is_visible, scwiki_key)

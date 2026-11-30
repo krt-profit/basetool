@@ -30,9 +30,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.hangar.api.HangarEntryKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -279,7 +279,7 @@ public class HangarService {
       @Nullable String search,
       @Nullable Boolean fitted,
       @Nullable ShipOrigin origin,
-      @Nullable HangarEntryKind kind,
+      @Nullable ShipKind kind,
       @Nullable LoanerVisibility visibility,
       @NotNull Pageable pageable) {
     String normalizedSearch =
@@ -310,7 +310,9 @@ public class HangarService {
    * dto.version()} is non-null. An absent origin keeps the stored one; a changed origin is part of
    * the version and audited by its field name only (REQ-HANGAR-017). A ship of a concept type, or
    * retyped to one, reads {@code PLEDGE} and loses its fitted mark; a ship retyped to one leaves
-   * the units of unfinished missions with the gap notice (REQ-HANGAR-006).
+   * the units of unfinished missions with the gap notice (REQ-HANGAR-006). A plain read of the ship,
+   * which locks nothing, tells a loaner edit, which takes no loaner lock, from a ship edit, which
+   * takes the member's loaner locks before it reads a ship type or locks a row (REQ-HANGAR-036).
    *
    * @param userId calling user's id
    * @param shipId ship primary key
@@ -709,8 +711,8 @@ public class HangarService {
    */
   @Transactional
   public int deleteShip(@NotNull UUID userId, @NotNull UUID shipId) {
-    Ship ship = requireDeletable(userId, shipId);
     memberLoaners.lock(userId);
+    Ship ship = requireDeletable(userId, shipId);
     int detached = removeShip(userId, ship);
     memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
     return detached;

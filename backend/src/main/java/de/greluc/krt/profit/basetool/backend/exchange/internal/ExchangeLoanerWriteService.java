@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOp
 import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOps.UNMATCHED;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNameDto;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoanerJournal.State;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -42,6 +44,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,6 +108,41 @@ public class ExchangeLoanerWriteService
   public @NotNull ExchangeChangeResultDto applyConfirmed(
       @NotNull ExchangeCaller caller, @NotNull ExchangeLoanerChangeSet changeSet) {
     return runner.run(caller, this, changeSet, false);
+  }
+
+  /**
+   * Names the loaner types a change set's {@code hide} ops hide, or hid, for the member's preview
+   * and confirmation of a held-back batch (REQ-XCH-021); an op the result lists as not applied is
+   * left out.
+   *
+   * @param member the member the change set is for
+   * @param changeSet the change set
+   * @param result what it does, or did
+   * @return the member's hidden loaner types in name order
+   */
+  @Transactional(readOnly = true)
+  public @NotNull List<ShipTypeNameDto> hiddenTypes(
+      @NotNull UUID member,
+      @NotNull ExchangeLoanerChangeSet changeSet,
+      @NotNull ExchangeChangeResultDto result) {
+    Set<Integer> notApplied =
+        result.results().stream()
+            .map(ExchangeChangeResultDto.OpResult::index)
+            .collect(Collectors.toSet());
+    List<ExchangeLoanerChangeSet.Op> ops = changeSet.ops();
+    List<UUID> hidden =
+        IntStream.range(0, ops.size())
+            .filter(index -> !notApplied.contains(index))
+            .mapToObj(ops::get)
+            .filter(op -> ExchangeLoanerChangeSet.HIDE.equals(op.op()))
+            .map(op -> ExchangeIds.parse(op.loanerId()))
+            .filter(Objects::nonNull)
+            .toList();
+    return shipRepository.findAllById(hidden).stream()
+        .filter(ship -> ship.isLoaner() && member.equals(ship.getOwner().getId()))
+        .map(ship -> ShipTypeNameDto.of(ship.getShipType()))
+        .sorted(ShipTypeNameDto.BY_NAME)
+        .toList();
   }
 
   @Override
@@ -242,7 +281,7 @@ public class ExchangeLoanerWriteService
     }
     Ship loaner = found.loaner();
     UUID loanerId = loaner.getId();
-    if (!version.equals(Objects.requireNonNullElse(loaner.getVersion(), 0L))) {
+    if (!OptimisticLock.isCurrent(loaner.getVersion(), version)) {
       return ExchangeChangeSetAdapter.versionConflict(
           patchRemovals.latestPatchChangeOf(
               caller.member(), ExchangeFeedResource.LOANER, loanerId.toString()));

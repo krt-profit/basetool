@@ -118,7 +118,7 @@ loaner as a ship in `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`.
 one notice per action: `HANGAR_CHANGED_BY_ADMIN` when one loaner changed,
 `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN` with the coded `changeCode` and the `count` when
 several did („{actor} hat {count} Loaner in deinem Hangar {change}"), nothing when none did. The
-default rule (`V468`) notifies the member (`EVENT_RECIPIENT`), excludes the actor and can be
+default rule (`V472`) notifies the member (`EVENT_RECIPIENT`), excludes the actor and can be
 muted.
 
 **Enforced by:** `HangarNoticeIntegrationTest`, `HangarLoanerEntriesIntegrationTest`,
@@ -157,10 +157,11 @@ Fleetview entry. When a reconcile (REQ-HANGAR-036) gives a member loaner types o
 reconcile, naming every such newly held loaner type in `loanerTypes` (type names only, in name
 order). Every reconcile trigger sends it except the member's own hangar import, whose result dialog
 lists the candidates instead („Im Hangar, vermutlich frühere Loaner", REQ-HANGAR-015), and the
-account erasure, which adds no loaner: the first revision applied and every later one or a
-rollback, a mapping edit, a pair override (REQ-HANGAR-038), a concept mark or override, a
-ship-type or account merge (REQ-HANGAR-041), a concept ship added or retyped by the member or an
-administrator, an Exchange write and the daily repair run (`LoanerTrigger#hintsFormerLoaners`).
+account erasure, which adds no loaner, and the daily repair run, which changes nothing a member
+sees beyond the repaired loaners: the first revision applied and every later one or a rollback, a
+mapping edit, a pair override (REQ-HANGAR-038), a concept mark or override, a ship-type or account
+merge (REQ-HANGAR-041), a concept ship added or retyped by the member or an administrator, and an
+Exchange write (`LoanerTrigger#hintsFormerLoaners`).
 Nothing marks a member as told, so a loaner type held anew later tells them again; nothing is
 deleted automatically. On a catalogue trigger it arrives beside `HANGAR_CHANGED_BY_CATALOGUE`
 (REQ-HANGAR-030). The default rule (`V467`) notifies that member (`EVENT_RECIPIENT`) and does not

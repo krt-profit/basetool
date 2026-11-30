@@ -46,7 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Reads the tab „Paare" of the page „Loaner-Matrix" (REQ-HANGAR-038, REQ-HANGAR-040): every concept
  * ship and every type an override names as granting, each with the pairs the applied revision names
  * for it and its overridden pairs, their source, setting and flags. The waiting revision, read
- * through the current mappings, tells which switched-off pairs it no longer names.
+ * through the current mappings, tells which switched-off pairs it no longer names, a pair an open
+ * text of it may still name excepted.
  */
 @Service
 @RequiredArgsConstructor
@@ -266,12 +267,13 @@ public class LoanerPairsService {
    * The matrix and the overrides one read of the tab judges the pairs against.
    *
    * @param article the pairs the applied revision names
-   * @param waiting the pairs the waiting revision names, or {@code null} while none waits
+   * @param waiting the waiting revision read through the current mappings, or {@code null} while
+   *     none waits
    * @param overrides every stored override by pair
    */
   private record Reading(
       @NotNull Set<LoanerPair> article,
-      @Nullable Set<LoanerPair> waiting,
+      @Nullable ResolvedLoanerMatrix waiting,
       @NotNull Map<LoanerPair, LoanerPairOverride> overrides) {
 
     /**
@@ -286,18 +288,19 @@ public class LoanerPairsService {
       LoanerMatrixState.Pending pending = state.pending();
       return new Reading(
           state.appliedMatrix().pairs(),
-          pending == null ? null : pending.matrix().pairs(),
+          pending == null ? null : pending.matrix(),
           stored.stream().collect(Collectors.toMap(LoanerPairOverride::pair, Function.identity())));
     }
 
     /**
-     * Whether a revision waits that no longer names the pair.
+     * Whether a revision waits that no longer names the pair, even once its open texts are
+     * confirmed.
      *
      * @param pair the pair
-     * @return {@code true} when one waits and drops it
+     * @return {@code true} when one waits and cannot name it
      */
     boolean waitingDrops(@NotNull LoanerPair pair) {
-      return waiting != null && !waiting.contains(pair);
+      return waiting != null && !waiting.mayName(pair);
     }
   }
 }

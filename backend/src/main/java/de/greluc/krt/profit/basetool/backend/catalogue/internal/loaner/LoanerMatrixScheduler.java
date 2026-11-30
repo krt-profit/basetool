@@ -58,7 +58,7 @@ public class LoanerMatrixScheduler implements SchedulingConfigurer {
   private final SyncCoordinator syncCoordinator;
   private final TaskMetrics taskMetrics;
   private final AtomicBoolean firing = new AtomicBoolean();
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Registers the trigger task.

@@ -67,7 +67,7 @@ public class HangarLoanerVisibility {
   private final AuditRecorder auditRecorder;
   private final HangarAdminNotifier adminNotifier;
   private final HangarUnitLiveSync unitLiveSync;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Lists the loaner types a member hid, for the marks of one page of the hangar lists.

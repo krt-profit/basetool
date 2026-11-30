@@ -95,6 +95,7 @@ class LoanerMatrixApplyIntegrationTest {
   @Autowired private LoanerMatrixRevisions revisions;
   @Autowired private LoanerMatrixTextRepository texts;
   @Autowired private LoanerMatrixOverviewService overviews;
+  @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerGrants grants;
   @Autowired private PossibleLoanerTypes possibleLoanerTypes;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -337,6 +338,44 @@ class LoanerMatrixApplyIntegrationTest {
             pair(kraken, polaris), pair(hullD, hullC), pair(hullE, hullC), pair(mustang, arrow));
     assertThat(possibleLoanerTypes.possibleLoaners(List.of(mustang.getId())))
         .containsExactly(pair(mustang, arrow));
+  }
+
+  @Test
+  void aConfirmationBySelectionRecordsEachTextWithItsOwnLoanerTotals() throws Exception {
+    User ada = user("selection-ada");
+    ship(ada, kraken, ShipOrigin.PLEDGE);
+    keep(new String[][] {{kraken.getName(), polaris.getName()}});
+    map(LoanerTextKind.SHIP, kraken.getName(), kraken);
+    map(LoanerTextKind.LOANER, polaris.getName(), polaris);
+    jdbc.update(
+        "UPDATE loaner_matrix_text SET resolution = 'OPEN' WHERE kind = 'LOANER' AND text = ?",
+        polaris.getName());
+    LoanerMatrixText inForce = text(LoanerTextKind.LOANER, polaris.getName());
+    LoanerMatrixText elsewhere =
+        texts.saveAndFlush(LoanerMatrixText.open(LoanerTextKind.LOANER, mole.getName()));
+
+    mappings.confirmSelected(
+        List.of(
+            new LoanerTextChoice(inForce.getId(), inForce.getVersion(), List.of(arrow.getId())),
+            new LoanerTextChoice(elsewhere.getId(), elsewhere.getVersion(), List.of(mole.getId()))));
+    entityManager.flush();
+
+    assertThat(auditOf("CATALOGUE_LOANER_TEXT_CONFIRMED"))
+        .filteredOn(row -> row.get("subject_id").equals(inForce.getId()))
+        .last()
+        .satisfies(row ->
+            assertThat(row.get("details"))
+                .isEqualTo(
+                    "kind=LOANER to="
+                        + arrow.getId()
+                        + " members=1 loanersAdded=1 loanersRemoved=1"));
+    assertThat(auditOf("CATALOGUE_LOANER_TEXT_CONFIRMED"))
+        .filteredOn(row -> row.get("subject_id").equals(elsewhere.getId()))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row.get("details"))
+                .isEqualTo(
+                    "kind=LOANER to=" + mole.getId() + " members=0 loanersAdded=0 loanersRemoved=0"));
   }
 
   @Test

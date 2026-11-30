@@ -67,7 +67,7 @@ class LoanerMatrixSchedulerTest {
   void setUp() {
     scheduler =
         new LoanerMatrixScheduler(
-            reader, schedule, attempts, coordinator, new TaskMetrics(metrics));
+            reader, schedule, attempts, coordinator, new TaskMetrics(metrics), Clock.systemUTC());
   }
 
   @Test

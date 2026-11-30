@@ -148,7 +148,9 @@ public class LoanerTextMappings {
 
   /**
    * Confirms the open texts an administrator selected, in one step and all or none. A grouped text
-   * or one without a proposal is confirmed only on its own.
+   * or one without a proposal is confirmed only on its own. Each text is its own mapping write: one
+   * the revision in force holds brings the members' loaners in line at once, and each text's event
+   * carries the loaner totals of its own write.
    *
    * @param choices the selected texts with their mappings
    * @return how many texts were confirmed
@@ -165,7 +167,7 @@ public class LoanerTextMappings {
         texts.findByIdIn(choices.stream().map(LoanerTextChoice::id).toList()).stream()
             .collect(Collectors.toMap(LoanerMatrixText::getId, Function.identity()));
     LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
-    Map<LoanerMatrixText, Set<UUID>> confirmed = new LinkedHashMap<>();
+    Map<LoanerMatrixText, Set<UUID>> selected = new LinkedHashMap<>();
     for (LoanerTextChoice choice : choices) {
       LoanerMatrixText text =
           Entities.require(Optional.ofNullable(byId.get(choice.id())), "Loaner text not found");
@@ -179,14 +181,18 @@ public class LoanerTextMappings {
         throw new LoanerTextMappingRefusedException(
             LoanerTextMappingRefusedException.Reason.CONFIRM_ALONE);
       }
-      Set<UUID> mapped = validated(text.getKind(), choice.shipTypeIds(), view);
-      text.confirm(mapped);
-      confirmed.put(text, mapped);
+      selected.put(text, validated(text.getKind(), choice.shipTypeIds(), view));
     }
-    texts.flush();
-    LoanerGrantOutcome loaners = applications.mappingsChanged();
-    confirmed.forEach((text, mapped) ->
-        record(AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped, loaners));
+    Set<LoanerTextKey> inForce = applications.inForceTexts();
+    selected.forEach((text, mapped) -> {
+      text.confirm(mapped);
+      texts.flush();
+      LoanerGrantOutcome loaners =
+          inForce.contains(LoanerTextKey.of(text))
+              ? applications.mappingsChanged()
+              : LoanerGrantOutcome.NONE;
+      record(AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped, loaners);
+    });
     applications.settleAfterMappings(waiting);
     liveSync.loanerMatrixChanged();
     return choices.size();
@@ -222,8 +228,7 @@ public class LoanerTextMappings {
 
   /**
    * Records an administrator's act on a text; the label is the article's text, the details the
-   * kind, the ship types before and after, and the loaner totals of the write's one reconcile,
-   * which every text of a confirmation by selection carries alike.
+   * kind, the ship types before and after, and the loaner totals of the text's own write.
    *
    * @param event the act
    * @param text the text after the act

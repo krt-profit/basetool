@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.NewLoaner;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.RegrantedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
 import de.greluc.krt.profit.basetool.backend.identity.api.HomeLocationPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -46,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -70,7 +72,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Every loaner keeps the distinct types of its granting ships on its row; a reconcile that finds
  * them changed rewrites them, which brings the loaner into the exchange's loaner feed
- * (REQ-XCH-058).
+ * (REQ-XCH-058) and refreshes the member's open hangar pages after the commit, as an added or
+ * removed loaner does.
  *
  * <p>The caller holds the loaner locks ({@link LoanerLocks}): a member-side write the member's, a
  * catalogue trigger the loaner-grants lock exclusively.
@@ -92,7 +95,7 @@ class LoanerHoldings {
   private final FormerLoaners formerLoaners;
   private final LiveSyncPublisher liveSync;
   private final HangarUnitLiveSync unitLiveSync;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Brings the given members' loaners in line with their ships under the applied matrix.
@@ -146,7 +149,8 @@ class LoanerHoldings {
 
   /**
    * Applies a plan: rewrites the granting types of the kept loaners whose types changed, which
-   * brings each into the exchange's loaner feed (REQ-XCH-058), then removes and adds loaners.
+   * brings each into the exchange's loaner feed (REQ-XCH-058), then removes and adds loaners; every
+   * member whose loaners it touched has their hangar pages refreshed after the commit.
    *
    * @param plan what to rewrite, add and remove
    * @param trigger what made the members reconcile
@@ -154,11 +158,13 @@ class LoanerHoldings {
    */
   @NotNull
   private LoanerReconcile apply(@NotNull LoanerPlan plan, @NotNull LoanerTrigger trigger) {
-    plan.regranted()
-        .forEach(loaner ->
-            rows.rewriteGrantingTypes(
-                loaner.shipId(), UuidArrayLiteral.of(loaner.grantingTypes())));
+    Set<UUID> regranted = new TreeSet<>();
+    for (RegrantedLoaner loaner : plan.regranted()) {
+      rows.rewriteGrantingTypes(loaner.shipId(), UuidArrayLiteral.of(loaner.grantingTypes()));
+      regranted.add(loaner.member());
+    }
     if (plan.isEmpty()) {
+      regranted.forEach(this::refreshHangar);
       return LoanerReconcile.NONE;
     }
     Map<UUID, Set<UUID>> removedByMember = new HashMap<>();
@@ -177,6 +183,7 @@ class LoanerHoldings {
       changes.put(member, change);
       record(member, change, trigger);
     }
+    regranted.stream().filter(member -> !changes.containsKey(member)).forEach(this::refreshHangar);
     metrics.count(
         trigger,
         changes.values().stream().mapToInt(change -> change.added().size()).sum(),
@@ -294,6 +301,15 @@ class LoanerHoldings {
             .with("added", ids(change.added()))
             .with("removed", ids(change.removed()))
             .with("detachedUnits", change.detachedUnits()));
+    refreshHangar(member);
+  }
+
+  /**
+   * Refreshes the member's open hangar pages after the commit (REQ-HANGAR-042).
+   *
+   * @param member the member
+   */
+  private void refreshHangar(@NotNull UUID member) {
     liveSync.publishAfterCommit(
         LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), List.of(HangarUnitLiveSync.SHIPS));
   }

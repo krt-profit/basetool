@@ -52,7 +52,6 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
   private final ShipCommands shipCommands;
   private final LoanerCommands loanerCommands;
   private final ExchangeRestorablePlaces places;
-  private final ExchangeChangeRepository changeRepository;
   private final ObjectMapper objectMapper;
 
   @Override
@@ -62,14 +61,15 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
 
   /**
    * Puts the loaner back to its state before the client's first write, while the member still holds
-   * it and nothing else changed it since; its earlier unit only while that is one of the member's
-   * stampable units. Takes the member's loaner locks before the loaner's row.
+   * it and the fields the undo restores read as the client's last write left them; its earlier unit
+   * only while that is one of the member's stampable units. A rewrite of the loaner's granting types
+   * alone does not count as a change. Takes the member's loaner locks before the loaner's row.
    *
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the loaner, newest first
    * @return {@code null} when restored, {@code GONE} when the member no longer holds the loaner,
    *     its earlier state cannot be read or its earlier place is gone, {@code CHANGED_AFTERWARDS}
-   *     when something else changed it
+   *     when its location, fitted mark, unit or hide mark changed since the client's last write
    */
   @Override
   public @Nullable String restore(
@@ -84,12 +84,11 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
     if (held.isEmpty() || beforeJson == null) {
       return ExchangeUndoService.GONE;
     }
-    if (ExchangeEntryRestorer.changedAfterwards(
-        changeRepository, member, newest, newest.getEntityKey())) {
+    Ship loaner = held.get();
+    if (changedAfterwards(newest, loaner)) {
       return ExchangeUndoService.CHANGED_AFTERWARDS;
     }
     JsonNode node = objectMapper.readTree(beforeJson);
-    Ship loaner = held.get();
     State before = State.read(node);
     if (State.unreadable(node)
         || (before.location() != null && !places.allows(before.location(), loaner))) {
@@ -109,6 +108,23 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
   }
 
   /**
+   * Whether the fields an undo restores differ from what the client's newest write left; a write
+   * whose state is missing counts as changed, since nothing proves it is not.
+   *
+   * @param newest the client's newest write to the loaner
+   * @param loaner the loaner, locked
+   * @return {@code true} when the loaner must be left alone
+   */
+  private boolean changedAfterwards(@NotNull ExchangeJournalEntry newest, @NotNull Ship loaner) {
+    String afterJson = newest.getAfterState();
+    if (afterJson == null) {
+      return true;
+    }
+    State current = State.of(loaner, shipRepository.isHiddenLoaner(loaner.getId()));
+    return !State.read(objectMapper.readTree(afterJson)).restorable().equals(current.restorable());
+  }
+
+  /**
    * Puts the loaner's location and fitted mark back when they differ.
    *
    * @param member the loaner's holder
@@ -125,7 +141,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
         loaner.getId(),
         before.location(),
         before.fitted(),
-        Objects.requireNonNullElse(loaner.getVersion(), 0L));
+        Objects.requireNonNull(loaner.getVersion(), "a loaner row is versioned"));
   }
 
   /**
@@ -170,6 +186,16 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
     @NotNull
     State withHidden(boolean hidden) {
       return new State(shipType, location, fitted, orgUnit, hidden);
+    }
+
+    /**
+     * Returns the fields an undo restores alone: location, fitted mark, unit and hide mark.
+     *
+     * @return the state without its loaner type
+     */
+    @NotNull
+    State restorable() {
+      return new State(null, location, fitted, orgUnit, hidden);
     }
 
     /**

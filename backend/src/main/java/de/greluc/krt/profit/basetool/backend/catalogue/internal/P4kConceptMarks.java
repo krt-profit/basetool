@@ -41,15 +41,15 @@ import org.springframework.stereotype.Component;
 /**
  * Makes a P4K write of ship-type GUIDs a catalogue trigger (REQ-P4K-081, REQ-HANGAR-036): a GUID
  * arriving on a ship type the loaner matrix marks makes it flight ready, one leaving makes it a
- * concept ship again, and a GUID decides whether a type may be lent. The write notes which types
- * hold a GUID before it starts; at its end this takes the loaner-grants lock, hands every type
- * whose concept mark the GUIDs moved to the status observers as {@link ConceptMarkCause#P4K} and
- * the trigger to the loaner observers ({@link CatalogueTriggerEffects}).
+ * concept ship again, and a GUID decides whether a type may be lent. Before the write's first
+ * ship-type write this takes the loaner-grants lock and notes which types hold a GUID; at its end it
+ * hands every type whose concept mark the GUIDs moved to the status observers as {@link
+ * ConceptMarkCause#P4K} and the trigger to the loaner observers ({@link CatalogueTriggerEffects}).
  *
- * <p>The lock is taken at the end only, so the members' hangar writes do not wait for a whole
- * import; a ship-type merge of the run takes it earlier, before it moves a ship ({@code
- * ShipTypeMergeService}). A concept-ship override or a matrix revision committed meanwhile is read
- * fresh, so only the GUIDs' own moves are recorded here.
+ * <p>The lock comes before every ship-type write, the order of every catalogue trigger, so a
+ * concept-ship override, which takes the lock and then writes a ship type, never waits for a row
+ * the write holds while the write waits for the lock; the members' hangar writes wait for the whole
+ * write.
  */
 @Component
 @RequiredArgsConstructor
@@ -60,25 +60,26 @@ class P4kConceptMarks {
   private final EntityManager entityManager;
 
   /**
-   * Notes which ship types hold a P4K GUID, before a P4K write starts.
+   * Takes the loaner-grants lock and notes which ship types hold a P4K GUID, before the P4K write's
+   * first ship-type write.
    *
    * @return the ids of the types holding one
    */
   @NotNull
   GuidHolders before() {
+    shipTypes.lockLoanerGrants();
     return new GuidHolders(Set.copyOf(shipTypes.findIdsWithP4kUuid()));
   }
 
   /**
-   * Settles a P4K write at its end: takes the loaner-grants lock, finds the types whose concept
-   * mark the GUIDs moved and hands the trigger on.
+   * Settles a P4K write at its end, under the loaner-grants lock {@link #before()} took: finds the
+   * types whose concept mark the GUIDs moved and hands the trigger on.
    *
    * @param before the types that held a GUID before the write
    * @return what the write did to the members' loaners
    */
   @NotNull
   LoanerGrantOutcome settle(@NotNull GuidHolders before) {
-    shipTypes.lockLoanerGrants();
     entityManager.flush();
     Set<UUID> now = Set.copyOf(shipTypes.findIdsWithP4kUuid());
     Set<UUID> flipped = new HashSet<>(now);

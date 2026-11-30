@@ -27,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant.Erased;
@@ -128,9 +129,9 @@ class HangarUserErasureTest {
 
   private double removedByErasure() {
     return meterRegistry
-        .get(LoanerMetrics.LOANER_CHANGES)
-        .tag(LoanerMetrics.TAG_TRIGGER, LoanerTrigger.ERASURE.tag())
-        .tag(LoanerMetrics.TAG_CHANGE, LoanerMetrics.REMOVED)
+        .get(HangarMetricNames.LOANER_CHANGES)
+        .tag(HangarMetricNames.TAG_TRIGGER, LoanerTrigger.ERASURE.tag())
+        .tag(HangarMetricNames.TAG_CHANGE, HangarMetricNames.LOANER_CHANGE_REMOVED)
         .counter()
         .count();
   }

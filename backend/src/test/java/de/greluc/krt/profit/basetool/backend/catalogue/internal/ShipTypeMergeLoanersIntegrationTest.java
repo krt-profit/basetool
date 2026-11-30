@@ -31,9 +31,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerChangeCounts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
@@ -72,9 +74,6 @@ import org.springframework.transaction.annotation.Transactional;
 class ShipTypeMergeLoanersIntegrationTest {
 
   private static final String TAG = "TypeMerge" + UUID.randomUUID().toString().substring(0, 8);
-
-  /** The counter of {@code basetool_loaner_changes_total}. */
-  private static final String LOANER_CHANGES = "basetool.loaner.changes";
 
   /** The advisory-lock space of the loaner-grants lock. */
   private static final int LOANER_GRANTS = ShipTypeRepository.LOANER_GRANTS_LOCK_SPACE;
@@ -128,7 +127,7 @@ class ShipTypeMergeLoanersIntegrationTest {
     double removedBefore = changes("ship_type_merge", "removed");
     events.clear();
 
-    mergePolaris();
+    LoanerChangeCounts.countedAtCommit(this::mergePolaris);
 
     assertThat(loanerIds(ada)).containsExactly(adasSurvivorLoaner);
     assertThat(loanerIds(dave)).containsExactly(davesSurvivorLoaner);
@@ -376,9 +375,9 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   private double changes(@NotNull String trigger, @NotNull String change) {
     return meterRegistry
-        .get(LOANER_CHANGES)
-        .tag("trigger", trigger)
-        .tag("change", change)
+        .get(HangarMetricNames.LOANER_CHANGES)
+        .tag(HangarMetricNames.TAG_TRIGGER, trigger)
+        .tag(HangarMetricNames.TAG_CHANGE, change)
         .counter()
         .count();
   }

@@ -101,6 +101,17 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed ship type; the ships of it and its catalogue references go with it.
+   *
+   * @param id the ship type's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID shipType(@NotNull UUID id) {
+    return record(Table.SHIP_TYPE, id);
+  }
+
+  /**
    * Records a committed material.
    *
    * @param id the material's id
@@ -300,6 +311,7 @@ public final class CommittedRows implements AfterEachCallback {
     BANK_TRANSACTION("bank_transaction"),
     ORG_UNIT("org_unit"),
     USER("app_user"),
+    SHIP_TYPE("ship_type"),
     MATERIAL("material"),
     GAME_ITEM("game_item"),
     CITY("city"),

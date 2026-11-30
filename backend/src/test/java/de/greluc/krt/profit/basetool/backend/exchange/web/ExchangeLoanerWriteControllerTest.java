@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -377,13 +378,7 @@ class ExchangeLoanerWriteControllerTest {
     jdbc.update("UPDATE ship SET fitted = FALSE, version = version + 1 WHERE id = ?", touchedInWeb);
     jdbc.update("DELETE FROM ship WHERE id = ?", ended);
 
-    mockMvc
-        .perform(
-            post("/api/v1/connected-apps/" + client + "/undo")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"since\":\"" + Instant.now().minus(1, ChronoUnit.HOURS) + "\"}")
-                .with(
-                    jwt().jwt(t -> t.subject(member.toString()).claim("azp", "basetool-frontend"))))
+    undo()
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restored").value(2))
         .andExpect(jsonPath("$.skipped.length()").value(2))
@@ -399,6 +394,23 @@ class ExchangeLoanerWriteControllerTest {
         .as("the hidden loaner is shown, the ended one's mark stays")
         .hasSize(1);
     assertThat(column("fitted", touchedInWeb, Boolean.class)).isFalse();
+  }
+
+  @Test
+  void aRewriteOfTheGrantingTypesLeavesTheUndoPossible() throws Exception {
+    UUID loaner = loaner(member, shipType("Polaris"), null, false);
+    change(ops(hide(loaner))).andExpect(jsonPath("$.applied").value(1));
+    jdbc.update(
+        "UPDATE ship SET loaner_granting_types = CAST(? AS uuid[]) WHERE id = ?",
+        UuidArrayLiteral.of(List.of(shipType("Kraken"))),
+        loaner);
+
+    undo()
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restored").value(1))
+        .andExpect(jsonPath("$.skipped.length()").value(0));
+
+    assertThat(hiddenTypes()).isEmpty();
   }
 
   @Test
@@ -488,6 +500,20 @@ class ExchangeLoanerWriteControllerTest {
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, client)
         .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, capabilities)
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);
+  }
+
+  /**
+   * Undoes the member's writes of the client of the last hour from „Verbundene Anwendungen".
+   *
+   * @return the undo's response
+   * @throws Exception when the request cannot be performed
+   */
+  private ResultActions undo() throws Exception {
+    return mockMvc.perform(
+        post("/api/v1/connected-apps/" + client + "/undo")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"since\":\"" + Instant.now().minus(1, ChronoUnit.HOURS) + "\"}")
+            .with(jwt().jwt(t -> t.subject(member.toString()).claim("azp", "basetool-frontend"))));
   }
 
   private @NotNull List<ExchangeJournalEntry> journal() {

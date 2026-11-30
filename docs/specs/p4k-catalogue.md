@@ -2126,10 +2126,10 @@ to every `ShipTypeStatusObserver` in one call (see *Observers* below), inside it
 and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to every
 `LoanerGrantsObserver` (`CatalogueTriggerEffects`, REQ-HANGAR-036); the hangar's
 `HangarConceptMarks` is one of the former and `HangarCatalogueLoaners` the latter, so the
-dependency points from `hangar` to `catalogue`. The P4K import notes which types hold a GUID before
-it starts and settles at its end, under the lock it takes then (`P4kConceptMarks`), and so does a
-review resolution that attaches a GUID; a member's hangar write therefore waits only for that last
-step, or from the run's first ship-type merge on, which takes the lock before it moves a ship. When a type becomes a concept ship, at its first mark and every later one:
+dependency points from `hangar` to `catalogue`. The P4K import takes the lock and notes which types
+hold a GUID before its first ship-type write and settles at its end (`P4kConceptMarks`), and so does
+a review resolution that attaches a GUID, so it holds the lock in the order every catalogue trigger
+keeps (lock, then ship-type rows); a member's hangar write therefore waits for the whole run. When a type becomes a concept ship, at its first mark and every later one:
 
 - its ships stored `IN_GAME` or `UNKNOWN` are set to `PLEDGE`, so the patch wipe never deletes a
   pledge, and their fitted marks are cleared; `originLocked` is not set, so the origin is editable

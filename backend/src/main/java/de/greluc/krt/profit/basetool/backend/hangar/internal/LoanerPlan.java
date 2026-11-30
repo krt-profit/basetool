@@ -123,14 +123,17 @@ record LoanerPlan(
    * A loaner row a member keeps whose granting types differ from the ones stored on it.
    *
    * @param shipId the row
+   * @param member the member holding it
    * @param grantingTypes the distinct granting types now, in ascending order
    */
-  record RegrantedLoaner(@NotNull UUID shipId, @NotNull @Unmodifiable List<UUID> grantingTypes) {
+  record RegrantedLoaner(
+      @NotNull UUID shipId, @NotNull UUID member, @NotNull @Unmodifiable List<UUID> grantingTypes) {
 
     /**
      * Copies the granting types so the loaner stays immutable.
      *
      * @param shipId the row
+     * @param member the member holding it
      * @param grantingTypes the distinct granting types now, in ascending order
      */
     RegrantedLoaner {

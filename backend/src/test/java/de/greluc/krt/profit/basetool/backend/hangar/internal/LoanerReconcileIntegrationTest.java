@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerWriteRefusedException;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -151,7 +152,10 @@ class LoanerReconcileIntegrationTest {
     homeLocation(ada, home);
     double before = changes("revision", "added");
 
-    applyFirst();
+    LoanerChangeCounts.countedAtCommit(() -> {
+      applyFirst();
+      assertThat(changes("revision", "added")).as("before the commit").isEqualTo(before);
+    });
 
     assertThat(loanerTypes(ada)).containsExactlyInAnyOrder(polaris.getId(), mole.getId());
     assertThat(shipRepository.findById(ownPolaris.getId()))
@@ -568,9 +572,9 @@ class LoanerReconcileIntegrationTest {
 
   private double changes(@NotNull String trigger, @NotNull String change) {
     return meterRegistry
-        .get(LoanerMetrics.LOANER_CHANGES)
-        .tag(LoanerMetrics.TAG_TRIGGER, trigger)
-        .tag(LoanerMetrics.TAG_CHANGE, change)
+        .get(HangarMetricNames.LOANER_CHANGES)
+        .tag(HangarMetricNames.TAG_TRIGGER, trigger)
+        .tag(HangarMetricNames.TAG_CHANGE, change)
         .counter()
         .count();
   }

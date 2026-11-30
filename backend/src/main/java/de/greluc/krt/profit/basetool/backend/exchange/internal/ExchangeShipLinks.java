@@ -37,7 +37,7 @@ class ExchangeShipLinks {
 
   private final ExchangeShipLinkRepository linkRepository;
   private final ExchangeJournalService journalService;
-  private final Clock clock = Clock.systemUTC();
+  private final Clock clock;
 
   /**
    * Starts the plan of one change set from the installation's stored links.

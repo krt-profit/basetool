@@ -82,7 +82,8 @@ final class LoanerGrantRule {
    * @param candidate the revision's reading
    * @param overrides the pair overrides that overrule the article
    * @param shipTypes the ship type repository, inside the caller's transaction
-   * @return its grants, by the granting ship types asked about
+   * @return its grants, by the granting ship types asked about; every concept ship under it is a
+   *     type it lists as granting or one the override forces a concept ship
    */
   static @NotNull LoanerGrants of(
       @NotNull ResolvedLoanerMatrix candidate,
@@ -90,11 +91,23 @@ final class LoanerGrantRule {
       @NotNull ShipTypeRepository shipTypes) {
     Set<UUID> granting = candidate.grantingTypes();
     Set<LoanerPair> pairs = candidate.pairs();
-    return shipTypeIds ->
-        granted(
+    return new LoanerGrants() {
+      @Override
+      public @NotNull @Unmodifiable Set<LoanerPair> grantedBy(
+          @NotNull Collection<UUID> shipTypeIds) {
+        return granted(
             overrides.effective(pairs, Set.copyOf(shipTypeIds)),
             shipTypes,
             shipType -> granting.contains(shipType.getId()));
+      }
+
+      @Override
+      public @NotNull @Unmodifiable Set<LoanerPair> grantedByConceptShips() {
+        Set<UUID> concept = new HashSet<>(granting);
+        concept.addAll(shipTypes.findConceptShipIds());
+        return grantedBy(concept);
+      }
+    };
   }
 
   /**

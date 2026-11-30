@@ -122,7 +122,7 @@ class SandboxSeedLoanerTest {
 
   @Test
   void withTheConceptMarkLiftedTheMatrixGrantsNothingAndKeepsItsPossibleLoaners() {
-    jdbc.update("UPDATE ship_type SET concept_override = 'AUTOMATIC' WHERE id = ?", CONCEPT_TYPE);
+    jdbc.update("UPDATE ship_type SET concept_override = 'FLIGHT_READY' WHERE id = ?", CONCEPT_TYPE);
 
     ExchangeLoanerMatrixDto matrix = loanerMatrix.matrix(CALLER);
 

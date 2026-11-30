@@ -49,8 +49,9 @@ import org.springframework.transaction.annotation.Transactional;
  * The concept ship of the sandbox seed against the migrated schema (REQ-XCH-029): Sandbox Concept
  * Cruiser resolves holdable as a concept ship beside the flight-ready Sandbox Hauler, SBX Concept
  * Cruiser One of {@code sandbox-member} reads {@code CONCEPT_SHIP} and {@code PLEDGE} in the ship
- * snapshot, and a dry-run change set answers {@code ORIGIN_SET_BY_TYPE} and, once the type is no
- * concept ship, {@code SHIP_TYPE_NOT_HOLDABLE}, as the scenarios of the sandbox page say. The seed
+ * snapshot, and a dry-run change set answers {@code ORIGIN_SET_BY_TYPE} and, once the override
+ * marks the type flight ready, {@code SHIP_TYPE_NOT_HOLDABLE}, as the scenarios of the sandbox page
+ * say. The applied loaner matrix revision marks the type, as a real apply does. The seed
  * runs in the test's transaction and is rolled back afterwards.
  */
 @SpringBootTest
@@ -89,6 +90,13 @@ class SandboxSeedConceptShipTest {
         .containsExactly(
             tuple("Sandbox Hauler", true, ShipTypeStatus.FLIGHT_READY),
             tuple("Sandbox Concept Cruiser", true, ShipTypeStatus.CONCEPT_SHIP));
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT concept_override, loaner_matrix_grants FROM ship_type WHERE id = ?",
+                UUID.fromString(CONCEPT_TYPE)))
+        .as("the applied revision marks it, as a real apply does, under an automatic override")
+        .containsEntry("concept_override", "AUTOMATIC")
+        .containsEntry("loaner_matrix_grants", true);
   }
 
   @Test
@@ -130,9 +138,9 @@ class SandboxSeedConceptShipTest {
   }
 
   @Test
-  void onceTheConceptTypeIsAutomaticACreateIsRefusedAndTheMembersShipStillUpdates() {
+  void onceTheOverrideMarksTheConceptTypeFlightReadyACreateIsRefusedAndTheMembersShipUpdates() {
     jdbc.update(
-        "UPDATE ship_type SET concept_override = 'AUTOMATIC' WHERE id = ?",
+        "UPDATE ship_type SET concept_override = 'FLIGHT_READY' WHERE id = ?",
         UUID.fromString(CONCEPT_TYPE));
 
     ExchangeChangeResultDto result =

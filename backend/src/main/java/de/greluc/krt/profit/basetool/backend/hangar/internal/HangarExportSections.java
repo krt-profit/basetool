@@ -28,7 +28,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The hangar's part of the Art. 15 / Art. 20 data export (REQ-SEC-058): the member's own ships, the
- * loaners their ships grant with the types that grant each, and the loaner types they hid.
+ * loaners their ships grant with the granting types each loaner row keeps (REQ-HANGAR-036), and the
+ * loaner types they hid.
  */
 @Component
 public class HangarExportSections implements PersonalDataExportSection {
@@ -74,43 +75,14 @@ public class HangarExportSections implements PersonalDataExportSection {
                     + " location, fitted mark and unit as the member set them.",
                 """
                 SELECT t.name AS loaner_type, l.name AS location, s.fitted, o.name AS org_unit,
-                       gb.granted_by, s.created_at, s.updated_at
+                       (SELECT string_agg(gt.name, ', ' ORDER BY gt.name)
+                          FROM ship_type gt
+                         WHERE gt.id = ANY (s.loaner_granting_types)) AS granted_by,
+                       s.created_at, s.updated_at
                 FROM ship s
                   LEFT JOIN ship_type t ON t.id = s.ship_type_id
                   LEFT JOIN location l ON l.id = s.location_id
                   LEFT JOIN org_unit o ON o.id = s.owning_org_unit_id
-                  LEFT JOIN (
-                    SELECT p.loaner_type_id,
-                           string_agg(DISTINCT gt.name, ', ' ORDER BY gt.name) AS granted_by
-                    FROM ship g
-                      JOIN ship_type gt ON gt.id = g.ship_type_id
-                      JOIN (
-                        SELECT sm.ship_type_id, lm.ship_type_id AS loaner_type_id
-                        FROM loaner_matrix_text_ship_type sm
-                          JOIN loaner_matrix_text st ON st.id = sm.text_id
-                               AND st.kind = 'SHIP' AND st.resolution = 'CONFIRMED'
-                          JOIN loaner_matrix_row r ON r.ship_text = st.text
-                          JOIN loaner_matrix_row_loaner rl ON rl.row_id = r.id
-                          JOIN loaner_matrix_text lt ON lt.text = rl.loaner_text
-                               AND lt.kind = 'LOANER' AND lt.resolution = 'CONFIRMED'
-                          JOIN loaner_matrix_text_ship_type lm ON lm.text_id = lt.id
-                        WHERE r.revision_id = (SELECT a.revision_id
-                                                 FROM loaner_matrix_application a
-                                                ORDER BY a.applied_at DESC LIMIT 1)
-                          AND NOT EXISTS (SELECT 1 FROM loaner_pair_override o
-                                           WHERE o.ship_type_id = sm.ship_type_id
-                                             AND o.loaner_type_id = lm.ship_type_id
-                                             AND o.setting = 'DO_NOT_GRANT')
-                        UNION
-                        SELECT o.ship_type_id, o.loaner_type_id FROM loaner_pair_override o
-                        WHERE o.setting = 'GRANT'
-                      ) p ON p.ship_type_id = gt.id
-                    WHERE g.owner_id = :userId AND g.origin <> 'LOANER'
-                      AND (gt.concept_override = 'CONCEPT_SHIP'
-                           OR (gt.concept_override = 'AUTOMATIC' AND gt.loaner_matrix_grants
-                               AND gt.p4k_uuid IS NULL))
-                    GROUP BY p.loaner_type_id
-                  ) gb ON gb.loaner_type_id = s.ship_type_id
                 WHERE s.owner_id = :userId AND s.origin = 'LOANER' ORDER BY s.created_at
                 """)
             .processedAs(

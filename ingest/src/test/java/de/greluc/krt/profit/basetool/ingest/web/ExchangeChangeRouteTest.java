@@ -174,6 +174,36 @@ class ExchangeChangeRouteTest {
   }
 
   @Test
+  void aLoanerChangeSetIsClaimedUnderItsKeyCountedAsAWriteAndItsAnswerStored() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+
+    post(
+            "/exchange/v1/me/loaners/changes",
+            example("change-set--loanerChangeSet/valid/update-hide-show.json"))
+        .andExpect(status().isOk());
+
+    verify(idempotency).claim(anyString());
+    verify(idempotency).store(anyString(), any());
+    verify(quotas).countWrite(anyString(), eq(member));
+  }
+
+  @Test
+  void aLoanerChangeSetOverTheWriteQuotaIsRefusedBeforeTheRelay() throws Exception {
+    when(quotas.countWrite(anyString(), anyString()))
+        .thenReturn(new ExchangeQuotas.Counted("ingest:xch:quota:test", 100_000L));
+
+    post(
+            "/exchange/v1/me/loaners/changes",
+            example("change-set--loanerChangeSet/valid/update-hide-show.json"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"))
+        .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(idempotency, never()).store(anyString(), any());
+  }
+
+  @Test
   void aHeldBackLoanerChangeSetIsStagedUnderTheLoanerResource() throws Exception {
     when(relay.forward(any(), anyString(), any(), any(), any()))
         .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));

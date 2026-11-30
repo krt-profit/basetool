@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -137,7 +138,7 @@ class LoanerAccountMergeIntegrationTest {
     double removedBefore = changes("account_merge", "removed");
     events.clear();
 
-    merge();
+    LoanerChangeCounts.countedAtCommit(this::merge);
 
     assertThat(loanerIds(target)).containsExactlyInAnyOrder(targetsPolaris, sourcesMole);
     assertThat(shipCount(source)).as("the source keeps no ship and no loaner").isZero();
@@ -173,7 +174,7 @@ class LoanerAccountMergeIntegrationTest {
     UUID sourcesMole = loanerId(source, mole);
     events.clear();
 
-    merge();
+    LoanerChangeCounts.countedAtCommit(this::merge);
 
     assertThat(loanerIds(target)).containsExactlyInAnyOrder(targetsPolaris, sourcesMole);
     assertThat(notices(NotificationEventType.HANGAR_SHIP_LEFT_MISSION)).isEmpty();
@@ -350,9 +351,9 @@ class LoanerAccountMergeIntegrationTest {
 
   private double changes(@NotNull String trigger, @NotNull String change) {
     return meterRegistry
-        .get(LoanerMetrics.LOANER_CHANGES)
-        .tag(LoanerMetrics.TAG_TRIGGER, trigger)
-        .tag(LoanerMetrics.TAG_CHANGE, change)
+        .get(HangarMetricNames.LOANER_CHANGES)
+        .tag(HangarMetricNames.TAG_TRIGGER, trigger)
+        .tag(HangarMetricNames.TAG_CHANGE, change)
         .counter()
         .count();
   }

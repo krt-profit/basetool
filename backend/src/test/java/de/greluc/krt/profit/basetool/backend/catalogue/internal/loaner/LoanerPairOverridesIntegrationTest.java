@@ -243,6 +243,24 @@ class LoanerPairOverridesIntegrationTest {
   }
 
   @Test
+  void anOpenTextOfTheWaitingRevisionFlagsNoSwitchedOffPairItMayStillName() throws Exception {
+    applyFirst();
+    set(kraken, mole, "DO_NOT_GRANT", null).andExpect(status().isOk());
+
+    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole Mk II"}, {"Hull E", "Arrow"}});
+
+    assertThat(pairOf(kraken, mole).flags())
+        .as("the open Mole Mk II may still be confirmed to the Mole")
+        .isEmpty();
+
+    matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Hull E", "Arrow, Mole Mk II"}});
+
+    assertThat(pairOf(kraken, mole).flags())
+        .as("an open text of another type's row cannot name the pair")
+        .containsExactly(LoanerPairFlag.NO_LONGER_APPLIES_AFTER_WAITING);
+  }
+
+  @Test
   void aPairWhoseLoanerStopsBeingFlightReadyRests() throws Exception {
     applyFirst();
     set(kraken, carrack, "GRANT", null).andExpect(status().isOk());
