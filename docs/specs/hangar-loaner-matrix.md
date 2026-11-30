@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
-> **Owner area:** HANGAR · **Related ADRs:** [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)
+> **Owner area:** HANGAR · **Related ADRs:** [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)
 
 # Loaner matrix — the catalogue side
 
@@ -10,7 +10,7 @@ official statement of who gets which loaner is the RSI Knowledge Base article "L
 Matrix" (article 360003093114). The Basetool reads that article and keeps every revision of it,
 with every row as the article writes it, so that administrators can confirm what its texts mean
 and the hangar can show members their loaners
-([ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)).
+([ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)).
 
 This spec is the catalogue side of the loaners: the source, the read, the revisions, the texts
 with their confirmed mappings, applying a revision with the matrix's share of the concept mark and
@@ -325,7 +325,7 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
   none waits). Every read, mapping write and apply announces `loaner-revisions` in the
   `CATALOGUE_ADMIN` room, on which both pages re-render it in place.
 - **The notice** `LOANER_MATRIX_REVISION_WAITING` goes to the role `ADMIN` (a `ROLE` selector,
-  seeded rule `62200000-0000-0000-0000-000000000068`, `V463`, actor excluded) when a revision
+  seeded rule `62200000-0000-0000-0000-000000000068`, `V464`, actor excluded) when a revision
   starts waiting: a read keeps a revision that waits, or the last confirmation leaves it waiting
   past the threshold. It names the stamp `revision`, the number `open` of open texts and the coded
   `reasonCode` (`OPEN_TEXTS`, `ROW_THRESHOLD`), links to `/admin/loaner-matrix` and can be muted.

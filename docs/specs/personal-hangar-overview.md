@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
-> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0258](../adr/0258-a-ships-org-unit-has-its-own-optimistic-counter.md), [ADR-0295](../adr/0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md), [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exchanged.md), [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
+> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0258](../adr/0258-a-ships-org-unit-has-its-own-optimistic-counter.md), [ADR-0295](../adr/0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md), [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exchanged.md), [ADR-0419](../adr/0419-a-concept-ship-may-be-held-but-never-flown.md)
 
 # Personal hangar overview — pagination & server-side sort/filter
 
@@ -394,7 +394,7 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   the prefix does not make a model ambiguous with its shorter siblings, then in full.
 - **No production status per ship.** The JSON's `status` is not read, and a ship stores no
   production status of its own: whether a ship is flight ready comes from its type alone
-  (REQ-P4K-081, ADR-0418). „Meine Schiffe", the admin member hangar and the mission views show the
+  (REQ-P4K-081, ADR-0419). „Meine Schiffe", the admin member hangar and the mission views show the
   type's chip („Konzeptschiff" or „Nicht im Spiel") and no status per ship; a concept ship cannot
   be assigned to a unit, so the mission views carry none.
 - **Pledge data.** From the CSV, `Pledge ID`, `Pledge Date` (`October 15, 2026` or ISO),
@@ -428,7 +428,7 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 - **Privacy.** Pledge data are the owner's purchase data. They leave the backend only on the
   owner's own hangar endpoints (`/my-ships`, the owner's add / edit / unit change) and on the
   admin member hangar; the mission views and every other `ShipDto` carry `pledge = null`.
-- **Schema.** `V462` drops the column `ship.production_status` and its check: a JSON imported
+- **Schema.** `V463` drops the column `ship.production_status` and its check: a JSON imported
   before it keeps its ships and pledge data, and the status it stored is gone. Before that
   release, the owner reads the concept-ship override candidates from the column
   ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
@@ -449,8 +449,8 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   `HangarImportServiceTest#importShips_hangarExtensionJson_importedShip_aChangedStatusUpdatesNothing`.*
 - [x] An imported concept ship shows its type's chip and no status of its own.
   *`HangarPagePatternRenderTest#rendersTheImportedPledgeAndOnlyTheTypeChip`.*
-- [x] `V462` drops `ship.production_status` and its check and keeps the pledge columns.
-  *`V462DropShipProductionStatusMigrationTest`.*
+- [x] `V463` drops `ship.production_status` and its check and keeps the pledge columns.
+  *`V463DropShipProductionStatusMigrationTest`.*
 - [x] Pledge data appear on „Meine Schiffe" and the admin member hangar, never in a mission.
 - [x] An import does not change a ship's `version`.
 - [x] An import creates ships locked to `PLEDGE`, locks the ships it matches without moving their
@@ -465,7 +465,7 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 `ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
 **Code:** `FleetExportParser`, `HangarExtensionCsvParser`, `HangarImportService#importShips`,
 `ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`,
-`V309__add_ship_pledge_and_production_status.sql`, `V462__drop_ship_production_status.sql`,
+`V309__add_ship_pledge_and_production_status.sql`, `V463__drop_ship_production_status.sql`,
 `hangar/fragments/ship-meta.html`, `hangar/fragments/ship-row.html`.
 
 ### REQ-HANGAR-016 — The readiness of the own hangar is served as one summary
@@ -512,7 +512,7 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   an import never 409s an edit. An edit naming another origin than `PLEDGE` for a locked ship is a
   `400`.
 - **Concept types.** A ship of a concept type (REQ-P4K-081) is always `PLEDGE`, by the type rule
-  of `ShipOriginRules` and without the lock (ADR-0418): a create or an edit stores `PLEDGE` and
+  of `ShipOriginRules` and without the lock (ADR-0419): a create or an edit stores `PLEDGE` and
   refuses another origin with `400`, also from a connected application and also when the edit
   retypes the ship to a concept type. `originLocked` stays as it is, so a ship retyped away from a
   concept type keeps `PLEDGE` and its origin is editable again. Every hangar write stores such a

@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The concept-ship mark and the status of a ship type (REQ-P4K-081, ADR-0418): its sources say
+ * The concept-ship mark and the status of a ship type (REQ-P4K-081, ADR-0419): its sources say
  * whether it is a concept ship, and the administrator's {@link ConceptOverride} keeps or overrules
  * them. No member and no client writes the mark.
  *
