@@ -55,6 +55,23 @@ function isLoanerInState(check, hidden) {
 }
 
 /**
+ * Shows the number of hidden loaners as the count badge of the switch „Ausgeblendete Loaner
+ * zeigen", hidden at zero (REQ-HANGAR-044).
+ *
+ * @param {HTMLElement | null} badge the switch's count badge, absent on a page without the switch
+ * @param {string | null} count the count as the swapped list's stats element carries it, empty or
+ *     null when it could not be read
+ * @param {string} template the badge's title, {0} the count
+ */
+export function syncHiddenLoanerCount(badge, count, template) {
+    if (!badge) return;
+    const hidden = count === null || count === '' ? 0 : Number(count);
+    badge.hidden = hidden === 0;
+    badge.textContent = String(hidden);
+    badge.title = hidden === 0 ? '' : formatMessage(template, [hidden]);
+}
+
+/**
  * Wires hiding and showing loaners on a hangar page (REQ-HANGAR-044): a row's or the loaner
  * dialog's toggle with the given trigger posts its hide or show to its `data-action`, the selection
  * bar's two buttons post the selection to the bulk path, and each hands over to the page, which
@@ -72,7 +89,7 @@ function isLoanerInState(check, hidden) {
  */
 export function bindLoanerVisibility({ trigger, bulkTrigger, bulkUrl, texts, picked, onDone }) {
     krtEvents.on('click', trigger, (btn) => {
-        const hidden = btn.getAttribute('data-hidden') === 'true';
+        const hidden = btn.getAttribute('data-target-hidden') === 'true';
         const action = btn.getAttribute('data-action') || '';
         const button = /** @type {HTMLButtonElement} */ (btn);
         button.disabled = true;
@@ -102,7 +119,7 @@ export function bindLoanerVisibility({ trigger, bulkTrigger, bulkUrl, texts, pic
     });
 
     krtEvents.on('click', bulkTrigger, (btn) => {
-        const hidden = btn.getAttribute('data-hidden') === 'true';
+        const hidden = btn.getAttribute('data-target-hidden') === 'true';
         const shipIds = picked().map((c) => c.value);
         if (shipIds.length === 0) return;
         const button = /** @type {HTMLButtonElement} */ (btn);
@@ -132,7 +149,7 @@ export function bindLoanerVisibility({ trigger, bulkTrigger, bulkUrl, texts, pic
     return (selection) => {
         document.querySelectorAll(`[data-trigger="${bulkTrigger}"]`).forEach((el) => {
             const button = /** @type {HTMLButtonElement} */ (el);
-            const hidden = button.getAttribute('data-hidden') === 'true';
+            const hidden = button.getAttribute('data-target-hidden') === 'true';
             button.disabled = !selection.some((check) => isLoanerInState(check, !hidden));
         });
     };

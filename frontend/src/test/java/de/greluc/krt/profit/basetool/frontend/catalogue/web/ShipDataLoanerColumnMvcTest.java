@@ -107,7 +107,7 @@ class ShipDataLoanerColumnMvcTest {
         .containsSubsequence("<strong>Carrack</strong>", "<strong>Polaris</strong>")
         .doesNotContain("ship-type-loaners-for", "ship-type-loaners-none");
     assertThat(row(html, POLARIS))
-        .contains("sd-row--hidden", "data-testid=\"ship-type-loaners-for\"", ">Loaner f\u00fcr<")
+        .contains("is-hidden-entry", "data-testid=\"ship-type-loaners-for\"", ">Loaner f\u00fcr<")
         .containsSubsequence("<strong>Hull E</strong>", "<strong>Kraken</strong>")
         .doesNotContain("ship-type-loaners-grants");
     assertThat(row(html, CUTLASS)).contains("data-testid=\"ship-type-loaners-none\"");

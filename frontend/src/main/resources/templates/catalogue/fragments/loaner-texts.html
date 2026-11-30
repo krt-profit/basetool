@@ -24,7 +24,7 @@
 <!--/* The type picker of one text: the chosen ship types as removable chips and a search to add one. */-->
 <div th:fragment="typePicker(text, chosen)" class="chip-picker" data-loaner-picker>
     <ul class="chip-picker__chips" data-loaner-picker-chips
-        th:attr="aria-label=#{admin.loanerMatrix.picker.chosen(${text.text})}">
+        th:attr="aria-label=#{admin.loanerMatrix.picker.chosen(${text.text})},data-chosen=${#strings.listJoin(chosen.![id], ' ')}">
         <li th:each="type : ${chosen}" class="chip chip--data chip-picker__chip"
             th:attr="data-ship-type-id=${type.id}">
             <span th:text="${type.name}">Nautilus</span>
@@ -43,7 +43,7 @@
 <th:block th:fragment="textCell(text)">
     <span class="cell-title" th:text="#{admin.loanerMatrix.text.quoted(${text.text})}">&bdquo;Nautilus&ldquo;</span>
     <span class="cell-sub"><th:block th:text="#{${'admin.loanerMatrix.kind.' + text.kind}}">Schiff (gew&auml;hrt)</th:block><th:block
-          th:if="${text.flag == 'GROUPED'}"> &middot; <th:block th:text="#{admin.loanerMatrix.kind.grouped}">gruppierte Form</th:block></th:block></span>
+          th:if="${text.flag != null and text.flag.name() == 'GROUPED'}"> &middot; <th:block th:text="#{admin.loanerMatrix.kind.grouped}">gruppierte Form</th:block></th:block></span>
 </th:block>
 
 <!--/* The newest revision's open texts (REQ-HANGAR-028, REQ-HANGAR-029): nothing is preselected, a flagged text is confirmed on its own. */-->
@@ -81,7 +81,7 @@
                     <th:block th:replace="~{catalogue/fragments/loaner-texts :: typePicker(${text}, ${text.presetTypes()})}"></th:block>
                     <span th:if="${text.proposalSource != null}" class="cell-sub"
                           th:text="#{${'admin.loanerMatrix.proposal.' + text.proposalSource}}">Vorschlag aus dem Namensvergleich</span>
-                    <span th:if="${text.proposal == null and text.kind == 'SHIP'}" class="cell-sub"
+                    <span th:if="${text.proposal == null and text.kind.name() == 'SHIP'}" class="cell-sub"
                           th:text="#{admin.loanerMatrix.note.noProposal}">Kein Vorschlag.</span>
                 </td>
                 <td class="cell-actions">
@@ -111,7 +111,7 @@
 
 <!--/* The state label of a text: open, confirmed, ignored or resting. */-->
 <span th:fragment="statusChip(status)" class="chip" data-testid="loaner-text-status"
-      th:classappend="${status == 'OPEN'} ? 'chip--warning' : (${status == 'CONFIRMED'} ? 'chip--success' : (${status == 'RESTING'} ? 'chip--danger' : 'chip--muted'))"
+      th:classappend="${status.name() == 'OPEN'} ? 'chip--warning' : (${status.name() == 'CONFIRMED'} ? 'chip--success' : (${status.name() == 'RESTING'} ? 'chip--danger' : 'chip--muted'))"
       th:text="#{${'admin.loanerMatrix.status.' + status}}">Offen</span>
 
 <!--/* The tab &bdquo;Texte" (REQ-HANGAR-029): search, the state filter with counts and every text with its mapping, edited in place. */-->
@@ -145,11 +145,11 @@
                         <div class="loaner-mapping" data-loaner-view>
                             <span th:each="type : ${text.shipTypes}" class="chip chip--data"
                                   th:classappend="${type.resting} ? 'chip--danger'" th:text="${type.name}">Polaris</span>
-                            <span th:if="${text.status == 'RESTING'}" class="cell-sub" data-testid="loaner-text-note"
+                            <span th:if="${text.status.name() == 'RESTING'}" class="cell-sub" data-testid="loaner-text-note"
                                   th:text="#{admin.loanerMatrix.note.resting(${#strings.listJoin(text.shipTypes.?[resting].![name], ', ')})}">Ruht.</span>
-                            <span th:if="${text.status == 'IGNORED'}" class="cell-sub" data-testid="loaner-text-note"
+                            <span th:if="${text.status.name() == 'IGNORED'}" class="cell-sub" data-testid="loaner-text-note"
                                   th:text="#{${'admin.loanerMatrix.note.ignored.' + text.kind}}">Gew&auml;hrt nichts.</span>
-                            <span th:if="${text.status == 'OPEN'}" class="cell-sub" data-testid="loaner-text-note"
+                            <span th:if="${text.status.name() == 'OPEN'}" class="cell-sub" data-testid="loaner-text-note"
                                   th:text="#{admin.loanerMatrix.note.open}">Wartet auf eine Best&auml;tigung.</span>
                         </div>
                         <div class="loaner-mapping-editor" data-loaner-editor hidden>
@@ -166,7 +166,7 @@
                                     data-testid="loaner-text-edit"
                                     th:attr="aria-label=#{admin.loanerMatrix.action.edit},title=#{admin.loanerMatrix.action.edit}"
                             ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg></button>
-                            <button th:if="${text.status != 'IGNORED'}" type="button" class="btn btn-ghost btn-xs"
+                            <button th:if="${text.status.name() != 'IGNORED'}" type="button" class="btn btn-ghost btn-xs"
                                     data-trigger="loaner-text-ignore" data-testid="loaner-text-ignore"
                                     th:text="#{admin.loanerMatrix.action.ignore}">Ignorieren</button>
                         </span>

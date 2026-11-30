@@ -18,6 +18,7 @@
  */
 
 import { currentOnlyOption } from '/js/kernel/krt-current-option.js';
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
 import { krtNumberInput } from '/js/kernel/krt-number-input.js';
 import { formatReorderAnnouncement, krtReorder } from '/js/kernel/krt-reorder.js';
 
@@ -33,8 +34,9 @@ import { formatReorderAnnouncement, krtReorder } from '/js/kernel/krt-reorder.js
 /**
  * Edits the ordered rows of one planning section.
  *
- * A row's `[data-plan-text]` element shows the row value of that name and hides when it is empty;
- * its `[data-ship-type-chip]` element shows the chip of the selected ship type.
+ * A row's `[data-plan-text]` element shows the row value of that name and hides when it is empty,
+ * and while it shows it describes the field beside it; its `[data-ship-type-chip]` element shows
+ * the chip of the selected ship type.
  *
  * @param {HTMLElement} list the row container
  * @param {HTMLTemplateElement} template the row markup
@@ -47,6 +49,8 @@ import { formatReorderAnnouncement, krtReorder } from '/js/kernel/krt-reorder.js
  */
 export function createMissionPlanningRows(list, template, { liveRegion, currentShipType, onMove }) {
     const nameField = '[data-reorder-name-field]';
+    /** The rows' hints numbered so far, so each hint has an id its field can name. */
+    let hintCount = 0;
     const reorder = krtReorder.attach({
         container: list,
         itemSelector: '[data-planning-row]:has([data-reorder-move])',
@@ -138,7 +142,14 @@ export function createMissionPlanningRows(list, template, { liveRegion, currentS
             if (!(element instanceof HTMLElement)) return;
             const value = values[element.dataset.planText || ''];
             element.textContent = value == null ? '' : String(value);
-            element.hidden = element.textContent === '';
+            hintCount += 1;
+            element.id = `${list.id || 'plan-rows'}-hint-${hintCount}`;
+            const field = element.parentElement?.querySelector('[data-plan-field], [name]');
+            if (field) {
+                showFormHint(field, element, element.textContent !== '');
+            } else {
+                element.hidden = element.textContent === '';
+            }
         });
         syncShipTypeChip(row);
         list.append(row);

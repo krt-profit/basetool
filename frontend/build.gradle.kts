@@ -1266,6 +1266,28 @@ val testShipTypePickerJs =
     )
   }
 
+val testLoanerMatrixJs =
+  registerNodeScriptTest(
+    "testLoanerMatrixJs",
+    "Regression tests for the page Loaner-Matrix: the busy read, a peer change held by unsaved chips, and the message placeholders.",
+    "scripts/loaner-matrix.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
+val testLoanerPairsJs =
+  registerNodeScriptTest(
+    "testLoanerPairsJs",
+    "Regression tests for the tab Paare: a setting written only on a press, and the keyboard and link selection of a granting type.",
+    "scripts/loaner-pairs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
 val testOwnerPickerJs =
   registerNodeScriptTest(
     "testOwnerPickerJs",
@@ -1464,6 +1486,8 @@ tasks.named("check").configure {
     testBlueprintStatsJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
+    testLoanerMatrixJs,
+    testLoanerPairsJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,

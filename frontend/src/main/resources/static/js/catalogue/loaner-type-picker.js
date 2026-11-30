@@ -23,6 +23,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
+import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 
 /** The type picker's search, which offers a loaner text only flight-ready game types. */
 const SEARCH_URL = '/admin/loaner-matrix/ship-types';
@@ -76,6 +77,27 @@ export function chosenShipTypeIds(scope) {
 }
 
 /**
+ * Tells whether a container shows a type picker whose chips differ from the ones the server
+ * rendered, so a peer's change must not re-render it yet; a picker in a closed editor does not
+ * count.
+ *
+ * @param {Element} container the section container to test
+ * @returns {boolean} true while a shown picker holds chips nobody saved
+ */
+export function holdsEditedPicker(container) {
+    return Array.from(container.querySelectorAll('[data-loaner-picker]')).some((node) => {
+        const editor = /** @type {HTMLElement | null} */ (node.closest('[data-loaner-editor]'));
+        const chips = /** @type {HTMLElement | null} */ (
+            node.querySelector('[data-loaner-picker-chips]')
+        );
+        if ((editor && editor.hidden) || !chips) {
+            return false;
+        }
+        return chosenShipTypeIds(node).join(' ') !== (chips.dataset.chosen || '');
+    });
+}
+
+/**
  * Adds a chosen ship type to its picker's chips unless it is there already.
  *
  * @param {HTMLElement} picker the picker
@@ -87,7 +109,7 @@ function addChip(picker, id, name) {
     if (!chips || chosenShipTypeIds(picker).includes(id)) {
         return;
     }
-    const label = LOANER_MATRIX_MSG.pickerRemove.replace('{0}', () => name);
+    const label = formatLoanerMessage(LOANER_MATRIX_MSG.pickerRemove, name);
     const chip = document.createElement('li');
     chip.className = 'chip chip--data chip-picker__chip';
     chip.dataset.shipTypeId = id;

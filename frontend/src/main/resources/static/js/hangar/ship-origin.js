@@ -18,6 +18,7 @@
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
 import { reportBulkUnitOutcome } from '/js/hangar/ship-unit-change.js';
 
 /**
@@ -51,6 +52,7 @@ export function bindOriginField(form) {
     const unknownHint = /** @type {HTMLElement | null} */ (
         form.querySelector('[data-origin-unknown-hint]')
     );
+    const choice = form.querySelector('[data-origin-field] [data-segmented]');
     let adding = false;
     let locked = false;
     let typeFixed = false;
@@ -74,7 +76,7 @@ export function bindOriginField(form) {
             radio.required = adding;
         });
         if (lockedHint) lockedHint.hidden = !locked;
-        if (conceptHint) conceptHint.hidden = !typeFixed;
+        if (conceptHint && choice) showFormHint(choice, conceptHint, typeFixed);
         if (unknownHint) {
             unknownHint.hidden = adding || fixed || radios.some((radio) => radio.checked);
         }

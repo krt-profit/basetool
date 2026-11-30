@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 import java.util.UUID;
@@ -31,26 +30,25 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the text
  * @param version the text's own optimistic counter, echoed by every write
- * @param kind {@code SHIP} or {@code LOANER}
+ * @param kind the cell of the loaner table the text comes from
  * @param text the text as the article writes it, plain
- * @param status {@code OPEN}, {@code CONFIRMED}, {@code IGNORED} or {@code RESTING}
+ * @param status where the text stands
  * @param shipTypes the ship types the text maps to; empty unless it is confirmed
  * @param proposal the ship type the matching proposes for an open text, or {@code null}
  * @param proposalSource where the proposal comes from, or {@code null}
- * @param flag {@code GROUPED} or {@code NO_PROPOSAL} for a text confirmed only on its own, or
- *     {@code null}
+ * @param flag why the text is confirmed only on its own, or {@code null}
  */
 @DtoMirror
 public record LoanerMatrixTextDto(
     UUID id,
     long version,
-    @BackendEnumAsString String kind,
+    LoanerTextKind kind,
     String text,
-    @BackendEnumAsString String status,
+    LoanerTextStatus status,
     List<LoanerMappedShipTypeDto> shipTypes,
     @Nullable LoanerMappedShipTypeDto proposal,
-    @Nullable @BackendEnumAsString String proposalSource,
-    @Nullable @BackendEnumAsString String flag) {
+    @Nullable LoanerProposalSource proposalSource,
+    @Nullable LoanerTextFlag flag) {
 
   /**
    * Returns the ship types the type picker starts with: the mapped ones, else the proposal.
