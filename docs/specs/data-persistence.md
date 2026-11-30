@@ -1233,6 +1233,7 @@ The listed crossings:
 | The V445 dirty-mark triggers `trg_<table>_exchange_dirty` on `job_order`, its material and item lines, assignees, support, claims and order-money tables, on `inventory_item_job_order_allocation` and `inventory_item`, and on `org_unit` | `exchange_job_order_dirty` (write), `job_order`, `exchange_job_order_fingerprint` (read) | A source write marks its job order for the exchange fingerprint worker; a Profit hierarchy change marks every order of the client set (REQ-OXCH-003, ADR-0406) |
 | The V447 job-order log triggers on `exchange_job_order_fingerprint` and `job_order_assignees`, and the V447 extensions of the change-feed triggers on `org_unit_membership`, `org_unit`, `app_user` and `exchange_name_withholding` | `exchange_change` (write), `job_order`, `job_order_participation`, `job_order_assignees`, `exchange_job_order_fingerprint`, `org_unit`, `app_user` (read) | A changed fingerprint announces its order per unit and per assignee, old and new; a membership, a unit's activation, a unit's or an assignee's name, a name withholding and an assignee's own note announce the job orders they touch (REQ-OXCH-003, ADR-0406) |
 | The V367 change-feed triggers on `refinery_order` and `refinery_good` | `exchange_change` (write), `app_user` (read) | An order and its goods announce the order to its owner, once per writing transaction (REQ-XCH-051) |
+| The V469 change-feed trigger `trg_hangar_loaner_hidden_exchange_change` on `hangar_loaner_hidden` | `exchange_change` (write), `app_user`, `ship` (read) | A hide mark that is set, cleared or moved announces the member's loaner of its type under `LOANER` when one is held (REQ-XCH-058) |
 | The V296/V297 org-stock trigger functions as V429 replaced them | `exchange_change` (write), `org_unit`, `inventory_item`, `inventory_item_mission_allocation` (read) | A shared row's own write, or the write of its earmarks, names the row in `exchange_change.org_entry_id` (partial index `idx_exchange_change_org_entry`, only the row id, purged with the feed); a lot-level re-announce leaves it `NULL` (REQ-PATCH-057) |
 | `InventoryItemRepository#findExchangeLots`, `#findExchangeLotsByKeys`, `#findExchangeOrgLots`, `#findExchangeOrgLotsByKeys` | `city`, `game_item`, `location`, `material`, `space_station`, `starmap_object` (read) | Catalogue names and the place's starmap GUID joined into the exchange's stock lots |
 | `PersonalBlueprintRepository#grantDefaultBlueprintsToAllUsers` | `app_user` (read) | Grants the default set to every active account in one statement |
@@ -1260,11 +1261,24 @@ change-feed functions V465 replaces (`exchange_ship_changed`, `exchange_record_s
 `exchange_record_location_entries`, `exchange_org_unit_changed`) leave `LOANER` rows out of the
 ship resource, so the exchange's ship feed never names a loaner (REQ-XCH-017).
 
+**The loaner change log** (V469, REQ-XCH-058). `ck_exchange_change_resource` admits `LOANER`.
+`exchange_ship_feed(origin)` names the resource of a `ship` row — `LOANER` for a loaner, `SHIP`
+for an own ship, which never changes since a row's origin never does — and the ship trigger, the
+location re-announcement (`exchange_record_location_entries`) and the unit re-announcement
+(`exchange_org_unit_changed`) log each row under it. `exchange_record_ship_type_ships` stays on
+`SHIP` only: a loaner carries no `typeStatus`. `ship.loaner_granting_types uuid[]` holds the
+distinct types of the owner's own ships that grant the loaner, as the reconciler last computed
+them; `ck_ship_granting_types_of_loaner` keeps it empty on every other row. Only the reconciler
+writes it, by its own statement outside the row `version`, and a rewrite logs the loaner through
+the ship trigger (REQ-HANGAR-036).
+
 **Loaner hide marks** (V468, REQ-HANGAR-044). `hangar_loaner_hidden (owner_id, ship_type_id,
 hidden_at)`, keyed by both ids, is the only source of a member's mark on a loaner type; it is
 not keyed by the loaner's row, so it outlives the loaner. Both foreign keys cascade: the
 account erasure removes a member's marks with the account, the deletion of a ship type its
 marks. The account merge and the ship-type merge move the marks (REQ-SEC-046, REQ-DATA-042).
+V469's trigger announces the member's loaner of the mark's type in the loaner feed whenever a mark
+is set, cleared or moved (REQ-XCH-058).
 
 **Enforced by:** `TableOwnershipTest`, `TriggerColumnResolutionTest` · **Code:**
 `architecture/table-ownership.txt`, `SchemaCatalog`, `SqlReferences` (test sources)

@@ -133,7 +133,7 @@ class LoanerAccountMergeIntegrationTest {
     UUID droppedUnit = unit(planned, sourcesPolaris, polaris);
     UUID movedUnit = unit(planned, sourcesMole, mole);
     loanerRows.insertLoaner(
-        UUID.randomUUID(), target.getId(), arrow.getId(), null, null, Instant.now());
+        UUID.randomUUID(), target.getId(), arrow.getId(), null, null, "{}", Instant.now());
     double removedBefore = changes("account_merge", "removed");
     events.clear();
 
@@ -183,6 +183,43 @@ class LoanerAccountMergeIntegrationTest {
     assertThat(reconciled(target)).as("the target's loaners already match its ships").isEmpty();
     assertThat(userMerged())
         .contains(" ship.owner_id=1 ship.owner_id.loaners=1 ship.owner_id.loaners.dropped=1");
+  }
+
+  @Test
+  void theLoanerFeedEndsTheSourcesLoaners_andAnnouncesTheMovedOneAndTheRegrantedOneToTheTarget() {
+    ship(source, kraken);
+    ship(target, hullD);
+    applyMatrix();
+    UUID targetsPolaris = loanerId(target, polaris);
+    UUID sourcesPolaris = loanerId(source, polaris);
+    UUID sourcesMole = loanerId(source, mole);
+    int sourceBefore = loanerFeed(source).size();
+    int targetBefore = loanerFeed(target).size();
+
+    merge();
+
+    assertThat(loanerFeed(source).subList(sourceBefore, loanerFeed(source).size()))
+        .as("the dropped and the moved loaner leave the source's feed")
+        .contains(sourcesPolaris.toString(), sourcesMole.toString());
+    assertThat(loanerFeed(target).subList(targetBefore, loanerFeed(target).size()))
+        .as("the moved loaner arrives, the kept one now granted by the Kraken too")
+        .contains(sourcesMole.toString(), targetsPolaris.toString())
+        .doesNotContain(sourcesPolaris.toString());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT CAST(loaner_granting_types AS text) FROM ship WHERE id = ?",
+                String.class,
+                targetsPolaris))
+        .contains(kraken.getId().toString(), hullD.getId().toString());
+  }
+
+  private List<String> loanerFeed(@NotNull User member) {
+    entityManager.flush();
+    return jdbc.queryForList(
+        "SELECT entity_key FROM exchange_change WHERE user_id = ? AND resource = 'LOANER'"
+            + " ORDER BY seq",
+        String.class,
+        member.getId());
   }
 
   @Test

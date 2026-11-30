@@ -204,7 +204,8 @@ public final class ExchangeMetricNames {
 
   /**
    * Counter {@code basetool_exchange_hangar_reads_total{client_id,route}} — hangar reads served
-   * through the exchange, by registered client and hangar route (REQ-XCH-017, REQ-OBS-011).
+   * through the exchange, by registered client and hangar route (REQ-XCH-017, REQ-XCH-058,
+   * REQ-OBS-011).
    */
   public static final String EXCHANGE_HANGAR_READS = "basetool.exchange.hangar.reads";
 

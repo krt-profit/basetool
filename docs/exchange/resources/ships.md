@@ -45,7 +45,8 @@ grows, so treat a value you do not know like `CONCEPT_SHIP`. Use it in place of 
 
 A snapshot without `cursor`, the changes since it with one: the same `cursor`, `limit`, paging and
 tombstones as [blueprints](blueprints.md#reading-the-set--get-exchangev1meblueprints). Only the
-member's own ships are in it; a ship given to another member arrives as a tombstone.
+member's own ships are in it; a ship given to another member arrives as a tombstone. The member's
+loaners are never in it; they have [a feed of their own](loaners.md).
 
 A ship is in the feed again when its unit changes, and when its unit is renamed or gets a new
 shorthand; so the `orgUnit` you hold is never stale. It is also in the feed again when the
@@ -133,8 +134,9 @@ concept type is never fitted; `fitted: true` changes nothing for it.
 server cannot tell a loaner from a ship the member bought, so an `upsert` creating one adds an own
 ship to the member's hangar. The Basetool keeps the member's loaners itself, from the ships the
 member holds; they are never in this feed, and an op naming one of their ids is `rejected` with
-`IS_LOANER`. A batch that creates, retypes or removes a ship can change the member's loaners; the
-mass-change guard counts only the member's own ships.
+`IS_LOANER`. Read the member's loaners from their own feed,
+[`GET /exchange/v1/me/loaners`](loaners.md). A batch that creates, retypes or removes a ship can
+change the member's loaners; the mass-change guard counts only the member's own ships.
 
 **Org unit.** `orgUnit` works differently: leaving it out never changes the ship's unit. Send it to
 choose one: the `id` of one of the units [`GET /exchange/v1/me/org-units`](org-units.md) lists, or

@@ -69,6 +69,14 @@ Never send the loaners you read from the RSI hangar as ships. The server cannot 
 ship the member bought, so every one you push becomes an own ship in the member's hangar. See
 [ships](resources/ships.md#changing-ships--post-exchangev1meshipschanges).
 
+The Basetool keeps the member's loaners itself, from the ships the member holds, and serves them in
+a feed of their own, [`GET /exchange/v1/me/loaners`](resources/loaners.md). Follow it like the ship
+feed: a snapshot once, then the changes with the cursor. Loaners appear and disappear without any
+write of yours, when the member's ships, the concept marks or the loaner matrix change, so hold
+them as the feed says and match them against the loaners of the RSI hangar by their type. A loaner
+that ends arrives as a tombstone; one granted again later is a new entry with a new `loanerId`.
+Show hidden loaners only where the member asks for them, as the Basetool does.
+
 ## Refinery orders: your own key
 
 Give every order your client creates a `clientKey` of your own and keep it with the order. A

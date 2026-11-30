@@ -237,7 +237,7 @@ class LoanerRepairRunIntegrationTest {
 
   private UUID insertLoaner(@NotNull User member, @NotNull ShipType type) {
     UUID id = UUID.randomUUID();
-    loanerRows.insertLoaner(id, member.getId(), type.getId(), null, null, Instant.now());
+    loanerRows.insertLoaner(id, member.getId(), type.getId(), null, null, "{}", Instant.now());
     return id;
   }
 

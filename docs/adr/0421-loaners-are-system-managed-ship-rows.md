@@ -5,8 +5,8 @@
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
   REQ-HANGAR-044 ·
-  REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0419 ·
-  ADR-0420 ·
+  REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · REQ-XCH-058 · ADR-0017 · ADR-0258 · ADR-0386 ·
+  ADR-0419 · ADR-0420 ·
   `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
   `catalogue.api.LoanerGrantsObserver`
 
@@ -72,6 +72,16 @@ learn a second kind of entry.
 7. **Loaners stay out of the Exchange's ship resource.** The ship feed, its change-log triggers,
    `lockOwnedById` and the mass-change guard's denominator never see a `LOANER` row; a ship op
    naming one is `rejected / IS_LOANER`. ADR-0386 stays unchanged.
+8. **Loaners have a change feed of their own, kept fresh by the rows.** The ship trigger logs a
+   loaner row under the change-log resource `LOANER`, and the unit, location and hide-mark
+   triggers do the same (REQ-XCH-058). Each loaner row keeps the distinct types of the member's
+   own ships that grant it (`ship.loaner_granting_types`); the planner compares them with the
+   ones it computes at every trigger, and the reconciler rewrites those that changed, outside the
+   row `version`, so the rewrite itself brings the loaner into the feed. The stored types are the
+   feed's change detector and its source of `grantedBy`, kept in step by the one reconciler and
+   repaired by its daily run; the hangar pages still compute the relation per page. A catalogue
+   trigger offers no point before it changes the matrix, so a comparison of types captured before
+   each trigger would miss them.
 
 ## Consequences
 
@@ -101,5 +111,7 @@ learn a second kind of entry.
   revision is changing, and a member could not save while a catalogue trigger runs.
 - **A `loaner` module of its own, or the matrix in `hangar`:** the dependencies would no longer
   point one way.
-- **Storing the relation between a loaner and its granting ships:** a third copy of the grant rule
-  that the reconciler would have to keep in step; it is computed per page instead.
+- **Storing the relation between a loaner and its granting ships for the hangar pages:** a third
+  copy of the grant rule that the reconciler would have to keep in step; it is computed per page
+  instead. Only the granting types, which the loaner feed must announce when they change, are kept
+  on the row (decision 8).

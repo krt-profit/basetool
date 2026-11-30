@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -82,10 +83,26 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   @Query(
       "SELECT new"
           + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$LoanerRow("
-          + "s.id, s.owner.id, s.shipType.id) FROM Ship s"
+          + "s.id, s.owner.id, s.shipType.id, s.loanerGrantingTypes) FROM Ship s"
           + " WHERE s.owner.id IN :owners AND s.origin ="
           + LOANER)
   List<LoanerRow> findLoanerRows(@Param("owners") Collection<UUID> owners);
+
+  /**
+   * Rewrites a loaner's granting types, which brings it into the exchange's loaner feed through the
+   * ship trigger (REQ-XCH-058); its version stays, since no member wrote it.
+   *
+   * @param id the loaner row
+   * @param grantingTypes the granting types, a {@code uuid[]} literal ({@link UuidArrayLiteral})
+   * @return {@code 1} when the row was rewritten
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          "UPDATE ship SET loaner_granting_types = CAST(:grantingTypes AS uuid[])"
+              + " WHERE id = :id AND origin = 'LOANER'",
+      nativeQuery = true)
+  int rewriteGrantingTypes(@Param("id") UUID id, @Param("grantingTypes") String grantingTypes);
 
   /**
    * Lists which of the given members hold a loaner of one type.
@@ -164,6 +181,8 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
    * @param shipTypeId the loaner type
    * @param locationId the member's home location, or {@code null}
    * @param orgUnitId the preset org unit, or {@code null} for none
+   * @param grantingTypes the types of the member's ships that grant it, a {@code uuid[]} literal
+   *     ({@link UuidArrayLiteral})
    * @param now the insert's time
    * @return {@code 1} when inserted, {@code 0} when the member already held one
    */
@@ -173,9 +192,9 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
           """
           INSERT INTO ship (id, version, created_at, updated_at, ship_type_id, location_id, fitted,
                             owner_id, owning_org_unit_id, owning_org_unit_version, origin,
-                            origin_locked)
+                            origin_locked, loaner_granting_types)
           VALUES (:id, 0, :now, :now, :shipTypeId, CAST(:locationId AS uuid), FALSE, :owner,
-                  CAST(:orgUnitId AS uuid), 0, 'LOANER', FALSE)
+                  CAST(:orgUnitId AS uuid), 0, 'LOANER', FALSE, CAST(:grantingTypes AS uuid[]))
           ON CONFLICT (owner_id, ship_type_id) WHERE origin = 'LOANER' DO NOTHING
           """,
       nativeQuery = true)
@@ -185,6 +204,7 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
       @Param("shipTypeId") UUID shipTypeId,
       @Param("locationId") @Nullable UUID locationId,
       @Param("orgUnitId") @Nullable UUID orgUnitId,
+      @Param("grantingTypes") String grantingTypes,
       @Param("now") Instant now);
 
   /**
@@ -226,8 +246,13 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
    * @param shipId the row's id
    * @param ownerId the member
    * @param shipTypeId the loaner type
+   * @param grantingTypes the granting types the reconciler last stored on the row
    */
-  record LoanerRow(@NotNull UUID shipId, @NotNull UUID ownerId, @NotNull UUID shipTypeId) {}
+  record LoanerRow(
+      @NotNull UUID shipId,
+      @NotNull UUID ownerId,
+      @NotNull UUID shipTypeId,
+      @Nullable List<UUID> grantingTypes) {}
 
   /**
    * One own ship of a member that is probably a former loaner an import created.

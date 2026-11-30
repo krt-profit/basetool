@@ -34,27 +34,31 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param added the loaners the members newly hold, by member and type
  * @param removed the loaner rows the members no longer hold, by row id
+ * @param regranted the loaner rows the members keep whose granting types changed, by row id
  */
 record LoanerPlan(
     @NotNull @Unmodifiable List<NewLoaner> added,
-    @NotNull @Unmodifiable List<EndedLoaner> removed) {
+    @NotNull @Unmodifiable List<EndedLoaner> removed,
+    @NotNull @Unmodifiable List<RegrantedLoaner> regranted) {
 
   /** The plan of members whose loaners already match their ships. */
-  static final LoanerPlan NONE = new LoanerPlan(List.of(), List.of());
+  static final LoanerPlan NONE = new LoanerPlan(List.of(), List.of(), List.of());
 
   /**
    * Copies the lists so the plan stays immutable.
    *
    * @param added the loaners the members newly hold
    * @param removed the loaner rows the members no longer hold
+   * @param regranted the kept loaner rows whose granting types changed
    */
   LoanerPlan {
     added = List.copyOf(added);
     removed = List.copyOf(removed);
+    regranted = List.copyOf(regranted);
   }
 
   /**
-   * Whether the plan changes nothing.
+   * Whether the plan adds and removes no loaner; it may still rewrite granting types.
    *
    * @return {@code true} when nothing is added or removed
    */
@@ -63,7 +67,7 @@ record LoanerPlan(
   }
 
   /**
-   * Lists the members the plan changes.
+   * Lists the members whose loaners the plan adds or removes.
    *
    * @return their ids, each once, in ascending order
    */
@@ -83,12 +87,28 @@ record LoanerPlan(
    * @param sharedUnit the unit all its granting ships share, {@code null} for none; read only when
    *     {@code shared} holds
    * @param shared whether all its granting ships share one unit (or all have none)
+   * @param grantingTypes the distinct types of the member's ships that grant it, in ascending order
    */
   record NewLoaner(
       @NotNull UUID member,
       @NotNull UUID loanerTypeId,
       @Nullable UUID sharedUnit,
-      boolean shared) {}
+      boolean shared,
+      @NotNull @Unmodifiable List<UUID> grantingTypes) {
+
+    /**
+     * Copies the granting types so the loaner stays immutable.
+     *
+     * @param member the member
+     * @param loanerTypeId the loaner type
+     * @param sharedUnit the unit all its granting ships share, {@code null} for none
+     * @param shared whether all its granting ships share one unit (or all have none)
+     * @param grantingTypes the distinct granting types, in ascending order
+     */
+    NewLoaner {
+      grantingTypes = List.copyOf(grantingTypes);
+    }
+  }
 
   /**
    * A loaner row a member no longer holds.
@@ -98,4 +118,23 @@ record LoanerPlan(
    * @param loanerTypeId the loaner type
    */
   record EndedLoaner(@NotNull UUID shipId, @NotNull UUID member, @NotNull UUID loanerTypeId) {}
+
+  /**
+   * A loaner row a member keeps whose granting types differ from the ones stored on it.
+   *
+   * @param shipId the row
+   * @param grantingTypes the distinct granting types now, in ascending order
+   */
+  record RegrantedLoaner(@NotNull UUID shipId, @NotNull @Unmodifiable List<UUID> grantingTypes) {
+
+    /**
+     * Copies the granting types so the loaner stays immutable.
+     *
+     * @param shipId the row
+     * @param grantingTypes the distinct granting types now, in ascending order
+     */
+    RegrantedLoaner {
+      grantingTypes = List.copyOf(grantingTypes);
+    }
+  }
 }

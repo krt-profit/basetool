@@ -1,0 +1,29 @@
+=== request
+GET /exchange/v1/me/loaners?limit=10
+=== relayed
+GET /api/v1/exchange/me/loaners?limit=10
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+=== response
+200
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+expires: 0
+pragma: no-cache
+ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 1000;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"items":[{"loanerId":"4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2c","version":1,"shipType":{"bt":"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e","name":"Polaris"},"grantedBy":[{"bt":"8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d","name":"Kraken"}],"location":{"name":"Area18","uex":{"kind":"CITY","id":4}},"fitted":true,"orgUnit":{"id":"0d6f3c1a-5b2e-4f7a-9c8d-1e2f3a4b5c6d","name":"Staffel Nord","shorthand":"NORD","kind":"SQUADRON"},"orgUnitVersion":1,"hidden":false},{"loanerId":"5f3b0d8c-2e4a-4b6f-9c7d-8e9f0a1b2c3d","version":0,"shipType":{"bt":"3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f","name":"Mole"},"grantedBy":[{"bt":"8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d","name":"Kraken"}],"fitted":false,"orgUnitVersion":0,"hidden":true}],"removed":[{"key":"6a4c1e9d-3f5b-4c7a-8d8e-9f0a1b2c3d4e","removedAt":"2026-11-30T12:00:00Z","removedBy":{"channel":"system"}}],"nextCursor":"f1.9.0","hasMore":false}

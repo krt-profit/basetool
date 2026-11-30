@@ -48,5 +48,8 @@ public enum ExchangeFeedResource {
    * The member's job-order set, keyed by order id and logged per unit and per member; read-only
    * through the feed (REQ-OXCH-003).
    */
-  JOB_ORDER
+  JOB_ORDER,
+
+  /** The member's loaners, keyed by loaner id; never a ship of {@link #SHIP} (REQ-XCH-058). */
+  LOANER
 }

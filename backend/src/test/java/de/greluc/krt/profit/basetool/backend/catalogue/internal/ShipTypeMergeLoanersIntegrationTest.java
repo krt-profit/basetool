@@ -219,6 +219,7 @@ class ShipTypeMergeLoanersIntegrationTest {
     applyMatrix();
     UUID adasLoaner = loanerId(ada, polaris);
     assertThat(loanerIds(carol)).isEmpty();
+    int announcedBefore = loanerAnnouncements(adasLoaner);
 
     assertThat(
             merges.merge(
@@ -232,6 +233,16 @@ class ShipTypeMergeLoanersIntegrationTest {
     assertThat(loanerIds(ada))
         .as("the merged type's loaner is kept, not issued anew")
         .containsExactly(adasLoaner);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT CAST(loaner_granting_types AS text) FROM ship WHERE id = ?",
+                String.class,
+                adasLoaner))
+        .as("the kept loaner's granting type is the survivor")
+        .isEqualTo("{" + krakenTwin.getId() + "}");
+    assertThat(loanerAnnouncements(adasLoaner))
+        .as("the new granting type brings the loaner into the loaner feed")
+        .isGreaterThan(announcedBefore);
     assertThat(loanerIds(carol)).hasSize(1);
     assertThat(reconciled(carol))
         .singleElement()
@@ -335,6 +346,15 @@ class ShipTypeMergeLoanersIntegrationTest {
             UUID.class,
             member.getId(),
             type.getId()));
+  }
+
+  private int loanerAnnouncements(@NotNull UUID loaner) {
+    entityManager.flush();
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM exchange_change WHERE resource = 'LOANER' AND entity_key = ?",
+            Integer.class,
+            loaner.toString()));
   }
 
   private List<String> reconciled(@NotNull User member) {

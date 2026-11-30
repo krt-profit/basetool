@@ -550,11 +550,15 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    [backend-concurrency](../agents/backend-concurrency.md)).
 2. **The plan.** `LoanerHoldings` reads the members' own ships and loaner rows, asks
    `catalogue.api.LoanerGrants` what the own types grant (`LoanerPlanner`), and plans the loaners to
-   add and to end; it never reads a loaner as granting another.
+   add and to end, and the kept loaners whose stored granting types differ from the ones it
+   computes; it never reads a loaner as granting another.
 3. **The apply.** A new loaner is inserted at the member's home location, with the unit their own
    ships of the granting type share, and an insert that meets the partial unique index does
    nothing. An ended loaner goes through `HangarShipRemoval` with `LOANER_ENDED`, so its planned
-   and active mission units let go with the gap notice (6.17, step 3).
+   and active mission units let go with the gap notice (6.17, step 3). A kept loaner's changed
+   granting types are rewritten on its row. The ship trigger logs every insert, delete and rewrite
+   of a loaner row under the change-log resource `LOANER`, so the exchange's loaner feed follows
+   without a call from the hangar (REQ-XCH-058).
 4. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED` with the trigger and the
    counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
    hangar room refreshes after the commit, as do the unit hangar rooms of the added and the ended

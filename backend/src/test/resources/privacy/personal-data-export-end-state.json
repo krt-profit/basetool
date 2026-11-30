@@ -400,6 +400,24 @@
       "source_patch_change" : false,
       "changed_at" : "<instant>"
     }, {
+      "resource" : "LOANER",
+      "entity_key" : "<uuid>",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
+      "resource" : "LOANER",
+      "entity_key" : "<uuid>",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
       "resource" : "REFINERY_ORDER",
       "entity_key" : "<uuid>",
       "org_unit" : null,

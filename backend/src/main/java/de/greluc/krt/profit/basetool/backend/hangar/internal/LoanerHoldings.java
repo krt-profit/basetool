@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.NewLoane
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
 import de.greluc.krt.profit.basetool.backend.identity.api.HomeLocationPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -66,6 +67,10 @@ import org.springframework.stereotype.Component;
  * A member who newly holds a loaner of a type they own possible former loaners of hears it once on
  * every trigger but the import, which lists them in its result ({@link
  * LoanerTrigger#hintsFormerLoaners()}).
+ *
+ * <p>Every loaner keeps the distinct types of its granting ships on its row; a reconcile that finds
+ * them changed rewrites them, which brings the loaner into the exchange's loaner feed
+ * (REQ-XCH-058).
  *
  * <p>The caller holds the loaner locks ({@link LoanerLocks}): a member-side write the member's, a
  * catalogue trigger the loaner-grants lock exclusively.
@@ -136,18 +141,23 @@ class LoanerHoldings {
   @NotNull
   LoanerReconcile dropDuplicates(
       @NotNull List<EndedLoaner> duplicates, @NotNull LoanerTrigger trigger) {
-    return apply(new LoanerPlan(List.of(), duplicates), trigger);
+    return apply(new LoanerPlan(List.of(), duplicates, List.of()), trigger);
   }
 
   /**
-   * Applies a plan.
+   * Applies a plan: rewrites the granting types of the kept loaners whose types changed, which
+   * brings each into the exchange's loaner feed (REQ-XCH-058), then removes and adds loaners.
    *
-   * @param plan what to add and remove
+   * @param plan what to rewrite, add and remove
    * @param trigger what made the members reconcile
-   * @return what changed
+   * @return what changed on the members' loaners
    */
   @NotNull
   private LoanerReconcile apply(@NotNull LoanerPlan plan, @NotNull LoanerTrigger trigger) {
+    plan.regranted()
+        .forEach(loaner ->
+            rows.rewriteGrantingTypes(
+                loaner.shipId(), UuidArrayLiteral.of(loaner.grantingTypes())));
     if (plan.isEmpty()) {
       return LoanerReconcile.NONE;
     }
@@ -236,6 +246,7 @@ class LoanerHoldings {
               loaner.loanerTypeId(),
               home.get(loaner.member()),
               unit,
+              UuidArrayLiteral.of(loaner.grantingTypes()),
               clock.instant());
       if (inserted > 0) {
         added.computeIfAbsent(loaner.member(), _ -> new HashSet<>()).add(loaner.loanerTypeId());

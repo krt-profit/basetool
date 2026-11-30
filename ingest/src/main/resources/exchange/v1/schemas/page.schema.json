@@ -75,6 +75,20 @@
         }
       }
     },
+    "loanerPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        }
+      ],
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "loaner.schema.json"
+          }
+        }
+      }
+    },
     "refineryOrderPage": {
       "allOf": [
         {

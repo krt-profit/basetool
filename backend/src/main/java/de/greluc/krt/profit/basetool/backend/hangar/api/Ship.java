@@ -39,14 +39,18 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OptimisticLock;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -169,6 +173,24 @@ public class Ship extends AbstractEntity<UUID> {
   @Column(name = "origin_locked", nullable = false)
   @OptimisticLock(excluded = true)
   private boolean originLocked;
+
+  /**
+   * The distinct types of the owner's own ships that grant this loaner, as the reconciler last
+   * computed them (REQ-HANGAR-036); empty for a ship that is no loaner. Only the reconciler writes
+   * them, through its own statements, so the entity reads them and never writes them.
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(
+      name = "loaner_granting_types",
+      nullable = false,
+      insertable = false,
+      updatable = false,
+      columnDefinition = "uuid[]")
+  @OptimisticLock(excluded = true)
+  @ToString.Exclude
+  @Setter(AccessLevel.NONE)
+  @Nullable
+  private List<UUID> loanerGrantingTypes;
 
   /**
    * Returns the origin the ship reads as everywhere: {@link ShipOrigin#PLEDGE} while it is locked,

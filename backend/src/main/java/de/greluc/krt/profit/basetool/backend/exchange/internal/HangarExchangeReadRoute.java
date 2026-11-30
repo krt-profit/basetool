@@ -28,7 +28,10 @@ import org.jetbrains.annotations.NotNull;
 public enum HangarExchangeReadRoute {
 
   /** The snapshot and the change feed of the member's own ships. */
-  SHIPS("ships");
+  SHIPS("ships"),
+
+  /** The snapshot and the change feed of the member's loaners (REQ-XCH-058). */
+  LOANERS("loaners");
 
   /** The metric label value. */
   @Getter @NotNull private final String tag;
