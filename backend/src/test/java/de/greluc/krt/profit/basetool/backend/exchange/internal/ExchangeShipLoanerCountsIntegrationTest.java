@@ -22,15 +22,13 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
-import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -58,9 +56,6 @@ class ExchangeShipLoanerCountsIntegrationTest {
 
   @Autowired private ApplicationContext context;
   @Autowired private ExchangeShipWriteService writeService;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private UserRepository userRepository;
-  @Autowired private RoleRepository roleRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper objectMapper;
@@ -71,15 +66,15 @@ class ExchangeShipLoanerCountsIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    kraken = shipType("Kraken", false);
-    polaris = shipType("Polaris", true);
-    ShipType mole = shipType("Mole", true);
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    caller = new ExchangeCaller(member().getId(), "vk-counts", "Kx9_" + "c".repeat(39));
+    HangarFixtures seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    polaris = seed.shipType("Polaris", true);
+    ShipType mole = seed.shipType("Mole", true);
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            new String[][] {{"Kraken", "Polaris, Mole"}},
+            Map.of("Kraken", List.of(kraken), "Polaris", List.of(polaris), "Mole", List.of(mole)));
+    caller = new ExchangeCaller(seed.member("ada").getId(), "vk-counts", "Kx9_" + "c".repeat(39));
   }
 
   @Test
@@ -165,20 +160,5 @@ class ExchangeShipLoanerCountsIntegrationTest {
   private long version(@NotNull UUID ship) {
     return Objects.requireNonNull(
         jdbc.queryForObject("SELECT version FROM ship WHERE id = ?", Long.class, ship));
-  }
-
-  private @NotNull User member() {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-ada");
-    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private @NotNull ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
   }
 }

@@ -37,26 +37,20 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeJournalRe
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
-import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
-import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -92,8 +86,6 @@ class ExchangeLoanerWriteControllerTest {
   private static final String KEY = "Lw9_" + "w".repeat(39);
 
   @Autowired private WebApplicationContext context;
-  @Autowired private UserRepository userRepository;
-  @Autowired private RoleRepository roleRepository;
   @Autowired private ExchangeClientRepository clientRepository;
   @Autowired private ExchangeSettingsRepository settingsRepository;
   @Autowired private ExchangeJournalRepository journalRepository;
@@ -104,6 +96,7 @@ class ExchangeLoanerWriteControllerTest {
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
   private UUID member;
   private UUID other;
   private String client;
@@ -115,8 +108,9 @@ class ExchangeLoanerWriteControllerTest {
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(context.getBean(FilterChainProxy.class))
             .build();
-    member = user("loaner-writer").getId();
-    other = user("loaner-other").getId();
+    seed = HangarFixtures.of(context).withCommitted(committed);
+    member = seed.member("loaner-writer").getId();
+    other = seed.member("loaner-other").getId();
     client = "vk-" + UUID.randomUUID().toString().substring(0, 8);
     ExchangeClient registered = new ExchangeClient();
     registered.setClientId(client);
@@ -564,16 +558,6 @@ class ExchangeLoanerWriteControllerTest {
             .tag(MetricNames.TAG_OUTCOME, outcome)
             .counter();
     return counter == null ? 0 : counter.count();
-  }
-
-  private @NotNull User user(@NotNull String prefix) {
-    User user = new User();
-    user.setId(committed.user(UUID.randomUUID()));
-    user.setUsername(prefix + "-" + UUID.randomUUID());
-    user.setApprovalStatus(ApprovalStatus.ACTIVE);
-    user.setInKeycloak(true);
-    user.setRoles(new HashSet<>(Set.of(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow())));
-    return userRepository.saveAndFlush(user);
   }
 
   private @NotNull UUID ship(@NotNull UUID owner, @NotNull UUID type) {
