@@ -38,15 +38,19 @@ import de.greluc.krt.profit.basetool.backend.purchasing.api.PaymentModel;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.RiskClassCode;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.TrancheKind;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.TrancheState;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -65,6 +69,13 @@ class PurchasingRepositoriesIntegrationTest {
   @Autowired private UserRepository userRepository;
   @Autowired private MaterialRepository materialRepository;
   @Autowired private TransactionTemplate transactionTemplate;
+  @Autowired private JdbcTemplate jdbc;
+
+  /**
+   * Removes the account and material each test commits, with the deals, tranches and settlements on
+   * the material.
+   */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private User delegate;
   private Material material;
@@ -74,7 +85,7 @@ class PurchasingRepositoriesIntegrationTest {
   void seed() {
     String suffix = UUID.randomUUID().toString().substring(0, 8);
     delegate = new User();
-    delegate.setId(UUID.randomUUID());
+    delegate.setId(committed.user(UUID.randomUUID()));
     delegate.setUsername("pur-" + suffix);
     delegate = userRepository.save(delegate);
     material = new Material();
@@ -82,6 +93,7 @@ class PurchasingRepositoriesIntegrationTest {
     material.setType(MaterialType.RAW);
     material.setQuantityType(QuantityType.SCU);
     material = materialRepository.save(material);
+    committed.material(material.getId());
     partner = new PurchasingPartner();
     partner.setKind(PartnerKind.ORG);
     partner.setName("Pur Partner " + suffix);
@@ -89,6 +101,16 @@ class PurchasingRepositoriesIntegrationTest {
     partner.setContactVia(PartnerContact.OTHER);
     partner.setStatus(PartnerStatus.ACTIVE);
     partner = partnerRepository.save(partner);
+    committed.purchasingPartner(partner.getId());
+  }
+
+  /**
+   * Removes the delegate's appointments, which the account's removal would only detach: their user
+   * reference is {@code ON DELETE SET NULL}.
+   */
+  @AfterEach
+  void removeAppointments() {
+    jdbc.update("DELETE FROM purchasing_delegate WHERE user_id = ?", delegate.getId());
   }
 
   @Test

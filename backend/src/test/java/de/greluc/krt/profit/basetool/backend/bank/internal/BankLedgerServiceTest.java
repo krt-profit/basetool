@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -52,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -82,6 +84,9 @@ class BankLedgerServiceTest {
   @Autowired private SystemSettingRepository systemSettingRepository;
   @Autowired private JdbcTemplate jdbc;
 
+  /** Removes the units, accounts and bank accounts each test commits, with their postings. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private Instant started;
   private BankAccount account;
   private BankAccount otherAccount;
@@ -104,23 +109,26 @@ class BankLedgerServiceTest {
   }
 
   /**
-   * Removes every wipe reset the test booked, with its legs on every account and holder and its
-   * audit row: a reset left behind would take effect after the live time of every currency-wipe
-   * test and leave that wipe nothing to offset (REQ-PATCH-041).
+   * Removes every transaction the test booked, with its legs on every account and holder and its
+   * audit rows. A wipe reset left behind would take effect after the live time of every
+   * currency-wipe test and leave that wipe nothing to offset (REQ-PATCH-041), and the units,
+   * accounts and holders {@link #committed} removes afterwards cannot go while a transaction still
+   * names one as its counterparty ({@code chk_bank_transaction_counterparty}). A reversal goes in
+   * the same statement as the transaction it reverses.
    */
   @AfterEach
-  void removeWipeResets() {
-    List<UUID> resets =
-        jdbc.queryForList(
-            "SELECT id FROM bank_transaction WHERE type = 'WIPE_RESET' AND created_at >= ?",
-            UUID.class,
-            Timestamp.from(started));
-    for (UUID reset : resets) {
-      jdbc.update("DELETE FROM bank_audit_event WHERE transaction_id = ?", reset);
-      jdbc.update("DELETE FROM bank_holder_posting WHERE transaction_id = ?", reset);
-      jdbc.update("DELETE FROM bank_posting WHERE transaction_id = ?", reset);
-      jdbc.update("DELETE FROM bank_transaction WHERE id = ?", reset);
-    }
+  void removeBookedTransactions() {
+    Object[] booked = {
+      jdbc.queryForList(
+              "SELECT id FROM bank_transaction WHERE created_at >= ?",
+              UUID.class,
+              Timestamp.from(started))
+          .toArray(UUID[]::new)
+    };
+    jdbc.update("DELETE FROM bank_audit_event WHERE transaction_id = ANY (?)", booked);
+    jdbc.update("DELETE FROM bank_holder_posting WHERE transaction_id = ANY (?)", booked);
+    jdbc.update("DELETE FROM bank_posting WHERE transaction_id = ANY (?)", booked);
+    jdbc.update("DELETE FROM bank_transaction WHERE id = ANY (?)", booked);
   }
 
   @Test
@@ -933,6 +941,7 @@ class BankLedgerServiceTest {
     a.setStatus(BankAccountStatus.ACTIVE);
     BankAccount saved = accountRepository.save(a);
     assertNotNull(saved.getId());
+    committed.bankAccount(saved.getId());
     return saved;
   }
 
@@ -951,6 +960,7 @@ class BankLedgerServiceTest {
     a.setStatus(BankAccountStatus.ACTIVE);
     BankAccount saved = accountRepository.save(a);
     assertNotNull(saved.getId());
+    committed.bankAccount(saved.getId());
     return saved;
   }
 
@@ -958,7 +968,9 @@ class BankLedgerServiceTest {
     BankHolder h = new BankHolder();
     h.setHandle(handle);
     h.setActive(true);
-    return holderRepository.save(h);
+    BankHolder saved = holderRepository.save(h);
+    committed.bankHolder(saved.getId());
+    return saved;
   }
 
   /**
@@ -982,13 +994,18 @@ class BankLedgerServiceTest {
     user.setUsername(prefix + "-" + UUID.randomUUID());
     user.setRank(1);
     user.setInKeycloak(true);
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    committed.user(saved.getId());
+    return saved;
   }
 
   /** Creates a persisted Staffel — an {@code org_unit} row, so it satisfies the counterparty FK. */
   private Squadron newSquadron(String name) {
-    return OrgUnitFixtures.persistedSquadron(
-        squadronRepository, name, "S" + UUID.randomUUID().toString().substring(0, 8), null);
+    Squadron squadron =
+        OrgUnitFixtures.persistedSquadron(
+            squadronRepository, name, "S" + UUID.randomUUID().toString().substring(0, 8), null);
+    committed.orgUnit(squadron.getId());
+    return squadron;
   }
 
   /** Links a user to a Staffel as a plain member (the {@code kind} column is trigger-managed). */

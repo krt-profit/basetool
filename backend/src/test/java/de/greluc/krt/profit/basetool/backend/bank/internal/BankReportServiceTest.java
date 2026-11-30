@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import de.greluc.krt.profit.basetool.backend.support.TaggedStructure;
 import java.io.IOException;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +61,9 @@ class BankReportServiceTest {
   @Autowired private BankHolderRepository holderRepository;
   @Autowired private BankAuditEventRepository auditEventRepository;
   @Autowired private UserRepository userRepository;
+
+  /** Removes the members, bank accounts, holders and bookings each test commits. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private BankAccount account;
   private BankHolder holder;
@@ -198,14 +203,17 @@ class BankReportServiceTest {
     Instant before = Instant.now().minus(1, ChronoUnit.HOURS);
     String counterpartyHandle = "cp-" + UUID.randomUUID().toString().substring(0, 8);
     User counterparty = newUser(counterpartyHandle);
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(
-            account.getId(),
-            holder.getId(),
-            new BigDecimal("500"),
-            null,
-            counterparty.getId(),
-            null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(
+                    account.getId(),
+                    holder.getId(),
+                    new BigDecimal("500"),
+                    null,
+                    counterparty.getId(),
+                    null))
+            .id());
     Instant after = Instant.now().plus(1, ChronoUnit.HOURS);
 
     String full =
@@ -237,16 +245,19 @@ class BankReportServiceTest {
     deposit("500");
     String reason = "reason-" + UUID.randomUUID().toString().substring(0, 8);
     String note = "note-" + UUID.randomUUID().toString().substring(0, 8);
-    bankLedgerService.bookWithdrawal(
-        new BankWithdrawalRequest(
-            account.getId(),
-            holder.getId(),
-            new BigDecimal("100"),
-            note,
-            reason,
-            null,
-            null,
-            false));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookWithdrawal(
+                new BankWithdrawalRequest(
+                    account.getId(),
+                    holder.getId(),
+                    new BigDecimal("100"),
+                    note,
+                    reason,
+                    null,
+                    null,
+                    false))
+            .id());
     Instant after = Instant.now().plus(1, ChronoUnit.HOURS);
 
     String text =
@@ -325,8 +336,11 @@ class BankReportServiceTest {
   @Test
   void threeMonthReport_startsEachAccountOnItsOwnPage() throws IOException {
     BankAccount second = newAccount("Report Konto 2 " + UUID.randomUUID());
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(second.getId(), holder.getId(), new BigDecimal("321"), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(second.getId(), holder.getId(), new BigDecimal("321"), null))
+            .id());
     deposit("750");
 
     byte[] pdf = BankExportTestSupport.read(managementReportService.generateThreeMonthReport(null));
@@ -376,13 +390,21 @@ class BankReportServiceTest {
   }
 
   private void deposit(String amount) {
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(account.getId(), holder.getId(), new BigDecimal(amount), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(
+                    account.getId(), holder.getId(), new BigDecimal(amount), null))
+            .id());
   }
 
   private void withdraw(String amount) {
-    bankLedgerService.bookWithdrawal(
-        new BankWithdrawalRequest(account.getId(), holder.getId(), new BigDecimal(amount), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookWithdrawal(
+                new BankWithdrawalRequest(
+                    account.getId(), holder.getId(), new BigDecimal(amount), null))
+            .id());
   }
 
   /** Creates a minimal persisted tool user; its username doubles as the effective-name handle. */
@@ -392,7 +414,9 @@ class BankReportServiceTest {
     user.setUsername(handle);
     user.setRank(1);
     user.setInKeycloak(true);
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    committed.user(saved.getId());
+    return saved;
   }
 
   private BankAccount newAccount(String name) {
@@ -404,6 +428,7 @@ class BankReportServiceTest {
     a.setStatus(BankAccountStatus.ACTIVE);
     BankAccount saved = accountRepository.save(a);
     assertNotNull(saved.getId());
+    committed.bankAccount(saved.getId());
     return saved;
   }
 
@@ -411,6 +436,8 @@ class BankReportServiceTest {
     BankHolder h = new BankHolder();
     h.setHandle(handle);
     h.setActive(true);
-    return holderRepository.save(h);
+    BankHolder saved = holderRepository.save(h);
+    committed.bankHolder(saved.getId());
+    return saved;
   }
 }

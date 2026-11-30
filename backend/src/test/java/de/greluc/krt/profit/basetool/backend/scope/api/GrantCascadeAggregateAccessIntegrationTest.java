@@ -58,6 +58,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderQueryService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.web.RefineryOrderController;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Instant;
@@ -67,6 +68,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -112,6 +114,12 @@ class GrantCascadeAggregateAccessIntegrationTest {
   @Autowired private MissionService missionService;
   @Autowired private TransactionTemplate transactionTemplate;
 
+  /**
+   * Removes the units, accounts, material and place each test commits, with the mission, stock row
+   * and refinery order on them.
+   */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private UUID bereichId;
   private UUID childId;
   private UUID siblingId;
@@ -129,15 +137,16 @@ class GrantCascadeAggregateAccessIntegrationTest {
       bereich.setName("Cascade-Bereich-" + tag);
       bereich.setShorthand("CB" + tag);
       bereich = bereichRepository.save(bereich);
-      bereichId = bereich.getId();
+      bereichId = committed.orgUnit(bereich.getId());
       Squadron child =
           OrgUnitFixtures.persistedSquadron(
               squadronRepository, "Cascade-Child-" + tag, "CC" + tag, bereich);
-      childId = child.getId();
+      childId = committed.orgUnit(child.getId());
       siblingId =
-          OrgUnitFixtures.persistedSquadron(
-                  squadronRepository, "Cascade-Sibling-" + tag, "CS" + tag, bereich)
-              .getId();
+          committed.orgUnit(
+              OrgUnitFixtures.persistedSquadron(
+                      squadronRepository, "Cascade-Sibling-" + tag, "CS" + tag, bereich)
+                  .getId());
 
       User caller = newUser("cascade-caller-" + tag);
       callerId = caller.getId();
@@ -166,11 +175,13 @@ class GrantCascadeAggregateAccessIntegrationTest {
       Location location = new Location();
       location.setName("Cascade Depot " + tag);
       location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+      committed.city(location.getCity().getId());
       Material material = new Material();
       material.setName("Cascade Ore " + tag);
       material.setType(MaterialType.REFINED);
       material.setQuantityType(QuantityType.SCU);
       material = materialRepository.save(material);
+      committed.material(material.getId());
       InventoryItem row = new InventoryItem();
       row.setUser(childMember);
       row.setOwningOrgUnit(child);
@@ -446,7 +457,7 @@ class GrantCascadeAggregateAccessIntegrationTest {
 
   private User newUser(String username) {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername(username);
     return userRepository.save(user);
   }

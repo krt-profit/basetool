@@ -15,6 +15,15 @@ on:
         required: false
         default: false
         type: boolean
+      host_scripts_installed:
+        description: >-
+          Confirm that the basetool_host role ran from this version's tag with
+          --tags deploy,scripts on production and testing. Needed only when the
+          host-scripts job reports that this version changes a host script against
+          :stable; without it that job stops the promotion before the approval.
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: promote-stable
@@ -150,9 +159,99 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  host-scripts:
+    name: Host scripts against stable
+    needs: validate-inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout the manifest tool
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compare the host-script manifests of stable and this version
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config
+          VERSION: ${{ inputs.version }}
+          CONFIRMED: ${{ inputs.host_scripts_installed }}
+        run: |
+          set -euo pipefail
+
+          manifest_of() {
+            local cid rc=0
+            cid="$(docker create "${IMAGE}:$1" /bundle)" || return 1
+            docker cp "${cid}:/config/host-scripts.sha256" "$2" || rc=$?
+            docker rm -f "${cid}" >/dev/null || true
+            return "${rc}"
+          }
+
+          rc=0
+          if manifest_of stable stable.sha256 && manifest_of "${VERSION}" target.sha256; then
+            scripts/host-scripts-manifest.sh compare stable.sha256 target.sha256 >changes.txt || rc=$?
+          else
+            rc=2
+          fi
+          revision="$(docker image inspect "${IMAGE}:${VERSION}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || true)"
+
+          {
+            echo "### Host scripts against \`stable\`"
+            echo ""
+            case "${rc}" in
+              0) echo "\`${VERSION}\` installs no changed or new host script; no role run is needed." ;;
+              1) echo "\`${VERSION}\` changes host scripts against \`stable\`. Each host's \`deploy.sh\` refuses or warns until the role has installed them." ;;
+              *) echo "The host-script manifests of \`stable\` and \`${VERSION}\` could not be read or compared, so a needed role run cannot be ruled out." ;;
+            esac
+            if [ -s changes.txt ]; then
+              echo ""
+              while read -r kind path; do
+                echo "- ${kind} \`${path}\`"
+              done <changes.txt
+            fi
+            if [ "${rc}" -ne 0 ]; then
+              echo ""
+              echo "Run the role from a checkout of \`${revision:-the tag of ${VERSION}}\` on production, and on testing unless \`:testing\` is already ahead of this version:"
+              echo ""
+              echo '```bash'
+              echo "ansible-playbook site.yml --limit production --tags deploy,scripts --check --diff"
+              echo "ansible-playbook site.yml --limit production --tags deploy,scripts"
+              echo "ansible-playbook site.yml --limit testing --tags deploy,scripts --check --diff"
+              echo "ansible-playbook site.yml --limit testing --tags deploy,scripts"
+              echo '```'
+              echo ""
+              if [ "${CONFIRMED}" = "true" ]; then
+                echo "Confirmed with \`host_scripts_installed: true\`."
+              else
+                echo "Then dispatch this workflow again with \`host_scripts_installed: true\`."
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${rc}" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "${CONFIRMED}" = "true" ]; then
+            echo "::warning::'${VERSION}' changes host scripts against stable; promoting on the confirmation that the role installed them (host_scripts_installed=true)."
+            exit 0
+          fi
+          echo "::error::'${VERSION}' changes host scripts against stable, or they could not be compared. Run the role from its tag with --tags deploy,scripts on production and testing, then dispatch again with host_scripts_installed=true (docs/deployment.md, Before a promotion: the host scripts)."
+          exit 1
+
   approve:
     name: Approve production promotion
-    needs: [validate-inputs, scan]
+    needs: [validate-inputs, scan, host-scripts]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
@@ -162,9 +261,13 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           BYPASS: ${{ inputs.allow_vulnerable }}
+          HOST_SCRIPTS_CONFIRMED: ${{ inputs.host_scripts_installed }}
         run: |
           if [ "${BYPASS}" = "true" ]; then
             echo "::warning::Vulnerability gate BYPASSED for '${VERSION}' (allow_vulnerable=true) — this image may carry fixed HIGH/CRITICAL findings."
+          fi
+          if [ "${HOST_SCRIPTS_CONFIRMED}" = "true" ]; then
+            echo "Host scripts of '${VERSION}' confirmed installed on both hosts (host_scripts_installed=true)."
           fi
           echo "Production promotion of '${VERSION}' approved — proceeding to re-tag :stable."
 

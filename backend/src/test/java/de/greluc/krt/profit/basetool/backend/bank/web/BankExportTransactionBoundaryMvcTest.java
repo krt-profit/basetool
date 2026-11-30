@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocuments;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
@@ -47,6 +48,7 @@ import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -72,20 +74,23 @@ class BankExportTransactionBoundaryMvcTest {
   @Autowired private EntityManagerFactory entityManagerFactory;
   @Autowired private BankReportCleanupFilter cleanup;
 
+  /** Removes the account and the bank account the test commits. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @Test
   void orgUnitStatementRendersWithNoTransactionOrPinnedPersistenceResource() throws Exception {
     User actor = new User();
     actor.setId(UUID.randomUUID());
     actor.setUsername("export-boundary-" + actor.getId());
     actor.setRoles(new HashSet<>(Set.of(roleRepository.findByCode(Roles.ADMIN).orElseThrow())));
-    userRepository.save(actor);
+    committed.user(userRepository.save(actor).getId());
     BankAccount account = new BankAccount();
     account.setAccountNo("KB-" + accountRepository.nextAccountNoValue());
     account.setName("Synthetic transaction-boundary account");
     account.setType(BankAccountType.AREA);
     account.setAreaName("Synthetic transaction-boundary area");
     account.setStatus(BankAccountStatus.ACTIVE);
-    accountRepository.save(account);
+    committed.bankAccount(accountRepository.save(account).getId());
     BankReportRenderer realRenderer = new BankReportRenderer(mapper, messages, pdfDocuments);
     doAnswer(
             invocation -> {

@@ -23,11 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
@@ -46,6 +48,9 @@ class BankAuditQueryIntegrationTest {
   @Autowired private BankAccountRepository accountRepository;
   @Autowired private BankHolderRepository holderRepository;
   @Autowired private BankAuditEventRepository auditEventRepository;
+
+  /** Removes the bank accounts each test commits, with their postings. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   @Test
   void getEvents_withAllNullFilters_runsAndReturnsAPage() {
@@ -124,13 +129,19 @@ class BankAuditQueryIntegrationTest {
     account.setType(BankAccountType.SPECIAL);
     account.setStatus(BankAccountStatus.ACTIVE);
     account = accountRepository.save(account);
+    committed.bankAccount(account.getId());
 
     BankHolder holder = new BankHolder();
     holder.setHandle("audit-query-holder-" + UUID.randomUUID());
     holder.setActive(true);
     holder = holderRepository.save(holder);
+    committed.bankHolder(holder.getId());
 
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(account.getId(), holder.getId(), new BigDecimal("100"), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(
+                    account.getId(), holder.getId(), new BigDecimal("100"), null))
+            .id());
   }
 }

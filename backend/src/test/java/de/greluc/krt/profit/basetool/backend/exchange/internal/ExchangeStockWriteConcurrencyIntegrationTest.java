@@ -142,7 +142,7 @@ class ExchangeStockWriteConcurrencyIntegrationTest {
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);
     jdbc.update("DELETE FROM app_user WHERE id = ?", member);
     jdbc.update("DELETE FROM material WHERE id = ?", material);
-    jdbc.update("DELETE FROM location WHERE id = ?", location);
+    TestPlaces.deleteLocation(jdbc, location);
     clientRepository.delete(client);
   }
 

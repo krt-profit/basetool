@@ -838,7 +838,7 @@ class MaterialContributionEffectsIntegrationTest extends MaterialContributionTes
 
   private @NotNull User writerAccount() {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername("material-coordinator-" + user.getId());
     user.getRoles().add(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return activateAccount(user);

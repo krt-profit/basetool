@@ -34,10 +34,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -51,6 +53,9 @@ class ItemOrderPreviewQueryIntegrationTest {
   @Autowired private GameItemRepository gameItems;
   @Autowired private MaterialRepository materials;
   @Autowired private TransactionTemplate transactions;
+
+  /** Removes the materials and game items each test commits, with the recipes built on them. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   /** The explicitly selected recipe and the independent material identities its costs require. */
   private record Fixture(UUID blueprintId, Set<UUID> materialIds) {}
@@ -99,6 +104,7 @@ class ItemOrderPreviewQueryIntegrationTest {
       GameItem output = new GameItem();
       output.setName("Preview output " + UUID.randomUUID());
       output = gameItems.save(output);
+      committed.gameItem(output.getId());
       Blueprint recipe = new Blueprint();
       recipe.setOutputItem(output);
       recipe.setOutputName(output.getName());
@@ -108,10 +114,11 @@ class ItemOrderPreviewQueryIntegrationTest {
         material.setName("Preview bridge " + UUID.randomUUID());
         material.setType(MaterialType.RAW);
         material = materials.save(material);
-        materialIds.add(material.getId());
+        materialIds.add(committed.material(material.getId()));
         GameItem component = new GameItem();
         component.setName(material.getName());
         component = gameItems.save(component);
+        committed.gameItem(component.getId());
         BlueprintIngredient ingredient = new BlueprintIngredient();
         ingredient.setOrderIndex(index);
         ingredient.setKind(BlueprintIngredientKind.ITEM);

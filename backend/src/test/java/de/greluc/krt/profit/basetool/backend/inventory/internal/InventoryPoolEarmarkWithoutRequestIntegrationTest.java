@@ -138,7 +138,7 @@ class InventoryPoolEarmarkWithoutRequestIntegrationTest {
     users.forEach(id -> jdbc.update("DELETE FROM app_user WHERE id = ?", id));
     orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
     jdbc.update("DELETE FROM material WHERE id = ?", material);
-    jdbc.update("DELETE FROM location WHERE id = ?", location);
+    TestPlaces.deleteLocation(jdbc, location);
   }
 
   @Test

@@ -76,7 +76,7 @@ class InventoryTransferNotificationIntegrationTest {
       jdbc.update("DELETE FROM notification WHERE recipient_user_id = ?", user);
       jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", user);
     }
-    locations.forEach(locationRepository::deleteById);
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     materials.forEach(materialRepository::deleteById);
     users.forEach(userRepository::deleteById);
   }

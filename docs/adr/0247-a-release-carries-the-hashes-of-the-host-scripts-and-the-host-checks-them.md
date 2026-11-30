@@ -1,6 +1,6 @@
 # ADR-0247 — A release carries the hashes of the host scripts, and the host checks them
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by ADR-0418
 - **Date:** 2026-10-11
 - **Deciders:** @greluc
 - **Related:** spec REQ-OPS-045 · REQ-OBS-014 · REQ-OPS-001 · REQ-OPS-007 · ADR-0188 · ADR-0213 · incident `50 Issues and Incidents/Remote host terminated the handshake because the edge started last` (knowledge base) · runbook `docs/deployment.md` → *Before a promotion: the host scripts*

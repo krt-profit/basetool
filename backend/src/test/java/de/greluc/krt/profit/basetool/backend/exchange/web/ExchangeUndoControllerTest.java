@@ -172,7 +172,7 @@ class ExchangeUndoControllerTest {
     orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
     blueprints.forEach(id -> jdbc.update("DELETE FROM blueprint WHERE id = ?", id));
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     shipTypes.forEach(id -> jdbc.update("DELETE FROM ship_type WHERE id = ?", id));
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
@@ -444,7 +444,7 @@ class ExchangeUndoControllerTest {
             """
                 .formatted(laranite, name))
         .andExpect(jsonPath("$.applied").value(1));
-    jdbc.update("DELETE FROM location WHERE id = ?", place);
+    TestPlaces.deleteLocation(jdbc, place);
     locations.remove(place);
 
     undo(Instant.now().minus(1, ChronoUnit.HOURS))

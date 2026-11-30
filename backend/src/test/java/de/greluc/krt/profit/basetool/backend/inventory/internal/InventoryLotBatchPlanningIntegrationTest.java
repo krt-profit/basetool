@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockQuantityFragment
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockQuantityProvenance;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -50,6 +51,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -74,6 +76,9 @@ class InventoryLotBatchPlanningIntegrationTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private StockOfferLookup offers;
 
+  /** Removes the accounts, materials and places each test commits, with their stock and offers. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   /** The holder and ordinary physical lot of one isolated test action. */
   private record Fixture(UUID holder, StockLot lot, UUID row) {}
 
@@ -81,25 +86,17 @@ class InventoryLotBatchPlanningIntegrationTest {
   void planningReadsOfferFactsInBatchesAsThePhysicalLotGrows() throws Exception {
     Fixture few = seed();
     Fixture many = seed();
-    try {
-      seedOfferedRows(few, 3);
-      seedOfferedRows(many, 30);
-      long fewStatements = preparedBy(() -> inspect(few, 3));
-      assertThat(preparedBy(() -> inspect(many, 30))).isPositive().isEqualTo(fewStatements);
-      assertThat(offers.offerFacts(List.of(few.row())).get(few.row()).activeAmount())
-          .isEqualTo(1.0);
-      jdbc.update(
-          "UPDATE material_exchange_offer SET status = 'DEACTIVATED' WHERE inventory_item_id = ?",
-          few.row());
-      var historical = offers.offerFacts(List.of(few.row())).get(few.row());
-      assertThat(historical.offered()).isTrue();
-      assertThat(historical.activeAmount()).isZero();
-    } finally {
-      jdbc.update(
-          "DELETE FROM material_exchange_offer WHERE owner_id IN (?, ?)",
-          few.holder(),
-          many.holder());
-    }
+    seedOfferedRows(few, 3);
+    seedOfferedRows(many, 30);
+    long fewStatements = preparedBy(() -> inspect(few, 3));
+    assertThat(preparedBy(() -> inspect(many, 30))).isPositive().isEqualTo(fewStatements);
+    assertThat(offers.offerFacts(List.of(few.row())).get(few.row()).activeAmount()).isEqualTo(1.0);
+    jdbc.update(
+        "UPDATE material_exchange_offer SET status = 'DEACTIVATED' WHERE inventory_item_id = ?",
+        few.row());
+    var historical = offers.offerFacts(List.of(few.row())).get(few.row());
+    assertThat(historical.offered()).isTrue();
+    assertThat(historical.activeAmount()).isZero();
   }
 
   /** Runs the public prepare/locked policy/confirm pipeline without physical effects. */
@@ -273,13 +270,16 @@ class InventoryLotBatchPlanningIntegrationTest {
       user.setId(UUID.randomUUID());
       user.setUsername("physical-plan-" + UUID.randomUUID());
       user = users.saveAndFlush(user);
+      committed.user(user.getId());
       Material material = new Material();
       material.setName("Physical input " + UUID.randomUUID());
       material.setType(MaterialType.RAW);
       material = materials.saveAndFlush(material);
+      committed.material(material.getId());
       Location location = new Location();
       location.setName("Physical target " + UUID.randomUUID());
       location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
+      committed.city(location.getCity().getId());
       InventoryItem row = new InventoryItem();
       row.setUser(user);
       row.setMaterial(material);

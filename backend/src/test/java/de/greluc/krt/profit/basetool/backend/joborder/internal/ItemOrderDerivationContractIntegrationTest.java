@@ -132,6 +132,7 @@ class ItemOrderDerivationContractIntegrationTest extends MaterialContributionTes
       GameItem output = new GameItem();
       output.setName("Grouped output " + UUID.randomUUID());
       output = gameItems.save(output);
+      committed.gameItem(output.getId());
       Blueprint recipe = new Blueprint();
       recipe.setOutputItem(output);
       recipe.setOutputName(output.getName());
@@ -143,7 +144,7 @@ class ItemOrderDerivationContractIntegrationTest extends MaterialContributionTes
         material.setName("Grouped cost " + index + " " + UUID.randomUUID());
         material.setType(MaterialType.RAW);
         material = materialRepository.save(material);
-        materialIds.add(material.getId());
+        materialIds.add(committed.material(material.getId()));
         BlueprintRequirementGroup group = new BlueprintRequirementGroup();
         group.setOrderIndex(index);
         group.setKind("group");

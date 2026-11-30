@@ -112,6 +112,7 @@ class PatchChangeTriggerIntegrationTest {
     jdbc.update("DELETE FROM patch_change");
     jdbc.update("DELETE FROM refinery_order WHERE owner_id = ?", owner);
     jdbc.update("DELETE FROM app_user WHERE id IN (?, ?)", owner, admin);
+    TestPlaces.deleteLocation(jdbc, location);
     TestPlaces.deleteLocation(jdbc, home);
   }
 

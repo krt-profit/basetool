@@ -77,3 +77,22 @@ request runs on it.
 - Assert the count is positive wherever a `0 == 0` pass would hide a broken measurement.
 - Hibernate's other statistics (entity loads and inserts, query executions, transactions) have no
   thread-scoped counterpart here and stay on the global statistic.
+
+## Committed rows — remove what a test commits
+
+A row a test commits outside a test transaction stays in the shared database (see "One shared
+database" above) for every class after it. A fixture written through a `TransactionTemplate`, an
+HTTP call or a race between two transactions removes its rows again; a test that must commit (a
+race, a lock order, an after-commit effect) stays non-`@Transactional`.
+
+- Register `support.CommittedRows` as an instance field with `@RegisterExtension` and record each
+  root row the fixture commits: its org units, member accounts, materials, game items, the city of
+  each location it places, and any bank account, holder or booked transaction, recipe or purchasing
+  partner that hangs off none of these. After each test it deletes them, and every row that references one through a
+  foreign key whose delete rule is not `SET NULL` or `SET DEFAULT`, children before parents and in
+  one transaction: the orders of a recorded unit, the stock of a recorded account, the recipe of a
+  recorded game item.
+- Record only rows the test created, and never point a shared row (the Profit area, a seeded unit,
+  material or account) at a recorded one: the removal would take the shared row with it.
+- A removal that fails fails the test. A cycle of referring rows deeper than the removal follows, or
+  a trigger that refuses a delete, needs the fixture's own clean-up instead.

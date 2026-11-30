@@ -63,6 +63,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
@@ -78,6 +79,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -116,6 +118,10 @@ class JobOrderProductionResourcePlanningIntegrationTest {
   @Autowired private MeterRegistry meterRegistry;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper json;
+
+  /** Removes the units, account, place, game item and materials each test commits. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private MockMvc mvc;
 
   private record Source(UUID rowId, UUID materialId, Long version) {}
@@ -399,6 +405,7 @@ class JobOrderProductionResourcePlanningIntegrationTest {
           invalid.setName("Unrelated invalid processor " + UUID.randomUUID());
           invalid.setShorthand("UP" + UUID.randomUUID().toString().substring(0, 6));
           invalid = orgUnits.saveAndFlush(invalid);
+          committed.orgUnit(invalid.getId());
           JobOrder order = new JobOrder();
           order.setResponsibleOrgUnit(invalid);
           order.setRequestingOrgUnit(
@@ -598,6 +605,7 @@ class JobOrderProductionResourcePlanningIntegrationTest {
       unit.setName("Restamp membership " + UUID.randomUUID());
       unit.setShorthand("RM" + UUID.randomUUID().toString().substring(0, 6));
       unit = orgUnits.saveAndFlush(unit);
+      committed.orgUnit(unit.getId());
       OrgUnitMembership membership = new OrgUnitMembership();
       membership.setId(new OrgUnitMembershipId(holder.getId(), unit.getId()));
       membership.setUser(holder);
@@ -634,16 +642,20 @@ class JobOrderProductionResourcePlanningIntegrationTest {
       responsible.setShorthand("PP" + UUID.randomUUID().toString().substring(0, 6));
       withinProfit(responsible, persistedProfitArea(orgUnits));
       responsible = orgUnits.saveAndFlush(responsible);
+      committed.orgUnit(responsible.getId());
       User holder = new User();
       holder.setId(UUID.randomUUID());
       holder.setUsername("production-plan-" + UUID.randomUUID());
       holder = users.saveAndFlush(holder);
+      committed.user(holder.getId());
       Location location = new Location();
       location.setName("Production target " + UUID.randomUUID());
       location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
+      committed.city(location.getCity().getId());
       GameItem item = new GameItem();
       item.setName("Planned output " + UUID.randomUUID());
       item = gameItems.saveAndFlush(item);
+      committed.gameItem(item.getId());
       Blueprint blueprint = new Blueprint();
       blueprint.setOutputItem(item);
       blueprint.setOutputName(item.getName());
@@ -662,6 +674,7 @@ class JobOrderProductionResourcePlanningIntegrationTest {
         material.setName("Production input " + UUID.randomUUID());
         material.setType(MaterialType.RAW);
         material = materials.saveAndFlush(material);
+        committed.material(material.getId());
         JobOrderItemMaterial requirement = new JobOrderItemMaterial();
         requirement.setMaterial(material);
         requirement.setQualityTier(tiers.findByCode("NONE").orElseThrow());

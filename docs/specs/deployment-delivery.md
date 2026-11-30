@@ -74,7 +74,7 @@ existing, already-validated digest to `:stable`. The app images, the `basetool-c
 and the `basetool-keycloak-spi` provider-JAR bundle are promoted **in lock-step**, so the compose
 file, the Keycloak provider JAR and the image versions the host applies always match each other.
 
-A promotion passes three gates before it flips `:stable`. Gate (1) is the **vulnerability** gate —
+A promotion passes four gates before it flips `:stable`. Gate (1) is the **vulnerability** gate —
 Trivy scans the three app images at the digest the requested tag resolves to, on both architectures,
 and a fixed HIGH/CRITICAL finding fails the run before a reviewer is ever asked
 ([REQ-OPS-024](#req-ops-024--a-promotion-is-gated-on-the-promoted-digests-vulnerability-scan)).
@@ -88,7 +88,11 @@ misleading permanent "Inactive" badge for `production`. Gate (3) is the
 **signature** gate — cosign-verify the source digest against the release-images identity, so only an
 image built and signed by our own release pipeline can be promoted. `release-images.yml` also scans
 every build with Trivy and uploads SARIF to the Security tab, but *that* scan stays advisory — the
-same finding is advisory at build time and blocking at promotion, and REQ-OPS-024 says why.
+same finding is advisory at build time and blocking at promotion, and REQ-OPS-024 says why. Gate (4),
+beside the scan and before the approval, is the **host-scripts** gate: the `host-scripts` job stops a
+version that changes a host script against `:stable` until the run confirms the role run with
+`host_scripts_installed: true`
+([REQ-OPS-045](#req-ops-045--the-host-scripts-that-apply-a-release-are-the-ones-it-was-built-with-and-a-drift-is-visible)).
 
 The two gates answer different threats and neither stands in for the other: **the approval gate
 guards against mistakes** — the wrong version, the wrong moment, a promotion nobody meant — and
@@ -3287,6 +3291,15 @@ after the apps, and the promotion failed.
   `host_companions.py --inspect` (ordering drop-ins normalized as below), and a mismatch blocks the
   promotion until `--tags deploy,scripts` has been run from that tag (an owner-approved
   production write).
+- **The stable promotion stops on a change.** Before the approval, `promote.yml`'s `host-scripts` job
+  reads `/config/host-scripts.sha256` from `basetool-config:stable` and from the promoted version and
+  runs `scripts/host-scripts-manifest.sh compare`, which prints one `changed|added|removed <path>` line
+  per path and exits 0 (nothing changed or added), 1 (the role must run) or 2 (a manifest is missing,
+  empty or malformed). On 1 or 2 the job names the files and the role commands for production and
+  testing in the run summary and fails, unless the run was dispatched with
+  `host_scripts_installed: true`, the operator's confirmation that the role ran from the version's tag
+  on both hosts; with it the job warns and the approval record repeats it. A path that only leaves the
+  release is named and does not stop it. `promote-testing.yml` does not compare (ADR-0418).
 - **Bootstrap.** A host whose `deploy.sh` lacks this check cannot guard itself; its first install comes
   through the role, and the mandatory step is the protection until then (ADR-0247).
 
@@ -3307,12 +3320,19 @@ after the apps, and the promotion failed.
 - [x] `host-scripts-manifest.test.sh` checks the list against the role in both directions: every file
   the role writes under `scripts/` is listed, and the number of destinations it reads equals the
   list's length, so a parser that matches nothing fails.
+- [x] `host-scripts-manifest.test.sh`: `compare` exits 0 for identical manifests, for ones that differ
+  only in carriage returns and for a removed path, 1 for a changed script, a changed companion and an
+  added path, and 2 for a malformed, unsafe, empty or missing manifest; it names every path once,
+  sorted, and reads what `generate` writes. `promote.yml` runs it on both config images and its
+  approval needs the `host-scripts` job.
 
 **Enforced by:** `scripts/deploy.sh` (`check_host_scripts_applied`, `assert_host_scripts_current_or_die`) ·
 `scripts/host-scripts-manifest.sh` · `scripts/host-scripts.list` · `docker/config/Dockerfile` ·
-`.github/workflows/release-images.yml` · `monitoring/prometheus/alerts/ops-automation.yml` ·
+`.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`host-scripts`) ·
+`monitoring/prometheus/alerts/ops-automation.yml` ·
 `scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh` · **Decision:**
-[ADR-0247](../adr/0247-a-release-carries-the-hashes-of-the-host-scripts-and-the-host-checks-them.md) ·
+[ADR-0247](../adr/0247-a-release-carries-the-hashes-of-the-host-scripts-and-the-host-checks-them.md),
+[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) ·
 **Runbook:** `docs/deployment.md` → *Before a promotion: the host scripts* · **Related:** REQ-OPS-001,
 REQ-OPS-007, REQ-OPS-036, REQ-OBS-014
 
