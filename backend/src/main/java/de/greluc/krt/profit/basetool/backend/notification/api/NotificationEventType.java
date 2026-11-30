@@ -485,6 +485,13 @@ public enum NotificationEventType {
   HANGAR_CHANGED_BY_CATALOGUE,
 
   /**
+   * A reconcile outside the member's own import gave a member loaners of types they own
+   * import-locked ships of without a pledge id (REQ-HANGAR-043). The default rule notifies that
+   * member, the actor included.
+   */
+  HANGAR_POSSIBLE_FORMER_LOANERS,
+
+  /**
    * A kept revision of the loaner matrix started waiting for text confirmations or for an
    * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
    * notifies the admins; the event clears the earlier waiting notice.

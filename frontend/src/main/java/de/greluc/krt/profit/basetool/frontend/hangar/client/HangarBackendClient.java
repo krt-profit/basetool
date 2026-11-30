@@ -397,8 +397,8 @@ public class HangarBackendClient {
    * Imports a third-party ship export, whose format the backend detects.
    *
    * @param upload the uploaded file, streamed as the {@code file} part
-   * @param choices the member's choices for ambiguous names, sent as the JSON {@code choices} part,
-   *     or {@code null} on a first import (REQ-HANGAR-019)
+   * @param choices the member's choices for ambiguous names and possible loaners, sent as the JSON
+   *     {@code choices} part, or {@code null} on a first import (REQ-HANGAR-015, REQ-HANGAR-019)
    * @return the import result, or {@code null} when the backend sent no body
    */
   @Nullable

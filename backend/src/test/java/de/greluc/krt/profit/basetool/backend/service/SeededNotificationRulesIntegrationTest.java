@@ -267,6 +267,11 @@ class SeededNotificationRulesIntegrationTest {
             true,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.HANGAR_POSSIBLE_FORMER_LOANERS,
+            NotificationType.HANGAR_POSSIBLE_FORMER_LOANERS,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
             NotificationEventType.LOANER_MATRIX_REVISION_WAITING,
             NotificationType.LOANER_MATRIX_REVISION_WAITING,
             true,

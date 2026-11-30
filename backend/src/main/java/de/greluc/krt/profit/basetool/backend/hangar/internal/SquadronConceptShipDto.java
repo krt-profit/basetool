@@ -31,8 +31,13 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param shipType the concept ship type
  * @param count the number of its ships in scope, at least one
+ * @param grants the loaner types the type grants under the applied loaner matrix, in name order,
+ *     read from the catalogue alone (REQ-HANGAR-034); empty when it grants none
  * @param details the owner rows of the ships in units where the caller holds officer reach, or
  *     {@code null} when the caller sees no owner details
  */
 public record SquadronConceptShipDto(
-    @NotNull ShipTypeDto shipType, long count, @Nullable List<SquadronShipDetailDto> details) {}
+    @NotNull ShipTypeDto shipType,
+    long count,
+    @NotNull List<ShipTypeDto> grants,
+    @Nullable List<SquadronShipDetailDto> details) {}

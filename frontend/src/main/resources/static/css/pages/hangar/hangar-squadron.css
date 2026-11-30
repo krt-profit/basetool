@@ -104,6 +104,9 @@
         padding-left: calc(var(--touch-target-dense) + var(--space-2) + 0.75rem);
         color: var(--color-white);
     }
+    .hangar-tree__owner-chip {
+        margin-left: var(--space-2);
+    }
     .hangar-tree__owner-meta {
         display: flex;
         flex-wrap: wrap;

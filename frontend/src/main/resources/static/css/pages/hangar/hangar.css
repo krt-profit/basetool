@@ -16,6 +16,62 @@
     #import-result-modal [hidden] {
         display: none;
     }
+    #import-start-modal .import-help {
+        margin-top: var(--space-4);
+    }
+    #import-start-modal .import-help__title {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin: 0 0 var(--space-2);
+        font-weight: 700;
+        color: var(--color-white);
+    }
+    #import-start-modal .import-help__list {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0;
+        padding-left: 1.1rem;
+        font-size: var(--fs-sm);
+    }
+    #import-result-modal .import-loaners-added {
+        margin: var(--space-4) 0 0;
+    }
+    #import-result-modal .import-tile-list {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        margin-top: var(--space-2);
+        max-height: 340px;
+        overflow-y: auto;
+    }
+    #import-result-modal .import-tile {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+        padding: var(--space-2) var(--space-3);
+        background: var(--surface-card);
+        border: 1px solid var(--color-gray-3);
+        border-radius: var(--radius-tile);
+    }
+    #import-result-modal .import-tile__name {
+        display: flex;
+        flex-direction: column;
+        min-width: 12rem;
+    }
+    #import-result-modal .import-tile__title {
+        color: var(--color-white);
+        font-weight: 700;
+    }
+    #import-result-modal .import-tile__sub {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+    }
+    #import-result-modal .import-tile .krt-segmented {
+        flex-wrap: wrap;
+    }
     #ship-modal .btn {
         font-family: var(--font-body);
         font-weight: 700;

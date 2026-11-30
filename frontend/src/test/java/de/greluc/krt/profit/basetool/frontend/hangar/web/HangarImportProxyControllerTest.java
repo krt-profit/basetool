@@ -131,7 +131,9 @@ class HangarImportProxyControllerTest {
 
     ResponseEntity<Object> result =
         controller.importShips(
-            file, new HangarImportChoicesDto(List.of(new HangarImportChoiceDto("Talon", chosen))));
+            file,
+            new HangarImportChoicesDto(
+                List.of(new HangarImportChoiceDto("Talon", chosen)), List.of(chosen)));
 
     assertEquals(
         1, assertInstanceOf(FleetviewImportResponseDto.class, result.getBody()).importedCount());
@@ -140,7 +142,12 @@ class HangarImportProxyControllerTest {
     String body = req.getBody().readUtf8();
     assertTrue(body.contains("name=\"choices\""), body);
     assertTrue(
-        body.contains("{\"choices\":[{\"name\":\"Talon\",\"shipTypeId\":\"" + chosen + "\"}]}"),
+        body.contains(
+            "{\"choices\":[{\"name\":\"Talon\",\"shipTypeId\":\""
+                + chosen
+                + "\"}],\"importAsOwned\":[\""
+                + chosen
+                + "\"]}"),
         body);
   }
 

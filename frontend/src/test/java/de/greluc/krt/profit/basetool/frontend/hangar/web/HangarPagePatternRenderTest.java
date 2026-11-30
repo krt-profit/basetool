@@ -76,6 +76,9 @@ class HangarPagePatternRenderTest {
   private static final String OVERVIEW = "/api/v1/hangar/squadron-overview";
   private static final String CONCEPT_SHIPS = "/api/v1/hangar/squadron-concept-ships";
 
+  /** The middle dot between two parts of a sub line, as the template writes it. */
+  private static final String SEPARATOR = " &middot; ";
+
   @Autowired private WebApplicationContext context;
 
   @MockitoBean private BackendApiClient backendApiClient;
@@ -341,6 +344,43 @@ class HangarPagePatternRenderTest {
   }
 
   /** The own-ships tab renders head, tabs, toolbar, chips, status and the readiness counter. */
+  @Test
+  @WithMockUser
+  void rendersTheImportDialogWithTheExportSettings_andTheLoanerPartsOfTheResult() throws Exception {
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(ship("Iron Mule", "LTI", true)), 1L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 1L));
+
+    String html = render("/hangar");
+
+    String start =
+        html.substring(
+            html.indexOf("id=\"import-start-modal\""), html.indexOf("id=\"import-result-modal\""));
+    assertThat(start)
+        .contains("data-testid=\"hangar-import-help\"")
+        .contains(">Exporteinstellungen<")
+        .contains("„Apply: Saved CCU Chains“ ausschalten")
+        .contains("„Loaner: Ausblenden“")
+        .contains("CCU Game führt Loaner wie eigene Schiffe auf.")
+        .containsPattern("id=\"import-choose-file\" class=\"btn btn--cta\"");
+    assertThat(html)
+        .containsPattern("id=\"import-res-possible-loaners-row\" hidden")
+        .contains("Mögliche Loaner (nicht importiert)")
+        .containsPattern(
+            "id=\"import-loaners-added\"[^>]*data-testid=\"hangar-import-loaners-added\" hidden")
+        .contains("data-template=\"Neue Loaner durch diesen Import: {0}\"")
+        .contains(
+            "id=\"import-possible-loaners-section\" data-testid=\"hangar-import-possible-loaners\""
+                + " hidden")
+        .contains("data-granted-by=\"Laut Matrix Loaner für {0}\"")
+        .contains(">Als Loaner überspringen<")
+        .contains(">Als eigenes Schiff importieren<")
+        .contains(
+            "id=\"import-former-loaners-section\" data-testid=\"hangar-import-former-loaners\""
+                + " hidden")
+        .contains(">Im Hangar, vermutlich frühere Loaner<");
+  }
+
   @Test
   @WithMockUser
   void rendersTheOwnShipsTab() throws Exception {
@@ -645,9 +685,10 @@ class HangarPagePatternRenderTest {
             type("Cutlass Black", "Drake"),
             4L,
             3L,
+            0L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", "Area18", true, false),
-                new SquadronShipDetailDto("Pilot Zwei", null, false, false)));
+                new SquadronShipDetailDto("Pilot Eins", "Area18", true, false, false),
+                new SquadronShipDetailDto("Pilot Zwei", null, false, false, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef())).thenReturn(page(List.of(), 7L));
@@ -684,9 +725,10 @@ class HangarPagePatternRenderTest {
             type("Cutlass Black", "Drake"),
             2L,
             1L,
+            0L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", "Area18", true, false),
-                new SquadronShipDetailDto("Pilot Zwei", null, false, true)));
+                new SquadronShipDetailDto("Pilot Eins", "Area18", true, false, false),
+                new SquadronShipDetailDto("Pilot Zwei", null, false, true, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef())).thenReturn(page(List.of(), 0L));
@@ -708,14 +750,14 @@ class HangarPagePatternRenderTest {
   @WithMockUser
   void rendersTheBoxNichtFlugbereitBelowTheTypeTable() throws Exception {
     SquadronShipOverviewDto cutlass =
-        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, null);
+        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, 0L, null);
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef()))
         .thenReturn(
             List.of(
-                new SquadronConceptShipDto(conceptType("Kraken", "Drake"), 2L, null),
-                new SquadronConceptShipDto(conceptType("Odin", "Anvil"), 1L, null)));
+                new SquadronConceptShipDto(conceptType("Kraken", "Drake"), 2L, List.of(), null),
+                new SquadronConceptShipDto(conceptType("Odin", "Anvil"), 1L, List.of(), null)));
 
     String html = render("/hangar/squadron");
 
@@ -751,7 +793,9 @@ class HangarPagePatternRenderTest {
                 new SquadronConceptShipDto(
                     conceptType("Kraken", "Drake"),
                     1L,
-                    List.of(new SquadronShipDetailDto("Pilot Eins", "Area18", false, false)))));
+                    List.of(),
+                    List.of(
+                        new SquadronShipDetailDto("Pilot Eins", "Area18", false, false, false)))));
 
     String html = render("/hangar/squadron");
 
@@ -772,7 +816,7 @@ class HangarPagePatternRenderTest {
   @WithMockUser
   void leavesTheBoxOutWithoutAConceptShip() throws Exception {
     SquadronShipOverviewDto cutlass =
-        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, null);
+        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, 0L, null);
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef())).thenReturn(List.of());
@@ -789,7 +833,8 @@ class HangarPagePatternRenderTest {
             type("Cutlass Black", "Drake"),
             2L,
             1L,
-            List.of(new SquadronShipDetailDto("Pilot Eins", "Area18", true, false)));
+            0L,
+            List.of(new SquadronShipDetailDto("Pilot Eins", "Area18", true, false, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
 
@@ -799,5 +844,87 @@ class HangarPagePatternRenderTest {
         .contains("data-testid=\"squadron-type-row\"")
         .doesNotContain("squadron-owners-toggle")
         .doesNotContain("Pilot Eins");
+  }
+
+  /**
+   * A loaner counts as a ship of its type: the type row's sub line says „davon n Loaner" beside the
+   * manufacturer, and the owner row carries the chip „Loaner" without naming the type that grants
+   * it (REQ-HANGAR-001).
+   */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
+  void marksTheLoanersOfATypeRowAndItsOwnerRows() throws Exception {
+    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
+        .thenReturn(LayoutResponses.officerReach(true));
+    SquadronShipOverviewDto arrow =
+        new SquadronShipOverviewDto(
+            type("Arrow", "Anvil"),
+            2L,
+            1L,
+            1L,
+            List.of(
+                new SquadronShipDetailDto("Pilot Eins", "Area18", false, false, false),
+                new SquadronShipDetailDto("Pilot Zwei", "Area18", true, false, true)));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(page(List.of(arrow), 1L));
+
+    String html = render("/hangar/squadron");
+
+    assertThat(html)
+        .containsPattern("class=\"num hangar-tree__count\">2<")
+        .contains(">1 von 2<")
+        .containsPattern(
+            "class=\"cell-sub\"\\s*><span>Anvil</span\\s*>"
+                + SEPARATOR
+                + "<span data-testid=\"squadron-loaner-count\">davon 1 Loaner</span></span>")
+        .containsOnlyOnce("data-testid=\"squadron-owner-loaner\"")
+        .containsPattern("data-testid=\"squadron-owner-loaner\">Loaner<")
+        .doesNotContain("Loaner für");
+    assertThat(html.indexOf("squadron-owner-loaner")).isGreaterThan(html.indexOf("Pilot Zwei"));
+  }
+
+  /** A type row without a loaner says nothing of loaners. */
+  @Test
+  @WithMockUser
+  void aTypeRowWithoutALoanerNamesNone() throws Exception {
+    SquadronShipOverviewDto cutlass =
+        new SquadronShipOverviewDto(type("Cutlass Black", "Drake"), 2L, 1L, 0L, null);
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(page(List.of(cutlass), 1L));
+
+    assertThat(render("/hangar/squadron"))
+        .containsPattern("class=\"cell-sub\"\\s*><span>Drake</span\\s*></span>")
+        .doesNotContain("squadron-loaner-count");
+  }
+
+  /**
+   * A row of the box „Nicht flugbereit" names the loaners its concept type grants, „gewährt …"
+   * beside the manufacturer; a type granting none says nothing of loaners.
+   */
+  @Test
+  @WithMockUser
+  void namesTheLoanersEachConceptTypeGrantsInTheBox() throws Exception {
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
+        .thenReturn(page(List.<SquadronShipOverviewDto>of(), 0L));
+    when(backendApiClient.get(eq(CONCEPT_SHIPS), anyTypeRef()))
+        .thenReturn(
+            List.of(
+                new SquadronConceptShipDto(
+                    conceptType("Kraken", "Drake"),
+                    2L,
+                    List.of(type("Mole", "Argo"), type("Polaris", "RSI")),
+                    null),
+                new SquadronConceptShipDto(conceptType("Odin", "Anvil"), 1L, List.of(), null)));
+
+    String html = render("/hangar/squadron");
+
+    String box = html.substring(html.indexOf("data-testid=\"squadron-concepts\""));
+    assertThat(box)
+        .containsOnlyOnce("data-testid=\"squadron-concept-grants\"")
+        .containsPattern(
+            "<span>Drake</span\\s*>"
+                + SEPARATOR
+                + "<span data-testid=\"squadron-concept-grants\">gewährt Mole, Polaris</span>")
+        .containsPattern("class=\"cell-sub\"\\s*><span>Anvil</span\\s*></span>");
   }
 }

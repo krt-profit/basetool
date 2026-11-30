@@ -144,13 +144,17 @@ and applies the difference to their loaner rows, synchronously in the transactio
   naming the loaners added and removed beside the types now concept ships or flight ready
   (REQ-HANGAR-030). The first applied revision tells every member holding concept ships their new
   loaners. A member's own write, an Exchange write and an administrator's write send no such
-  notice.
+  notice. Every trigger but the hangar import tells a member who newly holds loaner types of which
+  they own import-locked ships without a pledge id, probably former loaners, with
+  `HANGAR_POSSIBLE_FORMER_LOANERS` (REQ-HANGAR-043); the import lists them in its result
+  (REQ-HANGAR-015).
 - **Monitoring.** `basetool_loaner_changes_total{trigger,change}` counts every loaner added or
   removed; the alert `LoanerMassRemoval` fires when catalogue triggers remove more than 20 loaners
   within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
   `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
 - **Live update.** Every member whose loaners changed gets a refresh of `hangar:{member}` after the
-  commit, and the units of the added loaners a refresh of their overviews (REQ-FE-001).
+  commit, and the units of the added and the ended loaners a refresh of their overviews, with
+  `hangar-units` once per transaction (REQ-FE-001, REQ-HANGAR-013).
 
 **Acceptance**
 

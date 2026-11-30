@@ -87,6 +87,7 @@ class HangarImportServiceTest {
   @Mock private AuditService auditService;
   @Mock private HangarUnitLiveSync unitLiveSync;
   @Mock private MemberLoaners memberLoaners;
+  @Mock private ImportLoaners importLoaners;
 
   private HangarImportService hangarImportService;
 
@@ -103,7 +104,15 @@ class HangarImportServiceTest {
             orgUnitStampingService,
             auditService,
             unitLiveSync,
-            memberLoaners);
+            memberLoaners,
+            importLoaners);
+    lenient()
+        .when(importLoaners.setAside(any(), any(), any()))
+        .thenAnswer(inv -> PossibleLoanerEntries.none(inv.getArgument(1)));
+    lenient()
+        .when(importLoaners.findings(any(), any(), any(), any(), any()))
+        .thenReturn(new ImportLoaners.Findings(List.of(), List.of(), List.of(), 0));
+    lenient().when(memberLoaners.settle(any(), any())).thenReturn(LoanerReconcile.NONE);
     de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron stubSquadron =
         squadron(UUID.randomUUID());
     org.mockito.Mockito.lenient()
@@ -765,7 +774,9 @@ class HangarImportServiceTest {
         hangarImportService.importShips(
             userId,
             multipartFile(json),
-            List.of(new HangarImportChoiceDto(" f7c-m super hornet ", mkI.getId())));
+            new HangarImportChoicesDto(
+                List.of(new HangarImportChoiceDto(" f7c-m super hornet ", mkI.getId())),
+                List.of()));
 
     assertThat(result.importedCount()).isEqualTo(2);
     assertThat(result.ambiguousShips()).isEmpty();
@@ -796,7 +807,9 @@ class HangarImportServiceTest {
             userId,
             multipartFile(
                 "[{\"name\":\"F7C-M Super Hornet\",\"shipname\":\"\",\"type\":\"ship\"}]"),
-            List.of(new HangarImportChoiceDto("F7C-M Super Hornet", other.getId())));
+            new HangarImportChoicesDto(
+                List.of(new HangarImportChoiceDto("F7C-M Super Hornet", other.getId())),
+                List.of()));
 
     assertThat(result.importedCount()).isZero();
     assertThat(result.ambiguousShips())
@@ -1615,7 +1628,7 @@ class HangarImportServiceTest {
 
   /** Imports a file without choices, as a first import does. */
   private FleetviewImportResponseDto importShips(UUID userId, MultipartFile file) {
-    return hangarImportService.importShips(userId, file, List.of());
+    return hangarImportService.importShips(userId, file, HangarImportChoicesDto.NONE);
   }
 
   /**
