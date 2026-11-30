@@ -879,7 +879,12 @@ for a production origin, and the reset refuses a host whose `basetool.env` lacks
    it in the password manager. It goes into no host `basetool.env`. The client carries the
    `kc-admin-api` default scope; without it Keycloak answers the seed's first account lookup with
    `401`. A seed client created before the provisioner assigned that scope gets it from the same
-   `--seed-client` dry run and `--apply`.
+   `--seed-client` dry run and `--apply`. The client also carries the mapper `amr-hardcoded-otp`,
+   a hardcoded `amr: ["otp"]` in its access tokens: the password grant runs no OTP Form, so without
+   it `seed-admin` could not prove the second factor an admin's token is checked for (REQ-SEC-082).
+   It exists only on this client, and so only on the testing host; a seed client created before the
+   mapper gets it from the same dry run and `--apply`
+   (`+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`).
 2. Let the testing backend accept the client: set
    `BASETOOL_BACKEND_ACCEPTED_CLIENT_IDS=basetool-frontend,basetool-ingest-gateway,basetool-seed` in
    `/etc/basetool/basetool.env`, render `env.d/` and restart the backend as in
@@ -1792,6 +1797,94 @@ whoever withdraws it unmaps the realm role; an admin without the realm role is n
 second factor. To check that both agree, compare a read-only count of the `ADMIN` holders in
 `user_roles` against *Realm roles → `Admin` → Users in role*. The one-time switch to this model is
 recorded in [`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md).
+
+### Admin OTP in the access token (`amr`)
+
+The realm puts a login's second factor into the access token's `amr` claim (REQ-SEC-082, ADR-0202
+*Amendment 12*): the provisioner gives `basetool-frontend` the `amr` mapper, and hardening step 11
+marks every OTP Form of `browser-admin-otp` and `post-broker-admin-otp` with the reference `otp`
+for the SSO session's maximum lifespan. **Both run on the testing host and on production before the
+release whose backend grants Admin only to an access token naming `otp` in `amr`**; without them
+that release takes every admin's rights. On the testing host the same provisioner run, with
+`--seed-client`, gives the seed client its hardcoded claim. Nothing is written without `--apply`, and
+on production each `--apply` is a gated write that needs @greluc's yes for that write.
+
+1. **Session and scripts.** Open a kcadm session as `basetool-provisioner` (`manage-clients`,
+   `manage-realm`, the `kc-admin-api` default scope):
+   [`keycloak/README.md` → *a kcadm session on the production container*](keycloak/README.md#runbook--a-kcadm-session-on-the-production-container),
+   steps 1–2. Copy the release's `scripts/provision-keycloak-realm.py`,
+   `scripts/harden-keycloak-realm.py` and `scripts/keycloak_kcadm.py` to `/root/kc-amr/` on the
+   host, and `scripts/keycloak/session-windows.json` and `scripts/keycloak/external-clients.json` to
+   `/root/kc-amr/keycloak/`; keep the directory `0700`.
+2. **The provisioner**, dry run, then apply. Production:
+
+   ```bash
+   python3 /root/kc-amr/provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
+       --kcadm-command "$KCADM" --frontend-client confidential
+   python3 /root/kc-amr/provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
+       --kcadm-command "$KCADM" --frontend-client confidential --apply
+   ```
+
+   On the testing host the same two commands carry its own `--public-origin` and its frontend
+   client type, and add `--seed-client`. The dry run plans
+   `+ basetool-frontend: mapper 'amr' -> oidc-amr-mapper` (on the testing host also
+   `+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`) and exits `2`;
+   anything else it plans is drift to understand before the apply. The apply ends with
+   `Applied. A second run reports no changes.`
+3. **Step 11**, dry run, then apply, with a **new** rollback file. `--apply` keeps an existing
+   rollback file as it is, and the one from the first step-11 run records no OTP Form configs:
+
+   ```bash
+   python3 /root/kc-amr/harden-keycloak-realm.py --realm basetool --kcadm-command "$KCADM" --step 11 \
+       --backup-file /root/kc-amr/hardening-amr.before.json
+   python3 /root/kc-amr/harden-keycloak-realm.py --realm basetool --kcadm-command "$KCADM" --step 11 \
+       --backup-file /root/kc-amr/hardening-amr.before.json --apply
+   ```
+
+   On a realm whose step 11 is in place, the dry run plans one line per OTP Form and exits `2`; the
+   seconds are the `active` profile's `ssoSessionMaxLifespan`, and the first line names the
+   second-factor sub-flow the copy brought along:
+
+   ```text
+     + browser flow: the OTP Form in 'browser-admin-otp Browser - Conditional OTP' has no amr reference, wanted otp for 15552000 s
+     + browser flow: the OTP Form in 'Admin OTP (browser)' has no amr reference, wanted otp for 15552000 s
+     + post-broker flow: the OTP Form in 'Admin OTP (post-broker)' has no amr reference, wanted otp for 15552000 s
+   ```
+
+   It may also plan `+ post-broker flow: sub-flow 'Admin OTP (post-broker)' is not the last entry
+   of 'post-broker-admin-otp': …` when the first step-11 run left the block tied in priority with
+   *Allow access*; the apply gives it a priority of its own.
+
+   **Stop if it prints `identity provider 'discord' not found`**: the post-broker half is skipped
+   then, its OTP Form keeps no reference, and an admin's Discord login would prove no second
+   factor. The session cannot read the provider; give `basetool-provisioner` the
+   `realm-management` role `view-identity-providers` and run the dry run again. The apply writes the
+   rollback file and ends with `[verify]` and `the selected steps are in shape`; a second dry run
+   prints `No changes: the selected steps are in shape.`
+4. **Clean up** as in the README's step 4 (`kcadm.config` holds a token), remove the scripts and
+   `/root/kc-amr/keycloak/`, and disable or delete `basetool-provisioner`. Keep
+   `/root/kc-amr/hardening-amr.before.json` (mode `0600`, no secret in it) until no rollback is
+   wanted any more; the rollback below needs it.
+
+**What an admin's token carries afterwards.** `otp` after a login that asked for the code, for the
+rest of that SSO session: a later login by cookie and every refresh keep it. The login at which an
+admin sets a device up carries none, because the required action completes no OTP Form; signing out
+and in again gives the next one. The Admin Console shows no settings for an OTP Form; kcadm reads
+them (`get authentication/flows/browser-admin-otp/executions`, then
+`get authentication/config/<authenticationConfig>`).
+
+**Rollback.** Step 11's references, with a session and the scripts as in step 1:
+
+```bash
+python3 /root/kc-amr/harden-keycloak-realm.py --realm basetool --kcadm-command "$KCADM" \
+    --rollback /root/kc-amr/hardening-amr.before.json --apply
+```
+
+It removes the configs the run created and puts changed ones back; the bindings stay as they were
+before the run. The provisioner deletes no mapper of `basetool-frontend`: remove `amr` in the console
+(*Clients → `basetool-frontend` → Client scopes → `basetool-frontend-dedicated` → `amr` → Delete*).
+Roll back neither while a release that grants Admin only with `otp` in `amr` is live: that takes
+every admin's rights.
 
 ### Updating the operational scripts and units
 
