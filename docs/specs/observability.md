@@ -869,8 +869,9 @@ not silent — so the only detector was a human reading a log export.
 
 **The masks that must exist are gate-enforced too.** The same checker fails when the
 `keycloak_mask` block lacks its `identity_provider_identity=` or e-mail stage, the `keycloak-stdout`
-match lacks `identity_provider_identity=`, or the `edge` match lacks the stages that cut the query
-string from an nginx error line's `request:`, `upstream:` and `referrer:` fields (`REQUIRED_MASKS`).
+match lacks `identity_provider_identity=`, the `edge` match lacks the stages that cut the query
+string from an nginx error line's `request:`, `upstream:` and `referrer:` fields, or the
+`host_credential_mask` block lacks its `password` stage (`REQUIRED_MASKS`).
 The edge access log needs no mask: its `krt_no_query` format never writes a query string
 (REQ-OBS-010). The error log is not formattable in nginx, and every warn line it writes — an upstream
 timeout, a buffered body, a rate-limit refusal — quotes the full request.
@@ -929,7 +930,11 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   owner-approved data-protection decision (2026-07-02) for security monitoring and abuse
   detection; it is conditioned on the privacy-policy extension (`shell/privacy.html` + DE/EN
   bundles) that ships with the Phase-2 PR, and Loki is deliberately excluded from backups so
-  the GFS retention cannot silently extend those 31 days (ADR-0072). Since ADR-0162 the native
+  the GFS retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
+  tails pass `loki.process.host_credential_mask`, which masks the value of every `NAME=value`
+  argument whose name holds `password`, `passwd`, `secret` or `token`: `sudo`'s `COMMAND=` and
+  auditd's `EXECVE` record quote a command line verbatim, so a credential typed as an argument
+  would otherwise be stored. The runbooks never put one there (REQ-OPS-012). Since ADR-0162 the native
   edge writes access and error lines to its container stdout (`app="edge"`), which reaches Loki
   through the container-stdout source and is deliberately **not** in `container_mask`'s selectors —
   the client IPs are the point of the stream. The NPM-era `npm-access` / `npm-error` file tails were
