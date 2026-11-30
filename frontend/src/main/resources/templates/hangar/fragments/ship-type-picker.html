@@ -18,7 +18,7 @@
 </th:block>
 
 <!--/* The hint below the type picker while a concept ship is chosen; the script shows the chip of the chosen status and the loaners the type grants. */-->
-<p th:fragment="conceptHint" class="form-hint ship-concept-hint" data-concept-hint data-testid="ship-concept-hint" hidden>
+<p th:fragment="conceptHint" class="form-hint form-hint--status" data-concept-hint data-testid="ship-concept-hint" hidden>
     <span class="chip chip--warning" data-type-status-chip="CONCEPT_SHIP" th:text="#{catalogue.typeStatus.CONCEPT_SHIP}">Konzeptschiff</span>
     <span th:text="#{hangar.ship.concept.hint}">Nicht flugbereit: z&auml;hlt nirgends mit und kann keinem Einsatz zugeteilt werden.</span>
     <span data-concept-grants data-testid="ship-concept-grants" th:data-template="#{hangar.ship.concept.grants}" hidden></span>

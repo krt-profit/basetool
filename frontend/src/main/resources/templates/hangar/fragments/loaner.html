@@ -11,12 +11,12 @@
 
 <!--/* The line of a granting ship below its chips: the loaners its type grants the member. */-->
 <span th:fragment="grants(ship)" th:if="${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
-      class="hangar-row__grants" data-testid="hangar-ship-grants"
+      class="cell-relation" data-testid="hangar-ship-grants"
       ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-right"/></svg><span
       th:text="#{hangar.loaner.grants(${ship.loanerLinks().grantsShown(#locale)})}">Loaner: Idris-P &middot; MPUV Cargo</span></span>
 
 <!--/* The chip of a loaner its holder hid (REQ-HANGAR-044), shown while the switch lists hidden loaners. */-->
-<span th:fragment="hiddenChip(ship)" th:if="${ship.loanerHidden()}" class="chip chip--muted hangar-row__hidden-chip"
+<span th:fragment="hiddenChip(ship)" th:if="${ship.loanerHidden()}" class="chip chip--muted row-hidden-chip"
       data-testid="hangar-loaner-hidden" th:text="#{hangar.loaner.hidden}">Ausgeblendet</span>
 
 <!--/* The row action that hides a shown loaner or shows a hidden one again (REQ-HANGAR-044). */-->
