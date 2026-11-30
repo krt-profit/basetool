@@ -53,7 +53,7 @@ public enum ExchangeCapability {
   /** Reading the member's own hangar: the ships and the loaners. */
   HANGAR_READ("exchange.hangar.read"),
 
-  /** Changing the member's own hangar. */
+  /** Changing the member's own hangar: the ships and the loaners. */
   HANGAR_WRITE("exchange.hangar.write"),
 
   /** Reading the anonymised demand of the member's org units. */

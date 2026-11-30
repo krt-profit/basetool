@@ -310,7 +310,9 @@ as an entry of its own, in one server-side page with the member's ships.
   `PUT /api/v1/hangar/loaners/{id}` (admin: `/admin/users/{userId}/loaners/{loanerId}`) with
   `locationId`, `fitted` and the required `version` (`HangarLoanerService`): a stale version is a
   `409`, another member's loaner a `403`, an id that names no loaner a `404`. Every other write a
-  loaner does not take stays refused (REQ-HANGAR-035).
+  loaner does not take stays refused (REQ-HANGAR-035). A connected application writes the same edit
+  and unit change, and hides and shows, through the loaner change sets of REQ-XCH-060
+  (`hangar.api.LoanerCommands`).
 - **Unit.** „Einheit ändern", single and bulk, under REQ-HANGAR-009 / -010 with the loaner's own
   counter: a unit outside the member's stampable units is a `400`, another member's loaner a `403`.
   The dialog's bulk message counts the loaners of the selection, and its hint says that a loaner

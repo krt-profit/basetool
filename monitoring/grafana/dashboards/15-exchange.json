@@ -364,7 +364,7 @@
       },
       "type": "timeseries",
       "title": "Writes/day by resource and outcome",
-      "description": "Ops the selected clients sent to members' synced data (REQ-XCH-015 to -017): applied, unchanged, unmatched, ambiguous or rejected, plus 'held' per change set the mass-change guard held back (REQ-XCH-021; ExchangeGuardStorm).",
+      "description": "Ops the selected clients sent to members' synced data (REQ-XCH-015 to -017), the loaners included (resource 'loaner', REQ-XCH-060): applied, unchanged, unmatched, ambiguous or rejected, plus 'held' per change set the mass-change guard held back (REQ-XCH-021; ExchangeGuardStorm).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

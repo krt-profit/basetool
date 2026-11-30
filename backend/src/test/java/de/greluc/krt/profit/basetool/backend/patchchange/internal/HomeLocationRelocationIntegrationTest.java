@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -95,6 +97,8 @@ class HomeLocationRelocationIntegrationTest {
   @Autowired private HomeLocationPhaseEnd phaseEnd;
   @Autowired private InventoryItemService inventory;
   @Autowired private HangarService hangar;
+  @Autowired private LoanerCommands loanerCommands;
+  @Autowired private ShipCommands shipCommands;
   @Autowired private UserRepository userRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -318,6 +322,36 @@ class HomeLocationRelocationIntegrationTest {
                 member))
         .isEqualTo("ADMIN");
     assertThat(preferences.homeLocationOf(member).homeLocationId()).isEqualTo(home);
+  }
+
+  @Test
+  void theLockHoldsALoanerFromBeforeTheLiveTimeForTheExchangeAsItHoldsAShip() {
+    UUID lockedLoaner = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, version, ship_type_id, owner_id, location_id, origin, created_at)"
+            + " VALUES (?, 0, ?, ?, ?, 'LOANER', ?)",
+        lockedLoaner,
+        shipType,
+        member,
+        port,
+        Timestamp.from(BEFORE));
+    trigger("0.1", LIVE_AT);
+    TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
+    SecurityContextHolder.getContext().setAuthentication(new Relayed(member));
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(
+                _ -> loanerCommands.updateLoaner(member, lockedLoaner, station, true, 0L)))
+        .isInstanceOf(RelocationPendingException.class);
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(
+                _ -> shipCommands.changeShipOrgUnit(member, lockedLoaner, squadron, 0L)))
+        .isInstanceOf(RelocationPendingException.class);
+
+    authenticate(member, false);
+    transaction.executeWithoutResult(
+        _ -> loanerCommands.updateLoaner(member, lockedLoaner, station, true, 0L));
+    assertThat(locationOf("ship", lockedLoaner)).isEqualTo(station);
   }
 
   @Test

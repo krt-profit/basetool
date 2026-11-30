@@ -135,8 +135,10 @@ server cannot tell a loaner from a ship the member bought, so an `upsert` creati
 ship to the member's hangar. The Basetool keeps the member's loaners itself, from the ships the
 member holds; they are never in this feed, and an op naming one of their ids is `rejected` with
 `IS_LOANER`. Read the member's loaners from their own feed,
-[`GET /exchange/v1/me/loaners`](loaners.md). A batch that creates, retypes or removes a ship can
-change the member's loaners; the mass-change guard counts only the member's own ships.
+[`GET /exchange/v1/me/loaners`](loaners.md), and change them through
+[their own change sets](loaners.md#changing-loaners--post-exchangev1meloanerschanges). A batch that
+creates, retypes or removes a ship can change the member's loaners; the mass-change guard counts
+only the member's own ships, and a loaner that ends because of the batch is no removal.
 
 **Org unit.** `orgUnit` works differently: leaving it out never changes the ship's unit. Send it to
 choose one: the `id` of one of the units [`GET /exchange/v1/me/org-units`](org-units.md) lists, or
@@ -181,11 +183,25 @@ linked to your id.
 
 **Missions.** Removing a ship detaches it from the mission units it was assigned to, and the member
 sees that audited. Changing a ship to a concept type, which no mission flies, detaches it from the
-units of planned and active missions; the units of finished missions keep it. The result counts the
-detached units in `detachedFromMissions`, and a `dryRun` reports 0:
+units of planned and active missions; the units of finished missions keep it. A loaner that ends
+because the batch removed or retyped its granting ship leaves its units the same way. The result
+counts all these units in `detachedFromMissions`.
+
+**Loaners in the result.** `loanersAdded` and `loanersRemoved` count the loaners the member newly
+holds and no longer holds because of the batch. Read the loaner feed for which ones. A `dryRun`
+reports 0 for all three counters:
 
 ```json
-{"dryRun": false, "applied": 3, "unchanged": 0, "notApplied": 0, "results": [], "detachedFromMissions": 1}
+{
+  "dryRun": false,
+  "applied": 3,
+  "unchanged": 0,
+  "notApplied": 0,
+  "results": [],
+  "detachedFromMissions": 1,
+  "loanersAdded": 1,
+  "loanersRemoved": 2
+}
 ```
 
 **Mass changes.** A `remove`, and an `upsert` that changes both the name and the ship type, also

@@ -27,7 +27,7 @@ the registry grants it to the client.
 | `exchange.connect` | the service document, labelling the installation, the account check |
 | `exchange.blueprints.read` / `.write` | reading and changing the member's blueprints |
 | `exchange.stock.read` / `.write` | reading and setting the member's stock lots, personal and shared |
-| `exchange.hangar.read` / `.write` | reading and changing the member's own ships; reading the member's loaners and the loaner matrix |
+| `exchange.hangar.read` / `.write` | reading and changing the member's own ships and loaners; reading the loaner matrix |
 | `exchange.demand.read` | the anonymous open demand of the member's units |
 | `exchange.demand.details` | with `.read`, the single orders of units where the member is a Logistician |
 | `exchange.orgunits.read` | the org units the member directly belongs to |

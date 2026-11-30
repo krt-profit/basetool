@@ -77,6 +77,13 @@ them as the feed says and match them against the loaners of the RSI hangar by th
 that ends arrives as a tombstone; one granted again later is a new entry with a new `loanerId`.
 Show hidden loaners only where the member asks for them, as the Basetool does.
 
+Change a loaner's location, fitted mark, unit or hide mark through
+[the loaner change sets](resources/loaners.md#changing-loaners--post-exchangev1meloanerschanges),
+and only when the member asks for it, for example when they hide a loaner in your client. We
+recommend not mirroring the RSI hangar's view of the loaners into the Basetool: the member may have
+hidden or placed them there on purpose, and a bulk `hide` asks the member to confirm it. No change
+set creates or removes a loaner; it ends only when the member stops holding it.
+
 ## Ships: loaner entries in third-party exports
 
 Some exports list the member's loaners as ordinary ships without marking them; CCU Game's Fleetview
@@ -245,7 +252,8 @@ What counts as a removal:
 | Resource | Removal |
 | --- | --- |
 | Blueprints | an applied `remove` |
-| Ships | a `remove`, and an `upsert` that changes both the name and the ship type |
+| Ships | a `remove`, and an `upsert` that changes both the name and the ship type; a loaner that ends because of the batch never counts |
+| Loaners | a `hide`, against the member's shown loaners; an `update` and a `show` never count |
 | Stock | a lot set to 0, or cut to at most a tenth of what it held before your client's first change to it within the 24 hours — unless the batch's rises of the same material or item cover the fall (a move) |
 | Org stock | a `book-out`, `sell`, `move-pool` or `move-holder` into another pool, counted per pool instead of per resource, against the pool's entries ([org stock](resources/org-stock.md#the-mass-change-guard)) |
 | Refinery orders | a `delete` of an order of the member that exists and is not stored, once per order; a `delete` that names no such order, a `cancel`, a `good-remove` and a `pickup` never count |

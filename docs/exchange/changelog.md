@@ -5,6 +5,17 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-11-30
 
+- **New: loaner change sets.** `POST /exchange/v1/me/loaners/changes` under `exchange.hangar.write`,
+  whose label now reads "Change the ships and loaners in the hangar"; existing consents cover it.
+  An `update` writes a loaner's `location` as sent, its `fitted` mark and its unit; `hide` and
+  `show` set or clear the member's mark. A `loanerId` the member never held is `unmatched`, one no
+  longer held `rejected` with `REMOVED_ELSEWHERE`, and the id of an own ship `rejected` with the new
+  reason `IS_SHIP`; a `hide` counts for the mass-change guard, and every write is journaled and
+  undoable. Ship change sets gain two optional counters, `loanersAdded` and `loanersRemoved`, and
+  `detachedFromMissions` also counts the units loaners left because of the batch
+  ([loaners](resources/loaners.md#changing-loaners--post-exchangev1meloanerschanges),
+  [ships](resources/ships.md), [errors](errors.md)). Additive: a new route, the change-set
+  definition `loanerChangeSet` and two optional fields of `change-result`.
 - **New: the loaner matrix.** `GET /exchange/v1/loaner-matrix` answers, under
   `exchange.hangar.read`, the loaner matrix the Basetool applies, the same for every member:
   `items`, the pairs the Basetool grants, for showing which loaners a ship type grants, and

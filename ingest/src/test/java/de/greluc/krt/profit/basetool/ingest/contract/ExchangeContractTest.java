@@ -82,6 +82,7 @@ class ExchangeContractTest {
           "/exchange/v1/me/ships",
           "/exchange/v1/me/ships/changes",
           "/exchange/v1/me/loaners",
+          "/exchange/v1/me/loaners/changes",
           "/exchange/v1/me/refinery-orders",
           "/exchange/v1/me/refinery-orders/changes",
           "/exchange/v1/me/org-demand",

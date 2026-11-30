@@ -982,6 +982,62 @@
         ]
       }
     },
+    "/exchange/v1/me/loaners/changes": {
+      "post": {
+        "operationId": "loaners_write",
+        "summary": "Update a loaner's location, fitted mark and unit, or hide or show it; no op creates or removes a loaner.",
+        "tags": [
+          "loaners"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.hangar.write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/change-result.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/change-set.schema.json#/$defs/loanerChangeSet"
+              }
+            }
+          }
+        }
+      }
+    },
     "/exchange/v1/me/refinery-orders": {
       "get": {
         "operationId": "refinery_orders_read",

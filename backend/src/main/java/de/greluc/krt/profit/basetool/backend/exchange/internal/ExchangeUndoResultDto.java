@@ -36,9 +36,9 @@ public record ExchangeUndoResultDto(int restored, @NotNull @Unmodifiable List<Sk
   /**
    * One entry the undo left alone.
    *
-   * @param resource {@code BLUEPRINT}, {@code STOCK} or {@code SHIP}
-   * @param label the entry's name — a blueprint, a material or item, or a ship type — or {@code
-   *     null} when it is no longer known
+   * @param resource the entry's {@link ExchangeResource}, such as {@code SHIP} or {@code LOANER}
+   * @param label the entry's name — a blueprint, a material or item, a ship's or a loaner's type, a
+   *     refinery order's location — or {@code null} when it is no longer known
    * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write,
    *     {@code GONE} when it no longer belongs to the member or what it names is gone, or {@code
    *     STOCK_BOOKED} when a refinery pickup booked its yield into stock

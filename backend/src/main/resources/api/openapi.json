@@ -95979,7 +95979,7 @@
           "resource" : {
             "type" : "string",
             "minLength" : 1,
-            "pattern" : "^(blueprints|stock|ships|org-stock|refinery-orders)$"
+            "pattern" : "^(blueprints|stock|ships|org-stock|refinery-orders|loaners)$"
           },
           "stagedAt" : {
             "type" : "string",
@@ -97848,7 +97848,7 @@
           },
           "resource" : {
             "type" : "string",
-            "pattern" : "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER)$"
+            "pattern" : "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER)$"
           },
           "since" : {
             "type" : "string",

@@ -3171,6 +3171,121 @@
         "x-domain" : "exchange"
       }
     },
+    "/api/v1/exchange/me/loaners/changes" : {
+      "post" : {
+        "description" : "Gateway-only. 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.",
+        "operationId" : "loanerChanges",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExchangeLoanerChangeSet"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExchangeChangeResultDto"
+                }
+              }
+            },
+            "description" : "The result"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Exchange: change my loaners",
+        "tags" : [ "exchange" ],
+        "x-domain" : "exchange"
+      }
+    },
     "/api/v1/exchange/me/org-demand" : {
       "get" : {
         "description" : "Gateway-only. Anonymised: no names, titles, free text or per-order figures. With exchange.demand.details, the open orders of the units the member is a Logistician of, with number, requester handle and comment but no assignee.",
@@ -6028,6 +6143,14 @@
           "dryRun" : {
             "type" : "boolean"
           },
+          "loanersAdded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "loanersRemoved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "notApplied" : {
             "type" : "integer",
             "format" : "int32"
@@ -6834,6 +6957,23 @@
           }
         }
       },
+      "ExchangeLoanerChangeSet" : {
+        "type" : "object",
+        "properties" : {
+          "dryRun" : {
+            "type" : "boolean"
+          },
+          "ops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeLoanerOp"
+            },
+            "maxItems" : 500,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "ops" ]
+      },
       "ExchangeLoanerDto" : {
         "type" : "object",
         "properties" : {
@@ -6901,6 +7041,48 @@
             "$ref" : "#/components/schemas/ExchangeItemRefDto"
           }
         }
+      },
+      "ExchangeLoanerOp" : {
+        "type" : "object",
+        "properties" : {
+          "fitted" : {
+            "type" : "boolean"
+          },
+          "loanerId" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 1
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/ExchangeLocationRef"
+          },
+          "op" : {
+            "type" : "string",
+            "pattern" : "^(update|hide|show)$"
+          },
+          "opId" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 1
+          },
+          "orgUnit" : {
+            "type" : [ "string", "null" ],
+            "description" : "The loaner's org unit; null for none, absent to keep it",
+            "maxLength" : 128,
+            "minLength" : 1
+          },
+          "orgUnitVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "loanerId", "op" ]
       },
       "ExchangeLoanerPageDto" : {
         "type" : "object",

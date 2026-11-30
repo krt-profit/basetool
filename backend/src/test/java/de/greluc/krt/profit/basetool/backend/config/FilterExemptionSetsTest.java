@@ -82,6 +82,7 @@ class FilterExemptionSetsTest {
           "/api/v1/exchange/me/drafts/refinery-orders",
           "/api/v1/exchange/me/installation",
           "/api/v1/exchange/me/loaners",
+          "/api/v1/exchange/me/loaners/changes",
           "/api/v1/exchange/me/org-demand",
           "/api/v1/exchange/me/org-units",
           "/api/v1/exchange/me/patch-change",

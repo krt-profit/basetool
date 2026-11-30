@@ -40,6 +40,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -91,6 +92,22 @@ public class HangarLoanerVisibility {
   @Transactional
   public @NotNull Ship setHidden(@NotNull UUID userId, @NotNull UUID loanerId, boolean hidden) {
     return change(userId, loanerId, hidden).loaner();
+  }
+
+  /**
+   * Hides or shows one of the member's loaners for a connected application's change set
+   * (REQ-XCH-060), with the rules of {@link #setHidden}, in the caller's transaction.
+   *
+   * @param userId the loaner's holder, the acting member
+   * @param loanerId the loaner's row id
+   * @param hidden {@code true} to hide it, {@code false} to show it again
+   * @return how many mission units released the loaner; 0 for a show or an unchanged mark
+   * @throws NotFoundException when no loaner has the id
+   * @throws AccessDeniedException when the loaner belongs to another member
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int setHiddenForClient(@NotNull UUID userId, @NotNull UUID loanerId, boolean hidden) {
+    return change(userId, loanerId, hidden).detachedUnits();
   }
 
   /**
@@ -181,14 +198,13 @@ public class HangarLoanerVisibility {
             ? marks.hide(userId, shipTypeId, Instant.now(clock)) > 0
             : marks.show(userId, List.of(shipTypeId)) > 0;
     if (!changed) {
-      return new Change(loaner, false);
+      return new Change(loaner, false, 0);
     }
     AuditDetails details = AuditDetails.of("hidden", hidden);
+    int detached = 0;
     if (hidden) {
-      details =
-          details.with(
-              "detachedUnits",
-              shipLeavesMissionsObserver.shipLeaves(loanerId, ShipLeaveCause.LOANER_HIDDEN));
+      detached = shipLeavesMissionsObserver.shipLeaves(loanerId, ShipLeaveCause.LOANER_HIDDEN);
+      details = details.with("detachedUnits", detached);
     }
     auditRecorder.record(
         AuditEventType.HANGAR_LOANER_VISIBILITY_CHANGED,
@@ -197,7 +213,7 @@ public class HangarLoanerVisibility {
         userId,
         details);
     unitLiveSync.shipsChanged(Arrays.asList(loaner.getOwningOrgUnit()));
-    return new Change(loaner, true);
+    return new Change(loaner, true, detached);
   }
 
   /**
@@ -249,8 +265,9 @@ public class HangarLoanerVisibility {
    *
    * @param loaner the loaner
    * @param changed whether its mark changed
+   * @param detachedUnits how many mission units released the loaner because it was hidden
    */
-  private record Change(@NotNull Ship loaner, boolean changed) {}
+  private record Change(@NotNull Ship loaner, boolean changed, int detachedUnits) {}
 
   /**
    * The outcome of hiding or showing a selection.

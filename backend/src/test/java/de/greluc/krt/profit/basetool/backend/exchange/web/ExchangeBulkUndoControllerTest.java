@@ -142,6 +142,7 @@ class ExchangeBulkUndoControllerTest {
     for (UUID id : List.of(memberA, memberB, bystander, admin)) {
       jdbc.update("DELETE FROM notification WHERE recipient_user_id = ?", id);
       jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", id);
+      jdbc.update("DELETE FROM hangar_loaner_hidden WHERE owner_id = ?", id);
       jdbc.update("DELETE FROM ship WHERE owner_id = ?", id);
       jdbc.update("DELETE FROM user_roles WHERE user_id = ?", id);
       jdbc.update("DELETE FROM app_user WHERE id = ?", id);
@@ -252,6 +253,38 @@ class ExchangeBulkUndoControllerTest {
         .isZero();
     assertThat(owned(memberA)).containsExactly(rifle);
     assertThat(owned(memberB)).containsExactly(pistol);
+  }
+
+  @Test
+  void aRunLimitedToTheLoanersShowsAHiddenLoanerAgainAndLeavesTheBlueprintsAlone()
+      throws Exception {
+    String rifle = product("Arrowhead Rifle");
+    add(memberA, KEY_A, rifle);
+    UUID polaris = shipType("Polaris");
+    UUID loaner = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, version, ship_type_id, fitted, owner_id, origin)"
+            + " VALUES (?, 0, ?, FALSE, ?, 'LOANER')",
+        loaner,
+        polaris,
+        memberA);
+    write(
+            memberA,
+            KEY_A,
+            "loaners",
+            "{\"ops\":[{\"op\":\"hide\",\"loanerId\":\"" + loaner + "\"}]}")
+        .andExpect(jsonPath("$.applied").value(1));
+
+    String run = awaitEnd(start("{\"since\":\"%s\",\"resource\":\"LOANER\"}".formatted(hourAgo())));
+
+    assertThat(JsonPath.<Integer>read(run, "$.run.restored")).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM hangar_loaner_hidden WHERE owner_id = ?",
+                Integer.class,
+                memberA))
+        .isZero();
+    assertThat(owned(memberA)).containsExactly(rifle);
   }
 
   @Test
@@ -458,7 +491,7 @@ class ExchangeBulkUndoControllerTest {
    *
    * @param member the member
    * @param key the installation's key thumbprint
-   * @param resource {@code blueprints} or {@code ships}
+   * @param resource {@code blueprints}, {@code ships} or {@code loaners}
    * @param json the change set
    * @return the result
    * @throws Exception if the request fails

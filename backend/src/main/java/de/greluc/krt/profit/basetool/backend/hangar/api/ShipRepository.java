@@ -130,6 +130,20 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   boolean isLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
+   * Locks one of a member's loaners for an exchange loaner change set (REQ-XCH-060); another
+   * member's loaner and an own ship are neither returned nor locked.
+   *
+   * @param id the loaner's id
+   * @param owner the member
+   * @return the loaner, locked for this transaction, if the member holds a loaner of that id
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner"
+          + " AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER")
+  Optional<Ship> lockLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
+
+  /**
    * Locks the ships with the given ids in ascending id order, so two writers over overlapping
    * selections queue instead of deadlocking (REQ-HANGAR-010).
    *
@@ -265,6 +279,20 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    */
   @Query("SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND" + HIDDEN_LOANER)
   boolean isHiddenLoaner(@Param("id") UUID id);
+
+  /**
+   * Counts a member's shown loaners, the mass-change guard's denominator of the exchange's loaner
+   * change sets, which count a hide as a removal (REQ-XCH-060).
+   *
+   * @param owner the member
+   * @return the number of loaners the member holds and has not hidden
+   */
+  @Query(
+      "SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner"
+          + " AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER"
+          + " AND"
+          + NOT_HIDDEN_LOANER)
+  long countShownLoanersOf(@Param("owner") UUID owner);
 
   /**
    * Counts a member's ships that count in a readiness and the fitted ones among them in one

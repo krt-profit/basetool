@@ -126,7 +126,9 @@ public class ExchangeChangeSetRunner {
         effects.offersReduced(),
         effects.offersRemoved(),
         orders.isEmpty() ? null : List.copyOf(orders),
-        effects.detachedFromMissions());
+        effects.detachedFromMissions(),
+        effects.loanersAdded(),
+        effects.loanersRemoved());
   }
 
   /**

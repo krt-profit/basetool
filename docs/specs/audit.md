@@ -349,7 +349,9 @@ web, naming its client (REQ-AUDIT-005):
   `hidden=true|false`, a hide also `detachedUnits`) and a selection of loaners hidden or shown
   (`HANGAR_LOANERS_BULK_VISIBILITY_CHANGED`: target the member, no subject, details `hidden`,
   `changed`, `skipped`, a hide also `detachedUnits`). The admin paths on another member's hangar
-  write the same events. The subject is the ship, labelled by its **ship-type name** — never the
+  write the same events, and so does a connected application's loaner change set (REQ-XCH-060):
+  an `update` as `HANGAR_SHIP_UPDATED` / `HANGAR_SHIP_ORG_UNIT_CHANGED` with `loaner=true`, a
+  `hide` or `show` as `HANGAR_LOANER_VISIBILITY_CHANGED`, each naming the client. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
   a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
 (REQ-HANGAR-006), additionally

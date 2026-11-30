@@ -25,7 +25,8 @@ import org.jetbrains.annotations.NotNull;
  * What a staged change set does, or did, to the member's data (REQ-XCH-021).
  *
  * @param clientName the client's registered display name
- * @param resource {@code blueprints}, {@code stock} or {@code ships}
+ * @param resource the staged change set's resource, as {@link ExchangeResource#massChangeName()}
+ *     spells it
  * @param dryRun whether this is the preview, which wrote nothing
  * @param applied the ops that change, or changed, something
  * @param unchanged the ops that find their state already

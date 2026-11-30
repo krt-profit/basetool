@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
@@ -78,6 +79,7 @@ public class ExchangeMassChangeService {
   private final ExchangeShipWriteService shipWriteService;
   private final ExchangeOrgStockWriteService orgStockWriteService;
   private final ExchangeRefineryOrderWriteService refineryOrderWriteService;
+  private final ExchangeLoanerWriteService loanerWriteService;
   private final AuditRecorder auditRecorder;
   private final ExchangeActingMemberScope actingMemberScope;
   private final MeterRegistry meterRegistry;
@@ -279,6 +281,13 @@ public class ExchangeMassChangeService {
         yield dryRun
             ? refineryOrderWriteService.apply(caller, changeSet)
             : refineryOrderWriteService.applyConfirmed(caller, changeSet);
+      }
+      case LOANER -> {
+        ExchangeLoanerChangeSet read = read(request, ExchangeLoanerChangeSet.class);
+        ExchangeLoanerChangeSet changeSet = new ExchangeLoanerChangeSet(read.ops(), dryRun);
+        yield dryRun
+            ? loanerWriteService.apply(caller, changeSet)
+            : loanerWriteService.applyConfirmed(caller, changeSet);
       }
     };
   }

@@ -20,8 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -59,7 +57,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
 
   private final ShipRepository shipRepository;
   private final ShipTypeRepository shipTypeRepository;
-  private final LocationRepository locationRepository;
+  private final ExchangeRestorablePlaces places;
   private final ShipCommands shipCommands;
   private final ExchangeShipLinkRepository linkRepository;
   private final ExchangeChangeRepository changeRepository;
@@ -188,7 +186,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
         shipTypeId == null ? Optional.empty() : restorableType(shipTypeId, ship.orElse(null));
     if (shipType.isEmpty()
         || before.insurance() == null
-        || (locationId != null && !restorablePlace(locationId, ship.orElse(null)))) {
+        || (locationId != null && !places.allows(locationId, ship.orElse(null)))) {
       return false;
     }
     ShipRequestDto dto =
@@ -254,23 +252,6 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       return ShipOrigin.PLEDGE;
     }
     return current != null && current.isOriginLocked() ? null : before.origin();
-  }
-
-  /**
-   * Whether an undo may put a ship back on a place: the place still exists and is the ship's
-   * current one or one the pickers offer (REQ-P4K-039).
-   *
-   * @param locationId the place the earlier state names
-   * @param current the ship as it is now, or {@code null} when it is gone
-   * @return {@code true} when the hangar would accept the place
-   */
-  private boolean restorablePlace(@NotNull UUID locationId, @Nullable Ship current) {
-    if (current != null
-        && current.getLocation() != null
-        && locationId.equals(current.getLocation().getId())) {
-      return true;
-    }
-    return locationRepository.findById(locationId).filter(OfferedLocations::isOffered).isPresent();
   }
 
   /**

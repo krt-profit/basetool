@@ -64,6 +64,20 @@
         }
       }
     },
+    "loanerChangeSet": {
+      "allOf": [
+        {
+          "$ref": "#"
+        }
+      ],
+      "properties": {
+        "ops": {
+          "items": {
+            "$ref": "#/$defs/loanerOp"
+          }
+        }
+      }
+    },
     "orgStockChangeSet": {
       "allOf": [
         {
@@ -1239,6 +1253,88 @@
             "op",
             "shipId",
             "version"
+          ]
+        }
+      ]
+    },
+    "loanerOp": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "const": "update"
+            },
+            "loanerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loaner's loanerId from the loaner feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "location": {
+              "$ref": "location-ref.schema.json"
+            },
+            "fitted": {
+              "type": "boolean",
+              "description": "Whether the loaner is fitted; absent keeps it."
+            },
+            "orgUnit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The org unit the loaner belongs to: one of the member's own units, or null for none. Absent keeps the loaner's unit."
+            },
+            "orgUnitVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The loaner's orgUnitVersion the client last saw; needed to change the unit. A difference answers ORG_UNIT_VERSION_CONFLICT."
+            }
+          },
+          "required": [
+            "op",
+            "loanerId",
+            "version"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "opId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Echoed in the result."
+            },
+            "op": {
+              "enum": [
+                "hide",
+                "show"
+              ],
+              "description": "Sets or clears the member's hide mark of the loaner's type; carries no version."
+            },
+            "loanerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The loaner's loanerId from the loaner feed. Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+            }
+          },
+          "required": [
+            "op",
+            "loanerId"
           ]
         }
       ]

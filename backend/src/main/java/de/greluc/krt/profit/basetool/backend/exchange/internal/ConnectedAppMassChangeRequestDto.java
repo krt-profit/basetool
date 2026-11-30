@@ -31,8 +31,8 @@ import java.time.Instant;
  *
  * @param clientId the client that sent it
  * @param installationKey the installation that sent it
- * @param resource {@code blueprints}, {@code stock}, {@code ships}, {@code org-stock} or {@code
- *     refinery-orders}
+ * @param resource {@code blueprints}, {@code stock}, {@code ships}, {@code org-stock}, {@code
+ *     refinery-orders} or {@code loaners}
  * @param changeSet the change set as the client sent it, as JSON, at most {@link
  *     #MAX_CHANGE_SET_LENGTH} characters
  * @param stagedAt when the gateway staged it, in UTC
@@ -40,7 +40,7 @@ import java.time.Instant;
 public record ConnectedAppMassChangeRequestDto(
     @NotBlank @Size(max = 64) String clientId,
     @NotBlank @Size(max = 64) String installationKey,
-    @NotBlank @Pattern(regexp = "^(blueprints|stock|ships|org-stock|refinery-orders)$")
+    @NotBlank @Pattern(regexp = "^(blueprints|stock|ships|org-stock|refinery-orders|loaners)$")
         String resource,
     @NotBlank @Size(max = MAX_CHANGE_SET_LENGTH) String changeSet,
     @NotNull Instant stagedAt) {

@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerSettlement;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
@@ -51,8 +53,10 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void settleLoaners(@NotNull UUID member) {
-    memberLoaners.settle(member, LoanerTrigger.EXCHANGE);
+  public @NotNull LoanerSettlement settleLoaners(@NotNull UUID member) {
+    LoanerGrantOutcome outcome = memberLoaners.settle(member, LoanerTrigger.EXCHANGE).outcome();
+    return new LoanerSettlement(
+        outcome.loanersAdded(), outcome.loanersRemoved(), outcome.detachedUnits());
   }
 
   @Override

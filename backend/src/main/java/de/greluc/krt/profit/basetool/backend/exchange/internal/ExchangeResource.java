@@ -44,13 +44,16 @@ public enum ExchangeResource {
   ORG_STOCK,
 
   /** The member's own refinery orders, keyed by order id (REQ-XCH-051). */
-  REFINERY_ORDER;
+  REFINERY_ORDER,
+
+  /** The member's loaners, keyed by loaner id (REQ-XCH-060). */
+  LOANER;
 
   /**
    * The resource's name in a staged mass change ({@code ConnectedAppMassChangeRequestDto}).
    *
-   * @return {@code blueprints}, {@code stock}, {@code ships}, {@code org-stock} or {@code
-   *     refinery-orders}
+   * @return {@code blueprints}, {@code stock}, {@code ships}, {@code org-stock}, {@code
+   *     refinery-orders} or {@code loaners}
    */
   @NotNull
   public String massChangeName() {
@@ -60,6 +63,7 @@ public enum ExchangeResource {
       case SHIP -> "ships";
       case ORG_STOCK -> "org-stock";
       case REFINERY_ORDER -> "refinery-orders";
+      case LOANER -> "loaners";
     };
   }
 
@@ -73,7 +77,7 @@ public enum ExchangeResource {
     return switch (this) {
       case BLUEPRINT -> ExchangeCapability.BLUEPRINTS_WRITE;
       case STOCK -> ExchangeCapability.STOCK_WRITE;
-      case SHIP -> ExchangeCapability.HANGAR_WRITE;
+      case SHIP, LOANER -> ExchangeCapability.HANGAR_WRITE;
       case ORG_STOCK -> ExchangeCapability.ORGSTOCK_WRITE;
       case REFINERY_ORDER -> ExchangeCapability.REFINERY_WRITE;
     };
@@ -82,8 +86,8 @@ public enum ExchangeResource {
   /**
    * The value of the {@code resource} tag on the resource's mass-change metric.
    *
-   * @return {@code blueprint}, {@code stock}, {@code ship}, {@code org_stock} or {@code
-   *     refinery_order}
+   * @return {@code blueprint}, {@code stock}, {@code ship}, {@code org_stock}, {@code
+   *     refinery_order} or {@code loaner}
    */
   @NotNull
   public String metricTag() {
@@ -93,6 +97,7 @@ public enum ExchangeResource {
       case SHIP -> "ship";
       case ORG_STOCK -> "org_stock";
       case REFINERY_ORDER -> "refinery_order";
+      case LOANER -> "loaner";
     };
   }
 
@@ -109,6 +114,7 @@ public enum ExchangeResource {
       case SHIP -> ExchangeFeedResource.SHIP;
       case ORG_STOCK -> ExchangeFeedResource.ORG_STOCK;
       case REFINERY_ORDER -> ExchangeFeedResource.REFINERY_ORDER;
+      case LOANER -> ExchangeFeedResource.LOANER;
     };
   }
 

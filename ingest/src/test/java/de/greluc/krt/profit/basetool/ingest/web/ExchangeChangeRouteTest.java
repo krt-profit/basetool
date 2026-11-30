@@ -154,6 +154,46 @@ class ExchangeChangeRouteTest {
   }
 
   @Test
+  void aLoanerChangeSetReachesItsBackendRouteAndAnUpdateWithoutVersionNever() throws Exception {
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+        .thenReturn(ok(RESULT));
+
+    post(
+            "/exchange/v1/me/loaners/changes",
+            example("change-set--loanerChangeSet/valid/update-hide-show.json"))
+        .andExpect(status().isOk());
+    post(
+            "/exchange/v1/me/loaners/changes",
+            example("change-set--loanerChangeSet/invalid/update-without-version.json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST), eq("/api/v1/exchange/me/loaners/changes"), any(), any(), any());
+  }
+
+  @Test
+  void aHeldBackLoanerChangeSetIsStagedUnderTheLoanerResource() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
+    when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
+        .thenReturn(new HandoffStagingService.Staged("hid-2", "ingest:handoff:x:hid-2", 123L));
+    when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(123L);
+
+    post(
+            "/exchange/v1/me/loaners/changes",
+            example("change-set--loanerChangeSet/valid/update-hide-show.json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+
+    ArgumentCaptor<String> staged = ArgumentCaptor.forClass(String.class);
+    verify(stagingService).stageMassChange(eq("versekit"), eq(member), staged.capture(), anyLong());
+    assertThat(MAPPER.readTree(staged.getValue()).get("resource").stringValue())
+        .isEqualTo("loaners");
+  }
+
+  @Test
   void anOrgStockChangeSetIsRelayedAndEveryFurtherOpCountsAgainstTheQuota() throws Exception {
     when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
     when(quotas.countFurtherOps(any(), eq(2L))).thenReturn(3L);
@@ -485,6 +525,10 @@ class ExchangeChangeRouteTest {
     grant(Set.of("exchange.connect", "exchange.blueprints.write"));
 
     post("/exchange/v1/me/ships/changes", example("change-set--shipChangeSet/valid/remove.json"))
+        .andExpect(status().isForbidden());
+    post(
+            "/exchange/v1/me/loaners/changes",
+            example("change-set--loanerChangeSet/valid/update-hide-show.json"))
         .andExpect(status().isForbidden());
 
     verify(relay, never()).forward(any(), anyString(), any(), any(), any());
