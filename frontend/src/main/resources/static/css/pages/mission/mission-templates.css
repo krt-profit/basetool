@@ -266,10 +266,6 @@
         justify-self: start;
     }
 
-    .mission-template-row label > .chip[hidden] {
-        display: none;
-    }
-
     .mission-template-metadata label,
     .mission-template-row label {
         display: grid;
