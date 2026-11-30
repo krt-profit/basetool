@@ -309,7 +309,7 @@ deadlocking.
 ### REQ-PUR-027 — Live update
 
 Every purchasing write updates the page in place and propagates to peers on the live-sync topic
-`purchasing/deals` without a reload.
+`purchasing-deals` (section `deals`) without a reload.
 
 **Enforced by:** `LiveSyncTopicRegistryParityTest`, `LiveSyncSectionMapParityTest` · **Code:**
 `static/js/purchasing/purchasing-common.js`, `kernel/livesync/LiveSyncTopicClass`

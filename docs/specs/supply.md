@@ -291,7 +291,8 @@ additionally record their `INVENTORY` events.
 ### REQ-SUP-018 — Live update
 
 Every supply write updates the page in place through `krtFetch` and propagates to peers on the topics
-`supply-needs` (sections `needs`, `mine`) and `supply-donations:{unitId}` (section `donations`).
+`supply-needs` (sections `needs`, `mine`, `stats`) and `supply-donations:{unitId}` (section
+`donations`).
 
 **Enforced by:** `LiveSyncTopicRegistryParityTest`, `LiveSyncSectionMapParityTest` · **Code:**
 `static/js/supply/supply-common.js`, `kernel/livesync/LiveSyncTopicClass`
