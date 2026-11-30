@@ -364,8 +364,9 @@ public enum NotificationType {
   ORG_MEMBER_DEPARTED,
 
   /**
-   * The recipient's ship was assigned to a mission unit (REQ-HANGAR-005), rendered with {@code
-   * shipType}, {@code mission}, {@code unit} and {@code start}.
+   * The recipient's ship or loaner was assigned to a mission unit (REQ-HANGAR-005), rendered with
+   * {@code shipType}, {@code mission}, {@code unit} and {@code start}; its {@code kindCode} picks
+   * the loaner wording.
    */
   HANGAR_SHIP_ASSIGNED,
 

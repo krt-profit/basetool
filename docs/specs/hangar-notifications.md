@@ -23,6 +23,14 @@ the mission, the unit and the planned start. Taking the ship off the unit, or sw
 supersede, REQ-NOTIF-025); keeping the same ship announces nothing. The notice belongs to the unit
 (`MISSION_UNIT`), so it links to the owner's hangar.
 
+A loaner (REQ-HANGAR-035) is assigned like a ship and tells its owner the same way, naming the
+loaner type. The notice carries the coded `kindCode` (`ShipKind`: `SHIP` or `LOANER`, never the
+origin, which is purchase data); `LOANER` picks the variant
+`notifications.type.HANGAR_SHIP_ASSIGNED.kind.LOANER`, „Dein Loaner {shipType} wurde im Einsatz
+{mission} der Einheit {unit} zugeteilt (Start {start})", and `SHIP`, like a notice stored without a
+kind, keeps the type's own text (REQ-NOTIF-028). Taking the loaner off the unit or swapping it
+clears the notice as for a ship.
+
 ### REQ-HANGAR-006 — A ship leaving a mission tells the mission about its gap, with its cause
 
 When a ship leaves the mission units that carry it, the hangar calls
@@ -132,6 +140,8 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 
 - [x] Each event reaches the member its seeded rule names and never the actor.
 - [x] Unassigning or swapping a ship clears the former owner's notice; keeping it announces nothing.
+- [x] An assigned loaner tells its owner in the loaner wording; an own ship, and a notice stored
+  without a kind, keep the ship wording; swapping the loaner for a ship clears its notice.
 - [x] A ship of a finished mission, a ship in no unit and an admin's own data announce nothing.
 - [x] Deleting a member's account announces the gaps its ships leave in unfinished missions, never to
   that member.
@@ -154,6 +164,8 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
   member for example, tells that member once, naming both.
 - [x] A trigger that changes a member's loaners names the loaners added and removed in the same
   notice; a loaner that ends releases its units with the cause `LOANER_ENDED`.
+- [x] A unit that lost its loaner keeps its type and name, and the loaner returning is not assigned
+  to it again.
 - [x] A member who muted `HANGAR_SHIP_REMOVED_FROM_UNIT` hears nothing of any cause.
 - [x] Every rule of the gap notice's event, the seeded one and an admin's own, matches
   `HANGAR_SHIP_LEFT_MISSION`.
@@ -170,7 +182,9 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
 `ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
+`MissionLoanerIntegrationTest`, `ShipAssignedNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
+`hangar/api/ShipKind`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,
@@ -183,4 +197,4 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `V291__seed_admin_ship_org_unit_notification_rule.sql`,
 `V456__rename_ship_left_mission_rule.sql`,
 `V461__seed_catalogue_hangar_change_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
-#3707, #3710
+#3707, #3710, #3722
