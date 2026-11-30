@@ -37,15 +37,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 
 /**
- * Verifies that V461 writes every ship into the exchange ship feed once, so a client holding a
+ * Verifies that V462 writes every ship into the exchange ship feed once, so a client holding a
  * cursor learns each ship's {@code typeStatus} without a new snapshot (REQ-XCH-017). The script
  * runs again inside a rolled-back transaction on the migrated schema.
  */
 @SpringBootTest
-class V461ShipTypeStatusMigrationTest {
+class V462ShipTypeStatusMigrationTest {
 
   private static final String SCRIPT =
-      "db/migration/V461__exchange_ship_feed_follows_ship_type_status.sql";
+      "db/migration/V462__exchange_ship_feed_follows_ship_type_status.sql";
 
   @Autowired private DataSource dataSource;
 
@@ -66,7 +66,7 @@ class V461ShipTypeStatusMigrationTest {
           connection,
           "INSERT INTO ship_type (id, name) VALUES (?, ?)",
           shipType,
-          "V461 type " + shipType);
+          "V462 type " + shipType);
       for (UUID ship : List.of(first, second)) {
         update(
             connection,

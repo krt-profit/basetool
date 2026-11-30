@@ -455,7 +455,7 @@ the latest attempt from the last complete source apply (REQ-DATA-032…038).
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk
 Help Center API from `support.robertsspaceindustries.com` only and keeps every revision of it
-([ADR-0417](docs/adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md),
+([ADR-0418](docs/adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md),
 [`hangar-loaner-matrix.md`](docs/specs/hangar-loaner-matrix.md)). The host and the locale are fixed;
 these canonical Spring properties control the rest:
 

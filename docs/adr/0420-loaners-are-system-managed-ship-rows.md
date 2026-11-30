@@ -1,4 +1,4 @@
-# ADR-0419 — Loaners are system-managed ship rows
+# ADR-0420 — Loaners are system-managed ship rows
 
 - **Status:** Accepted. Implementation pending in part: the rows, the reconciler with its member and
   catalogue triggers, the locks, the write guard, the Exchange exclusions and the dry run are built;
@@ -6,15 +6,15 @@
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-017 ·
-  REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0417 · ADR-0418 ·
+  REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0418 · ADR-0419 ·
   `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
   `catalogue.api.LoanerGrantsObserver`
 
 ## Context
 
-The RSI loaner matrix (ADR-0417) names, for each ship RSI sells but no player can fly yet, the
+The RSI loaner matrix (ADR-0418) names, for each ship RSI sells but no player can fly yet, the
 ships a member may fly in its place. A member holds a loaner of type L when at least one of their
-own ships is of a concept type (ADR-0418) whose row in the applied revision grants L: one loaner of
+own ships is of a concept type (ADR-0419) whose row in the applied revision grants L: one loaner of
 each type however many ships grant it, beside an own ship of type L, never through a loaner, and a
 hidden concept type keeps granting.
 
