@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -94,7 +95,14 @@ class HangarNoticeIntegrationTest {
   private void assign() {
     creationService.createFromEvent(
         MissionNotices.shipAssigned(
-            unitId, OWNER, "Cutlass Black", "Op Aurora", "Alpha", Instant.now(), ACTING));
+            unitId,
+            OWNER,
+            "Cutlass Black",
+            ShipKind.SHIP,
+            "Op Aurora",
+            "Alpha",
+            Instant.now(),
+            ACTING));
   }
 
   @Test

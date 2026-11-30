@@ -60,6 +60,9 @@ never changes (REQ-HANGAR-017).
   `ShipCommands`). The pledge data are written only by the hangar import, which never matches a
   loaner. Its location, fitted mark and unit stay writable under the ship's rules.
 - **Bulk origin marks** (REQ-HANGAR-018) skip loaners and count them as skipped.
+- **Marked for every caller.** `ShipDto.loaner` is `true` for a loaner wherever a ship is read; the
+  peer redaction keeps it, since a loaner carries no pledge data or origin to withhold. A mission
+  unit takes a loaner like a ship (REQ-MISSION-006, REQ-HANGAR-005).
 - **Kept away where loaners are not shown.** The Exchange's ship feed never carries a loaner:
   `trg_ship_exchange_change`, the re-announcements of a ship type's ships, of a unit's ships and of
   a location's ships skip `LOANER` rows, and `ShipRepository#EXCHANGE_SHIPS` excludes them. A ship
@@ -73,9 +76,11 @@ never changes (REQ-HANGAR-017).
 - [x] A name, an insurance, another type or an origin on a loaner, and its deletion, answer `400
   HANGAR_LOANER_WRITE_REFUSED`; its fitted mark stays writable.
 - [x] The Exchange's ship reads, the change log and the guard's denominator see no loaner.
+- [x] The unit-ship picker and the mission views mark a loaner, for a peer too.
 
 **Enforced by:** `LoanerReconcileIntegrationTest`, `ExchangeShipWriteControllerTest`,
-`ErrorModelShapeTest` · **Code:** `hangar/api/ShipOrigin`, `hangar/internal/ShipOriginRules`,
+`ErrorModelShapeTest`, `MissionLoanerIntegrationTest`, `MissionPeerRedactorTest` · **Code:**
+`hangar/api/ShipOrigin`, `hangar/api/ShipDto`, `hangar/internal/ShipOriginRules`,
 `hangar/internal/LoanerWriteRules`, `hangar/api/LoanerWriteRefusedException`,
 `hangar/api/ShipRepository`, `V465__loaner_ship_rows.sql` · **ADR:**
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)

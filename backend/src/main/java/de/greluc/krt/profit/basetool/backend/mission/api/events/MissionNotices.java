@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.api.events;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationType;
@@ -402,12 +403,13 @@ public final class MissionNotices {
       Set.of(NotificationType.HANGAR_SHIP_ASSIGNED);
 
   /**
-   * A member's ship was assigned to a mission unit; the owner's earlier assignment notice for the
-   * unit goes.
+   * A member's ship or loaner was assigned to a mission unit; the owner's earlier assignment notice
+   * for the unit goes. The coded {@code kindCode} picks the loaner wording (REQ-HANGAR-005).
    *
    * @param unitId the mission unit
    * @param ownerId the ship's owner, the single recipient
    * @param shipType the ship's type name
+   * @param kind whether the assigned row is an own ship or a loaner
    * @param missionName the mission's name
    * @param unitName the unit's name
    * @param start the mission's planned start, or {@code null}
@@ -419,6 +421,7 @@ public final class MissionNotices {
       @NotNull UUID unitId,
       @NotNull UUID ownerId,
       @Nullable String shipType,
+      @NotNull ShipKind kind,
       @Nullable String missionName,
       @Nullable String unitName,
       @Nullable Instant start,
@@ -434,7 +437,8 @@ public final class MissionNotices {
                 "shipType", text(shipType),
                 "mission", text(missionName),
                 "unit", text(unitName),
-                "start", time(start)))
+                "start", time(start),
+                "kindCode", kind.name()))
         .supersedeRecipients(Set.of(ownerId))
         .resolvesNotificationTypesForRecipients(SHIP_ASSIGNED)
         .build();
