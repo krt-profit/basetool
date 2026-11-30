@@ -42,8 +42,8 @@ class ExchangeShipLinks {
   /**
    * Starts the plan of one change set from the installation's stored links.
    *
-   * @param caller the caller
-   * @return the plan
+   * @param caller the client, installation and member the change set runs for
+   * @return the installation's links as the change set's ops move them
    */
   @NotNull
   ExchangeShipLinkPlan plan(@NotNull ExchangeCaller caller) {
@@ -53,7 +53,7 @@ class ExchangeShipLinks {
   /**
    * Points the installation's id at a ship and journals the link a {@code link} op makes.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member whose id is linked
    * @param batch the change set's id
    * @param externalId the installation's id
    * @param shipId the ship
@@ -77,7 +77,7 @@ class ExchangeShipLinks {
   /**
    * Points the installation's id at a ship, moving it off any other ship.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member whose id is moved
    * @param externalId the installation's id
    * @param shipId the ship
    * @return the id the ship was linked to before, or {@code null}

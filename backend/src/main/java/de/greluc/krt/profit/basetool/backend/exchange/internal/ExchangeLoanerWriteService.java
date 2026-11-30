@@ -64,9 +64,6 @@ public class ExchangeLoanerWriteService
     implements ExchangeChangeSetAdapter<
         ExchangeLoanerChangeSet, ExchangeLoanerWriteService.Change> {
 
-  /** The refusal of an id that names one of the member's own ships. */
-  static final String IS_SHIP = "IS_SHIP";
-
   private final ShipRepository shipRepository;
   private final ExchangeLocationResolver locationResolver;
   private final ShipCommands shipCommands;
@@ -163,9 +160,9 @@ public class ExchangeLoanerWriteService
   /**
    * Counts the batch's hides against the member's shown loaners; an {@code update} never counts.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member of the batch
    * @param changeSet the changes
-   * @param plan the plan
+   * @param plan the planned write or refusal of every op, in op order
    * @return {@code true} when the member must confirm the batch
    */
   @Override
@@ -188,11 +185,11 @@ public class ExchangeLoanerWriteService
    * Writes the planned updates, hides and shows, counting the mission units the hides release, and
    * refreshes the member's hangar afterwards; a dry run counts none.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member the batch writes for
    * @param batch the change set's id
-   * @param plan the plan
+   * @param plan the planned write or refusal of every op, in op order
    * @param dryRun whether nothing is written
-   * @return the execution
+   * @return the run that writes each planned change and refreshes the member's hangar
    */
   @Override
   public @NotNull Execution<Change> start(
@@ -228,7 +225,7 @@ public class ExchangeLoanerWriteService
    * member's loaner locks come first, before any loaner row is locked, since a hide or a show moves
    * the member's marks (REQ-HANGAR-036).
    *
-   * @param caller the caller
+   * @param caller the client, installation and member the batch writes for
    * @param changeSet the changes
    * @return one plan per op
    * @throws BadRequestException when an {@code update} lacks its {@code version}
@@ -260,11 +257,11 @@ public class ExchangeLoanerWriteService
    * Plans an update of the location, fitted mark and unit: {@code location} as sent, {@code fitted}
    * kept when absent, the unit kept when absent and moved behind its own counter otherwise.
    *
-   * @param caller the caller
-   * @param op the op
+   * @param caller the client, installation and member the batch writes for
+   * @param op the {@code update} op
    * @param touched the loaners the earlier ops change
    * @param memberships the member's direct org-unit memberships, empty when no op names a unit
-   * @return the plan
+   * @return the planned update, or the op's refusal or {@code unchanged}
    */
   private @NotNull Planned<Change> planUpdate(
       @NotNull ExchangeCaller caller,
@@ -299,7 +296,7 @@ public class ExchangeLoanerWriteService
       return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.ORG_UNIT_NOT_ALLOWED);
     }
     UnitMove move =
-        unit == null || Objects.equals(unit.orgUnitId(), ExchangeShipJournal.orgUnitIdOf(loaner))
+        unit == null || Objects.equals(unit.orgUnitId(), loaner.owningOrgUnitId())
             ? null
             : new UnitMove(unit.orgUnitId(), loaner.getOwningOrgUnitVersion());
     if (move != null && !ExchangeUnitTarget.allowed(unit, memberships)) {
@@ -322,8 +319,8 @@ public class ExchangeLoanerWriteService
   /**
    * Plans a hide or a show of the member's mark of the loaner's type.
    *
-   * @param caller the caller
-   * @param op the op
+   * @param caller the client, installation and member the batch writes for
+   * @param op the {@code hide} or {@code show} op
    * @param touched the loaners the earlier ops change
    * @param hide {@code true} for a hide, {@code false} for a show
    * @return the plan; {@code unchanged} when the loaner is already hidden or shown
@@ -352,7 +349,7 @@ public class ExchangeLoanerWriteService
    * changed it, it is one of the member's own ships, the member no longer holds it, or it is none
    * the member ever held.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member the batch writes for
    * @param rawId the client's loaner id
    * @param touched the loaners the earlier ops change
    * @return the loaner, locked for this transaction, or the refusal
@@ -372,7 +369,7 @@ public class ExchangeLoanerWriteService
       return new Found(loaner.get(), null);
     }
     if (shipRepository.existsByIdAndOwnerId(id, caller.member())) {
-      return Found.refused(ExchangeChangeSetAdapter.skip(REJECTED, IS_SHIP));
+      return Found.refused(ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_SHIP));
     }
     Optional<ExchangeChange> tombstone =
         changeRepository.findLatestForKey(
@@ -390,7 +387,7 @@ public class ExchangeLoanerWriteService
   /**
    * Writes one planned change and journals it.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member the change is journaled for
    * @param batch the change set's id
    * @param planned the change
    * @return the mission units a hide released; otherwise 0
@@ -495,7 +492,7 @@ public class ExchangeLoanerWriteService
     /**
      * Plans the refusal of an op.
      *
-     * @param refusal the refusal
+     * @param refusal the op's planned refusal
      * @return the outcome without a loaner
      */
     static @NotNull Found refused(@NotNull Planned<Change> refusal) {

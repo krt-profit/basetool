@@ -83,7 +83,7 @@ final class LoanerTextView {
   /**
    * Returns the shown state of a text.
    *
-   * @param text the text
+   * @param text the stored text with its resolution and mapped types
    * @return its state
    */
   @NotNull
@@ -94,7 +94,7 @@ final class LoanerTextView {
   /**
    * Proposes the ship type of an open text.
    *
-   * @param text the text
+   * @param text the stored text; only an open one gets a proposal
    * @return the proposed ship type, or {@code null} for a text that is not open or finds none
    */
   @Nullable
@@ -107,7 +107,7 @@ final class LoanerTextView {
   /**
    * Tells why a text is confirmed only on its own.
    *
-   * @param text the text
+   * @param text the stored text with its kind, wording and resolution
    * @return the flag, or {@code null} when the text may be confirmed by selection
    */
   @Nullable
@@ -118,7 +118,7 @@ final class LoanerTextView {
   /**
    * Builds the page's form of a text.
    *
-   * @param text the text
+   * @param text the stored text the tab „Texte" shows
    * @return the text with its state, mapped types by name, proposal and flag
    */
   @NotNull

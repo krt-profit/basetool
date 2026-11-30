@@ -198,7 +198,8 @@ class LoanerMatrixRollbackIntegrationTest {
     UUID waiting = matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull E", "Mole"}});
     assertThat(overviews.waiting())
         .as("it drops both rows of the revision in force")
-        .satisfies(banner -> assertThat(banner.reason()).isEqualTo(LoanerWaitingReason.ROW_THRESHOLD));
+        .satisfies(
+            banner -> assertThat(banner.reason()).isEqualTo(LoanerWaitingReason.ROW_THRESHOLD));
     events.clear();
 
     perform(post(BASE + "/revisions/{id}/rollback", first)).andExpect(status().isOk());

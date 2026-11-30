@@ -68,15 +68,8 @@ public class HangarLoanerService {
       throw new NotFoundException("Loaner not found");
     }
     ShipRequestDto edit =
-        new ShipRequestDto(
-            null,
-            loaner.getShipType().getId(),
-            null,
-            dto.locationId(),
-            dto.fitted(),
-            dto.version(),
-            null,
-            null);
+        ShipRequestDto.loanerEdit(
+            loaner.getShipType().getId(), dto.locationId(), dto.fitted(), dto.version());
     return hangarService.updateShip(userId, loanerId, edit).ship();
   }
 

@@ -62,8 +62,9 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
   /**
    * Puts the loaner back to its state before the client's first write, while the member still holds
    * it and the fields the undo restores read as the client's last write left them; its earlier unit
-   * only while that is one of the member's stampable units. A rewrite of the loaner's granting types
-   * alone does not count as a change. Takes the member's loaner locks before the loaner's row.
+   * only while that is one of the member's stampable units. A rewrite of the loaner's granting
+   * types alone does not count as a change. Takes the member's loaner locks before the loaner's
+   * row.
    *
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the loaner, newest first
@@ -96,7 +97,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
     }
     restoreFields(member, loaner, before);
     UUID unit = before.orgUnit();
-    if (!Objects.equals(unit, ExchangeShipJournal.orgUnitIdOf(loaner))
+    if (!Objects.equals(unit, loaner.owningOrgUnitId())
         && (unit == null || scope.stampableUnits().get().contains(unit))) {
       shipCommands.changeShipOrgUnit(
           member, loaner.getId(), unit, loaner.getOwningOrgUnitVersion());
@@ -164,7 +165,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
     /**
      * Captures a loaner.
      *
-     * @param loaner the loaner
+     * @param loaner the member's loaner as it is now
      * @param hidden whether the member hid it
      * @return its state
      */
@@ -173,7 +174,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
           loaner.getShipType().getId(),
           loaner.getLocation() == null ? null : loaner.getLocation().getId(),
           loaner.isFitted(),
-          ExchangeShipJournal.orgUnitIdOf(loaner),
+          loaner.owningOrgUnitId(),
           hidden);
     }
 
@@ -244,7 +245,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
      * Whether a field holds a text that is no id.
      *
      * @param node the state
-     * @param field the field
+     * @param field the state's field holding an id, {@code location} or {@code orgUnit}
      * @return {@code true} when the field holds a text that does not read as an id
      */
     private static boolean notAnId(@NotNull JsonNode node, @NotNull String field) {

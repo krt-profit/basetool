@@ -218,10 +218,7 @@ class DatabaseIndexMigrationTest {
         "(owner_id, ship_type_id)",
         "where ((origin)::text = 'loaner'::text)");
     assertIndexDefContains(
-        jdbc,
-        "loaner_pair_override",
-        "idx_loaner_pair_override_loaner_type",
-        "(loaner_type_id)");
+        jdbc, "loaner_pair_override", "idx_loaner_pair_override_loaner_type", "(loaner_type_id)");
     assertIndexDefContains(
         jdbc, "hangar_loaner_hidden", "idx_hangar_loaner_hidden_ship_type", "(ship_type_id)");
   }

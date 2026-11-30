@@ -41,10 +41,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncSourceSystem
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Clock;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +112,14 @@ class LoanerMatrixReaderIntegrationTest {
     client.initClient();
     reader =
         new LoanerMatrixReader(
-            client, parser, revisions, syncRuns, report, liveSync, meterRegistry, Clock.systemUTC());
+            client,
+            parser,
+            revisions,
+            syncRuns,
+            report,
+            liveSync,
+            meterRegistry,
+            Clock.systemUTC());
   }
 
   @AfterEach

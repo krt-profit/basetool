@@ -114,7 +114,7 @@ record ResolvedLoanerMatrix(@NotNull @Unmodifiable List<Row> rows, int openTexts
    * row with loaners whose ship text maps to the pair's ship type or is open, and one of whose
    * loaner texts maps to the pair's loaner type or is open.
    *
-   * @param pair the pair
+   * @param pair the granting type and the loaner type asked about
    * @return {@code false} only when no confirmation of an open text can make the revision name it
    */
   boolean mayName(@NotNull LoanerPair pair) {

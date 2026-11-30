@@ -42,8 +42,8 @@ import org.springframework.stereotype.Component;
  * Makes a P4K write of ship-type GUIDs a catalogue trigger (REQ-P4K-081, REQ-HANGAR-036): a GUID
  * arriving on a ship type the loaner matrix marks makes it flight ready, one leaving makes it a
  * concept ship again, and a GUID decides whether a type may be lent. Before the write's first
- * ship-type write this takes the loaner-grants lock and notes which types hold a GUID; at its end it
- * hands every type whose concept mark the GUIDs moved to the status observers as {@link
+ * ship-type write this takes the loaner-grants lock and notes which types hold a GUID; at its end
+ * it hands every type whose concept mark the GUIDs moved to the status observers as {@link
  * ConceptMarkCause#P4K} and the trigger to the loaner observers ({@link CatalogueTriggerEffects}).
  *
  * <p>The lock comes before every ship-type write, the order of every catalogue trigger, so a

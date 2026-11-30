@@ -98,7 +98,7 @@ public class AuthHelperService {
    * afterwards; for an act of the system inside a member's request, which the audit and the notices
    * then attribute to the system (REQ-AUDIT-001).
    *
-   * @param work the work
+   * @param work the act of the system to run
    */
   public void runAsSystem(@NotNull Runnable work) {
     SecurityContext previous = SecurityContextHolder.getContext();

@@ -35,7 +35,7 @@ public interface HomeLocationPreference {
   /**
    * Reads the home location of each given member, in the caller's transaction.
    *
-   * @param members the members
+   * @param members the members whose home locations are read
    * @return the chosen location by member; a member without a choice is absent
    * @throws org.springframework.transaction.IllegalTransactionStateException when called outside a
    *     transaction

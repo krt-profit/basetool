@@ -76,7 +76,7 @@ record LoanerMatrixState(@Nullable InForce inForce, @Nullable Pending pending) {
    * The revision in force.
    *
    * @param application its newest application
-   * @param revision the revision
+   * @param revision the kept revision the application names
    * @param matrix its reading through the current mappings
    */
   record InForce(
@@ -87,7 +87,7 @@ record LoanerMatrixState(@Nullable InForce inForce, @Nullable Pending pending) {
   /**
    * The newest kept revision, never applied.
    *
-   * @param revision the revision
+   * @param revision the newest kept revision, never applied
    * @param matrix its reading through the current mappings
    * @param diff the rows it adds and drops against the revision in force
    * @param reason why it waits, or {@code null} when every text is resolved within the threshold

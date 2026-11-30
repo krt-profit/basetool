@@ -71,9 +71,9 @@ import org.springframework.stereotype.Component;
  * LoanerTrigger#hintsFormerLoaners()}).
  *
  * <p>Every loaner keeps the distinct types of its granting ships on its row; a reconcile that finds
- * them changed rewrites them, which brings the loaner into the exchange's loaner feed
- * (REQ-XCH-058) and refreshes the member's open hangar pages after the commit, as an added or
- * removed loaner does.
+ * them changed rewrites them, which brings the loaner into the exchange's loaner feed (REQ-XCH-058)
+ * and refreshes the member's open hangar pages after the commit, as an added or removed loaner
+ * does.
  *
  * <p>The caller holds the loaner locks ({@link LoanerLocks}): a member-side write the member's, a
  * catalogue trigger the loaner-grants lock exclusively.
@@ -269,7 +269,7 @@ class LoanerHoldings {
   /**
    * Reads the member's only stampable unit (REQ-ORG-004).
    *
-   * @param member the member
+   * @param member the member a new loaner is inserted for
    * @return the unit, or none when the member has none or several
    */
   @NotNull
@@ -286,7 +286,7 @@ class LoanerHoldings {
    * Records what changed on one member's loaners and refreshes their open hangar pages after the
    * commit.
    *
-   * @param member the member
+   * @param member the member whose loaners changed
    * @param change what changed
    * @param trigger what made the member reconcile
    */
@@ -307,7 +307,7 @@ class LoanerHoldings {
   /**
    * Refreshes the member's open hangar pages after the commit (REQ-HANGAR-042).
    *
-   * @param member the member
+   * @param member the member whose hangar pages refresh
    */
   private void refreshHangar(@NotNull UUID member) {
     liveSync.publishAfterCommit(

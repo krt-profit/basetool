@@ -32,8 +32,8 @@ public final class HangarMetricNames {
   public static final String LOANER_CHANGES = "basetool.loaner.changes";
 
   /**
-   * Counter {@code basetool_loaner_repairs_total{change}}: the loaners the daily repair run added or
-   * removed, counted once each member's repair committed (REQ-HANGAR-036).
+   * Counter {@code basetool_loaner_repairs_total{change}}: the loaners the daily repair run added
+   * or removed, counted once each member's repair committed (REQ-HANGAR-036).
    */
   public static final String LOANER_REPAIRS = "basetool.loaner.repairs";
 

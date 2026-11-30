@@ -255,7 +255,7 @@ public class HangarLoanerController {
   /**
    * Projects a loaner after a hide or a show.
    *
-   * @param loaner the loaner
+   * @param loaner the loaner the hide or show wrote
    * @param hidden whether it is hidden now
    * @return its DTO carrying the mark
    */

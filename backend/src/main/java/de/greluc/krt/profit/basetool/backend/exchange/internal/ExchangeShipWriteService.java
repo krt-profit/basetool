@@ -392,7 +392,7 @@ public class ExchangeShipWriteService
       return ExchangeChangeSetAdapter.skip(REJECTED, LINK_TARGET_TAKEN);
     }
     UnitMove move =
-        unit == null || Objects.equals(unit.orgUnitId(), ExchangeShipJournal.orgUnitIdOf(ship))
+        unit == null || Objects.equals(unit.orgUnitId(), ship.owningOrgUnitId())
             ? null
             : new UnitMove(unit.orgUnitId(), ship.getOwningOrgUnitVersion());
     if (move != null && !ExchangeUnitTarget.allowed(unit, memberships)) {
@@ -673,7 +673,7 @@ public class ExchangeShipWriteService
   /**
    * Whether an id names one of the member's loaners; nothing is locked.
    *
-   * @param caller the caller
+   * @param caller the client, installation and member asking
    * @param shipId the id, or {@code null} when the client's id is none
    * @return {@code true} when the member holds a loaner of that id
    */

@@ -82,7 +82,7 @@ class LoanerPlanner {
   /**
    * Compares the loaners the members' ships grant under a reading with the loaners they hold.
    *
-   * @param members the members
+   * @param members the members whose loaners are compared
    * @param grants the reading
    * @return what a reconcile adds and removes, and the kept loaners whose granting types changed
    */
@@ -148,7 +148,7 @@ class LoanerPlanner {
   /**
    * A member and a loaner type.
    *
-   * @param member the member
+   * @param member the member holding or granted the loaner
    * @param loanerTypeId the loaner type
    */
   private record MemberLoaner(@NotNull UUID member, @NotNull UUID loanerTypeId) {

@@ -51,8 +51,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Cruiser One of {@code sandbox-member} reads {@code CONCEPT_SHIP} and {@code PLEDGE} in the ship
  * snapshot, and a dry-run change set answers {@code ORIGIN_SET_BY_TYPE} and, once the override
  * marks the type flight ready, {@code SHIP_TYPE_NOT_HOLDABLE}, as the scenarios of the sandbox page
- * say. The applied loaner matrix revision marks the type, as a real apply does. The seed
- * runs in the test's transaction and is rolled back afterwards.
+ * say. The applied loaner matrix revision marks the type, as a real apply does. The seed runs in
+ * the test's transaction and is rolled back afterwards.
  */
 @SpringBootTest
 @Transactional

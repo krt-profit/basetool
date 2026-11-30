@@ -61,7 +61,7 @@ record LoanerReconcile(@NotNull @Unmodifiable Map<UUID, MemberChange> byMember) 
   /**
    * Lists the loaner types one member newly holds.
    *
-   * @param member the member
+   * @param member the member asked about
    * @return the types, none when the reconcile did not change the member
    */
   @NotNull

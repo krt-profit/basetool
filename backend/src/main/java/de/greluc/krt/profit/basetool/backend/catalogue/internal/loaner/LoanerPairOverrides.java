@@ -65,7 +65,7 @@ public class LoanerPairOverrides {
    *
    * @param shipTypeId the granting type
    * @param loanerTypeId the loaner type
-   * @param setting the setting
+   * @param setting what the administrator sets for the pair
    * @param expectedVersion the pair's counter the administrator last saw, {@code null} for a pair
    *     the page showed as never set
    * @return the pair after the write, with what it did to the members' loaners
@@ -124,7 +124,7 @@ public class LoanerPairOverrides {
   /**
    * Applies the entry checks of a setting.
    *
-   * @param pair the pair
+   * @param pair the granting type and the loaner type being set
    * @param setting the setting asked for
    * @param shipType the granting type
    * @param loanerType the loaner type
@@ -186,7 +186,7 @@ public class LoanerPairOverrides {
   /**
    * Builds the write's answer.
    *
-   * @param pair the pair
+   * @param pair the granting type and the loaner type written
    * @param setting its setting now
    * @param override its override, or {@code null} while it was never set
    * @param loaners what the write did to the members' loaners

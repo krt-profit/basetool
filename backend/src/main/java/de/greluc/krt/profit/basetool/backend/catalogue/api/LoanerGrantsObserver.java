@@ -39,7 +39,7 @@ public interface LoanerGrantsObserver {
   /**
    * The catalogue may have changed what the members' ships grant.
    *
-   * @param trigger the trigger
+   * @param trigger the catalogue trigger that may have changed the grants
    * @param changes the status changes the trigger handed its status observers, each type at most
    *     once; empty when it moved no concept mark
    * @return what the observer changed on the members' loaners

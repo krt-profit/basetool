@@ -63,7 +63,7 @@ public interface LoanerExchangeRepository extends Repository<Ship, UUID> {
   /**
    * Returns one snapshot page of a member's loaners, ordered by id.
    *
-   * @param member the member
+   * @param member the member whose loaners are listed
    * @param after the last loaner delivered, or the zero id for the first page
    * @param page the page size
    * @return the loaners
@@ -75,7 +75,7 @@ public interface LoanerExchangeRepository extends Repository<Ship, UUID> {
   /**
    * Returns the member's loaners with the given ids, as they are now.
    *
-   * @param member the member
+   * @param member the member whose loaners are read
    * @param ids the loaner ids
    * @return the loaners the member still holds
    */

@@ -227,7 +227,7 @@ public class LoanerPairsService {
    * @param setting the pair's setting
    * @param named whether the applied revision names the pair
    * @param reading the matrix and the overrides as they stand
-   * @param pair the pair
+   * @param pair the granting type and the loaner type of the override
    * @return the override's flags, empty for none
    */
   private static @NotNull @Unmodifiable List<LoanerPairFlag> settingFlags(
@@ -296,7 +296,7 @@ public class LoanerPairsService {
      * Whether a revision waits that no longer names the pair, even once its open texts are
      * confirmed.
      *
-     * @param pair the pair
+     * @param pair the switched-off granting type and loaner type
      * @return {@code true} when one waits and cannot name it
      */
     boolean waitingDrops(@NotNull LoanerPair pair) {

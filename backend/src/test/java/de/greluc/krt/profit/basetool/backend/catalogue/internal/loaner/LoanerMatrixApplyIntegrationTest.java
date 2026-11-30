@@ -357,7 +357,8 @@ class LoanerMatrixApplyIntegrationTest {
     mappings.confirmSelected(
         List.of(
             new LoanerTextChoice(inForce.getId(), inForce.getVersion(), List.of(arrow.getId())),
-            new LoanerTextChoice(elsewhere.getId(), elsewhere.getVersion(), List.of(mole.getId()))));
+            new LoanerTextChoice(
+                elsewhere.getId(), elsewhere.getVersion(), List.of(mole.getId()))));
     entityManager.flush();
 
     assertThat(auditOf("CATALOGUE_LOANER_TEXT_CONFIRMED"))
@@ -375,7 +376,9 @@ class LoanerMatrixApplyIntegrationTest {
         .satisfies(row ->
             assertThat(row.get("details"))
                 .isEqualTo(
-                    "kind=LOANER to=" + mole.getId() + " members=0 loanersAdded=0 loanersRemoved=0"));
+                    "kind=LOANER to="
+                        + mole.getId()
+                        + " members=0 loanersAdded=0 loanersRemoved=0"));
   }
 
   @Test

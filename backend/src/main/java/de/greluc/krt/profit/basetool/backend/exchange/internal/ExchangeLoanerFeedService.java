@@ -25,10 +25,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemExcepti
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRefDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTombstoneDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository.ExchangeLoanerRow;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +67,7 @@ public class ExchangeLoanerFeedService {
    * @param caller the client, installation and member
    * @param cursor the cursor the client echoed, or {@code null} for a new snapshot
    * @param limit the page size, clamped to {@code 1..}{@value ExchangeFeedReader#MAX_LIMIT}
-   * @return the page
+   * @return the snapshot or feed page of the member's loaners
    * @throws ExchangeProblemException {@code 410 CURSOR_EXPIRED} for a cursor older than the
    *     retained changes or not issued by the server
    */
@@ -89,11 +87,11 @@ public class ExchangeLoanerFeedService {
   /**
    * Reads one snapshot page.
    *
-   * @param member the member
+   * @param member the member whose loaners are read
    * @param at the feed position the snapshot was taken at
    * @param afterId the last loaner delivered
    * @param size the page size
-   * @return the page
+   * @return up to {@code size} loaners after {@code afterId} and the next cursor
    */
   private @NotNull ExchangeLoanerPageDto snapshot(
       @NotNull UUID member, @NotNull ExchangeFeedPosition at, @NotNull UUID afterId, int size) {
@@ -110,37 +108,25 @@ public class ExchangeLoanerFeedService {
    * Reads one feed page: each loaner changed after the position, once, with its current state or a
    * tombstone when the member no longer holds it.
    *
-   * @param member the member
+   * @param member the member whose loaner changes are read
    * @param after the position
    * @param size the page size
-   * @return the page
+   * @return the changed loaners, the tombstones and the next cursor
    */
   private @NotNull ExchangeLoanerPageDto feed(
       @NotNull UUID member, @NotNull ExchangeFeedPosition after, int size) {
     ExchangeFeedReader.Changes changes =
         feedReader.changes(member, ExchangeFeedResource.LOANER, after, size);
-    Map<String, ExchangeLoanerRow> current =
+    List<ExchangeLoanerRow> current =
         changes.keys().isEmpty()
-            ? Map.of()
-            : loaners
-                .findExchangeLoanersByIds(
-                    member, changes.keys().stream().map(UUID::fromString).toList())
-                .stream()
-                .collect(Collectors.toMap(row -> row.id().toString(), Function.identity()));
-    Map<String, ExchangeLoanerDto> mapped =
-        toDtos(current.values()).stream()
-            .collect(Collectors.toMap(ExchangeLoanerDto::loanerId, Function.identity()));
-    List<ExchangeLoanerDto> items = new ArrayList<>();
-    List<ExchangeTombstoneDto> removed = new ArrayList<>();
-    for (String key : changes.keys()) {
-      ExchangeLoanerDto loaner = mapped.get(key);
-      if (loaner != null) {
-        items.add(loaner);
-      } else {
-        removed.add(changes.tombstone(key, key));
-      }
-    }
-    return new ExchangeLoanerPageDto(items, removed, changes.nextCursor(), changes.more());
+            ? List.of()
+            : loaners.findExchangeLoanersByIds(member, changes.ids());
+    ExchangeFeedReader.Split<ExchangeLoanerDto> split =
+        changes.split(
+            toDtos(current).stream()
+                .collect(Collectors.toMap(ExchangeLoanerDto::loanerId, Function.identity())));
+    return new ExchangeLoanerPageDto(
+        split.items(), split.removed(), changes.nextCursor(), changes.more());
   }
 
   /**

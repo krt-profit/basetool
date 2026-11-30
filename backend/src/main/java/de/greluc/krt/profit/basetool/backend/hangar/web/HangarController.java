@@ -22,9 +22,9 @@ package de.greluc.krt.profit.basetool.backend.hangar.web;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
@@ -171,15 +171,14 @@ public class HangarController {
   private @NotNull PageResponse<ShipDto> hangarPage(
       @NotNull UUID owner, @NotNull Page<Ship> page, @NotNull Set<UUID> pending) {
     Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(owner, page.getContent());
-    Set<UUID> hiddenTypes = loanerVisibility.hiddenTypes(owner);
+    Set<UUID> hidden = loanerVisibility.hiddenAmong(page.getContent());
     return PageResponse.of(
         page.map(ship ->
             shipMapper
                 .toOwnerDto(ship)
                 .withRelocationPending(pending.contains(ship.getId()))
                 .withLoanerLinks(links.get(ship.getId()))
-                .withLoanerHidden(
-                    ship.isLoaner() && hiddenTypes.contains(ship.getShipType().getId()))));
+                .withLoanerHidden(hidden.contains(ship.getId()))));
   }
 
   /**

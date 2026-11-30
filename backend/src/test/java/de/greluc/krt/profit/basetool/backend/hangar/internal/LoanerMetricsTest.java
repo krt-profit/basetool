@@ -66,8 +66,7 @@ class LoanerMetricsTest {
   void aTriggerThatRollsBackCountsNothing() {
     metrics.count(LoanerTrigger.REVISION, 2, 1);
 
-    complete()
-        .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+    complete().forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
 
     assertThat(count(HangarMetricNames.LOANER_CHANGE_ADDED)).isZero();
     assertThat(count(HangarMetricNames.LOANER_CHANGE_REMOVED)).isZero();

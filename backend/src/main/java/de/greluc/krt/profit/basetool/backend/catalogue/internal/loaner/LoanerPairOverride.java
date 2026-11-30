@@ -71,7 +71,7 @@ public class LoanerPairOverride {
   /**
    * Starts the override of a pair that has none yet.
    *
-   * @param pair the pair
+   * @param pair the granting type and the loaner type it overrides
    * @param setting what the administrator set
    * @return the unsaved override
    */

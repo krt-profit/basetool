@@ -56,7 +56,8 @@ class LoanerMetrics {
   LoanerMetrics(@NotNull MeterRegistry meterRegistry) {
     for (LoanerTrigger trigger : LoanerTrigger.values()) {
       added.put(trigger, counter(meterRegistry, trigger, HangarMetricNames.LOANER_CHANGE_ADDED));
-      removed.put(trigger, counter(meterRegistry, trigger, HangarMetricNames.LOANER_CHANGE_REMOVED));
+      removed.put(
+          trigger, counter(meterRegistry, trigger, HangarMetricNames.LOANER_CHANGE_REMOVED));
     }
     repairsAdded = repairCounter(meterRegistry, HangarMetricNames.LOANER_CHANGE_ADDED);
     repairsRemoved = repairCounter(meterRegistry, HangarMetricNames.LOANER_CHANGE_REMOVED);
@@ -102,7 +103,7 @@ class LoanerMetrics {
    * Builds one change series.
    *
    * @param meterRegistry the registry
-   * @param trigger the trigger
+   * @param trigger the reconcile trigger the series counts
    * @param change the change label
    * @return the counter
    */

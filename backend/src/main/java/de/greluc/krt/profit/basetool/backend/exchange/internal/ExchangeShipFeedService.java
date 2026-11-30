@@ -28,11 +28,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInsur
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRefDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTombstoneDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ExchangeShipRow;
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -146,25 +145,17 @@ public class ExchangeShipFeedService {
     Map<String, ExchangeShipRow> current =
         changes.keys().isEmpty()
             ? Map.of()
-            : shipRepository
-                .findExchangeShipsByIds(
-                    member, changes.keys().stream().map(UUID::fromString).toList())
-                .stream()
+            : shipRepository.findExchangeShipsByIds(member, changes.ids()).stream()
                 .collect(Collectors.toMap(row -> row.id().toString(), Function.identity()));
     Map<UUID, String> linked = links(caller, current.values());
     Map<UUID, UUID> guids = guids(current.values());
     Map<UUID, ShipTypeStatus> statuses = typeStatuses(current.values());
-    List<ExchangeShipDto> items = new ArrayList<>();
-    List<ExchangeTombstoneDto> removed = new ArrayList<>();
-    for (String key : changes.keys()) {
-      ExchangeShipRow ship = current.get(key);
-      if (ship != null) {
-        items.add(toDto(ship, linked.get(ship.id()), guids, statuses));
-      } else {
-        removed.add(changes.tombstone(key, key));
-      }
-    }
-    return new ExchangeShipPageDto(items, removed, changes.nextCursor(), changes.more());
+    Map<String, ExchangeShipDto> mapped = new HashMap<>();
+    current.forEach(
+        (key, ship) -> mapped.put(key, toDto(ship, linked.get(ship.id()), guids, statuses)));
+    ExchangeFeedReader.Split<ExchangeShipDto> split = changes.split(mapped);
+    return new ExchangeShipPageDto(
+        split.items(), split.removed(), changes.nextCursor(), changes.more());
   }
 
   /**
@@ -203,7 +194,7 @@ public class ExchangeShipFeedService {
    * Reads the status of the given ships' types in one query, through the catalogue's one function
    * for it (REQ-P4K-081).
    *
-   * @param ships the ships
+   * @param ships the ship rows of one page
    * @return the status by ship type id
    */
   private @NotNull Map<UUID, ShipTypeStatus> typeStatuses(

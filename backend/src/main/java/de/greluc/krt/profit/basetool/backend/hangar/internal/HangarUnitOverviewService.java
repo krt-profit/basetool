@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCounts;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
@@ -89,7 +90,7 @@ public class HangarUnitOverviewService {
   public Page<SquadronShipOverviewDto> getSquadronOverview(
       @NotNull Pageable pageable, boolean includeOwnerDetails, @Nullable String query) {
     ScopePredicate scope = requestScopeResolver.currentUnitOverviewScope();
-    Page<Object[]> rows =
+    Page<ShipTypeCounts> rows =
         shipRepository.countShipsByType(
             scope.adminAllScope(),
             scope.activeOrgUnitId(),
@@ -98,17 +99,15 @@ public class HangarUnitOverviewService {
             pageable);
     Map<UUID, List<SquadronShipDetailDto>> owners =
         includeOwnerDetails
-            ? ownerRows(scope, rows.getContent().stream().map(row -> (ShipType) row[0]).toList())
+            ? ownerRows(scope, rows.getContent().stream().map(ShipTypeCounts::shipType).toList())
             : null;
-    return rows.map(row -> {
-      ShipType type = (ShipType) row[0];
-      return new SquadronShipOverviewDto(
-          shipTypeMapper.toDto(type),
-          ((Number) row[1]).longValue(),
-          countOf(row[2]),
-          countOf(row[3]),
-          ownersOf(owners, type));
-    });
+    return rows.map(row ->
+        new SquadronShipOverviewDto(
+            shipTypeMapper.toDto(row.shipType()),
+            row.total(),
+            row.fitted(),
+            row.loaners(),
+            ownersOf(owners, row.shipType())));
   }
 
   /**
@@ -217,17 +216,6 @@ public class HangarUnitOverviewService {
   }
 
   /**
-   * Reads one count column of an aggregate row; a {@code SUM} over no matching ship is {@code
-   * null}.
-   *
-   * @param column the column's value
-   * @return the count, {@code 0} for {@code null}
-   */
-  private static long countOf(@Nullable Object column) {
-    return column != null ? ((Number) column).longValue() : 0L;
-  }
-
-  /**
    * Picks one type's owner rows.
    *
    * @param owners the owner rows per ship type id, or {@code null} without owner details
@@ -254,7 +242,7 @@ public class HangarUnitOverviewService {
   /**
    * Returns the id of the org unit a ship belongs to.
    *
-   * @param ship the ship
+   * @param ship the ship of an owner row
    * @return the unit's id, or {@code null} for a ship without a unit
    */
   @Nullable

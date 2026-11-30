@@ -38,7 +38,7 @@ final class LoanerTextStatuses {
   /**
    * Returns the state of a text.
    *
-   * @param text the text
+   * @param text the stored text with its resolution and mapped types
    * @param shipTypes the ship types by id, every mapped one among them
    * @return the shown state
    */

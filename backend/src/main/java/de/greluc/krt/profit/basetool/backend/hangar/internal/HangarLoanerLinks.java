@@ -46,11 +46,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Relates the entries of a member's hangar to the member's loaners (REQ-HANGAR-042), per page from
- * three batch reads: the ship types of the member's hangar, the granting types each loaner row keeps
- * (REQ-HANGAR-036), the source the loaner feed and the export read too, and the member's hide marks
- * (REQ-HANGAR-044), so a hidden loaner is named on no granting ship. Also names the loaners each
- * concept ship type grants under the applied loaner matrix ({@link LoanerGrants}), for the ship
- * dialog's hint.
+ * three batch reads: the ship types of the member's hangar, the granting types each loaner row
+ * keeps (REQ-HANGAR-036), the source the loaner feed and the export read too, and the member's hide
+ * marks (REQ-HANGAR-044), so a hidden loaner is named on no granting ship. Also names the loaners
+ * each concept ship type grants under the applied loaner matrix ({@link LoanerGrants}), for the
+ * ship dialog's hint.
  */
 @Component
 @RequiredArgsConstructor

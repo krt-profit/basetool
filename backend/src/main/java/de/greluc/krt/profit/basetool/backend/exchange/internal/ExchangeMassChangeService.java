@@ -335,7 +335,7 @@ public class ExchangeMassChangeService {
    * Names the loaner types a staged loaner change set hides, for the member's preview and
    * confirmation (REQ-XCH-060).
    *
-   * @param member the member
+   * @param member the member the change set was staged for
    * @param request the staged change set
    * @param result what it does, or did
    * @return the hidden loaner types in name order, or {@code null} for another resource
