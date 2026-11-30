@@ -34,9 +34,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -44,7 +46,9 @@ import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /** Mission Unit JPA entity. */
 @Entity
@@ -100,6 +104,56 @@ public class MissionUnit extends AbstractEntity<UUID> {
   @Nullable
   private String note;
 
+  /**
+   * Crew rows of the unit. Read through {@link #getCrew()}; changed through {@link
+   * #addCrew(MissionCrew)}, {@link #removeCrew(UUID)} and {@link #removeCrewOf(UUID)}.
+   */
   @OneToMany(mappedBy = "missionUnit", cascade = CascadeType.ALL, orphanRemoval = true)
+  @Getter(AccessLevel.NONE)
   private Set<MissionCrew> crew = new HashSet<>();
+
+  /**
+   * Returns the crew; mutations go through {@link #addCrew(MissionCrew)}, {@link #removeCrew(UUID)}
+   * and {@link #removeCrewOf(UUID)}.
+   *
+   * @return an unmodifiable view of the unit's crew
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<MissionCrew> getCrew() {
+    return Collections.unmodifiableSet(crew);
+  }
+
+  /**
+   * Adds a crew row and points it at this unit, so the bidirectional association stays consistent
+   * before the cascade persists it.
+   *
+   * @param member the crew row to attach to this unit
+   */
+  public void addCrew(@NotNull MissionCrew member) {
+    member.setMissionUnit(this);
+    crew.add(member);
+  }
+
+  /**
+   * Removes the crew row with the given id (orphan-removal then deletes it on flush).
+   *
+   * @param crewId the id of the crew row to remove
+   * @return {@code true} if a crew row was removed, {@code false} if none had that id
+   */
+  public boolean removeCrew(@NotNull UUID crewId) {
+    return crew.removeIf(member -> crewId.equals(member.getId()));
+  }
+
+  /**
+   * Removes every crew row of a participant; a row without a participant stays.
+   *
+   * @param participantId the id of the participant whose crew rows to remove
+   */
+  public void removeCrewOf(@NotNull UUID participantId) {
+    crew.removeIf(member -> {
+      MissionParticipant participant = member.getParticipant();
+      return participant != null && participantId.equals(participant.getId());
+    });
+  }
 }

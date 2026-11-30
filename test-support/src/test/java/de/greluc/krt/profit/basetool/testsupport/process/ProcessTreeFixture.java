@@ -70,9 +70,10 @@ final class ProcessTreeFixture {
    * @throws IOException if the PID file cannot be written or the child cannot be started
    * @throws URISyntaxException if the fixture's class location is not a valid URI
    * @throws InterruptedException if the sleep is interrupted
+   * @throws NumberFormatException if the depth is not an {@code int}
    */
   public static void main(String[] args)
-      throws IOException, URISyntaxException, InterruptedException {
+      throws IOException, URISyntaxException, InterruptedException, NumberFormatException {
     Path dir = Path.of(args[0]);
     int depth = Integer.parseInt(args[1]);
     if (depth > 0) {

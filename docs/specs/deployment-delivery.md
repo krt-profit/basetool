@@ -4151,6 +4151,33 @@ before it).
 `scripts/container-runtime.test.sh` · `scripts/deploy.test.sh`
 (`scenario_podman_drops_a_superseded_digest_name`) · **Related:** REQ-OPS-035, ADR-0194
 
+### REQ-OPS-065 — The Gradle daemon starts on the JDK GitHub Code Quality picks
+
+**Status:** Accepted
+
+GitHub Code Quality extracts Java without a build (`build-mode: none`) and asks Gradle for the
+dependency graph first. It starts Gradle with the lowest JDK that the Spring Boot plugin
+recommends and the runner has installed, JDK 17. When the Gradle daemon cannot start there, the
+extraction carries on without a classpath. It then drops the code after every type it cannot
+resolve and reports reads, parameters and format arguments in that code as unused.
+
+- **`org.gradle.jvmargs` holds only options JDK 17 accepts.** An option that needs a later JDK goes
+  on the JVM that runs on the project toolchain: the test, PIT and forked compiler JVMs of the
+  build conventions.
+- **The daemon may print the JDK's `sun.misc.Unsafe` notice.** It names a call that Lombok makes
+  inside the compiler. The notice is only a warning, and it does not justify a daemon option that
+  JDK 17 rejects.
+
+**Acceptance**
+
+- [x] `./gradlew --no-daemon --no-configuration-cache help` passes with JDK 17 as `JAVA_HOME`, and
+  fails while `org.gradle.jvmargs` carries `--sun-misc-unsafe-memory-access=allow`.
+- [ ] The next Code Quality run on `main` logs the resolved dependency graph and no
+  `Running gradle to determine the project dependency graph failed`.
+
+**Enforced by:** `gradle.properties` · `.github/workflows/codeql.yml` (the JDK 17 configuration
+step) · **Related:** REQ-OPS-046
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not

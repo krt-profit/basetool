@@ -91,7 +91,7 @@ class OrgUnitBankVisibleAccountsReadNoNPlusOneTest {
     admin.setId(committed.user(UUID.randomUUID()));
     admin.setUsername("visible-admin-" + tag);
     admin.setApprovalStatus(ApprovalStatus.ACTIVE);
-    admin.getRoles().add(roleRepository.findByCode(Roles.ADMIN).orElseThrow());
+    admin.addRole(roleRepository.findByCode(Roles.ADMIN).orElseThrow());
     userRepository.save(admin);
     SecurityContextHolder.getContext()
         .setAuthentication(

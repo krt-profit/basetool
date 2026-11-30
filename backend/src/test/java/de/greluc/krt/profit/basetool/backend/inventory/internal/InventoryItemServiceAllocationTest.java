@@ -169,7 +169,7 @@ class InventoryItemServiceAllocationTest {
     slice.setInventoryItem(item);
     slice.setJobOrderId(order.getId());
     slice.setAmount(amount);
-    item.getJobOrderAllocations().add(slice);
+    item.addJobOrderAllocation(slice);
   }
 
   private InventoryItemDto sentinelDto() {
@@ -350,7 +350,7 @@ class InventoryItemServiceAllocationTest {
     slice.setInventoryItem(item);
     slice.setMissionId(m.getId());
     slice.setAmount(3.0);
-    item.getMissionAllocations().add(slice);
+    item.addMissionAllocation(slice);
     when(inventoryItemRepository.findByIdForAllocationWrite(itemId)).thenReturn(Optional.of(item));
     when(earmarkTargets.missionForAllocation(missionId))
         .thenReturn(new MissionEarmark(missionId, m.getName(), m.getPlannedStartTime()));
@@ -627,7 +627,7 @@ class InventoryItemServiceAllocationTest {
     when(earmarkTargets.mission(missionId))
         .thenReturn(new MissionEarmark(missionId, "Op Dawn", null));
     slice.setAmount(5.0);
-    item.getMissionAllocations().add(slice);
+    item.addMissionAllocation(slice);
     when(inventoryItemRepository.findByIdForAllocationWrite(itemId)).thenReturn(Optional.of(item));
     when(inventoryItemRepository.saveAndFlush(item)).thenReturn(item);
     when(inventoryItemMapper.toDto(item)).thenReturn(sentinelDto());

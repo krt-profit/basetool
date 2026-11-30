@@ -53,6 +53,12 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      - name: Configure the build on JDK 17, as GitHub Code Quality does (REQ-OPS-065)
+        if: matrix.build-mode == 'manual'
+        run: |
+          test -x "${JAVA_HOME_17_X64:?the runner image carries no JDK 17}/bin/java"
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon --no-configuration-cache help
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
         with:

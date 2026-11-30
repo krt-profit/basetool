@@ -161,7 +161,8 @@ class ExchangeRelayResponses {
     if (context == null) {
       return failed();
     }
-    if (limit != null && !validLimit(limit, maxLimit)) {
+    Integer pageSize = limit == null ? null : pageSize(limit, maxLimit);
+    if (limit != null && pageSize == null) {
       return schemaInvalid(
           List.of(
               new ExchangeSchemas.Violation("/limit", "must be an integer from 1 to " + maxLimit)));
@@ -179,8 +180,8 @@ class ExchangeRelayResponses {
               if (cursor != null) {
                 builder.queryParam("cursor", cursor);
               }
-              if (limit != null) {
-                builder.queryParam("limit", Integer.parseInt(limit));
+              if (pageSize != null) {
+                builder.queryParam("limit", pageSize);
               }
             }));
     return relayed(
@@ -368,28 +369,19 @@ class ExchangeRelayResponses {
   }
 
   /**
-   * Whether a page size lies within the default contract.
-   *
-   * @param limit the raw value
-   * @return {@code true} for an integer from 1 to {@value ExchangeController#PAGE_MAX_LIMIT}
-   */
-  static boolean validLimit(@NotNull String limit) {
-    return validLimit(limit, ExchangeController.PAGE_MAX_LIMIT);
-  }
-
-  /**
-   * Whether a page size lies within a route's contract.
+   * Reads a page size within a route's contract.
    *
    * @param limit the raw value
    * @param maxLimit the route's largest page size
-   * @return {@code true} for an integer from 1 to {@code maxLimit}
+   * @return the page size, or {@code null} unless the value is an integer from 1 to {@code
+   *     maxLimit}
    */
-  static boolean validLimit(@NotNull String limit, int maxLimit) {
+  private static @Nullable Integer pageSize(@NotNull String limit, int maxLimit) {
     if (!LIMIT.matcher(limit).matches()) {
-      return false;
+      return null;
     }
     int value = Integer.parseInt(limit);
-    return value >= 1 && value <= maxLimit;
+    return value >= 1 && value <= maxLimit ? value : null;
   }
 
   /**

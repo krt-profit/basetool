@@ -52,11 +52,18 @@ final class LotRows {
   /**
    * Where a split-off part goes: its holder, location, pool and markers.
    *
-   * @param user the holder
-   * @param location the location
-   * @param owningOrgUnit the pool's org unit, or {@code null}
-   * @param personal the personal marker
-   * @param stolen the stolen marker
+   * <dl>
+   *   <dt>{@code user}
+   *   <dd>the holder
+   *   <dt>{@code location}
+   *   <dd>the location
+   *   <dt>{@code owningOrgUnit}
+   *   <dd>the pool's org unit, or {@code null}
+   *   <dt>{@code personal}
+   *   <dd>the personal marker
+   *   <dt>{@code stolen}
+   *   <dd>the stolen marker
+   * </dl>
    */
   @With
   record Placement(

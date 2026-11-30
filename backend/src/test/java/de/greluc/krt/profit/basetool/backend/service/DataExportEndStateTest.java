@@ -349,7 +349,7 @@ class DataExportEndStateTest {
     role.setName("ZZZ Export Role");
     role.setCode("ZZZ_EXPORT_ROLE");
     role = roleRepository.save(role);
-    subject.getRoles().add(role);
+    subject.addRole(role);
     userRepository.save(subject);
     jdbc.update(
         "INSERT INTO org_unit (id, kind, name, shorthand, active,"

@@ -35,16 +35,20 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.OptimisticLock;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /** User JPA entity. */
 @Entity
@@ -185,7 +189,9 @@ public class User extends AbstractEntity<UUID> {
 
   /**
    * The user's stored roles. A change bumps {@link #rolesVersion}, never the row {@code @Version},
-   * so a role change and an edit of the user record do not collide (REQ-SEC-088, ADR-0355).
+   * so a role change and an edit of the user record do not collide (REQ-SEC-088, ADR-0355). Read
+   * through {@link #getRoles()}; changed through {@link #addRole(Role)} / {@link
+   * #removeRole(String)}.
    */
   @ManyToMany(fetch = FetchType.LAZY)
   @JoinTable(
@@ -194,6 +200,7 @@ public class User extends AbstractEntity<UUID> {
       inverseJoinColumns = @JoinColumn(name = "role_id"))
   @ToString.Exclude
   @OptimisticLock(excluded = true)
+  @Getter(AccessLevel.NONE)
   private Set<Role> roles = new HashSet<>();
 
   /**
@@ -205,4 +212,36 @@ public class User extends AbstractEntity<UUID> {
   @Column(name = "roles_version", nullable = false, insertable = false, updatable = false)
   @OptimisticLock(excluded = true)
   private long rolesVersion;
+
+  /**
+   * Returns the stored roles; mutations go through {@link #addRole(Role)} / {@link
+   * #removeRole(String)}.
+   *
+   * @return an unmodifiable view of the user's roles
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<Role> getRoles() {
+    return Collections.unmodifiableSet(roles);
+  }
+
+  /**
+   * Adds a role to the stored set. It does not move {@link #rolesVersion}; a persisted user's role
+   * change goes through {@code RoleSetWriter}, which does.
+   *
+   * @param role the role to grant
+   */
+  public void addRole(@NotNull Role role) {
+    roles.add(role);
+  }
+
+  /**
+   * Removes the role with the given code from the stored set. It does not move {@link
+   * #rolesVersion}; a persisted user's role change goes through {@code RoleSetWriter}, which does.
+   *
+   * @param code the stable code of the role to withdraw
+   */
+  public void removeRole(@NotNull String code) {
+    roles.removeIf(held -> code.equals(held.getCode()));
+  }
 }

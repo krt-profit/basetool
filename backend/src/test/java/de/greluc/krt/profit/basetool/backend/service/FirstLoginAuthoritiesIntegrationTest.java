@@ -129,7 +129,7 @@ class FirstLoginAuthoritiesIntegrationTest {
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
     user.setRoles(new HashSet<>());
     for (String code : roleCodes) {
-      user.getRoles().add(roleRepository.findByCode(code).orElseThrow());
+      user.addRole(roleRepository.findByCode(code).orElseThrow());
     }
     userRepository.saveAndFlush(user);
     return id;

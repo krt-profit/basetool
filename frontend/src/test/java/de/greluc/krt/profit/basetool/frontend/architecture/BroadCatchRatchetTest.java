@@ -233,9 +233,19 @@ class BroadCatchRatchetTest {
       properties.load(in);
     }
     Map<String, Integer> frozen = new TreeMap<>();
-    properties.forEach(
-        (key, value) -> frozen.put(key.toString(), Integer.parseInt(value.toString().trim())));
+    properties.forEach((key, value) -> frozen.put(key.toString(), frozenCount(value)));
     return frozen;
+  }
+
+  /**
+   * Reads one frozen count.
+   *
+   * @param value the property value
+   * @return the count
+   * @throws NumberFormatException when the value is not an {@code int}
+   */
+  private static int frozenCount(Object value) throws NumberFormatException {
+    return Integer.parseInt(value.toString().trim());
   }
 
   /**

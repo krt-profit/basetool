@@ -42,36 +42,52 @@ import org.jetbrains.annotations.Nullable;
 @RequiredArgsConstructor
 final class InventoryStockRowSnapshot implements StockRow {
   /** The physical row identity. */
+  @Getter(onMethod_ = @__(@Override))
   private final @NotNull UUID id;
 
   /** The observed persisted version. */
+  @Getter(onMethod_ = @__(@Override))
   private final @NotNull Long version;
 
   /** The holder reference, without a cached write grant. */
-  @EqualsAndHashCode.Exclude private final @NotNull User user;
+  @Getter(onMethod_ = @__(@Override))
+  @EqualsAndHashCode.Exclude
+  private final @NotNull User user;
 
   /** The owning pool reference, or null for unassigned stock. */
-  @EqualsAndHashCode.Exclude private final @Nullable OrgUnit owningOrgUnit;
+  @Getter(onMethod_ = @__(@Override))
+  @EqualsAndHashCode.Exclude
+  private final @Nullable OrgUnit owningOrgUnit;
 
   /** The material reference, or null for game-item stock. */
-  @EqualsAndHashCode.Exclude private final @Nullable Material material;
+  @Getter(onMethod_ = @__(@Override))
+  @EqualsAndHashCode.Exclude
+  private final @Nullable Material material;
 
   /** The game-item reference, or null for material stock. */
-  @EqualsAndHashCode.Exclude private final @Nullable GameItem gameItem;
+  @Getter(onMethod_ = @__(@Override))
+  @EqualsAndHashCode.Exclude
+  private final @Nullable GameItem gameItem;
 
   /** The observed physical location. */
-  @EqualsAndHashCode.Exclude private final @NotNull Location location;
+  @Getter(onMethod_ = @__(@Override))
+  @EqualsAndHashCode.Exclude
+  private final @NotNull Location location;
 
   /** The material quality, or null for game-item stock. */
+  @Getter(onMethod_ = @__(@Override))
   private final @Nullable Integer quality;
 
   /** The observed physical quantity. */
+  @Getter(onMethod_ = @__(@Override))
   private final @NotNull Double amount;
 
   /** The observed stolen marker. */
+  @Getter(onMethod_ = @__(@Override))
   private final @NotNull Boolean stolen;
 
   /** The observed personal marker. */
+  @Getter(onMethod_ = @__(@Override))
   private final @NotNull Boolean personal;
 
   /** The immutable job-order slices of the observed row. */

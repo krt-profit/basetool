@@ -164,7 +164,7 @@ class MissionUnitShipOptionsTest {
     unit.setName("Alpha");
     unit.setShipType(shipType);
     unit.setShip(assignedShip);
-    mission.getAssignedUnits().add(unit);
+    mission.addAssignedUnit(unit);
     mission = missionRepository.save(mission);
 
     List<UUID> shipIds =

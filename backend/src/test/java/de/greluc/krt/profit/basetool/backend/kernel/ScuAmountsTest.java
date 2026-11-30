@@ -45,9 +45,14 @@ class ScuAmountsTest {
   }
 
   @Test
-  void roundToScuScaleLeavesCleanValuesAndNullUntouched() {
+  void roundToScuScaleLeavesCleanValuesUntouched() {
     assertEquals(5.0, ScuAmounts.roundToScuScale(5.0));
     assertEquals(12.5, ScuAmounts.roundToScuScale(12.5));
-    assertNull(ScuAmounts.roundToScuScale(null));
+  }
+
+  @Test
+  void roundNullableToScuScaleRoundsAPresentAmountAndLeavesNullUntouched() {
+    assertEquals(1.235, ScuAmounts.roundNullableToScuScale(1.2345));
+    assertNull(ScuAmounts.roundNullableToScuScale(null));
   }
 }

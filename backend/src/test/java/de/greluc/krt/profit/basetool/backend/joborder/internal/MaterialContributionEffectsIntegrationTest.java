@@ -707,13 +707,13 @@ class MaterialContributionEffectsIntegrationTest extends MaterialContributionTes
   private ExcludedAudience excludedAudience(@NotNull Fixture fixture) {
     return transactionTemplate.execute(_ -> {
       User reader = writerAccount();
-      reader.getRoles().add(roles.findByCode("KRT_MEMBER").orElseThrow());
+      reader.addRole(roles.findByCode("KRT_MEMBER").orElseThrow());
       joinMembership(
           reader, fixture.squadronAId(), OrgUnitKind.SQUADRON, MembershipRole.MEMBER, false);
       User administrator = writerAccount();
-      administrator.getRoles().add(roles.findByCode("ADMIN").orElseThrow());
+      administrator.addRole(roles.findByCode("ADMIN").orElseThrow());
       User recorder = writerAccount();
-      recorder.getRoles().add(roles.findByCode("KRT_MEMBER").orElseThrow());
+      recorder.addRole(roles.findByCode("KRT_MEMBER").orElseThrow());
       return new ExcludedAudience(reader.getId(), administrator.getId(), recorder.getId());
     });
   }
@@ -840,7 +840,7 @@ class MaterialContributionEffectsIntegrationTest extends MaterialContributionTes
     User user = new User();
     user.setId(committed.user(UUID.randomUUID()));
     user.setUsername("material-coordinator-" + user.getId());
-    user.getRoles().add(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roles.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return activateAccount(user);
   }
 

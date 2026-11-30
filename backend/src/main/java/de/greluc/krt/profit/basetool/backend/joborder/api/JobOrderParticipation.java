@@ -33,15 +33,18 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 
 /** A Staffel's single durable participation, independent of its current open promises. */
 @Entity
 @Getter
 @Setter
 @NoArgsConstructor
+@ToString(onlyExplicitlyIncluded = true)
 @Table(name = "job_order_participation")
 public class JobOrderParticipation extends AbstractEntity<UUID> {
   @Getter(onMethod_ = @__(@Override))
+  @ToString.Include
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;

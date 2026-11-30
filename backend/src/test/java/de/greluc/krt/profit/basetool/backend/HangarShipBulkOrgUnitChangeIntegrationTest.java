@@ -97,7 +97,7 @@ class HangarShipBulkOrgUnitChangeIntegrationTest {
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     owner = saveUser("bulk-unit-owner");
-    owner.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    owner.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     stranger = saveUser("bulk-unit-stranger");
     ownersCommand = saveCommand("Bulk Owner SK", "BOSK");
     foreignCommand = saveCommand("Bulk Foreign SK", "BFSK");

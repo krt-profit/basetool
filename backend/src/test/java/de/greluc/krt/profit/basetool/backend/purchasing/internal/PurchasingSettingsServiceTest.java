@@ -152,7 +152,7 @@ class PurchasingSettingsServiceTest {
 
     UUID low = new UUID(0L, 1L);
     UUID high = new UUID(0L, 2L);
-    setting.getGoverningAreaIds().addAll(Set.of(high, low));
+    setting.replaceGoverningAreaIds(Set.of(high, low));
     assertThat(service.governingAreaIds()).containsExactly(low, high);
   }
 
@@ -163,14 +163,14 @@ class PurchasingSettingsServiceTest {
     area.setName("Bereich Profit");
     UUID accountId = UUID.randomUUID();
     PurchasingSetting setting = setting(4L);
-    setting.getGoverningAreaIds().add(area.getId());
+    setting.replaceGoverningAreaIds(Set.of(area.getId()));
     setting.setFundingAccountId(accountId);
     setting.setBudgetCap(9_000L);
     setting.setPaused(true);
     setting.setPauseReason(PauseReason.BUDGET);
     UUID tierLow = new UUID(0L, 1L);
     UUID tierHigh = new UUID(0L, 2L);
-    setting.getAllowedQualityTierIds().addAll(Set.of(tierHigh, tierLow));
+    setting.replaceAllowedQualityTierIds(Set.of(tierHigh, tierLow));
     when(settingRepository.findById(PurchasingSetting.SINGLETON_ID))
         .thenReturn(Optional.of(setting));
     when(systemSettings.getSettingValue(ENABLED_KEY)).thenReturn(Optional.of("true"));
@@ -219,7 +219,7 @@ class PurchasingSettingsServiceTest {
     UUID accountId = UUID.randomUUID();
     Set<UUID> tiers = Set.of(UUID.randomUUID(), UUID.randomUUID());
     PurchasingSetting setting = setting(3L);
-    setting.getAllowedQualityTierIds().add(UUID.randomUUID());
+    setting.replaceAllowedQualityTierIds(Set.of(UUID.randomUUID()));
     when(settingRepository.findById(PurchasingSetting.SINGLETON_ID))
         .thenReturn(Optional.of(setting));
     when(orgUnitRepository.findById(area.getId())).thenReturn(Optional.of(area));
@@ -259,9 +259,9 @@ class PurchasingSettingsServiceTest {
   @Test
   void anUpdateWithoutOptionalValuesClearsThemAndLooksNothingUp() {
     PurchasingSetting setting = setting(0L);
-    setting.getGoverningAreaIds().add(UUID.randomUUID());
+    setting.replaceGoverningAreaIds(Set.of(UUID.randomUUID()));
     setting.setFundingAccountId(UUID.randomUUID());
-    setting.getAllowedQualityTierIds().add(UUID.randomUUID());
+    setting.replaceAllowedQualityTierIds(Set.of(UUID.randomUUID()));
     when(settingRepository.findById(PurchasingSetting.SINGLETON_ID))
         .thenReturn(Optional.of(setting));
     when(systemSettings.getSettingValue(ENABLED_KEY)).thenReturn(Optional.empty());
