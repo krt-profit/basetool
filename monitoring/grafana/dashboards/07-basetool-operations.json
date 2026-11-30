@@ -5173,12 +5173,12 @@
       "description": "Stored changes of the active org unit: unit is a choice of one org unit, all a choice of all of a member's org units. Counted, not audited (REQ-ORG-031, REQ-OBS-011)."
     },
     {
-      "id": 111,
+      "id": 112,
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 368
+        "x": 0,
+        "y": 376
       },
       "type": "timeseries",
       "title": "Admin role withheld for want of a second factor/hour",
