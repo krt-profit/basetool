@@ -254,7 +254,7 @@ class DatabaseOwnerRoleIntegrationTest {
   }
 
   private static void assertOrdinaryRole(Connection connection) throws SQLException {
-    assertThat(single(connection, ROLE_ATTRIBUTES)).isEqualTo("false,false,false,false,false,true");
+    assertThat(single(connection, ROLE_ATTRIBUTES)).isEqualTo("f,f,f,f,f,t");
   }
 
   private static void assertRefusesSuperuserWork(Connection connection) {
