@@ -1371,10 +1371,10 @@ is the same either way. Covered topics and their section whitelists:
 | `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation                                                   | yes           | `GET /api/v1/missions/{id}`                                                                           |
 | `operation:{id}`         | overview, missions, payout, finance                                                                                           | no            | `GET /api/v1/operations/{id}`                                                                         |
 | `order:{id}`             | header, kpi, materials, aggregated, items, item-stock, handovers, item-handovers, item-handover-lines, blueprint-owners, assignees | no            | `GET /api/v1/orders/{id}` (a requesting-owner is admitted; their re-fetches stay redacted)            |
-| `orders` (global queue)  | queue, demand (the cross-order material demand, REQ-ORDERS-034)                                                               | no            | capabilities `canViewJobOrders` (requesters are refused)                                              |
+| `orders` (global queue)  | queue, demand (the cross-order material demand, REQ-ORDERS-034)                                                               | no            | capabilities `canViewOrderWorkspace` (requesters are refused)                                         |
 | `refinery-order:{id}`    | order, store                                                                                                                  | no            | `GET /api/v1/refinery-orders/{id}`                                                                    |
 | `bank:{accountId}`       | account, bookings, chart                                                                                                      | no            | the page's own read first — the staff account page asks for the staff read (`fallbackFirst`), the org-unit page gets the org-unit read — then the other; refused only when both explicitly deny |
-| `bank` (staff-global)    | grid, requestQueue, manage, grants                                                                                            | no            | `ROLE_BANK_EMPLOYEE` (local check)                                                                    |
+| `bank` (staff-global)    | grid, requestQueue, manage, grants                                                                                            | no            | `ROLE_BANK_EMPLOYEE` or `ROLE_BANK_MANAGEMENT` (local check)                                          |
 | `orgunit-bank` (global)  | orgUnitBank, orgUnitBankSettings                                                                                              | no            | member-or-above (the `/org-unit-bank` page gate, local check)                                         |
 | `materialboard` (global) | board, requests                                                                                                               | no            | authenticated                                                                                         |
 | `inventory` (global)     | stock                                                                                                                         | no            | authenticated (every viewer re-fetches its own owner/org-unit-scoped view)                            |
@@ -1580,7 +1580,11 @@ every fragment re-fetch re-authorizes per viewer, so their verdict is `ALLOW` by
 (`LiveSyncTopicClass#needsCheck`). The probes carry the bearer captured at the handshake, and the
 handshake obtains it through the single-flight authorized-client manager (REQ-SEC-012), which
 **refreshes a lapsed access token** first and records its expiry (an already-expired token is not
-captured). A `subscribe` to a topic the socket has not subscribed to yet, on a socket whose captured
+captured). **The caller's authorities and own id are captured only together with a live token that
+carries an expiry**: a handshake that obtained none — a lost token, a failed refresh, a token without
+`exp` — captures neither, so its socket joins authentication-only rooms alone and every checked room
+it asks for is denied. Every socket that holds a checked room is therefore bound to a token expiry. A
+`subscribe` to a topic the socket has not subscribed to yet, on a socket whose captured
 token has lapsed (5 s skew), closes the socket with code `4401` before any probe; the client
 reconnects, the new handshake refreshes token, pin and authorities, and the topics are
 re-subscribed.
@@ -1610,10 +1614,14 @@ further `subscribe` while a membership, a role, a resource's visibility or the s
 underneath it. Every 10 s the relay sweeps its sockets (`LiveSyncWebSocketHandler#tickReauthorize`),
 and only rooms whose class needs a check take part:
 
-- Once its captured token has lapsed (5 s skew), a socket holding such a room is closed with `4401`
-  without a probe, and the reconnect's handshake captures the session's current token, pin and
-  authorities. A socket holding only authentication-only rooms, or none, stays open: those rooms
-  admit any signed-in member and carry no presence.
+- Once its captured token has lapsed (5 s skew), or when it recorded no expiry at all, a socket
+  holding such a room is closed with `4401` without a probe, and the reconnect's handshake captures
+  the session's current token, pin and authorities. A socket holding only authentication-only rooms,
+  or none, stays open: those rooms admit any signed-in member and carry no presence.
+- When the HTTP session a socket was opened under ends — a logout, an expiry, a termination — the
+  socket is closed with `4401` at once (`LiveSyncWebSocketHandler#onHttpSessionEnded` on Spring
+  Session's `SessionDestroyedEvent`, matched by the session id the handshake recorded). The client's
+  reconnect then carries no session and is refused.
 - Otherwise its checked rooms are re-checked at most every two minutes per socket
   (`LiveSyncSubscriptions.REAUTHORIZE_INTERVAL`), with the same authorizer, captured values and
   executor as a subscribe, never per frame. An explicit deny evicts the socket from that room: it
@@ -1738,6 +1746,11 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [ ] A socket holding a checked room is closed with `4401` by the sweep once its captured token
   lapses, without a subscribe and without a probe; a room whose re-check allows, or reaches no
   verdict, stays joined, and no room is re-checked more than once per interval.
+- [x] A handshake without a usable token — none, a failed refresh, an expired one or one without an
+  expiry — captures no token, authorities or member id; a socket holding a checked room without a
+  recorded expiry is closed with `4401` by the sweep.
+- [x] The end of an HTTP session (logout or expiry) closes every socket opened under it with `4401`
+  and leaves the sockets of other sessions open.
 - [ ] A presence frame sent while its `subscribe` is still being authorized shows no dot.
 - [x] A reconnect never overwrites an edited, unsaved form in a live-synced section, even with the
   focus elsewhere; the held-back section refreshes once the form is saved or reset, and sections
@@ -1749,14 +1762,16 @@ whitelists, publish-without-subscription, per-session rate limit, topic cap, clo
 F2/#1243 abuse bounds: per-user socket cap accept/refuse/decrement/per-user, per-topic publish
 throttle across publishers, idle-bucket reaping, the keepalive sweep and the socket-lifetime timer,
 plus the re-authorization of joined rooms: eviction with the terminal `denied`, the sweep's `4401`
-on a lapsed or rejected token, a kept room on an allow, an indeterminate verdict or a saturated
-executor, one check per interval, presence only for a held room, and no re-check outcome logged at
-`WARN`) ·
+on a lapsed, rejected or missing token expiry, a kept room on an allow, an indeterminate verdict or a
+saturated executor, one check per interval, presence only for a held room, no re-check outcome
+logged at `WARN`, and the `4401` close of every socket of an ended HTTP session) ·
 `LiveSyncTopicTest` + `LiveSyncSectionMapParityTest` (topic-class parsing/exhaustiveness + seam-map
 parity) · `LiveSyncKeepaliveEdgeTimeoutParityTest` (the keepalive interval against the edge's
 `proxy_read_timeout`) · `LiveSyncSubscriptionAuthorizerTest` (per-topic allow/deny/fail-open incl.
 requester-refused queue + bank dual-auth matrix) · `LiveSyncSyncHandshakeInterceptorTest` (the
-token comes from the authorized-client manager with the handshake's request and response) ·
+token comes from the authorized-client manager with the handshake's request and response; the
+authorities and member id are captured only with a live expiring token; the HTTP session id is
+recorded) ·
 `RedisLiveSyncFanoutTest` +
 `RedisLiveSyncFanoutIntegrationTest` (publish-once, origin skip, Redis-down degradation, plus the
 presence channel: snapshot serialisation, channel-based dispatch, empty-snapshot forwarding,

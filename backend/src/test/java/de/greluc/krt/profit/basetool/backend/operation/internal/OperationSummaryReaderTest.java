@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.OperationLinkability;
 import java.util.List;
 import java.util.Map;
@@ -36,13 +36,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Verifies the operation module's answers to the mission module: the embedded summaries are keyed
- * by id, and a link follows the operation's edit rule (REQ-MISSION-034).
+ * Verifies the operation module's answers to the mission module: the operation references a mission
+ * names are keyed by id and read without the operation's read gate, and a link follows the
+ * operation's edit rule (REQ-MISSION-034).
  */
 @ExtendWith(MockitoExtension.class)
 class OperationSummaryReaderTest {
-
-  private static final UUID UNIT = UUID.fromString("55555555-5555-5555-5555-555555555555");
 
   @Mock private OperationRepository operationRepository;
   @Mock private OperationAccessPolicy operationAccessPolicy;
@@ -58,16 +57,14 @@ class OperationSummaryReaderTest {
   }
 
   @Test
-  void operations_keyTheSummariesOfTheExistingOperationsById() {
+  void operations_keyTheReferencesOfTheExistingOperationsById() {
     UUID existing = UUID.randomUUID();
     UUID unknown = UUID.randomUUID();
     List<UUID> ids = List.of(existing, unknown);
-    MissionOperationSummary summary =
-        new MissionOperationSummary(
-            existing, "Op", null, "ACTIVE", UNIT, "Unit", "U", 0L, null, null);
-    when(operationRepository.findSummaries(ids)).thenReturn(List.of(summary));
+    MissionOperationReferenceDto reference = new MissionOperationReferenceDto(existing, "Op");
+    when(operationRepository.findMissionReferences(ids)).thenReturn(List.of(reference));
 
-    assertThat(reader.operations(ids)).isEqualTo(Map.of(existing, summary));
+    assertThat(reader.operations(ids)).isEqualTo(Map.of(existing, reference));
     verifyNoInteractions(operationAccessPolicy);
   }
 
