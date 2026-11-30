@@ -22,18 +22,18 @@
 </nav>
 
 <!--/* The type picker of one text: the chosen ship types as removable chips and a search to add one. */-->
-<div th:fragment="typePicker(text, chosen)" class="loaner-picker" data-loaner-picker>
-    <ul class="loaner-picker__chips" data-loaner-picker-chips
+<div th:fragment="typePicker(text, chosen)" class="chip-picker" data-loaner-picker>
+    <ul class="chip-picker__chips" data-loaner-picker-chips
         th:attr="aria-label=#{admin.loanerMatrix.picker.chosen(${text.text})}">
-        <li th:each="type : ${chosen}" class="chip chip--data loaner-picker__chip"
+        <li th:each="type : ${chosen}" class="chip chip--data chip-picker__chip"
             th:attr="data-ship-type-id=${type.id}">
             <span th:text="${type.name}">Nautilus</span>
-            <button type="button" class="loaner-picker__remove" data-trigger="loaner-picker-remove"
+            <button type="button" class="chip-picker__remove" data-trigger="loaner-picker-remove"
                     th:attr="aria-label=#{admin.loanerMatrix.picker.remove(${type.name})},title=#{admin.loanerMatrix.picker.remove(${type.name})}"
             ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button>
         </li>
     </ul>
-    <select class="loaner-picker__add" data-loaner-picker-add
+    <select data-loaner-picker-add
             th:attr="data-loaner-kind=${text.kind},aria-label=#{admin.loanerMatrix.picker.add(${text.text})},data-combobox-placeholder=#{admin.loanerMatrix.picker.placeholder},data-combobox-no-results=#{admin.loanerMatrix.picker.noResults},data-combobox-loading=#{admin.loanerMatrix.picker.loading}">
         <option value="" th:text="#{admin.loanerMatrix.picker.placeholder}">Schiffstyp suchen &hellip;</option>
     </select>

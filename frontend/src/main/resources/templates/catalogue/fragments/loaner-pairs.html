@@ -85,7 +85,7 @@
                     </tbody>
                 </table>
             </div>
-            <p th:if="${#lists.isEmpty(granting.pairs)}" class="muted loaner-pairs__none"
+            <p th:if="${#lists.isEmpty(granting.pairs)}" class="text-muted loaner-pairs__none"
                th:text="#{admin.loanerMatrix.pairs.none}">Der Artikel nennt f&uuml;r diesen Typ keinen Loaner.</p>
             <div class="loaner-pairs__grant" data-loaner-pair-grant
                  th:attr="data-ship-type-id=${granting.shipType.id},data-ship-type-name=${granting.shipType.name}">

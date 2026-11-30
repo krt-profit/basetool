@@ -73,12 +73,12 @@
                         <span class="chip" th:classappend="${overview.lastRead.status == 'FAILED'} ? 'chip--danger' : (${overview.lastRead.status == 'PARTIAL'} ? 'chip--warning' : (${overview.lastRead.status == 'RUNNING'} ? 'chip--info' : 'chip--success'))"
                               th:text="#{${'admin.loanerMatrix.reads.status.' + overview.lastRead.status}}">Neue Revision</span>
                     </th:block>
-                    <span th:if="${overview.lastRead == null}" class="muted" th:text="#{admin.loanerMatrix.reads.never}">Noch nicht gelesen</span>
+                    <span th:if="${overview.lastRead == null}" class="text-muted" th:text="#{admin.loanerMatrix.reads.never}">Noch nicht gelesen</span>
                 </dd>
                 <dt th:text="#{admin.loanerMatrix.reads.next}">N&auml;chster Lesevorgang</dt>
                 <dd data-testid="loaner-next-read">
                     <span th:if="${overview.nextReadAt != null}" class="utc-time" th:text="${overview.nextReadAt}">2026-12-01T06:00:00Z</span>
-                    <span th:if="${overview.nextReadAt == null}" class="muted" th:text="#{admin.loanerMatrix.reads.nextUnknown}">Nach dem Start</span>
+                    <span th:if="${overview.nextReadAt == null}" class="text-muted" th:text="#{admin.loanerMatrix.reads.nextUnknown}">Nach dem Start</span>
                 </dd>
                 <dt th:text="#{admin.loanerMatrix.reads.source}">Quelle</dt>
                 <dd>

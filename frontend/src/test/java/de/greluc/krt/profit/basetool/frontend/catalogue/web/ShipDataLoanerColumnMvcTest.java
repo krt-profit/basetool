@@ -102,7 +102,8 @@ class ShipDataLoanerColumnMvcTest {
     String html = results();
 
     assertThat(row(html, KRAKEN))
-        .contains("data-testid=\"ship-type-loaners-grants\"", ">Gew\u00e4hrt<")
+        .contains("class=\"chip-line\" data-testid=\"ship-type-loaners-grants\"")
+        .containsPattern("class=\"chip-line__key\">Gew\u00e4hrt<")
         .containsSubsequence("<strong>Carrack</strong>", "<strong>Polaris</strong>")
         .doesNotContain("ship-type-loaners-for", "ship-type-loaners-none");
     assertThat(row(html, POLARIS))
@@ -133,15 +134,16 @@ class ShipDataLoanerColumnMvcTest {
             "chip--primary[^>]*data-mark=\"OWN_ENTRY\">\\s*<strong>Carrack</strong>\\s*"
                 + "<span[^>]*>eigener Eintrag</span>")
         .containsPattern(
-            "chip--muted sd-loaner--idle\"[^>]*data-mark=\"SWITCHED_OFF\">\\s*"
-                + "<strong class=\"sd-loaner__name--off\">Mole</strong>\\s*"
+            "class=\"chip chip--data chip--off\"[^>]*data-mark=\"SWITCHED_OFF\">\\s*"
+                + "<strong>Mole</strong>\\s*"
                 + "<span[^>]*>abgeschaltet</span>")
         .containsPattern(
-            "data-mark=\"ARTICLE\">\\s*<strong>Polaris</strong>\\s*<span[^>]*>Artikel</span>");
+            "class=\"chip chip--data\"[^>]*data-mark=\"ARTICLE\">\\s*<strong>Polaris</strong>\\s*"
+                + "<span[^>]*>Artikel</span>");
     assertThat(row(html, HULL_E))
         .containsPattern(
-            "sd-loaner--idle\"[^>]*data-mark=\"RESTING\">\\s*<strong>Arrow</strong>\\s*"
-                + "<span[^>]*>ruht</span>");
+            "class=\"chip chip--data chip--idle\"[^>]*data-mark=\"RESTING\">\\s*"
+                + "<strong>Arrow</strong>\\s*<span[^>]*>ruht</span>");
     assertThat(row(html, POLARIS))
         .contains("data-testid=\"ship-type-loaners-for\"")
         .containsPattern("data-mark=\"ARTICLE\">\\s*<strong>Kraken</strong>");

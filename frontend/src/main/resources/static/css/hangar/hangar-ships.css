@@ -60,17 +60,6 @@
         font-size: var(--fs-2xs);
         font-variant-numeric: tabular-nums;
     }
-    .hangar-row__grants {
-        display: flex;
-        align-items: center;
-        gap: var(--space-1);
-        margin-top: var(--space-1);
-        color: var(--color-info-text);
-        font-size: var(--fs-xs);
-    }
-    .hangar-row__grants .krt-icon {
-        flex: 0 0 auto;
-    }
     .ship-unit-loaner-hint {
         margin: var(--space-2) 0 0;
     }
@@ -80,14 +69,12 @@
     .hangar-loaner-facts {
         margin: 0 0 var(--space-4);
     }
-    /* A hidden loaner listed by the switch (REQ-HANGAR-044): its content dims at the kernel's
-       disabled opacity, its chip „Ausgeblendet" and its actions stay undimmed. */
-    .hangar-table .hangar-row--hidden .hangar-row__name > :not(.hangar-row__meta),
-    .hangar-table .hangar-row--hidden .hangar-row__meta > :not(.hangar-row__hidden-chip),
-    .hangar-table .hangar-row--hidden > td:not(:first-child, .cell-actions) {
+    /* The kernel's hidden-entry rule finds the chip at most one line deep in the first cell; here it
+       sits deeper, in a meta line of the name block, so the name block's dimming lives here. */
+    .hangar-table tr.is-hidden-entry .hangar-row__name > :not(.hangar-row__meta),
+    .hangar-table tr.is-hidden-entry .hangar-row__meta > :not(.row-hidden-chip) {
         opacity: 0.45;
     }
-    .krt-switch .count-badge[hidden],
     .hangar-loaner-toggle[hidden] {
         display: none;
     }
@@ -199,14 +186,6 @@
     .ship-insurance-months[hidden] {
         display: none;
     }
-    .ship-concept-hint {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2);
-    }
-    .ship-concept-hint[hidden],
-    .ship-concept-hint .chip[hidden],
     .form-group[hidden] {
         display: none;
     }

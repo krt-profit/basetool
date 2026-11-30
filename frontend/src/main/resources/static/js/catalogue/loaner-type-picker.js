@@ -89,11 +89,11 @@ function addChip(picker, id, name) {
     }
     const label = LOANER_MATRIX_MSG.pickerRemove.replace('{0}', () => name);
     const chip = document.createElement('li');
-    chip.className = 'chip chip--data loaner-picker__chip';
+    chip.className = 'chip chip--data chip-picker__chip';
     chip.dataset.shipTypeId = id;
     krtHtml.set(
         chip,
-        krtHtml`<span>${name}</span><button type="button" class="loaner-picker__remove" data-trigger="loaner-picker-remove" aria-label="${label}" title="${label}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button>`,
+        krtHtml`<span>${name}</span><button type="button" class="chip-picker__remove" data-trigger="loaner-picker-remove" aria-label="${label}" title="${label}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button>`,
     );
     chips.append(chip);
 }
