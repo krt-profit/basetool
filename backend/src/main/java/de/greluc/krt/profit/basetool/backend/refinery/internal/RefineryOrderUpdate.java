@@ -36,23 +36,36 @@ import org.jetbrains.annotations.Nullable;
  * <p>Which of them are applied is decided by the request's parts; the references are shallow and
  * resolved by the service.
  *
- * @param location the refinery location, or {@code null} to keep the current one
- * @param missionId the mission to link, or {@code null} to unlink unless {@code
- *     missionReferenceWithoutId} is set
- * @param missionReferenceWithoutId whether the request named a mission without an id, which leaves
- *     the current link as it is
- * @param startedAt the run's start, or {@code null} for now
- * @param durationMinutes the run's duration in minutes
- * @param expenses the refining expenses
- * @param otherExpenses further expenses
- * @param oreSales the ore sales
- * @param refiningMethod the refining method; {@code null} clears it, one without an id keeps the
- *     current one
- * @param status the new status, or {@code null} to keep the current one
- * @param goods every good the order holds afterwards, transient with id-only material references,
- *     or {@code null} when the update supplies no goods and the held goods stay as they are
- * @param gameDataVersion the echoed game-data counter
- * @param financesVersion the echoed finances counter
+ * <dl>
+ *   <dt>{@code location}
+ *   <dd>the refinery location, or {@code null} to keep the current one
+ *   <dt>{@code missionId}
+ *   <dd>the mission to link, or {@code null} to unlink unless {@code missionReferenceWithoutId} is
+ *       set
+ *   <dt>{@code missionReferenceWithoutId}
+ *   <dd>whether the request named a mission without an id, which leaves the current link as it is
+ *   <dt>{@code startedAt}
+ *   <dd>the run's start, or {@code null} for now
+ *   <dt>{@code durationMinutes}
+ *   <dd>the run's duration in minutes
+ *   <dt>{@code expenses}
+ *   <dd>the refining expenses
+ *   <dt>{@code otherExpenses}
+ *   <dd>further expenses
+ *   <dt>{@code oreSales}
+ *   <dd>the ore sales
+ *   <dt>{@code refiningMethod}
+ *   <dd>the refining method; {@code null} clears it, one without an id keeps the current one
+ *   <dt>{@code status}
+ *   <dd>the new status, or {@code null} to keep the current one
+ *   <dt>{@code goods}
+ *   <dd>every good the order holds afterwards, transient with id-only material references, or
+ *       {@code null} when the update supplies no goods and the held goods stay as they are
+ *   <dt>{@code gameDataVersion}
+ *   <dd>the echoed game-data counter
+ *   <dt>{@code financesVersion}
+ *   <dd>the echoed finances counter
+ * </dl>
  */
 @Builder
 public record RefineryOrderUpdate(

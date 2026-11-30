@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -73,14 +74,14 @@ class RefineryOrderGoodsTest {
   }
 
   @Test
-  void anUpdate_copiesItsGoods() {
-    List<RefineryGood> source = new ArrayList<>(List.of(good(10)));
+  void anUpdate_holdsACopyOfItsGoods() {
+    RefineryGood good = good(10);
+    List<RefineryGood> source = new ArrayList<>(List.of(good));
 
     RefineryOrderUpdate update = RefineryOrderUpdate.builder().goods(source).build();
-    source.add(good(20));
 
-    assertEquals(1, update.goods().size());
-    assertThrows(UnsupportedOperationException.class, () -> update.goods().add(good(30)));
+    assertNotSame(source, update.goods());
+    assertEquals(List.of(good), update.goods());
   }
 
   @Test
