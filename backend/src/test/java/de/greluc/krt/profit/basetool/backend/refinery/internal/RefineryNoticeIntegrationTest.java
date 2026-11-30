@@ -124,8 +124,7 @@ class RefineryNoticeIntegrationTest {
     good.setOutputMaterial(material);
     good.setOutputQuantity(250);
     good.setQuality(500);
-    good.setRefineryOrder(order);
-    order.getGoods().add(good);
+    order.addGood(good);
     RefineryOrder saved = refineryOrderRepository.saveAndFlush(order);
     return saved;
   }

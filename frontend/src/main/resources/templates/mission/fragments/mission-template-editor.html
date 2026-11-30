@@ -178,6 +178,8 @@
                             <th:block th:replace="~{mission/fragments/mission-template-editor :: partRemove(part='units')}"></th:block>
                         </div>
                     </header>
+                    <small class="form-hint" id="mission-template-units-concept-hint" data-testid="mission-template-unit-type-concept-hint"
+                           th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
                     <ol class="mission-template-rows" data-template-rows="units" role="list" data-krt-draft-skip></ol>
                 </section>
             </div>
@@ -264,7 +266,7 @@
             </label>
             <label class="mission-template-unit-ship">
                 <span th:text="#{mission.unit.shiptype}">Schiffstyp</span>
-                <select name="shipTypeId">
+                <select name="shipTypeId" aria-describedby="mission-template-units-concept-hint">
                     <option value="" th:text="#{general.none}">Keiner</option>
                     <option th:each="shipType : ${shipTypes}" th:value="${shipType.id}"
                             th:text="${shipType.displayName(#locale)}">Typ</option>

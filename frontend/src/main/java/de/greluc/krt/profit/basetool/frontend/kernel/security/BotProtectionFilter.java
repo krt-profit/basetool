@@ -37,8 +37,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Servlet filter that rejects known bot, scanner and exploit requests before the Spring Security
  * chain.
  *
- * <p>Applies, case-insensitively and in this order: a malformed query string (400), a bot path
- * prefix (404), a never-served file extension (404), and an unused HTTP method (405).
+ * <p>Applies, case-insensitively and in this order: a malformed query string (400), an unused HTTP
+ * method (405), a bot path prefix (404) and a never-served file extension (404). Every refusal is
+ * an empty answer rather than an error page, so it names no framework.
  */
 @Component
 @Slf4j
@@ -52,6 +53,9 @@ public class BotProtectionFilter extends OncePerRequestFilter {
    * URI path prefixes that are known to originate from automated scanners, bots, or exploit
    * attempts. Requests whose URI starts with any of these prefixes (case-insensitive) are answered
    * with HTTP 404 without further processing.
+   *
+   * <p>{@code /error} is one of them: the container's error dispatch reaches it past this filter,
+   * which skips error dispatches, so a request that names it directly only probes the framework.
    */
   static final Set<String> BOT_PATH_PREFIXES =
       Set.of(
@@ -98,7 +102,8 @@ public class BotProtectionFilter extends OncePerRequestFilter {
           "/swagger-ui",
           "/api-docs",
           "/debug",
-          "/trace");
+          "/trace",
+          "/error");
 
   /**
    * File extensions that the application never serves. Requests for files with these extensions
@@ -130,33 +135,44 @@ public class BotProtectionFilter extends OncePerRequestFilter {
     if (isMalformedQueryString(request.getQueryString())) {
       log.debug("Blocked malformed query string: {} {}", method, uri);
       recordBlocked(MetricNames.BOT_RULE_QUERY_STRING);
-      response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-      response.setContentLength(0);
+      refuse(response, HttpServletResponse.SC_BAD_REQUEST);
       return;
     }
 
     if (!ALLOWED_HTTP_METHODS.contains(method.toUpperCase())) {
       log.debug("Blocked disallowed HTTP method: {} {}", method, uri);
       recordBlocked(MetricNames.BOT_RULE_METHOD);
-      response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+      refuse(response, HttpServletResponse.SC_METHOD_NOT_ALLOWED);
       return;
     }
 
     if (isBotPath(uri)) {
       log.debug("Blocked bot/scanner path: {} {}", method, uri);
       recordBlocked(MetricNames.BOT_RULE_PATH_PREFIX);
-      response.sendError(HttpServletResponse.SC_NOT_FOUND);
+      refuse(response, HttpServletResponse.SC_NOT_FOUND);
       return;
     }
 
     if (isBotFileExtension(uri)) {
       log.debug("Blocked bot/scanner file extension: {} {}", method, uri);
       recordBlocked(MetricNames.BOT_RULE_FILE_EXTENSION);
-      response.sendError(HttpServletResponse.SC_NOT_FOUND);
+      refuse(response, HttpServletResponse.SC_NOT_FOUND);
       return;
     }
 
     filterChain.doFilter(request, response);
+  }
+
+  /**
+   * Answers with the status and an empty body, without the error dispatch that would render the
+   * framework's default error document.
+   *
+   * @param response the response to refuse
+   * @param status the refusal's HTTP status
+   */
+  private static void refuse(@NotNull HttpServletResponse response, int status) {
+    response.setStatus(status);
+    response.setContentLength(0);
   }
 
   /**

@@ -70,4 +70,16 @@ class AppVersionAdviceTest {
         version,
         "A blank version field must not surface as an empty chip in the sidebar");
   }
+
+  @Test
+  void appBuildId_isTheOpaqueIdentifierOfTheSameBuild() {
+    Properties props = new Properties();
+    props.setProperty("version", "1.2.3");
+    props.setProperty("time", "2026-11-30T09:18:52Z");
+    BuildProperties buildProperties = new BuildProperties(props);
+    AppVersionAdvice advice = new AppVersionAdvice(Optional.of(buildProperties));
+
+    assertEquals(AppBuildId.of(buildProperties), advice.appBuildId());
+    assertEquals("1.2.3", advice.appVersion());
+  }
 }

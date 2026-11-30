@@ -124,46 +124,34 @@ document.addEventListener('krt:swapped', (event) => {
 });
 
 /**
- * Sets a ship type's concept-ship override from its segmented control (REQ-P4K-081). The list is
- * re-rendered after a success; a failure puts the control back on the override the page showed,
- * and a stale counter opens the conflict confirm.
+ * Sets a ship type's concept-ship override from a press on a segment of its control
+ * (REQ-P4K-081): the arrow keys move nothing, so no override on the way is written. The list is
+ * re-rendered after a success and carries the override's new counter; a failure leaves the control
+ * on the override the page showed, and a stale counter opens the conflict confirm.
  *
- * @param {HTMLInputElement} input the radio the administrator picked
+ * @param {HTMLElement} segment the segment the administrator pressed
  */
-function changeConceptOverride(input) {
-    const setting = /** @type {HTMLElement | null} */ (input.closest('.sd-concept__setting'));
-    if (!setting) {
+function changeConceptOverride(segment) {
+    const setting = /** @type {HTMLElement | null} */ (segment.closest('.sd-concept__setting'));
+    if (!setting || segment.getAttribute('aria-pressed') === 'true') {
         return;
     }
     const i18n = shipDataI18n;
-    const state = input.value;
-    const shown = setting.dataset.state || '';
+    const state = segment.dataset.value || '';
     const name = setting.dataset.shipTypeName || '';
-    const restore = () => {
-        setting.querySelectorAll('input[type="radio"]').forEach((radio) => {
-            const r = /** @type {HTMLInputElement} */ (radio);
-            r.checked = r.value === shown;
-        });
-    };
     sections
         .write({
             method: 'POST',
             url: `/ship-data/ship-types/${encodeURIComponent(setting.dataset.shipTypeId || '')}/concept-override`,
             payload: { state, version: Number(setting.dataset.version || '0') },
-            submitter: input,
+            submitter: segment,
             toast: false,
             errorMessage: i18n.conceptError,
             conflict: shipDataConflict,
         })
         .then((result) => {
             if (!result.ok) {
-                restore();
                 return;
-            }
-            const saved = /** @type {ApiDto<'ShipTypeDto'>} */ (result.body);
-            if (saved && saved.conceptOverride) {
-                setting.dataset.state = saved.conceptOverride.state;
-                setting.dataset.version = String(saved.conceptOverride.version);
             }
             showFrontendSuccessToast(
                 (i18n[`conceptSaved.${state}`] || i18n.saved).replace('{0}', () => name),
@@ -172,16 +160,7 @@ function changeConceptOverride(input) {
         });
 }
 
-document.addEventListener('change', (event) => {
-    const input = event.target;
-    if (
-        input instanceof HTMLInputElement &&
-        input.type === 'radio' &&
-        input.closest('.sd-concept__setting')
-    ) {
-        changeConceptOverride(input);
-    }
-});
+krtEvents.on('click', 'shipdata-concept-setting', changeConceptOverride);
 
 document.addEventListener('DOMContentLoaded', () => {
     const shipTypesData = /** @type {HTMLDataListElement | null} */ (
@@ -294,7 +273,13 @@ function initShipData() {
                 onSuccess() {
                     const row = form.closest('tr');
                     if (row) {
-                        row.classList.toggle('sd-row--hidden', desired);
+                        row.classList.toggle('is-hidden-entry', desired);
+                        const chip = /** @type {HTMLElement | null} */ (
+                            row.querySelector('.row-hidden-chip')
+                        );
+                        if (chip) {
+                            chip.hidden = !desired;
+                        }
                     }
                     if (hiddenInput) {
                         hiddenInput.value = (!desired).toString();

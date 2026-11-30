@@ -22,6 +22,7 @@ import { releaseUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-c
 import { setDraftKey } from '/js/kernel/krt-drafts.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
 import { bindShipTypePicker } from '/js/hangar/ship-type-picker.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -33,7 +34,8 @@ import {
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
-import { bindLoanerVisibility } from '/js/hangar/loaner-visibility.js';
+import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
+import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 
@@ -224,25 +226,21 @@ function initMemberHangar() {
         const badge = document.getElementById('member-hangar-count');
         const total = stats ? stats.getAttribute('data-total') : null;
         if (badge && total !== null) badge.textContent = total;
-        syncHiddenCount(stats ? stats.getAttribute('data-hidden-loaners') : null);
+        syncHiddenLoanerCount(
+            document.getElementById('member-hangar-hidden-count'),
+            stats ? stats.getAttribute('data-hidden-loaners') : null,
+            message('hiddenCountTemplate'),
+        );
+        if (stats) {
+            syncKindCounts(
+                /** @type {HTMLFormElement | null} */ (
+                    document.getElementById('member-hangar-filter-form')
+                ),
+                stats,
+            );
+        }
         renderSelection();
     });
-
-    /**
-     * Shows the number of hidden loaners as the count badge of the switch „Ausgeblendete Loaner
-     * zeigen", or hides the badge when there are none (REQ-HANGAR-044).
-     *
-     * @param {string | null} hidden the count as the stats element carries it, empty or null when
-     *     it could not be read
-     */
-    function syncHiddenCount(hidden) {
-        const badge = document.getElementById('member-hangar-hidden-count');
-        if (!badge) return;
-        const count = hidden === null || hidden === '' ? 0 : Number(hidden);
-        badge.hidden = count === 0;
-        badge.textContent = String(count);
-        badge.title = count === 0 ? '' : formatMessage(message('hiddenCountTemplate'), [count]);
-    }
 
     const filterForm = /** @type {HTMLFormElement | null} */ (
         document.getElementById('member-hangar-filter-form')
@@ -465,7 +463,7 @@ function initMemberHangar() {
         );
         bulkShipIds = null;
         if (unitBulkMessage) unitBulkMessage.hidden = true;
-        if (unitLoanerHint) unitLoanerHint.hidden = !loanerUnitContext([btn]).hint;
+        if (unitLoanerHint) showFormHint(unitSelect, unitLoanerHint, loanerUnitContext([btn]).hint);
         unitCurrent = btn.getAttribute('data-org-unit-id') || '';
         unitVersion = btn.getAttribute('data-org-unit-version') || '';
         presetUnitSelect(unitSelect, unitCurrent, btn.getAttribute('data-org-unit-name') || '');
@@ -527,7 +525,7 @@ function initMemberHangar() {
                     : formatMessage(message('bulkUnitMessage'), [bulkShipIds.length]);
             unitBulkMessage.hidden = false;
         }
-        if (unitLoanerHint) unitLoanerHint.hidden = !loaners.hint;
+        if (unitLoanerHint) showFormHint(unitSelect, unitLoanerHint, loaners.hint);
         krtModal.open(unitModal);
     }
 

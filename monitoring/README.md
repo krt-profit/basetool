@@ -413,7 +413,7 @@ section above.
 | **EdgeHstsHeaderMissing** | The first response lost its `Strict-Transport-Security` header. Check the app security config and the edge for a header-stripping change. |
 | **EdgeMembersOnlyRedirectBroken** | **CRITICAL.** `/missions`, `/operations` or `/orders` stopped redirecting an anonymous browser navigation to the login — member data may be public. Check the edge cache/`location` rules and the frontend's security chain. |
 | **EdgePublicSurfaceNot200** | A page that must stay public no longer answers 200 (REQ-SEC-052). |
-| **AcmeRenewalFailing** | The `acme` unit logged more than one failed renewal in 26h (its `acme: run/renew failed` line; `scripts/check-loki-rule-signatures.py` pins that wording). Read lego's `ERROR` line in `{app="acme"}`; `no valid A records found` for a name means it must leave `ACME_HOSTS`. The edge keeps serving the old certificate until it expires, and `CertificateExpiringSoon` is the backstop. |
+| **AcmeRenewalFailing** | Every pass of the `acme` unit in the last 26h failed, at least two of them (its `acme: run/renew failed` line); the next pass that logs `acme: run/renew succeeded` clears it. `scripts/check-loki-rule-signatures.py` pins both wordings. Read lego's `ERROR` line in `{app="acme"}`; `no valid A records found` for a name means it must leave `ACME_HOSTS`. The edge keeps serving the old certificate until it expires, and `CertificateExpiringSoon` is the backstop. |
 | **DeployRolledBack / DeployFailed** | A promoted release did not ship. Read why in Loki: `{app="ops-deploy"} \|~ "rolling back\|SECURITY: cosign\|health check failed\|FATAL"`, then widen to `{app="ops-deploy"}`. **Not** `journalctl -u basetool-deploy.service`: the unit appends its output to `/var/log/basetool/deploy.log`. Determine the cause before re-promoting. |
 | **DeployHealthRestartFailing** | The deployed release could not be restored: a container runs the target image but is unhealthy and the targeted restart will not stick, or (since 2026-09-25) a re-apply of the deployed release — a drift re-apply after a missing container or a wrong image, or (since 2026-09-26) an operator's `deploy.sh --reapply` — did not bring it up; it is retried after 300 s, doubling to 1 h. A runtime fault, deliberately not a rollback: the rollback anchors still name the release before it. `{app="ops-deploy"} \|~ "health drift\|re-appl\|did not come up"` names the service(s). |
 | **DeployHeartbeatStale** | No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those. |
@@ -477,8 +477,9 @@ would need a listen address and `--cluster.peer` on both.
 
 **One edge assertion runs outside this stack**: the daily
 [`edge-deny-probe`](../.github/workflows/edge-deny-probe.yml) GitHub Action asserts from a genuinely
-external vantage point that the Keycloak Admin Console (`/auth/admin/`) is not reachable from the
-internet and that the `/actuator` denies answer 404 (REQ-OBS-012). The internal blackbox exporter
+external vantage point that the Keycloak Admin Console (`/auth/admin/`) and the `master` realm are
+not reachable from the internet, that the `/actuator` and Grafana denies answer 404, and that each
+host sends exactly one HSTS header (REQ-OBS-012). The internal blackbox exporter
 cannot carry that signal — its traffic never arrives from a public address, and the admin allow-list
 names exactly the container-network gateways. A failing run notifies via GitHub's workflow-failure
 e-mail, not Alertmanager.

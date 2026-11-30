@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageNumbers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent})}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageNumbers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent})}">
 <head>
     <title th:text="${appTitle} + ' - ' + #{licenses.title}">Profit Basetool - Open-Source-Lizenzen</title>
     <th:block th:fragment="extraLinks">
@@ -15,8 +15,8 @@
         <p th:text="#{licenses.choice}">Bietet eine Komponente mehrere Lizenzen zur Wahl an, steht sie unter jeder davon.</p>
         <p>
             <span th:text="#{licenses.own}">Das Profit Basetool selbst steht unter der GNU General Public License v3.0.</span>
-            <a href="https://github.com/krt-profit/basetool"
-               target="_blank" rel="noopener noreferrer"
+            <a href="https://github.com/krt-profit/basetool" sec:authorize="isAuthenticated()"
+               target="_blank" rel="noopener noreferrer" data-testid="licenses-source-link"
                th:text="#{licenses.own.source}">Quelltext auf GitHub</a>
         </p>
 
@@ -26,7 +26,9 @@
 
         <th:block th:if="${ossAvailable}">
             <p class="oss-meta"
-               th:text="#{licenses.meta(${ossComponentCount}, ${#lists.size(ossGroups)}, ${appVersion})}">
+               th:text="${#authorization.expression('isAuthenticated()')}
+                   ? #{licenses.meta(${ossComponentCount}, ${#lists.size(ossGroups)}, ${appVersion})}
+                   : #{licenses.meta.counts(${ossComponentCount}, ${#lists.size(ossGroups)})}">
                 247 Komponenten &middot; 13 Lizenzen &middot; v1.9.2
             </p>
 

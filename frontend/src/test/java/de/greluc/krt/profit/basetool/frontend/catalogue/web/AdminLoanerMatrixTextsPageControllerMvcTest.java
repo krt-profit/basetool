@@ -39,12 +39,16 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMappedShipTy
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerProposalSource;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerShipTypeOptionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationResultDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextCountsDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextFlag;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextIgnoreRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextKind;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextMappingRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextStatus;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import java.util.List;
 import java.util.Locale;
@@ -295,22 +299,38 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
   private static LoanerMatrixTextDto openText() {
     LoanerMappedShipTypeDto polaris = new LoanerMappedShipTypeDto(POLARIS, "Polaris", false);
     return new LoanerMatrixTextDto(
-        OPEN_TEXT, 0, "LOANER", "Polaris", "OPEN", List.of(), polaris, "NAME_MATCH", null);
+        OPEN_TEXT,
+        0,
+        LoanerTextKind.LOANER,
+        "Polaris",
+        LoanerTextStatus.OPEN,
+        List.of(),
+        polaris,
+        LoanerProposalSource.NAME_MATCH,
+        null);
   }
 
   private static LoanerMatrixTextDto groupedText() {
     LoanerMappedShipTypeDto hullD = new LoanerMappedShipTypeDto(HULL_D, "Hull D", false);
     return new LoanerMatrixTextDto(
-        GROUPED_TEXT, 0, "SHIP", "Hull D, E", "OPEN", List.of(), hullD, "NAME_MATCH", "GROUPED");
+        GROUPED_TEXT,
+        0,
+        LoanerTextKind.SHIP,
+        "Hull D, E",
+        LoanerTextStatus.OPEN,
+        List.of(),
+        hullD,
+        LoanerProposalSource.NAME_MATCH,
+        LoanerTextFlag.GROUPED);
   }
 
   private static LoanerMatrixTextDto restingText() {
     return new LoanerMatrixTextDto(
         RESTING_TEXT,
         3,
-        "LOANER",
+        LoanerTextKind.LOANER,
         "Polaris (old)",
-        "RESTING",
+        LoanerTextStatus.RESTING,
         List.of(new LoanerMappedShipTypeDto(POLARIS, "Polaris", true)),
         null,
         null,

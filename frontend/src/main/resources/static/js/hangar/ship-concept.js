@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
+
 /**
  * Wires the concept-ship rule of a ship dialog (REQ-HANGAR-017): while the chosen type is a
- * concept ship, the dialog shows the hint with the type's status chip, offers no fitted switch and
- * fixes the origin on PLEDGE. A chosen option marks a concept ship with `data-concept-ship="true"`
+ * concept ship, the dialog shows the hint with the type's status chip, tied to the select as its
+ * description, offers no fitted switch and fixes the origin on PLEDGE. A chosen option marks a
+ * concept ship with `data-concept-ship="true"`
  * and names its status in `data-type-status` and the loaners it grants in `data-loaners`, which
  * the hint's `[data-concept-grants]` shows (REQ-HANGAR-042).
  *
@@ -49,7 +52,7 @@ export function bindConceptShipType({ typeSelect, hint, fittedRow, fitted, origi
         const option = typeSelect.selectedOptions[0];
         const concept = Boolean(option) && option.dataset.conceptShip === 'true';
         const status = concept ? option.dataset.typeStatus || '' : '';
-        if (hint) hint.hidden = !concept;
+        if (hint) showFormHint(typeSelect, hint, concept);
         chips.forEach((chip) => {
             chip.hidden = chip.dataset.typeStatusChip !== status;
         });

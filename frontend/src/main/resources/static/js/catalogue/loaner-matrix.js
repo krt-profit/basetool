@@ -25,13 +25,11 @@ import { initLoanerTexts } from '/js/catalogue/loaner-texts.js';
 import { initLoanerRevisionApply } from '/js/catalogue/loaner-revision-apply.js';
 import { initLoanerRevisionRollback } from '/js/catalogue/loaner-revision-rollback.js';
 import { initLoanerPairs } from '/js/catalogue/loaner-pairs.js';
-import { initLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
+import { holdsEditedPicker, initLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
+import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 
 /** The page's path; `/read` below it reads the article at once. */
 const PAGE_URL = '/admin/loaner-matrix';
-
-/** The HTTP status the backend answers while a sync or import holds the lock. */
-const CONFLICT = 409;
 
 /** A read may keep and apply a revision, which every tab shows. */
 const REFRESH = ['loaner-revisions', 'loaner-texts', 'loaner-pairs'];
@@ -46,7 +44,7 @@ function announceOutcome(result) {
     switch (outcome) {
         case 'NEW_REVISION':
             showFrontendSuccessToast(
-                LOANER_MATRIX_MSG.readNew.replace('{0}', String(result ? result.rows : 0)),
+                formatLoanerMessage(LOANER_MATRIX_MSG.readNew, result?.rows ?? 0),
             );
             return;
         case 'UNCHANGED':
@@ -65,7 +63,8 @@ function announceOutcome(result) {
  * its outcome toast, the texts with their type pickers, the release of a revision past the
  * half-rows threshold (REQ-HANGAR-031), the rollback to an earlier kept revision (REQ-HANGAR-039),
  * the pair overrides (REQ-HANGAR-038), and the `catalogue-admin` room every read, mapping,
- * override and apply announces in, on which the tab shown refreshes in place.
+ * override and apply announces in, on which the tab shown refreshes in place; a peer's change
+ * waits behind the live-sync pill while a type picker holds chips the administrator has not saved.
  */
 function initLoanerMatrix() {
     const sections = krtPageSections.create({
@@ -83,7 +82,16 @@ function initLoanerMatrix() {
             return window.location.pathname;
         },
         topic: 'catalogue-admin',
-        receiver: { coalesceMs: 1000 },
+        receiver: {
+            coalesceMs: 1000,
+            /**
+             * @param {string} _sectionKey the section a peer changed
+             * @param {Element | '' | null} container the section's container on this page
+             * @returns {boolean} whether the section waits
+             */
+            busyTest: (_sectionKey, container) =>
+                container ? holdsEditedPicker(container) : false,
+        },
     });
 
     initLoanerTypePickers();
@@ -109,12 +117,9 @@ function initLoanerMatrix() {
             onSuccess(body) {
                 announceOutcome(/** @type {ApiDto<'LoanerMatrixReadResultDto'> | null} */ (body));
             },
-            onError(status) {
-                if (status === CONFLICT) {
-                    showFrontendErrorToast(LOANER_MATRIX_MSG.readBusy);
-                    return true;
-                }
-                return false;
+            onConflict() {
+                showFrontendErrorToast(LOANER_MATRIX_MSG.readBusy);
+                return true;
             },
         });
     });

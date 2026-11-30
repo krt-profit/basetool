@@ -14,23 +14,22 @@
       th:classappend="${source.name() == 'OWN_ENTRY'} ? 'chip--primary' : (${source.name() == 'SWITCHED_OFF'} ? 'chip--muted' : '')"
       th:text="#{${'admin.loanerMatrix.pairs.source.' + source}}">Artikel</span>
 
-<!--/* The tab „Paare" (REQ-HANGAR-040): the granting types beside the selected type's pairs, each with its source, its setting and its flags, and below them the picker of flight-ready types with „Loaner gewähren". */-->
-<section th:fragment="pairsPanel(pairs)" class="card loaner-matrix-card loaner-pairs" data-loaner-pairs-panel
+<!--/* The tab „Paare" (REQ-HANGAR-040): the granting types as the list pane beside the selected type's pairs, each with its source, its setting and its flags, and below them the picker of flight-ready types with „Loaner gewähren"; ↑/↓ move through the types and `?type=` links to one. */-->
+<section th:fragment="pairsPanel(pairs)" class="loaner-pairs" data-loaner-pairs-panel
          aria-labelledby="loaner-pairs-title">
-    <div class="card-head">
-        <h2 id="loaner-pairs-title" class="card-title" th:text="#{admin.loanerMatrix.pairs.title}">Paare je gew&auml;hrendem Typ</h2>
-    </div>
+    <h2 id="loaner-pairs-title" class="section-title" th:text="#{admin.loanerMatrix.pairs.title}">Paare je gew&auml;hrendem Typ</h2>
     <p class="loaner-pairs__hint" th:text="#{admin.loanerMatrix.pairs.hint}">Automatisch: der Artikel entscheidet. Gew&auml;hren: ein eigener Eintrag. Nicht gew&auml;hren: ein Artikelpaar abgeschaltet. Jede &Auml;nderung wirkt sofort f&uuml;r alle Mitglieder und wird protokolliert.</p>
     <th:block th:if="${#lists.isEmpty(pairs.grantingTypes)}">
         <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='admin.loanerMatrix.pairs.empty', textKey='admin.loanerMatrix.pairs.empty.text')}"></th:block>
     </th:block>
-    <div th:unless="${#lists.isEmpty(pairs.grantingTypes)}" class="master-detail loaner-pairs__md">
-        <div class="master-list loaner-pairs__types" role="tablist" aria-orientation="vertical"
+    <div th:unless="${#lists.isEmpty(pairs.grantingTypes)}" class="master-detail master-detail--panes card card--flush loaner-pairs__md">
+        <div class="master-list loaner-pairs__types" role="tablist" aria-orientation="vertical" data-loaner-pairs-types
              th:attr="aria-label=#{admin.loanerMatrix.pairs.types}">
             <button type="button" th:each="granting, iter : ${pairs.grantingTypes}" class="master-row loaner-pairs__type"
                     role="tab" data-trigger="loaner-pairs-select" data-testid="loaner-pairs-type"
                     th:id="${'loaner-pairs-tab-' + granting.shipType.id}"
                     th:classappend="${iter.first} ? 'is-active'"
+                    th:tabindex="${iter.first} ? 0 : -1"
                     th:attr="data-granting-id=${granting.shipType.id},aria-controls=${'loaner-pairs-detail-' + granting.shipType.id},aria-selected=${iter.first}">
                 <span class="loaner-pairs__type-head">
                     <span class="cell-title" th:text="${granting.shipType.name}">Kraken</span>
@@ -61,12 +60,14 @@
                     </tr></thead>
                     <tbody>
                     <tr th:each="pair : ${granting.pairs}" data-loaner-pair data-testid="loaner-pair"
-                        th:with="pairName=${'loaner-pair-' + granting.shipType.id + '-' + pair.loanerType.id}"
-                        th:classappend="${pair.grants} ? '' : 'loaner-pair--idle'"
-                        th:attr="data-ship-type-id=${granting.shipType.id},data-loaner-type-id=${pair.loanerType.id},data-version=${pair.version},data-setting=${pair.setting},data-source=${pair.source},data-pair-label=#{admin.loanerMatrix.pairs.label(${granting.shipType.name}, ${pair.loanerType.name})}">
+                        th:with="pairName=${'loaner-pair-' + granting.shipType.id + '-' + pair.loanerType.id},
+                                 pairLabel=#{admin.loanerMatrix.pairs.label(${granting.shipType.name}, ${pair.loanerType.name})}"
+                        th:attr="data-ship-type-id=${granting.shipType.id},data-loaner-type-id=${pair.loanerType.id},data-version=${pair.version},data-setting=${pair.setting},data-source=${pair.source},data-pair-label=${pairLabel}">
                         <td th:attr="data-label=#{admin.loanerMatrix.pairs.loaner}">
                             <span class="loaner-pair__loaner">
-                                <span class="cell-title" th:text="${pair.loanerType.name}">Polaris</span>
+                                <span class="chip chip--data" data-testid="loaner-pair-name"
+                                      th:classappend="${pair.grants} ? '' : (${pair.source.name() == 'SWITCHED_OFF'} ? 'chip--off' : 'chip--idle')"
+                                      ><strong th:text="${pair.loanerType.name}">Polaris</strong></span>
                                 <th:block th:replace="~{catalogue/fragments/type-status :: chip(${pair.loanerType})}"></th:block>
                             </span>
                             <span th:unless="${#lists.isEmpty(pair.flags)}" class="loaner-pair__flags">
@@ -75,11 +76,13 @@
                         </td>
                         <td th:attr="data-label=#{admin.loanerMatrix.pairs.source}"><span th:replace="~{catalogue/fragments/loaner-pairs :: source(${pair.source})}"></span></td>
                         <td class="loaner-pair__setting" th:attr="data-label=#{admin.loanerMatrix.pairs.setting}">
-                            <th:block th:replace="~{kernel/fragments/components :: segmented(name=${pairName}, labelKey='admin.loanerMatrix.pairs.setting',
+                            <th:block th:replace="~{kernel/fragments/components :: segmentedButtons(name=${pairName},
+                                label=#{admin.loanerMatrix.pairs.setting.group(${pairLabel})},
                                 variant='krt-segmented--sm loaner-pair__segmented', selected=${pair.setting.name()},
-                                options=${ {{value: 'AUTOMATIC', labelKey: 'admin.loanerMatrix.pairs.setting.AUTOMATIC', count: null},
-                                            {value: 'GRANT', labelKey: 'admin.loanerMatrix.pairs.setting.GRANT', count: null},
-                                            {value: 'DO_NOT_GRANT', labelKey: 'admin.loanerMatrix.pairs.setting.DO_NOT_GRANT', count: null}} })}"></th:block>
+                                options=${ {{value: 'AUTOMATIC', labelKey: 'admin.loanerMatrix.pairs.setting.AUTOMATIC'},
+                                            {value: 'GRANT', labelKey: 'admin.loanerMatrix.pairs.setting.GRANT'},
+                                            {value: 'DO_NOT_GRANT', labelKey: 'admin.loanerMatrix.pairs.setting.DO_NOT_GRANT'}} },
+                                trigger='loaner-pair-setting')}"></th:block>
                         </td>
                     </tr>
                     </tbody>

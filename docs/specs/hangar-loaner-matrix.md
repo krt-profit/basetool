@@ -186,7 +186,8 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   `ShipTypeMatcher#resolveImport`) proposes the canonical row of the one ship the text finds: a ship
   text among every ship type, a loaner text only among the flight-ready game types. A text that finds
   no ship or several has no proposal. The proposal names its source (`NAME_MATCH`, „Vorschlag aus
-  dem Namensvergleich"); the RSI-identity proposal of p4kx's curated sources joins with its slice.
+  dem Namensvergleich"), the only source of proposals while the catalogue holds no RSI identities
+  from p4kx's curated sources.
 - **Flagged texts.** A grouped form — a text with a comma, "+", "&", "/", or the word "and" or
   "Variants" („Hull D, E", „Pulse (+ LX)", „Idris-M & P", „600i Explorer and Executive",
   „G12 Variants") — and an open text without a proposal are *flagged* (`GROUPED`, `NO_PROPOSAL`)

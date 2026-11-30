@@ -21,7 +21,9 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-marks.js';
 import { chosenShipTypeIds, enhanceLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
+import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 
 /** The texts' write routes, below which each text's mapping and ignore lie. */
 const TEXTS_URL = '/admin/loaner-matrix/texts';
@@ -51,21 +53,6 @@ const editing = new Set();
 const selected = new Set();
 
 /**
- * Fills the placeholders of a message.
- *
- * @param {string} template the message with {0}, {1}, … placeholders
- * @param {...(string | number)} values the values in placeholder order
- * @returns {string} the filled message
- */
-function format(template, ...values) {
-    return values.reduce(
-        (/** @type {string} */ text, value, index) =>
-            text.replace(`{${index}}`, () => String(value)),
-        template,
-    );
-}
-
-/**
  * Returns the text row around an element.
  *
  * @param {Element} el an element inside the row
@@ -86,7 +73,8 @@ function versionOf(row) {
 }
 
 /**
- * Opens or closes a row's editor on the tab „Texte"; an opened editor's search becomes a combobox.
+ * Opens or closes a row's editor on the tab „Texte"; an opened editor's search becomes a combobox,
+ * and a closed one lets a peer's change that waited for its chips through.
  *
  * @param {HTMLElement} row the text row
  * @param {boolean} open whether the editor shows
@@ -104,6 +92,7 @@ function setEditing(row, open) {
         enhanceLoanerTypePickers(row);
     } else {
         editing.delete(id);
+        document.dispatchEvent(new CustomEvent(UNSAVED_CLEARED_EVENT, { detail: {} }));
     }
 }
 
@@ -171,7 +160,7 @@ function updateSelection() {
         card.querySelector('[data-loaner-selected-count]')
     );
     if (counter) {
-        counter.textContent = format(
+        counter.textContent = formatLoanerMessage(
             LOANER_MATRIX_MSG.selectedCount,
             count,
             counter.dataset.selectable || '0',
@@ -267,7 +256,7 @@ export function initLoanerTexts(sections) {
             button,
             `${TEXTS_URL}/${encodeURIComponent(row.dataset.textId || '')}/mapping`,
             { version: versionOf(row), shipTypeIds },
-            format(message, row.dataset.text || ''),
+            formatLoanerMessage(message, row.dataset.text || ''),
         );
     }
 
@@ -294,7 +283,7 @@ export function initLoanerTexts(sections) {
             button,
             `${TEXTS_URL}/${encodeURIComponent(id)}/ignore`,
             { version: versionOf(row) },
-            format(LOANER_MATRIX_MSG.textIgnored, row.dataset.text || ''),
+            formatLoanerMessage(LOANER_MATRIX_MSG.textIgnored, row.dataset.text || ''),
         );
     });
 
@@ -337,7 +326,7 @@ export function initLoanerTexts(sections) {
             button,
             `${TEXTS_URL}/confirm`,
             { texts },
-            format(LOANER_MATRIX_MSG.textsConfirmed, texts.length),
+            formatLoanerMessage(LOANER_MATRIX_MSG.textsConfirmed, texts.length),
         );
     });
 

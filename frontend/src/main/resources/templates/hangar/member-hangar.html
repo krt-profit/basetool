@@ -68,6 +68,8 @@
         <form id="member-hangar-filter-form" class="no-track" role="search" method="get"
               th:action="@{/admin/members/{id}/hangar(id=${memberId})}">
             <div class="toolbar">
+                <th:block th:replace="~{kernel/fragments/components :: segmented(name='kind', labelKey='hangar.kind.label', selected=${kind},
+                    options=${ {{value: '', labelKey: 'filter.all'}, {value: 'SHIP', labelKey: 'hangar.kind.ships', count: shipKindCount}, {value: 'LOANER', labelKey: 'hangar.kind.loaners', count: loanerKindCount}} })}"></th:block>
                 <th:block th:replace="~{hangar/fragments/loaner :: hiddenSwitch('member-hangar', ${showHidden}, ${hiddenLoanerCount})}"></th:block>
             </div>
             <input type="hidden" name="size" th:value="${pageSize}">
@@ -75,6 +77,7 @@
         <div id="member-hangar-results" class="card card--flush" th:data-live-sync-topic="${memberHangarLiveSyncTopic}">
         <th:block th:fragment="memberHangarResults">
             <div hidden id="member-hangar-stats" th:data-total="${shownCount}"
+                 th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
                  th:data-hidden-loaners="${hiddenLoanerCount}"></div>
             <div class="table-responsive" th:if="${!#lists.isEmpty(ships)}">
                 <table class="data-table data-table--stack hangar-table">
@@ -179,8 +182,12 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(ships) and error == null}">
+            <th:block th:if="${#lists.isEmpty(ships) and error == null and kind == ''}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='memberHangar.empty', textKey='memberHangar.empty.text')}"></th:block>
+            </th:block>
+            <th:block th:if="${#lists.isEmpty(ships) and error == null and kind != ''}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
+                    actionHref=@{/admin/members/{id}/hangar(id=${memberId},size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>
 
             <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${shipsPage}, baseUrl=${paginationBaseUrl})}"></th:block>
@@ -227,7 +234,7 @@
                         <span th:each="man : ${manufacturers}" th:data-manufacturer-mark-id="${man.id}" hidden
                               th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${man})}"></span>
                     </div>
-                    <p th:replace="~{hangar/fragments/ship-type-picker :: conceptHint}"></p>
+                    <p th:replace="~{hangar/fragments/ship-type-picker :: conceptHint('member-ship-concept-hint')}"></p>
                 </div>
                 <div class="form-group">
                     <label for="member-ship-name" th:text="#{hangar.ship.name}">Name</label>
@@ -252,7 +259,7 @@
                         <option th:each="loc : ${locations}" th:value="${loc.id}" th:text="${loc.name}"></option>
                     </select>
                 </div>
-                <div class="form-group flex-gap-sm" id="member-ship-fitted-row" data-testid="member-ship-fitted-row">
+                <div class="form-group flex-gap-sm ship-fitted-row" id="member-ship-fitted-row" data-testid="member-ship-fitted-row">
                     <input type="checkbox" id="member-ship-fitted" name="fitted">
                     <label for="member-ship-fitted" class="ship-fitted-label" th:text="#{hangar.ship.fitted.label}">Fitted (Einsatzbereit)</label>
                 </div>
@@ -278,14 +285,14 @@
                     <p id="member-ship-unit-bulk-message" class="ship-unit-bulk-message" data-testid="member-hangar-unit-bulk-message" hidden></p>
                     <div class="form-group">
                         <label for="member-ship-unit-select" th:text="#{hangar.ship.owning_unit}">Einheit</label>
-                        <select id="member-ship-unit-select" name="orgUnitId" data-testid="member-hangar-unit-select">
+                        <select id="member-ship-unit-select" name="orgUnitId" data-testid="member-hangar-unit-select" aria-describedby="member-ship-unit-hint">
                             <option value="" th:text="#{hangar.ship.unit.none}">Keine Einheit</option>
                             <option th:each="o : ${ownerOptions}" th:value="${o.orgUnitId()}"
                                     th:text="${o.orgUnitShorthand() != null ? o.orgUnitName() + ' (' + o.orgUnitShorthand() + ')' : o.orgUnitName()}">Alpha (ALP)</option>
                         </select>
                     </div>
-                    <p class="form-hint m-0" th:text="#{memberHangar.unit.hint}">Zur Wahl stehen die Einheiten des Mitglieds. Das Mitglied wird benachrichtigt.</p>
-                    <p class="form-hint ship-unit-loaner-hint" data-loaner-unit-hint data-testid="member-hangar-unit-loaner-hint" hidden th:text="#{hangar.ship.unit.loanerHint}">Ein Loaner beh&auml;lt seine Einheit, auch wenn das gew&auml;hrende Schiff die Einheit wechselt.</p>
+                    <p class="form-hint m-0" id="member-ship-unit-hint" th:text="#{memberHangar.unit.hint}">Zur Wahl stehen die Einheiten des Mitglieds. Das Mitglied wird benachrichtigt.</p>
+                    <p class="form-hint ship-unit-loaner-hint" id="member-ship-unit-loaner-hint" data-loaner-unit-hint data-testid="member-hangar-unit-loaner-hint" hidden th:text="#{hangar.ship.unit.loanerHint}">Ein Loaner beh&auml;lt seine Einheit, auch wenn das gew&auml;hrende Schiff die Einheit wechselt.</p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost close-member-ship-unit" th:text="#{general.cancel}">Abbrechen</button>

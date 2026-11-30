@@ -751,7 +751,9 @@ Within about five minutes the timer fires `deploy.sh`, which:
    unit whose rendered `env.d/<svc>.env` differs from the file it replaced counts as **re-defined**,
    exactly like a changed unit file (`env.d: <svc>.env differs from the one it replaced → <svc> is
    re-defined …` in the log, and under `unit definitions […]`): a container reads its
-   `EnvironmentFile=` only when it is created;
+   `EnvironmentFile=` only when it is created. `acme` is re-defined the same way when the delivered
+   `docker/acme/` differs from the live tree (`docker/acme differs from the one it replaces → acme is
+   re-defined …`), because its shell reads the loop only when the container starts (REQ-OPS-026);
 5. writes the digest-pin record and the per-service pin drop-ins — after the config, so a release
    the stateful-infra gate holds back leaves no pin behind — pulls the three app images, swaps a
    moved provider JAR into `keycloak/providers/` when it differs byte for byte from the live one (the
@@ -1997,9 +1999,12 @@ idles. The certificate names exactly `ACME_HOSTS` (`LEGO_FORCE_CERT_DOMAINS` in 
 environment): after a host is removed from the list, the next deploy re-renders `acme.env`, restarts
 `acme`, and its first pass issues a certificate without that name, whatever the remaining validity.
 Remove a name from `ACME_HOSTS` **before** its DNS record — a name without an address record fails
-the whole order. The edge cannot be signalled by `acme`; `deploy.sh` fingerprints the served certificates
-through the edge every tick and recreates it when they change, so a renewal is live within one tick.
-`AcmeRenewalFailing` and `CertificateExpiringSoon` watch both halves.
+the whole order. A release that changes `docker/acme/` restarts `acme` as well: its shell reads the
+loop only when the container starts, so `deploy.sh` re-defines the unit whenever the delivered tree
+differs from the live one, and again when a rollback puts the previous tree back. The edge cannot be
+signalled by `acme`; `deploy.sh` fingerprints the served certificates through the edge every tick
+and recreates it when they change, so a renewal is live within one tick. `AcmeRenewalFailing` and
+`CertificateExpiringSoon` watch both halves.
 
 ```bash
 ${UPOD} logs --since 24h acme                     # the last renewal pass
@@ -2015,8 +2020,10 @@ casually. `edge-certs` and `edge-acme-state` exist only in `basetool`'s volume s
 
 The console, `https://profit-base.online/auth/admin`, is on the public vhost but locked to the host
 itself: `location ^~ /auth/admin` in `docker/edge/conf.d/10-frontend.conf.template` allows only
-the container-bridge gateways and — rendered by `render-and-run.sh` whenever the listeners speak
-PROXY protocol — `127.0.0.1` and `::1`, then `deny all`. Behind haproxy, a connection that
+the container-bridge gateways (`docker/edge/include/admin-allow.conf`) and — rendered by
+`render-and-run.sh` whenever the listeners speak PROXY protocol — `127.0.0.1` and `::1`, then
+`deny all`. `location ^~ /auth/realms/master` includes the same list, because the console signs in
+through the `master` realm and nothing else uses it (ADR-0424). Behind haproxy, a connection that
 originates on the host arrives as loopback, and loopback can only be produced by a process already
 on the host. `EDGE_ADMIN_ALLOW` can add literal addresses, never a prefix.
 
@@ -2038,7 +2045,7 @@ A `127.0.0.1 profit-base.online` hosts entry works too, and sends the entire web
 tunnel while it is in place. A **403** means the allow-list and the arrival address disagree — read
 the edge log for `access forbidden by rule, client: …`. The console still requires Keycloak's own
 admin login; the lock-down keeps the login form off the internet. `edge-deny-probe.yml` checks
-daily that it answers 403/404 from outside.
+daily that the console and the `master` realm answer 403/404 from outside.
 
 ---
 

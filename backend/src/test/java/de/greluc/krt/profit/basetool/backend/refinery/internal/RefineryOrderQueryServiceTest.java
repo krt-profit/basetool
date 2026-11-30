@@ -51,7 +51,6 @@ import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import java.time.Instant;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -320,10 +319,11 @@ class RefineryOrderQueryServiceTest {
       Material pieceMat = materialWithType(pieceMaterialId, QuantityType.PIECE);
 
       RefineryOrder order1 = new RefineryOrder();
-      order1.setGoods(new HashSet<>(Set.of(good(scuMat, 100, 250), good(pieceMat, 50, 7))));
+      order1.addGood(good(scuMat, 100, 250));
+      order1.addGood(good(pieceMat, 50, 7));
 
       RefineryOrder order2 = new RefineryOrder();
-      order2.setGoods(new HashSet<>(Set.of(good(scuMat, 100, 150))));
+      order2.addGood(good(scuMat, 100, 150));
 
       when(refineryOrderRepository.findOwnedWithGoodsByStatusIn(
               OWNER_ID, List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS)))
@@ -345,25 +345,21 @@ class RefineryOrderQueryServiceTest {
     }
 
     @Test
-    void skipsNullMaterialNullQualityNullQuantityNonPositiveScuAndNullGoods() {
+    void skipsNullMaterialNullQualityNullQuantityNonPositiveScuAndOrdersWithoutGoods() {
       Material scuMat = materialWithType(scuMaterialId, QuantityType.SCU);
 
-      RefineryGood valid = good(scuMat, 100, 300);
-      RefineryGood nullMaterial = good(null, 100, 200);
-      RefineryGood nullQuality = good(scuMat, null, 200);
-      RefineryGood nullQuantity = good(scuMat, 100, null);
-      RefineryGood zeroScu = good(scuMat, 100, 0);
-
       RefineryOrder order = new RefineryOrder();
-      order.setGoods(
-          new HashSet<>(Set.of(valid, nullMaterial, nullQuality, nullQuantity, zeroScu)));
+      order.addGood(good(scuMat, 100, 300));
+      order.addGood(good(null, 100, 200));
+      order.addGood(good(scuMat, null, 200));
+      order.addGood(good(scuMat, 100, null));
+      order.addGood(good(scuMat, 100, 0));
 
-      RefineryOrder nullGoodsOrder = new RefineryOrder();
-      nullGoodsOrder.setGoods(null);
+      RefineryOrder orderWithoutGoods = new RefineryOrder();
 
       when(refineryOrderRepository.findOwnedWithGoodsByStatusIn(
               OWNER_ID, List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS)))
-          .thenReturn(List.of(order, nullGoodsOrder));
+          .thenReturn(List.of(order, orderWithoutGoods));
 
       List<CraftabilitySlice> slices = service.pendingYieldSlices(OWNER_ID);
 

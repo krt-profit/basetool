@@ -3,8 +3,10 @@ import com.github.gradle.node.npm.task.NpxTask
 import com.github.gradle.node.task.NodeTask
 import de.greluc.krt.profit.basetool.conventions.GenerateWireRecords
 import de.greluc.krt.profit.basetool.conventions.OssLicensePolicy
+import de.greluc.krt.profit.basetool.conventions.ShippedLicenseReport
 import de.greluc.krt.profit.basetool.conventions.backendModuleDirectories
 import de.greluc.krt.profit.basetool.conventions.registerNodeScriptTest
+import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 buildscript {
   dependencies {
@@ -160,12 +162,12 @@ val generatedOssLicenses = layout.buildDirectory.dir("generated/oss-licenses")
 val generateOssLicenses =
   tasks.register("generateOssLicenses") {
     group = "build"
-    description = "Merges the shipped modules' Licensee reports into oss/oss-licenses.json."
+    description = "Merges the shipped modules' licence reports into oss/oss-licenses.json."
 
     val moduleReports =
       files(
         ossLicenseReportFiles,
-        tasks.named("exportLicenseeReport").map { it.outputs.files.asFileTree },
+        tasks.named<ShippedLicenseReport>("shippedLicenseReport").flatMap { it.report },
       )
     val bundledComponents = file("oss-bundled-components.json")
     val urlAliases = OssLicensePolicy.urlAliases
@@ -290,8 +292,18 @@ val backendDtoMirrorTrees = backendModuleDirectories().map { it.dir("src/main/ja
 
 val updateSnapshots = providers.gradleProperty("updateSnapshots").map { "true" }.orElse("false")
 
+val frontendBootJar = tasks.named<BootJar>("bootJar").flatMap { it.archiveFile }
+
 tasks.named<Test>("test") {
   systemProperty("basetool.updateSnapshots", updateSnapshots.get())
+
+  val bootJar = frontendBootJar
+  inputs.file(bootJar).withPropertyName("frontendBootJar").withPathSensitivity(PathSensitivity.NONE)
+  jvmArgumentProviders.add(
+    CommandLineArgumentProvider {
+      listOf("-Dbasetool.frontendBootJar=" + bootJar.get().asFile.absolutePath)
+    },
+  )
 
   inputs
     .files(backendDtoMirrorTrees.map { fileTree(it) { include("**/*.java") } })
@@ -347,6 +359,9 @@ tasks.named<Test>("test") {
       fileTree("src/main/resources/static/fonts"),
       fileTree(layout.settingsDirectory.dir("backend/src/main/resources/fonts")),
       fileTree(layout.settingsDirectory.dir("keycloak-theme")),
+      fileTree(layout.settingsDirectory.dir("docker/maintenance")),
+      layout.settingsDirectory.file("docker/app/Dockerfile"),
+      layout.settingsDirectory.file("docker/sandbox/keycloak/Dockerfile"),
       file("oss-bundled-components.json"),
     )
     .withPropertyName("ossBundledComponentSources")
@@ -478,9 +493,11 @@ val playwrightSuiteConfig: Test.() -> Unit = {
 
 tasks.register<Test>("e2eTest") {
   description =
-    "Runs the destructive Playwright e2e flows against an isolated stack (JUnit tag: e2e)."
+    "Runs the destructive Playwright e2e flows against an isolated stack (JUnit tag: e2e);" +
+      " -Pe2e.shard=<index>/<total> runs one shard of them."
   playwrightSuiteConfig()
   useJUnitPlatform { includeTags("e2e") }
+  (findProperty("e2e.shard") as String?)?.let { systemProperty("basetool.test.shard", it) }
 }
 
 tasks.register<Test>("smokeTest") {
@@ -1249,6 +1266,28 @@ val testShipTypePickerJs =
     )
   }
 
+val testLoanerMatrixJs =
+  registerNodeScriptTest(
+    "testLoanerMatrixJs",
+    "Regression tests for the page Loaner-Matrix: the busy read, a peer change held by unsaved chips, and the message placeholders.",
+    "scripts/loaner-matrix.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
+val testLoanerPairsJs =
+  registerNodeScriptTest(
+    "testLoanerPairsJs",
+    "Regression tests for the tab Paare: a setting written only on a press, and the keyboard and link selection of a granting type.",
+    "scripts/loaner-pairs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
 val testOwnerPickerJs =
   registerNodeScriptTest(
     "testOwnerPickerJs",
@@ -1447,6 +1486,8 @@ tasks.named("check").configure {
     testBlueprintStatsJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
+    testLoanerMatrixJs,
+    testLoanerPairsJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,

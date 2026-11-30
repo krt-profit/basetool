@@ -1373,15 +1373,15 @@
                 <div class="krt-modal-body">
                 <div class="form-group">
                     <label th:text="#{mission.unit.shiptype}">Schiffstyp</label>
-                    <select name="shipTypeId" id="add-unit-shiptype">
+                    <select name="shipTypeId" id="add-unit-shiptype" aria-describedby="add-unit-shiptype-hint">
                         <option value="" selected>-</option>
                         <option th:each="st : ${allShipTypes}" th:value="${st.id}" th:text="${st.displayName(#locale)}">ShipType</option>
                     </select>
-                    <small class="form-hint" data-testid="mission-unit-type-concept-hint" th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
+                    <small class="form-hint" id="add-unit-shiptype-hint" data-testid="mission-unit-type-concept-hint" th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
                 </div>
                 <div class="form-group">
                     <label th:text="#{mission.unit.ship}">Schiff (optional)</label>
-                    <select name="shipId" id="add-unit-ship" disabled>
+                    <select name="shipId" id="add-unit-ship" disabled aria-describedby="add-unit-ship-hint">
                         <option value="" selected th:text="#{mission.unit.ship.none}">&mdash; keines &middot; nur Typ verwenden &mdash;</option>
                         <option th:each="ship : ${unitShipOptions}"
                                 th:if="${participantUserIds != null and ship.owner != null and participantUserIds.contains(ship.owner.id)}"
@@ -1390,7 +1390,7 @@
                                 th:data-type-id="${ship.shipType.id}"
                                 hidden disabled>Ship</option>
                     </select>
-                    <small class="form-hint" th:text="#{mission.unit.ship.hint}">Angeboten werden die Schiffe und Loaner der angemeldeten Teilnehmer. Ohne passendes Schiff wird die Einheit nur &uuml;ber den Schiffstyp angelegt.</small>
+                    <small class="form-hint" id="add-unit-ship-hint" th:text="#{mission.unit.ship.hint}">Angeboten werden die Schiffe und Loaner der angemeldeten Teilnehmer. Ohne passendes Schiff wird die Einheit nur &uuml;ber den Schiffstyp angelegt.</small>
                 </div>
                 <div class="form-grid">
                 <div class="form-group">
@@ -1516,15 +1516,15 @@
                 <div class="krt-modal-body">
                 <div class="form-group">
                     <label th:text="#{mission.unit.shiptype}">Schiffstyp</label>
-                    <select name="shipTypeId" id="edit-unit-shiptype">
+                    <select name="shipTypeId" id="edit-unit-shiptype" aria-describedby="edit-unit-shiptype-hint">
                         <option value="" selected>-</option>
                         <option th:each="st : ${allShipTypes}" th:value="${st.id}" th:text="${st.displayName(#locale)}">ShipType</option>
                     </select>
-                    <small class="form-hint" data-testid="mission-unit-type-concept-hint" th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
+                    <small class="form-hint" id="edit-unit-shiptype-hint" data-testid="mission-unit-type-concept-hint" th:text="#{mission.unit.shiptype.concept_hint}">Konzeptschiffe sind nicht flugbereit und stehen nicht zur Wahl.</small>
                 </div>
                 <div class="form-group">
                     <label th:text="#{mission.unit.ship}">Schiff (optional)</label>
-                    <select name="shipId" id="edit-unit-ship" disabled>
+                    <select name="shipId" id="edit-unit-ship" disabled aria-describedby="edit-unit-ship-hint">
                         <option value="" th:text="#{mission.unit.ship.none}">&mdash; keines &middot; nur Typ verwenden &mdash;</option>
                         <option th:each="ship : ${unitShipOptions}"
                                 th:if="${(participantUserIds != null and ship.owner != null and participantUserIds.contains(ship.owner.id)) or (assignedUnitShipIds != null and assignedUnitShipIds.contains(ship.id))}"
@@ -1533,7 +1533,7 @@
                                 th:data-type-id="${ship.shipType.id}"
                                 hidden disabled>Ship</option>
                     </select>
-                    <small class="form-hint" th:text="#{mission.unit.ship.hint}">Angeboten werden die Schiffe und Loaner der angemeldeten Teilnehmer. Ohne passendes Schiff wird die Einheit nur &uuml;ber den Schiffstyp angelegt.</small>
+                    <small class="form-hint" id="edit-unit-ship-hint" th:text="#{mission.unit.ship.hint}">Angeboten werden die Schiffe und Loaner der angemeldeten Teilnehmer. Ohne passendes Schiff wird die Einheit nur &uuml;ber den Schiffstyp angelegt.</small>
                 </div>
                 <div class="form-grid">
                 <div class="form-group">

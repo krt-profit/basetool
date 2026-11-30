@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +35,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,9 +43,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Pins the server-rendered section keys (REQ-FE-010, ADR-0289): every page's head carries one meta
- * element per {@link LiveSyncTopicClass} with exactly its {@link
- * LiveSyncTopicClass#allowedSections()}, the single source the page modules read.
+ * Pins the server-rendered section keys (REQ-FE-010, ADR-0289): a signed-in caller's head carries
+ * one meta element per {@link LiveSyncTopicClass} with exactly its {@link
+ * LiveSyncTopicClass#allowedSections()}, the single source the page modules read, and a signed-out
+ * visitor's head carries none.
  */
 @SpringBootTest
 class LiveSyncSectionKeysTest {
@@ -60,6 +63,9 @@ class LiveSyncSectionKeysTest {
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
+  @MockitoBean
+  private de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient backendApiClient;
+
   @Test
   void everyTopicClassIsListedWithItsSortedWhitelist() {
     Map<String, String> keys = sectionKeys.byTopicClass();
@@ -74,11 +80,27 @@ class LiveSyncSectionKeysTest {
   }
 
   @Test
-  void theHeadRendersOneMetaPerTopicClassWithItsWhitelist() throws Exception {
+  void aSignedOutVisitorsHeadCarriesNoSectionKeys() throws Exception {
     MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     String html =
         mockMvc
             .perform(get("/impressum"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(META.matcher(html).find()).as("section keys in a signed-out head").isFalse();
+  }
+
+  @Test
+  void theHeadRendersOneMetaPerTopicClassWithItsWhitelist() throws Exception {
+    MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    String html =
+        mockMvc
+            .perform(
+                get("/impressum")
+                    .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

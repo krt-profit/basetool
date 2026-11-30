@@ -188,8 +188,7 @@ class RefineryOrderWebLockOrderIntegrationTest {
     good.setOutputMaterial(ore);
     good.setOutputQuantity(10);
     good.setQuality(100);
-    good.setRefineryOrder(order);
-    order.getGoods().add(good);
+    order.addGood(good);
     orderId = refineryOrderRepository.saveAndFlush(order).getId();
     HOOK.arm(this::startConcurrentFinanceWrite);
   }
@@ -313,8 +312,7 @@ class RefineryOrderWebLockOrderIntegrationTest {
           good.setOutputMaterial(materialRepository.findById(secondId).orElseThrow());
           good.setOutputQuantity(10);
           good.setQuality(100);
-          good.setRefineryOrder(refinery);
-          refinery.getGoods().add(good);
+          refinery.addGood(good);
           refineryOrderRepository.saveAndFlush(refinery);
           return targetId;
         });

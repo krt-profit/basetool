@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.hangar.web;
 
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -94,6 +95,16 @@ record HangarListFilter(
   @Nullable
   LoanerVisibility visibility() {
     return showHidden ? LoanerVisibility.ALL : null;
+  }
+
+  /**
+   * Returns the backend read of the listed page under these filters.
+   *
+   * @return the query with the search, the fitted state, the origin, the kind and the hide marks
+   */
+  @NotNull
+  ShipListQuery query() {
+    return new ShipListQuery(fitted, origin, kind, visibility(), search);
   }
 
   /**

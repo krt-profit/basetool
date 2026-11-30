@@ -1,6 +1,6 @@
 # ADR-0197 — Shipped dependencies pass a GPL-compatible licence gate and are listed on a public page
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by ADR-0422 and ADR-0423
 - **Date:** 2026-09-22
 - **Deciders:** @greluc
 - **Related:** ADR-0159 (members-only; the public surface is a list) ·

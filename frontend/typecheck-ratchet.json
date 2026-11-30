@@ -46,6 +46,7 @@
       "catalogue/catalogue-list.js",
       "catalogue/catalogue-pager.js",
       "catalogue/catalogue-time.js",
+      "catalogue/loaner-matrix-format.js",
       "catalogue/loaner-matrix.js",
       "catalogue/loaner-pairs.js",
       "catalogue/loaner-revision-apply.js",
@@ -83,6 +84,7 @@
     ],
     "hangar": [
       "hangar/hangar-import.js",
+      "hangar/hangar-kind-filter.js",
       "hangar/hangar-squadron.js",
       "hangar/hangar.js",
       "hangar/loaner-dialog.js",
@@ -185,6 +187,7 @@
       "kernel/krt-filter-chips.js",
       "kernel/krt-filter-panel.js",
       "kernel/krt-focus.js",
+      "kernel/krt-form-hint.js",
       "kernel/krt-frequent.js",
       "kernel/krt-hint-bubble.js",
       "kernel/krt-hooks.js",

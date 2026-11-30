@@ -239,28 +239,20 @@ reports and the review list; its wire format and streaming reader are `catalogue
 `StarmapAdminService` serves the admin's visibility overrides and manual links (REQ-P4K-034…038).
 `GameItemAdminService` serves the admin's hide of a game item as not obtainable, a state of its own
 that the item pickers and `SelectableGameItems` read beside the P4K retirement (REQ-P4K-048,
-ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer and every write
-may set anew: a P4K GUID, neither hidden nor retired (REQ-P4K-080, ADR-0404). The shops
+ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer (a P4K GUID, neither
+hidden nor retired, no concept ship) and which a member may hold (offered, or a concept ship that
+is not hidden); `ConceptShips` gives the concept mark and the type status (REQ-P4K-080, -081,
+ADR-0404, ADR-0420). The shops
 (`Shop`, `ShopItem`) are imported by `P4kShopReconciler`, `P4kShopLinker` links each to a UEX
 terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`ShopTerminalNames`,
 `ShopTerminalTieBreaks`, `ShopTerminalAliases`), and `ShopAdminService` serves the admin's
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
-(REQ-P4K-042…044). The loaner matrix lives in `catalogue.internal.loaner`: `LoanerArticleClient`,
-the third outbound client, reads the RSI loaner article from its own host only;
-`LoanerMatrixParser` turns its body into plain-text rows; `LoanerMatrixReader` records each read
-as an `RSI` / `LOANER_MATRIX` attempt and `LoanerMatrixRevisions` keeps every new content hash as a
-revision (`loaner_matrix_revision` with its rows); `LoanerMatrixScheduler` runs the weekly read on
-the Spring `Trigger` `LoanerMatrixReadTrigger` and `LoanerMatrixReadNow` the administrator's
-"read now", both under the `SyncCoordinator`; `LoanerMatrixTextRegistry` registers each new text of a kept
-revision (`loaner_matrix_text`), `LoanerTextMappings` holds the administrator's mapping writes and
-`LoanerTextProposals` proposes types through the hangar import's `ShipTypeMatcher`, which lies in
-`catalogue.api`; `LoanerMatrixApplications` applies a revision as a whole and `LoanerMatrixMarks`
-keeps the matrix's share of the concept mark on `ship_type`; `LoanerPairOverrides` holds the
-administrators' per-pair overrides (`loaner_pair_override`) and `LoanerPairsService` reads the tab
-„Paare", `LoanerRollbackTargets` names the revisions a rollback may put in force again and
-`LoanerRevisionImpacts` computes the dry run of a pending revision or a rollback; and
-`AppliedLoanerMatrix` offers the revision in force, its effective pairs, to the hangar through
-`catalogue.api.LoanerGrants` and `PossibleLoanerTypes` (REQ-HANGAR-021…033, REQ-HANGAR-038…040,
+(REQ-P4K-042…044). The loaner matrix lives in `catalogue.internal.loaner`: the weekly read of the
+RSI loaner article through `LoanerArticleClient`, the third outbound client; the kept revisions
+with their texts, the administrators' mappings and pair overrides; and the application of a
+revision as a whole with the matrix's share of the concept mark. The hangar reads the revision in
+force only through `catalogue.api.LoanerGrants` and `PossibleLoanerTypes`
+([`hangar-loaner-matrix.md`](../specs/hangar-loaner-matrix.md),
 [ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which

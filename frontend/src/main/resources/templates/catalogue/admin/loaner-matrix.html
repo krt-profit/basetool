@@ -11,7 +11,7 @@
 <main>
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.admin.group.masterdata', titleText=#{admin.loanerMatrix.title}, actions=~{::matrix-actions})}">
         <th:block th:ref="matrix-actions">
-            <button type="button" class="btn btn--cta" id="loaner-read-now" data-testid="page-head-primary">
+            <button type="button" class="btn btn-ghost" id="loaner-read-now" data-testid="loaner-read-now">
                 <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-download"/></svg>
                 <span th:text="#{admin.loanerMatrix.readNow}">Jetzt lesen</span>
             </button>

@@ -2302,6 +2302,53 @@ scenario_podman_env_d_change_is_rolled_back_with_the_config_tree() {
   rm -rf "${tmp}"
 }
 
+# The two loops differ in length: the mirror's rsync quick check compares size and mtime, and both
+# files are written within the same second.
+acme_loop_host() {
+  env_d_host "$1"
+  mkdir -p "${T_COMPOSE_DIR}/docker/acme" "${ENV_D_BUNDLE}/docker/acme"
+  echo "OLD acme" >"${T_COMPOSE_DIR}/docker/acme/publish-loop.sh"
+  echo "NEW acme loop" >"${ENV_D_BUNDLE}/docker/acme/publish-loop.sh"
+}
+
+scenario_podman_changed_acme_loop_restarts_acme() {
+  echo "Scenario: a release whose only change for acme is its loop script restarts acme; an unchanged loop restarts nothing"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  acme_loop_host "${tmp}"
+  run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff4)" || rc=$?
+  assert_exit 0 "$rc" "acme loop: the release deploys"
+  assert_file_says "${T_COMPOSE_DIR}/docker/acme/publish-loop.sh" "NEW acme loop" "acme loop: the release's loop reaches the host"
+  assert_contains "docker/acme differs from the one it replaces → acme is re-defined and restarts with this apply" \
+    "acme loop: the log names the changed tree"
+  assert_contains "unit definitions [acme]" "acme loop: acme counts as re-defined, and nothing else does"
+  assert_count '^systemctl --user stop .*acme\.service' 1 "acme loop: acme is stopped in the restart window"
+  assert_docker "systemctl --user start acme.service" "acme loop: ...and started again on the new loop"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff5)" || rc=$?
+  assert_exit 0 "$rc" "acme loop: a release with the same loop deploys"
+  assert_excludes "docker/acme differs" "acme loop: an unchanged loop is not reported"
+  assert_count '^systemctl --user stop .*acme\.service' 0 "acme loop: an unchanged loop does not stop acme"
+  rm -rf "${tmp}"
+}
+
+scenario_podman_acme_loop_is_rolled_back_with_the_config_tree() {
+  echo "Scenario: a failed release puts the previous acme loop back and restarts acme on it"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  acme_loop_host "${tmp}"
+  run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff4)" \
+    "FAKE_REMOTE_BACKEND=${PDIG_BACKEND_NEW}" \
+    "FAKE_UNHEALTHY_DIGEST=${PDIG_BACKEND_NEW}" || rc=$?
+  assert_exit 1 "$rc" "acme loop: the failing release exits non-zero"
+  assert_contains "rolled back to previous digest pin successfully" "acme loop: the rollback reaches health"
+  assert_file_says "${T_COMPOSE_DIR}/docker/acme/publish-loop.sh" "OLD acme" "acme loop: the previous loop is back on the host"
+  assert_count '^systemctl --user stop .*acme\.service' 2 "acme loop: acme is stopped for the release and again for the rollback"
+  rm -rf "${tmp}"
+}
+
 scenario_podman_acme_is_part_of_the_stack() {
   echo "Scenario: acme is started with the stack, like every other prod-profile service"
   local tmp rc=0
@@ -3707,6 +3754,8 @@ scenario_podman_runs_without_a_compose_file
 scenario_podman_changed_monitoring_and_acme_units_are_restarted
 scenario_podman_env_d_only_change_restarts_the_unit
 scenario_podman_env_d_change_is_rolled_back_with_the_config_tree
+scenario_podman_changed_acme_loop_restarts_acme
+scenario_podman_acme_loop_is_rolled_back_with_the_config_tree
 scenario_podman_acme_is_part_of_the_stack
 scenario_podman_keystore_checked_where_the_unit_mounts_it
 scenario_podman_missing_mounted_keystore_refuses

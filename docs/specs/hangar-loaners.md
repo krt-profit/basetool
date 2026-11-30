@@ -13,9 +13,13 @@ rows the system keeps for them, the reconciler that keeps the rows equal to the 
 trigger, the dry run of a pending revision, the loaners through the account and
 ship-type merges, the loaner entry of „Meine Schiffe" and the admin member hangar
 (REQ-HANGAR-042), and the hide marks that take a loaner out of every count and offer
-(REQ-HANGAR-044). The other surfaces that show and use loaners (the unit overview, the
-missions, the import, the Exchange's loaner routes) join this spec with their slices;
-until then a loaner row reads there as a ship of its type with the origin `LOANER`.
+(REQ-HANGAR-044). The other surfaces that show and use loaners keep their rules in their own
+specs: the unit overview ([`hangar-squadron-overview.md`](hangar-squadron-overview.md),
+REQ-HANGAR-001, REQ-HANGAR-003), the mission units
+([`mission-detail-tabs.md`](mission-detail-tabs.md), REQ-MISSION-006), the hangar import's
+possible loaners ([`personal-hangar-overview.md`](personal-hangar-overview.md), REQ-HANGAR-015)
+and the Exchange's loaner routes ([`external-exchange.md`](external-exchange.md),
+REQ-XCH-058…060).
 
 ## Requirements
 
@@ -384,8 +388,8 @@ member and loaner type.
   - the unit-ship picker (`ShipRepository#findShownByOwnerIdIn`, REQ-MISSION-006), whose hint names
     the participants' „eingeblendete Loaner"; a unit write naming a hidden loaner that is not the
     unit's current ship is a `400`;
-  - the Exchange's ship resource never carries a loaner (REQ-HANGAR-035); its loaner feed reads the
-    marks with the slice that brings it.
+  - the Exchange's ship resource never carries a loaner (REQ-HANGAR-035); its loaner feed serves a
+    hidden loaner with `hidden: true` (REQ-XCH-058).
   The officer's fitted reset (REQ-HANGAR-007), „Home-Location für alle setzen" and the patch
   relocation are writes, not readers: they clear and move a hidden loaner like a shown one, so it
   shows again unfitted after a reset.

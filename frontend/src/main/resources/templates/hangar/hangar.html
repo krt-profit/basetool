@@ -268,14 +268,8 @@
                         <tbody class="hangar-tree__group">
                             <tr class="hangar-tree__row" data-testid="squadron-type-row">
                                 <td>
-                                    <div class="hangar-tree__type">
-                                        <span class="hangar-tree__toggle-slot"
-                                              ><button th:if="${canSeeHangarOwnerDetails and hasDetails}" type="button" class="btn-icon hangar-tree__toggle"
-                                                       aria-expanded="false" data-testid="squadron-owners-toggle"
-                                                       th:attr="aria-controls=${groupId},aria-label=#{hangar.squadron.owners.toggle(${item.shipType.name})},title=#{hangar.squadron.owners.toggle(${item.shipType.name})}"
-                                              ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button></span>
-                                        <span class="hangar-tree__name">
-                                            <span class="cell-title" th:text="${item.shipType.displayName(#locale)}">Cutlass Black</span>
+                                    <div th:replace="~{hangar/fragments/squadron-tree :: typeCell(${item.shipType}, ${groupId}, ${canSeeHangarOwnerDetails and hasDetails}, ~{::overview-type-details})}">
+                                        <th:block th:ref="overview-type-details">
                                             <span th:if="${item.shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
                                             <span th:if="${item.shipType.notInGame and !item.shipType.noLongerInGame}" class="chip chip--warning" data-testid="not-in-game" th:text="#{catalogue.notInGame}">Nicht im Spiel</span>
                                             <span class="cell-sub" th:if="${item.shipType.manufacturer != null or item.loanerCount > 0}"
@@ -283,8 +277,7 @@
                                                   ><th:block th:if="${item.shipType.manufacturer != null and item.loanerCount > 0}"> &middot; </th:block
                                                   ><span th:if="${item.loanerCount > 0}" data-testid="squadron-loaner-count"
                                                          th:text="#{hangar.squadron.loanerCount(${item.loanerCount})}">davon 1 Loaner</span></span>
-                                            <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${item.shipType.manufacturer})}"></span>
-                                        </span>
+                                        </th:block>
                                     </div>
                                 </td>
                                 <td class="num hangar-tree__count" th:text="${item.count}">9</td>
@@ -351,22 +344,15 @@
                             <tbody class="hangar-tree__group">
                                 <tr class="hangar-tree__row" data-testid="squadron-concept-row">
                                     <td>
-                                        <div class="hangar-tree__type">
-                                            <span class="hangar-tree__toggle-slot"
-                                                  ><button th:if="${canSeeHangarOwnerDetails and hasDetails}" type="button" class="btn-icon hangar-tree__toggle"
-                                                           aria-expanded="false" data-testid="squadron-owners-toggle"
-                                                           th:attr="aria-controls=${groupId},aria-label=#{hangar.squadron.owners.toggle(${item.shipType.name})},title=#{hangar.squadron.owners.toggle(${item.shipType.name})}"
-                                                  ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg></button></span>
-                                            <span class="hangar-tree__name">
-                                                <span class="cell-title" th:text="${item.shipType.displayName(#locale)}">Kraken</span>
+                                        <div th:replace="~{hangar/fragments/squadron-tree :: typeCell(${item.shipType}, ${groupId}, ${canSeeHangarOwnerDetails and hasDetails}, ~{::concept-type-details})}">
+                                            <th:block th:ref="concept-type-details">
                                                 <th:block th:replace="~{catalogue/fragments/type-status :: chip(${item.shipType})}"></th:block>
                                                 <span class="cell-sub" th:if="${item.shipType.manufacturer != null or !#lists.isEmpty(item.grants)}"
                                                       ><span th:if="${item.shipType.manufacturer != null}" th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span
                                                       ><th:block th:if="${item.shipType.manufacturer != null and !#lists.isEmpty(item.grants)}"> &middot; </th:block
                                                       ><span th:unless="${#lists.isEmpty(item.grants)}" data-testid="squadron-concept-grants"
                                                              th:text="#{hangar.squadron.concepts.grants(${#strings.listJoin(item.grants.![displayName(#locale)], ', ')})}">gew&auml;hrt Polaris, Mole</span></span>
-                                                <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${item.shipType.manufacturer})}"></span>
-                                            </span>
+                                            </th:block>
                                         </div>
                                     </td>
                                     <td class="num hangar-tree__count" data-testid="squadron-concept-count" th:text="${item.count}">2</td>
@@ -419,7 +405,7 @@
                         <span th:each="man : ${manufacturers}" th:data-manufacturer-mark-id="${man.id}" hidden
                               th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${man})}"></span>
                     </div>
-                    <p th:replace="~{hangar/fragments/ship-type-picker :: conceptHint}"></p>
+                    <p th:replace="~{hangar/fragments/ship-type-picker :: conceptHint('ship-concept-hint')}"></p>
                     <div th:if="${#fields.hasErrors('shipTypeId')}" th:errors="*{shipTypeId}" class="field-error"></div>
                 </div>
                 <div class="form-group">
@@ -453,7 +439,7 @@
                     </select>
                     <div th:if="${#fields.hasErrors('locationId')}" th:errors="*{locationId}" class="field-error"></div>
                 </div>
-                <div class="form-group flex-gap-sm" id="ship-fitted-row" data-testid="ship-fitted-row">
+                <div class="form-group flex-gap-sm ship-fitted-row" id="ship-fitted-row" data-testid="ship-fitted-row">
                     <input type="checkbox" id="ship-fitted" name="fitted" th:field="*{fitted}">
                     <label for="ship-fitted" class="ship-fitted-label" th:text="#{hangar.ship.fitted.label}">Fitted (Einsatzbereit)</label>
                 </div>
@@ -523,9 +509,10 @@
             <p id="import-loaners-added" class="alert alert-info import-loaners-added" data-testid="hangar-import-loaners-added" hidden
                th:data-template="#{hangar.import.result.loanersAdded}"></p>
             <div id="import-possible-loaners-section" data-testid="hangar-import-possible-loaners" hidden>
-                <p class="import-list-title" th:text="#{hangar.import.result.possibleLoaners_list}">M&ouml;gliche Loaner</p>
-                <p class="form-hint" th:text="#{hangar.import.result.possibleLoaners_hint}">Diese Eintr&auml;ge sind laut Loaner-Matrix Loaner deiner Schiffe in der Datei.</p>
-                <div id="import-possible-loaners-list" class="choice-list"
+                <p class="form-label-sm" id="import-possible-loaners-title" th:text="#{hangar.import.result.possibleLoaners_list}">M&ouml;gliche Loaner</p>
+                <p class="form-hint" id="import-possible-loaners-hint" th:text="#{hangar.import.result.possibleLoaners_hint}">Diese Eintr&auml;ge sind laut Loaner-Matrix Loaner deiner Schiffe in der Datei.</p>
+                <div id="import-possible-loaners-list" class="choice-list" role="group"
+                     aria-labelledby="import-possible-loaners-title" aria-describedby="import-possible-loaners-hint"
                      th:data-granted-by="#{hangar.import.result.possibleLoaners_grantedBy}"></div>
                 <template id="import-possible-loaner-tile">
                     <div class="choice-tile" data-testid="hangar-import-possible-loaner">
@@ -538,9 +525,10 @@
                 </template>
             </div>
             <div id="import-former-loaners-section" data-testid="hangar-import-former-loaners" hidden>
-                <p class="import-list-title" th:text="#{hangar.import.result.formerLoaners_list}">Im Hangar, vermutlich fr&uuml;here Loaner</p>
-                <p class="form-hint" th:text="#{hangar.import.result.formerLoaners_hint}">Ein fr&uuml;herer Import hat diese Schiffe angelegt.</p>
-                <div id="import-former-loaners-list" class="choice-list"
+                <p class="form-label-sm" id="import-former-loaners-title" th:text="#{hangar.import.result.formerLoaners_list}">Im Hangar, vermutlich fr&uuml;here Loaner</p>
+                <p class="form-hint" id="import-former-loaners-hint" th:text="#{hangar.import.result.formerLoaners_hint}">Ein fr&uuml;herer Import hat diese Schiffe angelegt.</p>
+                <div id="import-former-loaners-list" class="choice-list" role="group"
+                     aria-labelledby="import-former-loaners-title" aria-describedby="import-former-loaners-hint"
                      th:data-unnamed="#{hangar.import.result.formerLoaners_unnamed}"></div>
                 <template id="import-former-loaner-tile">
                     <div class="choice-tile" data-testid="hangar-import-former-loaner">
@@ -638,14 +626,14 @@
                     <p id="ship-unit-bulk-message" class="ship-unit-bulk-message" data-testid="hangar-unit-bulk-message" hidden></p>
                     <div class="form-group">
                         <label for="ship-unit-select" th:text="#{hangar.ship.owning_unit}">Einheit</label>
-                        <select id="ship-unit-select" name="orgUnitId" data-testid="hangar-unit-select">
+                        <select id="ship-unit-select" name="orgUnitId" data-testid="hangar-unit-select" aria-describedby="ship-unit-hint">
                             <option value="" th:text="#{hangar.ship.unit.none}">Keine Einheit</option>
                             <option th:each="o : ${unitOptions}" th:value="${o.orgUnitId()}"
                                     th:text="${o.orgUnitShorthand() != null ? o.orgUnitName() + ' (' + o.orgUnitShorthand() + ')' : o.orgUnitName()}">Alpha (ALP)</option>
                         </select>
                     </div>
-                    <p class="form-hint m-0" th:text="#{hangar.ship.unit.hint}">Das Schiff erscheint im Hangar der gewählten Einheit.</p>
-                    <p class="form-hint ship-unit-loaner-hint" data-loaner-unit-hint data-testid="hangar-unit-loaner-hint" hidden th:text="#{hangar.ship.unit.loanerHint}">Ein Loaner behält seine Einheit, auch wenn das gewährende Schiff die Einheit wechselt.</p>
+                    <p class="form-hint m-0" id="ship-unit-hint" th:text="#{hangar.ship.unit.hint}">Das Schiff erscheint im Hangar der gewählten Einheit.</p>
+                    <p class="form-hint ship-unit-loaner-hint" id="ship-unit-loaner-hint" data-loaner-unit-hint data-testid="hangar-unit-loaner-hint" hidden th:text="#{hangar.ship.unit.loanerHint}">Ein Loaner behält seine Einheit, auch wenn das gewährende Schiff die Einheit wechselt.</p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost close-unit-modal" th:text="#{general.cancel}">Abbrechen</button>

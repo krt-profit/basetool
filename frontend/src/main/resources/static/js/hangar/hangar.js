@@ -25,6 +25,7 @@ import { releaseUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-c
 import { setDraftKey } from '/js/kernel/krt-drafts.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
 import { bindShipTypePicker } from '/js/hangar/ship-type-picker.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -36,7 +37,8 @@ import {
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
-import { bindLoanerVisibility } from '/js/hangar/loaner-visibility.js';
+import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
+import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
@@ -113,41 +115,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
-     * Copies the counts of the filter „Alle · Schiffe · Loaner" the swapped list carries into the
-     * filter's segments (REQ-HANGAR-042).
-     *
-     * @param {HTMLElement} stats the stats element
-     */
-    function syncKindCounts(stats) {
-        if (!filterForm) return;
-        [
-            ['SHIP', 'data-kind-ship'],
-            ['LOANER', 'data-kind-loaner'],
-        ].forEach(([value, name]) => {
-            const count = statOf(stats, name);
-            const input = filterForm.querySelector(`input[name="kind"][value="${value}"]`);
-            const label = input ? input.closest('label') : null;
-            const badge = label ? label.querySelector('.krt-segmented__count') : null;
-            if (badge && count !== null) badge.textContent = String(count);
-        });
-    }
-
-    /**
-     * Shows the number of hidden loaners as the count badge of the switch „Ausgeblendete Loaner
-     * zeigen", or hides the badge when there are none (REQ-HANGAR-044).
-     *
-     * @param {number | null} hidden the count, null when it could not be read
-     */
-    function syncHiddenCount(hidden) {
-        const badge = document.getElementById('hangar-hidden-count');
-        if (!badge) return;
-        badge.hidden = hidden === null || hidden === 0;
-        badge.textContent = String(hidden === null ? 0 : hidden);
-        badge.title =
-            hidden === null ? '' : formatMessage(hangarI18n.hiddenCountTemplate, [hidden]);
-    }
-
-    /**
      * Copies the swapped list's totals into everything outside the list that shows them: the tab
      * count, the readiness counter, which leaves concept ships and hidden loaners out, the origin
      * hint, the kind counts, the hidden-loaner count, the home-location ship count and the enabled
@@ -160,8 +127,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const fitted = statOf(stats, 'data-fitted');
         const readinessTotal = statOf(stats, 'data-readiness-total');
         syncOriginHint(statOf(stats, 'data-unknown-origin'));
-        syncKindCounts(stats);
-        syncHiddenCount(statOf(stats, 'data-hidden-loaners'));
+        syncKindCounts(filterForm, stats);
+        syncHiddenLoanerCount(
+            document.getElementById('hangar-hidden-count'),
+            stats.getAttribute('data-hidden-loaners'),
+            hangarI18n.hiddenCountTemplate,
+        );
 
         const tabCount = document.getElementById('hangar-tab-count-mine');
         if (tabCount && total !== null) {
@@ -431,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         bulkShipIds = null;
         if (unitBulkMessage) unitBulkMessage.hidden = true;
-        if (unitLoanerHint) unitLoanerHint.hidden = !loanerUnitContext([btn]).hint;
+        if (unitLoanerHint) showFormHint(unitSelect, unitLoanerHint, loanerUnitContext([btn]).hint);
         unitCurrent = btn.getAttribute('data-org-unit-id') || '';
         unitVersion = btn.getAttribute('data-org-unit-version') || '';
         presetUnitSelect(unitSelect, unitCurrent, btn.getAttribute('data-org-unit-name') || '');
@@ -493,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : formatMessage(hangarI18n.bulkUnitMessage, [bulkShipIds.length]);
             unitBulkMessage.hidden = false;
         }
-        if (unitLoanerHint) unitLoanerHint.hidden = !loaners.hint;
+        if (unitLoanerHint) showFormHint(unitSelect, unitLoanerHint, loaners.hint);
         krtModal.open(unitModal);
     }
 

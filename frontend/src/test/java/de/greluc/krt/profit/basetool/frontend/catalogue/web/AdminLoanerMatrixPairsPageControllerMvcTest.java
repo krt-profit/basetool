@@ -127,7 +127,12 @@ class AdminLoanerMatrixPairsPageControllerMvcTest {
         .contains("2 Loaner wirksam")
         .contains("data-testid=\"loaner-pairs-type-flagged\"")
         .contains("id=\"loaner-pairs-detail-" + JAVELIN + "\"")
-        .contains("Der Artikel nennt f\u00fcr diesen Typ keinen Loaner");
+        .contains("Der Artikel nennt f\u00fcr diesen Typ keinen Loaner")
+        .contains("class=\"master-detail master-detail--panes card card--flush loaner-pairs__md\"")
+        .containsPattern("id=\"loaner-pairs-tab-" + KRAKEN + "\"[^>]*tabindex=\"0\"")
+        .containsPattern("id=\"loaner-pairs-tab-" + JAVELIN + "\"[^>]*tabindex=\"-1\"")
+        .contains("data-loaner-pairs-types")
+        .doesNotContain("type=\"radio\" name=\"loaner-pair-");
     String kraken = detail(html, KRAKEN);
     assertThat(openingTag(kraken)).doesNotContain("hidden");
     assertThat(kraken)
@@ -140,7 +145,13 @@ class AdminLoanerMatrixPairsPageControllerMvcTest {
         .contains("data-loaner-grant-pick")
         .contains("Loaner gew\u00e4hren")
         .containsPattern(
-            "name=\"loaner-pair-" + KRAKEN + "-" + CARRACK + "\" value=\"GRANT\"\\s+checked");
+            "data-segmented=\"loaner-pair-"
+                + KRAKEN
+                + "-"
+                + CARRACK
+                + "\" aria-label=\"Einstellung für Kraken → Carrack\">[\\s\\S]*?"
+                + "data-trigger=\"loaner-pair-setting\" data-value=\"GRANT\"\\s+"
+                + "aria-pressed=\"true\"");
     assertThat(kraken.substring(kraken.indexOf("data-loaner-type-id=\"" + POLARIS + "\"")))
         .startsWith("data-loaner-type-id=\"" + POLARIS + "\" data-setting=\"AUTOMATIC\"");
     assertThat(openingTag(detail(html, JAVELIN))).startsWith("<section").contains("hidden");
