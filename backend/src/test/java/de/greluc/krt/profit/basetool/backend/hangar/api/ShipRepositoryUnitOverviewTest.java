@@ -187,18 +187,20 @@ class ShipRepositoryUnitOverviewTest {
   }
 
   @Test
-  void theUnitsHoldingAConceptShipNameEveryOneAndANullForAShipWithoutOne() {
+  void theUnitsHoldingAConceptShipOfTheTypesNameEveryOneAndANullForAShipWithoutOne() {
     ship(kraken, alpha, false);
     ship(odin, alpha, false);
     ship(odin, null, false);
     ship(arrow, bravo, false);
     shipRepository.flush();
 
-    assertThat(shipRepository.findOrgUnitIdsOfConceptShips())
-        .contains(alpha.getId())
-        .containsNull()
-        .doesNotContain(bravo.getId())
-        .doesNotHaveDuplicates();
+    assertThat(shipRepository.findOrgUnitIdsOfConceptShips(List.of(kraken.getId(), odin.getId())))
+        .containsExactlyInAnyOrder(alpha.getId(), null);
+    assertThat(shipRepository.findOrgUnitIdsOfConceptShips(List.of(kraken.getId())))
+        .containsExactly(alpha.getId());
+    assertThat(shipRepository.findOrgUnitIdsOfConceptShips(List.of(arrow.getId())))
+        .as("the Arrow is no concept ship")
+        .isEmpty();
   }
 
   /**

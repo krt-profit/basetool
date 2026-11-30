@@ -1,7 +1,8 @@
 # ADR-0421 — Loaners are system-managed ship rows
 
 - **Status:** Accepted; decision 4 and the P4K import's part of it are amended by Amendment 1
-  below (a P4K APPLY settles after its commit, a member's write waits a bounded time)
+  below (a P4K APPLY settles after its commit, a member's write waits a bounded time), decision 5
+  by Amendment 2 (a trigger names the concept types it regranted)
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
@@ -181,3 +182,45 @@ the daily run closing the gap it names; "a 409 instead of waiting" now applies a
 the whole APPLY. A try-lock loop with a deadline polls, is not a lock wait the database queues
 fairly or shows, and needs a sleep on a pooled connection. A bound near the frontend's timeout
 would let a slow write commit after the frontend gave up.
+
+## Amendment 2 (2026-11-30) — a catalogue trigger names the concept types it regranted
+
+**Context.** Every catalogue trigger handed itself to the `LoanerGrantsObserver`s without saying
+what it changed, so the unit overviews' observer (REQ-HANGAR-013) announced every unit holding a
+concept ship on every trigger: on each P4K APPLY's settlement, also when no mark moved, and on
+mapping writes and revisions that left every held concept type's loaners alone (#3847).
+
+**Decision.**
+
+1. **The lock notes where the trigger starts.** Every catalogue trigger takes the exclusive
+   loaner-grants lock through `LoanerGrantsLock#lock`, which, on the transaction's first lock,
+   also reads the concept-ship grants: every concept type with the loaner types it grants, a type
+   granting none included (`ConceptShipGrants`). It is held in the transaction, since the
+   triggers reach their settlement through many paths. The lock comes before the trigger reads the
+   matrix, a text or a mark, so the read sees the state the trigger starts from.
+2. **The settlement compares.** `CatalogueTriggerEffects` reads the grants again at each
+   settlement, hands the observers the concept types whose loaners differ, or that became or
+   stopped being a concept ship, and makes the grants it read the start of the transaction's next
+   settlement. `LoanerGrantsObserver#loanerGrantsChanged` takes them as its third argument.
+3. **The P4K settlement compares with the grants before the APPLY.** The APPLY commits its GUIDs
+   before its settlement takes the lock, so the runner reads the grants right before the APPLY
+   (`P4kLoanerSettlement#beforeApply`) and hands them to the settlement, an in-memory hand-off.
+   Where that start is not known, the settlement counts every concept type: the daily repair
+   run's settlement, a settlement that finds an earlier APPLY's marks still pending, and a
+   transaction that settles without the lock's note. The cost of not knowing is the coarse
+   announcement, never a missed one.
+
+**Consequences.** A trigger that changes no held concept type's loaners refreshes no unit
+overview for them, and the APPLY's settlement announces the concept types whose loaners its GUIDs
+changed, those whose loaner type gained or lost lendability included. Every trigger reads the
+grants once more at its start: two queries and the matrix read through the mappings, a few
+hundred rows. An admin trigger and an APPLY that change one concept type's loaners in opposite
+directions at the same time can leave that unit's overview a step behind until its next refresh,
+since the APPLY holds no lock. Decision 8 keeps the stored granting types: they are the loaner
+feed's source of `grantedBy` and outlive a restart, which the transaction's note does not.
+
+**Alternatives considered.** Passing the start through every trigger's call path touches a dozen
+signatures and leaves the follow-up settlements of a mapping write (a revision applying in the
+same transaction) to thread it again. Noting the regranted types in a table for the P4K
+settlement adds a migration for a refresh hint the coarse fallback already covers. Announcing
+only the units of moved marks misses a concept type whose loaner type became flight ready.

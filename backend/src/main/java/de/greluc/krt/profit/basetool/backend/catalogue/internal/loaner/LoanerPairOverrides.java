@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PossibleLoanerTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueTriggerEffects;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerGrantsLock;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import java.util.List;
 import java.util.UUID;
@@ -55,6 +56,7 @@ public class LoanerPairOverrides {
 
   private final LoanerPairOverrideRepository overrides;
   private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final PossibleLoanerTypes appliedPairs;
   private final CatalogueTriggerEffects triggerEffects;
   private final AuditRecorder auditRecorder;
@@ -79,7 +81,7 @@ public class LoanerPairOverrides {
       @NotNull UUID loanerTypeId,
       @NotNull LoanerPairSetting setting,
       @Nullable Long expectedVersion) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     LoanerPair pair = new LoanerPair(shipTypeId, loanerTypeId);
     LoanerPairOverride override =
         overrides.findByShipTypeIdAndLoanerTypeId(shipTypeId, loanerTypeId).orElse(null);

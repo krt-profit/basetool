@@ -28,11 +28,14 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,15 +45,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * A catalogue trigger that may have changed what concept ships grant refreshes the open unit
- * overviews whose box „Nicht flugbereit" names those loaners (REQ-HANGAR-013): each unit holding a
- * concept ship and the all-units room, once per trigger.
+ * A catalogue trigger that changed what concept ships grant refreshes the open unit overviews whose
+ * box „Nicht flugbereit" names those loaners (REQ-HANGAR-013): each unit holding a concept ship of
+ * a regranted type and the all-units room, once per trigger; a trigger that regranted nothing
+ * announces nothing.
  */
 @ExtendWith(MockitoExtension.class)
 class HangarLoanerGrantsLiveSyncTest {
 
   private static final UUID UNIT_A = UUID.fromString("5e1f0000-0000-4000-8000-00000000010a");
   private static final UUID UNIT_B = UUID.fromString("5e1f0000-0000-4000-8000-00000000010b");
+  private static final UUID KRAKEN = UUID.fromString("5e1f0000-0000-4000-8000-0000000001c1");
+  private static final UUID JAVELIN = UUID.fromString("5e1f0000-0000-4000-8000-0000000001c2");
 
   @Mock private ShipRepository shipRepository;
   @Mock private LiveSyncPublisher publisher;
@@ -63,12 +69,12 @@ class HangarLoanerGrantsLiveSyncTest {
   }
 
   @Test
-  void aTriggerAnnouncesEveryUnitHoldingAConceptShipAndTheAllUnitsRoom() {
-    when(shipRepository.findOrgUnitIdsOfConceptShips())
+  void aTriggerThatRegrantedATypeAnnouncesTheUnitsOfItsConceptShipsAndTheAllUnitsRoom() {
+    when(shipRepository.findOrgUnitIdsOfConceptShips(Set.of(KRAKEN)))
         .thenReturn(Arrays.asList(UNIT_A, null, UNIT_B));
 
     LoanerGrantOutcome outcome =
-        liveSync.loanerGrantsChanged(LoanerGrantTrigger.MAPPING, List.of());
+        liveSync.loanerGrantsChanged(LoanerGrantTrigger.MAPPING, List.of(), Set.of(KRAKEN));
 
     assertThat(publishedTopics())
         .containsExactly("hangar-unit:" + UNIT_A, "hangar-unit:" + UNIT_B, "hangar-units");
@@ -76,19 +82,38 @@ class HangarLoanerGrantsLiveSyncTest {
   }
 
   @Test
-  void conceptShipsWithoutAUnitAnnounceTheAllUnitsRoom() {
-    when(shipRepository.findOrgUnitIdsOfConceptShips()).thenReturn(Arrays.asList((UUID) null));
+  void aTriggerThatRegrantedNothingAnnouncesNothing() {
+    liveSync.loanerGrantsChanged(LoanerGrantTrigger.REVISION, List.of(), Set.of());
 
-    liveSync.loanerGrantsChanged(LoanerGrantTrigger.REVISION, List.of());
+    verifyNoInteractions(shipRepository, publisher);
+  }
+
+  @Test
+  void aMovedConceptMarkAnnouncesTheUnitsHoldingTheTypeAsAConceptShip() {
+    ShipTypeStatusChange marked =
+        new ShipTypeStatusChange(JAVELIN, ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    when(shipRepository.findOrgUnitIdsOfConceptShips(Set.of(JAVELIN))).thenReturn(List.of(UNIT_A));
+
+    liveSync.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, List.of(marked), Set.of(JAVELIN));
+
+    assertThat(publishedTopics()).containsExactly("hangar-unit:" + UNIT_A, "hangar-units");
+  }
+
+  @Test
+  void regrantedConceptShipsWithoutAUnitAnnounceTheAllUnitsRoom() {
+    when(shipRepository.findOrgUnitIdsOfConceptShips(Set.of(KRAKEN)))
+        .thenReturn(Arrays.asList((UUID) null));
+
+    liveSync.loanerGrantsChanged(LoanerGrantTrigger.REVISION, List.of(), Set.of(KRAKEN));
 
     assertThat(publishedTopics()).containsExactly("hangar-units");
   }
 
   @Test
-  void withoutAHeldConceptShipNothingIsAnnounced() {
-    when(shipRepository.findOrgUnitIdsOfConceptShips()).thenReturn(List.of());
+  void aRegrantedTypeNoMemberHoldsAnnouncesNothing() {
+    when(shipRepository.findOrgUnitIdsOfConceptShips(Set.of(KRAKEN))).thenReturn(List.of());
 
-    liveSync.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, List.of());
+    liveSync.loanerGrantsChanged(LoanerGrantTrigger.PAIR_OVERRIDE, List.of(), Set.of(KRAKEN));
 
     verifyNoInteractions(publisher);
   }

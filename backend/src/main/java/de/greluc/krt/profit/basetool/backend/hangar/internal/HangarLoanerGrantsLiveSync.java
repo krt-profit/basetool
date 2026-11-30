@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -35,11 +36,12 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Refreshes the open unit overviews when a catalogue trigger may have changed what concept ships
- * grant (REQ-HANGAR-013): the box „Nicht flugbereit" names the loaners of each concept type, so
- * every unit holding a concept ship and the all-units room hear the trigger once after the commit,
- * and nothing is announced while no member holds a concept ship. The loaners a trigger adds or ends
- * announce their own units through the reconcile ({@link LoanerHoldings}).
+ * Refreshes the open unit overviews when a catalogue trigger changed what concept ships grant
+ * (REQ-HANGAR-013): the box „Nicht flugbereit" names the loaners of each concept type, so every
+ * unit holding a concept ship of a type the trigger regranted and the all-units room hear the
+ * trigger once after the commit; a trigger that regranted no held concept type announces nothing.
+ * The loaners a trigger adds or ends announce their own units through the reconcile ({@link
+ * LoanerHoldings}).
  */
 @Component
 @RequiredArgsConstructor
@@ -51,8 +53,13 @@ public class HangarLoanerGrantsLiveSync implements LoanerGrantsObserver {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull LoanerGrantOutcome loanerGrantsChanged(
-      @NotNull LoanerGrantTrigger trigger, @NotNull List<ShipTypeStatusChange> changes) {
-    List<@Nullable UUID> units = shipRepository.findOrgUnitIdsOfConceptShips();
+      @NotNull LoanerGrantTrigger trigger,
+      @NotNull List<ShipTypeStatusChange> changes,
+      @NotNull Set<UUID> regranted) {
+    if (regranted.isEmpty()) {
+      return LoanerGrantOutcome.NONE;
+    }
+    List<@Nullable UUID> units = shipRepository.findOrgUnitIdsOfConceptShips(regranted);
     if (!units.isEmpty()) {
       unitLiveSync.unitsChanged(units.stream().filter(Objects::nonNull).toList());
     }

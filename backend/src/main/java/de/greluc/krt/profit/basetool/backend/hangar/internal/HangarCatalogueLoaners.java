@@ -35,6 +35,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -70,7 +71,9 @@ public class HangarCatalogueLoaners implements LoanerGrantsObserver {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull LoanerGrantOutcome loanerGrantsChanged(
-      @NotNull LoanerGrantTrigger trigger, @NotNull List<ShipTypeStatusChange> changes) {
+      @NotNull LoanerGrantTrigger trigger,
+      @NotNull List<ShipTypeStatusChange> changes,
+      @NotNull Set<UUID> regranted) {
     Map<UUID, Notice> notices = new TreeMap<>();
     for (ShipTypeStatusChange change : changes) {
       boolean conceptShip = change.becameConceptShip();

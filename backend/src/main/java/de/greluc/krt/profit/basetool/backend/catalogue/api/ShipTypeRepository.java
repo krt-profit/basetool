@@ -63,10 +63,11 @@ public interface ShipTypeRepository
   /**
    * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031,
    * REQ-HANGAR-036): every catalogue trigger that changes what grants loaners or which types are
-   * concept ships takes it at its start, so keeping a revision, a text's mapping, applying a
-   * revision, a concept-ship override, a ship-type merge and the settlement of a P4K import run one
-   * after another, each on the state the one before committed, and no member-side reconcile reads a
-   * matrix or a mark that is changing.
+   * concept ships takes it at its start, through the catalogue's {@code LoanerGrantsLock}, which
+   * also notes the concept-ship grants the trigger starts from (REQ-HANGAR-013), so keeping a
+   * revision, a text's mapping, applying a revision, a concept-ship override, a ship-type merge and
+   * the settlement of a P4K import run one after another, each on the state the one before
+   * committed, and no member-side reconcile reads a matrix or a mark that is changing.
    *
    * @return always {@code 1}
    */

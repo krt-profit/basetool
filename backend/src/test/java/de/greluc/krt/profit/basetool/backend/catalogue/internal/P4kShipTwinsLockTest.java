@@ -25,7 +25,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -43,34 +42,34 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class P4kShipTwinsLockTest {
 
   @Mock private ShipTypeMergeService merges;
-  @Mock private ShipTypeRepository shipTypes;
+  @Mock private LoanerGrantsLock grantsLock;
 
   private P4kShipTwins twins;
 
   @BeforeEach
   void setUp() {
-    twins = new P4kShipTwins(merges, shipTypes);
+    twins = new P4kShipTwins(merges, grantsLock);
   }
 
   @Test
   void anApplyWithTwinsTakesTheLoanerGrantsLock() {
     twins.lockBeforeMerging(List.of(twin()), context(true));
 
-    verify(shipTypes).lockLoanerGrants();
+    verify(grantsLock).lock();
   }
 
   @Test
   void anApplyWithoutTwinsTakesNoLock() {
     twins.lockBeforeMerging(List.of(), context(true));
 
-    verifyNoInteractions(shipTypes);
+    verifyNoInteractions(grantsLock);
   }
 
   @Test
   void aPreviewWithTwinsTakesNoLock() {
     twins.lockBeforeMerging(List.of(twin()), context(false));
 
-    verifyNoInteractions(shipTypes);
+    verifyNoInteractions(grantsLock);
   }
 
   /**

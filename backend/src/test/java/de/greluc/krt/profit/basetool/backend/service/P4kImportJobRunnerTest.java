@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyMetrics;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
@@ -57,6 +58,8 @@ import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -134,7 +137,7 @@ class P4kImportJobRunnerTest {
   }
 
   @Test
-  void run_apply_settlesTheLoanersAfterTheApplyCommitted_stillUnderTheSyncLock() {
+  void run_apply_settlesAfterItsCommit_againstTheGrantsBeforeIt_underTheSyncLock() {
     UUID id = UUID.randomUUID();
     byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
     when(jobService.loadPayload(id)).thenReturn(bytes);
@@ -142,6 +145,8 @@ class P4kImportJobRunnerTest {
     P4kImportResultDto result = someResult();
     when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))
         .thenReturn(result);
+    ConceptShipGrants before = new ConceptShipGrants(Map.of(UUID.randomUUID(), Set.of()));
+    when(loanerSettlement.beforeApply()).thenReturn(before);
     AtomicBoolean syncCouldRun = new AtomicBoolean(true);
     doAnswer(
             _ -> {
@@ -150,13 +155,14 @@ class P4kImportJobRunnerTest {
               return null;
             })
         .when(loanerSettlement)
-        .afterApply(result.runId(), null);
+        .afterApply(result.runId(), null, before);
 
     runner.run(id, P4kImportJobKind.APPLY, ADMIN);
 
     InOrder order = inOrder(importService, loanerSettlement, jobService);
+    order.verify(loanerSettlement).beforeApply();
     order.verify(importService).applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class));
-    order.verify(loanerSettlement).afterApply(result.runId(), null);
+    order.verify(loanerSettlement).afterApply(result.runId(), null, before);
     order.verify(jobService).markSucceeded(eq(id), anyString());
     assertThat(syncCouldRun).as("a sync could not run during the settlement").isFalse();
     assertThat(applyTimer(MetricNames.OUTCOME_SUCCEEDED).count()).isEqualTo(1);
@@ -174,7 +180,7 @@ class P4kImportJobRunnerTest {
     runner.run(id, P4kImportJobKind.APPLY, ADMIN);
 
     verify(jobService).markFailed(eq(id), contains("deadlock detected"));
-    verifyNoInteractions(loanerSettlement);
+    verify(loanerSettlement, never()).afterApply(any(), any(), any());
     assertThat(applyTimer(MetricNames.OUTCOME_FAILED).count()).isEqualTo(1);
     assertThat(applyTimer(MetricNames.OUTCOME_SUCCEEDED).count()).isZero();
   }

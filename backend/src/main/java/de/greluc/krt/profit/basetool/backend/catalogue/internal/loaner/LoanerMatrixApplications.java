@@ -24,10 +24,10 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueTriggerEffects;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkCause;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerGrantsLock;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.time.Clock;
@@ -51,14 +51,14 @@ import org.springframework.transaction.annotation.Transactional;
  * loaner totals and supersedes the waiting notice; a revision that starts waiting tells the
  * administrators.
  *
- * <p>Every caller holds the loaner-grants lock ({@link ShipTypeRepository#lockLoanerGrants()}), so
- * no two triggers judge the matrix on a stale read.
+ * <p>Every caller holds the loaner-grants lock ({@link LoanerGrantsLock#lock()}), so no two
+ * triggers judge the matrix on a stale read.
  */
 @Service
 @RequiredArgsConstructor
 public class LoanerMatrixApplications {
 
-  private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final LoanerMatrixStates states;
   private final LoanerMatrixMarks marks;
   private final CatalogueTriggerEffects triggerEffects;
@@ -172,7 +172,7 @@ public class LoanerMatrixApplications {
    */
   @Transactional
   public @NotNull LoanerMatrixRevisionDto applyPastThreshold(@NotNull UUID revisionId) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     LoanerMatrixState state = states.current();
     LoanerMatrixState.Pending pending = state.pending();
     if (pending == null
@@ -199,7 +199,7 @@ public class LoanerMatrixApplications {
    */
   @Transactional
   public @NotNull LoanerRollbackResultDto rollback(@NotNull UUID revisionId) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     LoanerMatrixState state = states.current();
     LoanerRollbackTargets.Target target = rollbackTargets.require(state, revisionId);
     LoanerMatrixState.Pending pending = state.pending();

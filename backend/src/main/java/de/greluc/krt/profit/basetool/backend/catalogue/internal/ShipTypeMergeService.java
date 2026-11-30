@@ -52,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ShipTypeMergeService {
 
   private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final ShipTypeRedirectRepository redirects;
   private final List<ShipTypeReassignmentParticipant> participants;
   private final LoanerMatrixApplications loanerMatrix;
@@ -80,7 +81,7 @@ class ShipTypeMergeService {
     if (retiredId.equals(survivorId)) {
       return false;
     }
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     List<ShipType> locked = shipTypes.lockMergeRows(List.of(retiredId, survivorId));
     ShipType retired = find(locked, retiredId);
     ShipType survivor = find(locked, survivorId);

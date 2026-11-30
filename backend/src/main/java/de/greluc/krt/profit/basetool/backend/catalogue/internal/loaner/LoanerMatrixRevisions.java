@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerGrantsLock;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncSourceSystem;
@@ -58,6 +59,7 @@ public class LoanerMatrixRevisions {
   private final SyncReportService report;
   private final LoanerMatrixTextRegistry textRegistry;
   private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final LoanerMatrixApplications applications;
 
   /**
@@ -88,7 +90,7 @@ public class LoanerMatrixRevisions {
   @Transactional
   public @NotNull LoanerMatrixReadResultDto confirmUnchanged(
       @NotNull Instant readAt, @NotNull UUID runId) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     LoanerMatrixRevision latest =
         revisions
             .findFirstByOrderByFirstReadAtDesc()
@@ -120,7 +122,7 @@ public class LoanerMatrixRevisions {
       @NotNull UUID runId) {
     String body = Objects.requireNonNull(fetched.body(), "a parsed article has a body");
     String hash = sha256(body);
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     Optional<LoanerMatrixRevision> latest = revisions.findFirstByOrderByFirstReadAtDesc();
     if (latest.isPresent() && latest.get().getContentHash().equals(hash)) {
       LoanerMatrixRevision same = latest.get();

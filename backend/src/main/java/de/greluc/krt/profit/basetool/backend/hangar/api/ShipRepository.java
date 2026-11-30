@@ -787,16 +787,20 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   List<@Nullable UUID> findOrgUnitIdsByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
 
   /**
-   * Lists the org units that hold a concept ship (REQ-P4K-081), for the unit hangar live sync of a
-   * catalogue trigger that may change what concept ships grant (ADR-0260).
+   * Lists the org units that hold a concept ship (REQ-P4K-081) of one of the given types, for the
+   * unit hangar live sync of a catalogue trigger that changed what those types grant
+   * (REQ-HANGAR-013, ADR-0260).
    *
-   * @return the distinct org unit ids, with one {@code null} entry when a concept ship has no unit;
-   *     empty when no member holds a concept ship
+   * @param shipTypeIds the regranted ship types; a type that is no concept ship matches no ship
+   * @return the distinct org unit ids, with one {@code null} entry when such a ship has no unit;
+   *     empty when no member holds a concept ship of the types
    */
   @Query(
-      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o WHERE s.shipType.id IN"
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.shipType.id IN :shipTypeIds AND s.shipType.id IN"
           + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
-  List<@Nullable UUID> findOrgUnitIdsOfConceptShips();
+  List<@Nullable UUID> findOrgUnitIdsOfConceptShips(
+      @Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /**
    * Returns the ships and shown loaners of the given types within the caller's scope, for the

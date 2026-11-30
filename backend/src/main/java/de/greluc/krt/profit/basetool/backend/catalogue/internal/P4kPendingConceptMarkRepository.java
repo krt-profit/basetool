@@ -55,6 +55,15 @@ interface P4kPendingConceptMarkRepository extends Repository<P4kPendingConceptMa
       @Param("notedAt") Instant notedAt);
 
   /**
+   * Tells whether a mark another APPLY noted is pending.
+   *
+   * @param runId the APPLY whose own marks do not count
+   * @return {@code true} while a mark of another run waits for its settlement
+   */
+  @Query("SELECT COUNT(m) > 0 FROM P4kPendingConceptMark m WHERE m.runId <> :runId")
+  boolean anyNotedByOtherRun(@Param("runId") UUID runId);
+
+  /**
    * Tells whether any mark is pending.
    *
    * @return {@code true} while at least one mark waits for its settlement

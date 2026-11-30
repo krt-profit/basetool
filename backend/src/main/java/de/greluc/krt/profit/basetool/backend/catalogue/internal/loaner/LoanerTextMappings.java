@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerTextMappingRefu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerGrantsLock;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import java.util.Collection;
@@ -66,6 +67,7 @@ public class LoanerTextMappings {
 
   private final LoanerMatrixTextRepository texts;
   private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync liveSync;
   private final LoanerMatrixApplications applications;
@@ -86,7 +88,7 @@ public class LoanerTextMappings {
   @Transactional
   public @NotNull LoanerMatrixTextDto map(
       @NotNull UUID id, long expectedVersion, @NotNull Collection<UUID> shipTypeIds) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     LoanerMatrixText text = require(id);
     OptimisticLock.checkRequired(text.getVersion(), expectedVersion, LoanerMatrixText.class, id);
     LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
@@ -124,7 +126,7 @@ public class LoanerTextMappings {
    */
   @Transactional
   public @NotNull LoanerMatrixTextDto ignore(@NotNull UUID id, long expectedVersion) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     LoanerMatrixText text = require(id);
     OptimisticLock.checkRequired(text.getVersion(), expectedVersion, LoanerMatrixText.class, id);
     LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
@@ -162,7 +164,7 @@ public class LoanerTextMappings {
    */
   @Transactional
   public int confirmSelected(@NotNull List<LoanerTextChoice> choices) {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     final LoanerWaitingReason waiting = applications.waitingReason();
     Map<UUID, LoanerMatrixText> byId =
         texts.findByIdIn(choices.stream().map(LoanerTextChoice::id).toList()).stream()

@@ -115,8 +115,8 @@ hangar reads the loaner matrix the same way down the ranks: through the narrow
 and `catalogue.api.PossibleLoanerTypes` (every resolved pair, CCU Game's reading), which
 `catalogue` implements and no other module writes (REQ-HANGAR-032). The loaner reconciler answers
 the catalogue the same way up the ranks: a catalogue trigger that moves the loaner grants calls
-`catalogue.api.LoanerGrantsObserver` (`@ObserverSpi`) after its status observers and records the
-totals it returns, and the waiting revision's dry run asks `catalogue.api.LoanerImpactPreview`;
+`catalogue.api.LoanerGrantsObserver` (`@ObserverSpi`) after its status observers, with the concept
+types it regranted, and records the totals it returns, and the waiting revision's dry run asks `catalogue.api.LoanerImpactPreview`;
 the hangar implements both (`HangarCatalogueLoaners` and the unit overview's
 `HangarLoanerGrantsLiveSync`, `HangarLoanerPreview`, REQ-HANGAR-013, REQ-HANGAR-036,
 REQ-HANGAR-037).
