@@ -34,14 +34,17 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * One successful P4K APPLY (REQ-P4K-005, ADR-0335): the Channel, the Build, the patch version and
@@ -123,10 +126,23 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @Nullable
   private Double itemClassNullShare;
 
-  /** The completeness and counts per kind. */
+  /** The completeness and counts per kind; read through {@link #getKinds()}. */
   @ElementCollection(fetch = FetchType.EAGER)
   @BatchSize(size = 50)
   @CollectionTable(name = "p4k_import_run_kind", joinColumns = @JoinColumn(name = "run_id"))
   @NotNull
+  @Getter(AccessLevel.NONE)
   private List<P4kImportRunKind> kinds = new ArrayList<>();
+
+  /**
+   * Returns the completeness and counts per kind; they are written as a whole through {@link
+   * #setKinds(List)}.
+   *
+   * @return an unmodifiable view of the counts per kind
+   */
+  @NotNull
+  @UnmodifiableView
+  public List<P4kImportRunKind> getKinds() {
+    return Collections.unmodifiableList(kinds);
+  }
 }

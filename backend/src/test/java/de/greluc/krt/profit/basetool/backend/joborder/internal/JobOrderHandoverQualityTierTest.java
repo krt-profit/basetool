@@ -244,7 +244,7 @@ class JobOrderHandoverQualityTierTest {
 
   @Test
   void stockBelowEveryFloorOfTheMaterial_isRefused() {
-    order.getMaterials().remove(noneLine);
+    order.removeMaterial(noneLine);
     InventoryItem row = stock(400, 1.0);
 
     assertThatThrownBy(

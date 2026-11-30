@@ -393,20 +393,21 @@ class JobOrderServiceTest {
             target.setGameItem(gameItem);
             target.setBlueprint(blueprint);
             target.setAmount(line.payload().amount());
-            target.getMaterials().clear();
-            for (JobOrderItemPlan.MaterialLine requirement : line.materials()) {
-              Material selected = new Material();
-              selected.setId(requirement.materialId());
-              target.addMaterial(
-                  JobOrderItemMaterial.builder()
-                      .material(selected)
-                      .requiredQuantity(requirement.requiredQuantity())
-                      .qualityTier(
-                          requirement.qualityTierId().equals(QualityTierFixtures.GOOD_ID)
-                              ? QualityTierFixtures.good()
-                              : QualityTierFixtures.none())
-                      .build());
-            }
+            target.replaceMaterials(
+                line.materials().stream()
+                    .map(requirement -> {
+                      Material selected = new Material();
+                      selected.setId(requirement.materialId());
+                      return JobOrderItemMaterial.builder()
+                          .material(selected)
+                          .requiredQuantity(requirement.requiredQuantity())
+                          .qualityTier(
+                              requirement.qualityTierId().equals(QualityTierFixtures.GOOD_ID)
+                                  ? QualityTierFixtures.good()
+                                  : QualityTierFixtures.none())
+                          .build();
+                    })
+                    .toList());
           }
           return null;
         })
@@ -2021,9 +2022,8 @@ class JobOrderServiceTest {
     @Test
     void orderWithItemHandover_throwsBadRequest() {
       JobOrder order = itemOrder();
-      order
-          .getItemHandovers()
-          .add(new de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItemHandover());
+      order.addItemHandover(
+          new de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItemHandover());
       when(jobOrderRepository.findById(orderId)).thenReturn(java.util.Optional.of(order));
 
       assertThrows(

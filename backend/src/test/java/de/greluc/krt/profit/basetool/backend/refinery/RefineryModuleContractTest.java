@@ -312,7 +312,7 @@ class RefineryModuleContractTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(username + "-" + UUID.randomUUID().toString().substring(0, 6));
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     user = userRepository.save(user);
     OrgUnitMembership membership = new OrgUnitMembership();
     membership.setId(new OrgUnitMembershipId(user.getId(), unit.getId()));

@@ -42,6 +42,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 
 /** Job Order Handover JPA entity. */
 @Entity
@@ -50,12 +51,14 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 @Table(name = "job_order_handover")
 public class JobOrderHandover extends AbstractEntity<UUID> {
 
   @Getter(onMethod_ = @__(@Override))
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
+  @ToString.Include
   private UUID id;
 
   @ManyToOne(optional = false, fetch = FetchType.LAZY)
@@ -63,6 +66,7 @@ public class JobOrderHandover extends AbstractEntity<UUID> {
   private JobOrder jobOrder;
 
   @Column(name = "handover_time", nullable = false)
+  @ToString.Include
   private Instant handoverTime;
 
   @Column(name = "recipient_handle", nullable = false)

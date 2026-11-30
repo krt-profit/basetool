@@ -803,6 +803,7 @@ public class RefineryOrderPageController {
 
     if (!model.containsAttribute("storeForm")) {
       RefineryOrderStoreForm storeForm = new RefineryOrderStoreForm();
+      List<RefineryOrderStoreItemForm> storeItems = new ArrayList<>();
       if (orderDto.goods() != null) {
         String roundingMode = fetchRoundingMode();
         UUID storeLocationId =
@@ -839,10 +840,11 @@ public class RefineryOrderPageController {
               storeItem.setUserId(currentUserId);
             }
             storeItem.setOwningOrgUnitId(storeOrgUnitPreset);
-            storeForm.getItems().add(storeItem);
+            storeItems.add(storeItem);
           }
         }
       }
+      storeForm.setItems(storeItems);
       model.addAttribute("storeForm", storeForm);
     }
   }

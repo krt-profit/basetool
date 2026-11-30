@@ -262,8 +262,7 @@ class JobOrderRepositoryActiveLookupOrderingTest {
             .build();
     handover.addItem(
         JobOrderHandoverItem.builder().material(material).quality(100).amount(1.0).build());
-    handover.setJobOrder(order);
-    order.getHandovers().add(handover);
+    order.addHandover(handover);
   }
 
   /**

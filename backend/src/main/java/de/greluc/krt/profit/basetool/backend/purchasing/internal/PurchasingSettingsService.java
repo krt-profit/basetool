@@ -160,15 +160,13 @@ public class PurchasingSettingsService {
       throw new BadRequestException("A quality tier is unknown");
     }
     final boolean wasEnabled = isEnabled();
-    setting.getGoverningAreaIds().clear();
-    setting.getGoverningAreaIds().addAll(areas);
+    setting.replaceGoverningAreaIds(areas);
     setting.setFundingAccountId(request.fundingAccountId());
     setting.setDefaultMonthlyLimit(request.defaultMonthlyLimit());
     setting.setBudgetCap(request.budgetCap());
     setting.setBudgetPeriod(request.budgetPeriod());
     setting.setSettlementDueDays(request.settlementDueDays());
-    setting.getAllowedQualityTierIds().clear();
-    setting.getAllowedQualityTierIds().addAll(tiers);
+    setting.replaceAllowedQualityTierIds(tiers);
     PurchasingSetting saved = settingRepository.saveAndFlush(setting);
     systemSettings.putSettingValue(ENABLED_KEY, Boolean.toString(request.enabled()));
     auditRecorder.record(

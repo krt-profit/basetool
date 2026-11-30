@@ -2099,7 +2099,7 @@ class InventoryItemServiceTest {
     slice.setJobOrderId(order.getId());
     slice.setAmount(3.0);
     slice.setDelivered(false);
-    item.getJobOrderAllocations().add(slice);
+    item.addJobOrderAllocation(slice);
 
     de.greluc.krt.profit.basetool.backend.inventory.internal.UpdateDeliveredRequest request =
         new de.greluc.krt.profit.basetool.backend.inventory.internal.UpdateDeliveredRequest(
@@ -2162,7 +2162,7 @@ class InventoryItemServiceTest {
     slice.setJobOrderId(order.getId());
     slice.setAmount(3.0);
     slice.setDelivered(false);
-    item.getJobOrderAllocations().add(slice);
+    item.addJobOrderAllocation(slice);
 
     de.greluc.krt.profit.basetool.backend.inventory.internal.UpdateDeliveredRequest request =
         new de.greluc.krt.profit.basetool.backend.inventory.internal.UpdateDeliveredRequest(

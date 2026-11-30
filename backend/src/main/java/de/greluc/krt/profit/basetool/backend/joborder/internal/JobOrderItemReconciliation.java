@@ -100,7 +100,7 @@ public class JobOrderItemReconciliation {
         }
       }
     }
-    removed.forEach(order.getItems()::remove);
+    removed.forEach(order::removeItem);
   }
 
   /**

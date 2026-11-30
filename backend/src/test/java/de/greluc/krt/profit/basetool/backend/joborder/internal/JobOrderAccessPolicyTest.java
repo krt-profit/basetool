@@ -157,7 +157,7 @@ class JobOrderAccessPolicyTest {
   @Test
   void assigneeGrant_endsWithTheEntry() {
     assign(callerId);
-    order.getAssignees().clear();
+    order.removeAssigneeOf(callerId);
 
     assertThat(policy.canSeeJobOrder(order.getId())).isFalse();
   }

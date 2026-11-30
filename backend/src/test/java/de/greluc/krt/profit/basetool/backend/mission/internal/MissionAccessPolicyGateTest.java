@@ -126,7 +126,7 @@ class MissionAccessPolicyGateTest {
     when(authentication.isAuthenticated()).thenReturn(true);
     when(missionRepository.findByIdForAuthorization(missionId)).thenReturn(Optional.of(mission));
     when(authHelperService.currentUserId()).thenReturn(Optional.of(userId));
-    mission.getManagers().add(user);
+    mission.addManager(user);
 
     assertTrue(missionAccessPolicy.canManageMission(missionId, authentication));
   }
@@ -435,7 +435,7 @@ class MissionAccessPolicyGateTest {
     when(authentication.getPrincipal()).thenReturn("real-jwt-sub");
     when(missionRepository.findByIdForAuthorization(missionId)).thenReturn(Optional.of(mission));
     when(authHelperService.currentUserId()).thenReturn(Optional.of(userId));
-    mission.getManagers().add(user);
+    mission.addManager(user);
 
     assertFalse(
         missionAccessPolicy.canChangeOwner(missionId, authentication),

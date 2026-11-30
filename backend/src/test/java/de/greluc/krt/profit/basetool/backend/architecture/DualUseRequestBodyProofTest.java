@@ -629,7 +629,7 @@ class DualUseRequestBodyProofTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(username);
-    user.getRoles().add(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return userRepository.save(user);
   }
 

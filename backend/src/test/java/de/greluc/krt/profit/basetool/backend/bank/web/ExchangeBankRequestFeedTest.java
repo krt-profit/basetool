@@ -314,7 +314,7 @@ class ExchangeBankRequestFeedTest {
     user.setInKeycloak(true);
     user.setRoles(new HashSet<>(Set.of(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow())));
     for (String role : additionalRoles) {
-      user.getRoles().add(roleRepository.findByCode(role).orElseThrow());
+      user.addRole(roleRepository.findByCode(role).orElseThrow());
     }
     return userRepository.saveAndFlush(user).getId();
   }

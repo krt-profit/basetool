@@ -33,15 +33,19 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * An approved third-party exchange client in the registry (REQ-XCH-003, ADR-0217); the database
@@ -93,7 +97,10 @@ public class ExchangeClient extends AbstractEntity<UUID> {
   @Column(name = "writes_per_day")
   private Integer writesPerDay;
 
-  /** The capabilities granted to the client. */
+  /**
+   * The capabilities granted to the client. Read through {@link #getCapabilities()}; changed
+   * through {@link #replaceCapabilities(Collection)}.
+   */
   @NotNull
   @ElementCollection(fetch = FetchType.LAZY)
   @CollectionTable(
@@ -102,5 +109,27 @@ public class ExchangeClient extends AbstractEntity<UUID> {
   @Column(name = "capability", nullable = false, length = 40)
   @Convert(converter = ExchangeCapabilityConverter.class)
   @ToString.Exclude
+  @Getter(AccessLevel.NONE)
   private Set<ExchangeCapability> capabilities = new HashSet<>();
+
+  /**
+   * Returns the capabilities granted to the client.
+   *
+   * @return an unmodifiable view of the granted capabilities
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<ExchangeCapability> getCapabilities() {
+    return Collections.unmodifiableSet(capabilities);
+  }
+
+  /**
+   * Makes the granted capabilities exactly the given ones, keeping the managed collection.
+   *
+   * @param granted the capabilities the client holds afterwards
+   */
+  public void replaceCapabilities(@NotNull Collection<ExchangeCapability> granted) {
+    capabilities.clear();
+    capabilities.addAll(granted);
+  }
 }

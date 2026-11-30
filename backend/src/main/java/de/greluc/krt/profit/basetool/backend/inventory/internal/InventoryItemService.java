@@ -609,7 +609,7 @@ public class InventoryItemService {
         slice.setInventoryItem(item);
         slice.setJobOrderId(dto.targetId());
         slice.setAmount(amount);
-        item.getJobOrderAllocations().add(slice);
+        item.addJobOrderAllocation(slice);
         provisionRecorder.record(item, dto.targetId(), dto.provision(), amount);
         recordAllocation(
             AuditEventType.INVENTORY_ALLOCATION_ADDED,
@@ -632,7 +632,7 @@ public class InventoryItemService {
         slice.setInventoryItem(item);
         slice.setMissionId(dto.targetId());
         slice.setAmount(amount);
-        item.getMissionAllocations().add(slice);
+        item.addMissionAllocation(slice);
         recordAllocation(
             AuditEventType.INVENTORY_ALLOCATION_ADDED, item, dto.field(), mission.name(), amount);
       }
@@ -776,7 +776,7 @@ public class InventoryItemService {
         }
         JobOrderEarmark target = earmarkTargets.jobOrder(slice.getJobOrderId());
         String ref = target != null ? "#" + target.displayId() : "-";
-        item.getJobOrderAllocations().remove(slice);
+        item.removeJobOrderAllocation(slice);
         recordAllocation(AuditEventType.INVENTORY_ALLOCATION_REMOVED, item, dto.field(), ref, null);
       }
       case MISSION -> {
@@ -786,7 +786,7 @@ public class InventoryItemService {
         }
         MissionEarmark target = earmarkTargets.mission(slice.getMissionId());
         String ref = target != null ? target.name() : "-";
-        item.getMissionAllocations().remove(slice);
+        item.removeMissionAllocation(slice);
         recordAllocation(AuditEventType.INVENTORY_ALLOCATION_REMOVED, item, dto.field(), ref, null);
       }
       case null -> throw new NullPointerException("allocation dimension");

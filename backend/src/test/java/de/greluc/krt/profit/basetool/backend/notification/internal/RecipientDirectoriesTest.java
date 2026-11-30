@@ -255,7 +255,7 @@ class RecipientDirectoriesTest {
     User user = new User();
     user.setId(id);
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
-    user.getRoles().add(member);
+    user.addRole(member);
     return user;
   }
 

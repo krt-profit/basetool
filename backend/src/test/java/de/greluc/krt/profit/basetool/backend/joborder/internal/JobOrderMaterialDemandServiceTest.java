@@ -40,7 +40,6 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.OrderLinkedStockRows;
 import de.greluc.krt.profit.basetool.backend.joborder.api.AggregatedMaterialDto;
 import de.greluc.krt.profit.basetool.backend.joborder.api.ClaimBucketDto;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
-import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItem;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItemService;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderMaterial;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderMaterialRequirementResolver;
@@ -59,7 +58,6 @@ import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -202,7 +200,7 @@ class JobOrderMaterialDemandServiceTest {
     order.setStatus(JobOrderStatus.OPEN);
     order.setType(JobOrderType.MATERIAL);
     order.setResponsibleOrgUnit(responsible);
-    order.setMaterials(new LinkedHashSet<>(List.of(line(material, tier, amount))));
+    order.addMaterial(line(material, tier, amount));
     return order;
   }
 
@@ -238,7 +236,6 @@ class JobOrderMaterialDemandServiceTest {
     order.setStatus(JobOrderStatus.IN_PROGRESS);
     order.setType(JobOrderType.ITEM);
     order.setResponsibleOrgUnit(responsible);
-    order.setItems(new LinkedHashSet<>(List.<JobOrderItem>of()));
     return order;
   }
 
@@ -453,7 +450,7 @@ class JobOrderMaterialDemandServiceTest {
     Material stileron = material("Stileron", QuantityType.SCU);
     MaterialDto stileronDto = materialDto(stileron);
     JobOrder order = materialOrder(alpha, 7, stileron, QualityTierFixtures.good(), 0.1);
-    order.getMaterials().add(line(stileron, QualityTierFixtures.none(), 2.64));
+    order.addMaterial(line(stileron, QualityTierFixtures.none(), 2.64));
     when(requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN))
         .thenReturn(new ScopePredicate(true, null, Set.of()));
     when(jobOrderRepository.findScopedOrdersWithMaterialRequirements(

@@ -172,7 +172,7 @@ class UserDeletionShipReleaseIntegrationTest {
     admin.setUsername("release-admin-" + tag);
     admin.setRank(1);
     admin.setInKeycloak(true);
-    admin.getRoles().add(adminRole);
+    admin.addRole(adminRole);
     userRepository.save(admin);
   }
 
@@ -214,7 +214,7 @@ class UserDeletionShipReleaseIntegrationTest {
     mission.setName(name);
     mission.setStatus(status);
     mission.setIsInternal(false);
-    mission.getManagers().add(manager);
+    mission.addManager(manager);
     return missionRepository.save(mission);
   }
 

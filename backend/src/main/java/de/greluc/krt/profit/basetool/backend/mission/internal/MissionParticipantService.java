@@ -200,7 +200,6 @@ public class MissionParticipantService {
     }
 
     MissionParticipant participant = new MissionParticipant();
-    participant.setMission(mission);
 
     if (effectiveUserId != null) {
       User user = Entities.require(userRepository.findPlainById(effectiveUserId), "User not found");
@@ -223,7 +222,7 @@ public class MissionParticipantService {
 
     participant.setComment(comment);
 
-    mission.getParticipants().add(participant);
+    mission.addParticipant(participant);
     missionParticipantRepository.save(participant);
     notificationPublisher.participantAdded(mission, participant);
     return MissionEdit.audited(
@@ -281,16 +280,11 @@ public class MissionParticipantService {
               .filter(p -> p.getId().equals(participantId))
               .findFirst()
               .ifPresent(leaving -> notificationPublisher.participantRemoved(mission, leaving));
-          boolean removed =
-              mission.getParticipants().removeIf(p -> p.getId().equals(participantId));
-          if (!removed) {
+          if (!mission.removeParticipant(participantId)) {
             throw new NotFoundException("Participant not found in this mission");
           }
           for (MissionUnit ship : mission.getAssignedUnits()) {
-            ship.getCrew()
-                .removeIf(crew ->
-                    crew.getParticipant() != null
-                        && crew.getParticipant().getId().equals(participantId));
+            ship.removeCrewOf(participantId);
           }
           return MissionEdit.audited(
               AuditEventType.MISSION_PARTICIPANT_REMOVED,
@@ -751,7 +745,7 @@ public class MissionParticipantService {
         MissionGate.MANAGE,
         mission -> {
           User user = Entities.require(userRepository.findPlainById(userId), "User not found");
-          if (mission.getManagers().add(user)) {
+          if (mission.addManager(user)) {
             notificationPublisher.responsibilityAssigned(mission, userId, "MANAGER");
           }
           return MissionEdit.audited(AuditEventType.MISSION_MANAGER_ADDED, userId, null);
@@ -772,7 +766,7 @@ public class MissionParticipantService {
         missionId,
         MissionGate.MANAGE,
         mission -> {
-          mission.getManagers().removeIf(u -> u.getId().equals(userId));
+          mission.removeManager(userId);
           return MissionEdit.audited(AuditEventType.MISSION_MANAGER_REMOVED, userId, null);
         });
   }

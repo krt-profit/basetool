@@ -96,8 +96,8 @@ class UserMapperTest {
     user.setEmail("jdoe@example.com");
     user.setRank(5);
     user.setDescription("desc");
-    user.getRoles().add(admin);
-    user.getRoles().add(officer);
+    user.addRole(admin);
+    user.addRole(officer);
     when(membershipRepository.findAllByIdUserIdAndKind(user.getId(), OrgUnitKind.SQUADRON))
         .thenReturn(List.of());
 
@@ -142,14 +142,13 @@ class UserMapperTest {
   }
 
   @Test
-  void toDto_withNullRoles_shouldReturnEmptySets() {
+  void toDto_withoutRoles_shouldReturnEmptySets() {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername("empty");
     user.setEmail(null);
     user.setRank(null);
     user.setDescription(null);
-    user.setRoles(null);
     when(membershipRepository.findAllByIdUserIdAndKind(user.getId(), OrgUnitKind.SQUADRON))
         .thenReturn(List.of());
 
@@ -215,7 +214,7 @@ class UserMapperTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername("noRequest");
-    user.getRoles().add(krtMember());
+    user.addRole(krtMember());
     when(membershipRepository.findAllByIdUserIdAndKind(user.getId(), OrgUnitKind.SQUADRON))
         .thenReturn(List.of());
 
@@ -259,7 +258,7 @@ class UserMapperTest {
     User dual = new User();
     dual.setId(UUID.randomUUID());
     dual.setUsername("dual");
-    dual.getRoles().add(krtMember());
+    dual.addRole(krtMember());
     User none = new User();
     none.setId(UUID.randomUUID());
     none.setUsername("none");
@@ -312,7 +311,7 @@ class UserMapperTest {
         .thenReturn(List.of((OrgUnit) squadron(alphaId, "Alpha", "ALP")));
 
     UserDto withoutRole = mapper.toDto(departed);
-    departed.getRoles().add(krtMember());
+    departed.addRole(krtMember());
     UserDto withRole = mapper.toDto(departed);
 
     assertFalse(withoutRole.isLogistician());

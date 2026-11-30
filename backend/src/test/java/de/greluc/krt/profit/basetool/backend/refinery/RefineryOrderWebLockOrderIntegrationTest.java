@@ -377,14 +377,12 @@ class RefineryOrderWebLockOrderIntegrationTest {
           unrelated.setQuality(100);
           unrelated.setPersonal(false);
           unrelated.setAmount(2.0);
-          unrelated
-              .getJobOrderAllocations()
-              .add(
-                  InventoryJobOrderAllocation.builder()
-                      .inventoryItem(unrelated)
-                      .jobOrderId(orderIds.getFirst())
-                      .amount(2.0)
-                      .build());
+          unrelated.addJobOrderAllocation(
+              InventoryJobOrderAllocation.builder()
+                  .inventoryItem(unrelated)
+                  .jobOrderId(orderIds.getFirst())
+                  .amount(2.0)
+                  .build());
           inventory.saveAndFlush(unrelated);
           return orderIds;
         });

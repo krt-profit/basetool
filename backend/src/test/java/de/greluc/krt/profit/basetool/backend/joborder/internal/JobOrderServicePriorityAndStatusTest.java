@@ -66,7 +66,6 @@ import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -551,7 +550,7 @@ class JobOrderServicePriorityAndStatusTest {
               .qualityTier(QualityTierFixtures.tier("Q700", 700))
               .amount(10.0)
               .build();
-      o.getMaterials().add(existingMat);
+      o.addMaterial(existingMat);
 
       when(jobOrderRepository.findById(ORDER_ID)).thenReturn(Optional.of(o));
       when(materialRepository.findById(yId)).thenReturn(Optional.of(materialWithId(yId)));
@@ -749,8 +748,6 @@ class JobOrderServicePriorityAndStatusTest {
     o.setVersion(version);
     o.setLifecycleVersion(version);
     o.setCreatedAt(Instant.now());
-    o.setMaterials(new HashSet<>());
-    o.setAssignees(new HashSet<>());
     return o;
   }
 
@@ -762,8 +759,6 @@ class JobOrderServicePriorityAndStatusTest {
     o.setHandle(handle);
     o.setVersion(1L);
     o.setCreatedAt(Instant.now().plusSeconds(priority == null ? 0 : priority));
-    o.setMaterials(new HashSet<>());
-    o.setAssignees(new HashSet<>());
     return o;
   }
 

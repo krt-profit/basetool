@@ -126,7 +126,7 @@ class ItemOrderPersistedPlanQueryIntegrationTest extends MaterialContributionTes
     return transactionTemplate.execute(_ -> {
       var order = jobOrderRepository.findById(root.orderId()).orElseThrow();
       order.setType(JobOrderType.ITEM);
-      order.getMaterials().clear();
+      order.clearMaterials();
       List<JobOrderItem> items = new ArrayList<>();
       List<UUID> materialIds = new ArrayList<>();
       for (int index = 0; index < count; index++) {

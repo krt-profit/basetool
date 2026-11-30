@@ -102,8 +102,8 @@ class HangarShipAdminOrgUnitChangeIntegrationTest {
     member = saveUser("admin-unit-member");
     admin = saveUser("admin-unit-admin");
     var krtMember = roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow();
-    member.getRoles().add(krtMember);
-    admin.getRoles().add(krtMember);
+    member.addRole(krtMember);
+    admin.addRole(krtMember);
     membersCommand = saveCommand("Admin Unit Member SK", "AUMS");
     adminsCommand = saveCommand("Admin Unit Admin SK", "AUAS");
     saveMembership(member, Squadron.IRIDIUM_ID);
@@ -168,7 +168,7 @@ class HangarShipAdminOrgUnitChangeIntegrationTest {
   @Test
   @DisplayName("a stored membership without KRT Member is not an eligible target")
   void refusesAFormerMembersStoredUnit() throws Exception {
-    member.getRoles().clear();
+    member.removeRole(Roles.KRT_MEMBER);
     UUID ship = saveShip(member, "Alpha");
 
     single(admin, member, ship, membersCommand.getId(), 0L).andExpect(status().isBadRequest());
