@@ -911,6 +911,38 @@ scenario_monitoring_reload_no_drift() {
   rm -rf "${tmp}"
 }
 
+scenario_monitoring_stamps_the_alertmanager_template() {
+  echo "Scenario: monitoring enabled → the deployed Alertmanager template's sha256 is exported for AlertmanagerConfigNotRendered"
+  local tmp rc=0 want metric="" prom
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  seed_monitoring_units
+  mkdir -p "${T_COMPOSE_DIR}/monitoring/alertmanager"
+  printf 'route:\n  group_by: [alertname]\n' >"${T_COMPOSE_DIR}/monitoring/alertmanager/alertmanager.yml.tmpl"
+  want="$(sha256sum <"${T_COMPOSE_DIR}/monitoring/alertmanager/alertmanager.yml.tmpl" | cut -d' ' -f1)"
+  prom="${T_STATE_DIR}/textfile/alertmanager-template.prom"
+  write_marker "${MARKER}"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" "BASETOOL_MONITORING_ENABLED=true" || rc=$?
+  assert_exit 0 "$rc" "the converged tick with a template on disk exits 0"
+  metric="$(grep '^basetool_alertmanager_template_info{' "${prom}" 2>/dev/null || true)"
+  if [[ "${metric}" == "basetool_alertmanager_template_info{template_sha256=\"${want}\"} 1" ]]; then
+    record 1 "the template's sha256 is exported as basetool_alertmanager_template_info"
+  else
+    record 0 "the template's sha256 is exported as basetool_alertmanager_template_info (got: ${metric:-nothing})"
+  fi
+  rm -f "${prom}" "${T_COMPOSE_DIR}/monitoring/alertmanager/alertmanager.yml.tmpl"
+  rc=0
+  run_deploy -- "${fake[@]}" "BASETOOL_MONITORING_ENABLED=true" || rc=$?
+  assert_exit 0 "$rc" "the converged tick without a template exits 0"
+  if [[ -e "${prom}" ]]; then
+    record 0 "no template on disk exports no hash"
+  else
+    record 1 "no template on disk exports no hash"
+  fi
+  rm -rf "${tmp}"
+}
+
 scenario_monitoring_reload_self_heals_on_noop() {
   echo "Scenario: converged no-op but Prometheus config drifted → self-healing recreate on the fast exit"
   local tmp rc=0
@@ -1411,6 +1443,7 @@ scenario_drift_reapply_fails
 scenario_starting_grace
 scenario_monitoring_config_reload
 scenario_monitoring_reload_no_drift
+scenario_monitoring_stamps_the_alertmanager_template
 scenario_monitoring_reload_self_heals_on_noop
 scenario_monitoring_compose_def_applied_on_noop
 scenario_monitoring_reconcile_disabled_when_running

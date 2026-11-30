@@ -6,8 +6,8 @@
     "version" : "1.0"
   },
   "servers" : [ {
-    "url" : "http://localhost",
-    "description" : "Generated server url"
+    "description" : "Generated server url",
+    "url" : "http://localhost"
   } ],
   "security" : [ {
     "bearer-jwt" : [ ]

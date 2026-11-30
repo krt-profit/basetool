@@ -672,7 +672,10 @@ tick until the running config matches on disk — the reason the 2026-07-11 inge
 stale `11262` scrape target after the ADR-0090 port move, held through Prometheus's pinned inode even
 though the on-disk file was already correct) could not have persisted. On a Prometheus recreate
 `deploy.sh` stamps `basetool_monitoring_config_applied_timestamp{component="prometheus"}`, which backs
-the `PrometheusConfigStale` alert (REQ-OBS-014). The reconcile is best-effort and **never gates** the
+the `PrometheusConfigStale` alert (REQ-OBS-014). Alertmanager's config carries secrets and is rendered
+by hand, so the reconcile cannot apply it; every reconciling tick instead exports the sha256 of the
+template the release carries as `basetool_alertmanager_template_info{template_sha256}`, which
+`AlertmanagerConfigNotRendered` compares with the hash the render recipe stamps (REQ-OBS-014). The reconcile is best-effort and **never gates** the
 deploy — a stopped monitoring service or a failed recreate only logs — and force-recreates only on an
 actual content change (config edits are rare, so the brief scrape gap is negligible). Under Quadlet
 the recreate is `systemctl --user restart <svc>.service` for the containers and a root
@@ -727,6 +730,9 @@ reconcile is a silent no-op — nothing scrapes the textfile there anyway.
   fast-exit — applies the monitoring definitions (`up -d` under Compose, `start` of the nine units
   under Quadlet) so a definition drift is applied per service, while a fully converged monitoring
   stack (config subtree matching every snapshot) triggers no recreate.
+- [ ] On a host with monitoring enabled, every reconciling tick writes
+  `basetool_alertmanager_template_info{template_sha256="<sha256 of the deployed template>"} 1` to
+  `alertmanager-template.prom`, and writes nothing when the release carries no template.
 - [ ] On a host running the monitoring stack with `BASETOOL_MONITORING_ENABLED` unset, every tick logs a
   WARN and emits `basetool_monitoring_reconcile_disabled{component="deploy"} == 1` (the
   `MonitoringReconcileDisabled` signal); with the flag set, the gauge is `0` and the reconcile runs.
@@ -2133,9 +2139,18 @@ release notes that have to name this same set)
 
 The ACME client and the edge are separate containers by design (ADR-0162), which means the renewal
 only reaches the internet once a **handover** succeeds: `acme` writes into the shared `edge-certs`
-volume, and `edge` opens what it finds there as uid 101. The issuance is the easy half. The handover
+volume, and `edge` opens what it finds there as uid 101. The issuance is the easier half. The handover
 is the half that fails silently, because lego reports success either way and the edge keeps serving
 the certificate it loaded at startup.
+
+The issuance has one property of its own: **the certificate names exactly the hosts in
+`ACME_HOSTS`.** On a renewal lego merges the names of the stored certificate into the `-d` list
+unless `LEGO_FORCE_CERT_DOMAINS` is set, so a host dropped from `ACME_HOSTS` stays on every later
+order — and once its address record is gone, HTTP-01 fails for it and the whole multi-SAN order
+fails with it, every pass, until the served certificate expires. With the flag a changed
+`ACME_HOSTS` issues a certificate for the new set on the next pass, inside or outside the 30-day
+window. The compose service sets it, the generated `acme.env` carries it, and a changed `acme.env`
+restarts `acme`. `AcmeRenewalFailing` reports a pass that fails anyway.
 
 Three properties make the handover correct, and each of them has failed in production:
 
@@ -2167,6 +2182,10 @@ a broken handover is invisible: nothing is observably wrong until they expire.
 
 - [ ] The set of hosts `acme` publishes equals the set of hosts the edge names in an
   `ssl_certificate` directive — asserted statically, not by inspection.
+- [ ] The `acme` service sets `LEGO_FORCE_CERT_DOMAINS: "true"`, so a renewal requests exactly
+  `ACME_HOSTS` and never a name merged in from the stored certificate.
+- [ ] `AcmeRenewalFailing` fires on the line the loop writes for a failed pass and on nothing else
+  of that pass, asserted against a verbatim production line.
 - [ ] The publishing step runs twice in a row against a volume that already holds certificates, under
   the container's real capability set, and succeeds both times.
 - [ ] Every published file can be opened by the edge's uid, verified in the edge's own image.
@@ -2179,6 +2198,7 @@ a broken handover is invisible: nothing is observably wrong until they expire.
 `acme` service and unit actually execute, not a copy of it) · `scripts/check-edge-nginx.sh` (host-list agreement) ·
 `scripts/container-cleanup.sh` (no volume prune on Podman) ·
 `scripts/deploy.test.sh` (`scenario_edge_reloads_a_renewed_certificate`) ·
+`scripts/check-loki-rule-signatures.py` (`AcmeRenewalFailing`) ·
 `.github/workflows/repo-lint.yml` · **Related:** REQ-OPS-014 (the capability baseline that shapes
 it), ADR-0162 (why the two containers are separate)
 
@@ -2725,7 +2745,7 @@ that has no entry at all, before it is used.
   resolution, detached ones included, so a plugin probe that resolves without the Boot BOM reports
   versions nothing uses. PIT's `addJUnitPlatformLauncher` probe is switched off for that reason; the
   launcher reaches PIT through the test runtime classpath ([`dependency-pins.md`](../dependency-pins.md)).
-- **The Gradle Wrapper pins Gradle 9.9.2.** Its `distributionSha256Sum` verifies the binary
+- **The Gradle Wrapper pins Gradle 9.9.3.** Its `distributionSha256Sum` verifies the binary
   distribution against Gradle's published SHA-256 before extraction; wrapper upgrades regenerate
   the wrapper JAR and launch scripts with the pinned release.
 - **Checksums only.** PGP signatures are not verified (ADR-0208 says why and when to revisit).

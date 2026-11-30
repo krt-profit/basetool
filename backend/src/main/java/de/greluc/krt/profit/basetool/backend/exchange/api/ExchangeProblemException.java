@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
 import java.util.Map;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.http.HttpStatus;
@@ -114,6 +115,12 @@ public final class ExchangeProblemException extends DomainProblem {
 
   /** The registry mirror or the revocations cannot be read, so the request fails closed. */
   public static final String REGISTRY_UNAVAILABLE = "REGISTRY_UNAVAILABLE";
+
+  /**
+   * The codes a correctly behaving client receives on every poll, as its documented answer rather
+   * than a fault (REQ-OBS-001).
+   */
+  private static final Set<String> ROUTINE_CODES = Set.of(NOT_BANK_STAFF);
 
   private final HttpStatus status;
   private final String code;
@@ -409,6 +416,18 @@ public final class ExchangeProblemException extends DomainProblem {
   @Override
   public String logLabel() {
     return "Exchange refusal";
+  }
+
+  /**
+   * Whether the code is one a client polling within its contract receives routinely: {@code
+   * NOT_BANK_STAFF}, which a staff-queue client gets on every pass for a member who is no bank
+   * staff and which {@code basetool_exchange_bank_refused_total} counts (REQ-OBS-024).
+   *
+   * @return {@code true} for {@link #NOT_BANK_STAFF}
+   */
+  @Override
+  public boolean routineAnswer() {
+    return ROUTINE_CODES.contains(code);
   }
 
   @NotNull

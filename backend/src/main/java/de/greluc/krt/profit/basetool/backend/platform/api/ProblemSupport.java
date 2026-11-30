@@ -223,7 +223,7 @@ public abstract class ProblemSupport {
    * @param pd the problem carrying status, {@code code} and {@code correlationId}
    * @param shortMessage the log prefix
    * @param extra optional structured context without PII; may be {@code null} or empty
-   * @param debug {@code true} to log at DEBUG instead of WARN (used for 401)
+   * @param debug {@code true} to log at DEBUG instead of WARN (a 401 and a routine answer)
    */
   protected void logProblem(
       @NotNull HttpServletRequest req,
