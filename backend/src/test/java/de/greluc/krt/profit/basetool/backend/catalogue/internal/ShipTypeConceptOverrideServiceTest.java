@@ -50,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +81,7 @@ class ShipTypeConceptOverrideServiceTest {
   @Mock private ShipTypeStatusObserver missionObserver;
   @Mock private LoanerGrantsObserver loanerObserver;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
+  @Mock private LoanerGrantsLock grantsLock;
 
   private ShipTypeConceptOverrideService service;
 
@@ -88,16 +90,18 @@ class ShipTypeConceptOverrideServiceTest {
     service =
         new ShipTypeConceptOverrideService(
             shipTypeRepository,
+            grantsLock,
             shipTypeMapper,
             auditRecorder,
             new CatalogueTriggerEffects(
                 new ConceptMarkRecorder(List.of(hangarObserver, missionObserver), auditRecorder),
                 List.of(loanerObserver),
+                grantsLock,
                 adminLiveSync,
                 new CatalogueLoanersLiveSync(liveSyncPublisher)),
             liveSyncPublisher);
     lenient()
-        .when(loanerObserver.loanerGrantsChanged(any(), any()))
+        .when(loanerObserver.loanerGrantsChanged(any(), any(), any()))
         .thenReturn(LoanerGrantOutcome.NONE);
   }
 
@@ -138,7 +142,8 @@ class ShipTypeConceptOverrideServiceTest {
         changes(ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
     when(hangarObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
     when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
-    when(loanerObserver.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, marked))
+    when(grantsLock.regranted()).thenReturn(Set.of(ID));
+    when(loanerObserver.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, marked, Set.of(ID)))
         .thenReturn(new LoanerGrantOutcome(3, 4, 1, 0));
 
     service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);

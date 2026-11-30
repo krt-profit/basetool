@@ -511,7 +511,9 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    is removed like a ship with the gap notice, and a kept one's stored granting types are rewritten
    when they changed. The change log carries each of these into the Exchange's loaner feed.
 3. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED`, and the hangar pages
-   refresh after the commit.
+   refresh after the commit. The unit overviews refresh where a held concept type's loaners
+   changed: the trigger compares the concept-ship grants it started from, noted with its lock, with
+   those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2).
 4. **The daily repair.** `loaner_reconcile` runs the same reconcile for every member who holds a
    loaner or a granting ship and counts what it repairs.
 5. **Merges and the import.** The account and ship-type merges drop a loaner the member would hold

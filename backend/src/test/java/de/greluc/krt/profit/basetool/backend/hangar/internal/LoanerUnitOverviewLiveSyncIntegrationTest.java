@@ -55,10 +55,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The rooms a catalogue trigger refreshes against Postgres (REQ-HANGAR-013, REQ-HANGAR-042): for
- * the unit overview the room of every unit where a loaner came or went, of every unit whose box
- * „Nicht flugbereit" names what its concept ships grant, and the all-units room, while a unit the
- * trigger leaves alone hears nothing; and the own hangar of a member whose kept loaner changed its
- * granting types.
+ * the unit overview the room of every unit where a loaner came or went, of every unit holding a
+ * concept ship whose grants the trigger changed, which its box „Nicht flugbereit" names, and the
+ * all-units room, while a unit the trigger leaves alone hears nothing; and the own hangar of a
+ * member whose kept loaner changed its granting types.
  *
  * <p>Runs in a rolled-back transaction, so the frames are asserted as they are handed to the
  * publisher for the commit.
@@ -126,17 +126,18 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   }
 
   @Test
-  void aRevisionAppliedRefreshesTheUnitsOfItsLoanersAndOfEveryConceptShip() {
+  void aRevisionAppliedRefreshesTheUnitsOfItsLoanersAndOfTheConceptShipsItRegrants() {
     applyMatrix();
 
     assertThat(rooms())
         .contains(
             room(krakenUnit),
             room(hullUnit),
-            room(odinUnit),
             LiveSyncTopic.global(LiveSyncTopicClass.HANGAR_UNITS).canonical())
         .as("a unit holding neither a concept ship nor a changed loaner")
-        .doesNotContain(room(arrowUnit));
+        .doesNotContain(room(arrowUnit))
+        .as("the Odin, a concept ship by its override, grants nothing before and after")
+        .doesNotContain(room(odinUnit));
   }
 
   @Test
@@ -154,7 +155,43 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
 
     assertThat(rooms())
         .as("Bob's Hull C left the unit it was moved to")
-        .contains(room(arrowUnit), room(hullUnit), room(odinUnit));
+        .contains(room(arrowUnit), room(hullUnit))
+        .as("the Odin's grants stay as they were")
+        .doesNotContain(room(odinUnit));
+  }
+
+  @Test
+  void aMappingThatChangesWhatAHeldConceptShipGrantsRefreshesItsUnitBeyondItsLoaners() {
+    OrgUnit pairUnit = persistedSquadron(squadronRepository, TAG + "-P", null);
+    User frank = user("frank");
+    ship(frank, hullE, pairUnit);
+    applyMatrix();
+    entityManager.flush();
+    jdbc.update(
+        "UPDATE ship SET owning_org_unit_id = NULL WHERE owner_id = ? AND origin = 'LOANER'",
+        frank.getId());
+    entityManager.clear();
+    clearInvocations(publisher);
+
+    matrix.ignoreLoaner("Hull C");
+
+    assertThat(rooms())
+        .as("Frank's Hull E grants the Hull C no longer; his ended loaner was in no unit")
+        .contains(room(pairUnit));
+  }
+
+  @Test
+  void aMappingThatChangesNoGrantRefreshesNoUnitOverview() {
+    applyMatrix();
+    entityManager.flush();
+    entityManager.clear();
+    clearInvocations(publisher);
+
+    matrix.mapLoaner("Arrow", mole);
+
+    assertThat(rooms())
+        .as("the Mustang is a game ship, so its row grants nothing either way")
+        .doesNotContain(room(krakenUnit), room(hullUnit), room(odinUnit), room(arrowUnit));
   }
 
   @Test

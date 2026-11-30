@@ -60,6 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ShipTypeConceptOverrideService {
 
   private final ShipTypeRepository shipTypeRepository;
+  private final LoanerGrantsLock grantsLock;
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
   private final CatalogueTriggerEffects triggerEffects;
@@ -82,7 +83,7 @@ public class ShipTypeConceptOverrideService {
   @NotNull
   public ShipTypeDto change(
       @NotNull UUID id, @NotNull ConceptOverride state, long expectedVersion) {
-    shipTypeRepository.lockLoanerGrants();
+    grantsLock.lock();
     ShipType before = requireShipType(id);
     ConceptOverride from = before.getConceptOverride();
     if (from == state) {

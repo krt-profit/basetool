@@ -23,7 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +37,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ADR-0421): one short transaction takes the loaner-grants lock exclusively, moves the concept
  * marks the APPLY left pending with their consequences and reconciles the affected members' loaners
  * from the committed state ({@link P4kConceptMarks#settlePending()}), then records {@code
- * CATALOGUE_P4K_LOANERS_SETTLED} with the loaner totals.
+ * CATALOGUE_P4K_LOANERS_SETTLED} with the loaner totals. The loaner observers hear the concept
+ * types whose grants changed since the grants read right before the APPLY ({@link #beforeApply()},
+ * REQ-HANGAR-013).
  *
  * <p>The lock comes after the APPLY's commit and before the settlement's first ship-type write, the
  * order of every catalogue trigger, so a concept-ship override that holds the lock and waits for a
@@ -51,12 +53,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class P4kLoanerSettlement implements PendingConceptMarks {
 
   private final TransactionTemplate transactions;
-  private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final P4kConceptMarks conceptMarks;
   private final P4kPendingConceptMarkRepository pending;
   private final P4kImportRunRepository runs;
   private final AuditRecorder auditRecorder;
   private final P4kApplyMetrics metrics;
+
+  /**
+   * Reads the concept-ship grants right before an APPLY, which its settlement compares with the
+   * grants the APPLY leaves; called outside a transaction, before the APPLY's.
+   *
+   * @return every concept ship type with the loaner types it grants
+   */
+  public @NotNull ConceptShipGrants beforeApply() {
+    return Objects.requireNonNull(transactions.execute(_ -> grantsLock.read()));
+  }
 
   /**
    * Settles an APPLY right after its commit, under the actor of the APPLY; called outside a
@@ -66,11 +78,13 @@ public class P4kLoanerSettlement implements PendingConceptMarks {
    * @param runId the committed APPLY's run
    * @param buildVersion the APPLY's Build version, the audit event's label, or {@code null} to read
    *     the run's
+   * @param before the concept-ship grants {@link #beforeApply()} read
    */
-  public void afterApply(@NotNull UUID runId, @Nullable String buildVersion) {
+  public void afterApply(
+      @NotNull UUID runId, @Nullable String buildVersion, @NotNull ConceptShipGrants before) {
     try {
       transactions.executeWithoutResult(_ -> {
-        shipTypes.lockLoanerGrants();
+        lockSince(runId, before);
         record(SettledBy.APPLY, runId, buildVersion, conceptMarks.settlePending());
       });
       metrics.countSettlement(SettledBy.APPLY, true);
@@ -103,13 +117,32 @@ public class P4kLoanerSettlement implements PendingConceptMarks {
   }
 
   /**
+   * Takes the loaner-grants lock for an APPLY's settlement with the grants it compares with: those
+   * before the APPLY, or none while an earlier APPLY's marks still wait, since the grants before
+   * this APPLY do not cover that one's changes. Only an APPLY notes marks, one at a time under the
+   * {@code SyncCoordinator} lock its settlement still holds, so reading them before the lock misses
+   * no earlier run's mark.
+   *
+   * @param runId the committed APPLY's run
+   * @param before the concept-ship grants before the APPLY
+   */
+  private void lockSince(@NotNull UUID runId, @NotNull ConceptShipGrants before) {
+    if (pending.anyNotedByOtherRun(runId)) {
+      grantsLock.lockWithoutStart();
+    } else {
+      grantsLock.lockSince(before);
+    }
+  }
+
+  /**
    * Takes the loaner-grants lock and settles the pending marks, unless an APPLY's own settlement
-   * took them while the lock was awaited.
+   * took them while the lock was awaited. The repair cannot tell the grants before the APPLY whose
+   * marks it settles, so the loaner observers hear every concept type.
    *
    * @return whether marks were still pending under the lock
    */
   private boolean settleWhatIsStillPending() {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lockWithoutStart();
     if (!pending.anyPending()) {
       return false;
     }

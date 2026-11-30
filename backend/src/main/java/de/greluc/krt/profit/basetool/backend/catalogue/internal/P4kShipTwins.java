@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipManufacturerWords;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -60,7 +59,7 @@ import org.springframework.util.StringUtils;
 class P4kShipTwins {
 
   private final ShipTypeMergeService merges;
-  private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
 
   /**
    * Takes the loaner-grants lock when an APPLY will merge twins, before the run's first ship-type
@@ -73,7 +72,7 @@ class P4kShipTwins {
    */
   void lockBeforeMerging(@NotNull List<Twin> twins, @NotNull P4kImportContext context) {
     if (context.isApply() && !twins.isEmpty()) {
-      shipTypes.lockLoanerGrants();
+      grantsLock.lock();
     }
   }
 

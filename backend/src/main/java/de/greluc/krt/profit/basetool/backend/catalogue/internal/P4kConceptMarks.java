@@ -60,6 +60,7 @@ import org.springframework.stereotype.Component;
 class P4kConceptMarks {
 
   private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final CatalogueTriggerEffects triggerEffects;
   private final P4kPendingConceptMarkRepository pending;
   private final EntityManager entityManager;
@@ -72,7 +73,7 @@ class P4kConceptMarks {
    */
   @NotNull
   GuidHolders before() {
-    shipTypes.lockLoanerGrants();
+    grantsLock.lock();
     return holders();
   }
 

@@ -146,13 +146,14 @@ class P4kConceptMarksLockOrderIntegrationTest {
   void theSettlementAfterAnApplyWaitsForACatalogueTriggerHoldingTheLoanerGrantsLock()
       throws Exception {
     double settledBefore = settledAfterApply();
+    ConceptShipGrants before = settlement.beforeApply();
     LockRace.Held<Integer> trigger = race.hold(null, shipTypes::lockLoanerGrants);
 
     Future<Void> settle =
         race.startWaiting(
             null,
             () -> {
-              settlement.afterApply(UUID.randomUUID(), TAG);
+              settlement.afterApply(UUID.randomUUID(), TAG, before);
               return null;
             });
 
