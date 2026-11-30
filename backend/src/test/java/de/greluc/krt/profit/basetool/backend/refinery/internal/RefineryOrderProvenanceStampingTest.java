@@ -120,8 +120,11 @@ class RefineryOrderProvenanceStampingTest {
   void aWebEditOfAClientOrderKeepsTheCreatorAndMovesTheLastChange() {
     RefineryOrder stored = clientOrder();
     when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(stored));
-    RefineryOrder details = new RefineryOrder();
-    details.setStatus(RefineryOrderStatus.IN_PROGRESS);
+    RefineryOrderUpdate details =
+        RefineryOrderUpdate.builder()
+            .status(RefineryOrderStatus.IN_PROGRESS)
+            .gameDataVersion(stored.getGameDataVersion())
+            .build();
 
     RefineryOrderProvenance provenance =
         service
