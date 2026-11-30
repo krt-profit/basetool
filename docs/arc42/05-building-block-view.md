@@ -258,7 +258,7 @@ revision (`loaner_matrix_text`), `LoanerTextMappings` holds the administrator's 
 keeps the matrix's share of the concept mark on `ship_type`, and `AppliedLoanerMatrix` offers the
 revision in force to the hangar through `catalogue.api.LoanerGrants` and `PossibleLoanerTypes`
 (REQ-HANGAR-021…033,
-[ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
+[ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which
 publishes the entities as the foundation modules do (§5.2 of the plan), and 32 in

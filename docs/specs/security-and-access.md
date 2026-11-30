@@ -3813,7 +3813,7 @@ reports the own ships under `ship.owner_id` and the loaners moved and dropped un
 `ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
 
 **Enforced by:** `LoanerAccountMergeIntegrationTest`, `UserAccountMergeEndStateTest`,
-`UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0419
+`UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0420
 
 ### REQ-SEC-047 — A client is told its authorisation, never left to derive it
 

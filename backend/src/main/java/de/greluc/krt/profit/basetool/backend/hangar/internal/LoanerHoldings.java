@@ -53,7 +53,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * The loaner reconciler {@code LoanerHoldings} (REQ-HANGAR-036, ADR-0419): it keeps the members'
+ * The loaner reconciler {@code LoanerHoldings} (REQ-HANGAR-036, ADR-0420): it keeps the members'
  * loaner rows equal to what their ships grant under the applied loaner matrix, inside the
  * transaction of the trigger. {@link LoanerPlanner} computes the difference; this applies it.
  *

@@ -1,7 +1,7 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
-> ADR-0404, ADR-0418
+> ADR-0404, ADR-0419
 
 # P4K catalogue import
 
@@ -1974,7 +1974,7 @@ dialogs offer concept ships as holdable types (below). The pickers read the ship
 mission units and the mission templates at once. UEX's `is_concept` decides nothing.
 
 A ship type is **holdable** when it is offered, or when it is a concept ship that is not hidden,
-with or without a GUID and also when retired (`OfferedShipTypes#isHoldable`, ADR-0418). Every
+with or without a GUID and also when retired (`OfferedShipTypes#isHoldable`, ADR-0419). Every
 hangar write sets a holdable type: „Meine Schiffe", the admin member hangar and the hangar import
 (`OfferedShipTypes#requireHoldable`, `#requireHoldableOrCurrent`), and the Exchange's ship change
 sets (REQ-XCH-017). The hangar dialogs read the holdable list (`/api/v1/ship-types?holdable=true`;
@@ -2060,7 +2060,7 @@ does a template unit of one in the template editor (REQ-MISSION-035).
 `kernel/krt-current-option.js`,
 `mission/mission-refused-ship-types.js`, `catalogue/fragments/type-status.html` · **ADR:**
 [ADR-0404](../adr/0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md),
-[ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
+[ADR-0419](../adr/0419-a-concept-ship-may-be-held-but-never-flown.md)
 
 ### REQ-P4K-081 — a concept ship is marked by its sources and the administrator's override
 
@@ -2207,7 +2207,7 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`,
 `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
-**ADR:** [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
+**ADR:** [ADR-0419](../adr/0419-a-concept-ship-may-be-held-but-never-flown.md)
 
 ## Game texts
 

@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
-> **Owner area:** HANGAR · **Related ADRs:** [ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md), [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md), [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)
+> **Owner area:** HANGAR · **Related ADRs:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md), [ADR-0419](../adr/0419-a-concept-ship-may-be-held-but-never-flown.md), [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)
 
 # Loaners — the member side
 
@@ -40,7 +40,7 @@ applied revision.
 
 **Enforced by:** `LoanerReconcileIntegrationTest` · **Code:** `hangar/internal/LoanerPlanner`,
 `catalogue/internal/loaner/LoanerGrantRule`, `catalogue/internal/loaner/AppliedLoanerMatrix` ·
-**ADR:** [ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+**ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-035 — A loaner is a ship row only the system writes into existence
 
@@ -77,8 +77,8 @@ never changes (REQ-HANGAR-017).
 **Enforced by:** `LoanerReconcileIntegrationTest`, `ExchangeShipWriteControllerTest`,
 `ErrorModelShapeTest` · **Code:** `hangar/api/ShipOrigin`, `hangar/internal/ShipOriginRules`,
 `hangar/internal/LoanerWriteRules`, `hangar/api/LoanerWriteRefusedException`,
-`hangar/api/ShipRepository`, `V464__loaner_ship_rows.sql` · **ADR:**
-[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+`hangar/api/ShipRepository`, `V465__loaner_ship_rows.sql` · **ADR:**
+[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-036 — The reconciler keeps the loaners equal to the grant rule at every trigger
 
@@ -153,7 +153,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `hangar/internal/MemberLoaners`, `hangar/internal/HangarCatalogueLoaners`,
 `hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
 `catalogue/internal/CatalogueTriggerEffects`, `catalogue/internal/P4kConceptMarks` · **ADR:**
-[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners
 
@@ -174,7 +174,7 @@ counts.
 **Code:** `catalogue/api/LoanerImpactPreview`, `hangar/internal/HangarLoanerPreview`,
 `catalogue/internal/loaner/LoanerMatrixOverviewService`,
 `frontend/.../templates/catalogue/fragments/loaner-revisions.html` · **ADR:**
-[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-041 — A merge carries the loaners over, and a duplicate goes
 
@@ -230,4 +230,4 @@ follow the merges with the slice that brings them.
 `hangar/internal/LoanerHoldings`, `catalogue/internal/ShipTypeMergeService`,
 `catalogue/internal/loaner/LoanerMatrixApplications`,
 `catalogue/internal/loaner/LoanerMatrixMarks` · **ADR:**
-[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)

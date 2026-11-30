@@ -105,7 +105,7 @@ public interface ShipTypeRepository
   /**
    * Sets a ship type's concept-ship override and bumps its counter in one conditional statement,
    * leaving the row {@code @Version} alone, so the check and the write cannot interleave with a
-   * concurrent override change (REQ-P4K-081, ADR-0418). A {@code 0} result is a stale counter.
+   * concurrent override change (REQ-P4K-081, ADR-0419). A {@code 0} result is a stale counter.
    *
    * @param id the ship type
    * @param override the new override
