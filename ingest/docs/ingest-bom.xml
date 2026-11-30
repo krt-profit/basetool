@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bom serialNumber="urn:uuid:fb0df7c9-371e-4fe9-af96-35161013b5fe" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
+<bom serialNumber="urn:uuid:e32ed207-7a23-4581-8856-11fe9a5661e6" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
   <metadata>
-    <timestamp>2026-11-27T09:31:10Z</timestamp>
+    <timestamp>2026-11-30T09:03:27Z</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -11,15 +11,15 @@
         </component>
       </components>
     </tools>
-    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/ingest@1.27.2?project_path=%3Aingest">
+    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/ingest@1.27.3?project_path=%3Aingest">
       <group>de.greluc.krt.profit.basetool</group>
       <name>ingest</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/ingest@1.27.2?project_path=%3Aingest</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/ingest@1.27.3?project_path=%3Aingest</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="build-system">
-          <url>https://github.com/krt-profit/basetool/actions/runs/45974128920</url>
+          <url>https://github.com/krt-profit/basetool/actions/runs/46386717184</url>
         </reference>
         <reference type="vcs">
           <url>https://github.com/krt-profit/basetool</url>
@@ -90,27 +90,27 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar">
+    <component type="library" bom-ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar">
       <group>com.bucket4j</group>
       <name>bucket4j_jdk17-core</name>
-      <version>8.22.0</version>
+      <version>8.23.0</version>
       <description>Bucket4j core library</description>
       <hashes>
-        <hash alg="MD5">24fc5bff45fd40a7f2411a09061fab2f</hash>
-        <hash alg="SHA-1">b1b37663c8260799e0ab306a715c16a318c0c242</hash>
-        <hash alg="SHA-256">b52fcb9d7f05c6fa1155429eb6d069670d708bbefc26120deef9eb8dc348d5b9</hash>
-        <hash alg="SHA-512">70643b68e61c5be9620e866c69f249e13197c583a6fb5a255e2e2751c1582b71ad6fae448dfa6f6ea3ea4a5d2c50c8ea060b05e2ca806c16c1c33480c411190b</hash>
-        <hash alg="SHA3-256">7715e2b10b44364d2c60b08f6cce891ef1f0b572556277c664171a1762bb890c</hash>
-        <hash alg="SHA3-512">a72e33fa7b5eb425fade3ba71c4aba76bc2abdcb162f5fbbb1f0611d3d2a799d4bf466ba97c9b81375ced3c55e5107dfef56fd3170b622fc82980305bd9c336d</hash>
-        <hash alg="SHA-384">57397a7d3f00957e7ddfe04a8f2934b76a08f20b01288e0733f3e35dbe788789ac7fcca723d75f0f4799a674b48deb61</hash>
-        <hash alg="SHA3-384">76d5d932d239fa20a0f17ddf65eff9b487d96b70925dd276b6562d8e73aab1e70dba4ce71d9047a2ebe116a098df5490</hash>
+        <hash alg="MD5">e9add646b0dce919e0197842e07e489f</hash>
+        <hash alg="SHA-1">5ad4d157e5727599fc5c3d8c3bf207895c66b9b6</hash>
+        <hash alg="SHA-256">9080dea525f81c5c5326abb04e5664273c306000ca6bdc5de13125e57b590928</hash>
+        <hash alg="SHA-512">715dd6b4db9acf30388282223b78470dddd63df1d49b7f3a10327c5cc166684a8cf6365347485d2a1f8a0b542ba6ca4af6cd39406f862b50d4a622d07b15c5c2</hash>
+        <hash alg="SHA3-256">43dc78acdf970715e24ca62cdfb575756d49750532ccd12044fb8c08ec8f38d1</hash>
+        <hash alg="SHA3-512">5c3bf38c924c8547495a8db1b3484bf600f380437140976e024432c6ee23ab9a34676080351f09db3c58df431908b99f6b0ff5fc2c66998a18f5acb0cb4dda78</hash>
+        <hash alg="SHA-384">27289217b55d74a0094b09e605da0f6544e9518fc5c04eaec68e1d605f37f1b217008b81319248a09acd0935bc29a367</hash>
+        <hash alg="SHA3-384">0884e32f87db586c75ac213ce06a474b11f3f77c41bd14e4bca62973cccf0f1f09cf8f650b62f3275d27c6d32e014b3f</hash>
       </hashes>
       <licenses>
         <license>
           <id>Apache-2.0</id>
         </license>
       </licenses>
-      <purl>pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar</purl>
+      <purl>pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="distribution">
@@ -438,21 +438,21 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>logging-support</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>technical-support</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -4917,7 +4917,7 @@
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/ch.qos.logback/logback-core@1.6.6?type=jar"/>
-    <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar"/>
+    <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar"/>
     <dependency ref="pkg:maven/com.ethlo.time/itu@1.17.0?type=jar"/>
     <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
     <dependency ref="pkg:maven/com.fasterxml/classmate@1.8.0?type=jar"/>
@@ -4941,11 +4941,11 @@
       <dependency ref="pkg:maven/com.squareup.okio/okio-jvm@3.18.1?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/commons-logging/commons-logging@1.4.0?type=jar"/>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/ingest@1.27.2?project_path=%3Aingest">
-      <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.22.0?type=jar"/>
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/ingest@1.27.3?project_path=%3Aingest">
+      <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar"/>
       <dependency ref="pkg:maven/com.networknt/json-schema-validator@3.0.9?type=jar"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support"/>
       <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-spring-boot3@2.4.0?type=jar"/>
       <dependency ref="pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
@@ -4959,11 +4959,11 @@
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-validation@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-web@4.2.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support">
       <dependency ref="pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support">
       <dependency ref="pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-annotations@2.4.0?type=jar">
