@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryProperties;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OverAllocationException;
@@ -174,7 +174,7 @@ public class InventoryStolenMarkService {
     int skipped = rows.size() - changed;
     if (changed > 0) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_BULK_STOLEN_CHANGED,
+          InventoryAuditEventType.INVENTORY_BULK_STOLEN_CHANGED,
           null,
           null,
           callerId,
@@ -204,7 +204,9 @@ public class InventoryStolenMarkService {
     orderWrites.assertRow(item);
     InventoryItem saved = inventoryItemRepository.saveAndFlush(item);
     auditRecorder.record(
-        target ? AuditEventType.INVENTORY_STOLEN_MARKED : AuditEventType.INVENTORY_STOLEN_UNMARKED,
+        target
+            ? InventoryAuditEventType.INVENTORY_STOLEN_MARKED
+            : InventoryAuditEventType.INVENTORY_STOLEN_UNMARKED,
         saved.getId(),
         InventoryAuditLabels.label(saved),
         callerId,
@@ -241,7 +243,9 @@ public class InventoryStolenMarkService {
         StockChangeReason.REBOOK);
 
     auditRecorder.record(
-        target ? AuditEventType.INVENTORY_STOLEN_MARKED : AuditEventType.INVENTORY_STOLEN_UNMARKED,
+        target
+            ? InventoryAuditEventType.INVENTORY_STOLEN_MARKED
+            : InventoryAuditEventType.INVENTORY_STOLEN_UNMARKED,
         item.getId(),
         InventoryAuditLabels.label(item),
         callerId,

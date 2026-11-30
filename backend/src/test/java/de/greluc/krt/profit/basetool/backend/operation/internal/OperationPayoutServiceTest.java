@@ -36,8 +36,8 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.admin.internal.ConfiguredTransferFeePolicy;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.OperationAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -1338,7 +1338,7 @@ class OperationPayoutServiceTest {
       ArgumentCaptor<CharSequence> detailsCaptor = ArgumentCaptor.forClass(CharSequence.class);
       verify(auditService)
           .record(
-              eq(AuditEventType.OPERATION_PAYOUT_TOGGLED),
+              eq(OperationAuditEventType.OPERATION_PAYOUT_TOGGLED),
               eq(OPERATION_ID),
               any(),
               isNull(),

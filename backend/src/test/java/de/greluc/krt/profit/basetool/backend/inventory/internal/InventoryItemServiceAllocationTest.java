@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -204,7 +204,7 @@ class InventoryItemServiceAllocationTest {
     assertEquals(order.getId(), item.getJobOrderAllocations().get(0).getJobOrderId());
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ALLOCATION_ADDED),
+            eq(InventoryAuditEventType.INVENTORY_ALLOCATION_ADDED),
             eq(itemId),
             any(),
             eq(item.getUser().getId()),
@@ -578,7 +578,12 @@ class InventoryItemServiceAllocationTest {
 
     assertEquals(7.0, item.getJobOrderAllocations().get(0).getAmount(), 1e-9);
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_ALLOCATION_CHANGED), eq(itemId), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ALLOCATION_CHANGED),
+            eq(itemId),
+            any(),
+            any(),
+            any());
   }
 
   @Test
@@ -641,7 +646,12 @@ class InventoryItemServiceAllocationTest {
 
     assertTrue(item.getMissionAllocations().isEmpty());
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_ALLOCATION_REMOVED), eq(itemId), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ALLOCATION_REMOVED),
+            eq(itemId),
+            any(),
+            any(),
+            any());
   }
 
   @Test
@@ -704,7 +714,12 @@ class InventoryItemServiceAllocationTest {
 
     assertEquals(3.0, item.getJobOrderAllocations().get(0).getAmount(), 1e-9);
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_ALLOCATION_CHANGED), eq(itemId), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ALLOCATION_CHANGED),
+            eq(itemId),
+            any(),
+            any(),
+            any());
   }
 
   @Test

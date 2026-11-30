@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -96,7 +96,7 @@ class JobOrderMoneySettlementWriter {
     if (effect.attemptId() != null) {
       details = details.with("attemptId", effect.attemptId());
     }
-    var audit = JobOrderEdit.audited(order, AuditEventType.JOB_ORDER_MONEY_MOVED, details);
+    var audit = JobOrderEdit.audited(order, JobOrderAuditEventType.JOB_ORDER_MONEY_MOVED, details);
     return new JobOrderEditor.MoneyEdit<>(
         Optional.of(queries.projectOutcome(fact, holding)), audit);
   }

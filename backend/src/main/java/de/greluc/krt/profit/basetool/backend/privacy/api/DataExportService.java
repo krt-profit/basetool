@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.privacy.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserHandleProjection;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -221,7 +221,7 @@ public class DataExportService {
   @Transactional
   public void recordExport(@NotNull UUID userId, @NotNull String format, int rows, boolean bySelf) {
     auditRecorder.record(
-        AuditEventType.PERSONAL_DATA_EXPORTED,
+        RoleAuditEventType.PERSONAL_DATA_EXPORTED,
         userId,
         null,
         userId,

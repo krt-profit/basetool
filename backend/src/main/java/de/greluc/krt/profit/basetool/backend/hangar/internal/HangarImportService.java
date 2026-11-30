@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatcher;
@@ -189,7 +189,7 @@ public class HangarImportService {
 
     if (changed) {
       auditRecorder.record(
-          AuditEventType.HANGAR_IMPORTED,
+          HangarAuditEventType.HANGAR_IMPORTED,
           null,
           null,
           userId,

@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import java.util.HashSet;
@@ -112,7 +113,7 @@ class DataSubjectRightsAuditIntegrationTest {
           assertThat(result.getResponse().getContentAsString()).contains("\n  \"subjectId\"");
         });
 
-    assertThat(auditRows(AuditEventType.PERSONAL_DATA_EXPORTED))
+    assertThat(auditRows(RoleAuditEventType.PERSONAL_DATA_EXPORTED))
         .as("one export row, recorded by the subject themselves")
         .hasSize(1)
         .allSatisfy(event -> {
@@ -128,7 +129,7 @@ class DataSubjectRightsAuditIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF));
 
-    assertThat(auditRows(AuditEventType.PERSONAL_DATA_EXPORTED))
+    assertThat(auditRows(RoleAuditEventType.PERSONAL_DATA_EXPORTED))
         .hasSize(1)
         .allSatisfy(event -> {
           assertThat(event.getDetails()).contains("format=pdf").contains("bySelf=true");
@@ -146,7 +147,7 @@ class DataSubjectRightsAuditIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 
-    assertThat(auditRows(AuditEventType.PERSONAL_DATA_EXPORTED))
+    assertThat(auditRows(RoleAuditEventType.PERSONAL_DATA_EXPORTED))
         .as("bySelf=false is the distinction the trail exists to make")
         .hasSize(1)
         .allSatisfy(event ->
@@ -163,7 +164,7 @@ class DataSubjectRightsAuditIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF));
 
-    assertThat(auditRows(AuditEventType.PERSONAL_DATA_EXPORTED))
+    assertThat(auditRows(RoleAuditEventType.PERSONAL_DATA_EXPORTED))
         .hasSize(1)
         .allSatisfy(event -> {
           assertThat(event.getDetails()).contains("format=pdf").contains("bySelf=false");
@@ -178,7 +179,7 @@ class DataSubjectRightsAuditIntegrationTest {
             get("/api/v1/users/admin/person-search").param("q", SEARCH_TERM).with(admin(actor)))
         .andExpect(status().isOk());
 
-    assertThat(auditRows(AuditEventType.PERSON_SEARCH_PERFORMED))
+    assertThat(auditRows(RoleAuditEventType.PERSON_SEARCH_PERFORMED))
         .hasSize(1)
         .allSatisfy(event -> {
           assertThat(event.getDetails()).contains("termLength=" + SEARCH_TERM.length());

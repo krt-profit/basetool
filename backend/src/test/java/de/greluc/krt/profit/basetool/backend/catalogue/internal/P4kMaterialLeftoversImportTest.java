@@ -23,8 +23,8 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCommod
 import static de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCommodityFixtures.BORASE_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAlias;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasRepository;
@@ -255,7 +255,7 @@ class P4kMaterialLeftoversImportTest {
 
   private boolean retiredSince(UUID materialId, Instant since) {
     return auditRecorder.recordedSince(
-        AuditEventType.CATALOGUE_MATERIAL_LEFTOVER_RETIRED, materialId, since);
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_LEFTOVER_RETIRED, materialId, since);
   }
 
   private Material material(String name, MaterialSourceSystem source) {

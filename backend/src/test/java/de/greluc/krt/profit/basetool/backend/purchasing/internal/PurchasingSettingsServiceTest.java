@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccountRef;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTier;
@@ -247,7 +247,7 @@ class PurchasingSettingsServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PURCHASING_SETTINGS_CHANGED),
+            eq(PurchasingAuditEventType.PURCHASING_SETTINGS_CHANGED),
             eq(PurchasingSetting.SINGLETON_ID),
             any(),
             isNull(),
@@ -384,7 +384,7 @@ class PurchasingSettingsServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.RISK_CLASSES_CHANGED),
+            eq(PurchasingAuditEventType.RISK_CLASSES_CHANGED),
             isNull(),
             eq("Risk classes"),
             isNull(),

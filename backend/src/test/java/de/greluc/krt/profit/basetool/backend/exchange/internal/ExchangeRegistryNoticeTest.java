@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationType;
@@ -252,7 +252,7 @@ class ExchangeRegistryNoticeTest {
     assertThat(settings.getBankVersion()).isEqualTo(2L);
     verify(auditRecorder, times(2))
         .record(
-            eq(AuditEventType.BANK_EXCHANGE_SWITCH_CHANGED),
+            eq(ConnectedAppsAuditEventType.BANK_EXCHANGE_SWITCH_CHANGED),
             isNull(),
             isNull(),
             isNull(),
@@ -301,7 +301,7 @@ class ExchangeRegistryNoticeTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
     verify(auditRecorder, times(3))
         .record(
-            eq(AuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED),
+            eq(ConnectedAppsAuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED),
             isNull(),
             isNull(),
             isNull(),

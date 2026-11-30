@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.identity.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.IdentityMetricNames;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
 import de.greluc.krt.profit.basetool.backend.identity.api.RolesChangedObserver;
@@ -111,7 +111,7 @@ public class RoleChangeRecorder {
     rolesChangedObservers.forEach(
         observer -> observer.onRolesChanged(user.getId(), user.getRoles()));
     auditRecorder.record(
-        assigned ? AuditEventType.USER_ROLE_ASSIGNED : AuditEventType.USER_ROLE_WITHDRAWN,
+        assigned ? RoleAuditEventType.USER_ROLE_ASSIGNED : RoleAuditEventType.USER_ROLE_WITHDRAWN,
         user.getId(),
         null,
         user.getId(),

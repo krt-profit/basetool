@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.HandleScrubber;
@@ -148,8 +148,8 @@ class DataExportIntegrationTest {
       AuditEvent event =
           AuditEvent.builder()
               .occurredAt(Instant.now())
-              .domain(AuditEventType.JOB_ORDER_CREATED.domain())
-              .eventType(AuditEventType.JOB_ORDER_CREATED)
+              .domain(JobOrderAuditEventType.JOB_ORDER_CREATED.domain())
+              .eventType(JobOrderAuditEventType.JOB_ORDER_CREATED)
               .actorUserId(actor)
               .actorHandle("ZzzActorZzz")
               .subjectLabel(subjectLabel)

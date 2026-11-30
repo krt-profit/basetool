@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import com.google.errorprone.annotations.Immutable;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeNotices;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationType;
@@ -53,7 +54,7 @@ public enum ExchangeSwitch {
       null,
       ExchangeSettings::isEnabled,
       (settings, enabled) -> new State(enabled, settings.getVersion(), settings.getUpdatedAt()),
-      AuditEventType.EXCHANGE_SWITCH_CHANGED,
+      ConnectedAppsAuditEventType.EXCHANGE_SWITCH_CHANGED,
       ExchangeRegistryAction.SWITCH_ON,
       ExchangeRegistryAction.SWITCH_OFF,
       new ExchangeSwitchNotice(
@@ -76,7 +77,7 @@ public enum ExchangeSwitch {
       ExchangeSettings::isBankEnabled,
       (settings, enabled) ->
           new State(enabled, settings.getBankVersion(), settings.getBankUpdatedAt()),
-      AuditEventType.BANK_EXCHANGE_SWITCH_CHANGED,
+      ConnectedAppsAuditEventType.BANK_EXCHANGE_SWITCH_CHANGED,
       ExchangeRegistryAction.BANK_SWITCH_ON,
       ExchangeRegistryAction.BANK_SWITCH_OFF,
       new ExchangeSwitchNotice(
@@ -99,7 +100,7 @@ public enum ExchangeSwitch {
       ExchangeSettings::isJobOrdersEnabled,
       (settings, enabled) ->
           new State(enabled, settings.getJobOrdersVersion(), settings.getJobOrdersUpdatedAt()),
-      AuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED,
+      ConnectedAppsAuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED,
       ExchangeRegistryAction.JOB_ORDER_SWITCH_ON,
       ExchangeRegistryAction.JOB_ORDER_SWITCH_OFF,
       new ExchangeSwitchNotice(
@@ -123,7 +124,7 @@ public enum ExchangeSwitch {
       (settings, enabled) ->
           new State(
               enabled, settings.getJobOrderWritesVersion(), settings.getJobOrderWritesUpdatedAt()),
-      AuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED,
+      ConnectedAppsAuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED,
       ExchangeRegistryAction.JOB_ORDER_WRITES_SWITCH_ON,
       ExchangeRegistryAction.JOB_ORDER_WRITES_SWITCH_OFF,
       new ExchangeSwitchNotice(

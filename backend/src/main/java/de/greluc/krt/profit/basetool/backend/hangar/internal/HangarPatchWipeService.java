@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
@@ -70,7 +70,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
     ships.forEach(ship -> owners.add(ship.getOwner().getId()));
     int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH,
+        HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH,
         patchChangeId,
         patchLabel,
         null,

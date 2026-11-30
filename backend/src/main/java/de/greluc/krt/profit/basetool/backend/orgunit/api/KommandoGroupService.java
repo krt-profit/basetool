@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.orgunit.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -84,7 +84,7 @@ public class KommandoGroupService {
             .build();
     KommandoGroup saved = kommandoGroupRepository.saveAndFlush(group);
     auditRecorder.record(
-        AuditEventType.KOMMANDO_GROUP_CREATED,
+        RoleAuditEventType.KOMMANDO_GROUP_CREATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -128,7 +128,7 @@ public class KommandoGroupService {
     group.setSortIndex(request.sortIndex());
     KommandoGroup saved = kommandoGroupRepository.saveAndFlush(group);
     auditRecorder.record(
-        AuditEventType.KOMMANDO_GROUP_UPDATED, saved.getId(), saved.getName(), null, null);
+        RoleAuditEventType.KOMMANDO_GROUP_UPDATED, saved.getId(), saved.getName(), null, null);
     return kommandoGroupMapper.toDto(saved);
   }
 
@@ -149,7 +149,7 @@ public class KommandoGroupService {
     }
     String name = group.getName();
     kommandoGroupRepository.delete(group);
-    auditRecorder.record(AuditEventType.KOMMANDO_GROUP_DELETED, groupId, name, null, null);
+    auditRecorder.record(RoleAuditEventType.KOMMANDO_GROUP_DELETED, groupId, name, null, null);
   }
 
   /**

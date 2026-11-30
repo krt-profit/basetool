@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderActor;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderCaller;
@@ -165,8 +165,8 @@ public class JobOrderMoneyOrderChanges
         JobOrderEdit.audited(
             order,
             actor.viaClient()
-                ? AuditEventType.JOB_ORDER_TARGET_CHANGED_VIA_CLIENT
-                : AuditEventType.JOB_ORDER_MONEY_TARGET_CHANGED,
+                ? JobOrderAuditEventType.JOB_ORDER_TARGET_CHANGED_VIA_CLIENT
+                : JobOrderAuditEventType.JOB_ORDER_MONEY_TARGET_CHANGED,
             AuditDetails.of("previousTarget", prior).with("target", requested));
     if (!lifecycleChanged) {
       audit = audit.notifying(List.of(needChanged(order, scope, actor)));
@@ -243,9 +243,12 @@ public class JobOrderMoneyOrderChanges
     effects.informationChanged(order);
     JobOrderEdit audit =
         actor.viaClient()
-            ? JobOrderEdit.audited(order, AuditEventType.JOB_ORDER_COMMENT_CHANGED_VIA_CLIENT, null)
+            ? JobOrderEdit.audited(
+                order, JobOrderAuditEventType.JOB_ORDER_COMMENT_CHANGED_VIA_CLIENT, null)
             : JobOrderEdit.audited(
-                order, AuditEventType.JOB_ORDER_UPDATED, AuditDetails.of("information", true));
+                order,
+                JobOrderAuditEventType.JOB_ORDER_UPDATED,
+                AuditDetails.of("information", true));
     return new JobOrderEditor.MoneyEdit<>(
         order, audit.notifying(List.of(needChanged(order, scope, actor))));
   }

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
@@ -184,7 +184,7 @@ public class QualityTierService {
             .build();
     QualityTier saved = qualityTierRepository.saveAndFlush(tier);
     auditRecorder.record(
-        AuditEventType.QUALITY_TIER_CREATED,
+        JobOrderAuditEventType.QUALITY_TIER_CREATED,
         saved.getId(),
         saved.getCode(),
         null,
@@ -233,7 +233,9 @@ public class QualityTierService {
     tier.setActive(dto.active());
     QualityTier saved = qualityTierRepository.saveAndFlush(tier);
     auditRecorder.record(
-        deactivated ? AuditEventType.QUALITY_TIER_DEACTIVATED : AuditEventType.QUALITY_TIER_UPDATED,
+        deactivated
+            ? JobOrderAuditEventType.QUALITY_TIER_DEACTIVATED
+            : JobOrderAuditEventType.QUALITY_TIER_UPDATED,
         saved.getId(),
         saved.getCode(),
         null,
@@ -265,7 +267,7 @@ public class QualityTierService {
     int minQuality = tier.getMinQuality();
     qualityTierRepository.delete(tier);
     auditRecorder.record(
-        AuditEventType.QUALITY_TIER_DELETED,
+        JobOrderAuditEventType.QUALITY_TIER_DELETED,
         id,
         code,
         null,

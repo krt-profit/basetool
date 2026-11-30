@@ -29,8 +29,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -152,7 +152,7 @@ class HangarImportServiceTest {
     verify(shipRepository, times(2)).save(any(Ship.class));
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_IMPORTED),
+            eq(HangarAuditEventType.HANGAR_IMPORTED),
             isNull(),
             isNull(),
             eq(userId),
@@ -785,7 +785,7 @@ class HangarImportServiceTest {
     assertThat(captor.getAllValues()).extracting(Ship::getShipType).containsOnly(mkI);
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_IMPORTED),
+            eq(HangarAuditEventType.HANGAR_IMPORTED),
             isNull(),
             isNull(),
             eq(userId),
@@ -1839,7 +1839,7 @@ class HangarImportServiceTest {
     assertThat(hangar.getFirst().getInsurance()).isEqualTo("0");
     verify(shipRepository, never()).save(any(Ship.class));
     verify(auditService, never())
-        .record(eq(AuditEventType.HANGAR_IMPORTED), any(), any(), any(), any());
+        .record(eq(HangarAuditEventType.HANGAR_IMPORTED), any(), any(), any(), any());
   }
 
   @Test

@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -132,7 +132,7 @@ public class HangarShipOriginService {
     changing.forEach(ship -> ship.setOrigin(target));
     shipRepository.flush();
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIPS_BULK_ORIGIN_CHANGED,
+        HangarAuditEventType.HANGAR_SHIPS_BULK_ORIGIN_CHANGED,
         null,
         null,
         userId,

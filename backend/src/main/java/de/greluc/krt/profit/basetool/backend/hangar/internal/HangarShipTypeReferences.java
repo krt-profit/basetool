@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReferenceParticipant;
@@ -103,7 +103,7 @@ public class HangarShipTypeReferences
       AuditDetails details =
           AuditDetails.of("retiredShipType", retiredId).with("survivorShipType", survivorId);
       auditRecorder.record(
-          AuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
+          HangarAuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
           ship.getId(),
           survivor.getName(),
           owner,

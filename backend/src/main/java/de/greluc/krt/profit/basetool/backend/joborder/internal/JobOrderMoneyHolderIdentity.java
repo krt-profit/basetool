@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -119,7 +119,7 @@ public class JobOrderMoneyHolderIdentity {
     JobOrderEdit audit =
         JobOrderEdit.audited(
             order,
-            AuditEventType.JOB_ORDER_MONEY_HOLDER_IDENTITY_CHANGED,
+            JobOrderAuditEventType.JOB_ORDER_MONEY_HOLDER_IDENTITY_CHANGED,
             AuditDetails.of("holderId", holderId).with("kind", dto.kind().name()));
     return new JobOrderEditor.MoneyEdit<>(order, audit);
   }

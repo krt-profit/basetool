@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -139,7 +139,7 @@ class RefineryOrderStoreBooking {
         AuditDetails.of("items", lines.size())
             .with("status", previousStatus + "->" + RefineryOrderStatus.COMPLETED);
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_STORED,
+        RefineryAuditEventType.REFINERY_ORDER_STORED,
         order.getId(),
         RefineryOrders.label(order),
         order.getOwner() != null ? order.getOwner().getId() : null,

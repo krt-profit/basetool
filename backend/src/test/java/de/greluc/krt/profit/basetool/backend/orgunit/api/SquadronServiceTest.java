@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
@@ -135,10 +136,10 @@ class SquadronServiceTest {
 
     for (AuditEventType type :
         List.of(
-            AuditEventType.ORG_UNIT_CREATED,
-            AuditEventType.ORG_UNIT_UPDATED,
-            AuditEventType.ORG_UNIT_DEACTIVATED,
-            AuditEventType.ORG_UNIT_REACTIVATED)) {
+            RoleAuditEventType.ORG_UNIT_CREATED,
+            RoleAuditEventType.ORG_UNIT_UPDATED,
+            RoleAuditEventType.ORG_UNIT_DEACTIVATED,
+            RoleAuditEventType.ORG_UNIT_REACTIVATED)) {
       assertTrue(auditRecorder.recordedSince(type, id, before), type + " must be recorded");
     }
   }

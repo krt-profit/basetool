@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankPort;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderCurrencyWipe;
@@ -79,7 +79,7 @@ class JobOrderCurrencyWipeService implements JobOrderCurrencyWipe {
       tally.add(plan);
     }
     auditRecorder.record(
-        AuditEventType.JOB_ORDER_MONEY_CURRENCY_WIPED,
+        JobOrderAuditEventType.JOB_ORDER_MONEY_CURRENCY_WIPED,
         patchChangeId,
         patchLabel,
         null,

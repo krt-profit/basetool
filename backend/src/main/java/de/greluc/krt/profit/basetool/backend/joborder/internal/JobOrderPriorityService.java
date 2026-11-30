@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderAuditLabel;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderDto;
@@ -109,7 +109,7 @@ public class JobOrderPriorityService {
     assignAvailablePriorities(activeOrders, allOrders, validIds);
 
     auditRecorder.record(
-        AuditEventType.JOB_ORDER_PRIORITY_CHANGED,
+        JobOrderAuditEventType.JOB_ORDER_PRIORITY_CHANGED,
         targetOrder.getId(),
         JobOrderAuditLabel.of(targetOrder),
         null,

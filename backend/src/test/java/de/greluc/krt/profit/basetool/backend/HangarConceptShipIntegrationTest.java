@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -193,7 +193,7 @@ class HangarConceptShipIntegrationTest {
         .andExpect(jsonPath("$.fitted").value(false));
 
     assertThat(auditEventRepository.findAll())
-        .filteredOn(e -> e.getEventType() == AuditEventType.HANGAR_SHIP_UPDATED)
+        .filteredOn(e -> e.getEventType() == HangarAuditEventType.HANGAR_SHIP_UPDATED)
         .filteredOn(e -> ship.getId().equals(e.getSubjectId()))
         .singleElement()
         .satisfies(e -> assertThat(e.getDetails()).contains("changed=origin,fitted,shipType"));

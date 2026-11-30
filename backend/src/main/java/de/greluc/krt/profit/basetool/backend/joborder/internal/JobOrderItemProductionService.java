@@ -20,8 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -312,7 +313,7 @@ public class JobOrderItemProductionService {
 
     recordConsumedStock(consumedItems, orderDisplayId);
     auditRecorder.record(
-        AuditEventType.JOB_ORDER_PRODUCTION_BOOKED,
+        JobOrderAuditEventType.JOB_ORDER_PRODUCTION_BOOKED,
         jobOrderId,
         JobOrderAuditLabel.of(jobOrder.getDisplayId()),
         null,
@@ -345,7 +346,7 @@ public class JobOrderItemProductionService {
         stockCommands.lowered(ci.itemId(), ci.remaining(), StockChangeReason.PRODUCTION);
       }
       auditRecorder.record(
-          AuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION,
+          InventoryAuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION,
           ci.itemId(),
           ci.label(),
           null,

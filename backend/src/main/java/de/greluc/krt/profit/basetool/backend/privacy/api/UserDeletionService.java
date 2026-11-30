@@ -20,8 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.privacy.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.PersonalInventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.AccountErasure;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.ErasedAccountRegister;
@@ -244,7 +247,7 @@ public class UserDeletionService implements AccountErasure {
 
     if (inventoryDeleted > 0 || shipsDeleted > 0) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_PURGED_ON_USER_DELETION,
+          InventoryAuditEventType.INVENTORY_PURGED_ON_USER_DELETION,
           null,
           null,
           userId,
@@ -258,7 +261,7 @@ public class UserDeletionService implements AccountErasure {
         || notificationsDeleted > 0
         || ruleSelectorsDeleted > 0) {
       auditRecorder.record(
-          AuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION,
+          PersonalInventoryAuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION,
           null,
           null,
           userId,
@@ -270,7 +273,7 @@ public class UserDeletionService implements AccountErasure {
     }
     if (refineryReassigned > 0) {
       auditRecorder.record(
-          AuditEventType.REFINERY_ORDERS_REASSIGNED,
+          RefineryAuditEventType.REFINERY_ORDERS_REASSIGNED,
           null,
           null,
           userId,
@@ -291,7 +294,7 @@ public class UserDeletionService implements AccountErasure {
         responsibleHolderTrackerProvider.getObject().snapshotResponsibleHoldersForUser(userId);
 
     auditRecorder.record(
-        AuditEventType.USER_DELETED,
+        RoleAuditEventType.USER_DELETED,
         null,
         null,
         userId,

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -152,9 +152,9 @@ public class ShopAdminService {
     }
     auditRecorder.record(
         switch (action) {
-          case SET -> AuditEventType.CATALOGUE_SHOP_LINK_SET;
-          case CLEAR -> AuditEventType.CATALOGUE_SHOP_LINK_CLEARED;
-          case RELEASE -> AuditEventType.CATALOGUE_SHOP_LINK_RELEASED;
+          case SET -> CatalogueAuditEventType.CATALOGUE_SHOP_LINK_SET;
+          case CLEAR -> CatalogueAuditEventType.CATALOGUE_SHOP_LINK_CLEARED;
+          case RELEASE -> CatalogueAuditEventType.CATALOGUE_SHOP_LINK_RELEASED;
         },
         id,
         shop.getEntityName(),

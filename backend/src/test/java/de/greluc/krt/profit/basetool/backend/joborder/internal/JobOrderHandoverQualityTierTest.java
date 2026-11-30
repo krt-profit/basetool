@@ -29,8 +29,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTier;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -288,7 +288,7 @@ class JobOrderHandoverQualityTierTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_HANDED_OVER),
+            eq(InventoryAuditEventType.INVENTORY_HANDED_OVER),
             eq(row.getId()),
             any(),
             any(),

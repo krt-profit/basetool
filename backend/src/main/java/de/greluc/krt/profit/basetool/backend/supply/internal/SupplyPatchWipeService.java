@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.supply.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -88,7 +88,7 @@ public class SupplyPatchWipeService implements SupplyPatchWipe {
       eventPublisher.publishEvent(SupplyNotices.withdrawn(pledge.getId(), actor));
     }
     auditRecorder.record(
-        AuditEventType.DONATIONS_WITHDRAWN_BY_PATCH,
+        SupplyAuditEventType.DONATIONS_WITHDRAWN_BY_PATCH,
         patchChangeId,
         patchLabel,
         null,

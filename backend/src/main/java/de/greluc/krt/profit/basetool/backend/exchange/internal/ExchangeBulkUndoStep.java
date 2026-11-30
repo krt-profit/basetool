@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeBulkUndoAppliedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.time.Clock;
@@ -127,7 +127,7 @@ public class ExchangeBulkUndoStep {
     ExchangeBulkUndoRun run =
         Entities.require(runRepository.findById(runId), "Bulk undo run not found");
     auditRecorder.record(
-        AuditEventType.EXCHANGE_BULK_UNDO_FINISHED,
+        ConnectedAppsAuditEventType.EXCHANGE_BULK_UNDO_FINISHED,
         run.getExchangeClientId(),
         run.getClientId(),
         null,

@@ -27,8 +27,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -56,7 +56,11 @@ class DefaultBlueprintProvisioningServiceTest {
     verify(repository).grantDefaultBlueprintsToUser(SUB_1);
     verify(auditService)
         .record(
-            eq(AuditEventType.BLUEPRINT_DEFAULTS_GRANTED), isNull(), isNull(), eq(SUB_1), any());
+            eq(BlueprintAuditEventType.BLUEPRINT_DEFAULTS_GRANTED),
+            isNull(),
+            isNull(),
+            eq(SUB_1),
+            any());
   }
 
   @Test
@@ -75,6 +79,11 @@ class DefaultBlueprintProvisioningServiceTest {
     assertEquals(12, service.grantDefaultsToAllUsers());
     verify(repository).grantDefaultBlueprintsToAllUsers();
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_DEFAULTS_GRANTED), isNull(), isNull(), isNull(), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_DEFAULTS_GRANTED),
+            isNull(),
+            isNull(),
+            isNull(),
+            any());
   }
 }

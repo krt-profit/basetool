@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
@@ -277,7 +278,7 @@ class PurchasingPartnerServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PARTNER_CREATED),
+            eq(PurchasingAuditEventType.PARTNER_CREATED),
             eq(dto.id()),
             label.capture(),
             isNull(),
@@ -312,7 +313,7 @@ class PurchasingPartnerServiceTest {
     assertThat(dto.orgTag()).isNull();
     assertThat(dto.kind()).isEqualTo(PartnerKind.INDIVIDUAL);
     assertAuditCarriesNoPartnerText(
-        AuditEventType.PARTNER_CREATED, HANDLE, REPUTATION, "TAG", "Shady");
+        PurchasingAuditEventType.PARTNER_CREATED, HANDLE, REPUTATION, "TAG", "Shady");
   }
 
   @Test
@@ -362,7 +363,7 @@ class PurchasingPartnerServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PARTNER_UPDATED),
+            eq(PurchasingAuditEventType.PARTNER_UPDATED),
             eq(partner.getId()),
             label.capture(),
             isNull(),
@@ -425,7 +426,7 @@ class PurchasingPartnerServiceTest {
     assertThat(partner.getStatus()).isEqualTo(PartnerStatus.BLOCKED);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PARTNER_BLOCKED),
+            eq(PurchasingAuditEventType.PARTNER_BLOCKED),
             eq(partner.getId()),
             eq("Partner ORG"),
             isNull(),
@@ -445,7 +446,7 @@ class PurchasingPartnerServiceTest {
     assertThat(dto.status()).isEqualTo(PartnerStatus.ACTIVE);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PARTNER_UNBLOCKED),
+            eq(PurchasingAuditEventType.PARTNER_UNBLOCKED),
             eq(partner.getId()),
             eq("Partner ORG"),
             isNull(),
@@ -509,7 +510,7 @@ class PurchasingPartnerServiceTest {
     assertThat(dto.name()).isEqualTo(PurchasingPartner.ERASED_NAME);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PARTNER_ERASED),
+            eq(PurchasingAuditEventType.PARTNER_ERASED),
             eq(partner.getId()),
             eq("Partner INDIVIDUAL"),
             isNull(),

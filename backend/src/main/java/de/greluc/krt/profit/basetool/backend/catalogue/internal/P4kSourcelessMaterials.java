@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -135,7 +135,7 @@ public class P4kSourcelessMaterials {
     }
     row.setSourcelessHiddenAt(to);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_SOURCELESS_VISIBILITY_CHANGED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_SOURCELESS_VISIBILITY_CHANGED,
         row.getId(),
         row.getName(),
         null,
