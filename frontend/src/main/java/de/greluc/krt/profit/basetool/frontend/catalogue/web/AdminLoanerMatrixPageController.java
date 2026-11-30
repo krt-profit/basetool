@@ -76,9 +76,6 @@ public class AdminLoanerMatrixPageController {
   /** The model attribute of the banner „Loaner-Matrix wartet", absent while no revision waits. */
   static final String WAITING = "loanerWaiting";
 
-  /** The page's view; each tab's content is its fragment of the same name. */
-  private static final String VIEW = "catalogue/admin/loaner-matrix";
-
   /** Reads the matrix. */
   private final LoanerMatrixBackendClient loanerMatrixClient;
 
@@ -93,7 +90,7 @@ public class AdminLoanerMatrixPageController {
   @NotNull
   @GetMapping(PATH)
   public String page(@RequestParam(required = false) @Nullable String fragment, Model model) {
-    return render(
+    Tab<LoanerMatrixOverviewDto> tab =
         new Tab<>(
             REVISIONS_FRAGMENT,
             "overview",
@@ -102,9 +99,10 @@ public class AdminLoanerMatrixPageController {
             overview -> {
               LoanerMatrixPendingDto pending = overview == null ? null : overview.pending();
               return pending == null ? null : pending.waiting();
-            }),
-        fragment,
-        model);
+            });
+    return fill(tab, fragment, model)
+        ? "catalogue/admin/loaner-matrix :: revisions"
+        : "catalogue/admin/loaner-matrix";
   }
 
   /**
@@ -117,15 +115,16 @@ public class AdminLoanerMatrixPageController {
   @NotNull
   @GetMapping(PAIRS_PATH)
   public String pairs(@RequestParam(required = false) @Nullable String fragment, Model model) {
-    return render(
+    Tab<LoanerPairsDto> tab =
         new Tab<>(
             PAIRS_FRAGMENT,
             "pairs",
             loanerMatrixClient::pairs,
             LoanerPairsDto.EMPTY,
-            _ -> readWaiting()),
-        fragment,
-        model);
+            _ -> readWaiting());
+    return fill(tab, fragment, model)
+        ? "catalogue/admin/loaner-matrix :: pairs"
+        : "catalogue/admin/loaner-matrix";
   }
 
   /**
@@ -138,15 +137,16 @@ public class AdminLoanerMatrixPageController {
   @NotNull
   @GetMapping(TEXTS_PATH)
   public String texts(@RequestParam(required = false) @Nullable String fragment, Model model) {
-    return render(
+    Tab<LoanerMatrixTextsDto> tab =
         new Tab<>(
             TEXTS_FRAGMENT,
             "texts",
             loanerMatrixClient::texts,
             LoanerMatrixTextsDto.EMPTY,
-            _ -> readWaiting()),
-        fragment,
-        model);
+            _ -> readWaiting());
+    return fill(tab, fragment, model)
+        ? "catalogue/admin/loaner-matrix :: texts"
+        : "catalogue/admin/loaner-matrix";
   }
 
   /**
@@ -158,16 +158,15 @@ public class AdminLoanerMatrixPageController {
    * @param fragment the requested fragment; the tab's own renders only the tab's content
    * @param model Thymeleaf model
    * @param <T> the tab's content
-   * @return the page view, or the tab's fragment
+   * @return whether only the tab's content renders
    */
-  private <T> @NotNull String render(
-      @NotNull Tab<T> tab, @Nullable String fragment, @NotNull Model model) {
+  private <T> boolean fill(@NotNull Tab<T> tab, @Nullable String fragment, @NotNull Model model) {
     T content = SectionFallback.load(log, "loaner-" + tab.fragment(), tab.read(), null);
     model.addAttribute("tab", tab.fragment());
     model.addAttribute(tab.attribute() + "Available", content != null);
     model.addAttribute(tab.attribute(), Objects.requireNonNullElse(content, tab.empty()));
     model.addAttribute(WAITING, tab.waiting().apply(content));
-    return tab.fragment().equals(fragment) ? VIEW + " :: " + tab.fragment() : VIEW;
+    return tab.fragment().equals(fragment);
   }
 
   /**
