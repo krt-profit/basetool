@@ -314,6 +314,15 @@ class ExchangeIdempotencyFilterTest {
   }
 
   @Test
+  void aRefusalWhileACatalogueUpdateHoldsTheLoanersIsNotCached_soTheSameKeyRunsAgain()
+      throws Exception {
+    write(KEY, "409:HANGAR_LOANERS_BUSY").andExpect(status().isConflict());
+
+    verify(idempotency, never()).store(eq(namespace()), any());
+    verify(idempotency).releaseClaim(namespace(), CLAIM_TOKEN);
+  }
+
+  @Test
   void otherDomainRefusalsAreCachedAndAServerErrorIsNot() throws Exception {
     write("write-0000005", "422:SCHEMA_INVALID").andExpect(status().isUnprocessableContent());
     write("write-0000006", "410:CURSOR_EXPIRED").andExpect(status().isGone());

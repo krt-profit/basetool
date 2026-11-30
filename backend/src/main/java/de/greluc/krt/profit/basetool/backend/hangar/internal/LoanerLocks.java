@@ -20,36 +20,142 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 /**
  * The two advisory lock levels of the loaners (REQ-HANGAR-036, ADR-0421), taken before any ship
  * row: the global loaner-grants lock in shared mode, which a catalogue trigger holds exclusively,
  * then the per-member loaner locks. A write that can change a member's loaners takes both at its
- * start and waits; an edit of a loaner's location, fitted mark or unit takes neither.
+ * start; an edit of a loaner's location, fitted mark or unit takes neither.
+ *
+ * <p>A member's write waits for the grants lock at most {@link #GRANTS_WAIT_BOUND} and is then
+ * refused with {@link LoanerGrantsBusyException}; the daily repair run waits as long as it takes.
+ * Every bounded wait is timed in {@code basetool_loaner_grants_wait_seconds{outcome}}.
  *
  * <p>The member locks are taken in ascending key order. A key is the member's id hashed, so the
  * order is the same for every writer, whatever members it names, and no two writers deadlock.
  */
 @Component
-@RequiredArgsConstructor
 class LoanerLocks {
+
+  /**
+   * How long a member's write waits for the shared loaner-grants lock. It stays well under the
+   * frontend's 3 s socket read timeout, so the refusal reaches the member before the frontend gives
+   * up on the request and the write cannot commit unseen (ADR-0421).
+   */
+  static final Duration GRANTS_WAIT_BOUND = Duration.ofMillis(1500);
+
+  /** {@link #GRANTS_WAIT_BOUND} as a {@code lock_timeout} setting. */
+  private static final String GRANTS_WAIT_SETTING = GRANTS_WAIT_BOUND.toMillis() + "ms";
 
   private final ShipTypeRepository shipTypes;
   private final LoanerRowRepository rows;
+  private final Timer acquired;
+  private final Timer refused;
+
+  /**
+   * Wires the lock statements and registers both outcomes of the wait timer at zero.
+   *
+   * @param shipTypes the repository holding the loaner-grants lock
+   * @param rows the repository holding the member locks and the {@code lock_timeout} setting
+   * @param meterRegistry the registry of the wait timer
+   */
+  LoanerLocks(
+      @NotNull ShipTypeRepository shipTypes,
+      @NotNull LoanerRowRepository rows,
+      @NotNull MeterRegistry meterRegistry) {
+    this.shipTypes = shipTypes;
+    this.rows = rows;
+    this.acquired = waitTimer(meterRegistry, HangarMetricNames.GRANTS_WAIT_ACQUIRED);
+    this.refused = waitTimer(meterRegistry, HangarMetricNames.GRANTS_WAIT_REFUSED);
+  }
+
+  /**
+   * Takes the shared loaner-grants lock, waiting at most {@link #GRANTS_WAIT_BOUND}, then the given
+   * members' loaner locks for the transaction, waiting for another write of the same members.
+   *
+   * @param members the members whose loaners the write can change
+   * @throws LoanerGrantsBusyException when a catalogue trigger held the grants lock past the bound;
+   *     the transaction can only roll back
+   */
+  void forMembers(@NotNull Collection<UUID> members) {
+    shareGrantsWithinBound();
+    lockMembers(members);
+  }
 
   /**
    * Takes the shared loaner-grants lock and the given members' loaner locks for the transaction,
-   * waiting for a catalogue trigger and for another write of the same members.
+   * waiting for a catalogue trigger as long as it runs.
    *
    * @param members the members whose loaners the write can change
    */
-  void forMembers(@NotNull Collection<UUID> members) {
+  void forMembersWaiting(@NotNull Collection<UUID> members) {
     shipTypes.shareLoanerGrants();
+    lockMembers(members);
+  }
+
+  /**
+   * Takes the shared loaner-grants lock under a transaction-local {@code lock_timeout} of {@link
+   * #GRANTS_WAIT_BOUND}, then puts the transaction's own setting back, so the bound covers this
+   * wait alone.
+   *
+   * @throws LoanerGrantsBusyException when the wait ran out
+   */
+  private void shareGrantsWithinBound() {
+    String previous = rows.currentLockTimeout();
+    rows.changeLockTimeout(GRANTS_WAIT_SETTING);
+    shareGrantsTimed();
+    rows.changeLockTimeout(previous);
+  }
+
+  /**
+   * Takes the shared loaner-grants lock and times the wait by its outcome.
+   *
+   * @throws LoanerGrantsBusyException when the transaction's {@code lock_timeout} ran out
+   */
+  private void shareGrantsTimed() {
+    long start = System.nanoTime();
+    try {
+      shipTypes.shareLoanerGrants();
+    } catch (PessimisticLockingFailureException e) {
+      refused.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+      throw new LoanerGrantsBusyException(e);
+    }
+    acquired.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+  }
+
+  /**
+   * Takes the members' loaner locks in ascending key order.
+   *
+   * @param members the members
+   */
+  private void lockMembers(@NotNull Collection<UUID> members) {
     members.stream().map(UUID::hashCode).distinct().sorted().forEach(rows::lockMemberLoaners);
+  }
+
+  /**
+   * Builds one outcome series of the wait timer.
+   *
+   * @param meterRegistry the registry
+   * @param outcome the outcome label
+   * @return the timer
+   */
+  private static @NotNull Timer waitTimer(
+      @NotNull MeterRegistry meterRegistry, @NotNull String outcome) {
+    return Timer.builder(HangarMetricNames.LOANER_GRANTS_WAIT)
+        .description("Waits of members' writes for the shared loaner-grants lock (REQ-HANGAR-036)")
+        .tag(MetricNames.TAG_OUTCOME, outcome)
+        .register(meterRegistry);
   }
 }

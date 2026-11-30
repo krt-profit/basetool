@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemCode;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
@@ -28,13 +29,23 @@ import org.springframework.http.HttpStatus;
  *
  * <p>The code string equals the constant's name.
  */
+@RequiredArgsConstructor
 public enum HangarProblemCode implements ProblemCode {
 
   /**
    * A write would change what a loaner does not take: its name, insurance, type, origin or pledge
    * data, or delete it (REQ-HANGAR-035).
    */
-  HANGAR_LOANER_WRITE_REFUSED;
+  HANGAR_LOANER_WRITE_REFUSED(HttpStatus.BAD_REQUEST),
+
+  /**
+   * A write that can change a member's loaners found the loaner-grants lock held by a catalogue
+   * trigger for longer than it waits; nothing was written (REQ-HANGAR-036).
+   */
+  HANGAR_LOANERS_BUSY(HttpStatus.CONFLICT);
+
+  /** The status the code is answered with. */
+  private final HttpStatus status;
 
   /**
    * Returns the wire value, which is the constant's name.
@@ -50,11 +61,11 @@ public enum HangarProblemCode implements ProblemCode {
   /**
    * Returns the status the code is answered with.
    *
-   * @return {@code 400}
+   * @return the HTTP status
    */
   @NotNull
   @Override
   public HttpStatus status() {
-    return HttpStatus.BAD_REQUEST;
+    return status;
   }
 }

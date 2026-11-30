@@ -217,6 +217,7 @@ guard.
 | `400 SCHEMA_INVALID` | The change set, `limit` or a parameter breaks the contract, for example an `upsert` with `shipId` but no `version`. |
 | `400 IDEMPOTENCY_KEY_MISSING` | A change set without a well-formed `Idempotency-Key`. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The batch removes too much; the member confirms it. |
+| `409 HANGAR_LOANERS_BUSY` | A catalogue update holds the member's loaners; nothing is written. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | More than 500 ops, or too large to hold for the member's confirmation. |
 

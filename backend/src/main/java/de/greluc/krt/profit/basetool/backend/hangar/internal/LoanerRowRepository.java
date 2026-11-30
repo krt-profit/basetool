@@ -37,8 +37,8 @@ import org.springframework.data.repository.query.Param;
 /**
  * The reads and writes of the loaner reconciler on the {@code ship} table (REQ-HANGAR-035,
  * REQ-HANGAR-036): the members' own ships as the grant rule reads them, their loaner rows, the
- * insert of a new loaner against the unique index, the per-member loaner lock, and the possible
- * former loaners a new loaner points to (REQ-HANGAR-043).
+ * insert of a new loaner against the unique index, the per-member loaner lock and the bound of the
+ * loaner-grants lock wait, and the possible former loaners a new loaner points to (REQ-HANGAR-043).
  */
 interface LoanerRowRepository extends Repository<Ship, UUID> {
 
@@ -59,6 +59,24 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
       value = "SELECT 1 FROM pg_advisory_xact_lock(" + MEMBER_LOANERS_LOCK_SPACE + ", :key)",
       nativeQuery = true)
   int lockMemberLoaners(@Param("key") int key);
+
+  /**
+   * Reads the transaction's {@code lock_timeout}, so a bounded lock wait can put it back.
+   *
+   * @return the setting as PostgreSQL prints it, {@code 0} when lock waits are unbounded
+   */
+  @Query(value = "SELECT current_setting('lock_timeout')", nativeQuery = true)
+  String currentLockTimeout();
+
+  /**
+   * Sets {@code lock_timeout} for the rest of the transaction ({@code set_config} with {@code
+   * is_local}); it reverts when the transaction ends.
+   *
+   * @param timeout the setting, such as {@code 1500ms}
+   * @return the setting now in force
+   */
+  @Query(value = "SELECT set_config('lock_timeout', :timeout, true)", nativeQuery = true)
+  String changeLockTimeout(@Param("timeout") String timeout);
 
   /**
    * Lists the members' own ships as the grant rule reads them: owner, type and unit.

@@ -788,6 +788,8 @@ public enum AuditEventType {
   CATALOGUE_P4K_PREVIEW_ENQUEUED(AuditDomain.CATALOGUE),
   /** A P4K APPLY recorded its run, with the Build and the counts per kind (REQ-P4K-046). */
   CATALOGUE_P4K_APPLIED(AuditDomain.CATALOGUE),
+  /** The concept marks and loaners a P4K APPLY left were settled (REQ-HANGAR-036). */
+  CATALOGUE_P4K_LOANERS_SETTLED(AuditDomain.CATALOGUE),
   /** A P4K sweep of one kind ran on the admin's mass-guard override (REQ-P4K-012). */
   CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN(AuditDomain.CATALOGUE),
   /** An admin resolved a P4K review case by keeping the row (REQ-P4K-016). */

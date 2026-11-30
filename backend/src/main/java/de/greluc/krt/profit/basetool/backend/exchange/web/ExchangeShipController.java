@@ -101,7 +101,9 @@ public class ExchangeShipController {
   @ApiResponse(responseCode = "400", description = "An op lacks a field its kind requires")
   @ApiResponse(
       responseCode = "409",
-      description = "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED)")
+      description =
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a catalogue"
+              + " update holds the member's loaners and nothing was written (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeChangeResultDto> shipChanges(
       @NotNull @Valid @RequestBody ExchangeShipChangeSet changeSet,
       @NotNull Authentication authentication) {

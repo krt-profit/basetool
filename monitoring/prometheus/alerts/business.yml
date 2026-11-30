@@ -119,6 +119,22 @@ groups:
           summary: "Loaner drift repaired ({{ $labels.change }})"
           description: "The daily loaner repair run (loaner_reconcile) found members whose loaners did not match their ships under the applied loaner matrix within the last 24 hours and repaired them ({{ $labels.change }} loaners). Every trigger reconciles in its own transaction, so a difference is a defect: a write path that changes a member's ships without reconciling, or a reconcile that failed. Filter the audit log by HANGAR_LOANERS_RECONCILED with trigger=REPAIR for the members and types, then find the write that preceded it on those members."
 
+      - alert: P4kLoanerSettlementMissed
+        expr: sum by (source) (increase(basetool_p4k_loaner_settlements_total{outcome="failed"}[24h])) > 0 or sum by (source) (increase(basetool_p4k_loaner_settlements_total{source="repair",outcome="succeeded"}[24h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "P4K loaner settlement missed ({{ $labels.source }})"
+          description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
+
+      - alert: LoanerWritesRefused
+        expr: sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[15m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner writes refused (>5 in 15m)"
+          description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s the writes wait. Nothing was written; the members saw the catalogue-update message. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* audit events."
+
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3
         for: 30m

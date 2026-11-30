@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipManufacturerWords;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -59,6 +60,22 @@ import org.springframework.util.StringUtils;
 class P4kShipTwins {
 
   private final ShipTypeMergeService merges;
+  private final ShipTypeRepository shipTypes;
+
+  /**
+   * Takes the loaner-grants lock when an APPLY will merge twins, before the run's first ship-type
+   * write: a merge is a loaner catalogue trigger (REQ-HANGAR-041), and taking the lock only at the
+   * first merge would come after the run's earlier ship-type writes, against the order of every
+   * catalogue trigger. The run then holds the lock to its commit; a run without twins takes none.
+   *
+   * @param twins the twins {@link #find} found
+   * @param context the run
+   */
+  void lockBeforeMerging(@NotNull List<Twin> twins, @NotNull P4kImportContext context) {
+    if (context.isApply() && !twins.isEmpty()) {
+      shipTypes.lockLoanerGrants();
+    }
+  }
 
   /**
    * Finds the twins among the stored ship types.

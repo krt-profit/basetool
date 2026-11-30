@@ -4580,6 +4580,26 @@ alerts never carry `source="P4K"`.
   transaction, so any repair is a defect. Panel 22 of the row „Loaner" shows the repairs of the last
   24 hours. **Enforced by:** `LoanerRepairRunIntegrationTest`, `LoanerRepairRunTest`,
   `LoanerRepairTaskTest`, `tests/loaner_drift_repaired_test.yml`, `tests/scheduled_job_stale_loaner_reconcile_test.yml`.
+- **The APPLY and its loaner settlement.** `basetool_p4k_apply_duration_seconds{outcome}`
+  (`P4kApplyMetrics`, `outcome` `succeeded` or `failed`) times every APPLY's transaction from its
+  start to its commit or rollback, so the hold a long APPLY would put on any lock is visible; panel
+  25 of the row „Loaner" shows the longest of 30 days. `basetool_p4k_loaner_settlements_total{source,outcome}`
+  counts the settlements of the concept marks and loaners an APPLY leaves for after its commit
+  (REQ-HANGAR-036, ADR-0421 amendment 1): `source="apply"` the one right after the commit,
+  `source="repair"` the daily repair run's settlement of marks still pending, counted only when it
+  found some; all four series are registered at zero at start. `P4kLoanerSettlementMissed`
+  (`warning`) fires while, within 24 h, a settlement failed or the repair run had to settle, which
+  means the APPLY's own settlement failed or never ran; panel 24 shows the series. **Enforced by:**
+  `P4kLoanerSettlementIntegrationTest`, `P4kImportJobRunnerTest`,
+  `tests/p4k_loaner_settlement_missed_test.yml`.
+- **The members' wait for the loaner-grants lock.** `basetool_loaner_grants_wait_seconds{outcome}`
+  (`LoanerLocks`, names in `HangarMetricNames`) times every member-side write's wait for the shared
+  loaner-grants lock, a histogram from 1 ms to 2 s; `outcome="acquired"` when it got the lock,
+  `outcome="refused"` when the 1.5 s bound ran out and the write answered `409 HANGAR_LOANERS_BUSY`;
+  both series are registered at zero at start, and the repair run's unbounded waits are not timed.
+  `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
+  trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
+  wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first
@@ -4612,10 +4632,14 @@ alerts never carry `source="P4K"`.
 - [x] Each refusal reason of the gate bumps `basetool_p4k_import_rejected_total` once, and every
   reason exists at zero before the first refusal (`P4kUploadGateTest`, `P4kRejectionsTest`).
 - [x] Every alert above has a promtool rule test that fires and stays silent.
+- [x] An APPLY is timed by its outcome; a settlement after it counts as `apply`, a failed one as
+  failed, and one the repair run makes up for as `repair`; a member's wait for the loaner-grants
+  lock is timed as acquired or refused (`P4kImportJobRunnerTest`,
+  `P4kLoanerSettlementIntegrationTest`, `LoanerLocksIntegrationTest`).
 
 **Enforced by:** `P4kImportDueService`, `P4kCatalogueBusinessGauges`,
 `UnobtainableItemBusinessGauges`, `ConceptOverrideBusinessGauges`, `P4kRejections`,
-`CatalogueMetricNames` · `P4kImportDueTest`, `P4kGameVersionTest`, `P4kItemClassShareTest`,
+`P4kApplyMetrics`, `CatalogueMetricNames` · `P4kImportDueTest`, `P4kGameVersionTest`, `P4kItemClassShareTest`,
 `P4kCatalogueBusinessGaugesTest`, `UnobtainableItemBusinessGaugesTest`,
 `ConceptOverrideBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,

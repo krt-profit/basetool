@@ -21,9 +21,12 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -33,15 +36,18 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The repair run's failure contract (REQ-HANGAR-036): a member whose repair fails does not stop the
- * others, whose repairs are counted, and the run fails once they are done, so the job records a
- * failed run.
+ * The repair run's failure contract (REQ-HANGAR-036): it settles the pending P4K concept marks
+ * before the members, a member whose repair fails does not stop the others, whose repairs are
+ * counted, a failed settlement does not stop the members either, and the run fails once they are
+ * done, so the job records a failed run. The run waits for the loaner locks instead of being
+ * refused.
  */
 @ExtendWith(MockitoExtension.class)
 class LoanerRepairRunTest {
@@ -53,6 +59,7 @@ class LoanerRepairRunTest {
   @Mock private LoanerHoldings holdings;
   @Mock private MemberLoaners memberLoaners;
   @Mock private PlatformTransactionManager transactionManager;
+  @Mock private PendingConceptMarks pendingConceptMarks;
 
   private SimpleMeterRegistry registry;
   private LoanerRepairRun run;
@@ -65,7 +72,8 @@ class LoanerRepairRunTest {
             holdings,
             memberLoaners,
             new LoanerMetrics(registry),
-            new TransactionTemplate(transactionManager));
+            new TransactionTemplate(transactionManager),
+            pendingConceptMarks);
   }
 
   @Test
@@ -82,7 +90,8 @@ class LoanerRepairRunTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageStartingWith("1 member(s)");
 
-    verify(memberLoaners).lock(DRIFTED);
+    verify(memberLoaners).lockWaiting(DRIFTED);
+    verify(memberLoaners, never()).lock(DRIFTED);
     assertThat(
             registry
                 .get(HangarMetricNames.LOANER_REPAIRS)
@@ -90,5 +99,35 @@ class LoanerRepairRunTest {
                 .counter()
                 .count())
         .isEqualTo(1.0);
+  }
+
+  @Test
+  void thePendingConceptMarksAreSettledBeforeTheMembersAreRepaired() {
+    when(pendingConceptMarks.settlePending()).thenReturn(true);
+    when(holdings.affectedMembers()).thenReturn(Set.of(DRIFTED));
+    when(memberLoaners.settle(DRIFTED, LoanerTrigger.REPAIR))
+        .thenReturn(new LoanerReconcile(Map.of()));
+
+    assertThat(run.repairAll()).isEqualTo(1);
+
+    InOrder order = inOrder(pendingConceptMarks, holdings, memberLoaners);
+    order.verify(pendingConceptMarks).settlePending();
+    order.verify(holdings).affectedMembers();
+    order.verify(memberLoaners).lockWaiting(DRIFTED);
+  }
+
+  @Test
+  void aFailedSettlementOfThePendingMarksLeavesTheMembersToBeRepaired_andTheRunFails() {
+    when(pendingConceptMarks.settlePending())
+        .thenThrow(new IllegalStateException("settlement failed"));
+    when(holdings.affectedMembers()).thenReturn(Set.of(DRIFTED));
+    when(memberLoaners.settle(DRIFTED, LoanerTrigger.REPAIR))
+        .thenReturn(new LoanerReconcile(Map.of()));
+
+    assertThatThrownBy(run::repairAll)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageStartingWith("The pending P4K concept marks could not be settled");
+
+    verify(memberLoaners).settle(DRIFTED, LoanerTrigger.REPAIR);
   }
 }

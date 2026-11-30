@@ -35,7 +35,10 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  * A P4K write of ship-type GUIDs is a catalogue trigger (REQ-P4K-081, REQ-HANGAR-036): a GUID
  * arriving on a type the applied loaner matrix marks makes it flight ready, recorded with the cause
  * {@code P4K}; its holders' loaners end and they are told once, and a GUID leaving makes the type a
- * concept ship again.
+ * concept ship again. An APPLY only notes the marks its GUIDs moved, for its settlement.
  */
 @SpringBootTest
 @Transactional
@@ -148,6 +151,42 @@ class P4kConceptMarksIntegrationTest {
   }
 
   @Test
+  void anApplyNotesOnlyTheTypesWhoseMarkItsGuidsMoved_andChangesNoLoanerItself() {
+    P4kConceptMarks.GuidHolders before = conceptMarks.holders();
+    ShipType created = shipType("Hull Z", true);
+    UUID run = UUID.randomUUID();
+
+    jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
+    int noted = conceptMarks.notePending(before, run, Instant.now());
+
+    assertThat(noted).isEqualTo(1);
+    assertThat(pending())
+        .containsEntry(hullD.getId(), false)
+        .doesNotContainKey(created.getId())
+        .doesNotContainKey(hullC.getId());
+    assertThat(loaners()).as("the APPLY reconciles nothing").containsExactly(hullC.getId());
+    assertThat(notices()).isEmpty();
+  }
+
+  @Test
+  void aPendingMarkKeepsTheStateBeforeTheEarliestUnsettledApply_soTwoFlipsSettleToNothing() {
+    P4kConceptMarks.GuidHolders arrival = conceptMarks.holders();
+    jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
+    conceptMarks.notePending(arrival, UUID.randomUUID(), Instant.now());
+    P4kConceptMarks.GuidHolders leaving = conceptMarks.holders();
+    jdbc.update("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?", hullD.getId());
+
+    assertThat(conceptMarks.notePending(leaving, UUID.randomUUID(), Instant.now())).isZero();
+    shipTypeRepository.lockLoanerGrants();
+    P4kConceptMarks.Settled settled = conceptMarks.settlePending();
+
+    assertThat(settled.marks()).isZero();
+    assertThat(pending()).doesNotContainKey(hullD.getId());
+    assertThat(status(hullD)).isEqualTo(ShipTypeStatus.CONCEPT_SHIP);
+    assertThat(loaners()).containsExactly(hullC.getId());
+  }
+
+  @Test
   void aWriteThatMovesNoGuidChangesNothing() {
     LoanerGrantOutcome outcome = conceptMarks.settle(conceptMarks.before());
 
@@ -168,6 +207,17 @@ class P4kConceptMarksIntegrationTest {
         "SELECT ship_type_id FROM ship WHERE owner_id = ? AND origin = 'LOANER'",
         UUID.class,
         ada.getId());
+  }
+
+  private Map<UUID, Boolean> pending() {
+    entityManager.flush();
+    Map<UUID, Boolean> pending = new HashMap<>();
+    jdbc.query(
+        "SELECT ship_type_id, held_p4k_guid FROM p4k_concept_mark_pending",
+        row -> {
+          pending.put(row.getObject(1, UUID.class), row.getBoolean(2));
+        });
+    return pending;
   }
 
   private List<NoticeEvent> notices() {

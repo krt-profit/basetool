@@ -507,6 +507,7 @@ public final class ExchangeSeam {
           "SCHEMA_INVALID",
           "VERSION_CONFLICT",
           "PESSIMISTIC_LOCK",
+          "HANGAR_LOANERS_BUSY",
           "CURSOR_EXPIRED",
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "RELOCATION_PENDING",

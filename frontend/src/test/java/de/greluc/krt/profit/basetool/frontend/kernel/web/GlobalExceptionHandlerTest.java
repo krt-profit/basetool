@@ -504,6 +504,22 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
+  void hangarLoanersBusy409_mapsToTheCatalogueUpdateKey_withoutAReloadHint() {
+    BackendServiceException ex =
+        new BackendServiceException(
+            "busy", null, 409, "HANGAR_LOANERS_BUSY", "corr-busy", List.of(), null);
+
+    Object result = handler.handleBackendServiceException(ex, jsonRequest(), new ConcurrentModel());
+
+    ResponseEntity<?> response = (ResponseEntity<?>) result;
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    Map<?, ?> body = assertInstanceOf(Map.class, response.getBody());
+    assertEquals("HANGAR_LOANERS_BUSY", body.get("code"));
+    assertEquals("error.hangar.loanersBusy", body.get("message"));
+    assertEquals(Boolean.FALSE, body.get("reloadHint"));
+  }
+
+  @Test
   void catalogueMaterialRetired400_mapsToTheRetiredMaterialKey() {
     BackendServiceException ex =
         new BackendServiceException(

@@ -3811,7 +3811,8 @@ ADR-0298, ADR-0299
 The member's loaners follow the ships (`HangarUserReassignment`, position 20, a
 `PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared and both accounts'
 loaner locks before the merge locks the account rows, as every hangar write that can change a
-member's loaners does. A loaner only the source held moves with its location, fitted mark, unit
+member's loaners does, so a merge that meets a catalogue update holding the grants lock past 1.5 s
+is refused with `409 HANGAR_LOANERS_BUSY` and changes nothing (REQ-HANGAR-036). A loaner only the source held moves with its location, fitted mark, unit
 and mission assignment. Where both held one of a type, the partial unique index would refuse the
 move, so the target's stays and the source's goes first, releasing its mission units with the gap
 notice (`LOANER_ENDED`) and recorded in `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`

@@ -141,6 +141,28 @@ public final class CatalogueMetricNames {
    */
   public static final String P4K_IMPORT_REJECTED = "basetool.p4k.import.rejected";
 
+  /**
+   * Timer {@code basetool_p4k_apply_duration_seconds} — tag {@code outcome} ({@link
+   * MetricNames#OUTCOME_SUCCEEDED} / {@link MetricNames#OUTCOME_FAILED}): how long a P4K APPLY's
+   * transaction ran, from its start to its commit or rollback (REQ-OBS-022).
+   */
+  public static final String P4K_APPLY_DURATION = "basetool.p4k.apply.duration";
+
+  /**
+   * Counter {@code basetool_p4k_loaner_settlements_total} — tags {@code source} ({@link
+   * #SETTLED_BY_APPLY} / {@link #SETTLED_BY_REPAIR}) and {@code outcome} ({@link
+   * MetricNames#OUTCOME_SUCCEEDED} / {@link MetricNames#OUTCOME_FAILED}): the settlements of the
+   * concept marks and loaners a P4K APPLY left for after its commit (REQ-HANGAR-036); the repair
+   * run counts only a settlement that found marks pending.
+   */
+  public static final String P4K_LOANER_SETTLEMENTS = "basetool.p4k.loaner.settlements";
+
+  /** The {@code source} of the settlement an APPLY runs right after its commit. */
+  public static final String SETTLED_BY_APPLY = "apply";
+
+  /** The {@code source} of a settlement the daily loaner repair run makes up for. */
+  public static final String SETTLED_BY_REPAIR = "repair";
+
   /** Tag key: the external-sync source system ({@code SyncSourceSystem#name()}). */
   public static final String TAG_SOURCE = "source";
 
