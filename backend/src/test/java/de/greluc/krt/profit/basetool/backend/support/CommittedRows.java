@@ -134,6 +134,64 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed bank account that hangs off no recorded unit; its postings, grants and
+   * booking requests go with it.
+   *
+   * @param id the account's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID bankAccount(@NotNull UUID id) {
+    return record(Table.BANK_ACCOUNT, id);
+  }
+
+  /**
+   * Records a committed bank holder that belongs to no recorded account; its holder postings go
+   * with it.
+   *
+   * @param id the holder's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID bankHolder(@NotNull UUID id) {
+    return record(Table.BANK_HOLDER, id);
+  }
+
+  /**
+   * Records a committed bank transaction; its account and holder legs and its reversals go with it.
+   *
+   * @param id the transaction's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID bankTransaction(@NotNull UUID id) {
+    return record(Table.BANK_TRANSACTION, id);
+  }
+
+  /**
+   * Records a committed recipe without a recorded output item; its ingredients and groups go with
+   * it.
+   *
+   * @param id the recipe's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID blueprint(@NotNull UUID id) {
+    return record(Table.BLUEPRINT, id);
+  }
+
+  /**
+   * Records a committed purchasing partner; its deals go with it.
+   *
+   * @param id the partner's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID purchasingPartner(@NotNull UUID id) {
+    return record(Table.PURCHASING_PARTNER, id);
+  }
+
+  /**
    * Removes every recorded row with the rows that refer to it, then forgets them.
    *
    * @param context the finished test's context, which holds its Spring application context
@@ -232,14 +290,23 @@ public final class CommittedRows implements AfterEachCallback {
     }
   }
 
-  /** A table whose rows a test records, by its SQL name. */
+  /**
+   * A table whose rows a test records, by its SQL name, in the order a removal takes them. Bank
+   * transactions come first: deleting a unit or member a transaction names as its counterparty
+   * would null that name, which {@code chk_bank_transaction_counterparty} refuses.
+   */
   @RequiredArgsConstructor
   private enum Table {
+    BANK_TRANSACTION("bank_transaction"),
     ORG_UNIT("org_unit"),
     USER("app_user"),
     MATERIAL("material"),
     GAME_ITEM("game_item"),
-    CITY("city");
+    CITY("city"),
+    BANK_ACCOUNT("bank_account"),
+    BANK_HOLDER("bank_holder"),
+    BLUEPRINT("blueprint"),
+    PURCHASING_PARTNER("purchasing_partner");
 
     /** The table's name in the schema. */
     private final String sqlName;

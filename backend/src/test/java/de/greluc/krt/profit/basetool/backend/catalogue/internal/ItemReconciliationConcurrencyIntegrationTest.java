@@ -250,7 +250,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
       jdbc.update("DELETE FROM external_sync_report WHERE run_id = ?", fixture.run());
       jdbc.update(
           "DELETE FROM game_item WHERE id IN (?, ?)", fixture.retired(), fixture.canonical());
-      jdbc.update("DELETE FROM location WHERE id = ?", fixture.location());
+      TestPlaces.deleteLocation(jdbc, fixture.location());
       jdbc.update("DELETE FROM app_user WHERE id = ?", fixture.member());
     });
   }

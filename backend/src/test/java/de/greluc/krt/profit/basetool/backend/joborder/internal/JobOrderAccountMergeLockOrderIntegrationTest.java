@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +35,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -59,6 +61,9 @@ class JobOrderAccountMergeLockOrderIntegrationTest {
   @Autowired private TransactionTemplate transactionTemplate;
   @Autowired private UserRepository userRepository;
   @Autowired private JdbcTemplate jdbc;
+
+  /** Removes the three accounts each test commits, with every row the merge moved onto them. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private final ExecutorService pool = Executors.newFixedThreadPool(2);
 
@@ -147,6 +152,6 @@ class JobOrderAccountMergeLockOrderIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(prefix + UUID.randomUUID());
-    return userRepository.saveAndFlush(user).getId();
+    return committed.user(userRepository.saveAndFlush(user).getId());
   }
 }

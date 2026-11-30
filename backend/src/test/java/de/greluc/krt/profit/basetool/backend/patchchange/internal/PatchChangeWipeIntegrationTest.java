@@ -149,6 +149,7 @@ class PatchChangeWipeIntegrationTest {
       jdbc.update("DELETE FROM material_exchange_offer WHERE owner_id = ?", user);
       jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", user);
     }
+    TestPlaces.deleteLocation(jdbc, location);
     jobOrders.forEach(order -> jdbc.update("DELETE FROM job_order WHERE id = ?", order));
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     gameItems.forEach(id -> jdbc.update("DELETE FROM game_item WHERE id = ?", id));

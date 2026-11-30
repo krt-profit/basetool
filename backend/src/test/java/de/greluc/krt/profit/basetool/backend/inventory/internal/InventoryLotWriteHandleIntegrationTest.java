@@ -37,12 +37,14 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockQuantityComposit
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockQuantityProvenance;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -62,6 +64,9 @@ class InventoryLotWriteHandleIntegrationTest {
   @Autowired private MaterialRepository materials;
   @Autowired private LocationRepository locations;
   @Autowired private CityRepository cities;
+
+  /** Removes the accounts, materials and places each test commits, with their stock. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   @Test
   void aSuspendedPreparedHandleCannotBeConfirmedByAnotherTransactionAndWorksAfterResume() {
@@ -306,13 +311,16 @@ class InventoryLotWriteHandleIntegrationTest {
       holder.setId(UUID.randomUUID());
       holder.setUsername("handle-owner-" + UUID.randomUUID());
       holder = users.saveAndFlush(holder);
+      committed.user(holder.getId());
       Material material = new Material();
       material.setName("Handle input " + UUID.randomUUID());
       material.setType(MaterialType.RAW);
       material = materials.saveAndFlush(material);
+      committed.material(material.getId());
       Location location = new Location();
       location.setName("Handle target " + UUID.randomUUID());
       location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
+      committed.city(location.getCity().getId());
       StockLot lot = new StockLot(material, null, location, 500, false);
       commands.bookIn(holder.getId(), lot, 2.0);
       return new Fixture(holder.getId(), lot);

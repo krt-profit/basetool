@@ -33,12 +33,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
@@ -55,6 +57,9 @@ class ItemOrderExactLookupIntegrationTest {
   @Autowired private GameItemRepository gameItems;
   @Autowired private MaterialRepository materials;
   @Autowired private TransactionTemplate transactions;
+
+  /** Removes the materials and game items each test commits, with the recipes built on them. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   /** The exact public requirements, one listed subassembly and one unresolved blank-name item. */
   private record Fixture(
@@ -153,6 +158,7 @@ class ItemOrderExactLookupIntegrationTest {
       unknownResource.setQuantityScu(1.0);
       recipe.addIngredient(unknownResource);
       recipe = blueprints.saveAndFlush(recipe);
+      committed.blueprint(recipe.getId());
       return new Fixture(
           recipe.getId(),
           Map.of(hiddenCost.getId(), 6.0, deletedCost.getId(), 8.0, unicodeCost.getId(), 10.0),
@@ -167,13 +173,17 @@ class ItemOrderExactLookupIntegrationTest {
     Material material = new Material();
     material.setName(name);
     material.setType(MaterialType.RAW);
-    return materials.save(material);
+    Material saved = materials.save(material);
+    committed.material(saved.getId());
+    return saved;
   }
 
   private GameItem item(String name) {
     GameItem item = new GameItem();
     item.setName(name);
-    return gameItems.save(item);
+    GameItem saved = gameItems.save(item);
+    committed.gameItem(saved.getId());
+    return saved;
   }
 
   private Blueprint blueprint(GameItem output) {

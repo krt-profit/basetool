@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -33,6 +34,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -57,13 +59,16 @@ class NavigationConcurrencyTest {
   @Autowired private UserRepository userRepository;
   @Autowired private PlatformTransactionManager transactionManager;
 
+  /** Removes the accounts each test commits, with their navigation stores and dashboards. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private UUID member() {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername("nav-conc-" + UUID.randomUUID());
     user.setRank(1);
     user.setInKeycloak(false);
-    return userRepository.saveAndFlush(user).getId();
+    return committed.user(userRepository.saveAndFlush(user).getId());
   }
 
   @Test
