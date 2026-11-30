@@ -287,6 +287,19 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   boolean isHiddenLoaner(@Param("id") UUID id);
 
   /**
+   * Whether a ship is of a concept type (REQ-P4K-080), read from the database rather than from a
+   * ship type the persistence context holds, for the unit write that refuses to assign one; nothing
+   * is locked.
+   *
+   * @param id the ship's id
+   * @return {@code true} when the ship's type is a concept ship
+   */
+  @Query(
+      "SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  boolean isConceptShip(@Param("id") UUID id);
+
+  /**
    * Picks the hidden loaners out of the given hangar entries (REQ-HANGAR-044), for the marks of one
    * page of the hangar lists and the selection of a hide or show; nothing is locked.
    *
