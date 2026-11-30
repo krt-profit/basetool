@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.frontend.hangar.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibilityRequestDto;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,9 +39,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Frontend proxy of the dialog „Loaner bearbeiten" in „Meine Schiffe" (REQ-HANGAR-042): forwards
- * {@code POST /hangar/loaners/{id}/update} to the backend's {@code PUT /api/v1/hangar/loaners/{id}}
- * and answers {@code 204} for the in-place table swap.
+ * Frontend proxy of the loaner writes in „Meine Schiffe": the dialog „Loaner bearbeiten"
+ * (REQ-HANGAR-042) and hiding and showing loaners, one at a time and for a selection
+ * (REQ-HANGAR-044). Each forwards to the backend's loaner paths and ends in the in-place table
+ * swap.
  */
 @Slf4j
 @RestController
@@ -72,5 +75,50 @@ public class HangarLoanerProxyController {
           hangarClient.updateLoaner(id, request);
           return ResponseEntity.noContent().build();
         });
+  }
+
+  /**
+   * Hides or shows one of the caller's loaners (REQ-HANGAR-044).
+   *
+   * @param id the loaner
+   * @param request whether to hide or show it, as JSON
+   * @return {@code 204} on success, {@code 422} with code {@code VALIDATION} without the flag, or
+   *     the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/{id}/visibility", headers = "X-Requested-With=XMLHttpRequest")
+  public ResponseEntity<Object> changeLoanerVisibility(
+      @PathVariable @NotNull UUID id, @RequestBody @Nullable LoanerVisibilityRequestDto request) {
+    if (request == null || request.hidden() == null) {
+      return HangarValidationProblem.response();
+    }
+    return relay(
+        log,
+        "change loaner visibility (ajax)",
+        () -> {
+          hangarClient.setLoanerVisibility(id, request);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Hides or shows the loaners of a selection of the caller's hangar entries (REQ-HANGAR-044).
+   *
+   * @param request the selected entries and whether to hide or show their loaners, as JSON
+   * @return {@code 200} with the changed and skipped counts, {@code 422} with code {@code
+   *     VALIDATION} for an empty selection or without the flag, or the relayed backend {@code
+   *     problem+json}
+   */
+  @PostMapping(value = "/bulk-visibility", headers = "X-Requested-With=XMLHttpRequest")
+  public ResponseEntity<Object> bulkChangeLoanerVisibility(
+      @RequestBody @Nullable LoanerBulkVisibilityRequestDto request) {
+    if (LoanerVisibilityRequests.isIncomplete(request)) {
+      return HangarValidationProblem.response();
+    }
+    return relay(
+        log,
+        "bulk change loaner visibility (ajax)",
+        () ->
+            ResponseEntity.ok(
+                LoanerVisibilityRequests.orNone(hangarClient.bulkSetLoanerVisibility(request))));
   }
 }

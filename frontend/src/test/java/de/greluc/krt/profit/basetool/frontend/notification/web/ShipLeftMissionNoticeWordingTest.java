@@ -114,4 +114,16 @@ class ShipLeftMissionNoticeWordingTest {
             + " and drops out of the plan",
         controller().render(TYPE, gap("LOANER_ENDED"), Locale.ENGLISH));
   }
+
+  @Test
+  void aHiddenLoanerReadsAsALoanerItsHolderHid() {
+    assertEquals(
+        "Der Loaner Cutlass Black der Einheit Alpha im Einsatz Op Aurora wurde ausgeblendet und"
+            + " fällt aus der Planung",
+        controller().render(TYPE, gap("LOANER_HIDDEN"), Locale.GERMAN));
+    assertEquals(
+        "The loaner Cutlass Black of the unit Alpha in the mission Op Aurora was hidden and drops"
+            + " out of the plan",
+        controller().render(TYPE, gap("LOANER_HIDDEN"), Locale.ENGLISH));
+  }
 }

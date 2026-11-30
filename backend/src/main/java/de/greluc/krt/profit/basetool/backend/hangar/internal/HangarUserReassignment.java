@@ -36,8 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
  * The hangar's part of the account merge: the ships and loaners follow the member (REQ-SEC-046,
  * REQ-HANGAR-041). It takes both accounts' loaner locks before the merge locks the account rows,
  * drops the source's loaners of the types the target holds before the ships move, and brings the
- * target's loaners in line afterwards. The merge's audit row counts the own ships under {@code
- * ship.owner_id} and the loaners moved and dropped under {@code ship.owner_id.loaners}.
+ * target's loaners in line afterwards. The hide marks follow by the same rule (REQ-HANGAR-044):
+ * aligned first, then moved with the marks the target already carries kept. The merge's audit row
+ * counts the own ships under {@code ship.owner_id}, the loaners moved and dropped under {@code
+ * ship.owner_id.loaners} and the hide marks under {@code hangar_loaner_hidden.owner_id}.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -48,6 +50,10 @@ public class HangarUserReassignment extends OwnedRowsReassignment
 
   /** The column the ships and loaners follow the member in. */
   private static final OwnedRows SHIPS = OwnedRows.of("ship", "owner_id");
+
+  /** The column the hide marks follow the member in, one mark per loaner type. */
+  private static final OwnedRows HIDE_MARKS =
+      OwnedRows.deduped("hangar_loaner_hidden", "owner_id", "ship_type_id");
 
   /** The audit row's label of the loaners among the moved rows of {@link #SHIPS}. */
   private static final String LOANERS = SHIPS.qualified() + ".loaners";
@@ -61,7 +67,7 @@ public class HangarUserReassignment extends OwnedRowsReassignment
    * @param loanerMerges the loaners through the merge
    */
   public HangarUserReassignment(@NotNull OwnedRowsMover mover, @NotNull LoanerMerges loanerMerges) {
-    super(mover, POSITION, List.of(SHIPS), List.of());
+    super(mover, POSITION, List.of(SHIPS, HIDE_MARKS), List.of());
     this.loanerMerges = loanerMerges;
   }
 
@@ -71,26 +77,44 @@ public class HangarUserReassignment extends OwnedRowsReassignment
   }
 
   /**
-   * Moves the source's ships and loaners onto the target, the source's loaners of a type the target
-   * holds dropped first, then reconciles the target.
+   * Moves the source's ships, loaners and hide marks onto the target, the source's loaners of a
+   * type the target holds dropped first, then reconciles the target.
    *
    * @param source the account being emptied
    * @param target the account being kept
-   * @return the own ships moved, then the loaners moved and dropped, each only when not zero
+   * @return the own ships moved, the loaners moved and dropped, then the hide marks moved and
+   *     dropped, each only when not zero
    */
   @Override
   public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
     AccountLoaners loaners = loanerMerges.beforeAccountMove(source, target);
-    int repointed = super.reassign(source, target).stream().mapToInt(Moved::rows).sum();
+    List<Moved> repointed = super.reassign(source, target);
     loanerMerges.afterAccountMove(target);
-    List<Moved> moved = new ArrayList<>(2);
-    int ships = repointed - loaners.moved();
+    List<Moved> moved = new ArrayList<>(3);
+    int ships = rowsOf(repointed, SHIPS) - loaners.moved();
     if (ships > 0) {
       moved.add(new Moved(SHIPS.qualified(), ships));
     }
     if (loaners.moved() > 0 || loaners.dropped() > 0) {
       moved.add(new Moved(LOANERS, loaners.moved(), loaners.dropped()));
     }
+    repointed.stream()
+        .filter(entry -> entry.column().equals(HIDE_MARKS.qualified()))
+        .forEach(moved::add);
     return List.copyOf(moved);
+  }
+
+  /**
+   * Reads how many rows of one declared column the mover re-pointed.
+   *
+   * @param repointed what the mover reported
+   * @param rows the declared column
+   * @return its re-pointed rows, zero when none moved
+   */
+  private static int rowsOf(@NotNull List<Moved> repointed, @NotNull OwnedRows rows) {
+    return repointed.stream()
+        .filter(entry -> entry.column().equals(rows.qualified()))
+        .mapToInt(Moved::rows)
+        .sum();
   }
 }

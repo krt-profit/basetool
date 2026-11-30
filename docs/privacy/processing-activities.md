@@ -52,13 +52,14 @@ requires it and duplicating it into further files spreads personal data for no g
 
 - **Purpose:** plan and settle missions, operations, warehouse stock, job orders, refinery orders,
   the hangar, with the loaners the system keeps from a member's own ships and the applied loaner
-  matrix (REQ-HANGAR-034), and the personal inventory; run the material exchange; keep the
+  matrix (REQ-HANGAR-034) and the loaner types a member hid (REQ-HANGAR-044), and the personal
+  inventory; run the material exchange; keep the
   organisation chart; publish announcements.
 - **Data:** everything a member creates or that is attributed to them, including **free-text fields**
   (notes, comments, booking reasons, mission descriptions) which may contain personal data about
   others if a member enters it there.
 - **Legal basis:** Art. 6(1)(b) and Art. 6(1)(f).
-- **Where:** the operational tables — `inventory_item*`, `ship`, `mission*`, `operation*`,
+- **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
   `navigation_preferences`, `navigation_favourite`, `navigation_hidden`, `navigation_order`,
   `navigation_tab_bar` (the member's own favourites, hidden pages, group and link order and

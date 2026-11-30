@@ -11,8 +11,9 @@ revisions, resolves its texts and applies a revision as a whole; it offers the n
 `LoanerGrants` (REQ-HANGAR-032). This spec is the member side: which loaners a member holds, the
 rows the system keeps for them, the reconciler that keeps the rows equal to the grant rule at every
 trigger, the dry run of a pending revision, the loaners through the account and
-ship-type merges, and the loaner entry of „Meine Schiffe" and the admin member hangar
-(REQ-HANGAR-042). The other surfaces that show and use loaners (the unit overview, the
+ship-type merges, the loaner entry of „Meine Schiffe" and the admin member hangar
+(REQ-HANGAR-042), and the hide marks that take a loaner out of every count and offer
+(REQ-HANGAR-044). The other surfaces that show and use loaners (the unit overview, the
 missions, the import, the Exchange's loaner routes) join this spec with their slices;
 until then a loaner row reads there as a ship of its type with the origin `LOANER`.
 
@@ -220,7 +221,7 @@ loaners of one type, which the partial unique index refuses, the loaner the memb
 stays and the one the merge moves goes, before any row moves: it leaves its mission units with the
 gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`, and is recorded and counted as every
 loaner the reconciler removes (`LoanerMerges`, `LoanerHoldings#dropDuplicates`). The hide marks
-follow the merges with the slice that brings them.
+follow the merges by the same rule (REQ-HANGAR-044).
 
 - **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
   takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the
@@ -277,7 +278,7 @@ as an entry of its own, in one server-side page with the member's ships.
   chip. The sub line „Loaner für Hull D, Hull E" names every distinct type among the member's ships
   that grant it, never a ship's name; from three types on it reads „Loaner für Hull D, Hull E +1"
   with the full list in its tooltip. Insurance „–"; location, status and unit as for a ship. Row
-  actions „Einheit ändern" and edit; no delete.
+  actions „Einheit ändern", edit and „Ausblenden" (REQ-HANGAR-044); no delete.
 - **Granting ship.** Its row gains the line „→ Loaner: Idris-P · MPUV Cargo" below its chips, in the
   info tint. With a concept type chosen, the ship dialog's hint of REQ-HANGAR-002 adds „Gewährt
   Loaner: …" (`GET /api/v1/hangar/loaner-grants`).
@@ -295,7 +296,8 @@ as an entry of its own, in one server-side page with the member's ships.
   ship (fitted when its mark is set) and follow neither the fitted segment nor the kind filter.
 - **Dialog „Loaner bearbeiten".** The facts Typ and „Loaner für" (every granting type), the
   location and the fitted switch, a hint that the system grants it while the member holds a
-  granting ship and that it has no name, insurance or origin; foot „Speichern", no delete. It writes
+  granting ship and that it has no name, insurance or origin and can only be hidden; foot
+  „Ausblenden" or „Einblenden" (REQ-HANGAR-044) and „Speichern", no delete. It writes
   `PUT /api/v1/hangar/loaners/{id}` (admin: `/admin/users/{userId}/loaners/{loanerId}`) with
   `locationId`, `fitted` and the required `version` (`HangarLoanerService`): a stale version is a
   `409`, another member's loaner a `403`, an id that names no loaner a `404`. Every other write a
@@ -344,3 +346,114 @@ as an entry of its own, in one server-side page with the member's ships.
 `frontend/.../hangar/web/HangarLoanerProxyController`,
 `frontend/.../templates/hangar/fragments/loaner.html`, `frontend/.../js/hangar/loaner-dialog.js` ·
 **ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+
+### REQ-HANGAR-044 — A hidden loaner counts nowhere and is offered nowhere
+
+A loaner cannot be deleted (REQ-HANGAR-035); its holder or an administrator hides it instead, per
+member and loaner type.
+
+- **Mark.** `hangar_loaner_hidden (owner_id, ship_type_id)` (`LoanerHideMark`) is the only source of
+  the mark. It is keyed by member and type, not by the loaner's row, so it survives the loaner
+  leaving and returning, also through another granting ship, and „Hangar leeren"
+  (REQ-HANGAR-036); the account erasure removes it with the account, and the deletion of its ship
+  type with the type (both `ON DELETE CASCADE`). While held, a hidden loaner keeps its row, its
+  location, fitted mark and unit; the reconciler keeps it like any other, since hiding adds
+  nothing to the held set and takes nothing from it.
+- **Readers.** Every reader of the loaner rows leaves hidden loaners out through the one JPQL
+  fragment `ShipRepository#HIDDEN_LOANER` (`NOT_HIDDEN_LOANER`), as `EFFECTIVE_ORIGIN_FILTER` does
+  for the origin; a reader added later applies it too:
+  - „Meine Schiffe" and the admin member hangar list the own ships and the shown loaners
+    (`visibility` absent or `SHOWN`); their tab count, the admin member hangar's head count, the
+    readiness counter „n von m einsatzbereit", the segments „Bereit" and „Nicht bereit" and the
+    summary of REQ-HANGAR-016 (`COUNTS_FOR_READINESS`) never count a hidden loaner;
+  - the unit overview's per-type aggregate with its „davon n Loaner" and its owner rows
+    (`ShipRepository#countShipsByType`, `#findByShipTypeInScoped`, REQ-HANGAR-001), and with them
+    the tab count of „Org-Einheit" and the quick-access search;
+  - the unit-ship picker (`ShipRepository#findShownByOwnerIdIn`, REQ-MISSION-006), whose hint names
+    the participants' „eingeblendete Loaner"; a unit write naming a hidden loaner that is not the
+    unit's current ship is a `400`;
+  - the Exchange's ship resource never carries a loaner (REQ-HANGAR-035); its loaner feed reads the
+    marks with the slice that brings it.
+  The officer's fitted reset (REQ-HANGAR-007), „Home-Location für alle setzen" and the patch
+  relocation are writes, not readers: they clear and move a hidden loaner like a shown one, so it
+  shows again unfitted after a reset.
+- **Hide and show.** `PUT /api/v1/hangar/loaners/{id}/visibility` with `{"hidden": true|false}`
+  (admin: `/admin/users/{userId}/loaners/{loanerId}/visibility`) answers the loaner with
+  `loanerHidden`; `POST /api/v1/hangar/loaners/bulk-visibility` with `shipIds` and `hidden` (admin:
+  `/admin/users/{userId}/loaners/bulk-visibility`, up to 1000 entries) answers `changed` and
+  `skipped`, the ships of the selection and the loaners already in the requested state skipped.
+  Another member's loaner is a `403`, an id that names no loaner a `404`, a missing flag a `400`.
+  `HangarLoanerVisibility` takes the member's loaner locks first (REQ-HANGAR-036), since the merges
+  move the marks, then locks the loaner rows; the mark carries no version, since hiding and showing
+  set a state. A write that changes no mark writes, records and tells nothing.
+- **Missions.** Hiding counts as the loaner leaving: its mission units let go of it with the gap
+  notice of REQ-HANGAR-006 and the cause `LOANER_HIDDEN`, keep their type and name, and exclude the
+  actor; a finished mission's unit lets go of it without a notice. The loaner's row lock orders a
+  hide and a unit write that assigns the loaner. A loaner shown again is not assigned again.
+- **Merges.** The account merge (REQ-SEC-046) aligns the marks before it moves them onto the target
+  (`hangar_loaner_hidden.owner_id`, the target's mark of a type kept): the source's mark on a type
+  the target holds a loaner of goes, since the target's loaner keeps its state; the target's mark on
+  a type only the source holds a loaner of goes when the source's loaner is shown, since the moving
+  loaner keeps its state; the marks of types neither holds a loaner of are united. The ship-type
+  merge (REQ-DATA-042) moves the merged type's marks onto the survivor by the same rule: a member
+  holding a loaner of the survivor keeps its state, a member whose loaner of the merged type is
+  carried over takes that loaner's mark, and a member holding neither keeps the mark on the
+  survivor (`LoanerMerges`).
+- **„Meine Schiffe" and the admin member hangar.** A shown loaner's row carries the action
+  „Ausblenden" (eye-off icon), and the dialog „Loaner bearbeiten" „Ausblenden" in its foot. The
+  switch „Ausgeblendete Loaner zeigen" (`hidden=true`, read as `visibility=ALL`) carries the number
+  of hidden loaners as its count badge, which follows none of the filters, and lists the hidden
+  loaners dimmed with the chip „Ausgeblendet" (`chip--muted`) and the action „Einblenden", the
+  dialog then „Einblenden" in its foot; the chip and the actions stay undimmed. With the switch on,
+  the kind filter's counts include the hidden loaners; the tab count, the readiness counter and the
+  admin member hangar's head count do not. The selection bar gains „Ausblenden" and „Einblenden",
+  each disabled while the selection holds no loaner it applies to. Every success toast says what
+  changed and, on the admin member hangar, adds „Das Mitglied wird benachrichtigt."
+- **Notices.** An administrator's hide or show tells the member (REQ-HANGAR-008):
+  `HANGAR_CHANGED_BY_ADMIN` with the change code `HIDDEN` or `SHOWN` for one loaner, one
+  `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN` with the code and the `count` for several in one
+  action. The member's own hide tells nobody beyond the gap notice.
+- **Audit.** `HANGAR_LOANER_VISIBILITY_CHANGED` with `hidden=true|false`, subject the loaner type,
+  target the member; a bulk action writes one `HANGAR_LOANERS_BULK_VISIBILITY_CHANGED` with
+  `hidden`, `changed` and `skipped`, target the member, no subject. A hide adds `detachedUnits`
+  (REQ-AUDIT-001).
+- **Privacy.** The Art. 15 / Art. 20 export carries the marks in the section
+  `hangarLoanerHideMarks`, the loaner type and when it was hidden (REQ-SEC-058).
+- **Live update.** A hide or show refreshes the unit overviews of the loaners' units after the
+  commit (REQ-HANGAR-013) and, through a released unit, its mission's crew board; the writing page
+  swaps its list in place and tells the member's other open hangar pages and the admin member
+  hangar through `hangar:{member}` (REQ-FE-001 / -010).
+
+**Acceptance**
+
+- [x] Hiding a loaner takes it out of the list, the kind count, the readiness and the tab count; the
+  switch lists it marked; showing it brings it back; a write that changes nothing records nothing.
+- [x] Another member's loaner is a `403`, a ship a `404`, a missing flag a `400`, also on the admin
+  path of another member.
+- [x] The bulk action hides the selected loaners, skips ships and loaners already hidden, and writes
+  one audit event.
+- [x] The unit overview and its owner rows leave a hidden loaner out.
+- [x] The unit-ship picker leaves a hidden loaner out and a unit write refuses it; hiding an
+  assigned loaner releases its unit with `LOANER_HIDDEN`, a finished mission's without a notice;
+  showing it assigns it to no unit.
+- [x] The mark survives the loaner leaving and returning and „Hangar leeren"; the account erasure
+  removes it.
+- [x] The account merge and the ship-type merge move the marks by the rule of the loaners.
+- [x] An admin hiding one loaner tells the member with `HIDDEN`; a bulk show of several tells the
+  member once with the count.
+- [x] The export carries the marks.
+- [x] Both pages render the switch with its count, the dimmed row with its chip and action, the bulk
+  buttons and the dialog's toggle, and send the hides to their own backend paths.
+
+**Enforced by:** `HangarLoanerVisibilityIntegrationTest`, `MissionLoanerIntegrationTest`,
+`LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
+`DataExportEndStateTest`, `UserReassignmentOrderTest`, `HangarLoanerPagesTest`,
+`HangarListFilterTest`, `LoanerChangedByAdminNoticeWordingTest`,
+`ShipLeftMissionNoticeWordingTest` · **Code:** `hangar/internal/HangarLoanerVisibility`,
+`hangar/internal/LoanerHideMark`, `hangar/internal/LoanerHideMarkRepository`,
+`hangar/api/ShipRepository#HIDDEN_LOANER`, `hangar/api/LoanerVisibility`,
+`hangar/internal/LoanerMerges`, `hangar/internal/HangarUserReassignment`,
+`hangar/internal/HangarExportSections`, `hangar/web/HangarLoanerController`,
+`mission/internal/MissionStructureService`, `V468__loaner_hide_marks.sql`,
+`frontend/.../js/hangar/loaner-visibility.js`, `frontend/.../templates/hangar/fragments/loaner.html`
+· **ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)

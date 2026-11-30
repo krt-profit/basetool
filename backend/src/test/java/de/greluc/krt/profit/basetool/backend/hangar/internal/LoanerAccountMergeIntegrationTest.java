@@ -63,7 +63,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The loaners through the account merge against Postgres (REQ-HANGAR-041, REQ-SEC-046): a loaner
  * only the source held moves with its state and assignment, the target's own loaner of a type both
  * held stays while the source's goes with the gap notice if it was assigned, the target is
- * reconciled afterwards, and the merge's audit row counts the loaners moved and dropped.
+ * reconciled afterwards, the merge's audit row counts the loaners moved and dropped, and the hide
+ * marks follow the loaners by the same rule (REQ-HANGAR-044).
  *
  * <p>Runs in a rolled-back transaction, so the notices are asserted as published events.
  */
@@ -200,6 +201,31 @@ class LoanerAccountMergeIntegrationTest {
     assertThat(userMerged()).contains(" ship.owner_id=2").doesNotContain("loaners");
   }
 
+  @Test
+  void theHideMarksFollowTheLoaners_andTheMarksOfTypesNeitherHoldsAreUnited() {
+    ShipType buccaneer = shipType("Buccaneer", true);
+    ship(source, kraken);
+    ship(target, hullD);
+    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole, Buccaneer"}, {"Hull D", "Polaris"}});
+    matrix.mapShip("Kraken", kraken);
+    matrix.mapShip("Hull D", hullD);
+    matrix.mapLoaner("Polaris", polaris);
+    matrix.mapLoaner("Mole", mole);
+    matrix.mapLoaner("Buccaneer", buccaneer);
+    hide(source, polaris);
+    hide(source, buccaneer);
+    hide(source, arrow);
+    hide(target, mole);
+
+    merge();
+
+    assertThat(hiddenTypes(target))
+        .as("the target's shown Polaris stays shown, the source's shown Mole moves shown")
+        .containsExactlyInAnyOrder(buccaneer.getId(), arrow.getId());
+    assertThat(hiddenTypes(source)).isEmpty();
+    assertThat(userMerged()).contains(" hangar_loaner_hidden.owner_id=2");
+  }
+
   /** Keeps a revision of two concept rows and resolves every text of it, so it applies. */
   private void applyMatrix() {
     matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull D", "Polaris"}});
@@ -229,6 +255,21 @@ class LoanerAccountMergeIntegrationTest {
             UUID.class,
             member.getId(),
             type.getId()));
+  }
+
+  private void hide(@NotNull User member, @NotNull ShipType type) {
+    jdbc.update(
+        "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?, now())",
+        member.getId(),
+        type.getId());
+  }
+
+  private List<UUID> hiddenTypes(@NotNull User member) {
+    entityManager.flush();
+    return jdbc.queryForList(
+        "SELECT ship_type_id FROM hangar_loaner_hidden WHERE owner_id = ?",
+        UUID.class,
+        member.getId());
   }
 
   private long shipCount(@NotNull User member) {

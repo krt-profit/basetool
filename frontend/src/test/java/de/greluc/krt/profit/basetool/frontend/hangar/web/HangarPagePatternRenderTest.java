@@ -542,8 +542,8 @@ class HangarPagePatternRenderTest {
   }
 
   /**
-   * „n von m einsatzbereit" counts the ready and the not-ready ships, which leave concept ships
-   * out, while the tab count holds every ship (REQ-HANGAR-002).
+   * „n von m einsatzbereit" counts the ready and the not-ready ships, which leave concept ships and
+   * hidden loaners out, while the tab count holds every listed ship (REQ-HANGAR-002, -044).
    */
   @Test
   @WithMockUser
@@ -562,7 +562,7 @@ class HangarPagePatternRenderTest {
 
     assertThat(html)
         .containsPattern("id=\"hangar-fit-summary\"[^>]*>1 von 2 einsatzbereit<")
-        .contains("title=\"Konzeptschiffe zählen nicht mit.\"")
+        .contains("title=\"Konzeptschiffe und ausgeblendete Loaner zählen nicht mit.\"")
         .contains("data-readiness-total=\"2\"")
         .containsPattern("id=\"hangar-tab-count-mine\">3<");
   }

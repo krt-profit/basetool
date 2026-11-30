@@ -36,6 +36,7 @@ import {
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
+import { bindLoanerVisibility } from '/js/hangar/loaner-visibility.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
@@ -132,10 +133,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
+     * Shows the number of hidden loaners as the count badge of the switch „Ausgeblendete Loaner
+     * zeigen", or hides the badge when there are none (REQ-HANGAR-044).
+     *
+     * @param {number | null} hidden the count, null when it could not be read
+     */
+    function syncHiddenCount(hidden) {
+        const badge = document.getElementById('hangar-hidden-count');
+        if (!badge) return;
+        badge.hidden = hidden === null || hidden === 0;
+        badge.textContent = String(hidden === null ? 0 : hidden);
+        badge.title =
+            hidden === null ? '' : formatMessage(hangarI18n.hiddenCountTemplate, [hidden]);
+    }
+
+    /**
      * Copies the swapped list's totals into everything outside the list that shows them: the tab
-     * count, the readiness counter, which leaves concept ships out, the origin hint, the kind
-     * counts, the home-location ship count and the enabled state of the two hangar-wide menu
-     * entries.
+     * count, the readiness counter, which leaves concept ships and hidden loaners out, the origin
+     * hint, the kind counts, the hidden-loaner count, the home-location ship count and the enabled
+     * state of the two hangar-wide menu entries.
      */
     function syncHangarStats() {
         const stats = document.getElementById('hangar-stats');
@@ -145,6 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const readinessTotal = statOf(stats, 'data-readiness-total');
         syncOriginHint(statOf(stats, 'data-unknown-origin'));
         syncKindCounts(stats);
+        syncHiddenCount(statOf(stats, 'data-hidden-loaners'));
 
         const tabCount = document.getElementById('hangar-tab-count-mine');
         if (tabCount && total !== null) {
@@ -423,11 +440,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     krtEvents.on('click', 'hangar-change-unit', openUnitModal);
 
+    /**
+     * Enables the selection bar's „Ausblenden" and „Einblenden" for a selection; bound below.
+     *
+     * @type {(picked: HTMLInputElement[]) => void}
+     */
+    let syncVisibilityButtons = () => {};
+
     const shipSelection = createShipSelection({
         results: '#hangar-results',
         selectAllId: 'hangar-select-all',
         bar: document.getElementById('hangar-selection-bar'),
         count: document.getElementById('hangar-selection-count'),
+        onRender(picked) {
+            syncVisibilityButtons(picked);
+        },
     });
     const selectedShips = shipSelection.selected;
     const shipChecks = shipSelection.checks;
@@ -667,6 +694,31 @@ document.addEventListener('DOMContentLoaded', () => {
         onSaved: afterHangarWrite,
     });
 
+    syncVisibilityButtons = bindLoanerVisibility({
+        trigger: 'hangar-loaner-visibility',
+        bulkTrigger: 'hangar-bulk-visibility',
+        bulkUrl: '/hangar/loaners/bulk-visibility',
+        texts: {
+            hideSuccess: hangarI18n.hideSuccess,
+            showSuccess: hangarI18n.showSuccess,
+            bulkHideSuccess: hangarI18n.bulkHideSuccess,
+            bulkHidePartial: hangarI18n.bulkHidePartial,
+            bulkShowSuccess: hangarI18n.bulkShowSuccess,
+            bulkShowPartial: hangarI18n.bulkShowPartial,
+            bulkNone: hangarI18n.bulkVisibilityNone,
+            error: hangarI18n.visibilityError,
+            conflict: hangarConflict,
+        },
+        picked: () => shipChecks().filter((c) => selectedShips.has(c.value)),
+        onDone(bulk) {
+            if (bulk) {
+                selectedShips.clear();
+                renderSelection();
+            }
+            afterHangarWrite();
+        },
+    });
+
     (function () {
         const deleteAllBtn = /** @type {HTMLButtonElement | null} */ (
             document.getElementById('delete-all-ships-btn')
@@ -896,7 +948,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         filterForm.addEventListener('change', (e) => {
             const target = /** @type {HTMLInputElement | null} */ (e.target);
-            if (!target || !['fitted', 'origin', 'kind'].includes(target.name)) {
+            if (!target || !['fitted', 'origin', 'kind', 'hidden'].includes(target.name)) {
                 return;
             }
             clearTimeout(hangarFilterTimer ?? undefined);
@@ -933,7 +985,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     radio.checked = radio.value === '';
                 });
                 /** @type {NodeListOf<HTMLInputElement>} */ (
-                    filterForm.querySelectorAll('input[name="origin"]')
+                    filterForm.querySelectorAll('input[name="origin"], input[name="hidden"]')
                 ).forEach((box) => {
                     box.checked = false;
                 });

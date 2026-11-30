@@ -51,6 +51,9 @@ import org.jetbrains.annotations.Nullable;
  * @param loanerLinks how the entry relates to the member's loaners (REQ-HANGAR-042); set on the
  *     lists of „Meine Schiffe" and the admin member hangar for a loaner and a granting ship, {@code
  *     null} everywhere else
+ * @param loanerHidden whether the entry is a loaner its holder hid (REQ-HANGAR-044); set on the
+ *     lists of „Meine Schiffe" and the admin member hangar, {@code false} everywhere else, where a
+ *     hidden loaner is never offered
  */
 public record ShipDto(
     UUID id,
@@ -67,7 +70,8 @@ public record ShipDto(
     @Nullable ShipOriginDto origin,
     boolean relocationPending,
     boolean loaner,
-    @Nullable ShipLoanerLinksDto loanerLinks) {
+    @Nullable ShipLoanerLinksDto loanerLinks,
+    boolean loanerHidden) {
 
   /**
    * Returns a copy of this projection with {@link #relocationPending} replaced.
@@ -92,7 +96,8 @@ public record ShipDto(
         origin,
         pending,
         loaner,
-        loanerLinks);
+        loanerLinks,
+        loanerHidden);
   }
 
   /**
@@ -118,6 +123,34 @@ public record ShipDto(
         origin,
         relocationPending,
         loaner,
-        links);
+        links,
+        loanerHidden);
+  }
+
+  /**
+   * Returns a copy of this projection with {@link #loanerHidden} replaced.
+   *
+   * @param hidden whether the entry is a loaner its holder hid
+   * @return a copy of this DTO carrying {@code hidden}
+   */
+  @NotNull
+  public ShipDto withLoanerHidden(boolean hidden) {
+    return new ShipDto(
+        id,
+        name,
+        shipType,
+        insurance,
+        location,
+        fitted,
+        owner,
+        owningSquadron,
+        version,
+        owningOrgUnitVersion,
+        pledge,
+        origin,
+        relocationPending,
+        loaner,
+        loanerLinks,
+        hidden);
   }
 }

@@ -311,6 +311,17 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "hangarLoanerHideMarks",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loaner_type" : "Zzz Export Loaner",
+      "hidden_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "homeLocationChoices",
     "right" : "ART_15",
     "activity" : "OPERATIONS",

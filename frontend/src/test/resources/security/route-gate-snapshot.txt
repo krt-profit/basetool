@@ -76,7 +76,9 @@
 /admin/members/{userId}/hangar/add POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#addShip gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar/bulk-org-unit POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#bulkChangeShipOrgUnit gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar/bulk-origin POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#bulkChangeShipOrigin gate=class:hasRole('ADMIN') layout=no
+/admin/members/{userId}/hangar/loaners/bulk-visibility POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#bulkChangeLoanerVisibility gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar/loaners/{loanerId}/update POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#updateLoaner gate=class:hasRole('ADMIN') layout=no
+/admin/members/{userId}/hangar/loaners/{loanerId}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#changeLoanerVisibility gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar/{shipId}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#deleteShip gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar/{shipId}/org-unit POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#changeShipOrgUnit gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar/{shipId}/update POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#updateShip gate=class:hasRole('ADMIN') layout=no
@@ -353,7 +355,9 @@
 /hangar/home-location POST -> HangarPageController#setHomeLocation gate=class:isAuthenticated() layout=yes
 /hangar/home-location POST headers=[X-Requested-With=XMLHttpRequest] -> HangarPageController#setHomeLocationAjax gate=class:isAuthenticated() layout=yes
 /hangar/import/ships POST consumes=[multipart/form-data] -> HangarImportProxyController#importShips gate=method:isAuthenticated() layout=no
+/hangar/loaners/bulk-visibility POST headers=[X-Requested-With=XMLHttpRequest] -> HangarLoanerProxyController#bulkChangeLoanerVisibility gate=class:isAuthenticated() layout=no
 /hangar/loaners/{id}/update POST headers=[X-Requested-With=XMLHttpRequest] -> HangarLoanerProxyController#updateLoaner gate=class:isAuthenticated() layout=no
+/hangar/loaners/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> HangarLoanerProxyController#changeLoanerVisibility gate=class:isAuthenticated() layout=no
 /hangar/ships/all DELETE -> HangarDeleteAllProxyController#deleteAllShips gate=method:isAuthenticated() layout=no
 /hangar/squadron GET -> HangarPageController#viewSquadron gate=class:isAuthenticated() layout=yes
 /hangar/{id}/delete POST -> HangarPageController#deleteShip gate=class:isAuthenticated() layout=yes

@@ -197,6 +197,7 @@ final class NotificationTargets {
           Map.entry("HANGAR_CHANGED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN", page(HANGAR)),
+          Map.entry("HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_CHANGED_BY_CATALOGUE", page(HANGAR)),
           Map.entry("HANGAR_POSSIBLE_FORMER_LOANERS", page(HANGAR)),
           Map.entry(

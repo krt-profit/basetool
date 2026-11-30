@@ -32,6 +32,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
@@ -40,7 +41,10 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeNameDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibilityRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipLoanerLinksDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOriginDto;
@@ -69,7 +73,8 @@ import org.springframework.web.context.WebApplicationContext;
  * The loaners on „Meine Schiffe" and the admin member hangar (REQ-HANGAR-042): the loaner row with
  * its tag, chip and edit action, the granting ship's line, the filter „Alle · Schiffe · Loaner"
  * with its counts, the dialog „Loaner bearbeiten", the type picker naming a concept type's loaners,
- * and the loaner edits sent to the member's and the admin's backend paths.
+ * the loaner edits sent to the member's and the admin's backend paths, and hiding and showing
+ * loaners with the switch „Ausgeblendete Loaner zeigen" (REQ-HANGAR-044).
  */
 @SpringBootTest
 class HangarLoanerPagesTest {
@@ -242,6 +247,155 @@ class HangarLoanerPagesTest {
     verify(backendApiClient, never()).put(anyString(), any(), eq(ShipDto.class), any(), any());
   }
 
+  @Test
+  @WithMockUser
+  void theSwitchListsAHiddenLoanerDimmedWithItsChipAndShowAction_andTheCountsStayShown()
+      throws Exception {
+    ShipDto hidden = loaner(List.of(name("Kraken")), true);
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(hidden), 1L));
+    when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&visibility=HIDDEN"), anyTypeRef()))
+        .thenReturn(page(List.of(), 2L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 0L));
+
+    String html = render("/hangar?hidden=true");
+
+    verify(backendApiClient).get(eq(MY_SHIPS + "?page=0&size=50&visibility=ALL"), anyTypeRef());
+    verify(backendApiClient).get(eq(MY_SHIPS + "?page=0&size=1"), anyTypeRef());
+    verify(backendApiClient).get(eq(MY_SHIPS + "?page=0&size=1&fitted=true"), anyTypeRef());
+    verify(backendApiClient)
+        .get(eq(MY_SHIPS + "?page=0&size=1&kind=LOANER&visibility=ALL"), anyTypeRef());
+    assertThat(html)
+        .containsPattern("class=\"[^\"]*hangar-row--hidden[^\"]*\"")
+        .containsPattern("data-testid=\"hangar-loaner-hidden\"[^>]*>Ausgeblendet<")
+        .containsPattern(
+            "data-trigger=\"hangar-loaner-visibility\"[^>]*data-action=\"/hangar/loaners/"
+                + hidden.id()
+                + "/visibility\"[^>]*data-hidden=\"false\"")
+        .contains(">Einblenden</span>")
+        .containsPattern("id=\"hangar-show-hidden\"[^>]*checked=\"checked\"")
+        .containsPattern("data-testid=\"hangar-hidden-count\"[^>]*>2<")
+        .containsPattern("class=\"hangar-ship-check\"[^>]*data-hidden=\"true\"")
+        .contains("data-testid=\"hangar-bulk-hide\"")
+        .contains("data-testid=\"hangar-bulk-show\"")
+        .contains("data-testid=\"hangar-loaner-show\"");
+  }
+
+  @Test
+  @WithMockUser
+  void aShownLoanerOffersToHideIt_andWithoutHiddenLoanersTheCountBadgeIsHidden() throws Exception {
+    ShipDto loaner = loaner(List.of(name("Kraken")));
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(loaner), 1L));
+    when(backendApiClient.get(eq(MY_SHIPS + "?page=0&size=1&visibility=HIDDEN"), anyTypeRef()))
+        .thenReturn(page(List.of(), 0L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 0L));
+
+    String html = render("/hangar");
+
+    verify(backendApiClient).get(eq(MY_SHIPS + "?page=0&size=50"), anyTypeRef());
+    assertThat(html)
+        .doesNotContain("hangar-row--hidden")
+        .containsPattern(
+            "data-trigger=\"hangar-loaner-visibility\"[^>]*data-hidden=\"true\"[^>]*"
+                + "title=\"Ausblenden\"")
+        .containsPattern("data-testid=\"hangar-hidden-count\"[^>]*hidden")
+        .doesNotContainPattern("id=\"hangar-show-hidden\"[^>]*checked");
+  }
+
+  @Test
+  @WithMockUser
+  void theMembersHideAndBulkHideGoToTheirLoanerPaths_andAnIncompleteRequestStaysInTheFrontend()
+      throws Exception {
+    UUID id = UUID.randomUUID();
+    when(backendApiClient.post(
+            eq("/api/v1/hangar/loaners/bulk-visibility"),
+            any(),
+            eq(LoanerBulkVisibilityResultDto.class)))
+        .thenReturn(new LoanerBulkVisibilityResultDto(1, 1));
+
+    postJson("/hangar/loaners/" + id + "/visibility", "{\"hidden\":true}")
+        .andExpect(status().isNoContent());
+    postJson("/hangar/loaners/" + id + "/visibility", "{}").andExpect(status().is(422));
+    postJson("/hangar/loaners/bulk-visibility", "{\"shipIds\":[\"" + id + "\"],\"hidden\":false}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.changed").value(1))
+        .andExpect(jsonPath("$.skipped").value(1));
+    postJson("/hangar/loaners/bulk-visibility", "{\"shipIds\":[],\"hidden\":true}")
+        .andExpect(status().is(422));
+
+    verify(backendApiClient)
+        .put(
+            eq("/api/v1/hangar/loaners/{id}/visibility"),
+            eq(new LoanerVisibilityRequestDto(true)),
+            eq(ShipDto.class),
+            eq(id));
+    verify(backendApiClient)
+        .post(
+            eq("/api/v1/hangar/loaners/bulk-visibility"),
+            eq(new LoanerBulkVisibilityRequestDto(List.of(id), false)),
+            eq(LoanerBulkVisibilityResultDto.class));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theAdminMemberHangarListsHiddenLoanersBehindTheSwitch_andSendsItsHidesToTheAdminPaths()
+      throws Exception {
+    ShipDto hidden = loaner(List.of(name("Kraken")), true);
+    when(backendApiClient.get(
+            eq("/api/v1/hangar/admin/users/{userId}/ships?page=0&size=50&visibility=ALL"),
+            anyTypeRef(),
+            eq(MEMBER)))
+        .thenReturn(page(List.of(hidden), 1L));
+    when(backendApiClient.get(
+            eq("/api/v1/hangar/admin/users/{userId}/ships?page=0&size=1&visibility=HIDDEN"),
+            anyTypeRef(),
+            eq(MEMBER)))
+        .thenReturn(page(List.of(), 1L));
+    when(backendApiClient.get(
+            eq("/api/v1/hangar/admin/users/{userId}/ships?page=0&size=1"),
+            anyTypeRef(),
+            eq(MEMBER)))
+        .thenReturn(page(List.of(), 0L));
+    UUID id = UUID.randomUUID();
+
+    String html = render("/admin/members/" + MEMBER + "/hangar?hidden=true");
+    postJson(
+            "/admin/members/" + MEMBER + "/hangar/loaners/" + id + "/visibility",
+            "{\"hidden\":false}")
+        .andExpect(status().isNoContent());
+    postJson(
+            "/admin/members/" + MEMBER + "/hangar/loaners/bulk-visibility",
+            "{\"shipIds\":[\"" + id + "\"],\"hidden\":true}")
+        .andExpect(status().isOk());
+
+    assertThat(html)
+        .containsPattern(
+            "data-trigger=\"member-hangar-loaner-visibility\"[^>]*data-action=\"/admin/members/"
+                + MEMBER
+                + "/hangar/loaners/"
+                + hidden.id()
+                + "/visibility\"")
+        .containsPattern("id=\"member-hangar-show-hidden\"[^>]*checked=\"checked\"")
+        .containsPattern("data-testid=\"member-hangar-hidden-count\"[^>]*>1<")
+        .containsPattern("id=\"member-hangar-count\"[^>]*>0<")
+        .contains("data-testid=\"member-hangar-bulk-hide\"")
+        .contains("auch das Aus- und Einblenden von Loanern");
+    verify(backendApiClient)
+        .put(
+            eq("/api/v1/hangar/admin/users/{userId}/loaners/{loanerId}/visibility"),
+            eq(new LoanerVisibilityRequestDto(false)),
+            eq(ShipDto.class),
+            eq(MEMBER),
+            eq(id));
+    verify(backendApiClient)
+        .post(
+            eq("/api/v1/hangar/admin/users/{userId}/loaners/bulk-visibility"),
+            eq(new LoanerBulkVisibilityRequestDto(List.of(id), true)),
+            eq(LoanerBulkVisibilityResultDto.class),
+            eq(MEMBER));
+  }
+
   private org.springframework.test.web.servlet.ResultActions postJson(
       @NotNull String path, @NotNull String body) throws Exception {
     return mockMvc.perform(
@@ -285,6 +439,10 @@ class HangarLoanerPagesTest {
   }
 
   private static @NotNull ShipDto loaner(@NotNull List<ShipTypeNameDto> grantedBy) {
+    return loaner(grantedBy, false);
+  }
+
+  private static @NotNull ShipDto loaner(@NotNull List<ShipTypeNameDto> grantedBy, boolean hidden) {
     return new ShipDto(
         UUID.randomUUID(),
         null,
@@ -300,7 +458,8 @@ class HangarLoanerPagesTest {
         new ShipOriginDto("LOANER", false),
         false,
         true,
-        new ShipLoanerLinksDto(grantedBy, List.of()));
+        new ShipLoanerLinksDto(grantedBy, List.of()),
+        hidden);
   }
 
   private static @NotNull ShipDto ship(@NotNull ShipTypeDto type, ShipLoanerLinksDto links) {
@@ -319,7 +478,8 @@ class HangarLoanerPagesTest {
         new ShipOriginDto("PLEDGE", false),
         false,
         false,
-        links);
+        links,
+        false);
   }
 
   private static <T> @NotNull PageResponse<T> page(@NotNull List<T> rows, long total) {

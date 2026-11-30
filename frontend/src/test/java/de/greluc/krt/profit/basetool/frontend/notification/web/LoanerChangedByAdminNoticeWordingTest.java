@@ -40,11 +40,14 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 /**
  * An admin's change of a member's loaner reads in the loaner wording of REQ-HANGAR-008, which the
- * leading {@code kindCode} picks; a ship keeps the ship wording (REQ-HANGAR-042).
+ * leading {@code kindCode} picks, hiding and showing included; a ship keeps the ship wording
+ * (REQ-HANGAR-042, REQ-HANGAR-044).
  */
 class LoanerChangedByAdminNoticeWordingTest {
 
   private static final String TYPE = "HANGAR_CHANGED_BY_ADMIN";
+
+  private static final String BULK_TYPE = "HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN";
 
   private static NotificationPageController controller() {
     ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
@@ -90,6 +93,27 @@ class LoanerChangedByAdminNoticeWordingTest {
                 + " zugeordnet: Polaris");
     assertThat(controller().render(TYPE, params, Locale.ENGLISH))
         .isEqualTo("Admiral changed the unit of a loaner in your hangar: Polaris");
+  }
+
+  @Test
+  void hidingAndShowingALoanerReadAsALoaner() {
+    assertThat(controller().render(TYPE, notice(true, "HIDDEN"), Locale.GERMAN))
+        .isEqualTo("Admiral hat in deinem Hangar einen Loaner ausgeblendet: Polaris");
+    assertThat(controller().render(TYPE, notice(true, "SHOWN"), Locale.ENGLISH))
+        .isEqualTo("Admiral showed a loaner in your hangar: Polaris");
+  }
+
+  @Test
+  void hidingOrShowingSeveralLoanersNamesTheCount() {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("actor", "Admiral");
+    params.put("changeCode", "HIDDEN");
+    params.put("count", "3");
+
+    assertThat(controller().render(BULK_TYPE, params, Locale.GERMAN))
+        .isEqualTo("Admiral hat 3 Loaner in deinem Hangar ausgeblendet");
+    assertThat(controller().render(BULK_TYPE, params, Locale.ENGLISH))
+        .isEqualTo("Admiral hid 3 loaners in your hangar");
   }
 
   @Test

@@ -416,21 +416,28 @@ public class MissionStructureService {
   }
 
   /**
-   * Returns the ship a unit write assigns when missions fly its type, or when it is the unit's
-   * current ship, so a unit of a finished mission that keeps its concept ship stays editable
-   * (REQ-P4K-080).
+   * Returns the ship a unit write assigns when missions fly its type and it is no loaner its holder
+   * hid, or when it is the unit's current ship, so a unit of a finished mission that keeps its
+   * concept ship stays editable (REQ-P4K-080, REQ-HANGAR-044).
    *
    * @param ship the ship the write assigns
    * @param current the unit's ship before the write, or {@code null} for a new unit or none
    * @return {@code ship}
    * @throws ShipTypeNotOfferedException when the ship is of a concept type and not the unit's
    *     current ship
+   * @throws IllegalArgumentException when the ship is a hidden loaner and not the unit's current
+   *     ship
    */
   @Contract("_, _ -> param1")
-  private static @NotNull Ship requireFlyableOrCurrent(@NotNull Ship ship, @Nullable Ship current) {
-    if (ConceptShips.isConceptShip(ship.getShipType())
-        && (current == null || !current.getId().equals(ship.getId()))) {
+  private @NotNull Ship requireFlyableOrCurrent(@NotNull Ship ship, @Nullable Ship current) {
+    if (current != null && current.getId().equals(ship.getId())) {
+      return ship;
+    }
+    if (ConceptShips.isConceptShip(ship.getShipType())) {
       throw new ShipTypeNotOfferedException();
+    }
+    if (shipRepository.isHiddenLoaner(ship.getId())) {
+      throw new IllegalArgumentException("Ship is a loaner its holder hid");
     }
     return ship;
   }
@@ -452,10 +459,11 @@ public class MissionStructureService {
   }
 
   /**
-   * Collects the ships selectable for this mission's units: every ship and loaner held by a
+   * Collects the ships selectable for this mission's units: every ship and shown loaner held by a
    * registered participant, regardless of org unit, except concept ships, which never enter a
-   * mission (REQ-P4K-080), plus every ship already assigned to a unit, so editing a unit keeps its
-   * ship. A loaner is assigned like a ship (REQ-MISSION-006).
+   * mission (REQ-P4K-080), and loaners their holders hid (REQ-HANGAR-044), plus every ship already
+   * assigned to a unit, so editing a unit keeps its ship. A loaner is assigned like a ship
+   * (REQ-MISSION-006).
    *
    * @param missionId the mission whose selectable unit ships are collected, never {@code null}
    * @return the deduplicated candidate ships, participant ships first
@@ -475,7 +483,7 @@ public class MissionStructureService {
             .map(User::getId)
             .collect(Collectors.toSet());
     if (!participantUserIds.isEmpty()) {
-      shipRepository.findByOwnerIdIn(participantUserIds).stream()
+      shipRepository.findShownByOwnerIdIn(participantUserIds).stream()
           .filter(ship -> !ConceptShips.isConceptShip(ship.getShipType()))
           .forEach(ship -> byId.put(ship.getId(), ship));
     }

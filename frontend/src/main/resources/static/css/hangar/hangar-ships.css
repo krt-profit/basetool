@@ -80,6 +80,17 @@
     .hangar-loaner-facts {
         margin: 0 0 var(--space-4);
     }
+    /* A hidden loaner listed by the switch (REQ-HANGAR-044): its content dims at the kernel's
+       disabled opacity, its chip „Ausgeblendet" and its actions stay undimmed. */
+    .hangar-table .hangar-row--hidden .hangar-row__name > :not(.hangar-row__meta),
+    .hangar-table .hangar-row--hidden .hangar-row__meta > :not(.hangar-row__hidden-chip),
+    .hangar-table .hangar-row--hidden > td:not(:first-child, .cell-actions) {
+        opacity: 0.45;
+    }
+    .krt-switch .count-badge[hidden],
+    .hangar-loaner-toggle[hidden] {
+        display: none;
+    }
     .hangar-table .hangar-cell-ins {
         width: 1%;
         white-space: nowrap;

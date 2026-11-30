@@ -75,20 +75,21 @@ public class HangarShipTypeReferences
   }
 
   /**
-   * Moves the merged type's ships onto the survivor, its loaners with their state and assignment; a
-   * loaner whose member already holds one of the survivor goes instead ({@link LoanerMerges}). The
-   * merge holds the loaner-grants lock.
+   * Moves the merged type's ships onto the survivor, its loaners with their state, assignment and
+   * hide mark; a loaner whose member already holds one of the survivor goes instead, and so does
+   * its mark ({@link LoanerMerges}). The merge holds the loaner-grants lock.
    *
    * @param retiredId the ship type merged away
    * @param survivorId the ship type that stays
-   * @return how many ships referenced the merged type, the dropped loaners included
+   * @return how many ships and hide marks referenced the merged type, the dropped loaners included
    */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int reassignShipType(@NotNull UUID retiredId, @NotNull UUID survivorId) {
     List<Ship> ships = shipRepository.lockAllByShipTypeId(retiredId);
+    int marks = loanerMerges.moveShipTypeMarks(ships, retiredId, survivorId);
     if (ships.isEmpty()) {
-      return 0;
+      return marks;
     }
     List<Ship> moving = loanerMerges.beforeShipTypeMove(ships, survivorId);
     ShipType survivor = entityManager.getReference(ShipType.class, survivorId);
@@ -114,6 +115,6 @@ public class HangarShipTypeReferences
             LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
             List.of(HangarUnitLiveSync.SHIPS)));
     unitLiveSync.shipsChanged(units);
-    return ships.size();
+    return ships.size() + marks;
   }
 }

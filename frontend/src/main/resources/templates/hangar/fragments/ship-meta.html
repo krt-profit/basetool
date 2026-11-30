@@ -8,6 +8,7 @@
               th:classappend="${ship.origin.value == 'IN_GAME'} ? 'chip--warning' : (${ship.origin.value == 'PLEDGE'} ? 'chip--primary' : (${ship.origin.value == 'LOANER'} ? 'chip--info' : 'chip--muted'))"
               th:attr="title=${ship.origin.locked} ? #{hangar.ship.origin.locked} : null,data-origin=${ship.origin.value}"
               th:text="#{${originKey}}">Gepledged</span>
+        <span th:replace="~{hangar/fragments/loaner :: hiddenChip(${ship})}"></span>
         <span th:if="${ship.pledge != null}" class="hangar-row__pledge" data-testid="hangar-ship-pledge"
               th:with="p=${ship.pledge}"><span th:text="#{hangar.ship.pledge.id(${p.pledgeId})}">Pledge #113735507</span><span
               th:if="${p.pledgeDate != null}" th:text="' · ' + ${#temporals.format(p.pledgeDate, #messages.msg('format.date'))}"> · 14.10.2026</span><span

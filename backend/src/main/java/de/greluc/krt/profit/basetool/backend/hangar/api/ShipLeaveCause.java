@@ -35,18 +35,24 @@ public enum ShipLeaveCause {
    * The member no longer holds the loaner: its last granting ship went, or the catalogue stopped
    * granting it (REQ-HANGAR-036); its row is deleted.
    */
-  LOANER_ENDED;
+  LOANER_ENDED,
+
+  /**
+   * The member or an administrator hid the loaner (REQ-HANGAR-044), which counts as the loaner
+   * leaving; its row stays.
+   */
+  LOANER_HIDDEN;
 
   /**
    * Whether the units of a {@code COMPLETED} or {@code CANCELLED} mission let go of the ship too. A
-   * deleted ship and an ended loaner leave every unit; a ship that stays held stays in the finished
-   * missions, which are history.
+   * deleted ship, an ended loaner and a hidden one leave every unit; a ship that stays held and
+   * shown stays in the finished missions, which are history.
    *
    * @return {@code true} when every unit lets go of the ship
    */
   public boolean leavesFinishedMissions() {
     return switch (this) {
-      case DELETED, LOANER_ENDED -> true;
+      case DELETED, LOANER_ENDED, LOANER_HIDDEN -> true;
       case NOT_FLIGHT_READY -> false;
     };
   }

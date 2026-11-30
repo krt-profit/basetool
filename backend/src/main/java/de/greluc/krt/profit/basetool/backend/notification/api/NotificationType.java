@@ -401,6 +401,12 @@ public enum NotificationType {
   HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
 
   /**
+   * An admin hid or showed several of the recipient's loaners (REQ-HANGAR-008, REQ-HANGAR-044),
+   * rendered with {@code actor}, the {@code change} word and {@code count}.
+   */
+  HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+
+  /**
    * A catalogue trigger made ship types in the recipient's hangar concept ships or flight ready
    * (REQ-HANGAR-030), rendered with the type names {@code conceptShips} and {@code flightReady};
    * its {@code markCode} picks the text.
@@ -642,6 +648,7 @@ public enum NotificationType {
           HANGAR_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
+          HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
           HANGAR_CHANGED_BY_CATALOGUE,
           HANGAR_POSSIBLE_FORMER_LOANERS,
           LOANER_MATRIX_REVISION_WAITING,

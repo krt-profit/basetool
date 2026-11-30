@@ -46,6 +46,8 @@ import org.jetbrains.annotations.Nullable;
  * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035)
  * @param loanerLinks how the entry relates to the member's loaners on the hangar lists, or {@code
  *     null} for no relation (REQ-HANGAR-042)
+ * @param loanerHidden whether the entry is a loaner its holder hid, on the hangar lists
+ *     (REQ-HANGAR-044)
  */
 @DtoMirror
 public record ShipDto(
@@ -63,11 +65,12 @@ public record ShipDto(
     ShipOriginDto origin,
     boolean relocationPending,
     boolean loaner,
-    @Nullable ShipLoanerLinksDto loanerLinks) {
+    @Nullable ShipLoanerLinksDto loanerLinks,
+    boolean loanerHidden) {
 
   /**
-   * Creates a hangar entry without its relation to the member's loaners, as every list but the
-   * hangar lists reads it.
+   * Creates a hangar entry without its relation to the member's loaners and without a hide mark, as
+   * every list but the hangar lists reads it.
    *
    * @param id the ship's id
    * @param name the ship's own name, or {@code null}
@@ -114,6 +117,7 @@ public record ShipDto(
         origin,
         relocationPending,
         loaner,
-        null);
+        null,
+        false);
   }
 }

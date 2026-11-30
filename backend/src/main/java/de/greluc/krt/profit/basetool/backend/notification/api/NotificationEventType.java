@@ -479,6 +479,12 @@ public enum NotificationEventType {
   HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
 
   /**
+   * An admin hid or showed several of a member's loaners in one action (REQ-HANGAR-008,
+   * REQ-HANGAR-044). The default rule notifies that member.
+   */
+  HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+
+  /**
    * A catalogue trigger made ship types a member holds concept ships or flight ready
    * (REQ-HANGAR-030). The default rule notifies that member.
    */

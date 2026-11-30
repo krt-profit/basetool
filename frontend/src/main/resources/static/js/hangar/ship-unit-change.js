@@ -117,9 +117,11 @@ export function reportBulkUnitOutcome(body, texts) {
  * @param {string} options.selectAllId id of the select-all box in the list head
  * @param {HTMLElement | null} options.bar the selection bar
  * @param {HTMLElement | null} options.count the bar's count
+ * @param {(picked: HTMLInputElement[]) => void} [options.onRender] runs after every render with
+ *     the selected checkboxes, for the bar's buttons that depend on the selection
  * @returns {ShipSelection} the selection
  */
-export function createShipSelection({ results, selectAllId, bar, count }) {
+export function createShipSelection({ results, selectAllId, bar, count, onRender }) {
     /** @type {Set<string>} */
     const selected = new Set();
 
@@ -155,6 +157,7 @@ export function createShipSelection({ results, selectAllId, bar, count }) {
         if (selectAll) selectAll.checked = boxes.length > 0 && boxes.every((c) => c.checked);
         if (count) count.textContent = String(selected.size);
         if (bar) bar.hidden = selected.size === 0;
+        if (onRender) onRender(boxes.filter((c) => c.checked));
     }
 
     /**
