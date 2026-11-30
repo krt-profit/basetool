@@ -65,6 +65,35 @@ BUILTIN_CLIENTS = frozenset(
 SEED_CLIENT_ID = "basetool-seed"
 PRODUCTION_HOST_MARKERS = ("profit-base.online", "krt-profit.de")
 
+# Emits the `amr` reference of every completed execution whose authenticator config names one; the
+# OTP Forms of harden-keycloak-realm.py step 11 name `otp` (REQ-SEC-082). Access token only.
+AMR_MAPPER = {
+    "name": "amr",
+    "protocolMapper": "oidc-amr-mapper",
+    "config": {
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "lightweight.claim": "false",
+    },
+}
+# `amr: ["otp"]` without any login step behind it, for clients whose sign-in cannot present an OTP:
+# the testing host's seed client (a password grant) and the generated test realms' frontend.
+# Never on a production client (REQ-SEC-082).
+HARDCODED_OTP_AMR_MAPPER = {
+    "name": "amr-hardcoded-otp",
+    "protocolMapper": "oidc-hardcoded-claim-mapper",
+    "config": {
+        "access.token.claim": "true",
+        "claim.name": "amr",
+        "claim.value": '["otp"]',
+        "id.token.claim": "false",
+        "introspection.token.claim": "false",
+        "jsonType.label": "JSON",
+        "lightweight.claim": "false",
+        "userinfo.token.claim": "false",
+    },
+}
+
 AUDIENCE_SCOPES = ("extractor-ingest", "extractor-ingest-only")
 
 OFFLINE_ACCESS = "offline_access"
@@ -352,7 +381,11 @@ def validate_origin(value: str, flag: str) -> str:
 
 
 def seed_client_spec(realm: str) -> ClientSpec:
-    """The testing-only seed client: password grant plus a user-managing service account (ADR-0279)."""
+    """The testing-only seed client: password grant plus a user-managing service account (ADR-0279).
+
+    Its tokens carry the hardcoded `amr: ["otp"]`, because the password grant `seed-admin` signs in
+    with runs no OTP Form (REQ-SEC-082).
+    """
     return ClientSpec(
         client_id=SEED_CLIENT_ID,
         kind="confidential, password grant + service account (testing only: the briefing seed, ADR-0279)",
@@ -381,6 +414,7 @@ def seed_client_spec(realm: str) -> ClientSpec:
             "<realm>": [f"default-roles-{realm}"],
             "realm-management": ["manage-users", "query-users", "view-realm", "view-users"],
         },
+        mappers=[HARDCODED_OTP_AMR_MAPPER],
         env_vars_to_fill=["SEED_CLIENT_SECRET"],
         credential_hint=(
             "scripts/seed-briefing.py reads it from $SEED_CLIENT_SECRET on the "
@@ -511,6 +545,7 @@ def client_specs(
                         "lightweight.claim": "true",
                     },
                 },
+                AMR_MAPPER,
             ],
         ),
         ClientSpec(

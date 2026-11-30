@@ -10,7 +10,8 @@
   Amended by [ADR-0355](0355-roles-are-held-in-the-basetool-database.md): it deletes the four application realm roles and withholds the
   `roles` scope from the web login (*Amendment 9*); it takes `view-realm` back from
   `backend-service` and gives `grafana` the client role `grafana-admin` and its own mapper only
-  (*Amendment 10*).
+  (*Amendment 10*). Amended for security analysis finding 01: `basetool-frontend` carries the `amr`
+  mapper and the seed client a hardcoded `amr` claim (*Amendment 12*).
 - **Date:** 2026-09-22
 - **Deciders:** @greluc (requested 2026-09-22: "the testing host must mirror production")
 - **Related:** [ADR-0131](0131-mobile-auth-refresh-only-dpop-binding.md) (the DPoP policy and its
@@ -329,3 +330,30 @@ With the application roles gone from the realm, nothing in it says who administe
 
 Pinned by cases 2, 7, 24 and 25 of `scripts/provision-keycloak-realm.test.sh`; production order in
 `docs/deployment.md`, *Roles in the Basetool*.
+
+## Amendment 12 — the access token names the second factor (`amr`)
+
+- **Deciders:** @greluc (security analysis finding 01: the backend grants Admin only to an access
+  token that proves a second factor through `amr`, valid for the SSO session)
+
+The backend learns of a second factor only from the access token, so the realm has to put it there.
+
+- **`basetool-frontend` carries the `amr` mapper** (`oidc-amr-mapper`, access token only, not the
+  ID token, which nothing reads it from). It is an added mapper like *Amendment 3*'s `baseUrl`; the
+  provisioner creates it and corrects its drift.
+- **Step 11 of the hardening script marks every OTP Form** of `browser-admin-otp` and
+  `post-broker-admin-otp`, the built-in second-factor sub-flow's included, with
+  `default.reference.value` = `otp` and `default.reference.maxAge` = the `active` profile's
+  `ssoSessionMaxLifespan` from `keycloak/session-windows.json`. The AMR mapper emits a reference
+  only while its execution completed within the max age, so a shorter one would end an admin's
+  rights in the middle of a session; the owner chose the session's own limit. The configs are part
+  of the script's plan, verify, repair and rollback (*Amendment 6*).
+- **The seed client carries a hardcoded `amr: ["otp"]`** (`amr-hardcoded-otp`): its password grant
+  runs no OTP Form, and it exists on the testing host only (`--seed-client`, refused for a
+  production origin). The generated test realms give the same mapper to their `basetool-frontend`,
+  whose admins have no OTP device. No production client carries it.
+
+Requirements: REQ-SEC-082, REQ-OPS-033, REQ-OPS-050. Pinned by cases 2, 21 and 26 of
+`scripts/provision-keycloak-realm.test.sh`, `harden-keycloak-realm.py --selftest`,
+`harden-keycloak-realm.integration.py` and `build-sandbox-realm.py --selftest`; production and
+testing order in `docs/deployment.md`, *Admin OTP in the access token*.

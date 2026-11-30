@@ -8,16 +8,20 @@
 
 It follows redirects by hand so it can tell the three outcomes apart: a redirect to the client with
 an authorization code (login done), the page that asks for an OTP code, and the page that asks to
-set an OTP device up. It also computes the TOTP codes (RFC 6238) the set-up page needs.
+set an OTP device up. It also computes the TOTP codes (RFC 6238) the set-up page needs, and for a
+confidential client with PKCE redeems the code and refreshes the tokens.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html.parser
 import http.cookiejar
+import json
 import re
+import secrets
 import struct
 import time
 import urllib.error
@@ -83,14 +87,33 @@ class Outcome:
     OTHER = "other"
 
 
-class Browser:
-    """One cookie jar, one realm, one client: enough to log a user in and read the next page."""
+def access_token_claims(tokens: dict) -> dict:
+    """The access token's payload from a token response, decoded without checking its signature."""
+    payload = tokens["access_token"].split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 
-    def __init__(self, base_url: str, realm: str, client_id: str, redirect_uri: str) -> None:
+
+class Browser:
+    """One cookie jar, one realm, one client: enough to log a user in and read the next page.
+
+    With `client_secret` the client is confidential and every authorization request carries a PKCE
+    S256 challenge, so `redeem()` can exchange the code for tokens.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        realm: str,
+        client_id: str,
+        redirect_uri: str,
+        client_secret: str | None = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.realm = realm
         self.client_id = client_id
         self.redirect_uri = redirect_uri
+        self.client_secret = client_secret
+        self.code_verifier = ""
         self.jar = http.cookiejar.CookieJar(
             http.cookiejar.DefaultCookiePolicy(secure_protocols=("https", "http"))
         )
@@ -123,16 +146,20 @@ class Browser:
 
     def start(self) -> str:
         """Open the authorization endpoint; returns the login page."""
-        query = urllib.parse.urlencode(
-            {
-                "client_id": self.client_id,
-                "response_type": "code",
-                "scope": "openid",
-                "redirect_uri": self.redirect_uri,
-                "state": "probe",
-                "nonce": "probe",
-            }
-        )
+        parameters = {
+            "client_id": self.client_id,
+            "response_type": "code",
+            "scope": "openid",
+            "redirect_uri": self.redirect_uri,
+            "state": "probe",
+            "nonce": "probe",
+        }
+        if self.client_secret is not None:
+            self.code_verifier = secrets.token_urlsafe(48)
+            digest = hashlib.sha256(self.code_verifier.encode("ascii")).digest()
+            parameters["code_challenge"] = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+            parameters["code_challenge_method"] = "S256"
+        query = urllib.parse.urlencode(parameters)
         url = f"{self.base_url}/realms/{self.realm}/protocol/openid-connect/auth?{query}"
         status, page, location = self._fetch(url)
         self.url, self.page = self._follow(status, page, location, url)
@@ -203,6 +230,34 @@ class Browser:
         self.submit({"otp": totp(secret, counter * 30)})
         _LAST_COUNTER[secret] = counter
         return self.outcome()
+
+    def redeem(self) -> dict:
+        """Exchange the authorization code the last login ended on for the token response."""
+        code = urllib.parse.parse_qs(urllib.parse.urlparse(self.url).query)["code"][0]
+        return self._token_request(
+            {
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": self.redirect_uri,
+                "code_verifier": self.code_verifier,
+            }
+        )
+
+    def refresh(self, tokens: dict) -> dict:
+        """Refresh a token response with its refresh token; returns the new token response."""
+        return self._token_request(
+            {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
+        )
+
+    def _token_request(self, fields: dict[str, str]) -> dict:
+        url = f"{self.base_url}/realms/{self.realm}/protocol/openid-connect/token"
+        data = {**fields, "client_id": self.client_id}
+        if self.client_secret is not None:
+            data["client_secret"] = self.client_secret
+        status, body, _ = self._fetch(url, data)
+        if status != 200:
+            raise AssertionError(f"the token endpoint answered {status}: {body[:300]}")
+        return json.loads(body)
 
 
 def message_texts(page: str) -> str:
