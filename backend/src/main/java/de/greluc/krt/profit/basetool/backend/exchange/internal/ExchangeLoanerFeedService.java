@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository.ExchangeLoanerRow;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,13 +56,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ExchangeLoanerFeedService {
-
-  /** Orders granting types by name, case-insensitively, then by id. */
-  private static final Comparator<ExchangeItemRefDto> BY_NAME =
-      Comparator.comparing(
-              (ExchangeItemRefDto ref) -> Objects.requireNonNull(ref.name()),
-              String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(ExchangeItemRefDto::bt);
 
   private final LoanerExchangeRepository loaners;
   private final ShipTypeRepository shipTypes;
@@ -186,12 +178,7 @@ public class ExchangeLoanerFeedService {
       return Map.of();
     }
     return shipTypes.findAllById(ids).stream()
-        .collect(
-            Collectors.toMap(
-                ShipType::getId,
-                type ->
-                    new ExchangeItemRefDto(
-                        type.getId().toString(), ExchangeNames.cut(type.getName()))));
+        .collect(Collectors.toMap(ShipType::getId, ExchangeHangarRefs::shipType));
   }
 
   /**
@@ -211,7 +198,11 @@ public class ExchangeLoanerFeedService {
         row.id().toString(),
         row.version() == null ? 0 : row.version(),
         new ExchangeItemRefDto(row.shipTypeId().toString(), ExchangeNames.cut(row.shipTypeName())),
-        grantingIds.stream().map(granting::get).filter(Objects::nonNull).sorted(BY_NAME).toList(),
+        grantingIds.stream()
+            .map(granting::get)
+            .filter(Objects::nonNull)
+            .sorted(ExchangeHangarRefs.BY_NAME)
+            .toList(),
         ExchangeHangarRefs.location(
             row.locationName(), row.locationId(), row.uexCityId(), row.uexSpaceStationId(), guids),
         row.fitted(),

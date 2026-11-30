@@ -70,6 +70,34 @@ class ExchangeRelayResponses {
   private final ExchangeQuotas quotas;
 
   /**
+   * Relays a read that takes no parameters and checks the answer.
+   *
+   * @param path the route below {@code /exchange/v1}, the same below the backend's relay prefix
+   * @param responseSchema the answer's schema
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the answer or a problem
+   */
+  @NotNull
+  ResponseEntity<?> read(
+      @NotNull String path,
+      @NotNull String responseSchema,
+      @NotNull HttpServletRequest request,
+      @Nullable String acceptLanguage) {
+    ExchangeRequestContext context = ExchangeRequestContext.of(request);
+    if (context == null) {
+      return failed();
+    }
+    return relayed(
+        relay.forward(
+            HttpMethod.GET, ExchangeController.BACKEND + path, null, context, acceptLanguage),
+        responseSchema,
+        List.of(),
+        context,
+        request);
+  }
+
+  /**
    * Checks the paging parameters, relays a page request and checks the answer.
    *
    * @param path the route below {@code /exchange/v1}

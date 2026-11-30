@@ -27,7 +27,7 @@ the registry grants it to the client.
 | `exchange.connect` | the service document, labelling the installation, the account check |
 | `exchange.blueprints.read` / `.write` | reading and changing the member's blueprints |
 | `exchange.stock.read` / `.write` | reading and setting the member's stock lots, personal and shared |
-| `exchange.hangar.read` / `.write` | reading and changing the member's own ships; reading the member's loaners |
+| `exchange.hangar.read` / `.write` | reading and changing the member's own ships; reading the member's loaners and the loaner matrix |
 | `exchange.demand.read` | the anonymous open demand of the member's units |
 | `exchange.demand.details` | with `.read`, the single orders of units where the member is a Logistician |
 | `exchange.orgunits.read` | the org units the member directly belongs to |
@@ -69,7 +69,7 @@ the registry grants it to the client.
 - [Stock](resources/stock.md) — stock lots, setting quantities, what a book-out does.
 - [Ships](resources/ships.md) — the ship feed, links, upserts and removals.
 - [Loaners](resources/loaners.md) — the feed of the loaners the Basetool keeps from the member's
-  ships.
+  ships, and the loaner matrix.
 - [Org demand](resources/org-demand.md) — the anonymous open demand of the member's units.
 - [Org units](resources/org-units.md) — the org units the member directly belongs to.
 - [Org stock](resources/org-stock.md) — the shared warehouse stock of the member's units, and

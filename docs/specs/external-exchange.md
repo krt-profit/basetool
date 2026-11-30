@@ -64,6 +64,7 @@ The exchange API is served by the ingest gateway at `/exchange/v1/**`
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |
 | `POST /exchange/v1/catalog/resolve` | any exchange scope | resolve item references (REQ-XCH-012) |
 | `GET /exchange/v1/catalog/locations` | any exchange scope | the Lager's non-hidden locations (REQ-XCH-018) |
+| `GET /exchange/v1/loaner-matrix` | `exchange.hangar.read` | the loaner pairs the Basetool grants and the possible loaners (REQ-XCH-059) |
 | `GET /exchange/v1/me/blueprints` · `POST …/changes` | `exchange.blueprints.read` / `.write` | REQ-XCH-015 |
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
 | `GET /exchange/v1/me/ships` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-017 |
@@ -2497,6 +2498,11 @@ loaner as the reconciler keeps it, so the loaner feed answers it with `grantedBy
 Cruiser (REQ-XCH-058). Its scenario in `sandbox.md` reads the loaner, hides and shows it, and ends
 and regrants it through the concept-ship setting (`SandboxSeedLoanerTest`).
 
+The same revision serves the loaner matrix (REQ-XCH-059): `items` holds Sandbox Concept Cruiser
+with Sandbox Loaner Fighter, `possibleLoaners` that pair and the Sandbox Hauler row, so the two
+lists differ. Its scenario in `sandbox.md` reads both and lifts the concept mark, which empties
+`items` and leaves `possibleLoaners` as it is (`SandboxSeedLoanerTest`).
+
 The E2E stack runs the same Keycloak image and the ingest gateway (ADR-0225): the same generator
 writes the E2E realm (`frontend/src/e2e/resources/realm-export.e2e.json`) from the same base with the
 E2E accounts, production's realm settings and login theme, and the third-party client
@@ -2928,7 +2934,7 @@ succeeding, never succeeded).
 ### REQ-XCH-036 — The frozen exchange is pinned at build time
 
 The exchange contract and the backend surface the gateway relays to keep their behaviour
-byte-identical (D-05 of the domain modularisation plan): the 40 relay operations on 37 backend
+byte-identical (D-05 of the domain modularisation plan): the 41 relay operations on 38 backend
 paths (with the refinery-order feed, change set and store choices of REQ-XCH-051…056, the three
 bank reads of REQ-BXCH-002, the own requests of REQ-BXCH-003, their writes of REQ-BXCH-004,
 the staff queue of REQ-BXCH-005, the job-order snapshot of REQ-OXCH-003, the job-order create
@@ -3007,9 +3013,9 @@ Every identifier the modules exchange on the relay seam is declared once, in
 `test-support`'s `ExchangeSeam`, and each module's parity test asserts its own declarations against
 it, so a rename on one side alone fails that side's build:
 
-- the 40 relay operations with their gateway route, backend path, capability, paging and published
-  schemas — against the backend's eighteen exchange controllers and their `@exchangeGate`
-  expressions, `ActingMemberFilter`'s 37 paths (each exact but for a whole `{id}` segment, as in
+- the 41 relay operations with their gateway route, backend path, capability, paging and published
+  schemas — against the backend's twenty exchange controllers and their `@exchangeGate`
+  expressions, `ActingMemberFilter`'s 38 paths (each exact but for a whole `{id}` segment, as in
   the bank reads), the gateway's `ExchangeRoutes` and its relay
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
@@ -3081,7 +3087,7 @@ never served to a client. The external contract stays the gateway's `exchange-v1
   reach. A component both reach is in both, identical. The runtime `/v3/api-docs` is unchanged: it
   still describes the full model, ADMIN-only, and is switched off in production.
 - **Its own assertions.** Before writing, the generator requires of the relay document exactly the
-  40 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
+  41 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
   requirement, and no dangling reference; of `openapi.json` no relay path and no dangling reference
   (REQ-API-018).
 - **Its own staleness check.** Each document is compared with its committed file, line ends
@@ -3094,7 +3100,7 @@ never served to a client. The external contract stays the gateway's `exchange-v1
 
 **Acceptance**
 
-- [x] The relay document holds exactly the 40 relay operations and 166 schemas; `openapi.json` holds
+- [x] The relay document holds exactly the 41 relay operations and 168 schemas; `openapi.json` holds
   none of them and the 129 schemas only they reach left it; the union of both is the generated
   model. *`ExchangeFenceTest`, `OpenApiDocumentAssertionsTest`.*
 - [x] A stale relay document fails the generator in CI and is rewritten outside it — proven by
@@ -3684,6 +3690,10 @@ The loaner feed (REQ-XCH-058) is under all three guards: `loanerId`, `version` a
 types, location and unit are classified through the leaves of `item-ref`, `location-ref` and
 `org-unit`. A loaner answer carrying a ship field such as `origin`, `insurance` or `name` fails
 closed at the gateway.
+
+The loaner matrix (REQ-XCH-059) is under all three guards: it holds nothing but `item-ref` leaves,
+its ship types' `bt` and `name`, and no text of the RSI article. A matrix answer carrying a source,
+a setting or a stamp beside a pair fails closed at the gateway.
 
 The Wiki/UEX catalogue evidence follows the same rule: `game_item_redirect.retired_snapshot` and
 `game_item.wiki_metadata` are on no exchange or relay surface, and a material's `miningData` travels
@@ -4294,6 +4304,64 @@ feed (REQ-XCH-017).
 [`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3726,
 decisions #3678, #3681 and #3684
 
+### REQ-XCH-059 — A client reads the loaner matrix
+
+`GET /exchange/v1/loaner-matrix` answers the loaner matrix the Basetool applies
+([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md), REQ-HANGAR-032), the same for every member:
+no member data and no paging. It holds two lists of the same shape.
+
+- **`items`** are the effective pairs (REQ-HANGAR-038), exactly what a member sees in the loaner
+  column of `/ship-data` (REQ-ADMIN-001): the applied revision's pairs without those set to *Do not
+  grant*, plus those set to *Grant*, under the grant rule (REQ-HANGAR-034). No source per pair, no
+  resting or switched-off pair, no row of a flight-ready ship and no raw article text. Hidden
+  types are in it, since hiding governs only the pickers. The route reads the effective pairs of
+  every concept ship through `LoanerGrants`, as the reconciler reads them.
+- **`possibleLoaners`** are every resolved pair of the applied revision as the Fleetview import
+  reads it (`PossibleLoanerTypes`, REQ-HANGAR-032, REQ-HANGAR-015): rows of flight-ready ships and
+  hidden types are in it; the grant rule, resting mappings and the pair overrides do not apply.
+  They serve to recognise loaner entries in third-party exports before writing ships. The member's
+  held loaners come only from `GET /exchange/v1/me/loaners` (REQ-XCH-058); the docs say so.
+- **Shape.** Each list groups its pairs by granting type, `{shipType: {bt, name}, loaners:
+  [{bt, name}]}`; both levels are sorted by name ignoring case, then by `bt`, and a list holds only
+  types with at least one pair. `loaner-matrix.schema.json` sets `maxItems` 1000 on both levels.
+  Names are cut to the 200 characters `item-ref` allows (REQ-XCH-026). Both lists are empty before
+  the first applied revision. The entries carry no `typeStatus`: a client looks a type up through
+  `catalog/resolve` (REQ-XCH-012).
+- **No stamp, no `ETag`.** Neither the article's "Last Updated" date nor an `updatedAt`: an
+  administrator's correction changes the matrix between two article revisions, so a stamp would
+  claim a source and a freshness it does not have. The docs say the matrix changes rarely and one
+  read per session is enough; the per-minute buckets of REQ-XCH-023 bound polling.
+- **Scope.** `exchange.hangar.read` only; a token without it is `403 SCOPE_MISSING`. The path sits
+  beside `me/` and `catalog/`: not under `me/`, which holds the member's own data, and not under
+  `catalog/`, whose routes are open to any exchange scope. Every read counts on
+  `basetool_exchange_hangar_reads_total{route="loaner_matrix"}`; reads are not audited.
+- **Compatibility.** Additive in `v1` (REQ-XCH-026): a new route and the schema `loaner-matrix`,
+  with one dated entry in the Exchange changelog. ADR-0386 is unchanged.
+
+**Acceptance**
+
+- [x] `items` holds the effective pairs: a pair set to *Do not grant* leaves it, one set to *Grant*
+  joins it, a resting pair and a flight-ready ship's row grant nothing, and hidden types are in it;
+  `possibleLoaners` holds every resolved pair, the flight-ready row and the resting pair included,
+  with no override applied. *`ExchangeLoanerMatrixControllerTest`.*
+- [x] Both levels are sorted by name ignoring case, names are cut to 200 characters, both lists are
+  empty before the first applied revision, and the answer matches `loaner-matrix.schema.json` and
+  carries no `ETag`. *`ExchangeLoanerMatrixControllerTest`.*
+- [x] The backend refuses a relay without `exchange.hangar.read`; the gateway answers
+  `403 SCOPE_MISSING` without relaying, and `502` for a list above `maxItems` or a pair with an
+  undeclared field. *`ExchangeLoanerMatrixControllerTest`, `ExchangeLoanerMatrixRouteTest`.*
+- [x] On the sandbox seed, `items` holds the concept type's pair and `possibleLoaners` the Sandbox
+  Hauler row as well; lifting the concept mark empties `items` only. *`SandboxSeedLoanerTest`.*
+- [x] Every read counts on `basetool_exchange_hangar_reads_total{route="loaner_matrix"}`.
+  *`ExchangeLoanerMatrixControllerTest`.*
+
+**Enforced by:** `ExchangeLoanerMatrixControllerTest`, `ExchangeLoanerMatrixRouteTest`,
+`SandboxSeedLoanerTest`, `ExchangeGoldenAnswerTest`, `ExchangeFieldRatchetTest` · **Code:**
+`ExchangeLoanerMatrixService`, `ExchangeLoanerMatrixController` (backend and gateway),
+`AppliedLoanerMatrix`, `loaner-matrix.schema.json` · **Docs:**
+[`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3728,
+decisions #3680, #3683 and #3684
+
 ## Threat model
 
 | Threat | Countered by |
@@ -4319,6 +4387,8 @@ decisions #3678, #3681 and #3684
 | A client learning which of the member's ships were bought with real money | only the coarse `origin`, never a pledge id, date or price; the member's own ships under their own capability and consent (REQ-XCH-057) — accepted (ADR-0386) |
 | A client reading other members' ships through a loaner's granting ship | `grantedBy` carries only ship types derived from the member's own hangar, never a ship id or name; the loaner feed is the member's own, under the same capability and consent as the ships (REQ-XCH-058) — accepted |
 | A client treating a loaner as an owned purchase | a loaner is never in the ship feed and has a schema of its own with no origin, insurance or purchase data (REQ-XCH-017/-058) |
+| Bulk scraping of the loaner matrix, or redistributing RSI's article through it | public data of a few KB, readable only under consent to `exchange.hangar.read` and bounded by the per-minute buckets; no raw article text and no stamp leave the Basetool, only its own type references (REQ-XCH-059) — accepted |
+| A client deriving loaners from the matrix and pushing them as ships | the docs point to `GET /exchange/v1/me/loaners` for held loaners and name `possibleLoaners` as pairs the Basetool does not grant; whatever is pushed becomes an own ship the member can see and remove (REQ-XCH-017/-059) — accepted |
 | A client learning which units a member belongs to | the member's own direct memberships only, under their own capability and the member's consent; unit names and kinds, no other member, no roles or flags (REQ-XCH-048) — accepted |
 | Correlating members across clients | the holder `ref` is an HMAC under a per-client salt that never leaves the backend (REQ-XCH-043) |
 | Silent removal of Materialbörse offers by a sync book-out | reported and audited, not undoable — accepted (REQ-XCH-016/-022) |

@@ -476,6 +476,7 @@ class ExchangeGoldenAnswerTest {
             "/catalog/resolve",
             "{\"kind\":\"BLUEPRINT\",\"hint\":1,\"refs\":[{\"name\":\"Arrowhead\",\"colour\":\"red\"}]}"));
     routes.put("route-get-catalog-locations", get("/catalog/locations"));
+    routes.put("route-get-loaner-matrix", get("/loaner-matrix"));
     routes.put("route-get-blueprints", get("/me/blueprints?cursor=c-17&limit=50"));
     routes.put(
         "route-post-blueprint-changes",
@@ -604,6 +605,8 @@ class ExchangeGoldenAnswerTest {
         case "POST /api/v1/exchange/catalog/resolve" ->
             fixture("resolve-response/valid/mixed.json");
         case "GET /api/v1/exchange/catalog/locations" -> fixture("location-list/valid/two.json");
+        case "GET /api/v1/exchange/loaner-matrix" ->
+            fixture("loaner-matrix/valid/granted-and-possible.json");
         case "GET /api/v1/exchange/me/blueprints" -> fixture("page--blueprintPage/valid/feed.json");
         case "GET /api/v1/exchange/me/stock" -> fixture("page--stockPage/valid/snapshot.json");
         case "GET /api/v1/exchange/me/ships" -> SHIP_PAGE;
