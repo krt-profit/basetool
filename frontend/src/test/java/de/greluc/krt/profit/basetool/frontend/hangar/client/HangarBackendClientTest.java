@@ -120,21 +120,22 @@ class HangarBackendClientTest {
   }
 
   /**
-   * The admin member hangar's read carries the filter „Alle · Schiffe · Loaner" and the hide marks.
+   * The admin member hangar's read carries the filter „Alle · Schiffe · Loaner", the hide marks and
+   * the encoded search; a blank search is left out.
    */
   @Test
-  void theMemberHangarReadCarriesTheKindAndTheHideMarks() {
+  void theMemberHangarReadCarriesTheKindTheHideMarksAndAnEncodedSearch() {
     backend.answerJson(EMPTY_PAGE);
     backend.answerJson(EMPTY_PAGE);
 
-    client.memberShips(MEMBER, 0, 50, HangarEntryKind.LOANER, LoanerVisibility.ALL);
-    client.memberShips(MEMBER, 0, 1, HangarEntryKind.SHIP, null);
+    client.memberShips(MEMBER, 0, 50, HangarEntryKind.LOANER, LoanerVisibility.ALL, "Cutlass & Co");
+    client.memberShips(MEMBER, 0, 1, HangarEntryKind.SHIP, null, " ");
 
     backend.expect(
         "GET",
         "/api/v1/hangar/admin/users/"
             + MEMBER
-            + "/ships?page=0&size=50&kind=LOANER&visibility=ALL");
+            + "/ships?page=0&size=50&kind=LOANER&visibility=ALL&search=Cutlass%20%26%20Co");
     backend.expect(
         "GET", "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=1&kind=SHIP");
   }
@@ -257,7 +258,7 @@ class HangarBackendClientTest {
     backend.answerJson("{}");
     backend.answerEmpty();
 
-    client.memberShips(MEMBER, 1, 10, null, null);
+    client.memberShips(MEMBER, 1, 10, null, null, null);
     client.member(MEMBER);
     assertThat(client.memberOrgUnits(MEMBER)).isEmpty();
     client.createMemberShip(

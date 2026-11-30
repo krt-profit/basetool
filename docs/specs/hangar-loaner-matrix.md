@@ -316,9 +316,17 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
 - **Its frame** on the tab „Revisionen", first, in a warning frame: „Wartende Revision" with its
   stamp, read time and row count; the diff box „Neu" / „Entfällt" with the rows it adds and the
   rows of the revision in force it drops, as the article writes them, and the line „Wirkung", the
-  dry run of applying it now (REQ-HANGAR-037); the hint that it applies
-  automatically once every text is resolved, or that it waits for a release past the threshold,
-  and which revision holds until then; past the threshold, „Diese Revision anwenden". Then the
+  dry run of applying it now (REQ-HANGAR-037). Beside each row the box names the pair overrides
+  (REQ-HANGAR-038) whose entry check the revision in force meets and the waiting one would fail,
+  each with its setting and its pair in the words of the tab „Paare": beside an added row each
+  *Grant* whose pair the row names and the revision in force does not („Artikel deckt danach ab ·
+  Eintrag kann weg"), beside a dropped row each *Do not grant* whose pair the row names and the
+  waiting revision can no longer name, one an open text of it may still name excepted („Greift
+  danach nicht mehr · Eintrag kann weg"); the backend computes both under the current mappings and
+  overrides on every read, and every catalogue trigger announces `loaner-revisions`, so the box
+  follows a pair override in place. Then the hint that it applies automatically once every text
+  is resolved, or that it waits for a release past the threshold, and which revision holds until
+  then; past the threshold, „Diese Revision anwenden". Then the
   open texts (REQ-HANGAR-029) and the revision in force: „Angewendete Revision" with its stamp,
   when and how it was applied („automatisch" or „von einem Admin über die Schwelle freigegeben"),
   its rows and its last confirming read. The revision history marks the waiting revision
@@ -552,6 +560,11 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
   release, the revision in force and the history states; the tab „Texte" and `/ship-data` show
   the banner to administrators only, `/ship-data` with its link; the release is relayed
   (`AdminLoanerMatrixPageControllerMvcTest`, `ShipDataPageControllerMvcTest`).
+- [x] The waiting revision's diff names beside an added row the *Grant* overrides it covers and
+  beside a dropped row the *Do not grant* overrides it takes with it, and nothing for a revision
+  that affects none or a switched-off pair an open text may still name
+  (`LoanerPairOverridesIntegrationTest`); the box renders them with their setting, pair and effect
+  in German and English (`AdminLoanerMatrixPageControllerMvcTest`).
 - [x] The gauges read the waiting revision's age on its reason's series and its open texts
   (`LoanerMatrixWaitingGaugesTest`); `LoanerMatrixRevisionWaiting` fires after 7 days of waiting
   for either reason and stays silent below (`monitoring/prometheus/tests/loaner_matrix_revision_waiting_test.yml`).

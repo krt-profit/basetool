@@ -37,9 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Reads the tab „Revisionen" of the page „Loaner-Matrix" and its banner (REQ-HANGAR-026,
- * REQ-HANGAR-029, REQ-HANGAR-033); the waiting revision's line „Wirkung" is the dry run of applying
- * it, computed on every read (REQ-HANGAR-037), and the history marks the revisions an administrator
- * may put in force again (REQ-HANGAR-039).
+ * REQ-HANGAR-029, REQ-HANGAR-033); the waiting revision's diff names the pair overrides each row
+ * affects, its line „Wirkung" is the dry run of applying it, both computed on every read
+ * (REQ-HANGAR-037, REQ-HANGAR-038), and the history marks the revisions an administrator may put in
+ * force again (REQ-HANGAR-039).
  */
 @Service
 @RequiredArgsConstructor
@@ -56,6 +57,7 @@ public class LoanerMatrixOverviewService {
   private final LoanerMatrixTextReads texts;
   private final LoanerMatrixStates states;
   private final LoanerRevisionImpacts impacts;
+  private final LoanerDiffRows diffRows;
   private final LoanerRollbackTargets rollbackTargets;
   private final LoanerPairsService pairs;
 
@@ -112,8 +114,9 @@ public class LoanerMatrixOverviewService {
     if (waiting == null || pending == null) {
       return null;
     }
+    LoanerDiffRows.Diff diff = diffRows.of(state.appliedMatrix(), pending);
     return new LoanerMatrixPendingDto(
-        waiting, pending.diff().added(), pending.diff().dropped(), impacts.of(pending.matrix()));
+        waiting, diff.added(), diff.dropped(), impacts.of(pending.matrix()));
   }
 
   /**
