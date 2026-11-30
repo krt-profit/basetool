@@ -1720,7 +1720,7 @@ of equal specificity still wins the tie. A computed-style diff of every page rou
 | `main .form-group select` (0,1,2) | chevron room in the padding | a page's `.form-group select` (0,1,1); stays below `.krt-personal-inventory .form-group select` (0,2,1) |
 | `.krt-combobox .krt-combobox__input` | right padding for the dropdown chevron | a page's padding on the combobox textbox |
 | `.form-row > .form-group.datetime-split-group`, `.form-row:has(> …datetime-split-group)` | minimum width, `row-gap: 0` | the mission pages' generic `.form-row` rules |
-| `.master-row.is-active` | fill and orange left edge | a page's reset of `.master-row` |
+| `.master-row.is-active` | fill and orange left edge | a page's own rules on its `.master-row` (left bar, fill) |
 | `div.filters-container > .form-group` (≤ 768 px) | full-row filter groups on phones | page filter layouts |
 | `div.page-wrapper` (≤ 768 px) | no bottom room reserved for the scrolling footer (REQ-UI-009) | a page's bottom padding |
 | `.btn.btn-xs2` (≤ 1024 px) | 44 px touch floor (REQ-UI-009) | the page-local 32 px `.btn-xs2` |

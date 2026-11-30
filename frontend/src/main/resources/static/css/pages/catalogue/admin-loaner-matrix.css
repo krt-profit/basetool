@@ -155,16 +155,6 @@
         flex-direction: column;
         align-items: flex-start;
         gap: var(--space-1);
-        width: 100%;
-        border-top: 0;
-        border-right: 0;
-        border-left: 3px solid transparent;
-        font-family: inherit;
-        text-align: left;
-    }
-    /* Clears the button's own fill without outranking the kernel's hover and active fills. */
-    .loaner-pairs__type:not(:hover, .is-active) {
-        background: transparent;
     }
     .loaner-pair__loaner .chip,
     .loaner-pair__flag {

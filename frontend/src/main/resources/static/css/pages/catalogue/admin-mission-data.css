@@ -29,14 +29,8 @@
         flex-direction: column;
     }
     .md-kind-row {
-        width: 100%;
         min-height: 44px;
-        color: var(--color-gray-1);
-        background: transparent;
-        border: 0;
-        border-bottom: var(--border-hairline);
         font: inherit;
-        text-align: left;
     }
     .md-kind-row:last-child {
         border-bottom: 0;

@@ -7261,11 +7261,19 @@
         justify-content: space-between;
         align-items: center;
         gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
         padding: 8px 11px;
+        border: 0;
         border-bottom: var(--border-hairline);
+        border-left: 3px solid transparent;
+        background: none;
+        appearance: none;
         cursor: pointer;
+        font-family: var(--font-body);
         font-size: 0.8rem;
         color: var(--color-gray-1);
+        text-align: left;
     }
     .master-row:hover {
         background: color-mix(in srgb, var(--color-white) 3%, transparent);
