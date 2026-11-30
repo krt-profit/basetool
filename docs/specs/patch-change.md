@@ -651,7 +651,7 @@ follow without a reload.
   member hangar mark a pending owner's locked ships.
 
 **Enforced by:** `HomeLocationRelocationIntegrationTest`, `InventoryRelocationMarksTest`,
-`HangarRelocationGuardTest`, `HangarServiceTest`, `ShipRepositoryPersonalHangarTest`,
+`HangarRelocationGuardTest`, `HangarFittedResetServiceTest`, `ShipRepositoryPersonalHangarTest`,
 `InventoryRelocationMarkerRenderTest`, `HangarPagePatternRenderTest`,
 `MemberHangarPageControllerTest` · **Code:** `RelocationLocks`, `InventoryRelocationGuard`,
 `InventoryRelocationListener`, `InventorySliceRelocationListener`, `InventoryRelocationMarks`,

@@ -74,7 +74,7 @@ the departing member is never its `EVENT_RECIPIENT`.
 
 ### REQ-HANGAR-007 — A bulk reset of the fitted marks tells each owner
 
-`HangarService#resetAllFittedStatus` counts the fitted ships per owner in the caller's scope before it
+`HangarFittedResetService#resetAllFittedStatus` counts the fitted ships per owner in the caller's scope before it
 clears them and publishes one `HANGAR_FITTED_RESET_FOR_OWNER` per owner with their count; ships the
 relocation lock keeps from the caller (REQ-PATCH-023) are neither cleared nor counted. A ship of a
 concept type carries no fitted mark and is skipped too (REQ-HANGAR-016, REQ-P4K-081): the reset's
@@ -83,12 +83,12 @@ and counted like a ship, in the audit's `ships` and in the owner's `count`. The 
 notifies the owner and excludes the actor, so an officer resetting their own ships hears nothing.
 
 **Enforced by:** `ShipRepositoryPersonalHangarTest#resetAllFittedScoped_skipsAConceptShip`,
-`HangarServiceTest`, `HangarLoanerEntriesIntegrationTest`.
+`HangarFittedResetServiceTest`, `HangarLoanerEntriesIntegrationTest`.
 
 ### REQ-HANGAR-008 — An admin changing a member's hangar or blueprints tells the member
 
 `HangarService#addShipByAdmin`, `#updateShipByAdmin`, `#deleteShipByAdmin` and
-`#changeShipOrgUnitByAdmin` (the admin endpoints under `/hangar/admin/users/{userId}/ships`, used by
+`HangarShipOrgUnitService#changeShipOrgUnitByAdmin` (the admin endpoints under `/hangar/admin/users/{userId}/ships`, used by
 the admin member hangar of REQ-HANGAR-011 / -012) publish `HANGAR_CHANGED_BY_ADMIN`;
 `#bulkChangeShipOrgUnitByAdmin` publishes one notice per action — `HANGAR_CHANGED_BY_ADMIN` when one
 ship moved, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` with the `count` when several did, nothing when
@@ -219,7 +219,8 @@ import locked them; such a client offers their removal itself, based on `GET
 - [x] The default rules exist, are enabled, and use the intended selector kinds.
 
 **Enforced by:** `HangarNoticeIntegrationTest`, `MissionStructureShipNoticeTest`, `MissionUnitShipReleaseTest`,
-`HangarServiceTest`, `HangarUserErasureTest`, `UserDeletionShipReleaseIntegrationTest`,
+`HangarServiceTest`, `HangarFittedResetServiceTest`, `HangarUserErasureTest`,
+`UserDeletionShipReleaseIntegrationTest`,
 `HangarShipAdminOrgUnitChangeIntegrationTest`,
 `PersonalBlueprintServiceTest`, `SeededNotificationRulesIntegrationTest`,
 `V456ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
@@ -236,7 +237,9 @@ import locked them; such a client offers their removal itself, based on `GET
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,
 `hangar/internal/HangarShipRemoval`, `hangar/internal/HangarConceptMarks`,
 `hangar/internal/HangarCatalogueLoaners`, `hangar/internal/FormerLoaners`,
-`hangar/internal/LoanerHoldings`, `hangar/internal/HangarService`, `hangar/internal/HangarUserErasure`, `blueprint/internal/PersonalBlueprintService`,
+`hangar/internal/LoanerHoldings`, `hangar/internal/HangarService`,
+`hangar/internal/HangarShipOrgUnitService`, `hangar/internal/HangarFittedResetService`,
+`hangar/internal/HangarUserErasure`, `blueprint/internal/PersonalBlueprintService`,
 `hangar/api/ShipRepository#countFittedByOwnerScoped`,
 `blueprint/api/PersonalBlueprintRepository#countRemovableByOwner`,
 `V280__seed_hangar_and_blueprint_notification_rules.sql`,
