@@ -246,8 +246,10 @@ By default the suite builds the app images, brings up an ephemeral stack with th
 Every stack is configured from one `.env` file: copy `.env.example` and replace every `CHANGE_ME`. A local Compose stack reads it from the repository root, and its `${VAR:?...}` references refuse to start the stack when a required variable is missing. The production host keeps it at `/etc/basetool/basetool.env`, and the deployer renders it into one closed allow-list env file per service (`scripts/render-env-d.py`, from the `quadlet/env.d/*.env.tmpl` templates), refusing the same missing variables. The essential keys:
 
 ```env
-POSTGRES_USER / POSTGRES_PASSWORD            # backend DB
-KC_POSTGRES_USER / KC_POSTGRES_PASSWORD      # Keycloak DB
+POSTGRES_USER / POSTGRES_PASSWORD            # backend DB superuser (administration only)
+BACKEND_DB_USER / BACKEND_DB_PASSWORD        # backend's own DB login, a non-superuser owner role
+KC_POSTGRES_USER / KC_POSTGRES_PASSWORD      # Keycloak DB superuser (administration only)
+KEYCLOAK_DB_USER / KEYCLOAK_DB_PASSWORD      # Keycloak's own DB login, a non-superuser owner role
 KC_BOOTSTRAP_ADMIN_USERNAME / _PASSWORD      # Keycloak realm-master admin
 KEYCLOAK_ADMIN_CLIENT_SECRET                 # backend → Keycloak admin API
 KEYCLOAK_FRONTEND_CLIENT_SECRET              # optional: set = the frontend logs in as a confidential client (ADR-0001)
@@ -304,9 +306,13 @@ SERVER_SSL_KEY_STORE_PASSWORD=throwaway-test-pw
 POSTGRES_DB=krt_basetool
 POSTGRES_USER=basetool_test
 POSTGRES_PASSWORD=throwaway-test-pw
+BACKEND_DB_USER=basetool_backend_test
+BACKEND_DB_PASSWORD=throwaway-test-owner-pw
 KC_POSTGRES_DB=keycloak_test
 KC_POSTGRES_USER=keycloak_test
 KC_POSTGRES_PASSWORD=throwaway-test-pw
+KEYCLOAK_DB_USER=basetool_keycloak_test
+KEYCLOAK_DB_PASSWORD=throwaway-test-owner-pw
 KC_BOOTSTRAP_ADMIN_USERNAME=test-admin
 KC_BOOTSTRAP_ADMIN_PASSWORD=throwaway-test-pw
 KEYCLOAK_ADMIN_CLIENT_SECRET=throwaway-test-secret
@@ -316,6 +322,8 @@ BASETOOL_VERSION=stable
 ```
 
 `SERVER_SSL_KEY_STORE_PASSWORD` is still required — the base compose marks it mandatory, so interpolation fails without it — but its value is irrelevant to the test stack: `docker-compose.test.yml` pins the committed keystore's own password per service.
+
+The backend and Keycloak log in as `BACKEND_DB_USER` / `KEYCLOAK_DB_USER`, which the databases' init scripts in [`docker/postgres/initdb/`](docker/postgres/initdb) create on their first start as non-superuser owner roles; the `POSTGRES_USER` / `KC_POSTGRES_USER` superusers only administer (REQ-DATA-050). A data volume initialised before those scripts existed has no owner role: `down --volumes` and start again.
 
 **2. `realm-export.json`.** Keycloak imports it on first boot (`start-dev --import-realm`). Derive it from an existing export by rewriting every secret and replacing the user list — never by copying one in unchanged:
 

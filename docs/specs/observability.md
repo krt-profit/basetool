@@ -1008,8 +1008,9 @@ the second line of defence and produce the same `?***`, so a line passes them un
   `log_line_prefix='%m [%p] %q%u@%d/%a '` (2026-07-29) so **every** line is self-attributing:
   terse strips the `HINT`, and Postgres' default `%m [%p] ` prefix identifies no sender, which
   left a bare `ERROR: column "…" does not exist at character N` indistinguishable between the
-  application, `postgres_exporter` and an interactive `podman exec … psql` forensics session —
-  they all authenticate as the same `POSTGRES_USER` role. `%a` (`application_name`) is the
+  application, `postgres_exporter` and an interactive `podman exec … psql` forensics session.
+  `%u` tells the service's owner role (REQ-DATA-050), `monitoring` and the superuser apart;
+  `%a` (`application_name`) is the
   discriminator: `psql` for an ad-hoc session, `PostgreSQL JDBC Driver` for the backend's Hikari
   pool, `postgres_exporter` for the scraper. `%q` suppresses the session fields for
   non-session processes so startup/checkpointer lines stay clean. The prefix adds **no row
@@ -1697,6 +1698,11 @@ nothing, so the alert stays silent on a host without one.
   left-hand side reads a lazily-registered gauge needs this companion; one that reads a counter
   does not.
 
+- `basetool_database_login_superuser` gauge (untagged, `DatabaseLoginSuperuserMetric`): `1` while the
+  backend's database login is a PostgreSQL superuser, `0` while it is the owner role REQ-DATA-050
+  asks for. Read once at startup, like `basetool_tracing_enabled`, because the login is fixed for the
+  process; a failed read fails the startup instead of publishing a guess. It backs
+  `DatabaseLoginSuperuser` (warning, 5 minutes at `1`), covered by `database_login_superuser_test`.
 - `basetool_sync_events_total{source,event_type}` counter at the three `SyncReportService`
   `log*Event` write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
   bounded enums — never the external asset name/uuid/detail).

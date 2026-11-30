@@ -220,6 +220,15 @@ groups:
           summary: "{{ $labels.meter }} uri tags near the cap ({{ $labels.application }})"
           description: "{{ $labels.application }} reports {{ $value }} distinct uri values on {{ $labels.meter }}, 90% of the 1000 its max-uri-tags allows (REQ-OBS-006). Past the cap Micrometer drops every new uri silently — one WARN from MaximumAllowableTagsMeterFilter, no metric — so the routes first hit after it vanish from Http5xxRateHigh, HttpLatencyP95High and every dashboard. Either the route count grew (raise management.metrics.web.*.max-uri-tags in the module's application.yml together with UriTagCapacityTest) or raw paths are leaking into the tag (check ObservationPrivacyFilter's id collapsing)."
 
+      - alert: DatabaseLoginSuperuser
+        expr: max by (application) (basetool_database_login_superuser{application="basetool-backend"}) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The backend logs in to its database as a PostgreSQL superuser"
+          description: "The backend's database login carries the superuser attribute (REQ-DATA-050), so a compromised backend could create roles, read the cluster's other databases and run COPY ... TO PROGRAM inside db-backend. Either BACKEND_DB_USER in /etc/basetool/basetool.env names the bootstrap superuser of POSTGRES_USER, which is the documented rollback, or the owner role was given SUPERUSER. Point BACKEND_DB_USER at the owner role, run scripts/db-owner-migration.sql in report mode and redeploy (docs/deployment.md, Service database logins). The gauge is read once at startup, so the alert clears only after the backend restarts."
+
   - name: caches
     rules:
       - alert: CacheSizeEvictionsHigh
