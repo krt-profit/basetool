@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -59,7 +61,8 @@ import org.springframework.context.ApplicationEventPublisher;
 /**
  * Pins that a ship leaving its missions leaves the mission units its cause releases, that each unit
  * records its change and refreshes its mission's crew board, and that the gap notice carries the
- * cause, for a single ship and for the account deletion's set-based release.
+ * cause, for a single ship, for a ship of an account merge's source and for the account deletion's
+ * set-based release.
  */
 @ExtendWith(MockitoExtension.class)
 class MissionUnitShipReleaseTest {
@@ -156,6 +159,39 @@ class MissionUnitShipReleaseTest {
         .containsEntry("mission", "Op Aurora")
         .containsEntry("causeCode", "DELETED")
         .doesNotContainValue("Private free-text name");
+  }
+
+  @Test
+  void aShipLeavingInAnAccountMergeAddressesTheSourcesUnitToTheTarget_andAnotherMembersToThem() {
+    UUID shipId = UUID.randomUUID();
+    Ship ship = new Ship();
+    ship.setId(shipId);
+    MissionUnit sourcesUnit = unitOf(ship, "Alpha", "PLANNED");
+    MissionUnit othersUnit = unitOf(ship, "Bravo", "ACTIVE");
+    when(missionUnitRepository.findByShipId(shipId)).thenReturn(List.of(sourcesUnit, othersUnit));
+    User source = userWithId();
+    User other = userWithId();
+    sourcesUnit.setResponsibleUser(source);
+    othersUnit.setResponsibleUser(other);
+    UUID target = UUID.randomUUID();
+    when(userService.currentActor()).thenReturn(ACTOR);
+
+    assertThat(
+            release.shipLeaves(
+                shipId, ShipLeaveCause.LOANER_ENDED, new AccountMerge(source.getId(), target)))
+        .isEqualTo(2);
+
+    ArgumentCaptor<Object> captured = ArgumentCaptor.forClass(Object.class);
+    verify(eventPublisher, times(2)).publishEvent(captured.capture());
+    assertThat(captured.getAllValues())
+        .extracting(notice -> ((NoticeEvent) notice).contextRecipientUserId())
+        .containsExactly(target, other.getId());
+  }
+
+  private static User userWithId() {
+    User user = new User();
+    user.setId(UUID.randomUUID());
+    return user;
   }
 
   @Test

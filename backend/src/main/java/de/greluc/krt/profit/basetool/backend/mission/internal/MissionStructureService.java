@@ -417,7 +417,9 @@ public class MissionStructureService {
   /**
    * Returns the ship a unit write assigns when missions fly its type and it is no loaner its holder
    * hid, or when it is the unit's current ship, so a unit of a finished mission that keeps its
-   * concept ship stays editable (REQ-P4K-080, REQ-HANGAR-044).
+   * concept ship stays editable (REQ-P4K-080, REQ-HANGAR-044). Both marks are read from the
+   * database, so a mark committed before the ship lock counts even when the transaction loaded the
+   * ship's type earlier.
    *
    * @param ship the ship the write assigns
    * @param current the unit's ship before the write, or {@code null} for a new unit or none
@@ -432,7 +434,7 @@ public class MissionStructureService {
     if (current != null && current.getId().equals(ship.getId())) {
       return ship;
     }
-    if (ConceptShips.isConceptShip(ship.getShipType())) {
+    if (shipRepository.isConceptShip(ship.getId())) {
       throw new ShipTypeNotOfferedException();
     }
     if (shipRepository.isHiddenLoaner(ship.getId())) {

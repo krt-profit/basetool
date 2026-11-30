@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,9 +60,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The loaners through the account merge against Postgres (REQ-HANGAR-041, REQ-SEC-046): a loaner
  * only the source held moves with its state and assignment, the target's own loaner of a type both
- * held stays while the source's goes with the gap notice if it was assigned, the target is
- * reconciled afterwards, the merge's audit row counts the loaners moved and dropped, and the hide
- * marks follow the loaners by the same rule (REQ-HANGAR-044).
+ * held stays while the source's goes with the gap notice if it was assigned, which a unit the
+ * source was responsible for addresses to the target, the target is reconciled afterwards, the
+ * merge's audit row counts the loaners moved and dropped, and the hide marks follow the loaners by
+ * the same rule (REQ-HANGAR-044).
  *
  * <p>Runs in a rolled-back transaction, so the notices are asserted as published events.
  */
@@ -152,6 +154,25 @@ class LoanerAccountMergeIntegrationTest {
     assertThat(userMerged())
         .contains(" ship.owner_id=1 ship.owner_id.loaners=1 ship.owner_id.loaners.dropped=1");
     assertThat(changes("account_merge", "removed") - removedBefore).isEqualTo(2.0);
+  }
+
+  @Test
+  void theDroppedLoanersGapNoticeGoesToTheTarget_whereTheSourceWasTheUnitsResponsible() {
+    User other = user("other");
+    ship(source, kraken);
+    ship(target, hullD);
+    applyMatrix();
+    UUID sourcesPolaris = loanerId(source, polaris);
+    unit(mission("PLANNED"), sourcesPolaris, polaris, source);
+    unit(mission("ACTIVE"), sourcesPolaris, polaris, other);
+    events.clear();
+
+    merge();
+
+    assertThat(notices(NotificationEventType.HANGAR_SHIP_LEFT_MISSION))
+        .extracting(NoticeEvent::contextRecipientUserId)
+        .as("the source's unit is the target's after the merge; another member's stays theirs")
+        .containsExactlyInAnyOrder(target.getId(), other.getId());
   }
 
   @Test
@@ -386,11 +407,22 @@ class LoanerAccountMergeIntegrationTest {
   }
 
   private UUID unit(@NotNull Mission mission, @NotNull UUID shipId, @NotNull ShipType type) {
+    return unit(mission, shipId, type, null);
+  }
+
+  private UUID unit(
+      @NotNull Mission mission,
+      @NotNull UUID shipId,
+      @NotNull ShipType type,
+      @Nullable User responsible) {
     MissionUnit unit = new MissionUnit();
     unit.setMission(entityManager.getReference(Mission.class, mission.getId()));
     unit.setName(TAG + " unit " + UUID.randomUUID());
     unit.setShipType(entityManager.getReference(ShipType.class, type.getId()));
     unit.setShip(entityManager.getReference(Ship.class, shipId));
+    if (responsible != null) {
+      unit.setResponsibleUser(entityManager.getReference(User.class, responsible.getId()));
+    }
     UUID id = missionUnitRepository.save(unit).getId();
     entityManager.flush();
     entityManager.clear();
