@@ -599,16 +599,6 @@
         min-width: 0;
     }
 
-    .master-row {
-        width: 100%;
-        background: none;
-        border-top: none;
-        border-left: 3px solid transparent;
-        border-right: none;
-        text-align: left;
-        font-family: var(--font-body);
-    }
-
     .krt-bp-md .master-row {
         justify-content: flex-start;
         gap: var(--space-3);

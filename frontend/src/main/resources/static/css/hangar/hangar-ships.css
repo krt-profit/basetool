@@ -7,11 +7,9 @@
 @layer base, components, page, utilities;
 
 @layer page {
-    .hangar-table .cell-title {
-        overflow-wrap: anywhere;
-    }
     .hangar-row__name {
         min-width: 0;
+        overflow-wrap: break-word;
     }
     .hangar-row__ship {
         display: flex;
@@ -99,18 +97,15 @@
     .hangar-fit--ready {
         color: var(--color-success-text);
     }
-    @media (width <= 768px) {
-        .hangar-table tr {
-            flex-wrap: wrap;
-        }
-        .hangar-table td.hangar-cell-unit {
-            order: 2;
-            flex: 1 0 100%;
-            margin-right: 0;
-        }
-        .hangar-table tr::after {
+    @media (width <= 1024px) {
+        .hangar-table .hangar-cell-loc {
             display: none;
         }
+        .hangar-table .hangar-row__loc {
+            display: inline;
+        }
+    }
+    @media (width <= 768px) {
         .hangar-table td.cell-status {
             order: -1;
             align-self: center;
@@ -123,30 +118,8 @@
             clip-path: inset(50%);
             white-space: nowrap;
         }
-        .hangar-table td.hangar-cell-loc {
-            display: none;
-        }
         .hangar-table td.hangar-cell-ins {
-            order: 1;
-            flex: 0 0 auto;
-            align-self: flex-start;
             width: auto;
-            margin-right: 0;
-        }
-        .hangar-table td.hangar-cell-ins::after {
-            content: none;
-        }
-        .hangar-table td.cell-actions {
-            order: 1;
-            margin-left: 0;
-        }
-        .hangar-table .cell-sub {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .hangar-table .hangar-row__loc {
-            display: inline;
         }
     }
     .form-group label:not(.krt-segmented__item),

@@ -7261,11 +7261,19 @@
         justify-content: space-between;
         align-items: center;
         gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
         padding: 8px 11px;
+        border: 0;
         border-bottom: var(--border-hairline);
+        border-left: 3px solid transparent;
+        background: none;
+        appearance: none;
         cursor: pointer;
+        font-family: var(--font-body);
         font-size: 0.8rem;
         color: var(--color-gray-1);
+        text-align: left;
     }
     .master-row:hover {
         background: color-mix(in srgb, var(--color-white) 3%, transparent);
@@ -7953,6 +7961,22 @@
             + .krt-segmented__item {
             border-left: 0;
         }
+
+        .krt-segmented--stack {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .krt-segmented--stack > .krt-segmented__item {
+            white-space: normal;
+            text-align: center;
+        }
+
+        .krt-segmented--stack > .krt-segmented__item + .krt-segmented__item {
+            border-top: 1px solid var(--control-border);
+            border-left: 0;
+        }
     }
     @media (width <= 1024px), (pointer: coarse) {
         .krt-segmented .krt-segmented__item:not(:has(> input)) {
@@ -8221,6 +8245,16 @@
     .data-table--compact td {
         height: 44px;
         padding-block: 0.5rem;
+    }
+    /* Two touch targets per line, so one row with three actions does not widen every row's column. */
+    @media (768px < width <= 1024px) {
+        .data-table--wrap-actions .cell-actions {
+            width: calc(2 * var(--touch-target) + var(--space-2) + 2 * var(--space-4));
+            white-space: normal;
+        }
+        .data-table--wrap-actions td.cell-actions > * {
+            margin-block: calc(var(--space-1) / 2);
+        }
     }
     @media (width <= 768px) {
         .data-table--stack thead {

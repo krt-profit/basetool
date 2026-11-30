@@ -512,7 +512,7 @@ class ShipDataPageControllerMvcTest {
           .doesNotContain("<tbody class=")
           .contains("data-version=\"3\"")
           .containsPattern(
-              "class=\"krt-segmented krt-segmented--sm\" role=\"group\"[^>]*"
+              "class=\"krt-segmented krt-segmented--sm krt-segmented--stack\" role=\"group\"[^>]*"
                   + "aria-label=\"Konzeptschiff: Avenger Titan\"")
           .containsPattern(
               "data-trigger=\"shipdata-concept-setting\" data-value=\"CONCEPT_SHIP\"\\s+"

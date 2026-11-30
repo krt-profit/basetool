@@ -118,7 +118,7 @@
                                          th:attr="data-ship-type-id=${st.id},data-version=${override.version},data-ship-type-name=${st.displayName(#locale)}">
                                         <th:block th:replace="~{kernel/fragments/components :: segmentedButtons(name=${'concept-' + st.id},
                                             label=#{shipdata.concept.group(${st.displayName(#locale)})},
-                                            variant='krt-segmented--sm', selected=${override.state.name()},
+                                            variant='krt-segmented--sm krt-segmented--stack', selected=${override.state.name()},
                                             options=${ {{value: 'AUTOMATIC', labelKey: 'shipdata.concept.override.AUTOMATIC'}, {value: 'CONCEPT_SHIP', labelKey: 'catalogue.typeStatus.CONCEPT_SHIP'}, {value: 'FLIGHT_READY', labelKey: 'catalogue.typeStatus.FLIGHT_READY'}} },
                                             trigger='shipdata-concept-setting')}"></th:block>
                                     </div>
