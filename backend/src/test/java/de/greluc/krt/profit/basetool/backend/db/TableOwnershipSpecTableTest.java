@@ -123,6 +123,14 @@ class TableOwnershipSpecTableTest {
         .isThrownBy(() -> rowsOf(plantedSpec("| identity | 8 | app_user |")));
   }
 
+  @Test
+  @DisplayName("proof: a count beyond an int fails as an unreadable row")
+  void aCountBeyondAnIntFails() {
+    assertThatIllegalStateException()
+        .isThrownBy(() -> rowsOf(plantedSpec("| `audit` | 99999999999 | `audit_event` |")))
+        .withMessageContaining("99999999999");
+  }
+
   private static List<String> specLines() throws IOException {
     return Files.readAllLines(RepositoryRoot.find().resolve(SPEC), StandardCharsets.UTF_8);
   }
@@ -163,9 +171,17 @@ class TableOwnershipSpecTableTest {
         throw new IllegalStateException("unreadable row of the REQ-DATA-020 table: " + line);
       }
       List<String> tables = TABLE.matcher(row.group(3)).results().map(m -> m.group(1)).toList();
-      rows.add(new SpecRow(row.group(1), Integer.parseInt(row.group(2)), tables));
+      rows.add(new SpecRow(row.group(1), countOf(row.group(2), line), tables));
     }
     return rows;
+  }
+
+  private static int countOf(String digits, String line) {
+    try {
+      return Integer.parseInt(digits);
+    } catch (NumberFormatException e) {
+      throw new IllegalStateException("unreadable count in the REQ-DATA-020 table: " + line, e);
+    }
   }
 
   private static int indexOf(List<String> lines, int from, Predicate<String> matches) {
