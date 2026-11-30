@@ -537,6 +537,11 @@ rule, and the import never matches or writes one.
   *`HangarImportLoanersIntegrationTest`.*
 - [x] The import dialog shows the help block, and the result dialog renders the figure, the line
   and the two sections. *`HangarPagePatternRenderTest`.*
+- [x] In the browser, a Fleetview file of a concept ship and its loaner imports the ship, names the
+  loaner the reconcile added and lists the loaner under „Mögliche Loaner" preset to „Als Loaner
+  überspringen"; the skip leaves the entry out, the next run of the file proposes it again, and
+  „Auswahl importieren" imports it as an own ship in place while the run finds the ship the first
+  one created. *`HangarImportLoanerChoiceE2eTest` (UC-48).*
 - [x] An upload that is not JSON, or holds a record of the wrong shape, is refused as unparseable
   (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
   *`FleetExportParserTest`.*
@@ -545,8 +550,8 @@ rule, and the import never matches or writes one.
 `HangarExtensionCsvParserTest`, `FleetExportParserTest`,
 `HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
 `HangarImportLoanersIntegrationTest`, `PossibleLoanerEntriesTest`,
-`ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
-**Code:** `FleetExportParser`, `FleetExportFormat`, `HangarExtensionCsvParser`,
+`ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest`,
+`HangarImportLoanerChoiceE2eTest` · **Code:** `FleetExportParser`, `FleetExportFormat`, `HangarExtensionCsvParser`,
 `HangarImportService#importShips`, `ImportLoaners`, `PossibleLoanerEntries`, `FormerLoaners`,
 `catalogue/api/PossibleLoanerTypes`, `hangar/hangar-import.js`,
 `ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`,
@@ -792,12 +797,13 @@ the member to choose in the result dialog instead of skipping it.
   it. *`HangarConceptShipIntegrationTest`.*
 - [x] A possible loaner chosen as an own ship is imported, a choice of a type that is no possible
   loaner of the run is ignored, and an invalid part is a `400`.
-  *`HangarImportLoanersIntegrationTest`, `HangarControllerTest`, `HangarBackendClientTest`.*
+  *`HangarImportLoanersIntegrationTest`, `HangarControllerTest`, `HangarBackendClientTest`,
+  `HangarImportLoanerChoiceE2eTest`.*
 
 **Enforced by:** `ShipTypeMatcherTest`, `HangarImportServiceTest`, `HangarImportIntegrationTest`,
 `HangarImportLoanersIntegrationTest`,
 `HangarControllerTest`, `HangarImportProxyControllerTest`, `HangarBackendClientTest`,
-`HangarPagePatternRenderTest`, `HangarImportChoiceE2eTest` · **Code:** `ShipTypeMatcher#resolveImport`, `ImportShipMatch`,
+`HangarPagePatternRenderTest`, `HangarImportChoiceE2eTest`, `HangarImportLoanerChoiceE2eTest` · **Code:** `ShipTypeMatcher#resolveImport`, `ImportShipMatch`,
 `ImportEntryResolver`, `HangarImportService#importShips`, `HangarController#importShips`,
 `HangarImportProxyController`, `HangarBackendClient#importShips`, `hangar/hangar-import.js`,
 `templates/hangar/hangar.html`
