@@ -45,6 +45,19 @@ public interface ShipLeavesMissionsObserver {
   int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause);
 
   /**
+   * A ship of an account merge's source leaves the mission units that carry it, as {@link
+   * #shipLeaves(UUID, ShipLeaveCause)} does, before the merge moves the source's unit
+   * responsibilities onto the target: a unit the source is responsible for addresses its gap notice
+   * to the target (REQ-HANGAR-041).
+   *
+   * @param shipId the ship that leaves its missions
+   * @param cause why it leaves them, carried by the gap notice
+   * @param merge the account merge the ship leaves in
+   * @return the number of mission units released
+   */
+  int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge);
+
+  /**
    * Every ship of a departing member is about to be removed by the one set-based delete of the
    * account deletion (REQ-DATA-008); whatever references them lets go of them first, with the cause
    * {@link ShipLeaveCause#DELETED}.

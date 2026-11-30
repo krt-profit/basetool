@@ -30,11 +30,13 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
@@ -113,6 +115,8 @@ public class HangarController {
           + "')";
 
   private final HangarService hangarService;
+  private final HangarShipOrgUnitService shipOrgUnitService;
+  private final HangarFittedResetService fittedResetService;
   private final HangarUnitOverviewService overviewService;
   private final HangarShipOriginService shipOriginService;
   private final HangarImportService hangarImportService;
@@ -319,7 +323,7 @@ public class HangarController {
       @PathVariable @NotNull UUID id,
       @RequestBody @Valid @NotNull ShipOrgUnitRequestDto request) {
     return shipMapper.toOwnerDto(
-        hangarService.changeShipOrgUnit(
+        shipOrgUnitService.changeShipOrgUnit(
             userService.getUserIdFromJwt(jwt),
             id,
             request.orgUnitId(),
@@ -353,7 +357,7 @@ public class HangarController {
   public ShipBulkOrgUnitResultDto bulkChangeMyShipsOrgUnit(
       @AuthenticationPrincipal Jwt jwt,
       @RequestBody @Valid @NotNull ShipBulkOrgUnitRequestDto request) {
-    return hangarService.bulkChangeShipOrgUnit(
+    return shipOrgUnitService.bulkChangeShipOrgUnit(
         userService.getUserIdFromJwt(jwt), request.shipIds(), request.orgUnitId());
   }
 
@@ -502,7 +506,7 @@ public class HangarController {
       @PathVariable @NotNull UUID shipId,
       @RequestBody @Valid @NotNull ShipOrgUnitRequestDto request) {
     return shipMapper.toOwnerDto(
-        hangarService.changeShipOrgUnitByAdmin(
+        shipOrgUnitService.changeShipOrgUnitByAdmin(
             userId, shipId, request.orgUnitId(), request.owningOrgUnitVersion()));
   }
 
@@ -533,7 +537,7 @@ public class HangarController {
   public ShipBulkOrgUnitResultDto bulkChangeUserShipsOrgUnit(
       @PathVariable @NotNull UUID userId,
       @RequestBody @Valid @NotNull ShipBulkOrgUnitRequestDto request) {
-    return hangarService.bulkChangeShipOrgUnitByAdmin(
+    return shipOrgUnitService.bulkChangeShipOrgUnitByAdmin(
         userId, request.shipIds(), request.orgUnitId());
   }
 
@@ -609,7 +613,7 @@ public class HangarController {
   @PostMapping("/ships/reset-fitted")
   @PreAuthorize("@hangarAccessPolicy.canResetFitted()")
   public void resetAllFittedStatus() {
-    hangarService.resetAllFittedStatus();
+    fittedResetService.resetAllFittedStatus();
   }
 
   /**

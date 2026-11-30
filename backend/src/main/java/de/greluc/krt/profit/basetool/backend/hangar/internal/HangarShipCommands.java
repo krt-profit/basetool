@@ -34,15 +34,16 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The hangar's published ship writes, delegating to {@link HangarService} in the caller's
- * transaction. A caller's batch of writes takes the member's loaner locks once before it and
- * settles the loaners once after it (REQ-HANGAR-036).
+ * The hangar's published ship writes, delegating to {@link HangarService} and {@link
+ * HangarShipOrgUnitService} in the caller's transaction. A caller's batch of writes takes the
+ * member's loaner locks once before it and settles the loaners once after it (REQ-HANGAR-036).
  */
 @Service
 @RequiredArgsConstructor
 public class HangarShipCommands implements ShipCommands {
 
   private final HangarService hangarService;
+  private final HangarShipOrgUnitService shipOrgUnitService;
   private final MemberLoaners memberLoaners;
 
   @Override
@@ -76,7 +77,7 @@ public class HangarShipCommands implements ShipCommands {
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Ship changeShipOrgUnit(
       @NotNull UUID member, @NotNull UUID shipId, @Nullable UUID orgUnitId, long orgUnitVersion) {
-    return hangarService.changeShipOrgUnit(member, shipId, orgUnitId, orgUnitVersion);
+    return shipOrgUnitService.changeShipOrgUnit(member, shipId, orgUnitId, orgUnitVersion);
   }
 
   @Override

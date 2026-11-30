@@ -235,7 +235,8 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
 
 **Enforced by:** `HangarUnitLiveSyncTest`, `HangarTypeStatusLiveSyncTest`,
 `HangarLoanerGrantsLiveSyncTest`, `LoanerUnitOverviewLiveSyncIntegrationTest`,
-`ShipTypeConceptOverrideServiceTest`, `HangarServiceTest`, `HangarUserErasureTest`,
+`ShipTypeConceptOverrideServiceTest`, `HangarServiceTest`, `HangarShipOrgUnitServiceTest`,
+`HangarFittedResetServiceTest`, `HangarUserErasureTest`,
 `LiveSyncSubscriptionAuthorizerTest` (frontend),
 `LiveSyncSectionMapParityTest`, `LiveSyncTopicRegistryParityTest`, `ExchangeShipWriteControllerTest`,
 `HangarPageControllerMvcTest`, `AuthorizationMatrixTest` · **Code:** `HangarUnitLiveSync`,

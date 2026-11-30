@@ -36,12 +36,14 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
@@ -76,6 +78,8 @@ import org.springframework.web.multipart.MultipartFile;
 class HangarControllerTest {
 
   @Mock private HangarService hangarService;
+  @Mock private HangarShipOrgUnitService shipOrgUnitService;
+  @Mock private HangarFittedResetService fittedResetService;
   @Mock private HangarUnitOverviewService overviewService;
   @Mock private HangarShipOriginService shipOriginService;
   @Mock private HangarImportService hangarImportService;
@@ -92,6 +96,8 @@ class HangarControllerTest {
     controller =
         new HangarController(
             hangarService,
+            shipOrgUnitService,
+            fittedResetService,
             overviewService,
             shipOriginService,
             hangarImportService,
@@ -469,7 +475,7 @@ class HangarControllerTest {
   void resetAllFittedStatus_delegatesToService() {
     controller.resetAllFittedStatus();
 
-    verify(hangarService).resetAllFittedStatus();
+    verify(fittedResetService).resetAllFittedStatus();
   }
 
   @Test
