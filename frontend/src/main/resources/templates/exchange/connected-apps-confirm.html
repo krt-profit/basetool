@@ -19,6 +19,9 @@
         <p id="cac-loading" th:text="#{connectedApps.confirmMass.loading}">Wird geladen &hellip;</p>
         <div id="cac-preview" class="cac-preview" hidden>
             <p id="cac-summary" class="cac-summary" data-testid="cac-summary"></p>
+            <div id="cac-hidden" class="chip-line cac-hidden" data-testid="cac-hidden" hidden>
+                <span class="chip-line__key" th:text="#{connectedApps.confirmMass.hiddenLoaners}">Blendet aus</span>
+            </div>
             <p class="form-hint" th:text="#{connectedApps.confirmMass.hint}">Du kannst die &Auml;nderung sp&auml;ter zur&uuml;cknehmen.</p>
             <div class="cac-actions">
                 <button type="button" class="btn btn-ghost" id="cac-discard" data-testid="cac-discard"
