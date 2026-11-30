@@ -106,7 +106,7 @@ class P4kConceptMarksIntegrationTest {
     jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
     LoanerGrantOutcome outcome = conceptMarks.settle(before);
 
-    assertThat(outcome).isEqualTo(new LoanerGrantOutcome(1, 0, 1));
+    assertThat(outcome).isEqualTo(new LoanerGrantOutcome(1, 0, 1, 0));
     assertThat(status(hullD)).isEqualTo(ShipTypeStatus.FLIGHT_READY);
     assertThat(loaners()).isEmpty();
     assertThat(
@@ -147,7 +147,7 @@ class P4kConceptMarksIntegrationTest {
     jdbc.update("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?", hullD.getId());
     LoanerGrantOutcome outcome = conceptMarks.settle(leaving);
 
-    assertThat(outcome).isEqualTo(new LoanerGrantOutcome(1, 1, 0));
+    assertThat(outcome).isEqualTo(new LoanerGrantOutcome(1, 1, 0, 0));
     assertThat(status(hullD)).isEqualTo(ShipTypeStatus.CONCEPT_SHIP);
     assertThat(loaners()).containsExactly(hullC.getId());
     assertThat(notices())

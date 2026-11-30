@@ -96,14 +96,16 @@ class CatalogueAdminLiveSyncTest {
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW,
             CatalogueAdminLiveSync.LOANER_REVISIONS,
-            CatalogueAdminLiveSync.LOANER_TEXTS);
+            CatalogueAdminLiveSync.LOANER_TEXTS,
+            CatalogueAdminLiveSync.LOANER_PAIRS);
   }
 
   @Test
-  void aLoanerMatrixChange_announcesBothTabsOfTheMatrixPageInOneFrame() {
+  void aLoanerMatrixChange_announcesEveryTabOfTheMatrixPageInOneFrame() {
     liveSync.loanerMatrixChanged();
 
-    verify(publisher).publishAfterCommit(ROOM, List.of("loaner-revisions", "loaner-texts"));
+    verify(publisher)
+        .publishAfterCommit(ROOM, List.of("loaner-revisions", "loaner-texts", "loaner-pairs"));
     verifyNoMoreInteractions(publisher);
   }
 }

@@ -60,6 +60,13 @@ public enum CatalogueProblemCode implements ProblemCode {
    */
   CATALOGUE_LOANER_TEXT_MAPPING_REFUSED(HttpStatus.BAD_REQUEST),
 
+  /**
+   * A loaner pair override would grant a pair the applied revision names already, or a pair whose
+   * granting type is no concept ship or whose loaner type is no flight-ready game type, or switch
+   * off a pair the applied revision does not name (REQ-HANGAR-038).
+   */
+  CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED(HttpStatus.BAD_REQUEST),
+
   /** The P4K upload gate refused the catalogue (REQ-P4K-001, REQ-P4K-002). */
   P4K_UPLOAD_REJECTED(HttpStatus.BAD_REQUEST);
 

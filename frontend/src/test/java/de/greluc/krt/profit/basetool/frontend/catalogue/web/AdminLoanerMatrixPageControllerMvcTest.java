@@ -317,7 +317,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
         null,
         null,
         1,
-        List.of(new LoanerRevisionHistoryDto(revision, null, null)),
+        List.of(new LoanerRevisionHistoryDto(revision, null, null, false)),
+        0,
         0,
         List.of());
   }
@@ -349,8 +350,9 @@ class AdminLoanerMatrixPageControllerMvcTest {
         new LoanerMatrixAppliedDto(inForce, application),
         2,
         List.of(
-            new LoanerRevisionHistoryDto(waiting, LoanerRevisionState.WAITING, null),
-            new LoanerRevisionHistoryDto(inForce, LoanerRevisionState.APPLIED, application)),
+            new LoanerRevisionHistoryDto(waiting, LoanerRevisionState.WAITING, null, false),
+            new LoanerRevisionHistoryDto(inForce, LoanerRevisionState.APPLIED, application, false)),
+        0,
         0,
         List.of());
   }

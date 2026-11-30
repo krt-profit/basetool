@@ -792,9 +792,9 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Confirmed loaner texts of the loaner matrix that rest: a type they map to is no longer a flight-ready game type, so the mapping grants nothing until it is one again. No alert; /admin/loaner-matrix/texts lists them under the filter Ruht. REQ-HANGAR-027, REQ-OBS-011.",
+      "description": "The states the page Loaner-Matrix flags, by kind: mapping_resting (confirmed loaner texts whose type is no longer a flight-ready game type), pair_resting (pairs in force on the tab Paare whose loaner is not flight ready or whose granting type is no concept ship), override_covered (own entries the applied revision names by now) and override_no_longer_applies (switched-off pairs the applied or the waiting revision no longer names). No alert; /admin/loaner-matrix/texts and /admin/loaner-matrix/pairs list them. REQ-HANGAR-027, REQ-HANGAR-038, REQ-OBS-011.",
       "id": 18,
-      "title": "Resting loaner mappings",
+      "title": "Flagged loaner matrix states",
       "type": "stat",
       "gridPos": {
         "h": 6,
@@ -837,7 +837,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(basetool_loaner_matrix_flags{job=\"basetool-backend\",kind=\"mapping_resting\"})",
+          "expr": "max by (kind) (basetool_loaner_matrix_flags{job=\"basetool-backend\"})",
+          "legendFormat": "{{kind}}",
           "refId": "A"
         }
       ]
@@ -970,7 +971,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, concept_mark, revision, mapping, override, erasure, ship_type_merge, account_merge, repair) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-HANGAR-041, REQ-OBS-011.",
+      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, concept_mark, revision, mapping, override, pair_override, erasure, ship_type_merge, account_merge, repair) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-HANGAR-041, REQ-OBS-011.",
       "id": 21,
       "title": "Loaner changes by trigger",
       "type": "timeseries",

@@ -53,6 +53,9 @@ enum LoanerTrigger {
   /** An administrator's concept-ship override. */
   OVERRIDE,
 
+  /** An administrator's override of a loaner pair. */
+  PAIR_OVERRIDE,
+
   /** The account erasure, which deletes the member's ships and loaners with them. */
   ERASURE,
 
@@ -77,6 +80,7 @@ enum LoanerTrigger {
       case OVERRIDE -> OVERRIDE;
       case REVISION -> REVISION;
       case MAPPING -> MAPPING;
+      case PAIR_OVERRIDE -> PAIR_OVERRIDE;
       case SHIP_TYPE_MERGE -> SHIP_TYPE_MERGE;
     };
   }

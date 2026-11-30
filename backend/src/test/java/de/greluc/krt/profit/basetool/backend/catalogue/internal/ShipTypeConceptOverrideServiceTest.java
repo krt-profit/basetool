@@ -73,6 +73,7 @@ class ShipTypeConceptOverrideServiceTest {
   @Mock private ShipTypeStatusObserver hangarObserver;
   @Mock private ShipTypeStatusObserver missionObserver;
   @Mock private LoanerGrantsObserver loanerObserver;
+  @Mock private CatalogueAdminLiveSync adminLiveSync;
 
   private ShipTypeConceptOverrideService service;
 
@@ -85,7 +86,8 @@ class ShipTypeConceptOverrideServiceTest {
             auditRecorder,
             new CatalogueTriggerEffects(
                 new ConceptMarkRecorder(List.of(hangarObserver, missionObserver), auditRecorder),
-                List.of(loanerObserver)),
+                List.of(loanerObserver),
+                adminLiveSync),
             liveSyncPublisher);
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any()))
@@ -130,7 +132,7 @@ class ShipTypeConceptOverrideServiceTest {
     when(hangarObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
     when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
     when(loanerObserver.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, marked))
-        .thenReturn(new LoanerGrantOutcome(3, 4, 1));
+        .thenReturn(new LoanerGrantOutcome(3, 4, 1, 0));
 
     service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
 

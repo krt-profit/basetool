@@ -207,9 +207,9 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   the hangar's `HangarTypeStatusLiveSync` announces to the room of each unit that holds a ship of the
   type and once to `hangar-units`, and a type no ship holds announces nothing. The tab also listens
   to the global `catalogue` room, which such a change announces too. Every catalogue trigger that
-  may change what concept ships grant (a concept mark, an override, a revision applied, a mapping,
-  a ship-type merge) hands itself to every `catalogue.api.LoanerGrantsObserver`; besides the
-  reconciler, the hangar's
+  may change what concept ships grant (a concept mark, an override, a revision applied or rolled
+  back, a mapping, a pair override, a ship-type merge) hands itself to every
+  `catalogue.api.LoanerGrantsObserver`; besides the reconciler, the hangar's
   `HangarLoanerGrantsLiveSync` announces to the room of each unit that holds a concept ship, whose
   box names those grants, and once to `hangar-units`, and nothing while no member holds a concept
   ship.

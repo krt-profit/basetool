@@ -504,6 +504,8 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_LOANER_TEXT_IGNORED",
                   "CATALOGUE_LOANER_TEXT_UNIGNORED",
                   "CATALOGUE_LOANER_REVISION_APPLIED",
+                  "CATALOGUE_LOANER_PAIR_OVERRIDE_SET",
+                  "CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED",
                   "CATALOGUE_MATERIAL_CREATED",
                   "CATALOGUE_MATERIAL_UPDATED",
                   "CATALOGUE_MATERIAL_P4K_OVERRIDE_SET",

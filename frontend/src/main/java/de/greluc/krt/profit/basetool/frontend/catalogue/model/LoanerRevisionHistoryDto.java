@@ -23,14 +23,17 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Frontend mirror of one kept revision in the revision history (REQ-HANGAR-026, REQ-HANGAR-033).
+ * Frontend mirror of one kept revision in the revision history (REQ-HANGAR-026, REQ-HANGAR-033,
+ * REQ-HANGAR-039).
  *
  * @param revision the revision
  * @param state its state, or {@code null} for a revision never applied that no longer waits
  * @param lastApplied when and how it was last applied, or {@code null}
+ * @param applicable whether „Diese Revision anwenden" may put it in force again
  */
 @DtoMirror
 public record LoanerRevisionHistoryDto(
     LoanerMatrixRevisionDto revision,
     @Nullable LoanerRevisionState state,
-    @Nullable LoanerApplicationDto lastApplied) {}
+    @Nullable LoanerApplicationDto lastApplied,
+    boolean applicable) {}
