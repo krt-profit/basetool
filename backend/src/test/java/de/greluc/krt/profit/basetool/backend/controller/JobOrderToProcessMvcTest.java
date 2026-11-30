@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepositor
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.util.List;
 import java.util.UUID;
@@ -45,6 +46,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -70,6 +72,9 @@ class JobOrderToProcessMvcTest {
   @Autowired private SpecialCommandRepository specialCommandRepository;
   @Autowired private TransactionTemplate transactionTemplate;
 
+  /** Removes the units each test commits, with their orders. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private MockMvc mockMvc;
   private UUID squadronAId;
   private UUID orderRespA;
@@ -91,8 +96,9 @@ class JobOrderToProcessMvcTest {
       sk.setName("Proc-SK-" + tag);
       sk.setShorthand("PS" + tag);
       withinProfit(sk, persistedProfitArea(orgUnitRepository));
-      specialCommandRepository.save(sk);
-      squadronAId = sqA.getId();
+      committed.orgUnit(specialCommandRepository.save(sk).getId());
+      committed.orgUnit(sqB.getId());
+      squadronAId = committed.orgUnit(sqA.getId());
       orderRespA = newOrder(sqA, sqB).getId();
       orderRespB = newOrder(sqB, sqA).getId();
       orderRespSk = newOrder(sk, sqA).getId();

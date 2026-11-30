@@ -628,6 +628,13 @@ PowerShell here, and the comparison strips the carriage returns.
    then repeat steps 1 to 4 until `diff` prints nothing. `--tags observability` and `--tags updates`
    install the collectors and are only needed when their files differ.
 
+`promote.yml` does the release half of this comparison itself (ADR-0418): before the approval, its
+`host-scripts` job compares the manifest in `basetool-config:stable` with the promoted version's.
+When a file changed or was added, or the two cannot be compared, it lists them with the role commands
+in the run summary and stops; once the role has run from the tag on production and testing, dispatch
+it again with `-f host_scripts_installed=true`. It cannot see the hosts, so steps 1 to 4 stay the
+check of what a host actually has.
+
 Once a host runs a `deploy.sh` that has the check, the host does this itself: every tick logs
 `host scripts: all N match the manifest of the deployed release` (or one `WARN` per file), writes
 `basetool_host_scripts_drift`, and refuses a release whose apply path differs (see
@@ -665,15 +672,21 @@ protection for a host that has not got the check yet, and it is how the first in
 
 ```bash
 gh workflow run promote.yml -f version=1.9.3
+gh workflow run promote.yml -f version=1.9.3 -f host_scripts_installed=true   # after the role run, when the host-scripts job asked for it
 ```
 
-Three gates, in order (REQ-OPS-002, REQ-OPS-024):
+Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
 
 1. **Vulnerability scan** of the three app images at the digest the tag resolves to, both
    architectures, failing on a fixed HIGH/CRITICAL finding. Break-glass: `-f allow_vulnerable=true`,
    which is announced in the approval record.
-2. **Approval** by the required reviewer on the `production` GitHub Environment (one `approve` job).
-3. **Signature and one release** — cosign-verify all five artifacts against the anchored
+2. **Host scripts**, beside the scan: the manifest of `:stable` against the promoted version's. A
+   changed or added host script stops the run until it is dispatched with
+   `-f host_scripts_installed=true` after the role run (see
+   [Before a promotion: the host scripts](#before-a-promotion-the-host-scripts)), which the approval
+   record repeats.
+3. **Approval** by the required reviewer on the `production` GitHub Environment (one `approve` job).
+4. **Signature and one release** — cosign-verify all five artifacts against the anchored
    `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` identity, require that they share one
    `org.opencontainers.image.revision`, and only then re-tag all five to `:stable` in a single job
    (REQ-OPS-036).

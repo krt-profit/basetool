@@ -82,7 +82,10 @@ class MaterialExchangeBoardNoNPlusOneTest {
         case MaterialExchangeOffer offer -> offerRepository.deleteById(offer.getId());
         case InventoryItem item -> inventoryItemRepository.deleteById(item.getId());
         case Material material -> materialRepository.deleteById(material.getId());
-        case Location location -> locationRepository.deleteById(location.getId());
+        case Location location -> {
+          locationRepository.deleteById(location.getId());
+          cityRepository.deleteById(location.getCity().getId());
+        }
         case User user -> userRepository.deleteById(user.getId());
         default -> throw new IllegalStateException("unexpected " + entity);
       }

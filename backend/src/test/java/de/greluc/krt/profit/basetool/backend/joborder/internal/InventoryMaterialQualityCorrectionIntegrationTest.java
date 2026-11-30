@@ -1271,7 +1271,7 @@ class InventoryMaterialQualityCorrectionIntegrationTest extends MaterialContribu
   private UUID orderWriter(UUID responsible, UUID stockPool, UUID stockOwner) {
     return transactionTemplate.execute(_ -> {
       User actor = new User();
-      actor.setId(UUID.randomUUID());
+      actor.setId(committed.user(UUID.randomUUID()));
       actor.setUsername("stock-correction-writer-" + actor.getId());
       actor.setDisplayName("Stock correction writer");
       actor = users.saveAndFlush(actor);

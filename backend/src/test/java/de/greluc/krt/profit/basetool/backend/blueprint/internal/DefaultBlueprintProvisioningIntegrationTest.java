@@ -24,10 +24,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -43,6 +49,24 @@ class DefaultBlueprintProvisioningIntegrationTest {
   @Autowired private PersonalBlueprintRepository personalBlueprintRepository;
   @Autowired private DefaultBlueprintProvisioningService provisioningService;
   @Autowired private TransactionTemplate transactionTemplate;
+  @Autowired private JdbcTemplate jdbc;
+
+  /** Removes the accounts each test commits, with the blueprints granted to them. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
+  /** The product keys of the defaults each test creates. */
+  private final List<String> defaultKeys = new ArrayList<>();
+
+  /**
+   * Removes the test's defaults and every grant of them: a bulk grant also reaches accounts the
+   * test did not create, and a later grant would hand a leftover default out again.
+   */
+  @AfterEach
+  void removeDefaults() {
+    Object[] keys = {defaultKeys.toArray(String[]::new)};
+    jdbc.update("DELETE FROM personal_blueprint WHERE product_key = ANY (?)", keys);
+    jdbc.update("DELETE FROM default_blueprint WHERE product_key = ANY (?)", keys);
+  }
 
   private UUID createUser(boolean inKeycloak) {
     UUID id = UUID.randomUUID();
@@ -53,7 +77,7 @@ class DefaultBlueprintProvisioningIntegrationTest {
       u.setInKeycloak(inKeycloak);
       userRepository.save(u);
     });
-    return id;
+    return committed.user(id);
   }
 
   private String createDefault() {
@@ -65,6 +89,7 @@ class DefaultBlueprintProvisioningIntegrationTest {
       d.setCreatedBy("system");
       defaultBlueprintRepository.save(d);
     });
+    defaultKeys.add(key);
     return key;
   }
 

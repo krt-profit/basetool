@@ -145,7 +145,7 @@ class ExchangeAdminActingMemberTest {
     }
     blueprints.forEach(id -> jdbc.update("DELETE FROM blueprint WHERE id = ?", id));
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     shipTypes.forEach(id -> jdbc.update("DELETE FROM ship_type WHERE id = ?", id));
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();

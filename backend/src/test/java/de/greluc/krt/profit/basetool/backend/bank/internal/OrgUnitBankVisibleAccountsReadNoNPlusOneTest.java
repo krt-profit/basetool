@@ -27,12 +27,15 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +63,9 @@ class OrgUnitBankVisibleAccountsReadNoNPlusOneTest {
   @Autowired private UserRepository userRepository;
   @Autowired private RoleRepository roleRepository;
 
+  /** Removes the units and the account the test commits, with the units' bank accounts. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @AfterEach
   void clearAuthentication() {
     SecurityContextHolder.clearContext();
@@ -74,13 +80,15 @@ class OrgUnitBankVisibleAccountsReadNoNPlusOneTest {
       account.setName("Visible Konto " + tag + " " + i);
       account.setType(BankAccountType.ORG_UNIT);
       account.setStatus(BankAccountStatus.ACTIVE);
-      account.setOrgUnit(
+      Squadron unit =
           OrgUnitFixtures.persistedSquadron(
-              squadronRepository, "Visible Staffel " + tag + " " + i, "V" + tag + i, null));
+              squadronRepository, "Visible Staffel " + tag + " " + i, "V" + tag + i, null);
+      committed.orgUnit(unit.getId());
+      account.setOrgUnit(unit);
       accountRepository.save(account);
     }
     User admin = new User();
-    admin.setId(UUID.randomUUID());
+    admin.setId(committed.user(UUID.randomUUID()));
     admin.setUsername("visible-admin-" + tag);
     admin.setApprovalStatus(ApprovalStatus.ACTIVE);
     admin.getRoles().add(roleRepository.findByCode(Roles.ADMIN).orElseThrow());

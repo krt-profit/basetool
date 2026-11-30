@@ -137,7 +137,7 @@ class StockQuantityProvenanceIntegrationTest {
     jdbc.update("DELETE FROM app_user WHERE id = ?", holder);
     jdbc.update("DELETE FROM org_unit WHERE id = ?", pool.getId());
     jdbc.update("DELETE FROM material WHERE id = ?", material.getId());
-    locationIds.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
+    locationIds.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
   }
 
   @Test

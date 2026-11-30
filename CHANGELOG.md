@@ -2,6 +2,64 @@
 
 ## [Unreleased]
 
+## [v1.27.3](https://github.com/krt-profit/basetool/releases/tag/v1.27.3) - 2026-11-30
+
+### Added
+
+- **Monitoring.** Neuer Alarm `AlertmanagerConfigNotRendered`: Er meldet, wenn der laufende
+  Alertmanager nicht mit dem Konfigurations-Template des eingespielten Releases gerendert wurde.
+  Eine solche veraltete Konfiguration hatte eine einzelne Zertifikatswarnung pro Prüf-Job jede Stunde
+  per Mail verschickt.
+
+### Changed
+
+- **Monitoring.** Ein weiterhin offener kritischer Alarm wird nur noch einmal am Tag per Mail
+  wiederholt, mit allen betroffenen Zielen in einer Mail; Warnungen kommen einmal beim Auslösen und
+  einmal bei der Entwarnung. Alarme gehen nur noch per Mail, die Discord-Benachrichtigung entfällt.
+
+- **Build.** Gradle auf 9.9.3 aktualisiert.
+
+- **Logging.** Das Backend schreibt die Antwort `403 NOT_BANK_STAFF` der Bank-Warteschlange für
+  verbundene Anwendungen nur noch auf `DEBUG`. Ein Client wie VerseKit, bei dem die Warteschlange
+  eingeschaltet ist, stellt diese Frage bei jedem Sync, für ein Mitglied ohne Bankrolle also alle
+  fünf Minuten. Gezählt wird die Antwort weiterhin in `basetool_exchange_bank_refused_total`.
+
+- **Abhängigkeiten.** Flyway 13.13, Bucket4j 8.23, semver4j 6.1, springdoc 3.2.1 und
+  commonmark 0.33 sowie aktuelle Images für Grafana 13.3.2, Loki 3.7.11, Alertmanager 0.35.1,
+  redis_exporter 1.99, lego 5.8.1, nginx 1.31.10, PostgreSQL 18 und Redis 8. Keine Änderung an
+  Oberfläche oder Konfiguration.
+
+- **Build und CI.** OpenAPI Generator 7.28, Spotless 8.12, SpotBugs-Plugin 6.5.15, Ruff 0.17.6,
+  Redoc 3.2, zizmor 1.33, ansible-lint 26.11.1, Stylelint 18.1 und ESLint 10.16.
+
+- **Datenexport.** Die Zeitpunkte im Verlauf von Materialzusagen und -lieferungen stehen als Datum
+  und Uhrzeit (ISO 8601, UTC) statt als Sekundenzahl.
+
+### Fixed
+
+- **Zertifikatserneuerung.** Der ACME-Client fordert bei der Erneuerung nur noch die Hosts aus
+  `ACME_HOSTS` an. Bisher hingen die stillgelegten Namen `api.` und `keycloak.` aus dem alten
+  Zertifikat mit dran, sodass jede Erneuerung scheiterte und das öffentliche Zertifikat auf den
+  Ablauf zulief.
+
+- **Monitoring.** `AcmeRenewalFailing` schlägt bei einer gescheiterten Erneuerung wieder an; die
+  Regel suchte nach einer Log-Zeile, die der ACME-Client nicht mehr schreibt.
+
+- Refreshing a Discord login denial keeps the explanation visible and avoids a misleading Keycloak error.
+
+- **Monitoring.** Der einzelne Alertmanager startet ohne HA-Cluster-Modus und schreibt keine
+  `dropping messages because too many are queued`-Warnungen mehr ins Log.
+
+- **Monitoring.** `ClientErrorSpike` zählt bei CSP-Verstößen nur noch die unseres eigenen Codes.
+  Stylesheets und Trusted-Types-Policies, die eine Browser-Erweiterung ohne Quelldatei in die Seite
+  einschleust, lösten den Alarm bisher schon über den Browser eines einzelnen Mitglieds aus.
+
+### Security
+
+- **P4K-Import.** zstd-jni 1.6.0 schließt CVE-2026-124851: Beim Entpacken manipulierter
+  zstd-Daten konnte nicht initialisierter Speicher sichtbar werden. Der P4K-Import entpackt die
+  Spieldateien über genau diesen Weg.
+
 ## [v1.27.2](https://github.com/krt-profit/basetool/releases/tag/v1.27.2) - 2026-11-27
 
 ### Added

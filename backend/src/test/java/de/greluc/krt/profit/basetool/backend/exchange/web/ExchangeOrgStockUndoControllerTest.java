@@ -184,7 +184,7 @@ class ExchangeOrgStockUndoControllerTest {
     users.forEach(id -> jdbc.update("DELETE FROM app_user WHERE id = ?", id));
     orgUnits.reversed().forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
-    locations.forEach(id -> jdbc.update("DELETE FROM location WHERE id = ?", id));
+    locations.forEach(id -> TestPlaces.deleteLocation(jdbc, id));
     ExchangeSettings settings =
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
     settings.setEnabled(wasEnabled);

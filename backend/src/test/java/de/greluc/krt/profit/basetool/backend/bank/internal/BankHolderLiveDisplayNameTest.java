@@ -26,12 +26,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,9 @@ class BankHolderLiveDisplayNameTest {
   @Autowired private UserRepository userRepository;
   @Autowired private BankHolderRepository holderRepository;
   @Autowired private BankAccountRepository accountRepository;
+
+  /** Removes the members, bank accounts, holders and deposits each test commits. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   @Test
   void getHolders_prefersLiveDisplayName_reflectsRenames_andFallsBackToSnapshotForDeletedUser() {
@@ -98,8 +103,12 @@ class BankHolderLiveDisplayNameTest {
     userRepository.save(carol);
 
     BankAccount account = newAccount("Live Name Konto " + UUID.randomUUID());
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(account.getId(), carolHolder.getId(), new BigDecimal("500"), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(
+                    account.getId(), carolHolder.getId(), new BigDecimal("500"), null))
+            .id());
 
     String text =
         extractText(
@@ -141,8 +150,12 @@ class BankHolderLiveDisplayNameTest {
     userRepository.save(user);
 
     BankAccount account = newAccount("Live Name Report Konto " + UUID.randomUUID());
-    bankLedgerService.bookDeposit(
-        new BankDepositRequest(account.getId(), holder.getId(), new BigDecimal("500"), null));
+    committed.bankTransaction(
+        bankLedgerService
+            .bookDeposit(
+                new BankDepositRequest(
+                    account.getId(), holder.getId(), new BigDecimal("500"), null))
+            .id());
 
     String text =
         extractText(
@@ -171,6 +184,7 @@ class BankHolderLiveDisplayNameTest {
     user.setDisplayName(displayName);
     User saved = userRepository.save(user);
     assertNotNull(saved.getId());
+    committed.user(saved.getId());
     return saved;
   }
 
@@ -180,7 +194,9 @@ class BankHolderLiveDisplayNameTest {
     holder.setUser(user);
     holder.setHandle(handleSnapshot);
     holder.setActive(true);
-    return holderRepository.save(holder);
+    BankHolder saved = holderRepository.save(holder);
+    committed.bankHolder(saved.getId());
+    return saved;
   }
 
   /** Persists a fresh SPECIAL account so the statement has somewhere to book against. */
@@ -190,7 +206,9 @@ class BankHolderLiveDisplayNameTest {
     account.setName(name);
     account.setType(BankAccountType.SPECIAL);
     account.setStatus(BankAccountStatus.ACTIVE);
-    return accountRepository.save(account);
+    BankAccount saved = accountRepository.save(account);
+    committed.bankAccount(saved.getId());
+    return saved;
   }
 
   /** Concatenates the text of every page of the generated PDF. */

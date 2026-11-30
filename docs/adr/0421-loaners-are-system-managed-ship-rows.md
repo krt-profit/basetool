@@ -5,8 +5,8 @@
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
   REQ-HANGAR-044 ·
-  REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · REQ-XCH-058 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0419 ·
-  ADR-0420 ·
+  REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · REQ-XCH-058 · ADR-0017 · ADR-0258 · ADR-0386 ·
+  ADR-0419 · ADR-0420 ·
   `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
   `catalogue.api.LoanerGrantsObserver`
 

@@ -137,7 +137,7 @@ class InventoryEarmarkReadNoNPlusOneTest {
         case JobOrder order -> jobOrderRepository.deleteById(order.getId());
         case Mission mission -> missionRepository.deleteById(mission.getId());
         case Material material -> materialRepository.deleteById(material.getId());
-        case Location location -> locationRepository.deleteById(location.getId());
+        case Location location -> TestPlaces.deleteLocation(jdbc, location.getId());
         case User user -> userRepository.deleteById(user.getId());
         default -> throw new IllegalStateException("unexpected " + entity);
       }

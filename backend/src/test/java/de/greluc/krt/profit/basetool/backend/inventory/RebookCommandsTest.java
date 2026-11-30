@@ -127,7 +127,7 @@ class RebookCommandsTest {
     }
     missions.forEach(id -> jdbc.update("DELETE FROM mission WHERE id = ?", id));
     orgUnits.forEach(id -> jdbc.update("DELETE FROM org_unit WHERE id = ?", id));
-    jdbc.update("DELETE FROM location WHERE id = ?", location);
+    TestPlaces.deleteLocation(jdbc, location);
     materials.forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     items.forEach(id -> jdbc.update("DELETE FROM game_item WHERE id = ?", id));
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);

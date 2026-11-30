@@ -29,12 +29,14 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,6 +62,9 @@ class UserAccountMergeServiceTest {
   @Autowired private UserRepository userRepository;
 
   @Autowired private DataSource dataSource;
+
+  /** Removes the accounts each test commits, with every row a merge moved onto them. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private JdbcTemplate jdbc;
 
@@ -105,7 +110,7 @@ class UserAccountMergeServiceTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(callsign);
-    return userRepository.saveAndFlush(user).getId();
+    return committed.user(userRepository.saveAndFlush(user).getId());
   }
 
   /**

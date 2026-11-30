@@ -915,7 +915,8 @@ class MaterialClaimIntegrationTest extends MaterialContributionTestSupport {
     UUID nonProfitSquadronId =
         transactionTemplate.execute(status -> {
           String tag = UUID.randomUUID().toString().substring(0, 8);
-          return persistedSquadron(squadronRepository, "NonProfit-" + tag, "N" + tag, null).getId();
+          return committed.orgUnit(
+              persistedSquadron(squadronRepository, "NonProfit-" + tag, "N" + tag, null).getId());
         });
 
     assertThatThrownBy(() ->
@@ -986,20 +987,25 @@ class MaterialClaimIntegrationTest extends MaterialContributionTestSupport {
           sk.setShorthand("O" + tag);
           withinProfit(sk, persistedProfitArea(orgUnitRepository));
           sk = specialCommandRepository.save(sk);
+          committed.orgUnit(sk.getId());
           Squadron sqA =
               persistedProfitSquadron(
                   squadronRepository, orgUnitRepository, "Orph-A-" + tag, "A" + tag);
+          committed.orgUnit(sqA.getId());
           Squadron sqB =
               persistedProfitSquadron(
                   squadronRepository, orgUnitRepository, "Orph-B-" + tag, "B" + tag);
+          committed.orgUnit(sqB.getId());
           Material matA = new Material();
           matA.setName("OrphMatA-" + tag);
           matA.setType(MaterialType.RAW);
           matA = materialRepository.save(matA);
+          committed.material(matA.getId());
           Material matB = new Material();
           matB.setName("OrphMatB-" + tag);
           matB.setType(MaterialType.RAW);
           matB = materialRepository.save(matB);
+          committed.material(matB.getId());
           JobOrder order =
               JobOrder.builder()
                   .responsibleOrgUnit(sk)

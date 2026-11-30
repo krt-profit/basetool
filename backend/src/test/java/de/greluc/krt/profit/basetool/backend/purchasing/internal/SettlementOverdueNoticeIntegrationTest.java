@@ -52,6 +52,7 @@ import de.greluc.krt.profit.basetool.backend.purchasing.api.PartnerKind;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.PartnerStatus;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.PaymentModel;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.RiskClassCode;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
@@ -61,6 +62,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -91,6 +93,12 @@ class SettlementOverdueNoticeIntegrationTest {
   @Autowired private SystemSettings systemSettings;
   @Autowired private TransactionTemplate transactionTemplate;
   @Autowired private ApplicationEvents applicationEvents;
+
+  /**
+   * Removes the accounts, units and material each test commits, with the memberships and the deal
+   * on them.
+   */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private String switchBefore;
   private Set<UUID> areasBefore;
@@ -135,13 +143,16 @@ class SettlementOverdueNoticeIntegrationTest {
               Organisationsleitung created = new Organisationsleitung();
               created.setName("OL overdue probe " + suffix);
               created.setShorthand("OV" + suffix.substring(0, 4));
-              return organisationsleitungRepository.save(created);
+              created = organisationsleitungRepository.save(created);
+              committed.orgUnit(created.getId());
+              return created;
             });
     Bereich area = new Bereich();
     area.setName("Overdue Bereich " + suffix);
     area.setShorthand("OB" + suffix.substring(0, 4));
     area.setParent(ol);
     area = orgUnitRepository.saveAndFlush(area);
+    committed.orgUnit(area.getId());
     member(leader, area, MembershipRole.BEREICHSLEITER);
     member(ineligibleCoordinator, area, MembershipRole.BEREICHSKOORDINATOR);
     member(coordinator, area, MembershipRole.BEREICHSKOORDINATOR);
@@ -176,7 +187,7 @@ class SettlementOverdueNoticeIntegrationTest {
 
   private UUID user(String name, Set<Role> roles) {
     User user = new User();
-    user.setId(UUID.randomUUID());
+    user.setId(committed.user(UUID.randomUUID()));
     user.setUsername(name);
     user.setRoles(new HashSet<>(roles));
     return userRepository.saveAndFlush(user).getId();
@@ -198,6 +209,7 @@ class SettlementOverdueNoticeIntegrationTest {
     material.setType(MaterialType.RAW);
     material.setQuantityType(QuantityType.SCU);
     material = materialRepository.save(material);
+    committed.material(material.getId());
     PurchasingPartner partner = new PurchasingPartner();
     partner.setKind(PartnerKind.ORG);
     partner.setName("Overdue Partner " + suffix);
@@ -205,6 +217,7 @@ class SettlementOverdueNoticeIntegrationTest {
     partner.setContactVia(PartnerContact.OTHER);
     partner.setStatus(PartnerStatus.ACTIVE);
     partner = partnerRepository.save(partner);
+    committed.purchasingPartner(partner.getId());
     PurchasingDeal deal = new PurchasingDeal();
     deal.setNeedId(UUID.randomUUID());
     deal.setRaisingOrgUnitId(Squadron.IRIDIUM_ID);

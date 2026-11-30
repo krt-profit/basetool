@@ -31,7 +31,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.UUID;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,9 @@ class ItemOrderPreviewQuantityIntegrationTest {
   @Autowired private MaterialRepository materials;
   @Autowired private TransactionTemplate transactions;
 
+  /** Removes the material each test commits, with the recipe ingredient on it. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @ParameterizedTest
   @ValueSource(doubles = {1.0e20, Double.NaN, Double.POSITIVE_INFINITY})
   void previewRefusesUnrepresentableRequirementInsteadOfReturningASaturatedQuantity(double quantity)
@@ -59,6 +64,7 @@ class ItemOrderPreviewQuantityIntegrationTest {
           material.setName("Quantity boundary " + UUID.randomUUID());
           material.setType(MaterialType.RAW);
           material = materials.save(material);
+          committed.material(material.getId());
           Blueprint blueprint = new Blueprint();
           blueprint.setOutputName("Quantity boundary output");
           BlueprintIngredient ingredient = new BlueprintIngredient();
@@ -67,7 +73,7 @@ class ItemOrderPreviewQuantityIntegrationTest {
           ingredient.setQuantityScu(quantity);
           ingredient.setOrderIndex(0);
           blueprint.addIngredient(ingredient);
-          return blueprints.saveAndFlush(blueprint).getId();
+          return committed.blueprint(blueprints.saveAndFlush(blueprint).getId());
         });
     var mvc =
         MockMvcBuilders.webAppContextSetup(context)

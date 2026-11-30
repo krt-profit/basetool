@@ -148,6 +148,7 @@ class JobOrderExchangeReadProjectionIntegrationTest extends MaterialContribution
               GameItem item = new GameItem();
               item.setName("Projection output " + UUID.randomUUID());
               item = gameItems.saveAndFlush(item);
+              committed.gameItem(item.getId());
               Blueprint blueprint = new Blueprint();
               blueprint.setOutputItem(item);
               blueprint.setOutputName(item.getName());

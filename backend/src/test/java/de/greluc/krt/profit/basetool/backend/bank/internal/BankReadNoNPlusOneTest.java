@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -76,14 +78,21 @@ class BankReadNoNPlusOneTest {
   @Autowired private BankAccountRepository accountRepository;
   @Autowired private BankHolderRepository holderRepository;
 
+  /** Removes the members, bank accounts, holders and deposits each test commits. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   @Test
   void dashboardAndAccountListStayStatementBounded_independentOfAccountCount() throws Exception {
     BankHolder holder = newHolder("vol-holder-" + UUID.randomUUID());
     UUID managerId = UUID.randomUUID();
     for (int i = 0; i < ACCOUNTS; i++) {
       BankAccount account = newAccount("Vol Konto " + i + " " + UUID.randomUUID());
-      bankLedgerService.bookDeposit(
-          new BankDepositRequest(account.getId(), holder.getId(), new BigDecimal("100"), null));
+      committed.bankTransaction(
+          bankLedgerService
+              .bookDeposit(
+                  new BankDepositRequest(
+                      account.getId(), holder.getId(), new BigDecimal("100"), null))
+              .id());
     }
 
     long dashboardStatements = preparedBy(() -> bankDashboardService.getDashboard(true, managerId));
@@ -169,7 +178,9 @@ class BankReadNoNPlusOneTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername(username);
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    committed.user(saved.getId());
+    return saved;
   }
 
   /** Grants the user a view row on the account with the given deposit and withdraw flags. */
@@ -201,7 +212,9 @@ class BankReadNoNPlusOneTest {
     account.setName(name);
     account.setType(BankAccountType.SPECIAL);
     account.setStatus(BankAccountStatus.ACTIVE);
-    return accountRepository.save(account);
+    BankAccount saved = accountRepository.save(account);
+    committed.bankAccount(saved.getId());
+    return saved;
   }
 
   /** Persists an active holder with the given handle. */
@@ -209,6 +222,8 @@ class BankReadNoNPlusOneTest {
     BankHolder holder = new BankHolder();
     holder.setHandle(handle);
     holder.setActive(true);
-    return holderRepository.save(holder);
+    BankHolder saved = holderRepository.save(holder);
+    committed.bankHolder(saved.getId());
+    return saved;
   }
 }

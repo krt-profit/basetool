@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bom serialNumber="urn:uuid:72f833c6-5478-4eba-adc8-21e7e362ebe4" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
+<bom serialNumber="urn:uuid:15f6d50e-3e11-4631-b608-666435ca0f57" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
   <metadata>
-    <timestamp>2026-11-27T09:31:10Z</timestamp>
+    <timestamp>2026-11-30T09:03:28Z</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -11,15 +11,15 @@
         </component>
       </components>
     </tools>
-    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.2?project_path=%3Afrontend">
+    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.3?project_path=%3Afrontend">
       <group>de.greluc.krt.profit.basetool</group>
       <name>frontend</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.2?project_path=%3Afrontend</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.3?project_path=%3Afrontend</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="build-system">
-          <url>https://github.com/krt-profit/basetool/actions/runs/45974128920</url>
+          <url>https://github.com/krt-profit/basetool/actions/runs/46386717184</url>
         </reference>
         <reference type="vcs">
           <url>https://github.com/krt-profit/basetool</url>
@@ -540,21 +540,21 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>logging-support</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>technical-support</name>
-      <version>1.27.2</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support</purl>
+      <version>1.27.3</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -2833,20 +2833,20 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/org.commonmark/commonmark@0.32.0?type=jar">
+    <component type="library" bom-ref="pkg:maven/org.commonmark/commonmark@0.33.0?type=jar">
       <group>org.commonmark</group>
       <name>commonmark</name>
-      <version>0.32.0</version>
+      <version>0.33.0</version>
       <description>Core of commonmark-java (a library for parsing Markdown to an AST, modifying the AST and rendering it to HTML or Markdown)</description>
       <hashes>
-        <hash alg="MD5">146c3e9080c845d190afffe9ad542857</hash>
-        <hash alg="SHA-1">969c4927423056ae6887c6bb4e5a10da9364b443</hash>
-        <hash alg="SHA-256">a7075291a1ff852df6e185963a0016d24913abf689f4f913d017d9ff19a14ac2</hash>
-        <hash alg="SHA-512">8c5bb061ed0bff84ca694c71f05f17f98714354f63a549b37030f93551bf2365c721f1250f2543fc5b4dad9e6ab4fd19e5df3edcf67488b2975ae295c3aa249c</hash>
-        <hash alg="SHA3-256">58a93b7376b858961c93ebdbb11bdc3a0be9b649f7eb98f5b2a94b275e015506</hash>
-        <hash alg="SHA3-512">08c6dc29203932170def054ae1ff828ceb028f0875f81ccab07ce293c4d89b9bb24321820d9069f90b30045a2be7e9a99713a572976bbc12a6b6b63a64b5aa66</hash>
-        <hash alg="SHA-384">b41420af2ca8b2a286bea3d92da3ba644b033f9a680d975c0af6d3c269b79cc2d939694168a6faf293fc4ec0e877f4a4</hash>
-        <hash alg="SHA3-384">b36f2232aabb8d348c998cd0d55b51be65bbcb83b08873ba16afa516bbe410a59bd9a369c35c32cf7ff7bac5dfabcad8</hash>
+        <hash alg="MD5">db30ab6e1a58579f7dda9a065fd53ec1</hash>
+        <hash alg="SHA-1">b9c6dff39b5c048037ddfd1510e9ce37ee119d1e</hash>
+        <hash alg="SHA-256">9f92ba931b9318d091f3491291858eb61b518b0b554cb79520cf645d55c3b533</hash>
+        <hash alg="SHA-512">89e96fcb8104bdc353cecda82218c5aab11a1724e1117228998d044e220996a2f48fcc44d683e19a0f3c377a227d1aa3e473279a194dc2193382744a23351112</hash>
+        <hash alg="SHA3-256">4fe5e2e98a6a6ffa2e4dc3ada0377901df07438308d4fb465fac66803beb86fa</hash>
+        <hash alg="SHA3-512">a1a39c1b2c0a502209d2427e3b687d423fb806c5de064d89a683a7a031ecf67acf98c65cb7e8c6634c2d304e3d5aa1d31c417500abb84ed7a32d66ef924a9bae</hash>
+        <hash alg="SHA-384">cc9b858ab6d3ed247d7ff8f4fc278e592a2779a035b1ffa85f64632b54403d5cfa77ca98ee7117c54c0517471b2d633e</hash>
+        <hash alg="SHA3-384">d676b702c374bae29d55b8b55b12424b46343785c6a0e9707c96d1efceae8534713f2d2302ec6f69c8e8c3b6b8e155e0</hash>
       </hashes>
       <licenses>
         <license>
@@ -2854,7 +2854,7 @@
           <url>https://opensource.org/license/BSD-2-Clause</url>
         </license>
       </licenses>
-      <purl>pkg:maven/org.commonmark/commonmark@0.32.0?type=jar</purl>
+      <purl>pkg:maven/org.commonmark/commonmark@0.33.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -6351,16 +6351,16 @@
       <dependency ref="pkg:maven/com.squareup.okio/okio-jvm@3.18.1?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/commons-logging/commons-logging@1.4.0?type=jar"/>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.2?project_path=%3Afrontend">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.3?project_path=%3Afrontend">
       <dependency ref="pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support"/>
       <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-reactor@2.4.0?type=jar"/>
       <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-spring-boot3@2.4.0?type=jar"/>
       <dependency ref="pkg:maven/io.micrometer/context-propagation@1.2.1?type=jar"/>
       <dependency ref="pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
-      <dependency ref="pkg:maven/org.commonmark/commonmark@0.32.0?type=jar"/>
+      <dependency ref="pkg:maven/org.commonmark/commonmark@0.33.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-actuator@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-cache@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-data-redis@4.2.0?type=jar"/>
@@ -6376,11 +6376,11 @@
       <dependency ref="pkg:maven/org.thymeleaf.extras/thymeleaf-extras-springsecurity6@3.1.7.RELEASE?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.2?project_path=%3Alogging-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.3?project_path=%3Alogging-support">
       <dependency ref="pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.2?project_path=%3Atechnical-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.3?project_path=%3Atechnical-support">
       <dependency ref="pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-annotations@2.4.0?type=jar">
@@ -6750,7 +6750,7 @@
       <dependency ref="pkg:maven/org.apache.tomcat.embed/tomcat-embed-core@11.0.27?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/org.attoparser/attoparser@2.0.10.RELEASE?type=jar"/>
-    <dependency ref="pkg:maven/org.commonmark/commonmark@0.32.0?type=jar"/>
+    <dependency ref="pkg:maven/org.commonmark/commonmark@0.33.0?type=jar"/>
     <dependency ref="pkg:maven/org.hdrhistogram/HdrHistogram@2.2.2?type=jar"/>
     <dependency ref="pkg:maven/org.hibernate.validator/hibernate-validator@9.1.6.Final?type=jar">
       <dependency ref="pkg:maven/com.fasterxml/classmate@1.8.0?type=jar"/>
