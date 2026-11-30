@@ -38,7 +38,6 @@ import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.StringNormalization;
-import java.io.IOException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -49,7 +48,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -84,6 +82,9 @@ public class AdminPersonalBlueprintsPageController {
 
   /** Sends the member's blueprint requests. */
   private final BlueprintBackendClient blueprintClient;
+
+  /** Refuses an empty or oversized upload before the import preview reads it. */
+  private final BlueprintExportUploadGate uploadGate;
 
   /**
    * Renders the Blueprints tab of a member's detail: the owned blueprints of {@code userSub} with
@@ -216,32 +217,26 @@ public class AdminPersonalBlueprintsPageController {
   }
 
   /**
-   * Previews a blueprint export import for the target user; a backend refusal is relayed as {@code
-   * application/problem+json} with its status, code and localised detail.
+   * Previews a blueprint export import for the target user.
+   *
+   * <p>A refusal answers {@code application/problem+json} with a localised {@code detail}: an empty
+   * upload ({@code 400}) and one above {@link BlueprintExportUploadGate#MAX_EXPORT_BYTES} ({@code
+   * 413}) are refused before they are read, and a backend refusal is relayed with its status, code
+   * and detail.
    *
    * @param userSub target user's Keycloak {@code sub}
    * @param file the uploaded blueprint export JSON
-   * @return the per-name resolution preview, or the relayed refusal
+   * @return the per-name resolution preview, or the refusal
    * @throws ResponseStatusException 500 when the upload cannot be read
    */
   @PostMapping(value = "/{userSub}/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseBody
   public ResponseEntity<Object> previewImport(
       @PathVariable UUID userSub, @RequestParam("file") @NotNull MultipartFile file) {
-    byte[] bytes;
-    try {
-      bytes = file.getBytes();
-    } catch (IOException e) {
-      log.error("Admin import preview proxy: the upload could not be read", e);
-      throw new ResponseStatusException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred during import preview.");
-    }
-    String filename =
-        file.getOriginalFilename() != null ? file.getOriginalFilename() : "blueprints.json";
-    return relay(
-        log,
+    return uploadGate.relayPreview(
+        file,
         "Admin blueprint import preview for user " + userSub,
-        () -> ResponseEntity.ok(blueprintClient.memberImportPreview(userSub, filename, bytes)));
+        (filename, bytes) -> blueprintClient.memberImportPreview(userSub, filename, bytes));
   }
 
   /**

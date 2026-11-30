@@ -733,12 +733,12 @@ no bound request.
 
 **Attribution MUST resolve the chain right-to-left, ahead of `ForwardedHeaderFilter`.** Reading the
 *first* hop is only safe while exactly one trusted hop writes the header, which is true of the
-frontend relay and false of any appending proxy: the edge's shared `docker/edge/include/proxy.conf`
-uses `$proxy_add_x_forwarded_for`, so the real peer lands on the **right** and everything left of it
-is client-supplied. (The Keycloak upstream overwrites the header with `$remote_addr`
-instead — `include/upstream-keycloak.conf`; the API vhost did the same until ADR-0268 removed it.) The resolver MUST therefore honour the header only when the immediate peer is a
-trusted proxy, then walk the chain from the right, skip trusted hops, and take the first untrusted
-address.
+frontend relay and of the edge, which overwrites the header with `$remote_addr` for every upstream
+(`docker/edge/include/proxy-common.conf`, REQ-SEC-091), and false of any appending proxy, where the
+real peer lands on the **right** and everything left of it is client-supplied. The resolver MUST
+therefore honour the header only when the immediate peer is a trusted proxy, then walk the chain
+from the right, skip trusted hops, and take the first untrusted address, so a proxy added in front
+later cannot reopen the hole.
 
 It MUST run **before** Spring's `ForwardedHeaderFilter`. That filter rewrites `getRemoteAddr()` to the
 leftmost — client-chosen — entry and hides the header from everything downstream, so a later filter
@@ -783,9 +783,11 @@ it against the public origin (`TomcatRedirectLocationTest`). `ClientIpContextFil
 `app.client-ip.trusted-proxies` (prod: `172.28.0.0/16`, the range every pinned container network is
 carved from — the edge sits on `net-proxy-frontend`) and then walks the chain right-to-left, skipping
 trusted hops and taking the first untrusted address — the RemoteIpValve algorithm. Because the edge
-appends the true peer on the right, a client-supplied (leftmost) forged entry is never reached, so
-rotating a forged `X-Forwarded-For` can no longer mint a fresh per-IP bucket per request; a direct
-(untrusted-peer) connection never has its `X-Forwarded-For` honoured. The trusted range MUST match the
+replaces any client-supplied `X-Forwarded-For` with the true peer alone (REQ-SEC-091), a forged
+entry never reaches the frontend — neither this walk nor `ForwardedHeaderFilter`, which takes the
+first entry as the remote address — so rotating a forged `X-Forwarded-For` cannot mint a fresh
+per-IP bucket per request; a direct (untrusted-peer) connection never has its `X-Forwarded-For`
+honoured. The trusted range MUST match the
 real network range (override via `APP_CLIENT_IP_TRUSTED_PROXIES`); a mismatch collapses every bucket
 onto the edge's address — no leak, but the limiter is ineffective. The edge's own `$remote_addr` is
 the real client only because the host-level haproxy hands it over by PROXY protocol (ADR-0187); the
@@ -7004,6 +7006,85 @@ and `redis-shared` services of the compose files and their Quadlet units
   failing the context, and its gauge reads 0. *`LiveSyncRedisStartTest`,
   `ResilientRedisMessageListenerContainerTest`, `redis_fanout_unsubscribed_test.yml`.*
 - [x] Production runs both instances (#3493).
+
+### REQ-SEC-091 — Every upstream gets forwarding metadata the edge derived itself, and the web login returns to its exact callback
+
+An upstream builds absolute URLs and remote addresses from forwarding headers: the frontend's
+`ForwardedHeaderFilter` builds `{baseUrl}` — the OAuth2 `redirect-uri` and the post-logout target —
+from `X-Forwarded-Host`, `-Proto` and `-Port`, and takes the first `X-Forwarded-For` entry as the
+remote address; the ingest gateway's `RemoteIpValve` reads the same family. A header the client
+sent and the edge passed on is the client's choice of origin and address. The edge therefore sets
+every forwarding header itself in **one** include, `docker/edge/include/proxy-common.conf`, which
+every proxied location includes (ADR-0426):
+
+| Header | Value |
+| --- | --- |
+| `Host`, `X-Forwarded-Host` | `$host` — a name a vhost's `server_name` accepted; the default servers proxy nothing |
+| `X-Forwarded-Proto`, `X-Forwarded-Scheme` | `$scheme` |
+| `X-Forwarded-For`, `X-Real-IP` | `$remote_addr` — the PROXY-protocol client address (ADR-0187), never appended to a client's list |
+| `X-Forwarded-Port`, `X-Forwarded-Prefix`, `X-Forwarded-Ssl`, `Forwarded` | not sent, whatever the client sent; the upstream derives port 443 from the scheme |
+
+nginx inherits `proxy_set_header` into a block only while that block sets none of its own, so no
+vhost or location sets one of its own: it would silently lose the whole set.
+
+`basetool-frontend` admits exactly what the frontend sends: `<origin>/login/oauth2/code/keycloak`
+as its only redirect URI and the bare `<origin>` (`{baseUrl}`, which carries no trailing slash) as
+its only post-logout target. The provisioner withholds the former `<origin>/*` from both and removes
+it wherever it finds it (ADR-0202 amendment 11, REQ-OPS-033).
+
+**Acceptance**
+
+- [x] A client's `X-Forwarded-Host`, `-Port`, `-For`, `-Prefix`, `-Ssl` and `Forwarded` reach no
+  upstream — frontend pages, static assets, the upload locations, Keycloak, the token endpoint,
+  ingest, Grafana; each gets the vhost's name, `https`, the client's own address and no port.
+  *`scripts/check-edge-nginx.sh` (an echo upstream behind a running edge; the rendered directives).*
+- [x] With the edge's headers the frontend resolves the canonical public origin on port 443 and
+  the edge's client address. *`ForwardedHeaderConfigTest`.*
+- [x] The provisioner plans `basetool-frontend` with the exact callback and the bare origin only,
+  removes a found `<origin>/*` and narrows a found `<origin>/*##<origin>` post-logout list, and a
+  second apply is empty. *`provision-keycloak-realm.test.sh` cases 2, 5 and 26.*
+- [ ] Production's realm carries the narrowed callbacks (the owner's provisioner apply,
+  `docs/deployment.md` → *Narrowing the web login's callbacks*).
+
+**Code:** `docker/edge/include/proxy-common.conf`, `include/upstream-frontend.conf`,
+`include/upstream-keycloak.conf`, `scripts/provision-keycloak-realm.py` (`client_specs`) ·
+**Decisions:** ADR-0426, ADR-0202 amendment 11
+
+### REQ-SEC-092 — Each edge location admits only the body its service accepts
+
+A body the edge admits is a body it buffers and its upstream reads. The edge therefore admits, per
+location, what the service behind it accepts plus the multipart framing, and nothing above
+(ADR-0426):
+
+| Location | Limit | Why |
+| --- | --- | --- |
+| `http` level (default servers) | 1m | fallback |
+| frontend vhost | 2m | Tomcat's own form-post limit |
+| frontend Keycloak locations (`/auth/…`, the token endpoint, the admin surface) | 1m | login forms and token requests |
+| `= /hangar/import/ships`, `~ ^/personal-inventory/blueprints/import/(?:preview\|apply)$`, `~ ^/admin/personal-blueprints/[^/]+/import/(?:preview\|apply)$` | 9m | the 8 MiB relay caps (REQ-FE-009); a blueprint apply sends back the resolution list of a previewed export |
+| `= /refinery-orders/import` | 3m | the 2 MiB refinery extract, form post and XHR |
+| `= /admin/p4k-import/jobs` | 65m, `proxy_request_buffering off` | the 64,000,000-byte P4K import (REQ-P4K-002), streamed to the frontend |
+| Grafana vhost | 4m | dashboard saves |
+| ingest vhost | 2m | the gateway's 2 MiB payload cap (REQ-INGEST-005) |
+
+Every carved-out location includes the same `include/upstream-frontend.conf` as `location /`, so it
+differs from it in the limit alone. A buffered body goes to the `/var/cache/nginx` tmpfs, mounted
+`mode=1777` because a tmpfs is root-owned and the edge runs as uid 101, never to `/tmp`, which holds
+the pid file, the error-log FIFO and the rendered configuration. A body above its location's limit
+gets the edge's plain `413` (`include/error-pages.conf`). A new upload endpoint needs its own
+location.
+
+**Acceptance**
+
+- [x] On a running edge each location lets a body just under its limit through and answers a body
+  just over it `413`; the P4K import is streamed, a buffered upload lands under
+  `/var/cache/nginx/client_body/`. *`scripts/check-edge-nginx.sh`.*
+- [x] No limit is unlimited, in gigabytes or above 65m, and only the P4K location streams.
+  *`scripts/check-edge-nginx.sh` (the rendered directives).*
+
+**Code:** `docker/edge/nginx.conf`, `docker/edge/conf.d/*.conf.template`,
+`include/upstream-keycloak.conf`, the edge's `tmpfs` in `docker-compose.yml` and
+`quadlet/systemd/edge.container` · **Decision:** ADR-0426
 
 ## Out of scope
 

@@ -1105,7 +1105,7 @@ runs at boot. Until #2069 all four `basetool-*` jobs ran at boot and failed — 
 | container stdout/stderr | `${UPOD} logs --since 10m backend`, or as root `journalctl CONTAINER_NAME=backend --since -10m` (the units use `LogDriver=journald`); Loki `{app="backend-stdout"}` etc. |
 | application file logs | `/var/log/basetool/{backend,frontend,ingest,keycloak}/`; Loki `{app="backend"}` etc. |
 | unit lifecycle | `journalctl --user-unit=backend.service` as root |
-| edge access and error log | the edge's stdout: `${UPOD} logs edge`; Loki `{app="edge"}` |
+| edge access and error log | the access log on the edge's stdout, the error log on its stderr with query values masked (`?***`) inside the container: `${UPOD} logs edge`; Loki `{app="edge"}` |
 | operational scripts | `/var/log/basetool/{deploy,backup,restore-drill,container-cleanup}.log`; Loki `{app="ops-deploy"}`, `ops-backup`, `ops-restore-drill`, `ops-cleanup` |
 | haproxy | `journalctl -u haproxy` (it logs to `/dev/log`) |
 
@@ -1785,6 +1785,29 @@ release is rolled back past the cut, create the role again (`kcadm.sh create rol
 name=Officer`) and grant it to the accounts the report listed under `officer_without_seat` and to
 the seat holders; the application mirror (`user_roles`) refreshes at the next login or user sync.
 
+### Narrowing the web login's callbacks
+
+`basetool-frontend` admits exactly `<origin>/login/oauth2/code/keycloak` as its redirect URI and
+the bare `<origin>` as its post-logout target — what the frontend sends (ADR-0202 amendment 11,
+REQ-SEC-091). The provisioner removes the retired `<origin>/*` from both wherever it finds it. On
+production that is a realm write: it needs @greluc's explicit approval for this host, and the owner
+runs it after the release is live. Pass the flags every production run takes (`--frontend-client
+confidential` with the secret from `basetool.env`, and `--grafana-origin`).
+
+```sh
+python3 scripts/provision-keycloak-realm.py --realm basetool --public-origin <origin> ...           # dry run, writes nothing
+python3 scripts/provision-keycloak-realm.py --realm basetool --public-origin <origin> ... --apply
+```
+
+The dry run lists exactly `- redirect URI <origin>/* withheld (the web login returns to its exact
+callback only, ADR-0202 amendment 11)` and `~ attribute post.logout.redirect.uris:
+<origin>/*##<origin> -> '<origin>'` for this client and exits `2`; the apply re-plans and fails
+unless the second plan is empty. Afterwards a login and a logout on the web app work as before.
+
+**Rollback.** Run the previous release's provisioner with `--apply`, which adds both back, or
+re-add `<origin>/*` to the client's *Valid redirect URIs* and *Valid post logout redirect URIs* in
+the Admin Console; this release's provisioner removes them again on its next run.
+
 ### Roles in the Basetool: keeping Admin in step with Keycloak
 
 The four roles — `Admin`, `KRT Member`, `Bank Employee`, `Bank Management` — are assigned in the
@@ -1891,7 +1914,27 @@ client ──► haproxy :80/:443 (host, v4+v6) ──send-proxy-v2──► edg
   nginx refuses is not loaded and not recreated — the edge keeps serving the one it has, and
   `EdgeConfigNotLoaded` fires after 30 minutes (REQ-OPS-061). Validate
   locally before merging with `scripts/check-edge-nginx.sh` (renders every vhost through
-  `render-and-run.sh` and runs `nginx -t`; CI runs it in `repo-lint.yml`).
+  `render-and-run.sh`, runs `nginx -t`, then starts the edge as production runs it behind an echo
+  upstream; CI runs it in `repo-lint.yml`). A change to the edge's unit — its health command or a
+  tmpfs — arrives as a recreate, not a reload.
+- **The error log is redacted before it is written** (ADR-0426, REQ-OBS-010). `render-and-run.sh`
+  starts nginx with its stderr on a FIFO that `error-log-filter.sh` reads through
+  `redact-error-log.awk`, so `request:`, `upstream:` and `referrer:` keep their path and read `?***`
+  in the journal, in `/var/log/messages` and in Loki alike; nginx stays PID 1. A filter that exits is
+  restarted after a second (`edge: the error-log filter exited … - restarting it` on stderr). With no
+  filter at all nginx keeps serving but writes no error line, and `healthcheck.sh` reports the
+  container unhealthy (`ContainerUnhealthy`); restart the edge (`${UCTL} restart edge.service` —
+  a gated production write).
+- **Each location admits only the body its service accepts** (REQ-SEC-092): 2m for the frontend's
+  pages, 1m for Keycloak, 9m for the ship and blueprint imports, 3m for the refinery import, 65m for
+  the P4K import (streamed, not buffered), 4m for Grafana, 2m for ingest, 1m elsewhere. A larger
+  body gets the edge's plain `413`. Buffered bodies go to the `/var/cache/nginx` tmpfs (`mode=1777`,
+  so uid 101 can write it), never to `/tmp`. A new upload endpoint needs its own location in
+  `conf.d/10-frontend.conf.template`.
+- **Forwarding headers come from the edge alone** (REQ-SEC-091): `include/proxy-common.conf` sets
+  `X-Forwarded-Host`, `-Proto` and `-For` itself and drops a client's `X-Forwarded-Port`, `-Prefix`,
+  `-Ssl` and `Forwarded`; no vhost or location may set a `proxy_set_header` of its own, or it loses
+  the whole set.
 - **Compression happens at the edge only.** `nginx.conf` strips `Accept-Encoding` towards the
   upstreams and gzips on the way out: HTML plus the `gzip_types` list (CSS, both JavaScript
   labels, JSON, problem+json, the manifest, SVG, plain text), `gzip_vary on`, from 1 KB. The event

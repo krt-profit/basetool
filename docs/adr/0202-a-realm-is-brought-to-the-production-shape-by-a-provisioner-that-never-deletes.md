@@ -10,7 +10,9 @@
   Amended by [ADR-0355](0355-roles-are-held-in-the-basetool-database.md): it deletes the four application realm roles and withholds the
   `roles` scope from the web login (*Amendment 9*); it takes `view-realm` back from
   `backend-service` and gives `grafana` the client role `grafana-admin` and its own mapper only
-  (*Amendment 10*).
+  (*Amendment 10*). Amended by [ADR-0426](0426-the-edge-redacts-its-error-log-bounds-each-body-and-forwards-only-its-own-headers.md):
+  `basetool-frontend` returns to its exact callback only, and the provisioner withholds the former
+  wildcard (*Amendment 11*).
 - **Date:** 2026-09-22
 - **Deciders:** @greluc (requested 2026-09-22: "the testing host must mirror production")
 - **Related:** [ADR-0131](0131-mobile-auth-refresh-only-dpop-binding.md) (the DPoP policy and its
@@ -329,3 +331,27 @@ With the application roles gone from the realm, nothing in it says who administe
 
 Pinned by cases 2, 7, 24 and 25 of `scripts/provision-keycloak-realm.test.sh`; production order in
 `docs/deployment.md`, *Roles in the Basetool*.
+
+## Amendment 11 — the web login returns to its exact callback only
+
+- **Deciders:** @greluc (the decided fix of edge finding 11, ADR-0426)
+
+`basetool-frontend` admitted `<origin>/*` as a redirect URI and as a post-logout target, beside
+the exact callback and the bare origin. The frontend sends exactly two: the OAuth2 `redirect-uri`
+`{baseUrl}/login/oauth2/code/{registrationId}` and the post-logout `{baseUrl}`, which Spring builds
+without a trailing slash. The wildcard admitted every other path of the origin as a place Keycloak
+would hand a code or end a logout, and it made a forwarded host or port the edge passed on matter
+more (REQ-SEC-091).
+
+**The client's redirect URIs are exactly `<origin>/login/oauth2/code/keycloak`, its post-logout
+target exactly `<origin>`.** The wildcard joins the client's `withheld_redirect_uris`, with a reason
+of its own (`withheld_redirect_uri_reasons`): the dry run lists `- redirect URI <origin>/* withheld
+(the web login returns to its exact callback only, ADR-0202 amendment 11)` and exits `2`, the apply
+removes it in the client's one update, and it is never reported as “not in the production shape”.
+`post.logout.redirect.uris` is an attribute and converges like every attribute. Like *Amendment 1*
+this is a named entry, not a permission to delete: every other redirect URI only the target realm
+has is still reported and left alone. The E2E and sandbox realms keep their own frontend client,
+which admits several local origins and is not built from this spec. Requirements: `REQ-SEC-091`,
+`REQ-OPS-033`; pinned by cases 2, 5 and 26 of `scripts/provision-keycloak-realm.test.sh`.
+Production narrows with a separate owner-approved dry run and apply (`docs/deployment.md`,
+*Narrowing the web login's callbacks*).
