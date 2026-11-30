@@ -1,8 +1,8 @@
 # ADR-0420 — Loaners are system-managed ship rows
 
 - **Status:** Accepted. Implementation pending in part: the rows, the reconciler with its member and
-  catalogue triggers, the locks, the write guard, the Exchange exclusions and the dry run are built;
-  the hide marks, the daily repair run and the merges land with the slices that build them.
+  catalogue triggers, the daily repair run, the locks, the write guard, the Exchange exclusions and
+  the dry run are built; the hide marks and the merges land with the slices that build them.
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-017 ·

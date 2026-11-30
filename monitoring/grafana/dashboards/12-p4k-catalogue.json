@@ -970,7 +970,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, concept_mark, revision, mapping, override, erasure) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-OBS-011.",
+      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, concept_mark, revision, mapping, override, erasure, repair) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-OBS-011.",
       "id": 21,
       "title": "Loaner changes by trigger",
       "type": "timeseries",
@@ -1010,6 +1010,66 @@
           },
           "expr": "sum by (trigger, change) (increase(basetool_loaner_changes_total{job=\"basetool-backend\"}[1h]))",
           "legendFormat": "{{trigger}} {{change}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_loaner_repairs_total: the loaners the daily repair run loaner_reconcile added and removed within 24 hours, by change. Every trigger reconciles in its own transaction, so anything above 0 is a defect, and LoanerDriftRepaired fires on it. REQ-HANGAR-036, REQ-OBS-011.",
+      "id": 22,
+      "title": "Loaner repairs (24h)",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (change) (increase(basetool_loaner_repairs_total{job=\"basetool-backend\"}[24h]))",
+          "legendFormat": "{{change}}",
           "refId": "A"
         }
       ]

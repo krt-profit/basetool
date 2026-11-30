@@ -106,7 +106,18 @@ class LoanerHoldings {
    */
   @NotNull
   LoanerReconcile reconcileAffected(@NotNull LoanerTrigger trigger) {
-    return reconcile(planner.affectedMembers(grants), trigger);
+    return reconcile(affectedMembers(), trigger);
+  }
+
+  /**
+   * Lists every member whose loaners the applied matrix concerns: those who hold a loaner and those
+   * who hold a ship that grants one. No other member's loaners can differ from the grant rule.
+   *
+   * @return the member ids
+   */
+  @NotNull
+  Set<UUID> affectedMembers() {
+    return planner.affectedMembers(grants);
   }
 
   /**

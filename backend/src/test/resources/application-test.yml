@@ -82,6 +82,9 @@ app:
   default-blueprints:
     provisioning:
       enabled: false
+  hangar:
+    loaner-reconcile:
+      enabled: false
   monitoring:
     business-metrics:
       enabled: false

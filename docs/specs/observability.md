@@ -1506,11 +1506,11 @@ nothing, so the alert stays silent on a host without one.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the eighteen
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the twenty
   wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `loaner_matrix_sync`,
-  `business_metrics`,
+  `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
@@ -1533,7 +1533,7 @@ nothing, so the alert stays silent on a host without one.
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
-  `job_order_exchange_window`, > 26 h),
+  `job_order_exchange_window` / `loaner_reconcile`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -4479,13 +4479,24 @@ alerts never carry `source="P4K"`.
 - **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`,
   REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or removes
   (`change="removed"`); `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
-  `concept_mark`, `revision`, `mapping`, `override`, `erasure`; the merges and the daily repair run
-  join with their slices), and every series is registered at zero at start. `LoanerMassRemoval`
+  `concept_mark`, `revision`, `mapping`, `override`, `erasure`, `repair`; the merges join with
+  their slice), and every series is registered at zero at start. `LoanerMassRemoval`
   (`warning`) fires when catalogue triggers (`concept_mark`, `override`, `revision`, `mapping`,
   `merge`) remove more than 20 loaners within an hour, for 5 minutes; the members' own writes,
   Exchange writes and erasures do not count. Panel 21 of the row „Loaner" shows the changes per
   hour by trigger. **Enforced by:** `LoanerReconcileIntegrationTest`,
   `tests/loaner_mass_removal_test.yml`.
+- **Loaner repairs.** The daily repair run is the `ScheduledJob` `loaner_reconcile`
+  (`LoanerRepairTask`, REQ-HANGAR-036): executions, duration, last success, the enabled gauge, and
+  items counting the members it checked. It joins `ScheduledJobStale` (more than 26 h).
+  `basetool_loaner_repairs_total{change}` (`LoanerMetrics`) counts the loaners it added
+  (`change="added"`) and removed (`change="removed"`) once each member's repair is committed; both
+  series are registered at zero at start, and the same changes count in
+  `basetool_loaner_changes_total{trigger="repair"}`. `LoanerDriftRepaired` (`warning`) fires as soon
+  as `sum by (change)` of its increase within 24 h is above 0: every trigger reconciles in its own
+  transaction, so any repair is a defect. Panel 22 of the row „Loaner" shows the repairs of the last
+  24 hours. **Enforced by:** `LoanerRepairRunIntegrationTest`, `LoanerRepairRunTest`,
+  `LoanerRepairTaskTest`, `tests/loaner_drift_repaired_test.yml`, `tests/scheduled_job_stale_loaner_reconcile_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first
