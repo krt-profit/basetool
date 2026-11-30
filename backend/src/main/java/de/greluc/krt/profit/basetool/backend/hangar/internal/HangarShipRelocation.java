@@ -26,9 +26,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationMoved;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -52,7 +49,7 @@ class HangarShipRelocation implements ShipRelocation {
   private final HangarRelocationRepository relocations;
   private final LocationRepository locationRepository;
   private final HangarUnitLiveSync unitLiveSync;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
 
   @Override
   @Transactional(readOnly = true)
@@ -94,11 +91,7 @@ class HangarShipRelocation implements ShipRelocation {
     if (owners.isEmpty()) {
       return;
     }
-    for (UUID owner : owners) {
-      liveSync.publishAfterCommit(
-          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
-          List.of(HangarUnitLiveSync.SHIPS));
-    }
+    owners.forEach(ownLiveSync::shipsChanged);
     unitLiveSync.unitsChanged(relocations.findOrgUnitIdsOfOwners(owners));
   }
 
