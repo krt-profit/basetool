@@ -22817,6 +22817,13 @@
           }
         }, {
           "in" : "query",
+          "name" : "search",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "kind",
           "required" : false,
           "schema" : {
@@ -101789,6 +101796,21 @@
           }
         }
       },
+      "LoanerAffectedOverrideDto" : {
+        "type" : "object",
+        "properties" : {
+          "loanerType" : {
+            "$ref" : "#/components/schemas/LoanerTypeDto"
+          },
+          "setting" : {
+            "type" : "string",
+            "enum" : [ "AUTOMATIC", "GRANT", "DO_NOT_GRANT" ]
+          },
+          "shipType" : {
+            "$ref" : "#/components/schemas/LoanerTypeDto"
+          }
+        }
+      },
       "LoanerApplicationDto" : {
         "type" : "object",
         "properties" : {
@@ -101830,6 +101852,20 @@
           "skipped" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "LoanerDiffRowDto" : {
+        "type" : "object",
+        "properties" : {
+          "overrides" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoanerAffectedOverrideDto"
+            }
+          },
+          "text" : {
+            "$ref" : "#/components/schemas/LoanerMatrixRowText"
           }
         }
       },
@@ -101974,13 +102010,13 @@
           "added" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/LoanerMatrixRowText"
+              "$ref" : "#/components/schemas/LoanerDiffRowDto"
             }
           },
           "dropped" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/LoanerMatrixRowText"
+              "$ref" : "#/components/schemas/LoanerDiffRowDto"
             }
           },
           "impact" : {

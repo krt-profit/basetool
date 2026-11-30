@@ -1204,6 +1204,29 @@ val testRefusedShipTypesJs =
     )
   }
 
+val testMissionTemplateSourceJs =
+  registerNodeScriptTest(
+    "testMissionTemplateSourceJs",
+    "Regression tests for the template editor's start from a mission: times of day in the viewer's zone and units of a refused ship type without the type.",
+    "scripts/mission-template-source.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-template-source.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-refused-ship-types.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testNotificationBellLabelJs =
   registerNodeScriptTest(
     "testNotificationBellLabelJs",
@@ -1266,6 +1289,19 @@ val testShipTypePickerJs =
     )
   }
 
+val testHangarListFilterJs =
+  registerNodeScriptTest(
+    "testHangarListFilterJs",
+    "Regression tests for the hangar lists' filter form: the paused search, the instant controls and the empty state's reset, each swapped in place.",
+    "scripts/hangar-list-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list-filter.js"),
+    )
+  }
+
 val testLoanerMatrixJs =
   registerNodeScriptTest(
     "testLoanerMatrixJs",
@@ -1282,6 +1318,17 @@ val testLoanerPairsJs =
     "testLoanerPairsJs",
     "Regression tests for the tab Paare: a setting written only on a press, and the keyboard and link selection of a granting type.",
     "scripts/loaner-pairs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
+val testLoanerTextsJs =
+  registerNodeScriptTest(
+    "testLoanerTextsJs",
+    "Regression tests for the loaner texts: an own write keeps the other open editors' unsaved chips, a failed one its own, and kept chips save against their version.",
+    "scripts/loaner-texts.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
@@ -1500,12 +1547,15 @@ tasks.named("check").configure {
     testLocalisedNameJs,
     testRowFocusJs,
     testRefusedShipTypesJs,
+    testMissionTemplateSourceJs,
     testNotificationBellLabelJs,
     testBlueprintStatsJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
+    testHangarListFilterJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
+    testLoanerTextsJs,
     testHiddenLoanersJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,

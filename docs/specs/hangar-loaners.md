@@ -290,11 +290,20 @@ follow the merges by the same rule (REQ-HANGAR-044).
 - **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
   takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the
   account rows. Before the ships move it drops the source's loaners of the types the target holds;
-  the source's other loaners move with its ships. The target is reconciled afterwards
-  (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source
+  the source's other loaners move with its ships. The merge moves the source's unit
+  responsibilities only later (`MissionUserReassignment`), so a dropped loaner leaves its units
+  through `ShipLeavesMissionsObserver#shipLeaves` with the merge's `AccountMerge`: a unit the source
+  is responsible for addresses its gap notice to the target, any other unit to its responsible
+  member as before, and the mission leadership is told as always. The target is reconciled
+  afterwards (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source
   account, whose row it was, with `trigger=ACCOUNT_MERGE`; `USER_MERGED` counts the own ships moved
   under `ship.owner_id` and the loaners moved and dropped under `ship.owner_id.loaners` and
-  `ship.owner_id.loaners.dropped`.
+  `ship.owner_id.loaners.dropped`. When ships or loaners moved, the merge announces `ships` after
+  its commit, once each, to `hangar:{source}`, `hangar:{target}`, the `hangar-unit:{unit}` of every
+  unit holding a moved ship, read before the move, whose overview now names the target as its owner,
+  and `hangar-units` (REQ-FE-015, REQ-HANGAR-013); the frames carry ids and the section only, and
+  a rolled-back merge announces nothing. A merge that moves no ship announces no hangar room of its
+  own; the dropped duplicates and the reconcile announce theirs as every reconcile does.
 - **Ship-type merge.** The merge is a catalogue trigger: `ShipTypeMergeService` takes the
   loaner-grants lock exclusively before it locks a ship-type row; a P4K import that will merge
   twins takes it before its first ship-type write, decided from a plan that writes nothing, and
@@ -317,8 +326,13 @@ follow the merges by the same rule (REQ-HANGAR-044).
 - [x] An account merge moves a loaner only the source held with its state and assignment, keeps the
   target's of a type both held and drops the source's, with the gap notice when it was assigned;
   the target is reconciled afterwards.
+- [x] The gap notice of a dropped, assigned loaner whose unit the source is responsible for reaches
+  the target account; a unit another member is responsible for tells that member.
 - [x] `USER_MERGED` counts the loaners moved and dropped, and the dropped one is in
   `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`.
+- [x] After an account merge commits, both accounts' own hangars, the overview of every unit holding
+  a moved ship and `hangar-units` hear `ships` once; a unit holding only the target's ships hears
+  nothing.
 - [x] A ship-type merge moves a loaner of the merged type onto the survivor with its state and
   assignment, and drops it where the member holds one of the survivor, with the gap notice when it
   was assigned.
@@ -326,8 +340,8 @@ follow the merges by the same rule (REQ-HANGAR-044).
   loaners.
 - [x] Both merges take the loaner locks before any ship row.
 
-**Enforced by:** `LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
-`tests/loaner_mass_removal_test.yml` · **Code:** `hangar/internal/LoanerMerges`,
+**Enforced by:** `LoanerAccountMergeIntegrationTest`, `AccountMergeHangarLiveSyncIntegrationTest`,
+`ShipTypeMergeLoanersIntegrationTest`, `tests/loaner_mass_removal_test.yml` · **Code:** `hangar/internal/LoanerMerges`,
 `hangar/internal/HangarUserReassignment`, `hangar/internal/HangarShipTypeReferences`,
 `hangar/internal/LoanerHoldings`, `catalogue/internal/ShipTypeMergeService`,
 `catalogue/internal/loaner/LoanerMatrixApplications`,

@@ -6,7 +6,9 @@
   sind, und zeigt vorher, wie viele Mitglieder Loaner bekämen oder verlören.
 - **Loaner-Matrix: Paare und frühere Revisionen.** Admins schalten einzelne Paare zu oder ab und
   können eine frühere Revision wieder in Kraft setzen. Streicht eine Revision mehr als die Hälfte
-  der Zeilen, wartet sie auf einen Admin, der davon per Hinweis und Benachrichtigung erfährt.
+  der Zeilen, wartet sie auf einen Admin, der davon per Hinweis und Benachrichtigung erfährt. Eine
+  wartende Revision nennt neben jeder neuen und entfallenden Zeile die Paar-Einstellungen, die sie
+  überflüssig macht.
 - **Konzeptschiffe.** Jeder Schiffstyp zeigt seinen Status: „Konzeptschiff“ für ein Schiff, das RSI
   als nicht flugbereit führt, oder „Nicht im Spiel“. Admins legen in den Schiffsdaten je Typ fest,
   ob die Quellen entscheiden oder ob er ein Konzeptschiff oder flugbereit ist.

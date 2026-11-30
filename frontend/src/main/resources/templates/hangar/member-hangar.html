@@ -68,6 +68,7 @@
         <form id="member-hangar-filter-form" class="no-track" role="search" method="get"
               th:action="@{/admin/members/{id}/hangar(id=${memberId})}">
             <div class="toolbar">
+                <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('member-hangar-ship-filter', 'search', ${search}, 'hangar.filter.placeholder')}"></th:block>
                 <th:block th:replace="~{kernel/fragments/components :: segmented(name='kind', labelKey='hangar.kind.label', selected=${kind},
                     options=${ {{value: '', labelKey: 'filter.all'}, {value: 'SHIP', labelKey: 'hangar.kind.ships', count: shipKindCount}, {value: 'LOANER', labelKey: 'hangar.kind.loaners', count: loanerKindCount}} })}"></th:block>
                 <th:block th:replace="~{hangar/fragments/loaner :: hiddenSwitch('member-hangar', ${showHidden}, ${hiddenLoanerCount})}"></th:block>
@@ -182,10 +183,10 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(ships) and error == null and kind == ''}">
+            <th:block th:if="${#lists.isEmpty(ships) and error == null and search == null and kind == ''}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='memberHangar.empty', textKey='memberHangar.empty.text')}"></th:block>
             </th:block>
-            <th:block th:if="${#lists.isEmpty(ships) and error == null and kind != ''}">
+            <th:block th:if="${#lists.isEmpty(ships) and error == null and (search != null or kind != '')}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
                     actionHref=@{/admin/members/{id}/hangar(id=${memberId},size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>

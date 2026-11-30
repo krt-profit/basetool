@@ -28,6 +28,23 @@ import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 /** The type picker's search, which offers a loaner text only flight-ready game types. */
 const SEARCH_URL = '/admin/loaner-matrix/ship-types';
 
+/** The chips of a picker, each with the ship type it stands for. */
+const CHIPS = '[data-loaner-picker-chips] [data-ship-type-id]';
+
+/**
+ * One chip of a type picker.
+ *
+ * @typedef {{ id: string, name: string }} LoanerPickerChip
+ */
+
+/**
+ * The chips a text's picker holds that nobody saved, with the text's version the first of those
+ * edits was made against, by text id; kept across every re-render of the tab (REQ-HANGAR-029).
+ *
+ * @type {Map<string, { version: string, chips: LoanerPickerChip[] }>}
+ */
+const drafts = new Map();
+
 /**
  * Searches the ship types a text of the select's kind may map to (REQ-HANGAR-029).
  *
@@ -65,15 +82,73 @@ export function enhanceLoanerTypePickers(root) {
 }
 
 /**
+ * Reads the chips a picker holds with the names they show.
+ *
+ * @param {Element} scope the picker or an element around it
+ * @returns {LoanerPickerChip[]} the chips in their order
+ */
+function chipsOf(scope) {
+    return Array.from(scope.querySelectorAll(CHIPS)).map((node) => {
+        const chip = /** @type {HTMLElement} */ (node);
+        const name = chip.querySelector('span');
+        return { id: chip.dataset.shipTypeId || '', name: name ? name.textContent || '' : '' };
+    });
+}
+
+/**
  * Reads the ship types a picker holds.
  *
  * @param {Element} scope the picker or an element around it
  * @returns {string[]} the chosen ship type ids in their order
  */
 export function chosenShipTypeIds(scope) {
-    return Array.from(scope.querySelectorAll('[data-loaner-picker-chips] [data-ship-type-id]')).map(
-        (chip) => /** @type {HTMLElement} */ (chip).dataset.shipTypeId || '',
+    return chipsOf(scope).map((chip) => chip.id);
+}
+
+/**
+ * Reads the ship types the server rendered as a picker's chips.
+ *
+ * @param {Element} picker the picker
+ * @returns {string | null} their ids, space-separated; null for a picker without a chip list
+ */
+function savedIds(picker) {
+    const chips = /** @type {HTMLElement | null} */ (
+        picker.querySelector('[data-loaner-picker-chips]')
     );
+    return chips ? chips.dataset.chosen || '' : null;
+}
+
+/**
+ * Tells whether chips hold other ship types than the server rendered for their picker.
+ *
+ * @param {Element} picker the picker
+ * @param {LoanerPickerChip[]} chips the chips to compare
+ * @returns {boolean} true when they differ from the saved ones
+ */
+function unsaved(picker, chips) {
+    const saved = savedIds(picker);
+    return saved !== null && chips.map((chip) => chip.id).join(' ') !== saved;
+}
+
+/**
+ * Tells whether a picker shows: one in a closed editor does not.
+ *
+ * @param {Element} picker the picker
+ * @returns {boolean} true unless an editor around it is hidden
+ */
+function shown(picker) {
+    const editor = /** @type {HTMLElement | null} */ (picker.closest('[data-loaner-editor]'));
+    return !editor || !editor.hidden;
+}
+
+/**
+ * Returns the text row a picker belongs to.
+ *
+ * @param {Element} picker the picker
+ * @returns {HTMLElement | null} the row
+ */
+function textRowOf(picker) {
+    return /** @type {HTMLElement | null} */ (picker.closest('[data-loaner-text]'));
 }
 
 /**
@@ -85,16 +160,69 @@ export function chosenShipTypeIds(scope) {
  * @returns {boolean} true while a shown picker holds chips nobody saved
  */
 export function holdsEditedPicker(container) {
-    return Array.from(container.querySelectorAll('[data-loaner-picker]')).some((node) => {
-        const editor = /** @type {HTMLElement | null} */ (node.closest('[data-loaner-editor]'));
-        const chips = /** @type {HTMLElement | null} */ (
-            node.querySelector('[data-loaner-picker-chips]')
-        );
-        if ((editor && editor.hidden) || !chips) {
-            return false;
+    return Array.from(container.querySelectorAll('[data-loaner-picker]')).some(
+        (picker) => shown(picker) && unsaved(picker, chipsOf(picker)),
+    );
+}
+
+/**
+ * Keeps a picker's chips as its text's draft while they differ from the saved ones and drops the
+ * draft once they match again; a kept draft keeps the version its first edit was made against.
+ *
+ * @param {HTMLElement} picker the picker whose chips changed
+ */
+function remember(picker) {
+    const row = textRowOf(picker);
+    if (!row) {
+        return;
+    }
+    const id = row.dataset.textId || '';
+    const chips = chipsOf(picker);
+    if (!unsaved(picker, chips)) {
+        drafts.delete(id);
+        return;
+    }
+    const kept = drafts.get(id);
+    drafts.set(id, { version: kept ? kept.version : row.dataset.version || '0', chips });
+}
+
+/**
+ * Writes the drafts back into the shown pickers of a re-rendered part of the page, each with the
+ * text's version it was made against, so saving it over a peer's change meets the conflict dialog.
+ * A draft the saved chips now match, and one whose text no shown picker of the page holds, is
+ * dropped.
+ *
+ * @param {ParentNode} root the re-rendered part of the page
+ */
+export function restoreLoanerPickerDrafts(root) {
+    root.querySelectorAll('[data-loaner-picker]').forEach((node) => {
+        const picker = /** @type {HTMLElement} */ (node);
+        const row = textRowOf(picker);
+        const id = row ? row.dataset.textId || '' : '';
+        const draft = drafts.get(id);
+        const list = picker.querySelector('[data-loaner-picker-chips]');
+        if (!row || !draft || !list || !shown(picker)) {
+            return;
         }
-        return chosenShipTypeIds(node).join(' ') !== (chips.dataset.chosen || '');
+        if (!unsaved(picker, draft.chips)) {
+            drafts.delete(id);
+            return;
+        }
+        list.replaceChildren();
+        draft.chips.forEach((chip) => addChip(picker, chip.id, chip.name));
+        row.dataset.version = draft.version;
     });
+    const held = new Set(
+        Array.from(document.querySelectorAll('[data-loaner-picker]'))
+            .filter(shown)
+            .map((picker) => {
+                const row = textRowOf(picker);
+                return row ? row.dataset.textId || '' : '';
+            }),
+    );
+    Array.from(drafts.keys())
+        .filter((id) => !held.has(id))
+        .forEach((id) => drafts.delete(id));
 }
 
 /**
@@ -122,7 +250,8 @@ function addChip(picker, id, name) {
 
 /**
  * Wires every type picker of the page: a type picked in the search joins the chips and the search
- * empties again, and a chip's remove button drops it. The searches are turned into comboboxes by
+ * empties again, and a chip's remove button drops it; either keeps the picker's draft for
+ * {@link restoreLoanerPickerDrafts}. The searches are turned into comboboxes by
  * {@link enhanceLoanerTypePickers} once their picker is shown.
  */
 export function initLoanerTypePickers() {
@@ -140,9 +269,14 @@ export function initLoanerTypePickers() {
             return;
         }
         addChip(picker, chosen.value, chosen.label);
+        remember(picker);
         controller.setValue('');
     });
     krtEvents.on('click', 'loaner-picker-remove', (el) => {
+        const picker = /** @type {HTMLElement | null} */ (el.closest('[data-loaner-picker]'));
         el.closest('[data-ship-type-id]')?.remove();
+        if (picker) {
+            remember(picker);
+        }
     });
 }

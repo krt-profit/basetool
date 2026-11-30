@@ -50,6 +50,7 @@ class LoanerMatrixOverviewServiceTest {
   @Mock private LoanerMatrixApplicationRepository applications;
   @Mock private LoanerMatrixStates states;
   @Mock private LoanerRevisionImpacts impacts;
+  @Mock private LoanerDiffRows diffRows;
   @Mock private LoanerRollbackTargets rollbackTargets;
   @Mock private LoanerPairsService pairs;
 
@@ -123,6 +124,7 @@ class LoanerMatrixOverviewServiceTest {
         texts,
         states,
         impacts,
+        diffRows,
         rollbackTargets,
         pairs);
   }

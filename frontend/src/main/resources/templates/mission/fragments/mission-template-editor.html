@@ -4,6 +4,7 @@
 <section id="mission-template-editor" class="list-panel mission-template-editor" th:fragment="editor"
          aria-labelledby="mission-template-editor-title" hidden
          th:attr="data-create-title=#{missionTemplate.create},data-edit-title=#{missionTemplate.edit},data-hidden-ship-type=#{missionTemplate.shipType.hidden},
+             data-unit-type-refused=#{mission.create.template.unitTypeRefused},
              data-chip-no-longer-in-game=#{catalogue.noLongerInGame},data-chip-concept-ship=#{catalogue.typeStatus.CONCEPT_SHIP},data-chip-not-in-game=#{catalogue.notInGame},data-chip-hidden=#{catalogue.hidden},
              data-part-remove-confirm=#{missionTemplate.part.remove.confirm},data-part-remove-label=#{missionTemplate.part.remove.action},data-cancel-label=#{general.cancel}">
     <header class="card-head mission-template-editor-head">
@@ -272,6 +273,7 @@
                             th:text="${shipType.displayName(#locale)}">Typ</option>
                 </select>
                 <span class="chip chip--warning" data-ship-type-chip data-testid="template-unit-ship-type-chip" hidden></span>
+                <small class="form-hint" data-plan-text="refusedShipType" data-testid="mission-template-unit-type-refused" hidden></small>
             </label>
             <label class="mission-template-unit-frequency">
                 <span th:text="#{mission.unit.frequency}">Frequenz</span>

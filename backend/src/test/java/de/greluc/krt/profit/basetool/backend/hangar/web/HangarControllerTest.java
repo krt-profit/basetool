@@ -30,18 +30,21 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
@@ -76,6 +79,8 @@ import org.springframework.web.multipart.MultipartFile;
 class HangarControllerTest {
 
   @Mock private HangarService hangarService;
+  @Mock private HangarShipOrgUnitService shipOrgUnitService;
+  @Mock private HangarFittedResetService fittedResetService;
   @Mock private HangarUnitOverviewService overviewService;
   @Mock private HangarShipOriginService shipOriginService;
   @Mock private HangarImportService hangarImportService;
@@ -92,6 +97,8 @@ class HangarControllerTest {
     controller =
         new HangarController(
             hangarService,
+            shipOrgUnitService,
+            fittedResetService,
             overviewService,
             shipOriginService,
             hangarImportService,
@@ -377,13 +384,43 @@ class HangarControllerTest {
         .thenReturn(page);
     when(shipMapper.toOwnerDto(s)).thenReturn(d);
 
-    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null, null);
+    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null, null, null);
 
     verify(hangarService)
         .getMyShipsFiltered(
             eq(targetUser), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
     verify(userService, never()).getUserIdFromJwt(any());
     assertThat(result.content()).containsExactly(d);
+  }
+
+  /**
+   * The admin member hangar's search reaches the service with the kind filter, as on „Meine
+   * Schiffe" (REQ-HANGAR-011).
+   */
+  @Test
+  void getUserShips_forwardsTheSearchTermBesideTheKindToTheService() {
+    UUID targetUser = UUID.randomUUID();
+    when(hangarService.getMyShipsFiltered(
+            eq(targetUser),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            eq(ShipKind.LOANER),
+            isNull(),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+
+    controller.getUserShips(targetUser, 0, 50, "Cutlass", ShipKind.LOANER, null);
+
+    verify(hangarService)
+        .getMyShipsFiltered(
+            eq(targetUser),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            eq(ShipKind.LOANER),
+            isNull(),
+            any(Pageable.class));
   }
 
   @Test
@@ -469,7 +506,7 @@ class HangarControllerTest {
   void resetAllFittedStatus_delegatesToService() {
     controller.resetAllFittedStatus();
 
-    verify(hangarService).resetAllFittedStatus();
+    verify(fittedResetService).resetAllFittedStatus();
   }
 
   @Test

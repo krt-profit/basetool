@@ -1985,7 +1985,8 @@ hangar write sets a holdable type: „Meine Schiffe", the admin member hangar an
 sets (REQ-XCH-017). The hangar dialogs read the holdable list (`/api/v1/ship-types?holdable=true`;
 `includeHidden` wins over it). Missions, mission templates and the profit calculation take only an
 offered type and refuse a concept type, as a type and as a ship: a mission unit refuses a ship of
-a concept type unless it is the unit's current ship; the unit-ship picker
+a concept type unless it is the unit's current ship, reading the type's concept mark from the
+database after it locks the ship, whatever its transaction loaded before; the unit-ship picker
 (`GET /api/v1/missions/{id}/unit-ship-options`) leaves the participants' concept ships out, and a
 concept ship a unit of the mission already carries stays among its options; the unit dialogs' type
 list says under it that
@@ -2032,6 +2033,8 @@ does a template unit of one in the template editor (REQ-MISSION-035).
   it from the ship, and stays editable while it keeps its concept type or its concept ship; the
   unit-ship picker leaves concept ships out. *`MissionUnitManagementTest`,
   `MissionUnitShipOptionsTest`.*
+- [x] A mission unit write refuses a ship whose type was marked a concept ship after its
+  transaction loaded the type. *`MissionUnitConceptMarkReadIntegrationTest`.*
 - [x] The profit calculation refuses a concept type and a type that is not offered.
   *`ProfitCalculationServiceTest`.*
 - [x] A hangar write retyping an assigned ship to a concept type releases it from the units of

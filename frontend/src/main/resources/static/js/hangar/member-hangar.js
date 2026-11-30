@@ -36,6 +36,7 @@ import {
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
+import { bindHangarListFilter } from '/js/hangar/hangar-list-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 
@@ -49,8 +50,8 @@ const SHIP_DRAFT_KEY = 'member-hangar-ship';
  * change of one ship or a selection (REQ-HANGAR-012), the origin of a selection (REQ-HANGAR-018)
  * and hiding and showing loaners (REQ-HANGAR-044) write through the member's admin paths, swap the
  * ship list in place and tell the member's open hangar pages through hangar:{memberId}; a change
- * made there refreshes this list the same way. The switch „Ausgeblendete Loaner zeigen" swaps the
- * list in place too.
+ * made there refreshes this list the same way. The search, the kind filter and the switch
+ * „Ausgeblendete Loaner zeigen" filter the list in place as on „Meine Schiffe".
  */
 function initMemberHangar() {
     const root = document.getElementById('member-hangar');
@@ -242,26 +243,14 @@ function initMemberHangar() {
         renderSelection();
     });
 
-    const filterForm = /** @type {HTMLFormElement | null} */ (
-        document.getElementById('member-hangar-filter-form')
-    );
-    if (filterForm && resultsEl) {
-        const form = filterForm;
-        const results = resultsEl;
-        form.addEventListener('change', () => {
-            const params = new URLSearchParams();
-            for (const [key, value] of new FormData(form).entries()) {
-                if (value !== '') params.append(key, String(value));
-            }
-            const query = params.toString();
-            krtFetch.swap({
-                url: `${baseUrl}${query ? `?${query}` : ''}`,
-                container: results,
-                history: true,
-            });
-        });
-        form.addEventListener('submit', (e) => e.preventDefault());
-    }
+    bindHangarListFilter({
+        form: /** @type {HTMLFormElement | null} */ (
+            document.getElementById('member-hangar-filter-form')
+        ),
+        results: resultsEl,
+        searchId: 'member-hangar-ship-filter',
+        listPath: baseUrl,
+    });
 
     /**
      * Chooses a ship type in the picker with its manufacturer filter cleared; bound below.

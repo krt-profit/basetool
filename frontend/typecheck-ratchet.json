@@ -86,6 +86,7 @@
     "hangar": [
       "hangar/hangar-import.js",
       "hangar/hangar-kind-filter.js",
+      "hangar/hangar-list-filter.js",
       "hangar/hangar-squadron.js",
       "hangar/hangar.js",
       "hangar/loaner-dialog.js",
@@ -272,6 +273,7 @@
       "mission/mission-template-draft.js",
       "mission/mission-template-editor.js",
       "mission/mission-template-parts.js",
+      "mission/mission-template-source.js",
       "mission/mission-templates.js",
       "mission/missions.js"
     ],
