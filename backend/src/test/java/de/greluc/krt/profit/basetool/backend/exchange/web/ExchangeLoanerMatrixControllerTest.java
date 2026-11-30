@@ -54,10 +54,8 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -381,7 +379,7 @@ class ExchangeLoanerMatrixControllerTest {
     user.setUsername("matrix-member-" + UUID.randomUUID());
     user.setApprovalStatus(ApprovalStatus.ACTIVE);
     user.setInKeycloak(true);
-    user.setRoles(new HashSet<>(Set.of(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow())));
+    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
     return userRepository.saveAndFlush(user);
   }
 }
