@@ -1266,6 +1266,19 @@ val testShipTypePickerJs =
     )
   }
 
+val testHangarListFilterJs =
+  registerNodeScriptTest(
+    "testHangarListFilterJs",
+    "Regression tests for the hangar lists' filter form: the paused search, the instant controls and the empty state's reset, each swapped in place.",
+    "scripts/hangar-list-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list-filter.js"),
+    )
+  }
+
 val testLoanerMatrixJs =
   registerNodeScriptTest(
     "testLoanerMatrixJs",
@@ -1515,6 +1528,7 @@ tasks.named("check").configure {
     testBlueprintStatsJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
+    testHangarListFilterJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

@@ -30,6 +30,7 @@ import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.SelectOption;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -37,9 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * An admin opens a member's hangar from the member edit page, adds, edits and deletes a ship there
- * and changes the unit of one and of several ships, each in place (REQ-HANGAR-011, REQ-HANGAR-012,
- * REQ-FE-001).
+ * An admin opens a member's hangar from the member edit page, adds, edits and deletes a ship there,
+ * searches the member's ships and changes the unit of one and of several ships, each in place
+ * (REQ-HANGAR-011, REQ-HANGAR-012, REQ-FE-001).
  */
 @Tag("e2e")
 class MemberHangarE2eTest {
@@ -175,6 +176,56 @@ class MemberHangarE2eTest {
             "the member hangar unit changes must not reload the page");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "member-hangar-unit");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * The search of „Meine Schiffe" narrows the member's list and keeps the term in the address bar;
+   * a search without a match offers „Filter zurücksetzen", which brings the list back, each without
+   * a reload (REQ-HANGAR-011).
+   */
+  @Test
+  void searchesTheMembersShipsInPlace() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/admin/members/" + memberId + "/hangar");
+        hideFooter(page);
+        String name = "Admin Search " + UUID.randomUUID().toString().substring(0, 8);
+        addShip(page, name);
+        page.evaluate("window.__krtNoReload = true;");
+
+        Locator search = page.locator("#member-hangar-ship-filter");
+        page.waitForResponse(
+            r -> r.url().contains("fragment=results") && r.url().contains("search=E2E"),
+            () -> search.fill("E2E Ship Type"));
+        assertThat(row(page, name)).isVisible();
+        assertThat(page).hasURL(Pattern.compile(".*[?&]search=E2E.*"));
+
+        page.waitForResponse(
+            r -> r.url().contains("fragment=results") && r.url().contains("search=zzz"),
+            () -> search.fill("zzz-no-such-ship-xyz"));
+        assertThat(page.getByTestId("member-hangar-row")).hasCount(0);
+        page.waitForResponse(
+            r -> r.url().contains("fragment=results") && !r.url().contains("search="),
+            () -> page.getByTestId("empty-state-action").click());
+        assertThat(search).hasValue("");
+        assertThat(row(page, name)).isVisible();
+
+        assertEquals(
+            Boolean.TRUE,
+            page.evaluate("window.__krtNoReload === true"),
+            "the member hangar search must not reload the page");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "member-hangar-search");
         throw failure;
       }
     }

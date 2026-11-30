@@ -45,6 +45,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -403,7 +405,8 @@ public class HangarBackendClient {
 
   /**
    * Reads one page of a member's ships and loaners for the admin member hangar under the filter
-   * „Alle · Schiffe · Loaner" and the hide marks (REQ-HANGAR-011, REQ-HANGAR-042, REQ-HANGAR-044).
+   * „Alle · Schiffe · Loaner", the hide marks and the search term (REQ-HANGAR-011, REQ-HANGAR-042,
+   * REQ-HANGAR-044).
    *
    * @param memberId the hangar's owner
    * @param page zero-based page index
@@ -411,6 +414,7 @@ public class HangarBackendClient {
    * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
    * @param visibility which entries the hide marks let through, or {@code null} for the own ships
    *     and the shown loaners
+   * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
@@ -419,13 +423,14 @@ public class HangarBackendClient {
       int page,
       int size,
       @Nullable HangarEntryKind kind,
-      @Nullable LoanerVisibility visibility) {
+      @Nullable LoanerVisibility visibility,
+      @Nullable String search) {
     UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath(MEMBER_SHIPS)
             .queryParam("page", page)
             .queryParam("size", size);
     addKindAndVisibility(uri, kind, visibility);
-    return backendApiClient.get(uri.build().toUriString(), SHIP_PAGE, memberId);
+    return withSearch(uri, search, SHIP_PAGE, memberId);
   }
 
   /**
@@ -573,12 +578,13 @@ public class HangarBackendClient {
   }
 
   /**
-   * Sends a paged read, adding the search term as a template variable so it is encoded exactly
-   * once; a {@code null} or blank term is left out.
+   * Sends a paged read, adding the search term to {@code uri} as a template variable so it is
+   * encoded exactly once; a {@code null} or blank term is left out.
    *
-   * @param uri the paging URI, carrying only safe values
+   * @param uri the read's URI template, carrying only safe values and the path variables' names
    * @param search the search term, or {@code null}/blank for none
    * @param responseType the decoded page type
+   * @param pathVariables the values of the template's path variables, in order
    * @param <T> the page type
    * @return the page, or {@code null} when the backend sent no body
    */
@@ -586,12 +592,16 @@ public class HangarBackendClient {
   private <T> T withSearch(
       @NotNull UriComponentsBuilder uri,
       @Nullable String search,
-      @NotNull ParameterizedTypeReference<T> responseType) {
-    String base = uri.toUriString();
-    if (search == null || search.isBlank()) {
-      return backendApiClient.get(base, responseType);
+      @NotNull ParameterizedTypeReference<T> responseType,
+      @NotNull Object... pathVariables) {
+    List<Object> variables = new ArrayList<>(Arrays.asList(pathVariables));
+    if (search != null && !search.isBlank()) {
+      uri.queryParam("search", "{search}");
+      variables.add(search);
     }
-    String separator = base.indexOf('?') >= 0 ? "&" : "?";
-    return backendApiClient.get(base + separator + "search={search}", responseType, search);
+    String template = uri.build().toUriString();
+    return variables.isEmpty()
+        ? backendApiClient.get(template, responseType)
+        : backendApiClient.get(template, responseType, variables.toArray());
   }
 }
