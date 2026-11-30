@@ -23,8 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerImpactPreview;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncAggregate;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunStatus;
@@ -51,8 +49,9 @@ class LoanerMatrixOverviewServiceTest {
   @Mock private LoanerMatrixTextReads texts;
   @Mock private LoanerMatrixApplicationRepository applications;
   @Mock private LoanerMatrixStates states;
-  @Mock private ShipTypeRepository shipTypes;
-  @Mock private LoanerImpactPreview impactPreview;
+  @Mock private LoanerRevisionImpacts impacts;
+  @Mock private LoanerRollbackTargets rollbackTargets;
+  @Mock private LoanerPairsService pairs;
 
   @Test
   void theOverviewNamesTheLastReadTheNextScheduledOneAndTheRevisions() {
@@ -94,7 +93,7 @@ class LoanerMatrixOverviewServiceTest {
                 new LoanerMatrixSchedule.LastAttempt(run.getId(), run.getStartedAt())));
     assertThat(overview.revisionCount()).isEqualTo(1);
     assertThat(overview.revisions())
-        .containsExactly(new LoanerRevisionHistoryDto(revision, null, null));
+        .containsExactly(new LoanerRevisionHistoryDto(revision, null, null, false));
     assertThat(overview.pending()).isNull();
     assertThat(overview.applied()).isNull();
     assertThat(overview.textCount()).isEqualTo(21);
@@ -123,8 +122,9 @@ class LoanerMatrixOverviewServiceTest {
         properties(enabled),
         texts,
         states,
-        shipTypes,
-        impactPreview);
+        impacts,
+        rollbackTargets,
+        pairs);
   }
 
   private static LoanerMatrixSchedule schedule(boolean enabled) {

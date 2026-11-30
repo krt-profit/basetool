@@ -91,6 +91,24 @@ public final class CatalogueMetricNames {
   /** {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the confirmed loaner texts that rest. */
   public static final String LOANER_FLAG_MAPPING_RESTING = "mapping_resting";
 
+  /**
+   * {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the pairs in force on the tab „Paare" that rest,
+   * their loaner no flight-ready game type or their granting type no concept ship (REQ-HANGAR-038).
+   */
+  public static final String LOANER_FLAG_PAIR_RESTING = "pair_resting";
+
+  /**
+   * {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the pair overrides set to grant that the applied
+   * revision names by now, „Artikel deckt ab" (REQ-HANGAR-038).
+   */
+  public static final String LOANER_FLAG_OVERRIDE_COVERED = "override_covered";
+
+  /**
+   * {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the pair overrides set not to grant that the
+   * applied or the waiting revision no longer names, „Greift nicht mehr" (REQ-HANGAR-038).
+   */
+  public static final String LOANER_FLAG_OVERRIDE_NO_LONGER_APPLIES = "override_no_longer_applies";
+
   /** Counter {@code basetool_sync_events_total} — tags {@code source}, {@code event_type}. */
   public static final String SYNC_EVENTS = "basetool.sync.events";
 

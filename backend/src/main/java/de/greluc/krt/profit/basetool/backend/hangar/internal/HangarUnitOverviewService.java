@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerPair;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
@@ -29,6 +33,9 @@ import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,22 +54,31 @@ import org.springframework.transaction.annotation.Transactional;
  * flugbereit" of the held concept ships, both in the caller's unit-overview scope and under one
  * search. Counts and owner rows use the same {@link ScopePredicate}, so no ship outside the scope
  * is surfaced; the owner rows cover only the ships of units in which the caller holds officer
- * reach, and whether the caller sees them at all is decided by the controller.
+ * reach, and whether the caller sees them at all is decided by the controller. A loaner counts as a
+ * ship of its type in its own unit; its owner row marks it a loaner and never names the type that
+ * grants it.
  */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class HangarUnitOverviewService {
 
+  /** The order of a concept type's loaners in the box. */
+  private static final Comparator<ShipType> BY_NAME =
+      Comparator.comparing(ShipType::getName, String.CASE_INSENSITIVE_ORDER);
+
   private final ShipRepository shipRepository;
+  private final ShipTypeRepository shipTypeRepository;
   private final ShipTypeMapper shipTypeMapper;
+  private final LoanerGrants loanerGrants;
   private final RequestScopeResolver requestScopeResolver;
   private final AccessGateService accessGateService;
   private final HangarRelocationGuard relocationGuard;
 
   /**
-   * Returns one page of the type rows: per ship type that is no concept ship, its ship count and
-   * fitted count, optionally with the owner rows.
+   * Returns one page of the type rows: per ship type that is no concept ship, its ship count with
+   * its loaners, its fitted count and how many of the ships are loaners, optionally with the owner
+   * rows.
    *
    * @param pageable page request (sortable by {@code shipType.name})
    * @param includeOwnerDetails whether to load the owner rows
@@ -89,14 +105,16 @@ public class HangarUnitOverviewService {
       return new SquadronShipOverviewDto(
           shipTypeMapper.toDto(type),
           ((Number) row[1]).longValue(),
-          row[2] != null ? ((Number) row[2]).longValue() : 0L,
+          countOf(row[2]),
+          countOf(row[3]),
           ownersOf(owners, type));
     });
   }
 
   /**
-   * Returns the box „Nicht flugbereit": per concept ship type with ships in scope, its ship count,
-   * optionally with the owner rows. The box is not paged; the number of concept types bounds it.
+   * Returns the box „Nicht flugbereit": per concept ship type with ships in scope, its ship count
+   * and the loaners it grants under the applied loaner matrix, optionally with the owner rows. The
+   * box is not paged; the number of concept types bounds it.
    *
    * @param includeOwnerDetails whether to load the owner rows
    * @param query optional ship-type/manufacturer name filter; {@code null} or blank means no filter
@@ -112,17 +130,53 @@ public class HangarUnitOverviewService {
             scope.activeOrgUnitId(),
             scope.memberOrgUnitIds(),
             normalized(query));
+    List<ShipType> types = rows.stream().map(ShipTypeCount::shipType).toList();
+    Map<UUID, List<ShipTypeDto>> grants = grantsOf(types);
     Map<UUID, List<SquadronShipDetailDto>> owners =
-        includeOwnerDetails
-            ? ownerRows(scope, rows.stream().map(ShipTypeCount::shipType).toList())
-            : null;
+        includeOwnerDetails ? ownerRows(scope, types) : null;
     return rows.stream()
         .map(row ->
             new SquadronConceptShipDto(
                 shipTypeMapper.toDto(row.shipType()),
                 row.count(),
+                grants.getOrDefault(row.shipType().getId(), List.of()),
                 ownersOf(owners, row.shipType())))
         .toList();
+  }
+
+  /**
+   * Reads the loaners the given concept types grant under the applied loaner matrix, from the
+   * catalogue alone: what the members hold plays no part.
+   *
+   * @param conceptTypes the concept types of the box
+   * @return each granting type's loaner types in name order; a type granting none has no entry
+   */
+  @NotNull
+  private Map<UUID, List<ShipTypeDto>> grantsOf(@NotNull List<ShipType> conceptTypes) {
+    if (conceptTypes.isEmpty()) {
+      return Map.of();
+    }
+    Set<LoanerPair> pairs =
+        loanerGrants.grantedBy(conceptTypes.stream().map(ShipType::getId).toList());
+    if (pairs.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, List<UUID>> grantersByLoaner =
+        pairs.stream()
+            .collect(
+                Collectors.groupingBy(
+                    LoanerPair::loanerTypeId,
+                    Collectors.mapping(LoanerPair::shipTypeId, Collectors.toList())));
+    Map<UUID, List<ShipTypeDto>> grants = new HashMap<>();
+    shipTypeRepository.findAllById(grantersByLoaner.keySet()).stream()
+        .sorted(BY_NAME)
+        .forEach(loaner -> {
+          ShipTypeDto dto = shipTypeMapper.toDto(loaner);
+          grantersByLoaner
+              .getOrDefault(loaner.getId(), List.of())
+              .forEach(granter -> grants.computeIfAbsent(granter, _ -> new ArrayList<>()).add(dto));
+        });
+    return grants;
   }
 
   /**
@@ -157,8 +211,20 @@ public class HangarUnitOverviewService {
                             ship.getOwner().getEffectiveName(),
                             ship.getLocation() != null ? ship.getLocation().getName() : null,
                             ship.isFitted(),
-                            relocationPending.contains(ship.getId())),
+                            relocationPending.contains(ship.getId()),
+                            ship.isLoaner()),
                     Collectors.toList())));
+  }
+
+  /**
+   * Reads one count column of an aggregate row; a {@code SUM} over no matching ship is {@code
+   * null}.
+   *
+   * @param column the column's value
+   * @return the count, {@code 0} for {@code null}
+   */
+  private static long countOf(@Nullable Object column) {
+    return column != null ? ((Number) column).longValue() : 0L;
   }
 
   /**

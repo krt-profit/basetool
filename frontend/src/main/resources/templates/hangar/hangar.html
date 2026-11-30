@@ -260,8 +260,11 @@
                                             <span class="cell-title" th:text="${item.shipType.displayName(#locale)}">Cutlass Black</span>
                                             <span th:if="${item.shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
                                             <span th:if="${item.shipType.notInGame and !item.shipType.noLongerInGame}" class="chip chip--warning" data-testid="not-in-game" th:text="#{catalogue.notInGame}">Nicht im Spiel</span>
-                                            <span class="cell-sub" th:if="${item.shipType.manufacturer != null}"
-                                                  th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span>
+                                            <span class="cell-sub" th:if="${item.shipType.manufacturer != null or item.loanerCount > 0}"
+                                                  ><span th:if="${item.shipType.manufacturer != null}" th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span
+                                                  ><th:block th:if="${item.shipType.manufacturer != null and item.loanerCount > 0}"> &middot; </th:block
+                                                  ><span th:if="${item.loanerCount > 0}" data-testid="squadron-loaner-count"
+                                                         th:text="#{hangar.squadron.loanerCount(${item.loanerCount})}">davon 1 Loaner</span></span>
                                             <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${item.shipType.manufacturer})}"></span>
                                         </span>
                                     </div>
@@ -277,7 +280,9 @@
                         </tbody>
                         <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden>
                             <tr th:each="detail : ${item.details}" class="hangar-tree__owner" data-testid="squadron-owner-row">
-                                <td><span class="hangar-tree__owner-name" th:text="${detail.ownerName}">greluc</span>
+                                <td><span class="hangar-tree__owner-name"><span th:text="${detail.ownerName}">greluc</span
+                                          ><span th:if="${detail.loaner}" class="chip chip--info hangar-tree__owner-chip" data-testid="squadron-owner-loaner"
+                                                 th:text="#{hangar.ship.origin.LOANER}">Loaner</span></span>
                                     <span th:if="${detail.relocationPending}" class="chip chip--warning" data-testid="relocation-pending-chip"
                                           th:title="#{patchChange.relocationPending.title}" th:text="#{patchChange.relocationPending.chip}">Umzug ausstehend</span></td>
                                 <td class="num hangar-tree__owner-gap"></td>
@@ -337,8 +342,11 @@
                                             <span class="hangar-tree__name">
                                                 <span class="cell-title" th:text="${item.shipType.displayName(#locale)}">Kraken</span>
                                                 <th:block th:replace="~{catalogue/fragments/type-status :: chip(${item.shipType})}"></th:block>
-                                                <span class="cell-sub" th:if="${item.shipType.manufacturer != null}"
-                                                      th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span>
+                                                <span class="cell-sub" th:if="${item.shipType.manufacturer != null or !#lists.isEmpty(item.grants)}"
+                                                      ><span th:if="${item.shipType.manufacturer != null}" th:text="${item.shipType.manufacturer.displayName(#locale)}">Drake</span
+                                                      ><th:block th:if="${item.shipType.manufacturer != null and !#lists.isEmpty(item.grants)}"> &middot; </th:block
+                                                      ><span th:unless="${#lists.isEmpty(item.grants)}" data-testid="squadron-concept-grants"
+                                                             th:text="#{hangar.squadron.concepts.grants(${#strings.listJoin(item.grants.![displayName(#locale)], ', ')})}">gew&auml;hrt Polaris, Mole</span></span>
                                                 <span th:replace="~{catalogue/fragments/manufacturer-mark :: mark(${item.shipType.manufacturer})}"></span>
                                             </span>
                                         </div>

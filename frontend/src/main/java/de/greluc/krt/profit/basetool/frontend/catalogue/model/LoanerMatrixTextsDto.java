@@ -26,14 +26,18 @@ import java.util.List;
  * Frontend mirror of the tab „Texte" of the page „Loaner-Matrix" (REQ-HANGAR-029).
  *
  * @param revisionCount how many revisions are kept, for the tab „Revisionen"
+ * @param pairTypeCount how many granting types the tab „Paare" lists
  * @param counts the texts per state
  * @param texts every text, ship texts first, each kind by text
  */
 @DtoMirror
 public record LoanerMatrixTextsDto(
-    long revisionCount, LoanerTextCountsDto counts, List<LoanerMatrixTextDto> texts) {
+    long revisionCount,
+    long pairTypeCount,
+    LoanerTextCountsDto counts,
+    List<LoanerMatrixTextDto> texts) {
 
   /** The tab shown when the backend is unreachable: no text. */
   public static final LoanerMatrixTextsDto EMPTY =
-      new LoanerMatrixTextsDto(0, LoanerTextCountsDto.NONE, List.of());
+      new LoanerMatrixTextsDto(0, 0, LoanerTextCountsDto.NONE, List.of());
 }

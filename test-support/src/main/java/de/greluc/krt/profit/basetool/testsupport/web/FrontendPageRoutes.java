@@ -105,6 +105,7 @@ public final class FrontendPageRoutes {
           "/admin/sync-reports/rsi",
           "/admin/loaner-matrix",
           "/admin/loaner-matrix/texts",
+          "/admin/loaner-matrix/pairs",
           "/admin/terms",
           "/members",
           "/admin/settings",

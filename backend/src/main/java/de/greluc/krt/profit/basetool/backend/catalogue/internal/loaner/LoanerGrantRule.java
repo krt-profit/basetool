@@ -76,24 +76,25 @@ final class LoanerGrantRule {
   }
 
   /**
-   * Builds the grants of a revision that is not in force, read through the current mappings, for
-   * the dry run of a pending revision.
+   * Builds the grants of a revision that is not in force, read through the current mappings and the
+   * current pair overrides, for the dry run of a pending revision or a rollback.
    *
    * @param candidate the revision's reading
+   * @param overrides the pair overrides that overrule the article
    * @param shipTypes the ship type repository, inside the caller's transaction
    * @return its grants, by the granting ship types asked about
    */
   static @NotNull LoanerGrants of(
-      @NotNull ResolvedLoanerMatrix candidate, @NotNull ShipTypeRepository shipTypes) {
+      @NotNull ResolvedLoanerMatrix candidate,
+      @NotNull LoanerPairOverrideSet overrides,
+      @NotNull ShipTypeRepository shipTypes) {
     Set<UUID> granting = candidate.grantingTypes();
     Set<LoanerPair> pairs = candidate.pairs();
-    return shipTypeIds -> {
-      Set<UUID> asked = Set.copyOf(shipTypeIds);
-      return granted(
-          pairs.stream().filter(pair -> asked.contains(pair.shipTypeId())).toList(),
-          shipTypes,
-          shipType -> granting.contains(shipType.getId()));
-    };
+    return shipTypeIds ->
+        granted(
+            overrides.effective(pairs, Set.copyOf(shipTypeIds)),
+            shipTypes,
+            shipType -> granting.contains(shipType.getId()));
   }
 
   /**

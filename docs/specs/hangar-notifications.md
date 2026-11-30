@@ -133,10 +133,10 @@ Fleetview entry. When a reconcile (REQ-HANGAR-036) gives a member loaner types o
 reconcile, naming every such newly held loaner type in `loanerTypes` (type names only, in name
 order). Every reconcile trigger sends it except the member's own hangar import, whose result dialog
 lists the candidates instead („Im Hangar, vermutlich frühere Loaner", REQ-HANGAR-015), and the
-account erasure, which adds no loaner: the first revision applied and every later one, a mapping
-edit, a concept mark or override, a ship-type or account merge (REQ-HANGAR-041), a concept ship
-added or retyped by the member or an administrator, an Exchange write and the daily repair run
-(`LoanerTrigger#hintsFormerLoaners`).
+account erasure, which adds no loaner: the first revision applied and every later one or a
+rollback, a mapping edit, a pair override (REQ-HANGAR-038), a concept mark or override, a
+ship-type or account merge (REQ-HANGAR-041), a concept ship added or retyped by the member or an
+administrator, an Exchange write and the daily repair run (`LoanerTrigger#hintsFormerLoaners`).
 Nothing marks a member as told, so a loaner type held anew later tells them again; nothing is
 deleted automatically. On a catalogue trigger it arrives beside `HANGAR_CHANGED_BY_CATALOGUE`
 (REQ-HANGAR-030). The default rule (`V467`) notifies that member (`EVENT_RECIPIENT`) and does not

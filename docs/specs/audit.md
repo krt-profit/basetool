@@ -338,11 +338,11 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
   loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
   `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
-  `MAPPING`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE` or `REPAIR` (the daily repair run) — and `added` /
-  `removed` as ship-type ids and `detachedUnits`; the actor is whoever started the trigger,
-  `system` for an automatically applied revision and for the repair run; a merge records the
-  duplicate loaner it drops the same way, against the account whose row it was, REQ-HANGAR-041).
-  The admin paths on another member's hangar
+  `MAPPING`, `PAIR_OVERRIDE`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE` or `REPAIR` (the daily repair
+  run) — and `added` / `removed` as ship-type ids and `detachedUnits`; the actor is whoever
+  started the trigger, `system` for an automatically applied revision and for the repair run; a
+  merge records the duplicate loaner it drops the same way, against the account whose row it was,
+  REQ-HANGAR-041). The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
   a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
@@ -657,14 +657,22 @@ The coverage list holds the **Katalog** area
     and comma-separated. A write that changes nothing records nothing;
   - `CATALOGUE_LOANER_REVISION_APPLIED`, a kept loaner matrix revision coming into force
     (REQ-HANGAR-031), no target user, subject the revision, labelled by its "Last Updated" stamp;
-    details `mode` (`AUTOMATIC` or `PAST_THRESHOLD`), `rows`, `added` and `dropped` (the row counts
-    against the revision in force before) and `previous` (that revision's id, absent for the first),
-    then the loaner totals `members`, `loanersAdded` and `loanersRemoved` of the reconcile the apply
-    runs (REQ-HANGAR-036); the mapping writes' `CATALOGUE_LOANER_TEXT_*` events, the override's
-    `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` and `CATALOGUE_P4K_APPLIED` end with the same
-    three totals, every text of one confirmation by selection with the totals of its one reconcile.
-    The actor is `system` for an automatic apply, also when an administrator's last confirmation or
-    "read now" started it, and the administrator for a release past the half-rows threshold;
+    details `mode` (`AUTOMATIC`, `PAST_THRESHOLD` or `ROLLBACK`, REQ-HANGAR-039), `rows`, `added`
+    and `dropped` (the row counts against the revision in force before) and `previous` (that
+    revision's id, absent for the first), then the loaner totals `members`, `loanersAdded` and
+    `loanersRemoved` of the reconcile the apply runs (REQ-HANGAR-036); the mapping writes'
+    `CATALOGUE_LOANER_TEXT_*` events, the pair overrides' `CATALOGUE_LOANER_PAIR_OVERRIDE_*`
+    events, the override's `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` and
+    `CATALOGUE_P4K_APPLIED` end with the same three totals, every text of one confirmation by
+    selection with the totals of its one reconcile. The actor is `system` for an automatic apply,
+    also when an administrator's last confirmation or "read now" started it, and the administrator
+    for a release past the half-rows threshold and a rollback;
+  - `CATALOGUE_LOANER_PAIR_OVERRIDE_SET` and `CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED`, an
+    administrator setting a loaner pair to *Grant* or *Do not grant*, or back to *Automatic*
+    (REQ-HANGAR-038), no target user; the subject is the pair's override row, labelled like
+    „Kraken → Polaris" from the two ship type names; the details carry `shipType` and `loanerType`
+    (the ids), `from` and `to` (the settings) and the loaner totals `members`, `loanersAdded` and
+    `loanersRemoved` of its reconcile. A write that repeats the pair's setting records nothing;
   - `CATALOGUE_MANUFACTURER_MERGED`, one event per manufacturer row only UEX created that the UEX
     sync merges into the row of its brand holding the P4K GUID (REQ-DATA-045), actor `system`,
     subject the surviving row, labelled by its name, recorded in the merge's transaction with
@@ -743,6 +751,10 @@ counts them (REQ-OBS-011).
 - [x] Confirming, remapping, ignoring and mapping an ignored loaner matrix text each record their
   own event with the types before and after, one per text in a confirmation by selection
   (`LoanerTextMappingsIntegrationTest`).
+- [x] Setting and clearing a loaner pair override record their events with the settings and the
+  loaner totals, and a repeated setting records nothing (`LoanerPairOverridesIntegrationTest`); a
+  rollback records `CATALOGUE_LOANER_REVISION_APPLIED` with `mode=ROLLBACK` under the
+  administrator (`LoanerMatrixRollbackIntegrationTest`).
 - [x] Each merged UEX manufacturer twin records one `CATALOGUE_MANUFACTURER_MERGED` event with the
   moved references (`ManufacturerUexTwinSyncIntegrationTest`).
 - [x] Each merged UEX commodity twin records one `CATALOGUE_MATERIAL_MERGED` event, and each moved

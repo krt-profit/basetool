@@ -105,6 +105,34 @@ class ShipRepositoryUnitOverviewTest {
   }
 
   @Test
+  void aLoanerCountsAsAShipOfItsTypeInItsOwnUnit_andTheRowNamesHowManyAreLoaners() {
+    ship(arrow, alpha, false);
+    loaner(owner, arrow, alpha, true);
+    loaner(otherOwner(), arrow, bravo, true);
+
+    Page<Object[]> rows = typeRows(false, alpha.getId(), Set.of(), TAG);
+
+    assertThat(rows.getTotalElements()).isEqualTo(1L);
+    assertThat(rows.getContent())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row[0]).isEqualTo(arrow);
+          assertThat(((Number) row[1]).longValue()).as("an own Arrow and a loaner").isEqualTo(2L);
+          assertThat(((Number) row[2]).longValue()).as("the fitted loaner").isEqualTo(1L);
+          assertThat(((Number) row[3]).longValue()).as("davon Loaner").isEqualTo(1L);
+        });
+  }
+
+  @Test
+  void aTypeRowWithoutALoanerNamesNone() {
+    ship(arrow, alpha, true);
+
+    assertThat(typeRows(false, alpha.getId(), Set.of(), TAG).getContent())
+        .singleElement()
+        .satisfies(row -> assertThat(((Number) row[3]).longValue()).isZero());
+  }
+
+  @Test
   void theConceptAggregateGivesOneRowPerConceptTypeInNameOrder() {
     ship(odin, alpha, false);
     ship(kraken, alpha, false);
@@ -155,6 +183,21 @@ class ShipRepositoryUnitOverviewTest {
     assertThat(shipRepository.findOrgUnitIdsByShipTypeId(kraken.getId()))
         .containsExactlyInAnyOrder(alpha.getId(), bravo.getId(), null);
     assertThat(shipRepository.findOrgUnitIdsByShipTypeId(arrow.getId())).isEmpty();
+  }
+
+  @Test
+  void theUnitsHoldingAConceptShipNameEveryOneAndANullForAShipWithoutOne() {
+    ship(kraken, alpha, false);
+    ship(odin, alpha, false);
+    ship(odin, null, false);
+    ship(arrow, bravo, false);
+    shipRepository.flush();
+
+    assertThat(shipRepository.findOrgUnitIdsOfConceptShips())
+        .contains(alpha.getId())
+        .containsNull()
+        .doesNotContain(bravo.getId())
+        .doesNotHaveDuplicates();
   }
 
   /**
@@ -221,5 +264,25 @@ class ShipRepositoryUnitOverviewTest {
     ship.setOwner(owner);
     ship.setOwningOrgUnit(unit);
     shipRepository.save(ship);
+  }
+
+  /** Saves a loaner row the reconciler keeps: no name, no insurance, the origin {@code LOANER}. */
+  private void loaner(
+      @NotNull User member, @NotNull ShipType type, @Nullable OrgUnit unit, boolean fitted) {
+    Ship loaner = new Ship();
+    loaner.setShipType(type);
+    loaner.setInsurance(null);
+    loaner.setOrigin(ShipOrigin.LOANER);
+    loaner.setFitted(fitted);
+    loaner.setOwner(member);
+    loaner.setOwningOrgUnit(unit);
+    shipRepository.save(loaner);
+  }
+
+  private User otherOwner() {
+    User other = new User();
+    other.setId(UUID.randomUUID());
+    other.setUsername("overview-" + UUID.randomUUID());
+    return userRepository.save(other);
   }
 }

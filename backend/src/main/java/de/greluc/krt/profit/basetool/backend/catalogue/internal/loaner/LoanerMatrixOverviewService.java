@@ -19,15 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerImpact;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerImpactPreview;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunDto;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Reads the tab „Revisionen" of the page „Loaner-Matrix" and its banner (REQ-HANGAR-026,
  * REQ-HANGAR-029, REQ-HANGAR-033); the waiting revision's line „Wirkung" is the dry run of applying
- * it, computed on every read (REQ-HANGAR-037).
+ * it, computed on every read (REQ-HANGAR-037), and the history marks the revisions an administrator
+ * may put in force again (REQ-HANGAR-039).
  */
 @Service
 @RequiredArgsConstructor
@@ -57,9 +55,9 @@ public class LoanerMatrixOverviewService {
   private final LoanerMatrixProperties properties;
   private final LoanerMatrixTextReads texts;
   private final LoanerMatrixStates states;
-  private final ShipTypeRepository shipTypes;
-  private final LoanerImpactPreview impactPreview;
-  private final Clock clock = Clock.systemUTC();
+  private final LoanerRevisionImpacts impacts;
+  private final LoanerRollbackTargets rollbackTargets;
+  private final LoanerPairsService pairs;
 
   /**
    * Reads the last read, the next scheduled one, the waiting revision with its diff, the revision
@@ -87,6 +85,7 @@ public class LoanerMatrixOverviewService {
         revisions.count(),
         history(listed, state),
         texts.count(),
+        pairs.grantingTypeCount(),
         listed.isEmpty() ? List.of() : texts.openTextsOf(listed.getFirst().id()));
   }
 
@@ -113,12 +112,8 @@ public class LoanerMatrixOverviewService {
     if (waiting == null || pending == null) {
       return null;
     }
-    LoanerImpact impact = impactPreview.preview(LoanerGrantRule.of(pending.matrix(), shipTypes));
     return new LoanerMatrixPendingDto(
-        waiting,
-        pending.diff().added(),
-        pending.diff().dropped(),
-        LoanerImpactDto.of(impact, clock.instant()));
+        waiting, pending.diff().added(), pending.diff().dropped(), impacts.of(pending.matrix()));
   }
 
   /**
@@ -137,7 +132,8 @@ public class LoanerMatrixOverviewService {
   }
 
   /**
-   * Gives each listed revision its state and last application.
+   * Gives each listed revision its state, its last application and whether an administrator may put
+   * it in force again.
    *
    * @param listed the listed revisions, newest first
    * @param state the matrix as it stands
@@ -152,13 +148,17 @@ public class LoanerMatrixOverviewService {
     UUID inForceId = inForce == null ? null : inForce.revision().getId();
     LoanerMatrixWaitingDto waiting = state.waiting();
     UUID waitingId = waiting == null ? null : waiting.revision().id();
+    Set<UUID> applicable =
+        rollbackTargets.applicable(
+            state, listed.stream().map(LoanerMatrixRevisionDto::id).toList());
     return listed.stream()
         .map(revision -> {
           LoanerMatrixApplication application = lastApplied.get(revision.id());
           return new LoanerRevisionHistoryDto(
               revision,
               stateOf(revision.id(), inForceId, waitingId, application != null),
-              application == null ? null : LoanerApplicationDto.of(application));
+              application == null ? null : LoanerApplicationDto.of(application),
+              applicable.contains(revision.id()));
         })
         .toList();
   }

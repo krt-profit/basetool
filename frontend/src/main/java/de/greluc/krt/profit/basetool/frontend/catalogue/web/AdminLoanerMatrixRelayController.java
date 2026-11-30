@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerPairOverrideRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerShipTypeOptionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextIgnoreRequest;
@@ -45,9 +46,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * AJAX relay of the page „Loaner-Matrix" to {@code /api/v1/catalog/admin/loaner-matrix}: "read
- * now", applying a revision past the half-rows threshold, the type picker's search and the texts'
- * mapping writes (REQ-HANGAR-025…033). A backend refusal is relayed as {@code
- * application/problem+json} with the backend's status and code.
+ * now", applying a revision past the half-rows threshold, the rollback with its dry run, the type
+ * picker's search, the texts' mapping writes and the pair overrides (REQ-HANGAR-025…033,
+ * REQ-HANGAR-038…040). A backend refusal is relayed as {@code application/problem+json} with the
+ * backend's status and code.
  */
 @RestController
 @RequestMapping(AdminLoanerMatrixPageController.PATH)
@@ -88,6 +90,52 @@ public class AdminLoanerMatrixRelayController {
         log,
         "apply loaner matrix revision (ajax)",
         () -> ResponseEntity.ok(loanerMatrixClient.applyRevision(id)));
+  }
+
+  /**
+   * Relays the dry run of putting an earlier kept revision in force again, for the danger
+   * confirmation; one that cannot be applied again answers {@code 409}.
+   *
+   * @param id the revision
+   * @return the dry run, or the relayed backend {@code problem+json}
+   */
+  @GetMapping(value = "/revisions/{id}/impact", headers = XHR)
+  public ResponseEntity<Object> rollbackImpact(@PathVariable @NotNull UUID id) {
+    return relay(
+        log,
+        "preview loaner matrix rollback (ajax)",
+        () -> ResponseEntity.ok(loanerMatrixClient.rollbackImpact(id)));
+  }
+
+  /**
+   * Relays putting an earlier kept revision in force again; one that cannot be applied again
+   * answers {@code 409}.
+   *
+   * @param id the revision the administrator confirmed
+   * @return the revision with what the rollback did, or the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/revisions/{id}/rollback", headers = XHR)
+  public ResponseEntity<Object> rollback(@PathVariable @NotNull UUID id) {
+    return relay(
+        log,
+        "roll loaner matrix back (ajax)",
+        () -> ResponseEntity.ok(loanerMatrixClient.rollback(id)));
+  }
+
+  /**
+   * Relays setting or clearing the override of one pair; a stale counter answers {@code 409}, a
+   * broken entry check {@code 400}.
+   *
+   * @param request the pair, the setting and the counter the page last showed
+   * @return the pair after the write with its effect, or the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/pairs", headers = XHR)
+  public ResponseEntity<Object> setPairOverride(
+      @RequestBody @Valid @NotNull LoanerPairOverrideRequest request) {
+    return relay(
+        log,
+        "set loaner pair override (ajax)",
+        () -> ResponseEntity.ok(loanerMatrixClient.setPairOverride(request)));
   }
 
   /**

@@ -117,7 +117,8 @@ and `catalogue.api.PossibleLoanerTypes` (every resolved pair, CCU Game's reading
 the catalogue the same way up the ranks: a catalogue trigger that moves the loaner grants calls
 `catalogue.api.LoanerGrantsObserver` (`@ObserverSpi`) after its status observers and records the
 totals it returns, and the waiting revision's dry run asks `catalogue.api.LoanerImpactPreview`;
-the hangar implements both (`HangarCatalogueLoaners`, `HangarLoanerPreview`, REQ-HANGAR-036,
+the hangar implements both (`HangarCatalogueLoaners` and the unit overview's
+`HangarLoanerGrantsLiveSync`, `HangarLoanerPreview`, REQ-HANGAR-013, REQ-HANGAR-036,
 REQ-HANGAR-037).
 
 A violation is reported once per class edge, folded onto source types, as

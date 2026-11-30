@@ -72,7 +72,7 @@ class ShipQuickAccessSearchContributorTest {
     when(hangarClient.squadronOverview(0, 5, "cutl"))
         .thenReturn(
             new PageResponse<>(
-                List.of(new SquadronShipOverviewDto(type, 2, 1, List.of())),
+                List.of(new SquadronShipOverviewDto(type, 2, 1, 0, List.of())),
                 0,
                 5,
                 1,

@@ -23,7 +23,19 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 
-/** Data transfer record carrying Squadron Ship Overview payload. */
+/**
+ * One ship type on the unit hangar overview (REQ-HANGAR-001).
+ *
+ * @param shipType the ship type
+ * @param count how many ships of the type the scope holds, its loaners included
+ * @param fittedCount how many of them are fitted
+ * @param loanerCount how many of them are loaners, shown as „davon n Loaner"
+ * @param details the owner rows, or {@code null} when the caller sees no owner details
+ */
 @DtoMirror
 public record SquadronShipOverviewDto(
-    ShipTypeDto shipType, long count, long fittedCount, List<SquadronShipDetailDto> details) {}
+    ShipTypeDto shipType,
+    long count,
+    long fittedCount,
+    long loanerCount,
+    List<SquadronShipDetailDto> details) {}

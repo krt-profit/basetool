@@ -27,12 +27,14 @@ import org.jetbrains.annotations.Nullable;
  * One ship type on the squadron overview.
  *
  * @param shipType the ship type
- * @param count how many ships of the type the scope holds
+ * @param count how many ships of the type the scope holds, its loaners included
  * @param fittedCount how many of them are fitted
+ * @param loanerCount how many of them are loaners (REQ-HANGAR-001)
  * @param details the ships, or {@code null} when the owner details are not requested
  */
 public record SquadronShipOverviewDto(
     ShipTypeDto shipType,
     long count,
     long fittedCount,
+    long loanerCount,
     @Nullable List<SquadronShipDetailDto> details) {}

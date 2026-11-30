@@ -118,6 +118,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "loaner_matrix_row",
         "loaner_matrix_row_loaner",
         "loaner_matrix_text",
+        "loaner_pair_override",
         "manufacturer",
         "manufacturer_p4k_alias",
         "manufacturer_scwiki_identity",

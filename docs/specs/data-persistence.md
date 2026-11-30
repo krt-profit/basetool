@@ -1946,6 +1946,11 @@ The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and
 its own counter moves, so an administrator's stale edit of it is refused with `409`. The moved texts
 count among the merge's references, and the open matrix page hears of the change through live sync.
+Its pair overrides move too (`LoanerPairOverrideShipTypeReferences`, REQ-HANGAR-038): an override
+naming the merged type on either side names the survivor instead; where the survivor carries a
+setting other than *Automatic* for the same pair, the survivor's stays and the merged one's goes,
+and a pair that would name the survivor on both sides goes. Every changed or removed override counts
+among the merge's references.
 
 A merge is a loaner catalogue trigger (REQ-HANGAR-041): it takes the loaner-grants lock
 exclusively before it locks the two rows. A loaner of the merged type moves onto the survivor with
