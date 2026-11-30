@@ -116,7 +116,7 @@ jobs:
           cache-write: 'true'
 
   e2e:
-    name: E2E flows (${{ matrix.browser }}, ${{ matrix.device }})
+    name: E2E flows (${{ matrix.browser }}, ${{ matrix.device }}, shard ${{ matrix.shard }})
     needs: [build-stack, build-stack-main]
     if: >-
       !cancelled() &&
@@ -127,11 +127,15 @@ jobs:
       (needs.build-stack.result == 'success' || needs.build-stack-main.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      E2E_SHARDS: 2
     strategy:
       fail-fast: false
+      max-parallel: 18
       matrix:
         browser: [chromium, firefox, webkit]
         device: ${{ fromJSON(github.event_name == 'pull_request' && '["375x812", "1600x900"]' || '["375x812", "810x1080", "1024x768", "1180x820", "1280x800", "1600x900"]') }}
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -171,11 +175,13 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           DEVICE: ${{ matrix.device }}
+          SHARD: ${{ matrix.shard }}
           LAYOUT_ALL_DEVICES: ${{ matrix.browser == 'chromium' && matrix.device == '1600x900' }}
         run: >-
           ./gradlew :frontend:e2eTest
           -Pe2e.browser="$BROWSER"
           -Pe2e.device="$DEVICE"
+          -Pe2e.shard="$SHARD/$E2E_SHARDS"
           -Pe2e.layoutAllDevices="$LAYOUT_ALL_DEVICES"
           -Pe2e.prebuilt=true
           --stacktrace
@@ -185,7 +191,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: e2e-artifacts-${{ matrix.browser }}-${{ matrix.device }}
+          name: e2e-artifacts-${{ matrix.browser }}-${{ matrix.device }}-shard-${{ matrix.shard }}
           path: |
             frontend/build/e2e/**
             frontend/build/test-results/e2eTest/**

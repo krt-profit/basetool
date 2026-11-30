@@ -14,12 +14,13 @@ dependencies {
   api("org.springframework:spring-test")
   api("ch.qos.logback:logback-classic")
   api(libs.archunit.core) { exclude(group = "org.slf4j") }
+  compileOnly("org.junit.platform:junit-platform-launcher")
 
   testImplementation("jakarta.servlet:jakarta.servlet-api")
   testImplementation(libs.junit.jupiter)
   testImplementation("org.assertj:assertj-core")
   testImplementation("org.mockito:mockito-core")
-  testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+  testImplementation("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.named<Test>("test") {
