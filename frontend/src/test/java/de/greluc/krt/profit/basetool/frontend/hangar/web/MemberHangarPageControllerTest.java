@@ -214,6 +214,74 @@ class MemberHangarPageControllerTest {
         .andExpect(content().string(not(containsString("<html"))));
   }
 
+  /**
+   * The search of „Meine Schiffe" narrows the member's list, the head count and the kind counts,
+   * fills the search box and stays in the paging links beside the kind filter (REQ-HANGAR-011).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theSearchNarrowsTheListAndItsCounts_andStaysInThePagingLinks() throws Exception {
+    String ships = "/api/v1/hangar/admin/users/{userId}/ships";
+    ShipDto ship =
+        new ShipDto(
+            SHIP,
+            "Iron Mule",
+            null,
+            "LTI",
+            null,
+            true,
+            null,
+            null,
+            3L,
+            0L,
+            null,
+            null,
+            false,
+            false);
+    when(backendApiClient.get(
+            eq(ships + "?page=0&size=50&kind=LOANER&search={search}"),
+            anyTypeRef(),
+            eq(MEMBER),
+            eq("Cutlass")))
+        .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 120, 3, List.of()));
+    when(backendApiClient.get(
+            eq(ships + "?page=0&size=1&search={search}"), anyTypeRef(), eq(MEMBER), eq("Cutlass")))
+        .thenReturn(new PageResponse<>(List.of(), 0, 1, 130, 130, List.of()));
+    when(backendApiClient.get(
+            eq(ships + "?page=0&size=1&kind=SHIP&search={search}"),
+            anyTypeRef(),
+            eq(MEMBER),
+            eq("Cutlass")))
+        .thenReturn(new PageResponse<>(List.of(), 0, 1, 10, 10, List.of()));
+
+    mockMvc
+        .perform(get(BASE).param("search", " Cutlass ").param("kind", "LOANER"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    matchesPattern(
+                        "(?s).*<input type=\"search\" id=\"member-hangar-ship-filter\""
+                            + " name=\"search\" value=\"Cutlass\".*")))
+        .andExpect(
+            content().string(containsString(BASE + "?search=Cutlass&amp;kind=LOANER&amp;page=1")))
+        .andExpect(content().string(matchesPattern("(?s).*id=\"member-hangar-count\"[^>]*>130<.*")))
+        .andExpect(content().string(containsString("data-kind-ship=\"10\"")))
+        .andExpect(content().string(containsString("data-kind-loaner=\"120\"")))
+        .andExpect(content().string(containsString("Iron Mule")));
+  }
+
+  /** A search without a match offers to clear the filter instead of the empty hangar's text. */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aSearchWithoutAMatchOffersToClearTheFilter() throws Exception {
+    mockMvc
+        .perform(get(BASE).param("search", "Nothing").param("fragment", "results"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-testid=\"empty-state-action\"")))
+        .andExpect(content().string(containsString("href=\"" + BASE + "?size=50\"")));
+  }
+
   @Test
   @WithMockUser(roles = "ADMIN")
   void aShipAPendingRelocationLocksCarriesTheChipAndKeepsTheAdminsActions() throws Exception {

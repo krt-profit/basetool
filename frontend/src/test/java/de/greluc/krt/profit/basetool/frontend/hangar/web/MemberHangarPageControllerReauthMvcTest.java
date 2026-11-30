@@ -96,7 +96,7 @@ class MemberHangarPageControllerReauthMvcTest {
   void anExpiredSessionOnTheMemberShipsRedirectsToLogin(RuntimeException sessionFailure)
       throws Exception {
     UUID memberId = UUID.randomUUID();
-    when(client.memberShips(eq(memberId), anyInt(), anyInt(), any(), any()))
+    when(client.memberShips(eq(memberId), anyInt(), anyInt(), any(), any(), any()))
         .thenThrow(sessionFailure);
 
     mockMvc

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
@@ -383,13 +384,43 @@ class HangarControllerTest {
         .thenReturn(page);
     when(shipMapper.toOwnerDto(s)).thenReturn(d);
 
-    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null, null);
+    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null, null, null);
 
     verify(hangarService)
         .getMyShipsFiltered(
             eq(targetUser), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
     verify(userService, never()).getUserIdFromJwt(any());
     assertThat(result.content()).containsExactly(d);
+  }
+
+  /**
+   * The admin member hangar's search reaches the service with the kind filter, as on „Meine
+   * Schiffe" (REQ-HANGAR-011).
+   */
+  @Test
+  void getUserShips_forwardsTheSearchTermBesideTheKindToTheService() {
+    UUID targetUser = UUID.randomUUID();
+    when(hangarService.getMyShipsFiltered(
+            eq(targetUser),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            eq(ShipKind.LOANER),
+            isNull(),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+
+    controller.getUserShips(targetUser, 0, 50, "Cutlass", ShipKind.LOANER, null);
+
+    verify(hangarService)
+        .getMyShipsFiltered(
+            eq(targetUser),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            eq(ShipKind.LOANER),
+            isNull(),
+            any(Pageable.class));
   }
 
   @Test
