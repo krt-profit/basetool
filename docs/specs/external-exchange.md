@@ -4329,12 +4329,15 @@ feed (REQ-XCH-017).
   `ShipTypeMergeLoanersIntegrationTest`.*
 - [x] The gateway relays the page with its cursor, needs `exchange.hangar.read` and answers `502`
   for a loaner its schema does not allow. *`ExchangeLoanerRouteTest`, `ExchangeGoldenAnswerTest`.*
+- [x] A read counts against the member's per-minute bucket (REQ-XCH-023): past it the gateway
+  answers `429 RATE_LIMITED` with `Retry-After` without relaying. *`ExchangeLimitFilterTest`.*
 - [x] Every page served counts on `basetool_exchange_hangar_reads_total{route="loaners"}`.
   *`ExchangeLoanerControllerTest`.*
 
 **Enforced by:** `ExchangeLoanerControllerTest`, `LoanerReconcileIntegrationTest`,
 `LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
-`ExchangeChangeFeedTriggerIntegrationTest`, `ExchangeLoanerRouteTest`, `ExchangeFieldRatchetTest`
+`ExchangeChangeFeedTriggerIntegrationTest`, `ExchangeLoanerRouteTest`, `ExchangeLimitFilterTest`,
+`ExchangeFieldRatchetTest`
 · **Code:** `ExchangeLoanerFeedService`, `ExchangeLoanerController`,
 `LoanerExchangeRepository`, `LoanerPlanner`, `LoanerHoldings`, `loaner.schema.json`,
 `V469__exchange_loaner_feed.sql` · **Docs:**
@@ -4478,11 +4481,16 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 - [x] The gateway relays the change set to its backend route under `exchange.hangar.write`, refuses
   an `update` without `version` before the relay and stages a held-back batch under `loaners`.
   *`ExchangeChangeRouteTest`, `ExchangeGoldenAnswerTest`.*
+- [x] A change set counts against the member's per-minute bucket and, whatever its number of ops,
+  once against the daily write quota (REQ-XCH-023): past them the gateway answers
+  `429 RATE_LIMITED` or `429 QUOTA_EXCEEDED` with `Retry-After` without relaying.
+  *`ExchangeLimitFilterTest`, `ExchangeChangeRouteTest`.*
 
 **Enforced by:** `ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`,
 `ExchangeBulkUndoControllerTest`, `HomeLocationRelocationIntegrationTest`, `ExchangeChangeRouteTest`,
-`ExchangeFieldRatchetTest`, `ExchangeResourceTest` · **Code:** `ExchangeLoanerWriteService`,
-`ExchangeLoanerJournal`, `ExchangeLoanerController`, `ExchangeChangeSetController` (gateway),
+`ExchangeLimitFilterTest`, `ExchangeFieldRatchetTest`, `ExchangeResourceTest` · **Code:**
+`ExchangeLoanerWriteService`, `ExchangeLoanerJournal`, `ExchangeLoanerController`,
+`ExchangeChangeSetController` (gateway),
 `LoanerCommands`, `HangarLoanerCommands`, `change-set.schema.json#/$defs/loanerChangeSet`, `V470__exchange_loaner_write.sql` · **Docs:**
 [`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3727,
 decisions #3679, #3681 and #3683

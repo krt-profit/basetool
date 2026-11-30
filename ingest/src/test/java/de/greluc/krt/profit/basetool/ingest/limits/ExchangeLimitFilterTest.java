@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -67,7 +68,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The exchange's limits end to end through the gates (REQ-XCH-023). */
+/**
+ * The exchange's limits end to end through the gates (REQ-XCH-023), on the probe routes and on the
+ * member's loaner routes with the backend relay mocked (REQ-XCH-058, REQ-XCH-060).
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @Import(ExchangeTestSupport.ProbeRoutes.class)
 @TestPropertySource(
@@ -81,7 +85,18 @@ class ExchangeLimitFilterTest {
 
   private static final String TOKEN = "limit-token";
   private static final Set<String> GRANTS =
-      Set.of("exchange.connect", "exchange.stock.read", "exchange.blueprints.write");
+      Set.of(
+          "exchange.connect",
+          "exchange.stock.read",
+          "exchange.blueprints.write",
+          "exchange.hangar.read",
+          "exchange.hangar.write");
+  private static final String LOANERS = "/exchange/v1/me/loaners";
+  private static final String LOANER_CHANGES = LOANERS + "/changes";
+  private static final String EMPTY_LOANER_PAGE =
+      "{\"items\":[],\"removed\":[],\"nextCursor\":null,\"hasMore\":false}";
+  private static final String CHANGE_RESULT =
+      "{\"dryRun\":false,\"applied\":4,\"unchanged\":0,\"notApplied\":0,\"results\":[]}";
 
   @Autowired private WebApplicationContext context;
 
@@ -195,6 +210,55 @@ class ExchangeLimitFilterTest {
   }
 
   @Test
+  void theLoanerFeedCountsAgainstTheMemberBucket() throws Exception {
+    when(relay.forward(eq(HttpMethod.GET), anyString(), any(), any(), any()))
+        .thenReturn(ExchangeTestSupport.ok(EMPTY_LOANER_PAGE));
+
+    call(HttpMethod.GET, LOANERS)
+        .andExpect(status().isOk())
+        .andExpect(header().string(ExchangeLimitFilter.RATE_LIMIT_POLICY, "2;w=60"));
+    call(HttpMethod.GET, LOANERS).andExpect(status().isOk());
+    call(HttpMethod.GET, LOANERS)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    verify(relay, times(2)).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void aLoanerChangeSetCountsAgainstTheMemberBucket() throws Exception {
+    when(quotas.countWrite(CLIENT, member)).thenReturn(new ExchangeQuotas.Counted("q", 1L));
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+        .thenReturn(ExchangeTestSupport.ok(CHANGE_RESULT));
+
+    changeLoaners().andExpect(status().isOk());
+    changeLoaners().andExpect(status().isOk());
+    changeLoaners()
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    verify(relay, times(2)).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void aLoanerChangeSetOfFourOpsCountsOnceAgainstTheDailyQuota() throws Exception {
+    when(quotas.countWrite(CLIENT, member))
+        .thenReturn(new ExchangeQuotas.Counted("q", 1L))
+        .thenReturn(new ExchangeQuotas.Counted("q", 2L));
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+        .thenReturn(ExchangeTestSupport.ok(CHANGE_RESULT));
+
+    changeLoaners().andExpect(status().isOk());
+    changeLoaners()
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "3600"))
+        .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
+    verify(quotas, times(2)).countWrite(CLIENT, member);
+    verify(quotas, never()).countFurtherOps(any(), anyLong());
+    verify(relay, times(1)).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
   void theResetEstimateRoundsUp() {
     assertThat(ExchangeLimitFilter.secondsUntilFull(120, 120)).isZero();
     assertThat(ExchangeLimitFilter.secondsUntilFull(120, 119)).isEqualTo(1L);
@@ -212,5 +276,23 @@ class ExchangeLimitFilterTest {
   private @NotNull ResultActions call(@NotNull HttpMethod method, @NotNull String path)
       throws Exception {
     return ExchangeTestSupport.call(mockMvc, key, TOKEN, method, path, null, null);
+  }
+
+  /**
+   * Posts the published loaner change set of four ops as the member, with a fresh DPoP proof and
+   * idempotency key.
+   *
+   * @return the result
+   * @throws Exception if the example cannot be read or the request fails
+   */
+  private @NotNull ResultActions changeLoaners() throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc,
+        key,
+        TOKEN,
+        HttpMethod.POST,
+        LOANER_CHANGES,
+        ExchangeTestSupport.example("change-set--loanerChangeSet/valid/update-hide-show.json"),
+        null);
   }
 }

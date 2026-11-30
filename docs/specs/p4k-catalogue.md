@@ -2195,6 +2195,10 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
   override that agrees with the sources.
 - [x] The gauge counts the contradicting overrides.
 - [x] `/ship-data` shows the chip to every member and the override row to administrators only.
+- [x] A press on another segment of the setting sends that state with the override's counter, a
+  press on the segment already set sends nothing; a saved override toasts its state for the type and
+  re-renders the list in place, a refused one does neither, and the rows opened before a swap of the
+  list are open after it.
 - [x] A mark the override moves reaches every status observer in its transaction; an override that
   leaves the mark alone reaches none.
 - [x] The matrix marks the types it grants loaners for that hold no GUID, and its sync report lists
@@ -2206,6 +2210,7 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `ShipTypeConceptOverrideServiceTest`, `ShipRepositoryUnitOverviewTest`,
 `P4kConceptOverrideReportTest`, `ConceptOverrideBusinessGaugesTest`,
 `ShipTypeConceptOverrideRelayControllerTest`, `ShipDataPageControllerMvcTest`,
+`frontend/scripts/ship-data-concept.test.mjs`,
 `ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `P4kConceptMarksIntegrationTest` · **Code:**
 `ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
