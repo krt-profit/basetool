@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.platform.internal;
+package de.greluc.krt.profit.basetool.backend.platform.api;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -27,10 +27,10 @@ import org.jetbrains.annotations.NotNull;
  * The one Flyway configuration of the backend's schema, shared by the in-process migration, the
  * runtime validation and the one-shot migration step (REQ-DATA-051).
  */
-final class DatabaseMigrations {
+public final class DatabaseMigrations {
 
   /** Where the migrations lie on the class path. */
-  static final String LOCATION = "classpath:db/migration";
+  public static final String LOCATION = "classpath:db/migration";
 
   private DatabaseMigrations() {}
 
@@ -41,7 +41,7 @@ final class DatabaseMigrations {
    * @return a configuration the caller completes with its data source
    */
   @NotNull
-  static FluentConfiguration configure() {
+  public static FluentConfiguration configure() {
     return Flyway.configure().locations(LOCATION).baselineOnMigrate(true);
   }
 }

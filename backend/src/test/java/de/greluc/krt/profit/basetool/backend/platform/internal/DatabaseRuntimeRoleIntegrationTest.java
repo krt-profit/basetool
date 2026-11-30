@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

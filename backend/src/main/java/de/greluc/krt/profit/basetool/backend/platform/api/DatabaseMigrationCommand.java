@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.api;
 
-import de.greluc.krt.profit.basetool.backend.platform.internal.DatabaseMigrationStep;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;

@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.platform.internal;
+package de.greluc.krt.profit.basetool.backend.platform.api;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +29,7 @@ import org.springframework.core.env.Environment;
  * The one-shot migration step (REQ-DATA-051): applies every pending migration as the login of
  * {@code spring.datasource.*}, the schema's owner role, and returns, so its process ends.
  *
- * <p>It is the only source of the context {@code DatabaseMigrationCommand} starts and carries no
+ * <p>It is the only source of the context {@link DatabaseMigrationCommand} starts and carries no
  * stereotype, so the backend's component scan never registers it.
  */
 @Slf4j

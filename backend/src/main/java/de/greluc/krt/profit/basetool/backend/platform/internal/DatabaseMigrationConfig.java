@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import javax.sql.DataSource;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.BeansException;
