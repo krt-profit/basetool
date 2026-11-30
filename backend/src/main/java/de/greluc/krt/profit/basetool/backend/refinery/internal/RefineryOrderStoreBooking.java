@@ -196,14 +196,12 @@ class RefineryOrderStoreBooking {
   static RefineryGood requireOutputGood(
       @NotNull RefineryOrder order, @NotNull UUID materialId, @Nullable Integer quality) {
     RefineryGood good =
-        order.getGoods() == null
-            ? null
-            : RefineryExchangeRules.storedGood(
-                order.getGoods(),
-                row -> row.getOutputMaterial() == null ? null : row.getOutputMaterial().getId(),
-                RefineryGood::getQuality,
-                materialId,
-                quality);
+        RefineryExchangeRules.storedGood(
+            order.getGoods(),
+            row -> row.getOutputMaterial() == null ? null : row.getOutputMaterial().getId(),
+            RefineryGood::getQuality,
+            materialId,
+            quality);
     if (good == null) {
       throw new BadRequestException("error.refinery_order.material_not_an_output");
     }

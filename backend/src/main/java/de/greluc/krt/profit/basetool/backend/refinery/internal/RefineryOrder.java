@@ -43,9 +43,11 @@ import jakarta.persistence.Transient;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -54,8 +56,14 @@ import lombok.ToString;
 import org.hibernate.annotations.Formula;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 
-/** Refinery Order JPA entity. */
+/**
+ * Refinery Order JPA entity.
+ *
+ * <p>Its goods are exposed as a read-only view and change only through {@link #addGood} and {@link
+ * #removeGoodsIf}; orphan removal deletes a removed good at flush.
+ */
 @TenantScoped("owningOrgUnit")
 @Entity
 @Getter
@@ -84,12 +92,6 @@ public class RefineryOrder extends AbstractEntity<UUID> {
   @Column(name = "mission_id")
   @Nullable
   private UUID missionId;
-
-  /**
-   * Carried only by the transient order of an update request whose mission reference has no id: the
-   * order's current link is then left as it is. Never persisted.
-   */
-  @Transient private boolean missionReferenceWithoutId;
 
   @Nullable private Instant startedAt;
 
@@ -190,23 +192,57 @@ public class RefineryOrder extends AbstractEntity<UUID> {
   /**
    * Optimistic-lock counter of the game-data section: location, method, timer, status, goods and
    * the store marker (REQ-REFINERY-029). A business counter beside the row {@code @Version}, raised
-   * by {@link RefineryOrderSection#advance}; on an update request it carries the caller's echo.
+   * by {@link RefineryOrderSection#advance}.
    */
   @Column(name = "game_data_version", nullable = false)
-  @Nullable
+  @NotNull
   private Long gameDataVersion = 0L;
 
   /**
    * Optimistic-lock counter of the finances section: {@link #expenses}, {@link #otherExpenses} and
-   * {@link #oreSales} (REQ-REFINERY-029). Raised and echoed like {@link #gameDataVersion}.
+   * {@link #oreSales} (REQ-REFINERY-029). Raised like {@link #gameDataVersion}.
    */
   @Column(name = "finances_version", nullable = false)
-  @Nullable
+  @NotNull
   private Long financesVersion = 0L;
 
   @OneToMany(mappedBy = "refineryOrder", cascade = CascadeType.ALL, orphanRemoval = true)
   @ToString.Exclude
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private Set<@Valid RefineryGood> goods = new HashSet<>();
+
+  /**
+   * Returns the goods of the run.
+   *
+   * @return a read-only view of the managed goods; change them through {@link #addGood} and {@link
+   *     #removeGoodsIf}
+   */
+  @NotNull
+  @UnmodifiableView
+  public Set<RefineryGood> getGoods() {
+    return Collections.unmodifiableSet(goods);
+  }
+
+  /**
+   * Adds a good and points it at this order, so the cascade persists it with the order.
+   *
+   * @param good the good to attach to this order
+   */
+  public void addGood(@NotNull RefineryGood good) {
+    good.setRefineryOrder(this);
+    goods.add(good);
+  }
+
+  /**
+   * Removes every good the filter matches; orphan removal deletes them at flush.
+   *
+   * @param filter selects the goods to remove
+   * @return {@code true} when a good was removed
+   */
+  public boolean removeGoodsIf(@NotNull Predicate<? super RefineryGood> filter) {
+    return goods.removeIf(filter);
+  }
 
   /**
    * Org-unit owner of this refinery order, or {@code null} for an ownerless personal order raised

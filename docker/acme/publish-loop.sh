@@ -12,7 +12,11 @@ while true; do
   echo "Y" | /lego migrate --path /data \
     || echo "acme: migrate failed, will retry on the next pass" >&2
   # shellcheck disable=SC2086
-  /lego run --accept-tos --email "${ACME_EMAIL}" --path /data --http --http.webroot /webroot --renew-days 30 ${DOMAINS} || echo "acme: run/renew failed, will retry on the next pass" >&2
+  if /lego run --accept-tos --email "${ACME_EMAIL}" --path /data --http --http.webroot /webroot --renew-days 30 ${DOMAINS}; then
+    echo "acme: run/renew succeeded"
+  else
+    echo "acme: run/renew failed, will retry on the next pass" >&2
+  fi
   if [ -f "/data/certificates/${PRIMARY}.crt" ]; then
     publish() {
       cp "$1" "$2.new"

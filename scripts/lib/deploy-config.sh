@@ -100,6 +100,7 @@ apply_config_tree() {
   fi
   if [[ -d "${src}/docker/acme" ]]; then
     install -d "${dst}/docker"
+    note_acme_loop_change "${src}" "${dst}"
     mirror_dir "${src}/docker/acme" "${dst}/docker/acme"
   fi
   if [[ -d "${src}/keycloak-theme" ]]; then
@@ -137,6 +138,16 @@ note_env_d_changes() {
     log "env.d: ${svc}.env differs from the one it replaced → ${svc} is re-defined and restarts with this apply"
     rt_note_changed "${svc}"
   done <<<"$(env_d_digests)"
+}
+
+# acme's shell parses the loop of /etc/acme/publish-loop.sh once, when its container starts, so a
+# changed docker/acme tree re-defines acme exactly like a changed acme.container does.
+note_acme_loop_change() {
+  local src="$1" dst="$2"
+  [[ -f "${src}/quadlet/systemd/acme.container" ]] || return 0
+  diff -rq "${src}/docker/acme" "${dst}/docker/acme" >/dev/null 2>&1 && return 0
+  log "docker/acme differs from the one it replaces → acme is re-defined and restarts with this apply"
+  rt_note_changed acme
 }
 
 install_quadlet_units() {

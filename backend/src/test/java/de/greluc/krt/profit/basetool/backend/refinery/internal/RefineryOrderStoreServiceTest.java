@@ -65,7 +65,6 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.events.RefineryNotices
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import java.time.Instant;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -181,7 +180,7 @@ class RefineryOrderStoreServiceTest {
     order.setId(ORDER_ID);
     order.setOwner(owner);
     order.setStatus(RefineryOrderStatus.IN_PROGRESS);
-    order.setGoods(new HashSet<>(Set.of(newGoodWithOutput(material))));
+    order.addGood(newGoodWithOutput(material));
   }
 
   @Test
@@ -658,11 +657,16 @@ class RefineryOrderStoreServiceTest {
   @Nested
   class GoodOutputQuantityTests {
 
+    @BeforeEach
+    void startWithoutGoods() {
+      order.removeGoodsIf(_ -> true);
+    }
+
     @Test
     void scuMaterial_amountConvertedToUnits_x100() {
       Material scuMaterial = newMaterial(QuantityType.SCU);
       RefineryGood good = newGoodWithOutput(scuMaterial);
-      order.setGoods(new HashSet<>(Set.of(good)));
+      order.addGood(good);
 
       storeWithMaterial(scuMaterial, 1.234);
 
@@ -673,7 +677,7 @@ class RefineryOrderStoreServiceTest {
     void pieceMaterial_amountUsedDirectly() {
       Material pieceMaterial = newMaterial(QuantityType.PIECE);
       RefineryGood good = newGoodWithOutput(pieceMaterial);
-      order.setGoods(new HashSet<>(Set.of(good)));
+      order.addGood(good);
 
       storeWithMaterial(pieceMaterial, 42.4);
 
@@ -687,7 +691,8 @@ class RefineryOrderStoreServiceTest {
       low.setQuality(733);
       RefineryGood high = newGoodWithOutput(scuMaterial);
       high.setQuality(874);
-      order.setGoods(new HashSet<>(Set.of(low, high)));
+      order.addGood(low);
+      order.addGood(high);
 
       lenient().when(refineryOrderRepository.lockById(ORDER_ID)).thenReturn(Optional.of(order));
       lenient()
@@ -713,7 +718,7 @@ class RefineryOrderStoreServiceTest {
     void nullQuantityType_amountUsedDirectly() {
       Material untyped = newMaterial(null);
       RefineryGood good = newGoodWithOutput(untyped);
-      order.setGoods(new HashSet<>(Set.of(good)));
+      order.addGood(good);
 
       storeWithMaterial(untyped, 10.7);
 
@@ -724,7 +729,7 @@ class RefineryOrderStoreServiceTest {
     void zeroAmount_isClampedToOne() {
       Material pieceMaterial = newMaterial(QuantityType.PIECE);
       RefineryGood good = newGoodWithOutput(pieceMaterial);
-      order.setGoods(new HashSet<>(Set.of(good)));
+      order.addGood(good);
 
       storeWithMaterial(pieceMaterial, 0.0);
 
@@ -741,7 +746,7 @@ class RefineryOrderStoreServiceTest {
       Material differentOutputMaterial = newMaterial(QuantityType.SCU);
       RefineryGood good = newGoodWithOutput(differentOutputMaterial);
       good.setOutputQuantity(999);
-      order.setGoods(new HashSet<>(Set.of(good)));
+      order.addGood(good);
 
       BadRequestException ex =
           assertThrows(BadRequestException.class, () -> storeWithMaterial(storedMaterial, 50.0));
@@ -759,7 +764,7 @@ class RefineryOrderStoreServiceTest {
       Material scuMaterial = newMaterial(QuantityType.SCU);
       RefineryGood good = newGoodWithOutput(scuMaterial);
       good.setQuality(733);
-      order.setGoods(new HashSet<>(Set.of(good)));
+      order.addGood(good);
 
       storeWithMaterial(scuMaterial, 3.0);
 
@@ -772,7 +777,8 @@ class RefineryOrderStoreServiceTest {
       RefineryGood broken = new RefineryGood();
       broken.setOutputMaterial(null);
       RefineryGood good = newGoodWithOutput(stored);
-      order.setGoods(new HashSet<>(Set.of(broken, good)));
+      order.addGood(broken);
+      order.addGood(good);
 
       storeWithMaterial(stored, 5.0);
 
@@ -786,8 +792,6 @@ class RefineryOrderStoreServiceTest {
     /** An order without goods has no output, so every item is refused (REQ-REFINERY-022). */
     @Test
     void orderWithoutGoods_refusesTheItem() {
-      order.setGoods(null);
-
       stubLookupsForSingleItem();
 
       BadRequestException ex =
