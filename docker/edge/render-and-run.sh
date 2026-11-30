@@ -1,8 +1,11 @@
 #!/bin/sh
 set -eu
 
-CONF_SRC=/etc/nginx/edge/conf.d
+EDGE_DIR=/etc/nginx/edge
+NGINX_CONF="${EDGE_DIR}/nginx.conf"
+CONF_SRC="${EDGE_DIR}/conf.d"
 CONF_OUT=/tmp/edge-conf.d
+ERROR_FIFO=/tmp/edge-error.fifo
 
 EDGE_VARS='EDGE_HOST_FRONTEND EDGE_HOST_INGEST EDGE_HOST_GRAFANA'
 
@@ -152,4 +155,18 @@ if [ -n "${EDGE_RENDER_ONLY:-}" ]; then
   exit 0
 fi
 
-exec nginx -g 'daemon off;' -c /etc/nginx/edge/nginx.conf
+# Tested while stderr is still the container's: nginx's own stderr runs through the filter below,
+# and a filter killed together with a failed nginx could lose the line that says why.
+nginx -t -q -c "${NGINX_CONF}"
+
+# nginx's stderr, and with it the error log, reaches the container's stderr only through
+# redact-error-log.awk, so no query value reaches the journal (REQ-OBS-010).
+rm -f "${ERROR_FIFO}"
+mkfifo -m 600 "${ERROR_FIFO}"
+sh "${EDGE_DIR}/error-log-filter.sh" "${ERROR_FIFO}" &
+echo "edge: the error log runs through the redaction filter"
+
+# An ignored signal stays ignored across exec: without a reader a write to the FIFO fails with
+# EPIPE, and nginx keeps serving.
+trap '' PIPE
+exec nginx -g 'daemon off;' -c "${NGINX_CONF}" 2>"${ERROR_FIFO}"

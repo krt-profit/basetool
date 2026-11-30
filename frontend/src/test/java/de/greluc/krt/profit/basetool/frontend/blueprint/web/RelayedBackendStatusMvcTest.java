@@ -147,7 +147,8 @@ class RelayedBackendStatusMvcTest {
             "AdminPersonalBlueprintsPageController#previewImport",
             wc ->
                 new AdminPersonalBlueprintsPageController(
-                    new BlueprintBackendClient(RealBackendApiClient.mockExecutingOver(wc))),
+                    new BlueprintBackendClient(RealBackendApiClient.mockExecutingOver(wc)),
+                    new BlueprintExportUploadGate(new StaticMessageSource())),
             multipart("/admin/personal-blueprints/" + id + "/import/preview").file(upload())),
         relay(
             "AuditReportProxyController#downloadAuditLog",
@@ -228,7 +229,7 @@ class RelayedBackendStatusMvcTest {
                 new PersonalBlueprintImportProxyController(
                     new BlueprintBackendClient(RealBackendApiClient.over(wc)),
                     mock(IngestHandoffService.class),
-                    new StaticMessageSource()),
+                    new BlueprintExportUploadGate(new StaticMessageSource())),
             multipart("/personal-inventory/blueprints/import/preview").file(upload())));
   }
 
@@ -326,7 +327,7 @@ class RelayedBackendStatusMvcTest {
             new PersonalBlueprintImportProxyController(
                 new BlueprintBackendClient(RealBackendApiClient.over(wc)),
                 mock(IngestHandoffService.class),
-                new StaticMessageSource()))
+                new BlueprintExportUploadGate(new StaticMessageSource())))
         .perform(
             multipart("/personal-inventory/blueprints/import/preview")
                 .file(upload())
@@ -348,13 +349,13 @@ class RelayedBackendStatusMvcTest {
             "file",
             "blueprints.json",
             "application/json",
-            new byte[(int) PersonalBlueprintImportProxyController.MAX_EXPORT_BYTES + 1]);
+            new byte[(int) BlueprintExportUploadGate.MAX_EXPORT_BYTES + 1]);
 
     mockMvc(wc ->
             new PersonalBlueprintImportProxyController(
                 new BlueprintBackendClient(RealBackendApiClient.over(wc)),
                 mock(IngestHandoffService.class),
-                new StaticMessageSource()))
+                new BlueprintExportUploadGate(new StaticMessageSource())))
         .perform(
             multipart("/personal-inventory/blueprints/import/preview")
                 .file(oversized)
