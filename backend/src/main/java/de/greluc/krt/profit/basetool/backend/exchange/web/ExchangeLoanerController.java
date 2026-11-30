@@ -102,8 +102,9 @@ public class ExchangeLoanerController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a pending"
-              + " relocation locks a loaner (RELOCATION_PENDING)")
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), a pending"
+              + " relocation locks a loaner (RELOCATION_PENDING), or a catalogue update holds the"
+              + " member's loaners and nothing was written (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeChangeResultDto> loanerChanges(
       @NotNull @Valid @RequestBody ExchangeLoanerChangeSet changeSet,
       @NotNull Authentication authentication) {

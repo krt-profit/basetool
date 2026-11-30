@@ -5,6 +5,11 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-11-30
 
+- **New: the error `HANGAR_LOANERS_BUSY`.** A ship or loaner change set that meets a catalogue
+  update holding the member's loaners for longer than 1.5 seconds answers `409 HANGAR_LOANERS_BUSY`
+  and writes nothing. The answer is never cached for its `Idempotency-Key`: retry the same request
+  under the same key after a few seconds ([errors](errors.md#request-errors),
+  [ships](resources/ships.md), [loaners](resources/loaners.md)). Additive: a new code.
 - **New: loaner change sets.** `POST /exchange/v1/me/loaners/changes` under `exchange.hangar.write`,
   whose label now reads "Change the ships and loaners in the hangar"; existing consents cover it.
   An `update` writes a loaner's `location` as sent, its `fitted` mark and its unit; `hide` and

@@ -37,6 +37,19 @@ public final class HangarMetricNames {
    */
   public static final String LOANER_REPAIRS = "basetool.loaner.repairs";
 
+  /**
+   * Timer {@code basetool_loaner_grants_wait_seconds{outcome}}: how long a write that can change a
+   * member's loaners waited for the shared loaner-grants lock, {@link #GRANTS_WAIT_ACQUIRED} or
+   * {@link #GRANTS_WAIT_REFUSED} once the bound ran out (REQ-HANGAR-036).
+   */
+  public static final String LOANER_GRANTS_WAIT = "basetool.loaner.grants.wait";
+
+  /** The outcome label of a wait that got the loaner-grants lock. */
+  public static final String GRANTS_WAIT_ACQUIRED = "acquired";
+
+  /** The outcome label of a wait the bound ended, answered {@code HANGAR_LOANERS_BUSY}. */
+  public static final String GRANTS_WAIT_REFUSED = "refused";
+
   /** Tag key: the reconcile trigger in lower case, a bounded enumeration. */
   public static final String TAG_TRIGGER = "trigger";
 

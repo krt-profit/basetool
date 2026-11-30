@@ -134,6 +134,12 @@ public class ExchangeRelay {
   static final String JOB_ORDER_DAILY_CREATE_CAP = "JOB_ORDER_DAILY_CREATE_CAP";
 
   /**
+   * The backend's refusal of a ship or loaner change set while a catalogue update holds the
+   * member's loaners past the backend's bounded wait; nothing was written (REQ-HANGAR-036).
+   */
+  static final String HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
+
+  /**
    * The ceiling on a backend answer the relay reads; the relay client's own cap, {@code
    * app.ingest.max-payload-bytes} (2 MiB by default), refuses a larger answer first, so this bound
    * applies only when that cap is configured above it.
@@ -207,6 +213,10 @@ public class ExchangeRelay {
                   "PESSIMISTIC_LOCK",
                   "Another write held an entry the change set needs; nothing was applied, retry"
                       + " it."),
+              Map.entry(
+                  HANGAR_LOANERS_BUSY,
+                  "A catalogue update holds the member's ships and loaners; nothing was applied,"
+                      + " retry the same change set in a few seconds."),
               Map.entry(
                   "CURSOR_EXPIRED",
                   "The cursor is older than the retained changes; reconcile against a full"

@@ -2150,6 +2150,13 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 
 ### REQ-XCH-025 — Errors are problem+json with a stable code
 
+> [!note] Amended 2026-11-30 (REQ-HANGAR-036) — `HANGAR_LOANERS_BUSY` passes through, never cached
+> A ship or loaner change set whose shared loaner-grants lock a catalogue update holds for longer
+> than the backend's 1.5 s bound is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written;
+> the relay passes the code with its fixed detail (`ExchangeRelay.DETAILS`), the idempotency filter
+> never caches it, so the same request under the same key runs again
+> (`ExchangeIdempotencyFilter.NEVER_CACHED_CODES`), and the registry names it.
+
 > [!note] Amended 2026-11-23 (REQ-OXCH-007) — the target that is too low
 > A client's target change of a job order to an amount at or below its net handover is refused by
 > the backend with `409 JOB_ORDER_TARGET_TOO_LOW` after the shared refusals of REQ-OXCH-005; the
@@ -4436,7 +4443,9 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
   with `409 RELOCATION_PENDING`.
 - **Locks.** The plan takes the member's loaner locks first (REQ-HANGAR-036,
   `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then locks each
-  named loaner of the member (`ShipRepository#lockLoanerOf`).
+  named loaner of the member (`ShipRepository#lockLoanerOf`). A catalogue update that holds the
+  loaner-grants lock past the 1.5 s bound refuses the whole set with `409 HANGAR_LOANERS_BUSY`, as
+  it does a ship change set.
 - **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal
   class, `ExchangeLoanerJournal`, kept 90 days and undone from „Verbundene Anwendungen" and by the
   administrator's bulk undo (REQ-XCH-034). A `hide` is journaled as a removal. The undo judges a

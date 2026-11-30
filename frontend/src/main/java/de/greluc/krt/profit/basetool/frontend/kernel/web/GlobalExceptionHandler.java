@@ -728,6 +728,7 @@ public class GlobalExceptionHandler {
     m.put("CATALOGUE_SHIP_TYPE_NOT_OFFERED", "error.catalogue.shipTypeNotOffered");
     m.put("CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "error.catalogue.loanerTextMappingRefused");
     m.put("CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "error.catalogue.loanerPairOverrideRefused");
+    m.put("HANGAR_LOANERS_BUSY", "error.hangar.loanersBusy");
     m.put("SUPPLY_DISABLED", "error.supply.disabled");
     m.put("SUPPLY_UNIT_CANNOT_RAISE", "error.supply.unitCannotRaise");
     m.put("SUPPLY_UNIT_CANNOT_RECEIVE", "error.supply.unitCannotReceive");

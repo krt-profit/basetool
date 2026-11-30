@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
 import java.util.List;
 import java.util.Objects;
@@ -30,11 +31,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The daily loaner repair run (REQ-HANGAR-036): it reconciles every member who holds a loaner or a
- * ship that grants one with the trigger {@link LoanerTrigger#REPAIR}, member by member, each in a
- * transaction of its own under the member-side loaner locks, so it holds the loaner-grants lock for
- * one member at a time. Whatever it adds or removes is a difference no trigger reconciled; it is
- * counted in {@code basetool_loaner_repairs_total} once the member's repair is committed.
+ * The daily loaner repair run (REQ-HANGAR-036): it first settles the concept marks a P4K APPLY left
+ * pending when the APPLY's own settlement failed or never ran ({@link PendingConceptMarks}), then
+ * reconciles every member who holds a loaner or a ship that grants one with the trigger {@link
+ * LoanerTrigger#REPAIR}, member by member, each in a transaction of its own under the member-side
+ * loaner locks, so it holds the loaner-grants lock for one member at a time and waits for a
+ * catalogue trigger instead of being refused. Whatever it adds or removes is a difference no
+ * trigger reconciled; it is counted in {@code basetool_loaner_repairs_total} once the member's
+ * repair is committed.
  */
 @Slf4j
 @Component
@@ -45,19 +49,22 @@ class LoanerRepairRun {
   private final MemberLoaners memberLoaners;
   private final LoanerMetrics metrics;
   private final TransactionTemplate transactions;
+  private final PendingConceptMarks pendingConceptMarks;
 
   /**
-   * Repairs every concerned member's loaners; a member whose repair fails is logged and skipped,
-   * and the run fails once the others are repaired.
+   * Settles the pending concept marks, then repairs every concerned member's loaners; a failed
+   * settlement or a member whose repair fails is logged and skipped, and the run fails once the
+   * others are repaired.
    *
    * @return how many members it checked
-   * @throws IllegalStateException when at least one member's repair failed
+   * @throws IllegalStateException when the settlement or at least one member's repair failed
    */
   int repairAll() {
+    Tally tally = new Tally();
+    settlePendingConceptMarks(tally);
     List<UUID> members =
         Objects.requireNonNull(
             transactions.execute(_ -> holdings.affectedMembers().stream().sorted().toList()));
-    Tally tally = new Tally();
     for (UUID member : members) {
       try {
         LoanerReconcile reconciled =
@@ -73,6 +80,12 @@ class LoanerRepairRun {
       }
     }
     tally.report(members.size());
+    if (tally.settlementFailed) {
+      throw new IllegalStateException(
+          "The pending P4K concept marks could not be settled; "
+              + tally.failed
+              + " member(s)' loaners could not be repaired");
+    }
     if (tally.failed > 0) {
       throw new IllegalStateException(tally.failed + " member(s)' loaners could not be repaired");
     }
@@ -80,14 +93,31 @@ class LoanerRepairRun {
   }
 
   /**
-   * Takes the member's loaner locks and brings their loaners in line, inside the caller's
-   * transaction.
+   * Settles the concept marks a P4K APPLY left pending, before the members are repaired, so their
+   * repair reads the settled marks; a failure is logged and noted on the tally.
+   *
+   * @param tally the run's tally
+   */
+  private void settlePendingConceptMarks(@NotNull Tally tally) {
+    try {
+      if (pendingConceptMarks.settlePending()) {
+        log.warn("Loaner repair: settled the concept marks a P4K APPLY left pending.");
+      }
+    } catch (RuntimeException e) {
+      log.warn("Settling the pending P4K concept marks failed", e);
+      tally.settlementFailed = true;
+    }
+  }
+
+  /**
+   * Takes the member's loaner locks, waiting for a catalogue trigger, and brings their loaners in
+   * line, inside the caller's transaction.
    *
    * @param member the member whose loaners are repaired
    * @return what changed, empty when the member's loaners matched
    */
   private @NotNull LoanerReconcile repair(@NotNull UUID member) {
-    memberLoaners.lock(member);
+    memberLoaners.lockWaiting(member);
     return memberLoaners.settle(member, LoanerTrigger.REPAIR);
   }
 
@@ -105,6 +135,9 @@ class LoanerRepairRun {
 
     /** The members whose repair failed. */
     private int failed;
+
+    /** Whether settling the pending P4K concept marks failed. */
+    private boolean settlementFailed;
 
     /**
      * Notes one member's committed repair.

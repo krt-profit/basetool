@@ -2134,10 +2134,17 @@ to every `ShipTypeStatusObserver` in one call (see *Observers* below), inside it
 and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to every
 `LoanerGrantsObserver` (`CatalogueTriggerEffects`, REQ-HANGAR-036); the hangar's
 `HangarConceptMarks` is one of the former and `HangarCatalogueLoaners` the latter, so the
-dependency points from `hangar` to `catalogue`. The P4K import takes the lock and notes which types
-hold a GUID before its first ship-type write and settles at its end (`P4kConceptMarks`), and so does
-a review resolution that attaches a GUID, so it holds the lock in the order every catalogue trigger
-keeps (lock, then ship-type rows); a member's hangar write therefore waits for the whole run. When a type becomes a concept ship, at its first mark and every later one:
+dependency points from `hangar` to `catalogue`. A review resolution that attaches a GUID takes the
+lock and notes which types hold a GUID before its first ship-type write and settles at its end, in
+the order every catalogue trigger keeps (lock, then ship-type rows). The P4K APPLY takes no lock for
+this: it notes the GUID holders at its start and, at its end, every type whose mark its GUIDs moved
+in `p4k_concept_mark_pending`, and a follow-up transaction settles them under the lock right after
+its commit (`P4kConceptMarks`, `P4kLoanerSettlement`, REQ-HANGAR-036, ADR-0421 amendment 1), so a
+member's hangar write never waits for the APPLY; between the commit and the settlement, a few
+seconds, the marks read as the APPLY committed them while their consequences below are still to
+come. A settlement that fails leaves them pending for the daily loaner repair run. An APPLY that
+merges ship-type twins takes the lock before its first ship-type write and holds it to its commit
+(REQ-HANGAR-041). When a type becomes a concept ship, at its first mark and every later one:
 
 - its ships stored `IN_GAME` or `UNKNOWN` are set to `PLEDGE`, so the patch wipe never deletes a
   pledge, and their fitted marks are cleared; `originLocked` is not set, so the origin is editable
@@ -2160,9 +2167,12 @@ and the counts `shipsSetToPledge` and `fittedCleared`; subject the ship type, no
 administrator as actor. A mark the loaner matrix moves records the same event with `cause=MATRIX`,
 the administrator as actor for a mapping edit and for a revision released past the half-rows
 threshold, `system` for a revision applied automatically (REQ-HANGAR-031). A mark a P4K GUID moves
-records it with `cause=P4K`, under the import's actor, the administrator who enqueued it, and
-`CATALOGUE_P4K_APPLIED` carries the loaner totals `members`, `loanersAdded` and `loanersRemoved`
-(REQ-HANGAR-036); so does the override's event.
+records it with `cause=P4K`, under the import's actor, the administrator who enqueued it, and in
+the settlement's transaction, which records `CATALOGUE_P4K_LOANERS_SETTLED` (subject the run,
+label its Build version, details `settledBy` `APPLY` or `REPAIR`, `marks` and the loaner totals
+`members`, `loanersAdded` and `loanersRemoved`, REQ-HANGAR-036); `CATALOGUE_P4K_APPLIED` carries
+`conceptMarksPending`, the marks it left for the settlement. A settlement the daily repair run
+makes up for acts as `system`. The override's event carries the loaner totals too.
 
 **Observers.** The status changes of one catalogue trigger are handed, inside the trigger's
 transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`) in one call,
@@ -2203,6 +2213,10 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
   leaves the mark alone reaches none.
 - [x] The matrix marks the types it grants loaners for that hold no GUID, and its sync report lists
   the contradicting overrides.
+- [x] An APPLY that gives or takes a marked type's GUID notes the moved mark and takes no
+  loaner-grants lock for it; the settlement after its commit moves the mark with `cause=P4K` and
+  records `CATALOGUE_P4K_LOANERS_SETTLED`, and a failed one leaves the mark pending for the daily
+  loaner repair run.
 - [ ] The dataset marks the types it lists, never a `player` record, and the chips show RSI's
   status.
 
@@ -2212,11 +2226,12 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `ShipTypeConceptOverrideRelayControllerTest`, `ShipDataPageControllerMvcTest`,
 `frontend/scripts/ship-data-concept.test.mjs`,
 `ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
-`P4kConceptMarksIntegrationTest` · **Code:**
+`P4kConceptMarksIntegrationTest`, `P4kLoanerSettlementIntegrationTest`,
+`P4kConceptMarksLockOrderIntegrationTest` · **Code:**
 `ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
 `ShipTypeStatusChange`, `LoanerMatrixMarks`,
 `ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `CatalogueTriggerEffects`,
-`P4kConceptMarks`, `ConceptMarkShipCounts`,
+`P4kConceptMarks`, `P4kLoanerSettlement`, `P4kPendingConceptMark`, `ConceptMarkShipCounts`,
 `HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`,
 `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·

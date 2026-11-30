@@ -296,11 +296,12 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `CATALOGUE_BLUEPRINT_RETIRED`, REQ-P4K-013; `CATALOGUE_SHIP_TYPE_NOT_OFFERED`, REQ-P4K-080;
   `CATALOGUE_LOANER_TEXT_MAPPING_REFUSED`, REQ-HANGAR-027; `CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED`,
   REQ-HANGAR-038),
-  `hangar.api.HangarProblemCode` (`HANGAR_LOANER_WRITE_REFUSED`, REQ-HANGAR-035) and
+  `hangar.api.HangarProblemCode` (`HANGAR_LOANER_WRITE_REFUSED`, REQ-HANGAR-035;
+  `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036) and
   `patchchange.api.PatchChangeProblemCode` (`HOME_LOCATION_REQUIRED`, REQ-PATCH-020;
   `RELOCATION_PENDING`, REQ-PATCH-023; `HOME_LOCATION_NOT_ASKED`, `HOME_LOCATION_ALREADY_CHOSEN`,
   `HOME_LOCATION_NOT_OFFERED`, REQ-PATCH-052; `HOME_LOCATION_PHASE_CHANGED`, REQ-PATCH-062). Names
-  and wire values did not change when they left `CoreProblemCode`; the registry holds 101 codes
+  and wire values did not change when they left `CoreProblemCode`; the registry holds 103 codes
   across the fifteen enums. Two are
   **reserved**, registered but not emitted: `BANK_HOLDER_OVERDRAFT` (ADR-0039) and
   `BANK_CARTEL_APPROVAL_REQUIRED` (ADR-0109). `APP_UPDATE_REQUIRED` left the registry with the app

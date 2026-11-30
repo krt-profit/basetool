@@ -481,7 +481,9 @@ a random 5 to 60 minutes after the start (REQ-HANGAR-024).
 
 A daily run reconciles the loaners of every member who holds a loaner or a granting ship as a
 safety net; any loaner it has to add or remove is a defect and fires `LoanerDriftRepaired`
-([`hangar-loaners.md`](docs/specs/hangar-loaners.md), REQ-HANGAR-036).
+([`hangar-loaners.md`](docs/specs/hangar-loaners.md), REQ-HANGAR-036). Before the members it
+settles the concept marks a P4K import left pending because the import's own settlement after its
+commit failed; that fires `P4kLoanerSettlementMissed`.
 
 | Property | Default | Contract |
 | --- | --- | --- |

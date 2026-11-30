@@ -245,9 +245,11 @@ Operation payout marks and input writes share a transaction lock per operation. 
 rule and the retained fee and attendance basis live in [ADR-0375](../adr/0375-operation-payout-inputs-freeze-while-paid.md).
 
 Loaners are ship rows only the system writes into existence: a catalogue trigger holds the global
-loaner-grants advisory lock exclusively, and every write that can change a member's loaners takes
-it shared, then the members' loaner locks in ascending key order, before any ship row; a partial
-unique index keeps one loaner per member and type. A member's hide mark on a loaner type lives in a
+loaner-grants advisory lock exclusively for its own short transaction (a P4K import only for its
+settlement after its commit), and every write that can change a member's loaners takes it shared,
+waiting at most 1.5 s before it is refused with `409 HANGAR_LOANERS_BUSY`, then the members' loaner
+locks in ascending key order, before any ship row; a partial unique index keeps one loaner per
+member and type. A member's hide mark on a loaner type lives in a
 table of its own and outlives the loaner; every reader leaves a hidden loaner out through one shared
 query fragment ([REQ-HANGAR-035, -036 and -044](../specs/hangar-loaners.md),
 [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)).
