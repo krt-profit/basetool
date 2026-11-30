@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.audit.api;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -69,8 +70,11 @@ public class AuditEvent {
   @Column(name = "domain", nullable = false, length = 30)
   private AuditDomain domain;
 
-  /** What happened; the enum is the source of truth (no DB CHECK, V113/V154 precedent). */
-  @Enumerated(EnumType.STRING)
+  /**
+   * What happened, stored as the type's name; {@link AuditEventType} is the source of truth (no DB
+   * CHECK, V113/V154 precedent).
+   */
+  @Convert(converter = AuditEventTypeConverter.class)
   @Column(name = "event_type", nullable = false, length = 60)
   private AuditEventType eventType;
 

@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurpose;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccountRef;
@@ -209,7 +209,7 @@ class PurchasingTrancheServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_TRANCHE_REQUESTED),
+            eq(PurchasingAuditEventType.DEAL_TRANCHE_REQUESTED),
             eq(DEAL_ID),
             eq("Deal 42"),
             isNull(),
@@ -519,7 +519,7 @@ class PurchasingTrancheServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_TRANCHE_FUNDED),
+            eq(PurchasingAuditEventType.DEAL_TRANCHE_FUNDED),
             eq(DEAL_ID),
             eq("Deal 42"),
             isNull(),
@@ -560,7 +560,7 @@ class PurchasingTrancheServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_TRANCHE_REFUSED),
+            eq(PurchasingAuditEventType.DEAL_TRANCHE_REFUSED),
             eq(DEAL_ID),
             eq("Deal 42"),
             isNull(),

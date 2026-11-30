@@ -31,8 +31,8 @@ import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -211,7 +211,7 @@ class HangarServiceTest {
     verify(shipRepository, times(1)).deleteAll(List.of(ship1, ship2));
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_EMPTIED),
+            eq(HangarAuditEventType.HANGAR_EMPTIED),
             isNull(),
             isNull(),
             eq(userId),
@@ -277,7 +277,7 @@ class HangarServiceTest {
 
     verify(shipRepository, times(1)).save(ship);
     verify(auditService)
-        .record(eq(AuditEventType.HANGAR_SHIP_UPDATED), eq(shipId), any(), eq(userId), any());
+        .record(eq(HangarAuditEventType.HANGAR_SHIP_UPDATED), eq(shipId), any(), eq(userId), any());
   }
 
   @Test
@@ -357,7 +357,7 @@ class HangarServiceTest {
     verify(shipLeavesMissionsObserver).shipLeaves(shipId, ShipLeaveCause.DELETED);
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_SHIP_DELETED),
+            eq(HangarAuditEventType.HANGAR_SHIP_DELETED),
             eq(shipId),
             eq("Cutlass Black"),
             eq(userId),
@@ -582,7 +582,7 @@ class HangarServiceTest {
 
     hangarService.resetAllFittedStatus();
     verify(auditService)
-        .record(eq(AuditEventType.HANGAR_FITTED_RESET), isNull(), isNull(), isNull(), any());
+        .record(eq(HangarAuditEventType.HANGAR_FITTED_RESET), isNull(), isNull(), isNull(), any());
   }
 
   @Test
@@ -684,7 +684,11 @@ class HangarServiceTest {
     verify(shipRepository, times(1)).setLocationForOwner(userId, location);
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_HOME_LOCATION_SET), eq(locationId), any(), eq(userId), any());
+            eq(HangarAuditEventType.HANGAR_HOME_LOCATION_SET),
+            eq(locationId),
+            any(),
+            eq(userId),
+            any());
   }
 
   @Test
@@ -863,7 +867,7 @@ class HangarServiceTest {
     assertEquals(ShipOrigin.IN_GAME, ship.getOrigin());
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_SHIP_UPDATED),
+            eq(HangarAuditEventType.HANGAR_SHIP_UPDATED),
             eq(ship.getId()),
             any(),
             eq(ship.getOwner().getId()),

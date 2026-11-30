@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.identity.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -143,7 +143,7 @@ public class UserService {
    * non-null; a {@code null} version (admin override) skips it. Rank may be any value 1–20,
    * independent of the account's roles and leadership seats (REQ-ROLE-007); {@code joinDate} may be
    * cleared with {@code null}, the other fields change only when supplied. A rank that differs from
-   * the stored one records {@link AuditEventType#MEMBER_RANK_CHANGED} in the same transaction
+   * the stored one records {@link RoleAuditEventType#MEMBER_RANK_CHANGED} in the same transaction
    * (REQ-AUDIT-001).
    *
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the user is unknown
@@ -169,7 +169,7 @@ public class UserService {
       if (!rank.equals(previousRank)) {
         user.setRank(rank);
         auditRecorder.record(
-            AuditEventType.MEMBER_RANK_CHANGED,
+            RoleAuditEventType.MEMBER_RANK_CHANGED,
             id,
             null,
             id,

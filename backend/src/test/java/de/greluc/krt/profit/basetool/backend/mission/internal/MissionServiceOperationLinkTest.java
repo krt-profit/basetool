@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -107,7 +107,7 @@ class MissionServiceOperationLinkTest {
     assertThat(saved.getOperationId()).isEqualTo(operationId);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MISSION_CREATED),
+            eq(MissionAuditEventType.MISSION_CREATED),
             eq(saved.getId()),
             eq(saved.getName()),
             isNull(),
@@ -157,7 +157,7 @@ class MissionServiceOperationLinkTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MISSION_CREATED),
+            eq(MissionAuditEventType.MISSION_CREATED),
             eq(saved.getId()),
             eq(saved.getName()),
             isNull(),
@@ -206,7 +206,7 @@ class MissionServiceOperationLinkTest {
     assertThat(patchCore(existing, target).getOperationId()).isEqualTo(target);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MISSION_UPDATED),
+            eq(MissionAuditEventType.MISSION_UPDATED),
             eq(existing.getId()),
             eq(existing.getName()),
             isNull(),

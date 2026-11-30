@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDeletionObserver;
 import java.util.List;
 import java.util.UUID;
@@ -50,7 +50,7 @@ public class StockLevelMaterialCascade implements MaterialDeletionObserver {
     List<StockLevel> levels = stockLevelRepository.findByMaterial(materialId);
     for (StockLevel level : levels) {
       auditRecorder.record(
-          AuditEventType.MIN_STOCK_LEVEL_REMOVED_BY_CASCADE,
+          InventoryAuditEventType.MIN_STOCK_LEVEL_REMOVED_BY_CASCADE,
           level.getId(),
           level.subjectName(),
           null,

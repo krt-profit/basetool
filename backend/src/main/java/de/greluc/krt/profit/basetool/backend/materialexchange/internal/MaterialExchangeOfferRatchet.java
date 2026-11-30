@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeObserver;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeReason;
 import de.greluc.krt.profit.basetool.backend.materialexchange.api.events.MarketNotices;
@@ -138,7 +138,7 @@ public class MaterialExchangeOfferRatchet implements StockChangeObserver {
     announceGone(offers);
     for (OfferStock offer : offers) {
       auditRecorder.record(
-          AuditEventType.MARKET_OFFER_REMOVED,
+          MarketAuditEventType.MARKET_OFFER_REMOVED,
           offer.getId(),
           label(offer),
           offer.getOwnerId(),
@@ -191,7 +191,7 @@ public class MaterialExchangeOfferRatchet implements StockChangeObserver {
       @NotNull Number to,
       @NotNull StockChangeReason reason) {
     auditRecorder.record(
-        AuditEventType.MARKET_OFFER_REDUCED,
+        MarketAuditEventType.MARKET_OFFER_REDUCED,
         offer.getId(),
         label(offer),
         offer.getOwnerId(),

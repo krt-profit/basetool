@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditChangedFields;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeArchetype;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeDesignationObserver;
@@ -133,7 +133,7 @@ public class JobTypeService {
     applyMissionLeadDesignation(jobType, jobType.isMissionLead());
     JobType saved = jobTypeRepository.save(jobType);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_JOB_TYPE_CREATED,
+        CatalogueAuditEventType.CATALOGUE_JOB_TYPE_CREATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -178,7 +178,7 @@ public class JobTypeService {
             .compare("parent", parentIdOf(jobType), jobTypeDto.parentId());
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.CATALOGUE_JOB_TYPE_UPDATED,
+          CatalogueAuditEventType.CATALOGUE_JOB_TYPE_UPDATED,
           id,
           jobTypeDto.name(),
           null,
@@ -216,7 +216,7 @@ public class JobTypeService {
 
     jobTypeToDeactivate.setActive(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_JOB_TYPE_DEACTIVATED,
+        CatalogueAuditEventType.CATALOGUE_JOB_TYPE_DEACTIVATED,
         id,
         jobTypeToDeactivate.getName(),
         null,
@@ -237,7 +237,11 @@ public class JobTypeService {
 
     jobTypeToActivate.setActive(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_JOB_TYPE_ACTIVATED, id, jobTypeToActivate.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_JOB_TYPE_ACTIVATED,
+        id,
+        jobTypeToActivate.getName(),
+        null,
+        null);
     jobTypeRepository.save(jobTypeToActivate);
   }
 

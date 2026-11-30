@@ -22,8 +22,11 @@ package de.greluc.krt.profit.basetool.backend.privacy.api;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.PersonalInventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.IngestGatewayProperties;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientDirectory;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
@@ -233,7 +236,7 @@ class UserDeletionServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_PURGED_ON_USER_DELETION),
+            eq(InventoryAuditEventType.INVENTORY_PURGED_ON_USER_DELETION),
             isNull(),
             isNull(),
             eq(userId),
@@ -244,7 +247,7 @@ class UserDeletionServiceTest {
                             "reason=user-deletion inventoryRows=3 ships=7 fromUser=" + userId)));
     verify(auditService)
         .record(
-            eq(AuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION),
+            eq(PersonalInventoryAuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION),
             isNull(),
             isNull(),
             eq(userId),
@@ -256,7 +259,7 @@ class UserDeletionServiceTest {
                                 + " notifications=0 ruleSelectors=0")));
     verify(auditService)
         .record(
-            eq(AuditEventType.REFINERY_ORDERS_REASSIGNED),
+            eq(RefineryAuditEventType.REFINERY_ORDERS_REASSIGNED),
             isNull(),
             isNull(),
             eq(userId),
@@ -270,7 +273,7 @@ class UserDeletionServiceTest {
                                 + adminId)));
     verify(auditService)
         .record(
-            eq(AuditEventType.USER_DELETED),
+            eq(RoleAuditEventType.USER_DELETED),
             isNull(),
             isNull(),
             eq(userId),
@@ -295,7 +298,7 @@ class UserDeletionServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION),
+            eq(PersonalInventoryAuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION),
             isNull(),
             isNull(),
             eq(userId),
@@ -442,14 +445,23 @@ class UserDeletionServiceTest {
     userDeletionService.deleteUser(userId);
 
     verify(auditService)
-        .record(eq(AuditEventType.USER_DELETED), isNull(), isNull(), eq(userId), any());
-    verify(auditService, never())
-        .record(eq(AuditEventType.INVENTORY_PURGED_ON_USER_DELETION), any(), any(), any(), any());
+        .record(eq(RoleAuditEventType.USER_DELETED), isNull(), isNull(), eq(userId), any());
     verify(auditService, never())
         .record(
-            eq(AuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION), any(), any(), any(), any());
+            eq(InventoryAuditEventType.INVENTORY_PURGED_ON_USER_DELETION),
+            any(),
+            any(),
+            any(),
+            any());
     verify(auditService, never())
-        .record(eq(AuditEventType.REFINERY_ORDERS_REASSIGNED), any(), any(), any(), any());
+        .record(
+            eq(PersonalInventoryAuditEventType.PERSONAL_DATA_PURGED_ON_USER_DELETION),
+            any(),
+            any(),
+            any(),
+            any());
+    verify(auditService, never())
+        .record(eq(RefineryAuditEventType.REFINERY_ORDERS_REASSIGNED), any(), any(), any(), any());
   }
 
   @Test

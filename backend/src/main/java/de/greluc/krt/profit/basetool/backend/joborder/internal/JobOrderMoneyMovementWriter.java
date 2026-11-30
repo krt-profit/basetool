@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import java.math.BigDecimal;
@@ -105,7 +105,7 @@ class JobOrderMoneyMovementWriter {
       details = details.with("attemptId", terms.attemptId());
     }
     return new Posted(
-        fact, JobOrderEdit.audited(order, AuditEventType.JOB_ORDER_MONEY_MOVED, details));
+        fact, JobOrderEdit.audited(order, JobOrderAuditEventType.JOB_ORDER_MONEY_MOVED, details));
   }
 
   /** Stored movement and its synchronous audit. */

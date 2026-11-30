@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -197,11 +198,11 @@ public class P4kReviewWorkspaceService {
 
     AuditEventType eventType =
         switch (candidate.action()) {
-          case CORRECT_P4K_GUID -> AuditEventType.CATALOGUE_P4K_REVIEW_REPAIR_QUEUED;
-          case CANCEL_SHIP_REPAIR -> AuditEventType.CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED;
-          default -> AuditEventType.CATALOGUE_P4K_REVIEW_APPLIED;
+          case CORRECT_P4K_GUID -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_REPAIR_QUEUED;
+          case CANCEL_SHIP_REPAIR -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED;
+          default -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_APPLIED;
         };
-    if (eventType == AuditEventType.CATALOGUE_P4K_REVIEW_APPLIED) {
+    if (eventType == CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_APPLIED) {
       reviewCase.setStatus(P4kReviewStatus.REVIEWED);
       reviewCase.setResolution(P4kReviewResolution.APPLIED);
       reviewCase.setResolvedBy(adminUserId);

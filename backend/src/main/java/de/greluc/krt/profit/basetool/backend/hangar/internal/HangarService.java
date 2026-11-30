@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -213,7 +213,7 @@ public class HangarService {
     }
     Ship saved = shipRepository.save(ship);
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIP_CREATED,
+        HangarAuditEventType.HANGAR_SHIP_CREATED,
         saved.getId(),
         saved.getShipType().getName(),
         user.getId(),
@@ -439,7 +439,7 @@ public class HangarService {
     Ship saved = leavesMissions ? shipRepository.saveAndFlush(ship) : shipRepository.save(ship);
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.HANGAR_SHIP_UPDATED,
+          HangarAuditEventType.HANGAR_SHIP_UPDATED,
           saved.getId(),
           saved.getShipType().getName(),
           userId,
@@ -550,7 +550,7 @@ public class HangarService {
       throw new ObjectOptimisticLockingFailureException(Ship.class, shipId);
     }
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED,
+        HangarAuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED,
         shipId,
         shipTypeName,
         userId,
@@ -647,7 +647,7 @@ public class HangarService {
     }
     shipRepository.flush();
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED,
+        HangarAuditEventType.HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED,
         null,
         null,
         userId,
@@ -758,7 +758,7 @@ public class HangarService {
     relocationGuard.requireWritable(List.of(shipId));
     int detached = shipRemoval.remove(List.of(ship), ShipLeaveCause.DELETED);
     auditRecorder.record(
-        AuditEventType.HANGAR_SHIP_DELETED,
+        HangarAuditEventType.HANGAR_SHIP_DELETED,
         shipId,
         ship.getShipType().getName(),
         userId,
@@ -783,7 +783,7 @@ public class HangarService {
       log.info("deleteAllShipsForUser: unlinking {} ships for user {}", ships.size(), userId);
       int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
       auditRecorder.record(
-          AuditEventType.HANGAR_EMPTIED,
+          HangarAuditEventType.HANGAR_EMPTIED,
           null,
           null,
           userId,
@@ -823,7 +823,7 @@ public class HangarService {
             locked.before());
     if (reset > 0) {
       auditRecorder.record(
-          AuditEventType.HANGAR_FITTED_RESET,
+          HangarAuditEventType.HANGAR_FITTED_RESET,
           null,
           null,
           null,
@@ -962,7 +962,7 @@ public class HangarService {
     int updated = shipRepository.setLocationForOwner(userId, location);
     if (updated > 0) {
       auditRecorder.record(
-          AuditEventType.HANGAR_HOME_LOCATION_SET,
+          HangarAuditEventType.HANGAR_HOME_LOCATION_SET,
           location.getId(),
           location.getName(),
           userId,

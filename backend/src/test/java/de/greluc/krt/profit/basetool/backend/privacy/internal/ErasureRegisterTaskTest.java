@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.ErasedAccountRegister;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.platform.api.ClientDirectory;
@@ -113,7 +113,7 @@ class ErasureRegisterTaskTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.ERASURE_REGISTER_APPLIED),
+            eq(RoleAuditEventType.ERASURE_REGISTER_APPLIED),
             isNull(),
             isNull(),
             isNull(),
@@ -164,6 +164,6 @@ class ErasureRegisterTaskTest {
 
     verify(reapplication).deleteAccountRow(next);
     verify(auditRecorder)
-        .record(eq(AuditEventType.ERASURE_REGISTER_APPLIED), any(), any(), any(), any());
+        .record(eq(RoleAuditEventType.ERASURE_REGISTER_APPLIED), any(), any(), any(), any());
   }
 }

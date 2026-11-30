@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.PoolEntryCommands.PoolEntryState;
 import de.greluc.krt.profit.basetool.backend.inventory.api.PoolEntryCommands.PoolRestoreResult;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeObserver;
@@ -235,7 +235,7 @@ class InventoryPoolRestorer {
       double amount,
       boolean removed) {
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_RESTORED,
+        InventoryAuditEventType.INVENTORY_ITEM_RESTORED,
         id,
         label,
         holder,

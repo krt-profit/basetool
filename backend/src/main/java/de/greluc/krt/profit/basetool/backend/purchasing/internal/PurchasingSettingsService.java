@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccountRef;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTierRepository;
@@ -170,7 +170,7 @@ public class PurchasingSettingsService {
     PurchasingSetting saved = settingRepository.saveAndFlush(setting);
     systemSettings.putSettingValue(ENABLED_KEY, Boolean.toString(request.enabled()));
     auditRecorder.record(
-        AuditEventType.PURCHASING_SETTINGS_CHANGED,
+        PurchasingAuditEventType.PURCHASING_SETTINGS_CHANGED,
         saved.getId(),
         "Purchasing settings",
         null,
@@ -236,7 +236,8 @@ public class PurchasingSettingsService {
       details = details.with(entry.code().name() + "MaxTotal", entry.maxTotal());
     }
     riskClassRepository.flush();
-    auditRecorder.record(AuditEventType.RISK_CLASSES_CHANGED, null, "Risk classes", null, details);
+    auditRecorder.record(
+        PurchasingAuditEventType.RISK_CLASSES_CHANGED, null, "Risk classes", null, details);
     return riskClasses();
   }
 

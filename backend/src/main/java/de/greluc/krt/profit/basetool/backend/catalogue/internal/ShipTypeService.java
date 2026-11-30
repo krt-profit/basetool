@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
@@ -128,7 +128,7 @@ public class ShipTypeService {
     ShipType shipType = requireShipType(id);
     shipType.setHidden(hidden);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SHIP_TYPE_VISIBILITY_CHANGED,
+        CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_VISIBILITY_CHANGED,
         shipType.getId(),
         shipType.getName(),
         null,

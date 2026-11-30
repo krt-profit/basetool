@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OutpostDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -97,7 +97,7 @@ public class OutpostService {
     outpost.setHasLoadingDock(value);
     outpost.setHasLoadingDockOverridden(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_OUTPOST_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_OUTPOST_LOADING_DOCK_OVERRIDDEN,
         outpost.getId(),
         outpost.getName(),
         null,
@@ -118,7 +118,7 @@ public class OutpostService {
     Outpost outpost = requireOutpost(id);
     outpost.setHasLoadingDockOverridden(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_OUTPOST_LOADING_DOCK_OVERRIDE_CLEARED,
+        CatalogueAuditEventType.CATALOGUE_OUTPOST_LOADING_DOCK_OVERRIDE_CLEARED,
         outpost.getId(),
         outpost.getName(),
         null,

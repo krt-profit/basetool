@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -189,7 +189,7 @@ public class RefineryOrderService {
 
     RefineryOrder saved = refineryOrderRepository.save(order);
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_CREATED,
+        RefineryAuditEventType.REFINERY_ORDER_CREATED,
         saved.getId(),
         RefineryOrders.label(saved),
         saved.getOwner() != null ? saved.getOwner().getId() : null,
@@ -321,7 +321,7 @@ public class RefineryOrderService {
     announceByOther(
         saved, userId, saved.getStatus() == RefineryOrderStatus.CANCELED ? "CANCELED" : "UPDATED");
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_UPDATED,
+        RefineryAuditEventType.REFINERY_ORDER_UPDATED,
         saved.getId(),
         RefineryOrders.label(saved),
         saved.getOwner() != null ? saved.getOwner().getId() : null,
@@ -488,7 +488,7 @@ public class RefineryOrderService {
     eventPublisher.publishEvent(RefineryNotices.readyCleared(order.getId()));
     announceByOther(order, userId, "CANCELED");
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_CANCELED,
+        RefineryAuditEventType.REFINERY_ORDER_CANCELED,
         order.getId(),
         RefineryOrders.label(order),
         order.getOwner() != null ? order.getOwner().getId() : null,

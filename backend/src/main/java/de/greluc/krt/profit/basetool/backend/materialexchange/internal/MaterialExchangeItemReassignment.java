@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -82,7 +82,7 @@ public class MaterialExchangeItemReassignment
   private int record(List<UUID> rows, UUID retiredId, UUID survivorId, String subject) {
     for (UUID id : rows) {
       auditRecorder.record(
-          AuditEventType.MARKET_CATALOGUE_REASSIGNED,
+          MarketAuditEventType.MARKET_CATALOGUE_REASSIGNED,
           id,
           null,
           null,

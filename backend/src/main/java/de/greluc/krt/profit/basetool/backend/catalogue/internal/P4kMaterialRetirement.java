@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDeletionObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -173,7 +173,7 @@ class P4kMaterialRetirement {
       details.with("twin", twin.getId());
     }
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_LEFTOVER_RETIRED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_LEFTOVER_RETIRED,
         id,
         name,
         null,

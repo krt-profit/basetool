@@ -84,7 +84,8 @@ by the first matching rule, and a class no rule assigns fails the build
 ([`module-boundaries.md`](../specs/module-boundaries.md), REQ-MOD-001/002).
 
 The first module package is `audit.api`, the audit module's published interface (plan §5.3): the
-`AuditRecorder` every other module records through, and the vocabulary `AuditEventType`,
+`AuditRecorder` every other module records through, and the vocabulary `AuditEventType` (one enum
+per area behind a sealed interface, [ADR-0430](../adr/0430-the-audit-event-types-are-one-enum-per-audited-area-behind-a-sealed-interface.md)),
 `AuditDomain` and `AuditDetails`. Recording stays a direct call inside the business transaction
 (`MANDATORY`), never an event. The recorder's implementation `AuditService`, the `AuditEvent`
 entity, its repository, the viewer and the retention purge lie in the module's `api`, `internal` and

@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
@@ -184,7 +184,7 @@ class PurchasingDeliveryServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_DELIVERY_RECORDED),
+            eq(PurchasingAuditEventType.DEAL_DELIVERY_RECORDED),
             eq(DEAL),
             eq("Deal 42"),
             isNull(),
@@ -387,9 +387,18 @@ class PurchasingDeliveryServiceTest {
     verify(dealRepository).saveAndFlush(deal);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_DELIVERY_ACCEPTED), eq(DEAL), eq("Deal 42"), isNull(), any());
+            eq(PurchasingAuditEventType.DEAL_DELIVERY_ACCEPTED),
+            eq(DEAL),
+            eq("Deal 42"),
+            isNull(),
+            any());
     verify(auditRecorder)
-        .record(eq(AuditEventType.DEAL_DELIVERY_CLOSED), eq(DEAL), eq("Deal 42"), isNull(), any());
+        .record(
+            eq(PurchasingAuditEventType.DEAL_DELIVERY_CLOSED),
+            eq(DEAL),
+            eq("Deal 42"),
+            isNull(),
+            any());
     NoticeEvent notice = publishedNotice();
     assertThat(notice.eventType()).isEqualTo(NotificationEventType.PURCHASING_DELIVERY_DECIDED);
     assertThat(notice.contextRecipientUserId()).isEqualTo(DELEGATE);
@@ -428,7 +437,11 @@ class PurchasingDeliveryServiceTest {
     verify(dealRepository, never()).saveAndFlush(any());
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_DELIVERY_ACCEPTED), eq(DEAL), eq("Deal 42"), isNull(), any());
+            eq(PurchasingAuditEventType.DEAL_DELIVERY_ACCEPTED),
+            eq(DEAL),
+            eq("Deal 42"),
+            isNull(),
+            any());
     assertThat(publishedNotice().renderParams()).containsEntry("outcomeCode", "PARTIALLY_ACCEPTED");
   }
 
@@ -456,7 +469,11 @@ class PurchasingDeliveryServiceTest {
     assertThat(deal.isDeliveryClosed()).isFalse();
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_DELIVERY_REJECTED), eq(DEAL), eq("Deal 42"), isNull(), any());
+            eq(PurchasingAuditEventType.DEAL_DELIVERY_REJECTED),
+            eq(DEAL),
+            eq("Deal 42"),
+            isNull(),
+            any());
     assertThat(publishedNotice().renderParams()).containsEntry("outcomeCode", "REJECTED");
     assertThat(counter("delivery_rejected")).isEqualTo(1.0);
   }
@@ -596,7 +613,7 @@ class PurchasingDeliveryServiceTest {
     assertThat(deal.getSettlementDueAt()).isAfter(Instant.now().plus(Duration.ofDays(6)));
     verify(dealRepository).saveAndFlush(deal);
     verify(auditRecorder)
-        .record(eq(AuditEventType.DEAL_FAILED), eq(DEAL), eq("Deal 42"), isNull(), any());
+        .record(eq(PurchasingAuditEventType.DEAL_FAILED), eq(DEAL), eq("Deal 42"), isNull(), any());
     assertThat(counter("delivery_failed")).isEqualTo(1.0);
   }
 
@@ -617,7 +634,12 @@ class PurchasingDeliveryServiceTest {
 
     assertThat(deal.getStatus()).isEqualTo(DealStatus.DELIVERED);
     verify(auditRecorder)
-        .record(eq(AuditEventType.DEAL_DELIVERY_CLOSED), eq(DEAL), eq("Deal 42"), isNull(), any());
+        .record(
+            eq(PurchasingAuditEventType.DEAL_DELIVERY_CLOSED),
+            eq(DEAL),
+            eq("Deal 42"),
+            isNull(),
+            any());
     assertThat(counter("delivery_closed")).isEqualTo(1.0);
   }
 

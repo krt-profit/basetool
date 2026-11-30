@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.supply.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -212,7 +212,7 @@ public class SupplyDonationService {
       stockCommands.earmarkForDonation(row.getId(), saved.getId(), amount);
     }
     auditRecorder.record(
-        AuditEventType.DONATION_PLEDGED,
+        SupplyAuditEventType.DONATION_PLEDGED,
         saved.getId(),
         label(saved),
         donor,
@@ -306,7 +306,7 @@ public class SupplyDonationService {
       needService.credit(need.getId(), amount);
     }
     auditRecorder.record(
-        AuditEventType.DONATION_RECORDED,
+        SupplyAuditEventType.DONATION_RECORDED,
         saved.getId(),
         label(saved),
         saved.getDonorUserId(),
@@ -371,7 +371,7 @@ public class SupplyDonationService {
       needService.credit(saved.getNeedId(), received);
     }
     auditRecorder.record(
-        AuditEventType.DONATION_RECEIVED,
+        SupplyAuditEventType.DONATION_RECEIVED,
         saved.getId(),
         label(saved),
         saved.getDonorUserId(),
@@ -489,7 +489,7 @@ public class SupplyDonationService {
     donation.setDeclineReason(request.reason());
     SupplyDonation saved = donationRepository.saveAndFlush(donation);
     auditRecorder.record(
-        AuditEventType.DONATION_DECLINED,
+        SupplyAuditEventType.DONATION_DECLINED,
         saved.getId(),
         label(saved),
         saved.getDonorUserId(),
@@ -526,7 +526,7 @@ public class SupplyDonationService {
     donation.setStatus(DonationStatus.WITHDRAWN);
     SupplyDonation saved = donationRepository.saveAndFlush(donation);
     auditRecorder.record(
-        AuditEventType.DONATION_WITHDRAWN,
+        SupplyAuditEventType.DONATION_WITHDRAWN,
         saved.getId(),
         label(saved),
         saved.getDonorUserId(),

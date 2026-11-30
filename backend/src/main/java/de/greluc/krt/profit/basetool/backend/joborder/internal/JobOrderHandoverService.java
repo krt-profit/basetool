@@ -20,8 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeReason;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands;
@@ -233,7 +234,7 @@ public class JobOrderHandoverService {
 
     recordHandedStock(handedItems, orderDisplayId);
     auditRecorder.record(
-        AuditEventType.JOB_ORDER_HANDOVER_CREATED,
+        JobOrderAuditEventType.JOB_ORDER_HANDOVER_CREATED,
         jobOrderId,
         JobOrderAuditLabel.of(managedJobOrder.getDisplayId()),
         giver.user().getId(),
@@ -258,7 +259,7 @@ public class JobOrderHandoverService {
         stockCommands.lowered(h.itemId(), h.remaining(), StockChangeReason.HANDOVER);
       }
       auditRecorder.record(
-          AuditEventType.INVENTORY_HANDED_OVER,
+          InventoryAuditEventType.INVENTORY_HANDED_OVER,
           h.itemId(),
           h.label(),
           null,

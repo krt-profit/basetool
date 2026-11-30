@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PoiDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -97,7 +97,7 @@ public class PoiService {
     poi.setHasLoadingDock(value);
     poi.setHasLoadingDockOverridden(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_POI_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_POI_LOADING_DOCK_OVERRIDDEN,
         poi.getId(),
         poi.getName(),
         null,
@@ -118,7 +118,7 @@ public class PoiService {
     Poi poi = requirePoi(id);
     poi.setHasLoadingDockOverridden(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_POI_LOADING_DOCK_OVERRIDE_CLEARED,
+        CatalogueAuditEventType.CATALOGUE_POI_LOADING_DOCK_OVERRIDE_CLEARED,
         poi.getId(),
         poi.getName(),
         null,

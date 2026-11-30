@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -395,7 +395,7 @@ public class SyncReportService {
           source == null ? "ALL" : source);
     }
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SYNC_REPORTS_DELETED,
+        CatalogueAuditEventType.CATALOGUE_SYNC_REPORTS_DELETED,
         null,
         null,
         null,

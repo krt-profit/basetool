@@ -29,8 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Optional;
@@ -94,7 +94,12 @@ class MemberBlueprintSharingsTest {
 
     assertThat(result).isEqualTo(new MemberBlueprintSharings.Snapshot(true, 0L));
     verify(auditRecorder)
-        .record(eq(AuditEventType.BLUEPRINT_SHARING_CHANGED), isNull(), isNull(), eq(USER), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_SHARING_CHANGED),
+            isNull(),
+            isNull(),
+            eq(USER),
+            any());
   }
 
   @Test

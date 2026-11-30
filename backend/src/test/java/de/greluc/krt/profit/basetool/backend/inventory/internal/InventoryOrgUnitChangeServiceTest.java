@@ -32,8 +32,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OrderLinkedStockWriteObserver;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -113,7 +113,7 @@ class InventoryOrgUnitChangeServiceTest {
     order
         .verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ORG_UNIT_CHANGED),
+            eq(InventoryAuditEventType.INVENTORY_ORG_UNIT_CHANGED),
             eq(row.getId()),
             any(),
             eq(CALLER),
@@ -134,7 +134,7 @@ class InventoryOrgUnitChangeServiceTest {
     verify(seatEligibility, never()).findStampableOrgUnitIds(any());
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ORG_UNIT_CHANGED),
+            eq(InventoryAuditEventType.INVENTORY_ORG_UNIT_CHANGED),
             eq(row.getId()),
             any(),
             eq(CALLER),
@@ -227,7 +227,7 @@ class InventoryOrgUnitChangeServiceTest {
     verify(inventoryCheckoutService).mergeStockIfRequested(moving, false);
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_BULK_ORG_UNIT_CHANGED),
+            eq(InventoryAuditEventType.INVENTORY_BULK_ORG_UNIT_CHANGED),
             isNull(),
             isNull(),
             eq(CALLER),

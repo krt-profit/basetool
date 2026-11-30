@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
@@ -204,7 +204,7 @@ public class ItemReconciliationService {
         target.getName(),
         mergeDetails(twinId, target).with("rule", rule).with("uexItemId", twinUexId).toString());
     auditRecorder.record(
-        AuditEventType.CATALOGUE_ITEM_MERGED,
+        CatalogueAuditEventType.CATALOGUE_ITEM_MERGED,
         targetId,
         target.getName(),
         null,

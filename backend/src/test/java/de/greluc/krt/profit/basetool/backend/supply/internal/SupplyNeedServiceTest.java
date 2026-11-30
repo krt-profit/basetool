@@ -32,8 +32,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -345,7 +345,12 @@ class SupplyNeedServiceTest {
     assertThat(need.getMaxUnitPrice()).isEqualTo(4000L);
     assertThat(need.getCreatedBy()).isEqualTo(CALLER);
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_RAISED), eq(need.getId()), eq("Quantainium"), any(), any());
+        .record(
+            eq(SupplyAuditEventType.NEED_RAISED),
+            eq(need.getId()),
+            eq("Quantainium"),
+            any(),
+            any());
   }
 
   @Test
@@ -410,9 +415,9 @@ class SupplyNeedServiceTest {
 
     assertThat(need.getStatus()).isEqualTo(NeedStatus.FULFILLED);
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_UPDATED), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_UPDATED), eq(need.getId()), any(), any(), any());
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_FULFILLED), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_FULFILLED), eq(need.getId()), any(), any(), any());
   }
 
   @Test
@@ -430,11 +435,11 @@ class SupplyNeedServiceTest {
     assertThat(need.getStatus()).isEqualTo(NeedStatus.WITHDRAWN);
 
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_PAUSED), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_PAUSED), eq(need.getId()), any(), any(), any());
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_RESUMED), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_RESUMED), eq(need.getId()), any(), any(), any());
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_WITHDRAWN), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_WITHDRAWN), eq(need.getId()), any(), any(), any());
   }
 
   @Test
@@ -478,7 +483,7 @@ class SupplyNeedServiceTest {
     service.credit(need.getId(), 4.0);
 
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_FULFILLED), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_FULFILLED), eq(need.getId()), any(), any(), any());
   }
 
   @Test
@@ -595,7 +600,7 @@ class SupplyNeedServiceTest {
 
     verify(needRepository, never()).addFulfilled(any(), anyDouble(), any(), any());
     verify(auditRecorder)
-        .record(eq(AuditEventType.NEED_FULFILLED), eq(need.getId()), any(), any(), any());
+        .record(eq(SupplyAuditEventType.NEED_FULFILLED), eq(need.getId()), any(), any(), any());
   }
 
   @Test

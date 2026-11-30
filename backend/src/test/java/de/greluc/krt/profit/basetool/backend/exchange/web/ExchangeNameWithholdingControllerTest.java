@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeNameWithholdingRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
@@ -111,7 +111,7 @@ class ExchangeNameWithholdingControllerTest {
     assertThat(auditEventRepository.findAll())
         .anyMatch(e ->
             e.getDomain() == AuditDomain.CONNECTED_APPS
-                && e.getEventType() == AuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED
+                && e.getEventType() == ConnectedAppsAuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED
                 && MEMBER.equals(e.getTargetUserId()));
   }
 

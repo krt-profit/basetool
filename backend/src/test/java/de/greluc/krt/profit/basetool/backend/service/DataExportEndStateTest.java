@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
@@ -1155,8 +1155,8 @@ class DataExportEndStateTest {
     auditEventRepository.save(
         AuditEvent.builder()
             .occurredAt(Instant.parse("2026-02-01T10:00:00Z"))
-            .domain(AuditEventType.JOB_ORDER_CREATED.domain())
-            .eventType(AuditEventType.JOB_ORDER_CREATED)
+            .domain(JobOrderAuditEventType.JOB_ORDER_CREATED.domain())
+            .eventType(JobOrderAuditEventType.JOB_ORDER_CREATED)
             .actorUserId(actor)
             .actorHandle(actor.equals(subject.getId()) ? SUBJECT : OTHER)
             .subjectLabel("#1 '" + HIDDEN + "'")

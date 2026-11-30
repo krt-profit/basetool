@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.identity.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.UnknownRolePermissionException;
@@ -77,9 +77,9 @@ public class RoleService {
   /**
    * Replaces the permission set of the named role; takes effect on the next authentication.
    *
-   * <p>Records a {@link AuditEventType#ROLE_PERMISSIONS_CHANGED} event and an INFO line with the
-   * added and removed permissions from the {@link Permissions} vocabulary and a count of unknown
-   * permissions removed from storage (REQ-AUDIT-001).
+   * <p>Records a {@link RoleAuditEventType#ROLE_PERMISSIONS_CHANGED} event and an INFO line with
+   * the added and removed permissions from the {@link Permissions} vocabulary and a count of
+   * unknown permissions removed from storage (REQ-AUDIT-001).
    *
    * @param roleName role display name, matched case-sensitively
    * @param permissions new permission set
@@ -104,7 +104,7 @@ public class RoleService {
     PermissionDifference added = difference(permissions, previous);
     PermissionDifference removed = difference(previous, permissions);
     auditRecorder.record(
-        AuditEventType.ROLE_PERMISSIONS_CHANGED,
+        RoleAuditEventType.ROLE_PERMISSIONS_CHANGED,
         null,
         role.getCode(),
         null,
@@ -181,7 +181,7 @@ public class RoleService {
     role.setDescription(description);
     Role saved = roleRepository.saveAndFlush(role);
     auditRecorder.record(
-        AuditEventType.ROLE_DESCRIPTION_CHANGED,
+        RoleAuditEventType.ROLE_DESCRIPTION_CHANGED,
         null,
         role.getCode(),
         null,

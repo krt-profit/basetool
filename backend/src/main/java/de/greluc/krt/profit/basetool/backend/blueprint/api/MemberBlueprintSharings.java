@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -79,8 +79,8 @@ public class MemberBlueprintSharings {
   }
 
   /**
-   * Sets a member's opt-in and records {@link AuditEventType#BLUEPRINT_SHARING_CHANGED} when the
-   * value changed.
+   * Sets a member's opt-in and records {@link BlueprintAuditEventType#BLUEPRINT_SHARING_CHANGED}
+   * when the value changed.
    *
    * @param userId the member; never {@code null}
    * @param shareGlobally the new opt-in value
@@ -112,7 +112,7 @@ public class MemberBlueprintSharings {
     MemberBlueprintSharing saved = repository.saveAndFlush(sharing);
     if (changed) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_SHARING_CHANGED,
+          BlueprintAuditEventType.BLUEPRINT_SHARING_CHANGED,
           null,
           null,
           userId,

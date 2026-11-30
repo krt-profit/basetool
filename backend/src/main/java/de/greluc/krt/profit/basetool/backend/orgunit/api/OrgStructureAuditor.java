@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.orgunit.api;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -73,8 +74,8 @@ public class OrgStructureAuditor {
   }
 
   /**
-   * Records {@link AuditEventType#ORG_UNIT_CREATED} with the kind, the parent reference and, when
-   * set, the Bereich department.
+   * Records {@link RoleAuditEventType#ORG_UNIT_CREATED} with the kind, the parent reference and,
+   * when set, the Bereich department.
    *
    * @param unit the persisted org unit
    */
@@ -84,11 +85,12 @@ public class OrgStructureAuditor {
     if (unit.getDepartment() != null) {
       details.with("department", unit.getDepartment());
     }
-    record(AuditEventType.ORG_UNIT_CREATED, unit, details);
+    record(RoleAuditEventType.ORG_UNIT_CREATED, unit, details);
   }
 
   /**
-   * Records {@link AuditEventType#ORG_UNIT_UPDATED} naming the changed fields, never their values.
+   * Records {@link RoleAuditEventType#ORG_UNIT_UPDATED} naming the changed fields, never their
+   * values.
    *
    * @param unit the persisted org unit
    * @param changedFields the field names from {@link #changedFields}; nothing is recorded when
@@ -99,14 +101,14 @@ public class OrgStructureAuditor {
       return;
     }
     record(
-        AuditEventType.ORG_UNIT_UPDATED,
+        RoleAuditEventType.ORG_UNIT_UPDATED,
         unit,
         AuditDetails.of("kind", unit.getKind()).with("fields", String.join(",", changedFields)));
   }
 
   /**
-   * Records {@link AuditEventType#ORG_UNIT_DEACTIVATED} or {@link
-   * AuditEventType#ORG_UNIT_REACTIVATED} when the active flag flipped.
+   * Records {@link RoleAuditEventType#ORG_UNIT_DEACTIVATED} or {@link
+   * RoleAuditEventType#ORG_UNIT_REACTIVATED} when the active flag flipped.
    *
    * @param unit the persisted org unit, carrying the new active flag
    * @param wasActive the active flag before the write
@@ -116,13 +118,15 @@ public class OrgStructureAuditor {
       return;
     }
     record(
-        unit.isActive() ? AuditEventType.ORG_UNIT_REACTIVATED : AuditEventType.ORG_UNIT_DEACTIVATED,
+        unit.isActive()
+            ? RoleAuditEventType.ORG_UNIT_REACTIVATED
+            : RoleAuditEventType.ORG_UNIT_DEACTIVATED,
         unit,
         AuditDetails.of("kind", unit.getKind()));
   }
 
   /**
-   * Records {@link AuditEventType#ORG_UNIT_PARENT_CHANGED} when the parent edge moved.
+   * Records {@link RoleAuditEventType#ORG_UNIT_PARENT_CHANGED} when the parent edge moved.
    *
    * @param unit the persisted org unit, carrying the new parent
    * @param previousParent the parent before the write, or {@code null}
@@ -133,7 +137,7 @@ public class OrgStructureAuditor {
       return;
     }
     record(
-        AuditEventType.ORG_UNIT_PARENT_CHANGED,
+        RoleAuditEventType.ORG_UNIT_PARENT_CHANGED,
         unit,
         AuditDetails.of("kind", unit.getKind())
             .with("from", OrgUnitLabels.ref(previousParent))

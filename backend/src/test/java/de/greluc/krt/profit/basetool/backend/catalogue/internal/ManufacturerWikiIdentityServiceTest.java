@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
@@ -114,7 +114,7 @@ class ManufacturerWikiIdentityServiceTest {
         .containsExactly(BANU_SOULI);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED),
+            eq(CatalogueAuditEventType.CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED),
             eq(BANU_ID),
             eq("Banu"),
             isNull(),

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
@@ -293,7 +293,7 @@ class LoanerHoldings {
   private void record(
       @NotNull UUID member, @NotNull MemberChange change, @NotNull LoanerTrigger trigger) {
     auditRecorder.record(
-        AuditEventType.HANGAR_LOANERS_RECONCILED,
+        HangarAuditEventType.HANGAR_LOANERS_RECONCILED,
         null,
         null,
         member,

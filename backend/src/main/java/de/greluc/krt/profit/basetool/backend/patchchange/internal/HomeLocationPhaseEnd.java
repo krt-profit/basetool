@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockRelocation;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -80,7 +80,7 @@ public class HomeLocationPhaseEnd {
       throw notOpen();
     }
     auditRecorder.record(
-        AuditEventType.PATCH_CHANGE_PHASE_ENDED,
+        PatchChangeAuditEventType.PATCH_CHANGE_PHASE_ENDED,
         id,
         record.getLabel(),
         null,

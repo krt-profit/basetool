@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReferenceParticipant;
@@ -108,7 +108,7 @@ public class MissionShipTypeReferences
       unit.setShipType(survivor);
       Mission mission = unit.getMission();
       auditRecorder.record(
-          AuditEventType.MISSION_CATALOGUE_REASSIGNED,
+          MissionAuditEventType.MISSION_CATALOGUE_REASSIGNED,
           mission.getId(),
           mission.getName(),
           null,
@@ -143,7 +143,7 @@ public class MissionShipTypeReferences
       if (template != null && template.reassignShipType(retiredId, survivorId)) {
         UUID owner = template.getOwningOrgUnit().getId();
         auditRecorder.record(
-            AuditEventType.MISSION_CATALOGUE_REASSIGNED,
+            MissionAuditEventType.MISSION_CATALOGUE_REASSIGNED,
             id,
             null,
             null,

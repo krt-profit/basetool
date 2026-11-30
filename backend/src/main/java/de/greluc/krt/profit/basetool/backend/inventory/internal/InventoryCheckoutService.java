@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
@@ -415,7 +415,7 @@ public class InventoryCheckoutService {
                 inventoryItemRepository, stockChangeObserver, item, remainingAmount, offerReason)
             .offers();
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_TRANSFERRED,
+        InventoryAuditEventType.INVENTORY_ITEM_TRANSFERRED,
         sourceId,
         sourceLabel,
         targetUser.getId(),
@@ -625,8 +625,8 @@ public class InventoryCheckoutService {
 
     auditRecorder.record(
         targetPersonal
-            ? AuditEventType.INVENTORY_ITEM_PERSONALIZED
-            : AuditEventType.INVENTORY_ITEM_DEPERSONALIZED,
+            ? InventoryAuditEventType.INVENTORY_ITEM_PERSONALIZED
+            : InventoryAuditEventType.INVENTORY_ITEM_DEPERSONALIZED,
         sourceId,
         sourceLabel,
         ownerId,
@@ -676,7 +676,7 @@ public class InventoryCheckoutService {
         scope.adminAllScope(),
         scope.activeOrgUnitId());
     auditRecorder.record(
-        AuditEventType.INVENTORY_WIPED,
+        InventoryAuditEventType.INVENTORY_WIPED,
         null,
         null,
         null,
@@ -724,7 +724,7 @@ public class InventoryCheckoutService {
             .toList());
     InventoryItem saved = inventoryItemRepository.saveAndFlush(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_DELIVERY_TOGGLED,
+        InventoryAuditEventType.INVENTORY_ITEM_DELIVERY_TOGGLED,
         item.getId(),
         InventoryAuditLabels.label(item),
         item.getUser().getId(),

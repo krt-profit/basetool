@@ -28,8 +28,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefineryYield;
@@ -355,7 +355,7 @@ class UexRefinerySyncServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.REFINERY_METHODS_SYNCED),
+            eq(RefineryAuditEventType.REFINERY_METHODS_SYNCED),
             isNull(),
             isNull(),
             isNull(),
@@ -388,7 +388,7 @@ class UexRefinerySyncServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.REFINERY_YIELDS_SYNCED),
+            eq(RefineryAuditEventType.REFINERY_YIELDS_SYNCED),
             isNull(),
             isNull(),
             isNull(),

@@ -29,8 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Bereich;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
@@ -123,7 +123,7 @@ class SupplySettingsServiceTest {
     verify(systemSettings).putSettingValue("supply.enabled", "true");
     verify(systemSettings).putSettingValue("supply.governing_area_id", area.getId().toString());
     verify(auditRecorder)
-        .record(eq(AuditEventType.SUPPLY_SETTINGS_CHANGED), eq(null), any(), eq(null), any());
+        .record(eq(SupplyAuditEventType.SUPPLY_SETTINGS_CHANGED), eq(null), any(), eq(null), any());
   }
 
   @Test

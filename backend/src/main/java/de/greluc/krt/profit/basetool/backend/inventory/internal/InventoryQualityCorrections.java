@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryQualityCorrectionOptionDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryRowVersionDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OrderMaterialScope;
@@ -255,7 +255,7 @@ class InventoryQualityCorrections {
   /** Links each corrected source portion to its actual final physical survivor. */
   private void recordAudit(QualityChange change, InventoryItem target, int quality, UUID factId) {
     audit.record(
-        AuditEventType.INVENTORY_QUALITY_CORRECTED,
+        InventoryAuditEventType.INVENTORY_QUALITY_CORRECTED,
         change.sourceId(),
         change.sourceLabel(),
         null,

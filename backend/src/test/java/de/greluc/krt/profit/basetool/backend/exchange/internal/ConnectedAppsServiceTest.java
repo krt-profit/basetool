@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.kernel.ExternalServiceException;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationRepository;
@@ -93,7 +93,7 @@ class ConnectedAppsServiceTest {
     order.verify(revocationRepository).upsert(eq(client.getId()), eq(MEMBER), any());
     verify(auditService)
         .record(
-            eq(AuditEventType.EXCHANGE_CLIENT_DISCONNECTED),
+            eq(ConnectedAppsAuditEventType.EXCHANGE_CLIENT_DISCONNECTED),
             eq(client.getId()),
             eq(CLIENT_ID),
             eq(MEMBER),

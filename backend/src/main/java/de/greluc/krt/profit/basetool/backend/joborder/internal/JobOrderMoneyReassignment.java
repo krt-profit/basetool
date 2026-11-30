@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderEditor.MoneyPairEdit;
@@ -334,7 +334,7 @@ public class JobOrderMoneyReassignment {
   private static JobOrderEdit audit(JobOrder order, Attempt attempt, JobOrderMoneyKind kind) {
     return JobOrderEdit.audited(
         order,
-        AuditEventType.JOB_ORDER_MONEY_REASSIGNED,
+        JobOrderAuditEventType.JOB_ORDER_MONEY_REASSIGNED,
         AuditDetails.of("operationId", attempt.id())
             .with("kind", kind)
             .with("amount", attempt.amount()));

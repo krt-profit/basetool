@@ -28,8 +28,8 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -154,7 +154,7 @@ class InventoryCheckoutServiceAuditTest {
     assertTrue(slice.getDelivered(), "the order's slice is flipped to delivered");
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ITEM_DELIVERY_TOGGLED),
+            eq(InventoryAuditEventType.INVENTORY_ITEM_DELIVERY_TOGGLED),
             eq(itemId),
             any(),
             eq(ownerId),
@@ -182,7 +182,11 @@ class InventoryCheckoutServiceAuditTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_WIPED), isNull(), isNull(), isNull(), details.capture());
+            eq(InventoryAuditEventType.INVENTORY_WIPED),
+            isNull(),
+            isNull(),
+            isNull(),
+            details.capture());
     String rendered = details.getValue().toString();
     assertTrue(rendered.contains("removed=42"), "audit details carry the removed count");
     assertTrue(rendered.contains("scope=adminAll"), "audit details carry the wipe scope");
@@ -221,7 +225,7 @@ class InventoryCheckoutServiceAuditTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_ITEM_CONSUMED),
+            eq(InventoryAuditEventType.INVENTORY_ITEM_CONSUMED),
             eq(itemId),
             eq("Quantum Drive @ ARC-L1"),
             eq(ownerId),

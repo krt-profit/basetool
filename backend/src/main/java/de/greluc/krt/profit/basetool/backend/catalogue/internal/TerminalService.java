@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TerminalDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -96,7 +96,7 @@ public class TerminalService {
     Terminal terminal = requireTerminal(id);
     terminal.setHidden(hidden);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_TERMINAL_VISIBILITY_CHANGED,
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_VISIBILITY_CHANGED,
         terminal.getId(),
         terminal.getName(),
         null,
@@ -119,7 +119,7 @@ public class TerminalService {
     terminal.setHasLoadingDock(value);
     terminal.setHasLoadingDockOverridden(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDDEN,
         terminal.getId(),
         terminal.getName(),
         null,
@@ -140,7 +140,7 @@ public class TerminalService {
     Terminal terminal = requireTerminal(id);
     terminal.setHasLoadingDockOverridden(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDE_CLEARED,
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDE_CLEARED,
         terminal.getId(),
         terminal.getName(),
         null,
@@ -164,7 +164,7 @@ public class TerminalService {
     terminal.setIsAutoLoad(value);
     terminal.setIsAutoLoadOverridden(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDDEN,
         terminal.getId(),
         terminal.getName(),
         null,
@@ -185,7 +185,7 @@ public class TerminalService {
     Terminal terminal = requireTerminal(id);
     terminal.setIsAutoLoadOverridden(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDE_CLEARED,
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDE_CLEARED,
         terminal.getId(),
         terminal.getName(),
         null,

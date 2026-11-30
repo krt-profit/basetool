@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.FirstMembershipObserver;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.util.List;
@@ -70,7 +70,7 @@ public class InventoryOrgUnitReconciler implements FirstMembershipObserver {
     int restamped = restamp(userId, firstOrgUnit, false);
     if (restamped > 0) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_ORG_RESTAMPED,
+          InventoryAuditEventType.INVENTORY_ORG_RESTAMPED,
           null,
           null,
           userId,
@@ -93,7 +93,7 @@ public class InventoryOrgUnitReconciler implements FirstMembershipObserver {
     int restamped = restamp(userId, null, true);
     if (restamped > 0) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_ORG_RESTAMPED,
+          InventoryAuditEventType.INVENTORY_ORG_RESTAMPED,
           null,
           null,
           userId,
