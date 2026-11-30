@@ -51,17 +51,15 @@ import org.springframework.context.ApplicationContext;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HangarFixtures {
 
-  /** The insurance a seeded ship carries unless the test sets its own. */
-  private static final String INSURANCE = "LTI";
-
-  /**
-   * Gives a seeded account rank 1 and marks it absent from Keycloak, as account merges seed them.
-   */
+  /** Gives a seeded account rank 1 and marks it absent from Keycloak, as merge tests seed them. */
   public static final Consumer<User> RANKED_OUTSIDE_KEYCLOAK =
       user -> {
         user.setRank(1);
         user.setInKeycloak(false);
       };
+
+  /** The insurance a seeded ship carries unless the test sets its own. */
+  private static final String INSURANCE = "LTI";
 
   /** The text a seeded ship's name starts with unless the test sets its own. */
   private static final String SHIP_NAME = "Private name ";
