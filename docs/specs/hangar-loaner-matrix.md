@@ -271,7 +271,8 @@ force. Before the first application no revision is in force and nothing is grant
 - **The members follow.** A revision applied, a mapping write and a pair override each end with
   the trigger handed to the `LoanerGrantsObserver`s once (`CatalogueTriggerEffects`), after the
   status observers: the hangar brings every affected member's loaners in line (REQ-HANGAR-036),
-  and the open matrix pages refresh after the commit. A mapping write whose last open text lets
+  and the open matrix pages and the column „Loaner" of every open `/ship-data` page (`loaners` in
+  the global catalogue room, REQ-ADMIN-001) refresh after the commit. A mapping write whose last open text lets
   the pending revision apply is two triggers in one transaction, the mapping and the revision.
 
 ### REQ-HANGAR-032 — The applied revision marks concept ships and grants loaners

@@ -375,11 +375,15 @@ public enum LiveSyncTopicClass {
       null,
       Set.of(Roles.authority(Roles.ADMIN))),
 
-  /** Shared source-catalogue changes, restricted to the catalogue read roles. */
+  /**
+   * Shared source-catalogue changes, restricted to the catalogue read roles: {@code catalogue}
+   * after a committed source write, {@code loaners} after a change of what grants what
+   * (REQ-ADMIN-001).
+   */
   CATALOGUE(
       "catalogue",
       false,
-      Set.of("catalogue"),
+      Set.of("catalogue", "loaners"),
       false,
       "catalogue",
       null,

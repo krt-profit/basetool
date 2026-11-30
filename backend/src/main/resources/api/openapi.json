@@ -78918,6 +78918,131 @@
         "x-domain" : "catalogue"
       }
     },
+    "/api/v1/ship-types/loaner-pairs" : {
+      "get" : {
+        "description" : "Every pair names its granting ship type and its loaner type. A member reads the pairs that grant now and no mark; an administrator reads every pair the loaner matrix tab lists, with its mark ARTICLE, OWN_ENTRY, SWITCHED_OFF or RESTING. No article text is returned.",
+        "operationId" : "getLoanerPairs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ShipTypeLoanerPairDto"
+                  }
+                }
+              }
+            },
+            "description" : "The pairs.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Read the loaner pairs of the ship catalogue.",
+        "tags" : [ "catalogue" ],
+        "x-domain" : "catalogue"
+      }
+    },
     "/api/v1/ship-types/{id}" : {
       "get" : {
         "operationId" : "getShipType",
@@ -111019,6 +111144,21 @@
           "typeStatus" : {
             "type" : "string",
             "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
+          }
+        }
+      },
+      "ShipTypeLoanerPairDto" : {
+        "type" : "object",
+        "properties" : {
+          "loanerType" : {
+            "$ref" : "#/components/schemas/LoanerTypeDto"
+          },
+          "mark" : {
+            "type" : "string",
+            "enum" : [ "ARTICLE", "OWN_ENTRY", "SWITCHED_OFF", "RESTING" ]
+          },
+          "shipType" : {
+            "$ref" : "#/components/schemas/LoanerTypeDto"
           }
         }
       },

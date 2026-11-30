@@ -40,12 +40,16 @@ const RESULTS = '#ship-types-results';
 
 /**
  * The ship-type list's seam in the global catalogue room (REQ-FE-010): a concept-ship override,
- * an APPLY or a sync announces `catalogue`, which re-renders the list on its current page.
+ * an APPLY or a sync announces `catalogue`, every change of what grants what `loaners`
+ * (REQ-ADMIN-001); both re-render the list with its column „Loaner" on its current page.
  */
 const sections = krtPageSections.create({
     topicClass: 'CATALOGUE',
     topic: 'catalogue',
-    sections: { catalogue: { container: RESULTS, fragmentValue: 'results' } },
+    sections: {
+        catalogue: { container: RESULTS, fragmentValue: 'results' },
+        loaners: { container: RESULTS, fragmentValue: 'results' },
+    },
     pageUrl() {
         return window.location.pathname + window.location.search;
     },

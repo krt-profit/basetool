@@ -554,7 +554,10 @@ location lists (`catalogue/catalogue-list.js`, REQ-ADMIN-004). The concept-ship 
 `POST /ship-data/ship-types/{id}/concept-override` with its own counter, re-renders the list through
 the same swap with the opened override rows kept, and the backend announces the global
 `CATALOGUE` room after the commit, so every open `/ship-data` and hangar page refreshes and the
-frontend's ship-type caches are evicted; a stale counter opens the conflict confirm. **Personal-inventory**
+frontend's ship-type caches are evicted; a stale counter opens the conflict confirm. Every
+catalogue trigger that can change what grants what announces `loaners` in the same room after its
+commit, on which every open `/ship-data` page re-renders the list with its column „Loaner"
+(REQ-ADMIN-001); the frontend's caches stay. **Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe
@@ -1386,7 +1389,7 @@ is the same either way. Covered topics and their section whitelists:
 | `mission-templates:{orgUnitId}` | list (REQ-MISSION-035) | no | `GET /api/v1/mission-templates?owningOrgUnitId={orgUnitId}` (same gate as the template list) |
 | `hangar-units` (global)  | ships (the unit tab across every unit the viewer sees, ADR-0260)                                                              | no            | authenticated (each viewer re-pulls its own scoped overview)                                          |
 | `blueprints:{userId}`    | list                                                                                                                          | no            | the member whose id it is, and nobody else (local check against the socket's subject, fails closed)   |
-| `catalogue` (global) | catalogue | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads) |
+| `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads) |
 | `catalogue-admin` (global) | starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution and after an APPLY) |
 
 Mission template lifecycle changes publish the `list` invalidation after commit. The editor stays

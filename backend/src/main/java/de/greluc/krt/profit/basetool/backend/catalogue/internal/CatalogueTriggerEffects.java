@@ -34,8 +34,9 @@ import org.springframework.stereotype.Component;
  * transaction and under the exclusive loaner-grants lock (REQ-P4K-081, REQ-HANGAR-036): the concept
  * marks it moved go to the status observers and are recorded ({@link ConceptMarkRecorder}), then
  * the trigger goes to every {@link LoanerGrantsObserver}, which brings the members' loaners in line
- * and tells each member once. The open loaner matrix pages refresh after the commit, since every
- * trigger can move what the tab „Paare" lists and flags (REQ-HANGAR-040).
+ * and tells each member once. The open loaner matrix pages and the column „Loaner" of every open
+ * {@code /ship-data} page refresh after the commit, since every trigger can move what the tab
+ * „Paare" lists and flags (REQ-HANGAR-040, REQ-ADMIN-001).
  */
 @Component
 @RequiredArgsConstructor
@@ -47,6 +48,8 @@ public class CatalogueTriggerEffects {
   private final List<LoanerGrantsObserver> loanerObservers;
 
   private final CatalogueAdminLiveSync liveSync;
+
+  private final CatalogueLoanersLiveSync loanersLiveSync;
 
   /**
    * Settles one trigger.
@@ -88,6 +91,7 @@ public class CatalogueTriggerEffects {
       outcome = outcome.plus(observer.loanerGrantsChanged(trigger, changes));
     }
     liveSync.loanerMatrixChanged();
+    loanersLiveSync.loanersChanged();
     return outcome;
   }
 }

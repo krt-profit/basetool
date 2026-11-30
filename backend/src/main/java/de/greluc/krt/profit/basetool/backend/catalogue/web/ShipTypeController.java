@@ -24,14 +24,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeConceptOverrideService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeListing;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerPairsService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.ShipTypeLoanerPairDto;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -65,6 +69,8 @@ public class ShipTypeController {
   private final ShipTypeService shipTypeService;
   private final ShipTypeMapper shipTypeMapper;
   private final ShipTypeConceptOverrideService conceptOverrideService;
+  private final LoanerPairsService loanerPairs;
+  private final AuthHelperService authHelperService;
 
   /**
    * Paged list with whitelist-enforced sort. Uses the slim {@link ShipTypeMapper#toDto} projection
@@ -96,6 +102,26 @@ public class ShipTypeController {
         search == null
             ? shipTypeService.getAllShipTypes(pageable, listing)
             : shipTypeService.searchShipTypes(search, listing, pageable));
+  }
+
+  /**
+   * Lists the loaner pairs of the column „Loaner" on {@code /ship-data} (REQ-ADMIN-001), hidden
+   * types included: a member reads the pairs that grant now, an administrator every pair of the tab
+   * „Paare" with its mark.
+   *
+   * @return the pairs by granting type, then by loaner
+   */
+  @GetMapping("/loaner-pairs")
+  @Operation(
+      summary = "Read the loaner pairs of the ship catalogue.",
+      description =
+          "Every pair names its granting ship type and its loaner type. A member reads the pairs"
+              + " that grant now and no mark; an administrator reads every pair the loaner matrix"
+              + " tab lists, with its mark ARTICLE, OWN_ENTRY, SWITCHED_OFF or RESTING. No article"
+              + " text is returned.")
+  @ApiResponses({@ApiResponse(responseCode = "200", description = "The pairs.")})
+  public List<ShipTypeLoanerPairDto> getLoanerPairs() {
+    return loanerPairs.shipDataPairs(authHelperService.isAdmin());
   }
 
   /**

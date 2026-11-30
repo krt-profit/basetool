@@ -24,8 +24,10 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeLoanerBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerForm;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipDataLoaners;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeForm;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages;
@@ -57,8 +59,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Spring MVC controller for the ship-data admin page ({@code /ship-data}): the manufacturer and
- * ship-type catalogs including hidden entries, visibility toggles, and a squadron-wide reset of
- * every ship's {@code fitted} flag; the concept-ship override is {@link
+ * ship-type catalogs including hidden entries with the column „Loaner", visibility toggles, and a
+ * squadron-wide reset of every ship's {@code fitted} flag; the concept-ship override is {@link
  * ShipTypeConceptOverrideRelayController}.
  */
 @Controller
@@ -74,6 +76,9 @@ public class ShipDataPageController {
   /** The fragment value of the administrators' banner „Loaner-Matrix wartet" alone. */
   private static final String LOANER_BANNER_FRAGMENT = "loaner-banner";
 
+  /** The model attribute of the column „Loaner". */
+  private static final String LOANERS = "loaners";
+
   /** Reads and writes the manufacturer and ship-type catalogues. */
   private final CatalogueBackendClient catalogueClient;
 
@@ -82,6 +87,9 @@ public class ShipDataPageController {
 
   /** Reads the waiting loaner matrix revision for the administrators' banner. */
   private final LoanerMatrixBackendClient loanerMatrixClient;
+
+  /** Reads the loaner pairs of the column „Loaner", shaped by the viewer's role. */
+  private final ShipTypeLoanerBackendClient loanerClient;
 
   /** Tells whether the viewer is an administrator, who alone sees the banner. */
   private final FrontendAuthHelperService authHelper;
@@ -157,7 +165,9 @@ public class ShipDataPageController {
   }
 
   /**
-   * Adds the displayed ship-type page.
+   * Adds the displayed ship-type page and its column „Loaner" from one read of the pairs
+   * (REQ-ADMIN-001); a failed pair read leaves the column unavailable, which the list warns about
+   * (REQ-ADMIN-002).
    *
    * @param model the ship-data model
    * @param paging the requested page, size and search
@@ -167,6 +177,13 @@ public class ShipDataPageController {
         paging.orEmpty(listClient.shipTypes(paging.query(), paging.page(), paging.size()));
     paging.addTo(model, "shipTypes", shipTypesPage, PATH);
     model.addAttribute("shipTypes", shipTypesPage.content());
+    model.addAttribute(
+        LOANERS,
+        SectionFallback.load(
+            log,
+            "ship-data-loaners",
+            () -> ShipDataLoaners.of(loanerClient.pairs()),
+            ShipDataLoaners.UNAVAILABLE));
   }
 
   /**
