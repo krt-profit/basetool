@@ -159,7 +159,8 @@ public class DiscordGuildRoleGateAuthenticatorFactory implements AuthenticatorFa
         new ProviderConfigProperty(
             CONFIG_API_BASE_URL,
             "Discord API base URL",
-            "Base URL of the Discord API. Override only for testing; defaults to the public API.",
+            "Base URL of the Discord API. Must be https://discord.com/...; any other value denies"
+                + " every login. Defaults to the public API.",
             ProviderConfigProperty.STRING_TYPE,
             DEFAULT_API_BASE_URL);
     return List.of(guildId, roleId, apiBaseUrl);
