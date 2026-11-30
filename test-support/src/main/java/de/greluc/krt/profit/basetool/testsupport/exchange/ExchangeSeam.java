@@ -66,7 +66,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 40 relay operations on 37 backend paths, each with the gateway route that relays it, the
+   * The 41 relay operations on 38 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -168,6 +168,14 @@ public final class ExchangeSeam {
               true,
               null,
               "page.schema.json#/$defs/loanerPage"),
+          new RelayOperation(
+              "POST",
+              "/me/loaners/changes",
+              "/me/loaners/changes",
+              "exchange.hangar.write",
+              false,
+              "change-set.schema.json#/$defs/loanerChangeSet",
+              "change-result.schema.json"),
           new RelayOperation(
               "GET",
               "/me/org-demand",

@@ -216,7 +216,14 @@ class ExchangeJournalStateTest {
     private final ShipCommands commands = mock(ShipCommands.class);
     private final ExchangeShipLinkRepository links = mock(ExchangeShipLinkRepository.class);
     private final ExchangeShipJournal journal =
-        new ExchangeShipJournal(ships, types, locations, commands, links, changeRepository, mapper);
+        new ExchangeShipJournal(
+            ships,
+            types,
+            new ExchangeRestorablePlaces(locations),
+            commands,
+            links,
+            changeRepository,
+            mapper);
 
     private final UUID typeId = UUID.randomUUID();
     private final UUID locationId = UUID.randomUUID();

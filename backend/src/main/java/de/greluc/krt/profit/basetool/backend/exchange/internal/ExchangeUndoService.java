@@ -82,6 +82,7 @@ public class ExchangeUndoService {
   private final ExchangeShipJournal shipJournal;
   private final ExchangeStockRestoration stockRestoration;
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
+  private final ExchangeLoanerJournal loanerJournal;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -253,6 +254,7 @@ public class ExchangeUndoService {
       case STOCK, ORG_STOCK ->
           throw new IllegalStateException("Stock entries are restored together");
       case REFINERY_ORDER -> refineryOrderJournal;
+      case LOANER -> loanerJournal;
     };
   }
 
@@ -268,7 +270,7 @@ public class ExchangeUndoService {
     switch (resource) {
       case BLUEPRINT -> liveSync.blueprintsChanged(member);
       case STOCK, ORG_STOCK -> liveSync.stockChanged(false);
-      case SHIP -> liveSync.hangarChanged(member);
+      case SHIP, LOANER -> liveSync.hangarChanged(member);
       case REFINERY_ORDER -> refineryOrderJournal.announce(member, refineryOrders);
       case null -> throw new NullPointerException("resource");
     }

@@ -558,7 +558,11 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    and active mission units let go with the gap notice (6.17, step 3). A kept loaner's changed
    granting types are rewritten on its row. The ship trigger logs every insert, delete and rewrite
    of a loaner row under the change-log resource `LOANER`, so the exchange's loaner feed follows
-   without a call from the hangar (REQ-XCH-058).
+   without a call from the hangar (REQ-XCH-058). An Exchange ship change set reads what the apply
+   changed back from `ShipCommands#settleLoaners` and reports it as `loanersAdded`,
+   `loanersRemoved` and, for the released units, `detachedFromMissions` (REQ-XCH-017); the
+   client's own loaner change sets write only a loaner's place, fitted mark, unit and hide mark,
+   never the held set (REQ-XCH-060).
 4. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED` with the trigger and the
    counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
    hangar room refreshes after the commit, as do the unit hangar rooms of the added and the ended

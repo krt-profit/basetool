@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethodDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarSystemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TerminalDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUnitChoice;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
@@ -368,6 +369,16 @@ class MassAssignmentGuardTest {
                   "the unit a client names for the member's own ship, which"
                       + " ExchangeShipWriteService requires to be a direct membership of the"
                       + " member (REQ-XCH-017)",
+                  "orgUnitVersion",
+                  "the unit counter the client last saw, checked by the conditional update"
+                      + " (ADR-0258)")),
+          Map.entry(
+              ExchangeLoanerChangeSet.Op.class,
+              Map.of(
+                  "orgUnit",
+                  "the unit a client names for the member's own loaner, which"
+                      + " ExchangeLoanerWriteService requires to be a direct membership of the"
+                      + " member (REQ-XCH-060)",
                   "orgUnitVersion",
                   "the unit counter the client last saw, checked by the conditional update"
                       + " (ADR-0258)")),

@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.CHANG
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.GATEWAY;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_BLUEPRINTS;
+import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOANERS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_REFINERY_ORDERS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_SHIPS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_STOCK;
@@ -143,6 +144,7 @@ public class ExchangeController {
           MEMBER_BLUEPRINTS, "blueprintChangeSet",
           MEMBER_STOCK, "stockChangeSet",
           MEMBER_SHIPS, "shipChangeSet",
+          MEMBER_LOANERS, "loanerChangeSet",
           MEMBER_REFINERY_ORDERS, "refineryOrderChangeSet");
 
   /** The page schema of each of the member's feeds. */
@@ -525,8 +527,8 @@ public class ExchangeController {
 
   /**
    * Applies a change set to one of the member's own resources — the blueprints, the stock lots, the
-   * ships or the refinery orders (REQ-XCH-052); each set counts once against the daily write quota,
-   * whatever its op count.
+   * ships, the loaners (REQ-XCH-060) or the refinery orders (REQ-XCH-052); each set counts once
+   * against the daily write quota, whatever its op count.
    *
    * @param body the change set
    * @param request the admitted request
@@ -538,6 +540,7 @@ public class ExchangeController {
         MEMBER_BLUEPRINTS + CHANGES,
         MEMBER_STOCK + CHANGES,
         MEMBER_SHIPS + CHANGES,
+        MEMBER_LOANERS + CHANGES,
         MEMBER_REFINERY_ORDERS + CHANGES
       },
       consumes = MediaType.APPLICATION_JSON_VALUE)

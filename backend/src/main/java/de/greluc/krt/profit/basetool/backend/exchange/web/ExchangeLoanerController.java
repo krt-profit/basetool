@@ -22,11 +22,15 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCaller;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeFeedReader;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoanerFeedService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoanerWriteService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,13 +38,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The member's loaners for an exchange client, reachable only from the ingest gateway
- * (REQ-XCH-058).
+ * The member's loaners for an exchange client, reachable only from the ingest gateway (REQ-XCH-058,
+ * REQ-XCH-060).
  */
 @RestController
 @RequestMapping("/api/v1/exchange/me/loaners")
@@ -50,6 +56,9 @@ public class ExchangeLoanerController {
 
   /** Reads the snapshot and the feed. */
   private final ExchangeLoanerFeedService feedService;
+
+  /** Applies the change sets. */
+  private final ExchangeLoanerWriteService writeService;
 
   /**
    * Returns a snapshot page, or with {@code cursor} the changes since it.
@@ -73,5 +82,32 @@ public class ExchangeLoanerController {
       @NotNull Authentication authentication) {
     return ResponseEntity.ok(
         feedService.page(ExchangeCaller.of((SubjectAuthentication) authentication), cursor, limit));
+  }
+
+  /**
+   * Applies a change set to the member's loaners.
+   *
+   * @param changeSet the updates, hides and shows
+   * @param authentication the relayed acting member the gate admitted
+   * @return the result, with the mission units the hides released
+   */
+  @NotNull
+  @PostMapping("/changes")
+  @PreAuthorize("@exchangeGate.allows('exchange.hangar.write', authentication)")
+  @Operation(
+      summary = "Exchange: change my loaners",
+      description = "Gateway-only. 409 MASS_CHANGE_CONFIRMATION_REQUIRED writes nothing.")
+  @ApiResponse(responseCode = "200", description = "The result")
+  @ApiResponse(responseCode = "400", description = "An update lacks its version")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a pending"
+              + " relocation locks a loaner (RELOCATION_PENDING)")
+  public ResponseEntity<ExchangeChangeResultDto> loanerChanges(
+      @NotNull @Valid @RequestBody ExchangeLoanerChangeSet changeSet,
+      @NotNull Authentication authentication) {
+    return ResponseEntity.ok(
+        writeService.apply(ExchangeCaller.of((SubjectAuthentication) authentication), changeSet));
   }
 }

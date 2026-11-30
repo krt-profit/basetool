@@ -51,6 +51,7 @@ function initConnectedAppsConfirm() {
                 ships: text('resourceShips'),
                 'org-stock': text('resourceOrgStock'),
                 'refinery-orders': text('resourceRefineryOrders'),
+                loaners: text('resourceLoaners'),
             }),
         };
     }

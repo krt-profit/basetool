@@ -2123,8 +2123,9 @@ nothing, so the alert stays silent on a host without one.
   a rising `mismatch` share means clients see alt accounts (REQ-XCH-031).
 - `basetool_exchange_writes_total{client_id,resource,outcome}` counter — ops external clients sent to
   the member's synced data and to the org stock, by registered client, resource (`blueprint` /
-  `stock` / `ship` / `org_stock` / `refinery_order`, the last for the refinery-order writes of
-  REQ-XCH-052 and their undo) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
+  `stock` / `ship` / `org_stock` / `refinery_order` / `loaner`, `refinery_order` for the
+  refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
+  REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
   many of its pools are over the threshold; shown per day on panel 80 of the operations dashboard
   (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-045, REQ-XCH-046). `ExchangeGuardStorm`
@@ -2144,7 +2145,8 @@ nothing, so the alert stays silent on a host without one.
   (REQ-XCH-017, REQ-XCH-058). The loaner change log has no volume metric of its own.
 - `basetool_exchange_undo_total{client_id,resource,outcome}` counter — entries a member's undo of a
   client's writes, or an admin's bulk undo of it, restored or skipped (`restored` / `skipped`), by
-  client and resource, the org-stock entries a Logistician's client wrote included (`org_stock`);
+  client and resource, the org-stock entries a Logistician's client wrote (`org_stock`) and the
+  loaners (`loaner`, REQ-XCH-060) included;
   shown on the same panel 80 (REQ-XCH-022, REQ-XCH-034, REQ-XCH-046). The bulk undo runs
   themselves are the `exchange_bulk_undo` job above, shown per day by outcome on the „Exchange"
   dashboard; `ExchangeBulkUndoFailed` (warning) fires on a failed run within the hour.
@@ -2152,8 +2154,8 @@ nothing, so the alert stays silent on a host without one.
   sets members confirmed, by client and resource, the org stock included (`org_stock`); shown on
   panel 80 beside the gateway's staged count (REQ-XCH-021, REQ-XCH-046).
 - `basetool_exchange_removals_total{client_id,resource}` counter — removals clients committed to
-  members' entries, every org-stock book-out, sale and move into another pool included
-  (`org_stock`), counted by the journal after commit; `ExchangeRemoveSpike` fires above 100 an hour
+  members' entries, every org-stock book-out, sale and move into another pool (`org_stock`) and
+  every loaner hide (`loaner`) included, counted by the journal after commit; `ExchangeRemoveSpike` fires above 100 an hour
   for one client (REQ-XCH-028).
 - `basetool_exchange_installations_created_total{client_id}` counter — installations seen for the
   first time; `ExchangeInstallationSurge` fires above 20 an hour for one client when that is also

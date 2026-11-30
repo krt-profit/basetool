@@ -45,8 +45,10 @@ public interface ShipCommands {
    * {@link #lockLoaners(UUID)} in the same transaction.
    *
    * @param member the member whose ships the batch wrote
+   * @return the loaners added and removed and the mission units the removed ones left
    */
-  void settleLoaners(@NotNull UUID member);
+  @NotNull
+  LoanerSettlement settleLoaners(@NotNull UUID member);
 
   /**
    * Adds a ship a connected application creates for the member without naming a unit (REQ-XCH-017),

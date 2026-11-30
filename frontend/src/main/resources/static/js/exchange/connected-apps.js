@@ -89,6 +89,7 @@ function initConnectedApps() {
                 SHIP: text('resourceShip'),
                 ORG_STOCK: text('resourceOrgStock'),
                 REFINERY_ORDER: text('resourceRefineryOrder'),
+                LOANER: text('resourceLoaner'),
             },
         };
     }

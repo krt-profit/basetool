@@ -3,8 +3,10 @@
 A loaner is a ship RSI lends a member while a ship they pledged cannot be flown yet. The Basetool
 keeps the member's loaners itself, from the ships the member holds and the loaner matrix: a member
 holds a loaner of a type when one of their own ships of a concept type grants it, at most one of
-each type, however many ships grant it. Reading needs `exchange.hangar.read`. A loaner is never a
-ship of [the ship feed](ships.md) and never something to push as one.
+each type, however many ships grant it. Reading needs `exchange.hangar.read`, changing a loaner's
+location, fitted mark, unit or hide mark needs `exchange.hangar.write`. No client creates, retypes
+or removes a loaner. A loaner is never a ship of [the ship feed](ships.md) and never something to
+push as one.
 
 ## A loaner
 
@@ -72,12 +74,79 @@ naming a `loanerId` as a `shipId` is `rejected` with `IS_LOANER`. Match the loan
 hangar against this feed by their type instead. See the
 [sync guide](../sync-guide.md#ships-loaners-are-not-ships).
 
+## Changing loaners — `POST /exchange/v1/me/loaners/changes`
+
+Send an `Idempotency-Key` and a change set of 1 to 500 ops, `dryRun` optional. Change a loaner only
+when the member asks for it; the [sync guide](../sync-guide.md#ships-loaners-are-not-ships) explains
+why.
+
+```json
+{
+  "ops": [
+    {"op": "update", "loanerId": "l-1", "version": 2, "location": {"name": "Area18"}, "fitted": true},
+    {"op": "update", "loanerId": "l-2", "version": 0, "orgUnit": "ou-squadron-1", "orgUnitVersion": 1},
+    {"op": "hide", "loanerId": "l-3"},
+    {"op": "show", "loanerId": "l-4"}
+  ]
+}
+```
+
+| Op | Fields | Does |
+| --- | --- | --- |
+| `update` | `loanerId`, `version`, optional `location`, `fitted`, `orgUnit`, `orgUnitVersion` | Writes the loaner's location, fitted mark and unit. |
+| `hide` | `loanerId` | Hides the loaner, as the member's switch in the hangar does. |
+| `show` | `loanerId` | Shows a hidden loaner again. |
+
+An `update` writes `location` as sent: leaving it out clears it, so send the loaner's current
+location — the server's, or the member's change to it — with every `update`. An absent `fitted`
+keeps the loaner's. `orgUnit` works as for a ship: leaving it out keeps the unit; to change it,
+send the `id` of one of the member's units or `null` for none, with the loaner's `orgUnitVersion`.
+A unit change does not move the loaner's `version`. An `update` that changes nothing is
+`unchanged`.
+
+`hide` and `show` set or clear the member's mark of the loaner's type and carry no `version`. A
+hidden loaner is offered to no mission: hiding one that is assigned to a mission unit releases it
+from the units of planned and active missions, and the mission's leaders hear of it. The result
+counts the released units in `detachedFromMissions`; a `dryRun` reports 0.
+
+The server decides the ops in order, as if the earlier ones had already run, in one transaction; a
+batch changes a loaner only once. How an op that is not applied is reported:
+
+| Case | `result` | `reason` |
+| --- | --- | --- |
+| `update` that changes nothing, `hide` of a hidden or `show` of a shown loaner | `unchanged` | — |
+| A `loanerId` the member never held, or another member's | `unmatched` | `UNMATCHED` |
+| A `loanerId` the member no longer holds: a tombstone in this feed | `rejected` | `REMOVED_ELSEWHERE`; for a patch change the result item names it in `patchChange` |
+| The id of one of the member's own ships | `rejected` | `IS_SHIP` |
+| `update` with a `version` the loaner no longer has, or an op on a loaner an earlier op of the batch changed | `rejected` | `VERSION_CONFLICT` |
+| A place without a warehouse location | `rejected` | `LOCATION_UNKNOWN` |
+| `update` naming an `orgUnit` the member does not directly belong to | `rejected` | `ORG_UNIT_NOT_ALLOWED` |
+| `update` changing the unit without `orgUnitVersion`, or with one the loaner no longer has | `rejected` | `ORG_UNIT_VERSION_CONFLICT` |
+
+On `VERSION_CONFLICT` or `ORG_UNIT_VERSION_CONFLICT`, pull the feed and send the op again under a
+new `Idempotency-Key`. On `REMOVED_ELSEWHERE`, drop the loaner: a loaner granted again later is a
+new entry with a new `loanerId`, so there is no `override`. On `IS_SHIP`, the id is a ship; change
+it through the [ship change sets](ships.md#changing-ships--post-exchangev1meshipschanges).
+
+**Mass changes.** A `hide` counts as a removal for the
+[mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's shown loaners; an
+`update` or a `show` never does. `dryRun: true` decides every op and writes nothing, without asking
+the guard.
+
+**Undo.** The member can undo your loaner writes under *Connected applications*: a loaner goes back
+to its location, fitted mark, unit and hide mark while the member still holds it and nothing else
+changed it since.
+
 ## Errors
 
 | Code | When |
 | --- | --- |
-| `400 SCHEMA_INVALID` | `limit` or a parameter breaks the contract. |
-| `403 SCOPE_MISSING` | The token or the client lacks `exchange.hangar.read`. |
+| `400 SCHEMA_INVALID` | The change set, `limit` or a parameter breaks the contract, for example an `update` without `version`. |
+| `400 IDEMPOTENCY_KEY_MISSING` | A change set without a well-formed `Idempotency-Key`. |
+| `403 SCOPE_MISSING` | The token or the client lacks `exchange.hangar.read`, or `exchange.hangar.write` for a change set. |
+| `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The batch hides too many loaners; the member confirms it. |
+| `409 RELOCATION_PENDING` | An `update` names a loaner a pending relocation locks; nothing is written. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
+| `413 BATCH_TOO_LARGE` | More than 500 ops, or too large to hold for the member's confirmation. |
 
 The full list is the [error registry](../errors.md).

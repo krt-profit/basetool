@@ -555,6 +555,23 @@ refused per op: `{"result": "rejected", "reason": "ORIGIN_SET_BY_TYPE"}`; send i
 `SHIP_TYPE_NOT_HOLDABLE`, while the `upsert` of SBX Concept Cruiser One, which keeps its type,
 still applies. Set the setting back to *Concept ship*, or [`reset`](#start-reset-stop).
 
+**Ships: loaners in the result.** Create a second ship of Sandbox Concept Cruiser as above: the
+result carries `loanersAdded: 0`, since `sandbox-member` already holds the Sandbox Loaner Fighter.
+Remove both concept ships in one change set, each with its `shipId` and `version`: the result
+carries `loanersRemoved: 1` and the loaner feed a tombstone. Create one again: `loanersAdded: 1`,
+and the loaner returns with a new `loanerId`. A `link`, `upsert` or `remove` naming the loaner's
+`loanerId` as a `shipId` is refused per op as `IS_LOANER`.
+
+**Loaners.** With the `loanerId` and `version` from `/me/loaners`, send
+`{"ops": [{"op": "update", "loanerId": "<id>", "version": <version>, "location": {"name":
+"Sandbox City Hangar"}, "fitted": true}]}`: `applied: 1`, and the feed carries the loaner with its
+new place and fitted mark. `{"op": "hide", "loanerId": "<id>"}` gives `applied: 1` and the next
+pull `hidden: true`; the same op again gives `unchanged: 1`, and `show` brings it back. SBX Hauler
+One's `shipId` in a loaner op is refused per op as `IS_SHIP`. Undo the loaner writes on *Connected
+applications* in the web as `sandbox-member`: the loaner goes back to its place, fitted mark and
+mark. These scenarios follow `ExchangeLoanerWriteControllerTest` and have not been run against a
+live sandbox yet.
+
 ### Conflicts and removals
 
 **Stale stock quantity.** Send a `set-quantity` whose `expectedQuantity` differs from the lot's

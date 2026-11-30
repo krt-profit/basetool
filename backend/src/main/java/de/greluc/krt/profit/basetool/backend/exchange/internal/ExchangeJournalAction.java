@@ -53,7 +53,10 @@ public enum ExchangeJournalAction {
   REFINERY_GOOD_REMOVE(ExchangeResource.REFINERY_ORDER),
   REFINERY_CANCEL(ExchangeResource.REFINERY_ORDER),
   REFINERY_DELETE(ExchangeResource.REFINERY_ORDER),
-  REFINERY_PICKUP(ExchangeResource.REFINERY_ORDER);
+  REFINERY_PICKUP(ExchangeResource.REFINERY_ORDER),
+  LOANER_UPDATE(ExchangeResource.LOANER),
+  LOANER_HIDE(ExchangeResource.LOANER),
+  LOANER_SHOW(ExchangeResource.LOANER);
 
   /** The resource the action belongs to. */
   @NotNull private final ExchangeResource resource;
