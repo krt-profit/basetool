@@ -247,6 +247,76 @@ scenario_the_release_ships_the_manifest() {
   check "release-images.yml asserts it is in the built bundle" grep -q 'host-scripts.sha256' "${REPO_ROOT}/.github/workflows/release-images.yml"
 }
 
+hash_of() {
+  printf '%s' "$1" | sha256sum | cut -d' ' -f1
+}
+
+# Runs compare on two manifests and records whether its exit status and output are the expected ones.
+expect_compare() {
+  local desc="$1" from="$2" to="$3" want_rc="$4" want_out="$5" out rc=0
+  out="$("${MANIFEST_TOOL}" compare "${from}" "${to}" 2>/dev/null)" || rc=$?
+  if [[ "${rc}" -eq "${want_rc}" && "${out}" == "${want_out}" ]]; then
+    record 1 "${desc}"
+  else
+    record 0 "${desc} (exit ${rc}, output '${out}')"
+  fi
+}
+
+scenario_compare_reports_what_a_host_must_install() {
+  echo "Scenario: compare names what moving a host between two releases changes, and exits 1 only when the role must run"
+  local dir="${WORK}/compare" a b c
+  mkdir -p "${dir}"
+  a="$(hash_of a)"
+  b="$(hash_of b)"
+  c="$(hash_of c)"
+  printf '%s  deploy.sh\n%s  lib/common.sh\n%s  host/etc/systemd/system/basetool-deploy.service\n' "${a}" "${b}" "${c}" >"${dir}/from"
+  cp "${dir}/from" "${dir}/same"
+  expect_compare "identical manifests need no role run" "${dir}/from" "${dir}/same" 0 ""
+  printf '%s  deploy.sh\r\n%s  lib/common.sh\r\n%s  host/etc/systemd/system/basetool-deploy.service\r\n' "${a}" "${b}" "${c}" >"${dir}/crlf"
+  expect_compare "carriage returns do not count as a change" "${dir}/from" "${dir}/crlf" 0 ""
+  printf '%s  deploy.sh\n%s  lib/common.sh\n%s  host/etc/systemd/system/basetool-deploy.service\n' "${a}" "${c}" "${c}" >"${dir}/changed"
+  expect_compare "a changed script needs the role" "${dir}/from" "${dir}/changed" 1 "changed lib/common.sh"
+  printf '%s  deploy.sh\n%s  lib/common.sh\n%s  host/etc/systemd/system/basetool-deploy.service\n' "${a}" "${b}" "${a}" >"${dir}/companion"
+  expect_compare "a changed companion needs the role" "${dir}/from" "${dir}/companion" 1 "changed host/etc/systemd/system/basetool-deploy.service"
+  cp "${dir}/from" "${dir}/added"
+  printf '%s  lib/new.sh\n' "${c}" >>"${dir}/added"
+  expect_compare "an added script needs the role" "${dir}/from" "${dir}/added" 1 "added lib/new.sh"
+  printf '%s  deploy.sh\n%s  host/etc/systemd/system/basetool-deploy.service\n' "${a}" "${c}" >"${dir}/removed"
+  expect_compare "a removed script is named but needs no role run" "${dir}/from" "${dir}/removed" 0 "removed lib/common.sh"
+  printf '%s  deploy.sh\n%s  host/etc/systemd/system/basetool-deploy.service\n%s  lib/new.sh\n' "${b}" "${c}" "${a}" >"${dir}/mixed"
+  expect_compare "every kind is named once, sorted by path" "${dir}/from" "${dir}/mixed" 1 "$(printf 'changed deploy.sh\nremoved lib/common.sh\nadded lib/new.sh')"
+  printf 'not a manifest\n' >"${dir}/malformed"
+  expect_compare "a malformed manifest exits 2" "${dir}/from" "${dir}/malformed" 2 ""
+  printf '%s  ../etc/passwd\n' "${a}" >"${dir}/unsafe"
+  expect_compare "an unsafe path exits 2" "${dir}/from" "${dir}/unsafe" 2 ""
+  : >"${dir}/empty"
+  expect_compare "an empty manifest exits 2" "${dir}/empty" "${dir}/from" 2 ""
+  printf '\n\r\n\n' >"${dir}/blank"
+  expect_compare "a manifest of blank lines exits 2" "${dir}/from" "${dir}/blank" 2 ""
+  expect_compare "a missing manifest exits 2" "${dir}/no-such-file" "${dir}/from" 2 ""
+  if "${MANIFEST_TOOL}" compare "${dir}/from" >/dev/null 2>&1; then
+    record 0 "compare refuses a single argument"
+  else
+    record 1 "compare refuses a single argument"
+  fi
+}
+
+scenario_compare_accepts_a_generated_manifest() {
+  echo "Scenario: compare reads what generate writes"
+  local out="${WORK}/generated"
+  "${MANIFEST_TOOL}" generate >"${out}"
+  expect_compare "a generated manifest compares equal to itself" "${out}" "${out}" 0 ""
+}
+
+scenario_the_promotion_compares_the_manifests() {
+  echo "Scenario: promote.yml compares stable's manifest with the promoted one before the approval"
+  local wf="${REPO_ROOT}/.github/workflows/promote.yml"
+  check "promote.yml runs host-scripts-manifest.sh compare" grep -q 'scripts/host-scripts-manifest.sh compare' "${wf}"
+  check "promote.yml reads both manifests from the config image" grep -q '/config/host-scripts.sha256' "${wf}"
+  check "promote.yml offers the host_scripts_installed confirmation" grep -q '^      host_scripts_installed:$' "${wf}"
+  check "the approval waits for the host-scripts job" grep -qE '^    needs: \[validate-inputs, scan, host-scripts\]$' "${wf}"
+}
+
 scenario_list_names_real_unique_files
 scenario_role_installs_exactly_the_listed_files
 scenario_role_removes_the_retired_files
@@ -255,6 +325,9 @@ scenario_generate_matches_sha256sum_and_verifies
 scenario_rev_reads_bytes_exactly
 scenario_generate_refuses_bad_lists
 scenario_the_release_ships_the_manifest
+scenario_compare_reports_what_a_host_must_install
+scenario_compare_accepts_a_generated_manifest
+scenario_the_promotion_compares_the_manifests
 
 echo
 if [[ "${tests_failed}" -eq 0 ]]; then

@@ -364,7 +364,9 @@ ride the bundle. What the bundle *does* carry about those scripts is their hashe
 from `scripts/host-companions.json`): every tick compares the host's copies with the
 deployed release's, exports `basetool_host_scripts_drift`, and a release whose apply-path scripts
 (`deploy.sh`, `lib/*`, `render-env-d.py`) differ from the host's is refused before anything changes
-(`REQ-OPS-045`, ADR-0247). Provider JARs are barred from the config bundle and get their own promotable,
+(`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
+before the approval and stops on a changed host script until the run confirms the role run
+(ADR-0418). Provider JARs are barred from the config bundle and get their own promotable,
 signed artifact (ADR-0055). The SPI's compile version and the Keycloak image it is loaded by are
 pinned in different files — the catalog's `keycloak`, and the compose file, the Quadlet unit and the
 sandbox Dockerfile — and `repo-lint.yml` (`keycloak-version`) fails when they name different
