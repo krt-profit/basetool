@@ -20,7 +20,7 @@ server {
   location /actuator { return 404; }
 
   location / {
-    include /etc/nginx/edge/include/proxy.conf;
+    include /etc/nginx/edge/include/proxy-common.conf;
     include /etc/nginx/edge/include/upstream-tls.conf;
     proxy_ssl_name                ingest;
     set $upstream_host ingest;

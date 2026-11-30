@@ -99,7 +99,8 @@ class ExchangeResolveServiceTest {
             blueprintAliasRepository,
             personalBlueprintRepository,
             gameItemRepository,
-            auditService);
+            auditService,
+            meterRegistry);
     service =
         new ExchangeResolveService(
             blueprintProductService,

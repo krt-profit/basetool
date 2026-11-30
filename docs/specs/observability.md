@@ -914,7 +914,9 @@ string from an nginx error line's `request:`, `upstream:` and `referrer:` fields
 `host_credential_mask` block lacks its `password` stage (`REQUIRED_MASKS`).
 The edge access log needs no mask: its `krt_no_query` format never writes a query string
 (REQ-OBS-010). The error log is not formattable in nginx, and every warn line it writes — an upstream
-timeout, a buffered body, a rate-limit refusal — quotes the full request.
+timeout, a buffered body, a rate-limit refusal — quotes the full request. The edge masks those three
+fields itself before the first durable write (REQ-OBS-010, ADR-0426); the `edge` stages here are
+the second line of defence and produce the same `?***`, so a line passes them unchanged.
 
 > [!warning] Corrected 2026-09-20
 > Eight of the fourteen replace stages were written the regexp-substitution way and had been since
@@ -975,10 +977,11 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   argument whose name holds `password`, `passwd`, `secret` or `token`: `sudo`'s `COMMAND=` and
   auditd's `EXECVE` record quote a command line verbatim, so a credential typed as an argument
   would otherwise be stored. The runbooks never put one there (REQ-OPS-012). Since ADR-0162 the native
-  edge writes access and error lines to its container stdout (`app="edge"`), which reaches Loki
-  through the container-stdout source and is deliberately **not** in `container_mask`'s selectors —
-  the client IPs are the point of the stream. The NPM-era `npm-access` / `npm-error` file tails were
-  removed from `config.alloy` on 2026-09-20.
+  edge writes access lines to its container stdout and error lines, query values already masked
+  inside the container (ADR-0426), to its stderr; the journal holds both as one stream
+  (`app="edge"`), which reaches Loki through the container-stdout source and is deliberately
+  **not** in `container_mask`'s selectors — the client IPs are the point of the stream. The NPM-era
+  `npm-access` / `npm-error` file tails were removed from `config.alloy` on 2026-09-20.
 - **Edge-adjacent operational container stdout** (`app="acme"`, the certificate client of
   ADR-0162) — operational lines only, **no client IPs or usernames**, so no shipper masking and not
   part of the 31-day IP-retention set. The NPM stdout stream (`app="npm"`) it replaces has had no
@@ -1005,8 +1008,9 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   `log_line_prefix='%m [%p] %q%u@%d/%a '` (2026-07-29) so **every** line is self-attributing:
   terse strips the `HINT`, and Postgres' default `%m [%p] ` prefix identifies no sender, which
   left a bare `ERROR: column "…" does not exist at character N` indistinguishable between the
-  application, `postgres_exporter` and an interactive `podman exec … psql` forensics session —
-  they all authenticate as the same `POSTGRES_USER` role. `%a` (`application_name`) is the
+  application, `postgres_exporter` and an interactive `podman exec … psql` forensics session.
+  `%u` tells the service's owner role (REQ-DATA-050), `monitoring` and the superuser apart;
+  `%a` (`application_name`) is the
   discriminator: `psql` for an ad-hoc session, `PostgreSQL JDBC Driver` for the backend's Hikari
   pool, `postgres_exporter` for the scraper. `%q` suppresses the session fields for
   non-session processes so startup/checkpointer lines stay clean. The prefix adds **no row
@@ -1293,16 +1297,34 @@ The monitoring plane ingests four log streams **including client IPs / usernames
 [#936](https://github.com/krt-profit/basetool/issues/936), ADR-0072) for security monitoring and
 abuse detection:
 
-- **Edge access/error log** (`app="edge"`) — the native edge's stdout since ADR-0162, one stream for
-  all public vhosts, client IPs included (edge 4xx/5xx rates, scan/probe detection; per-vhost
+- **Edge access/error log** (`app="edge"`) — the native edge's container output since ADR-0162:
+  the access log on stdout, the error log on stderr, which the journal and Loki hold as one stream
+  for all public vhosts, client IPs included (edge 4xx/5xx rates, scan/probe detection; per-vhost
   questions are answered from the line's own host field, since NPM's per-proxy-host files are gone).
   Until 2026-09-20 this was the NPM access-log file tail. The access log uses the `krt_no_query`
   format (`docker/edge/nginx.conf`): the combined layout with the query string and fragment cut
   from the request target and the referrer, plus `$host` at the end, so a search term — the admin
   person search sends a name as `?q=` — never reaches the log. `scripts/check-edge-nginx.sh` fails
   when an `access_log` uses another format or the format names `$request`, `$request_uri`, `$args`,
-  `$query_string` or `$http_referer`. The error log still quotes a refused request in full; it is
-  written only for the rare request the rate limiter rejects.
+  `$query_string` or `$http_referer`.
+
+  **The error log is redacted inside the container, before its first durable write** (ADR-0426).
+  nginx writes an error line for every refused body, rate-limit refusal, buffered body and upstream
+  failure, and quotes the request line, the upstream URL and the referrer in it — queries included:
+  person searches, handoff ids, the OIDC `code` and `state`, the logout's `id_token_hint`. Podman's
+  journald driver keeps the container's stderr for 31 days and rsyslog copies it, so a mask at the
+  shipper alone is too late. `render-and-run.sh` therefore starts nginx (`error_log stderr warn`,
+  nginx stays PID 1) with its stderr on a FIFO that `error-log-filter.sh` reads through
+  `redact-error-log.awk` onto the container's stderr: the `request:`, `upstream:` and `referrer:`
+  fields keep their path and `?`, the rest of the query becomes `***` — the shape the Alloy `edge`
+  stages produce, which stay as the second line of defence, so dashboards and alerts read the same
+  lines. A filter that exits is restarted after a second and says so on stderr; with no filter at
+  all nginx keeps serving (a write without a reader fails with `EPIPE`) and `healthcheck.sh` turns
+  the container unhealthy (`ContainerUnhealthy`). The configuration is tested with the container's
+  own stderr before nginx starts, so a start that fails on it says why. `check-edge-nginx.sh` holds
+  the filter to recorded line shapes and asserts on a running edge that a refused request's error
+  line reaches stderr with its query and referrer masked, that a killed filter is restarted, that a
+  reload keeps the error log on the filter, and that a missing filter turns the healthcheck red.
 - **SSH / host-auth logs** (`app="host-auth"`) — Debian's `/var/log/auth.log` or, on the RHEL
   family, `/var/log/secure`; `config.alloy` tails both names under `/hostlog`, and on a given host
   exactly one exists (REQ-OBS-019): failed-auth spikes, invalid users, sudo failures, successful
@@ -1347,6 +1369,9 @@ Binding conditions on this retention:
   size cap. The bootstrap role sets `MaxRetentionSec=31d` and an explicit `SystemMaxUse=4G`
   (`tasks/27-observability.yml`); a size cap that binds first deletes sooner, which stays inside the
   approved retention.
+- **No query value of an edge line reaches any copy** (ADR-0426). The access log never writes one,
+  and the error log is masked inside the container before it reaches stderr, so the journal,
+  `/var/log/messages` and Loki hold only `?***`; client addresses are retained as approved above.
 - **Every host-side file copy is held inside the 31 days as well** (since 2026-11-22). rsyslog's
   `imjournal` copies the whole journal into `/var/log/messages` — the edge's access log and
   HAProxy's connection log with every client address among it — and writes `/var/log/secure`,
@@ -1676,6 +1701,11 @@ nothing, so the alert stays silent on a host without one.
   left-hand side reads a lazily-registered gauge needs this companion; one that reads a counter
   does not.
 
+- `basetool_database_login_superuser` gauge (untagged, `DatabaseLoginSuperuserMetric`): `1` while the
+  backend's database login is a PostgreSQL superuser, `0` while it is the owner role REQ-DATA-050
+  asks for. Read once at startup, like `basetool_tracing_enabled`, because the login is fixed for the
+  process; a failed read fails the startup instead of publishing a guess. It backs
+  `DatabaseLoginSuperuser` (warning, 5 minutes at `1`), covered by `database_login_superuser_test`.
 - `basetool_sync_events_total{source,event_type}` counter at the `SyncReportService` `log*Event`
   write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
   bounded enums — never the external asset name/uuid/detail).
@@ -1883,6 +1913,13 @@ nothing, so the alert stays silent on a host without one.
   it. The roster sync grants nothing, because it writes no role. Untagged because the callsign would be unbounded and PII (REQ-OBS-004);
   who it was is in the ROLE audit trail. Backs `AdminAccountAutoActivated` (any occurrence in
   24 h, warning; added 2026-09-17).
+- `basetool_admin_otp_marker_writes_total{action,outcome}` counter (`KeycloakAdminOtpMarker`,
+  `action` `grant` / `revoke` / `read`, `outcome` `success` / `failure`) counts every Keycloak call
+  that keeps the realm role `Admin`, the admin-OTP marker, in step with the Basetool's `Admin`
+  holders (REQ-SEC-082); `basetool_admin_otp_marker_drift` gauge holds the mismatches the last roster
+  sync could not repair. Both back `AdminOtpMarkerOutOfStep` (a failed write within 26 h or a
+  remaining mismatch, for 30 minutes, warning), because an admin without the marker is not asked
+  for a second factor.
 - `basetool_user_role_changes_total{role,action}` counter (`RoleChangeRecorder`, `role` bounded by the
   four assignable roles, `action` `assigned` / `withdrawn`) counts every role written in the Basetool,
   the bootstrap grant and the KRT Member an approval grants included (REQ-SEC-088); who and whom is in the ROLE audit trail. A panel on
@@ -2286,6 +2323,12 @@ nothing, so the alert stays silent on a host without one.
   `PurchasingSettlementOverdue` fires when a settlement has been overdue for 3 days (covered by a
   promtool test); the `PURCHASING` audit domain is excluded from `AuditDomainSilenceAnomaly` like
   `SUPPLY`, and the operations dashboard gains the purchasing panels.
+- `basetool_blueprint_import_fuzzy_budget_exhausted_total` counter, no labels — blueprint import
+  previews (an upload or the exchange's blueprint draft) in which more entries needed the fuzzy
+  search than the per-import budget allows, so the later ones were left unmatched for the member to
+  pick by hand (REQ-INV-014). Registered at zero and shown per hour on the operations dashboard. No
+  alert: the input is a member's own file, not a fault; a sustained rate points at crafted uploads
+  or at clients whose names the catalogue no longer knows.
 - The `CATALOGUE` audit domain (ADR-0346) is excluded from `AuditDomainSilenceAnomaly` as well;
   its admin mutations are rare, and a sync outage is reported by the sync monitoring instead
   (`audit_domain_silence_alerts_13_silent_catalogue_is_exempt_test.yml`).

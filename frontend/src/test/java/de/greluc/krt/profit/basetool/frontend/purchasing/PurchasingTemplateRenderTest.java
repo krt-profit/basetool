@@ -682,6 +682,34 @@ class PurchasingTemplateRenderTest {
   }
 
   @Test
+  void theCsvDownloadCarriesTheHintToImportTheFileAsText() throws Exception {
+    answers.put(
+        "report",
+        new PurchasingReportDto(
+            "2026-08",
+            "2026-09",
+            new ReportTotalsDto(0, 0, 0, 0, 0.0, 0L, 0L, 0L, 0L),
+            List.of(),
+            List.of(),
+            List.of()));
+
+    String html = render("/purchasing/report?from=2026-08&to=2026-09");
+
+    int start = html.indexOf("data-testid=\"purchasing-report-csv-download\"");
+    int end = html.indexOf("data-testid=\"purchasing-report-forum\"");
+    assertThat(start).as("the CSV download group").isNotNegative().isLessThan(end);
+    String download = html.substring(start, end);
+    assertThat(download)
+        .contains("data-testid=\"purchasing-report-csv\"")
+        .contains("/api/proxy/purchasing/report/export?from=2026-08", "to=2026-09")
+        .contains("scu-hint field-hint-marker")
+        .contains("aria-label=\"Importiere die Datei in deiner Tabellenkalkulation")
+        .contains(
+            "Importiere die Datei in deiner Tabellenkalkulation über den Importdialog mit dem"
+                + " Spaltentyp Text, statt sie direkt zu öffnen.");
+  }
+
+  @Test
   void partnersResultsWithoutPartnersShowNoTable() throws Exception {
     givenPartners();
 

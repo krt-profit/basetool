@@ -1483,13 +1483,14 @@ scenario_config_mirrors_edge() {
   tmp="$(mktmp)"
   setup_host "${tmp}"
   local bundle="${tmp}/bundle"
-  mkdir -p "${bundle}/docker/edge/conf.d" "${bundle}/docker/edge/include" "${bundle}/docker/acme" "${bundle}/docker/maintenance/static"
+  mkdir -p "${bundle}/docker/edge/conf.d" "${bundle}/docker/edge/include" "${bundle}/docker/acme" "${bundle}/docker/maintenance/static" "${bundle}/docker/postgres/initdb"
   echo "# dummy compose file" >"${bundle}/docker-compose.yml"
   echo "worker_processes auto;" >"${bundle}/docker/edge/nginx.conf"
   echo "# vhost" >"${bundle}/docker/edge/conf.d/10-frontend.conf"
   echo "# include" >"${bundle}/docker/edge/include/proxy.conf"
   echo "#!/bin/sh" >"${bundle}/docker/acme/publish-loop.sh"
   echo "<html></html>" >"${bundle}/docker/maintenance/static/index.html"
+  echo "SELECT 1;" >"${bundle}/docker/postgres/initdb/10-service-owner.sql"
   write_marker "${MARKER}"
   mapfile -t fake < <(converged_env)
   run_deploy -- "${fake[@]}" "FAKE_CONFIG_BUNDLE=${bundle}" "FAKE_REMOTE_CONFIG=${DIG_CONFIG_NEXT}" || rc=$?
@@ -1513,6 +1514,11 @@ scenario_config_mirrors_edge() {
     record 1 "docker/maintenance came with it too"
   else
     record 0 "docker/maintenance was not mirrored"
+  fi
+  if [[ -f "${T_COMPOSE_DIR}/docker/postgres/initdb/10-service-owner.sql" ]]; then
+    record 1 "docker/postgres/initdb, which the database units mount, came with it"
+  else
+    record 0 "docker/postgres was not mirrored (the database units mount a missing init script)"
   fi
 }
 
@@ -2299,6 +2305,65 @@ scenario_podman_env_d_change_is_rolled_back_with_the_config_tree() {
   assert_env_d_says grafana 'GF_ROLE_PATH=old' "env.d: ...and the previous monitoring environment"
   assert_count '^systemctl --user stop backend\.service' 2 "env.d: backend is stopped for the release and again for the rollback"
   assert_no_docker "restart grafana.service" "env.d: a monitoring unit is not restarted for a release that was rolled back"
+  rm -rf "${tmp}"
+}
+
+# Refuses like render-env-d.py: a ${NAME:?...} the host .env leaves unset writes nothing.
+write_strict_env_renderer() {
+  cat >"${T_FAKE_BIN}/render-env-d.py" <<'REND'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'render-env-d %s\n' "$*" >> "${FAKE_DOCKER_LOG}"
+env_file="" templates="" out="" prev=""
+for a in "$@"; do
+  [[ "${prev}" == "--env" ]] && env_file="$a"
+  [[ "${prev}" == "--templates" ]] && templates="$a"
+  [[ "${prev}" == "--out" ]] && out="$a"
+  prev="$a"
+done
+[[ -n "${env_file}" && -n "${templates}" && -n "${out}" ]] || exit 2
+missing=""
+for name in $(grep -ho '[$][{][A-Za-z_][A-Za-z0-9_]*:?' "${templates}"/*.env.tmpl | sed 's/^[$][{]//; s/:?$//' | sort -u); do
+  grep -q "^${name}=." "${env_file}" || missing="${missing} ${name}"
+done
+if [[ -n "${missing}" ]]; then
+  echo "render-env-d: REFUSING to write - required variables are unset:${missing}" >&2
+  exit 1
+fi
+mkdir -p "${out}"
+for t in "${templates}"/*.env.tmpl; do
+  [[ -f "${t}" ]] || continue
+  cp "${t}" "${out}/$(basename "${t}" .env.tmpl).env"
+done
+REND
+  chmod +x "${T_FAKE_BIN}/render-env-d.py"
+}
+
+scenario_podman_unset_required_variable_stops_nothing() {
+  echo "Scenario: a release whose env.d needs a variable the host .env lacks is refused before anything stops"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  env_d_host "${tmp}"
+  write_strict_env_renderer
+  write_env_d_bundle "${ENV_D_BUNDLE}" updated old
+  # shellcheck disable=SC2016
+  printf 'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_USER:?BACKEND_DB_USER must be set in .env}\n' \
+    >>"${ENV_D_BUNDLE}/quadlet/env.d/backend.env.tmpl"
+  run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff6)" || rc=$?
+  assert_exit 1 "$rc" "required variable: the release is refused"
+  assert_contains "rendering ${T_CONFIG_DIR}/env.d from the bundle's templates failed" \
+    "required variable: the render refusal is what stops it"
+  assert_contains "restoring previous host config" "required variable: the previous config tree is put back"
+  assert_count '^systemctl --user (stop|restart|start) ' 0 "required variable: no unit is stopped, restarted or started"
+  assert_count '^podman (pull|stop|restart) ' 0 "required variable: no release image is pulled and no container is stopped"
+  assert_env_d_says backend 'BACKEND_SETTING=old' "required variable: the running units keep the environment they had"
+
+  printf 'BACKEND_DB_USER=basetool_backend\n' >>"${T_CONFIG_DIR}/basetool.env"
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy --force -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff6)" || rc=$?
+  assert_exit 0 "$rc" "required variable: once the host .env sets it, the same release deploys"
+  assert_env_d_says backend 'BACKEND_SETTING=updated' "required variable: ...with the release's environment"
   rm -rf "${tmp}"
 }
 
@@ -3754,6 +3819,7 @@ scenario_podman_runs_without_a_compose_file
 scenario_podman_changed_monitoring_and_acme_units_are_restarted
 scenario_podman_env_d_only_change_restarts_the_unit
 scenario_podman_env_d_change_is_rolled_back_with_the_config_tree
+scenario_podman_unset_required_variable_stops_nothing
 scenario_podman_changed_acme_loop_restarts_acme
 scenario_podman_acme_loop_is_rolled_back_with_the_config_tree
 scenario_podman_acme_is_part_of_the_stack

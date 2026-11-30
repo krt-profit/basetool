@@ -115,13 +115,38 @@ and any `<major>.<minor>` read as 1.0.*
 Every upload is at most 8 MiB: the frontend proxy (`PersonalBlueprintImportProxyController`) and
 `BlueprintExportParser` refuse a larger file before reading it.
 
+**The matching work of one import is bounded.** File size and entry count do not bound the CPU
+the fuzzy search spends, so two further limits apply:
+
+- **Name length.** `BlueprintExportParser` refuses a file in which a kept entry's trimmed product
+  name is longer than 255 characters (`MAX_NAME_LENGTH`, the width of `blueprint.output_name` and
+  `blueprint_external_alias.external_name`: such a name can neither name a product nor be learned
+  as an alias) with `400` and the localised `error.personalBlueprint.import.nameTooLong`, before
+  the catalogue is read. The envelope's names are capped at 200 characters by its own schema
+  (REQ-XCH-019).
+- **Fuzzy lookups.** One preview runs the fuzzy search for at most 500 entries
+  (`BlueprintImportService.MAX_FUZZY_LOOKUPS_PER_IMPORT`), in file order — well above the names a
+  real export leaves to the search, well below the 20 000 entries a file may hold, each of which
+  would otherwise scan the whole catalogue. A later entry that the tag, exact-name, alias and
+  untagged steps leave open is `UNMATCHED` without suggestions: it stays in the preview under
+  „Nicht zugeordnet", where the member picks the product with the search, and the preview
+  succeeds — nothing is dropped. A preview that hits the budget counts once in
+  `basetool_blueprint_import_fuzzy_budget_exhausted_total` (REQ-OBS-011). `catalog/resolve`
+  (REQ-XCH-012) runs the same chain without a budget; its requests are capped at 500 references.
+
+The fuzzy search computes each product's name key once per preview and skips the edit distance
+where the length ceiling shows it cannot change the outcome (`FuzzyNameMatcher`), so it suggests
+exactly what a full scan suggests. No candidate is dropped by length alone, because the token-set
+score does not depend on it.
+
 **Every refusal tells the member why, in their language** (owner decision 2026-09-28). Each
 refusal of the preview carries a localised `detail` from `error.personalBlueprint.*` (backend:
 empty, too large, not JSON or an entry of the wrong shape, no blueprint list, too many entries, a
-broken envelope, another `formatVersion` major) or `personalInventory.blueprints.import.error.*` (the frontend proxy's own
-empty and too-large checks). Both proxies — the member's `/personal-inventory/blueprints/import/*`
-and the admin's `/admin/personal-blueprints/{sub}/import/*` — relay a backend refusal of the
-preview and of the apply as `application/problem+json` with its status, `code`, `detail` and
+name that is too long, a broken envelope, another `formatVersion` major) or
+`personalInventory.blueprints.import.error.*` (the frontend proxy's own empty and too-large checks).
+Both proxies — the member's `/personal-inventory/blueprints/import/*` and the admin's
+`/admin/personal-blueprints/{sub}/import/*` — relay a backend refusal of the preview and of the
+apply as `application/problem+json` with its status, `code`, `detail` and
 `correlationId` (`BackendErrorResponses`), and the page's `krtFetch` call shows that `detail` in
 its error toast, the generic „Import fehlgeschlagen." only when there is none. *Until 2026-09-28
 the page showed the generic toast for every refusal and the proxies answered a backend refusal
@@ -191,16 +216,29 @@ entry level (`BlueprintExportEntryDto`):
 - [x] An upload that is not JSON, or holds an entry of the wrong shape, is refused as unreadable
   (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
   *`BlueprintExportParserTest`.*
+- [x] A trimmed name longer than 255 characters is refused with its localised detail before the
+  catalogue is read; a trimmed name of 255 characters imports.
+  *`BlueprintImportServiceTest#preview_aTooLongNameIsRefusedBeforeTheCatalogueIsRead`,
+  `#preview_aTrimmedNameOfTheFullColumnWidthIsPreviewed`.*
+- [x] A preview runs at most 500 fuzzy lookups against any catalogue size; the later entries are
+  `UNMATCHED` without suggestions, the preview succeeds and the exhaustion is counted once.
+  *`#preview_fuzzyLookupsStopAtTheBudgetAndTheLaterNamesStayUnmatched`,
+  `#preview_withinTheBudgetEveryUnknownNameIsSearchedAndNothingIsCounted`.*
+- [x] Skipping the edit distance by its length ceiling leaves every ranking unchanged.
+  *`FuzzyNameMatcherTest#topMatches_ranksExactlyAsTheUnboundedScore`.*
 
 **Enforced by:** `BlueprintImportServiceTest` (`preview_acceptsBareArrayForm`,
 `preview_acceptsFullScmdbWatcherDocumentShape`, `preview_acceptsBpExtractorReceivedAtFormat`,
 `preview_acceptsBpExtractorWithAdditionalSourceFolders`,
 `preview_acceptsBpExtractorWithNullAdditionalSourceFolders`, `preview_acceptsScmdbNetNameAlias`,
 `preview_acceptsFullScmdbNetProfileExportIgnoringMissions`, `preview_skipsNotCompletedScmdbNetEntries`,
-`preview_acceptsBareArrayOfScmdbNetEntries`), `ExchangeDraftControllerTest`
-(`theWebImportReadsTheEnvelopeAndStillTheOldExport`), `BlueprintExportParserTest` · **Code:** `BlueprintExportFileDto`,
+`preview_acceptsBareArrayOfScmdbNetEntries`, the name-length and fuzzy-budget tests above),
+`FuzzyNameMatcherTest`, `ExchangeDraftControllerTest`
+(`theWebImportReadsTheEnvelopeAndStillTheOldExport`), `BlueprintExportParserTest` · **Code:**
+`BlueprintExportFileDto`,
 `BlueprintExportEntryDto`, `BlueprintExportParser#parse` (called from `BlueprintImportService`),
-`BlueprintUploadPreviewService` (the envelope) ·
+`BlueprintUploadPreviewService` (the envelope), `BlueprintImportService#previewEntries`,
+`BlueprintFuzzySearch`, `kernel/FuzzyNameMatcher`, `blueprint/api/BlueprintMetricNames` ·
 **Issues:**
 [#327](https://github.com/krt-profit/basetool/issues/327)
 

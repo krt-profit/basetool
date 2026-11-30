@@ -28,13 +28,10 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.IngestHandoffServic
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses;
-import java.io.IOException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -66,8 +63,8 @@ public class PersonalBlueprintImportProxyController {
 
   private final IngestHandoffService ingestHandoffService;
 
-  /** Resolves the localised refusals this proxy decides itself. */
-  private final MessageSource messageSource;
+  /** Refuses an empty or oversized upload before the preview reads it. */
+  private final BlueprintExportUploadGate uploadGate;
 
   /**
    * Returns and consumes the blueprint import handoff the desktop extractor staged for the current
@@ -89,31 +86,13 @@ public class PersonalBlueprintImportProxyController {
   }
 
   /**
-   * Inclusive upper bound on a relayed blueprint-export upload, matching the backend parser's own
-   * cap ({@code BlueprintExportParser#MAX_IMPORT_BYTES}). A real export is well under 1 MB.
-   */
-  static final long MAX_EXPORT_BYTES = 8L * 1024 * 1024;
-
-  /** The message of an empty upload. */
-  static final String EMPTY_KEY = "personalInventory.blueprints.import.error.empty";
-
-  /** The message of an upload above {@link #MAX_EXPORT_BYTES}. */
-  static final String TOO_LARGE_KEY = "personalInventory.blueprints.import.error.tooLarge";
-
-  /** The problem code of an empty upload, as the frontend answers any {@code 400}. */
-  private static final String CODE_VALIDATION_FAILED = "VALIDATION_FAILED";
-
-  /** The problem code of an oversized upload, as the frontend answers any {@code 413}. */
-  private static final String CODE_UPLOAD_TOO_LARGE = "UPLOAD_TOO_LARGE";
-
-  /**
    * Proxies a blueprint export JSON upload to the backend import-preview endpoint and returns the
    * resolution preview. The backend persists nothing at this step.
    *
    * <p>A refusal answers {@code application/problem+json} with a localised {@code detail} the page
-   * shows: an empty upload ({@code 400}) and one above {@link #MAX_EXPORT_BYTES} ({@code 413}) are
-   * refused before they are read, and a backend refusal is relayed with its status, code and
-   * detail.
+   * shows: an empty upload ({@code 400}) and one above {@link
+   * BlueprintExportUploadGate#MAX_EXPORT_BYTES} ({@code 413}) are refused before they are read, and
+   * a backend refusal is relayed with its status, code and detail.
    *
    * @param file the uploaded blueprint export JSON (SCMDB log-watcher, Basetool BP Extractor,
    *     scmdb.net export or the {@code basetool.blueprints} envelope)
@@ -122,32 +101,8 @@ public class PersonalBlueprintImportProxyController {
    */
   @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<Object> preview(@RequestParam("file") @NotNull MultipartFile file) {
-    if (file.isEmpty()) {
-      return BackendErrorResponses.problem(
-          HttpStatus.BAD_REQUEST, CODE_VALIDATION_FAILED, message(EMPTY_KEY));
-    }
-    if (file.getSize() > MAX_EXPORT_BYTES) {
-      log.warn(
-          "Blueprint import preview proxy: upload of {} bytes refused, the cap is {} bytes",
-          file.getSize(),
-          MAX_EXPORT_BYTES);
-      return BackendErrorResponses.problem(
-          HttpStatus.CONTENT_TOO_LARGE, CODE_UPLOAD_TOO_LARGE, message(TOO_LARGE_KEY));
-    }
-    byte[] bytes;
-    try {
-      bytes = file.getBytes();
-    } catch (IOException e) {
-      log.error("Blueprint import preview proxy: the upload could not be read", e);
-      throw new ResponseStatusException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred during import preview.");
-    }
-    String filename =
-        file.getOriginalFilename() != null ? file.getOriginalFilename() : "blueprints.json";
-    return BackendErrorResponses.relay(
-        log,
-        "Blueprint import preview",
-        () -> ResponseEntity.ok(blueprintClient.importPreview(filename, bytes)));
+    return uploadGate.relayPreview(
+        file, "Blueprint import preview", blueprintClient::importPreview);
   }
 
   /**
@@ -170,15 +125,5 @@ public class PersonalBlueprintImportProxyController {
           return ResponseEntity.ok(
               result == null ? new BlueprintImportResultDto(0, 0, 0, 0, 0) : result);
         });
-  }
-
-  /**
-   * Resolves a message of this proxy in the caller's locale.
-   *
-   * @param key the message key
-   * @return the localised text, or the key when it is missing
-   */
-  private @NotNull String message(@NotNull String key) {
-    return messageSource.getMessage(key, null, key, LocaleContextHolder.getLocale());
   }
 }

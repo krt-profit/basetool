@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.bank.client.BankBackendClient;
 import de.greluc.krt.profit.basetool.frontend.bank.web.AdminBankPageController;
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
 import de.greluc.krt.profit.basetool.frontend.blueprint.web.AdminPersonalBlueprintsPageController;
+import de.greluc.krt.profit.basetool.frontend.blueprint.web.BlueprintExportUploadGate;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.web.AdminLocationsPageController;
@@ -219,7 +220,8 @@ class BackendFallbackReauthenticationTest {
         case BLUEPRINT ->
             () ->
                 new AdminPersonalBlueprintsPageController(
-                        rejecting(BlueprintBackendClient.class, failure))
+                        rejecting(BlueprintBackendClient.class, failure),
+                        mock(BlueprintExportUploadGate.class))
                     .delete(ID, ID, attributes);
         case CATALOGUE ->
             () ->

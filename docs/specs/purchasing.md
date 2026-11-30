@@ -263,13 +263,27 @@ header=present`. Commas, quotes and CR/LF in catalogue text round-trip without r
 lossless data export: formula-like prefixes remain literal source text, with no added apostrophe or
 tab. Spreadsheet users import the file with the comma as separator, the entry column as text and
 automatic formula interpretation disabled; double-click opening with automatic type detection is
-outside the supported import workflow.
+outside the supported import workflow. The report page says so where the file is offered: beside
+its CSV download sits the design system's field hint (the „?" marker, `kernel/fragments/scu-hint ::
+fieldHint`), which tells the member to import the file through the spreadsheet's import dialog with
+the column type „Text" instead of opening it directly, because some values could otherwise be read
+as formulas. Every place that offers the file renders the download through the one fragment
+`purchasing/fragments/purchasing-csv-download :: csvDownload`, so the link never appears without the
+hint.
+
+**Acceptance**
+
+- [x] A cell starting with `=`, `+`, `-`, `@` or a tab keeps its text verbatim, with no added
+  apostrophe or tab (`PurchasingReportServiceTest#csvCellsPreserveTheirText`).
+- [x] The CSV download of the report page carries the import-as-text hint
+  (`PurchasingTemplateRenderTest#theCsvDownloadCarriesTheHintToImportTheFileAsText`).
 
 **Enforced by:** `PurchasingReportServiceTest`, `PurchasingReportControllerTest`,
-`PurchasingAccessPolicyTest`, `PurchasingTabAccessServiceTest` · **Code:**
-`purchasing/internal/PurchasingReportService`,
+`PurchasingAccessPolicyTest`, `PurchasingTabAccessServiceTest`, `PurchasingTemplateRenderTest` ·
+**Code:** `purchasing/internal/PurchasingReportService`,
 `purchasing/internal/PurchasingAccessPolicy#canReadReport`,
-`purchasing/web/PurchasingReportController`
+`purchasing/web/PurchasingReportController`, frontend
+`templates/purchasing/fragments/purchasing-csv-download.html`
 
 ### REQ-PUR-024 — Notifications
 

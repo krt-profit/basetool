@@ -66,6 +66,15 @@ REDIS_ACL_FILES = {
     "redis-shared": "/etc/basetool/redis/shared-users.acl",
 }
 
+# Each service database and the service that logs in to it (REQ-DATA-050).
+SERVICE_DATABASES = {
+    "db-backend": "backend",
+    "db-keycloak": "keycloak",
+}
+
+# The application_name the PostgreSQL JDBC driver reports; both the backend's and Keycloak's pools.
+JDBC_APPLICATION_NAME = "PostgreSQL JDBC Driver"
+
 # The session store's network and who may be on it (REQ-SEC-089): the exporter only while the
 # monitoring stack runs.
 SESSION_NETWORK = "net-redis-session"
@@ -975,6 +984,55 @@ def check_redis_session_isolated(ctx: Context) -> str:
             "ADR-0388). Take the network off its unit."
         )
     return f"{SESSION_NETWORK} holds {', '.join(sorted(names))} only"
+
+
+def check_database_logins_unprivileged(ctx: Context) -> str:
+    """The backend and Keycloak log in to their databases with roles that are not superusers.
+
+    Inside each database of :data:`SERVICE_DATABASES`, as the bootstrap superuser over the local
+    socket, lists the role and superuser flag of every session the JDBC driver opened (REQ-DATA-050).
+    Reads ``pg_stat_activity`` and ``pg_roles`` only; no credential is used or printed.
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming the role each service logs in as.
+
+    Raises:
+        Skip: when no host access is configured.
+        CheckFailed: when a service logs in as a superuser, holds no session to read, or its
+            database container cannot be reached.
+    """
+    query = (
+        "SET search_path = pg_catalog; "
+        "SELECT DISTINCT r.rolname || '|' || r.rolsuper FROM pg_stat_activity a "
+        "JOIN pg_roles r ON r.oid = a.usesysid "
+        "WHERE a.datname = current_database() AND a.backend_type = 'client backend' "
+        f"AND a.application_name = '{JDBC_APPLICATION_NAME}' ORDER BY 1"
+    )
+    inner = f'psql -X -qAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "{query}"'
+    logins = []
+    for container, service in SERVICE_DATABASES.items():
+        out = ctx.runner.run(
+            f"{ctx.runner.container_cli} exec {container} sh -c {shlex.quote(inner)}"
+        )
+        rows = [line.strip().rsplit("|", 1) for line in out.splitlines() if "|" in line]
+        if not rows:
+            raise CheckFailed(
+                f"{container} holds no session of the JDBC driver. That is not a pass: it says "
+                f"nothing about the role {service} logs in as - check that {service} is running."
+            )
+        superusers = sorted(role for role, flag in rows if flag.strip() == "true")
+        if superusers:
+            raise CheckFailed(
+                f"{service} logs in to {container} as the superuser {', '.join(superusers)} "
+                "(REQ-DATA-050): a compromised service could create roles, read the cluster's "
+                "other databases and run programs in the database container. Point its login at "
+                "the owner role (docs/deployment.md, Service database logins)."
+            )
+        logins.append(f"{service} as {', '.join(sorted(role for role, _ in rows))}")
+    return f"no service logs in as a superuser: {'; '.join(logins)}"
 
 
 def check_containers_running(ctx: Context) -> str:
@@ -2085,6 +2143,12 @@ CHECKS: tuple[Check, ...] = (
     Check("redis-requires-auth", "REQ-SEC-023 / ADR-0088", True, check_redis_requires_auth),
     Check("redis-default-user-off", "REQ-SEC-068 / ADR-0207", True, check_redis_default_user_off),
     Check("redis-session-isolated", "REQ-SEC-089 / ADR-0388", True, check_redis_session_isolated),
+    Check(
+        "database-logins-unprivileged",
+        "REQ-DATA-050 / ADR-0428",
+        True,
+        check_database_logins_unprivileged,
+    ),
     Check("scrape-targets-up", "REQ-OBS-005", True, check_scrape_targets_up),
     Check("container-metrics", "REQ-OBS-006", True, check_container_metrics),
     Check("log-streams", "REQ-OBS-005", True, check_log_streams),

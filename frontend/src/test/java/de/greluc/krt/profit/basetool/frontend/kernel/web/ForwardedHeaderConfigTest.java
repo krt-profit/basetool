@@ -34,8 +34,9 @@ import org.springframework.web.filter.ForwardedHeaderFilter;
 
 /**
  * Verifies that {@link ForwardedHeaderFilter} runs strictly after {@link ClientIpContextFilter}, so
- * the latter still sees the raw {@code X-Forwarded-For} chain, and that it applies only the {@code
- * X-Forwarded-*} family the edge sends.
+ * the latter still sees the raw {@code X-Forwarded-For} chain, that it applies only the {@code
+ * X-Forwarded-*} family the edge sends, and that the headers the edge sets (REQ-SEC-091) resolve
+ * the canonical public origin.
  */
 class ForwardedHeaderConfigTest {
 
@@ -85,6 +86,49 @@ class ForwardedHeaderConfigTest {
     assertThat(seen.getServerName()).isEqualTo("basetool.example");
     assertThat(seen.getScheme()).isEqualTo("https");
     assertThat(seen.getRemoteAddr()).isEqualTo("203.0.113.7");
+  }
+
+  @Test
+  void theEdgesForwardingHeadersResolveTheCanonicalPublicOrigin() throws Exception {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", "/login/oauth2/code/keycloak");
+    request.setScheme("https");
+    request.setServerName("frontend");
+    request.setServerPort(18081);
+    request.setRemoteAddr("172.28.3.250");
+    request.addHeader("X-Forwarded-Host", "basetool.example");
+    request.addHeader("X-Forwarded-Proto", "https");
+    request.addHeader("X-Forwarded-For", "203.0.113.7");
+
+    HttpServletRequest seen = filtered(request);
+
+    assertThat(seen.getRequestURL())
+        .as("the {baseUrl} of the OAuth2 callback and the post-logout redirect")
+        .hasToString("https://basetool.example/login/oauth2/code/keycloak");
+    assertThat(seen.getServerPort()).as("derived from the scheme").isEqualTo(443);
+    assertThat(seen.getRemoteAddr()).isEqualTo("203.0.113.7");
+  }
+
+  @Test
+  void anXForwardedPortMovesThePublicOriginSoTheEdgeNeverPassesOneOn() throws Exception {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/missions");
+    request.addHeader("X-Forwarded-Host", "basetool.example");
+    request.addHeader("X-Forwarded-Proto", "https");
+    request.addHeader("X-Forwarded-Port", "8443");
+
+    HttpServletRequest seen = filtered(request);
+
+    assertThat(seen.getRequestURL()).hasToString("https://basetool.example:8443/missions");
+  }
+
+  @Test
+  void theFirstXForwardedForEntryBecomesTheAddressSoTheEdgeSendsOnlyItsOwn() throws Exception {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/missions");
+    request.addHeader("X-Forwarded-For", "198.51.100.66, 203.0.113.7");
+
+    HttpServletRequest seen = filtered(request);
+
+    assertThat(seen.getRemoteAddr()).isEqualTo("198.51.100.66");
   }
 
   @Test
