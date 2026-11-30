@@ -3,6 +3,7 @@ import com.github.gradle.node.npm.task.NpxTask
 import com.github.gradle.node.task.NodeTask
 import de.greluc.krt.profit.basetool.conventions.GenerateWireRecords
 import de.greluc.krt.profit.basetool.conventions.OssLicensePolicy
+import de.greluc.krt.profit.basetool.conventions.ShippedLicenseReport
 import de.greluc.krt.profit.basetool.conventions.backendModuleDirectories
 import de.greluc.krt.profit.basetool.conventions.registerNodeScriptTest
 import java.io.File
@@ -209,12 +210,12 @@ val generatedOssLicenses = layout.buildDirectory.dir("generated/oss-licenses")
 val generateOssLicenses =
   tasks.register("generateOssLicenses") {
     group = "build"
-    description = "Merges the shipped modules' Licensee reports into oss/oss-licenses.json."
+    description = "Merges the shipped modules' licence reports into oss/oss-licenses.json."
 
     val moduleReports =
       files(
         ossLicenseReportFiles,
-        tasks.named("exportLicenseeReport").map { it.outputs.files.asFileTree },
+        tasks.named<ShippedLicenseReport>("shippedLicenseReport").flatMap { it.report },
       )
     val bundledComponents = file("oss-bundled-components.json")
     val urlAliases = OssLicensePolicy.urlAliases

@@ -116,6 +116,20 @@ class OssLicenseCatalogTest {
   }
 
   @Test
+  @DisplayName("only packed libraries are listed: no dev tool, starter or platform root (ADR-0423)")
+  void onlyPackedLibrariesAreListed() {
+    List<String> names = components().stream().map(OssComponent::name).toList();
+
+    assertThat(names)
+        .contains("org.springframework.boot:spring-boot")
+        .doesNotContain(
+            "org.springframework.boot:spring-boot-devtools",
+            "com.squareup.okhttp3:okhttp",
+            "com.squareup.okio:okio")
+        .noneMatch(name -> name.startsWith("org.springframework.boot:spring-boot-starter"));
+  }
+
+  @Test
   @DisplayName("every library offers at least one licence the gate allows, named by SPDX id")
   void everyLibraryIsUnderAnAllowedSpdxLicence() {
     List<OssComponent> libraries =
