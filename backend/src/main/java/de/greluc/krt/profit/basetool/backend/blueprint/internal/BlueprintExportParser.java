@@ -157,7 +157,7 @@ public final class BlueprintExportParser {
    * @throws JacksonException if an entry does not bind to {@link BlueprintExportEntryDto}
    */
   private static @Nullable List<BlueprintExportEntryDto> bindEntries(
-      @NotNull ObjectMapper objectMapper, @Nullable JsonNode root) {
+      @NotNull ObjectMapper objectMapper, @Nullable JsonNode root) throws JacksonException {
     if (root != null && root.isArray()) {
       return objectMapper.convertValue(root, new TypeReference<List<BlueprintExportEntryDto>>() {});
     }
