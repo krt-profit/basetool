@@ -88,6 +88,7 @@ class DomainProblemContractTest {
    * @param logLabel the label of the handler's WARN line
    * @param logExtra the fields of the handler's WARN line, {@code null} for none
    * @param extra the extension properties beyond {@code code} and {@code correlationId}
+   * @param routineAnswer whether the handler logs the refusal at DEBUG instead of WARN
    */
   record Expected(
       @NotNull AppException exception,
@@ -98,7 +99,8 @@ class DomainProblemContractTest {
       @NotNull String detailKeyOrLiteral,
       @NotNull String logLabel,
       @Nullable Map<String, ?> logExtra,
-      @NotNull Map<String, Object> extra) {}
+      @NotNull Map<String, Object> extra,
+      boolean routineAnswer) {}
 
   @BeforeEach
   void setUp() {
@@ -136,7 +138,8 @@ class DomainProblemContractTest {
             "problem.over_allocation.detail",
             "Over-allocation",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             ProductionAllocationException.demandMismatch(
                 UUID.fromString("00000000-0000-0000-0000-00000000000a"), 2.0, 1.0),
@@ -155,7 +158,8 @@ class DomainProblemContractTest {
                 2.0,
                 "consumed",
                 1.0),
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new MissionParticipantRequiredException(),
             HttpStatus.BAD_REQUEST,
@@ -165,7 +169,8 @@ class DomainProblemContractTest {
             "problem.mission_participant_required.detail",
             "Mission participant required",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new OwnerOrgUnitRequiredException("No owning org unit could be resolved."),
             HttpStatus.BAD_REQUEST,
@@ -175,7 +180,8 @@ class DomainProblemContractTest {
             "No owning org unit could be resolved.",
             "Owning org unit required",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new LocationNotOfferedException(),
             HttpStatus.BAD_REQUEST,
@@ -185,7 +191,8 @@ class DomainProblemContractTest {
             "problem.location_not_offered.detail",
             "Location not offered",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new LeadershipSeatRequiresKrtMemberException(),
             HttpStatus.CONFLICT,
@@ -195,7 +202,8 @@ class DomainProblemContractTest {
             "problem.leadership_seat_requires_krt_member.detail",
             "Leadership seat requires KRT Member",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new BankConflictException(
                 BankConflictException.CODE_BANK_OVERDRAFT, "Overdraft", Map.of("available", 100)),
@@ -206,7 +214,8 @@ class DomainProblemContractTest {
             "Overdraft",
             "Bank conflict",
             Map.of("bankCode", "BANK_OVERDRAFT"),
-            Map.of("available", 100)),
+            Map.of("available", 100),
+            false),
         new Expected(
             new BankConflictException(BankConflictException.CODE_BANK_ACCOUNT_CLOSED, ""),
             HttpStatus.CONFLICT,
@@ -216,7 +225,8 @@ class DomainProblemContractTest {
             "problem.bank_account_closed.detail",
             "Bank conflict",
             Map.of("bankCode", "BANK_ACCOUNT_CLOSED"),
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new BankApproverNoteRequiredException(),
             HttpStatus.BAD_REQUEST,
@@ -226,7 +236,8 @@ class DomainProblemContractTest {
             "problem.bank_approver_note_required.detail",
             "Bank approver note required",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             new BankOpenRequestCapException(),
             HttpStatus.CONFLICT,
@@ -236,7 +247,8 @@ class DomainProblemContractTest {
             "problem.bank_open_request_cap.detail",
             "Bank open request cap",
             null,
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             ExchangeProblemException.scopeMissing(),
             HttpStatus.FORBIDDEN,
@@ -246,7 +258,8 @@ class DomainProblemContractTest {
             "The needed capability is not relayed and granted.",
             "Exchange refusal",
             Map.of("exchangeCode", "SCOPE_MISSING"),
-            Map.of()),
+            Map.of(),
+            false),
         new Expected(
             ExchangeProblemException.cursorExpired(),
             HttpStatus.GONE,
@@ -256,7 +269,19 @@ class DomainProblemContractTest {
             "The feed cursor is older than the retained changes.",
             "Exchange refusal",
             Map.of("exchangeCode", "CURSOR_EXPIRED"),
-            Map.of()));
+            Map.of(),
+            false),
+        new Expected(
+            ExchangeProblemException.notBankStaff(),
+            HttpStatus.FORBIDDEN,
+            "NOT_BANK_STAFF",
+            "not-bank-staff",
+            "problem.not_bank_staff",
+            "The member is no bank staff and approves nothing.",
+            "Exchange refusal",
+            Map.of("exchangeCode", "NOT_BANK_STAFF"),
+            Map.of(),
+            true));
   }
 
   @ParameterizedTest
@@ -274,6 +299,7 @@ class DomainProblemContractTest {
     assertThat(ex.logExtra()).isEqualTo(expected.logExtra());
     assertThat(ex.extraProperties()).isEqualTo(expected.extra());
     assertThat(ex.responseHeaders()).isEmpty();
+    assertThat(ex.routineAnswer()).isEqualTo(expected.routineAnswer());
   }
 
   @ParameterizedTest

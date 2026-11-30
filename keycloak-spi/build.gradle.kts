@@ -8,8 +8,6 @@ description = "keycloak-spi"
 
 basetool { javaRelease = 21 }
 
-tasks.withType<Test>().configureEach { systemProperty("net.bytebuddy.experimental", "true") }
-
 dependencies {
   compileOnly(libs.keycloak.server.spi)
   compileOnly(libs.keycloak.server.spi.private)
@@ -31,5 +29,6 @@ dependencies {
   testImplementation(libs.jboss.logmanager) { isTransitive = false }
   testImplementation(platform(libs.protobuf3.bom))
   testImplementation(platform(libs.opentelemetry.bom))
+  testRuntimeOnly(libs.resteasy.core)
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

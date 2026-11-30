@@ -19,10 +19,15 @@
 
 package de.greluc.krt.profit.basetool.keycloak.spi.gate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -30,7 +35,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.keycloak.spi.LogCapture;
+import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -42,9 +50,21 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
 import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticator;
+import org.keycloak.cookie.CookieProvider;
+import org.keycloak.cookie.CookieType;
 import org.keycloak.forms.login.LoginFormsProvider;
+import org.keycloak.forms.login.MessageType;
+import org.keycloak.forms.login.freemarker.DetachedInfoStateChecker;
+import org.keycloak.forms.login.freemarker.DetachedInfoStateCookie;
 import org.keycloak.models.AuthenticatorConfigModel;
+import org.keycloak.models.ClientModel;
+import org.keycloak.models.Constants;
+import org.keycloak.models.KeycloakSession;
+import org.keycloak.models.RealmModel;
+import org.keycloak.models.TokenManager;
+import org.keycloak.services.resources.LoginActionsService;
 import org.keycloak.sessions.AuthenticationSessionModel;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -63,6 +83,9 @@ class DiscordGuildRoleGateAuthenticatorTest {
   @Mock private HttpClient discord;
   @Mock private HttpResponse<String> member;
   @Mock private AuthenticationSessionModel authSession;
+  @Mock private RealmModel realm;
+  @Mock private CookieProvider cookies;
+  private final KeycloakSession session = mock(KeycloakSession.class, RETURNS_DEEP_STUBS);
 
   private static final Map<String, String> VALID_CONFIG =
       Map.of("guildId", "123", "krtMitgliedRoleId", "999");
@@ -127,7 +150,58 @@ class DiscordGuildRoleGateAuthenticatorTest {
     when(context.form()).thenReturn(form);
     when(form.setError(anyString())).thenReturn(form);
     when(form.createErrorPage(any())).thenReturn(mock(Response.class));
+  }
+
+  private void stubAttachedDenial() {
+    UriInfo uri = mock(UriInfo.class);
+    when(uri.getBaseUri()).thenReturn(URI.create("https://sso.example.test/auth/"));
+    when(uri.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
+    when(context.getUriInfo()).thenReturn(uri);
+    when(context.getSession()).thenReturn(session);
+    when(context.getRealm()).thenReturn(realm);
     when(context.getAuthenticationSession()).thenReturn(authSession);
+    when(realm.getName()).thenReturn("basetool");
+    when(realm.getAccessCodeLifespanUserAction()).thenReturn(300);
+    when(session.getContext().getHttpRequest().getUri()).thenReturn(uri);
+    doReturn(cookies).when(session).getProvider(CookieProvider.class);
+    when(session.tokens().encode(any(DetachedInfoStateCookie.class))).thenReturn("signed-cookie");
+  }
+
+  private void assertReloadableDenial(String messageKey, String expectedClientId) {
+    ArgumentCaptor<Response> challenge = ArgumentCaptor.forClass(Response.class);
+    verify(context).failure(eq(AuthenticationFlowError.ACCESS_DENIED), challenge.capture());
+    verify(authSession).removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
+    URI location = challenge.getValue().getLocation();
+    assertEquals(Response.Status.SEE_OTHER.getStatusCode(), challenge.getValue().getStatus());
+
+    ArgumentCaptor<DetachedInfoStateCookie> encoded =
+        ArgumentCaptor.forClass(DetachedInfoStateCookie.class);
+    verify(session.tokens()).encode(encoded.capture());
+    DetachedInfoStateCookie cookie = encoded.getValue();
+    String state = cookie.getRenderedUrlState();
+    assertFalse(state.isBlank());
+    assertEquals(
+        URI.create(
+            "https://sso.example.test/auth/realms/basetool/login-actions/detached-info?"
+                + DetachedInfoStateChecker.STATE_CHECKER_PARAM
+                + "="
+                + state),
+        location);
+    verify(cookies).set(CookieType.AUTH_DETACHED, "signed-cookie", 300);
+    assertEquals(expectedClientId, cookie.getClientUuid());
+    assertNull(cookie.getMessageParameters());
+    when(cookies.get(CookieType.AUTH_DETACHED)).thenReturn("signed-cookie");
+    TokenManager tokens = session.tokens();
+    doReturn(cookie).when(tokens).decode("signed-cookie", DetachedInfoStateCookie.class);
+    when(session.getContext().getRealm()).thenReturn(realm);
+    doReturn(form).when(session).getProvider(LoginFormsProvider.class);
+    when(form.setDetachedAuthSession()).thenReturn(form);
+    when(form.setMessage(MessageType.ERROR, messageKey, (Object[]) null)).thenReturn(form);
+    when(form.createErrorPage(Response.Status.FORBIDDEN))
+        .thenReturn(Response.status(Response.Status.FORBIDDEN).build());
+    LoginActionsService login = new LoginActionsService(session, null);
+    assertEquals(403, login.detachedInfo(state).getStatus());
+    assertEquals(403, login.detachedInfo(state).getStatus());
   }
 
   @Test
@@ -163,6 +237,34 @@ class DiscordGuildRoleGateAuthenticatorTest {
   @Test
   void denies_whenMembershipCheckerDenies() {
     stubConfig(VALID_CONFIG);
+    stubAttachedDenial();
+    ClientModel client = mock(ClientModel.class);
+    when(authSession.getClient()).thenReturn(client);
+    when(client.getId()).thenReturn("versekit-uuid");
+    when(session.clients().getClientById(realm, "versekit-uuid")).thenReturn(client);
+    ClientModel accountClient = mock(ClientModel.class);
+    when(realm.getClientByClientId(Constants.ACCOUNT_MANAGEMENT_CLIENT_ID))
+        .thenReturn(accountClient);
+    when(accountClient.isEnabled()).thenReturn(true);
+    when(checker.lookup(any(), any(), any(), any()))
+        .thenReturn(
+            DiscordMembershipChecker.MemberLookup.denied(
+                DiscordMembershipChecker.Result.DENIED_NOT_MEMBER));
+
+    try (LogCapture log = LogCapture.of(DiscordGuildRoleGateAuthenticator.class)) {
+      authenticator("tok", "Maverick", "mav@example.com").authenticate(context);
+      assertTrue(log.logged(Level.INFO));
+      assertFalse(log.logged(Level.SEVERE));
+    }
+
+    assertReloadableDenial(DiscordGuildRoleGateAuthenticator.ERROR_MESSAGE_KEY, "versekit-uuid");
+    verifyNoInteractions(backendChecker);
+  }
+
+  /** A denial without an authentication session still renders the error page. */
+  @Test
+  void denies_whenAuthenticationSessionAbsent() {
+    stubConfig(VALID_CONFIG);
     stubDenyForm();
     when(checker.lookup(any(), any(), any(), any()))
         .thenReturn(
@@ -173,25 +275,7 @@ class DiscordGuildRoleGateAuthenticatorTest {
 
     verify(context).failure(eq(AuthenticationFlowError.ACCESS_DENIED), any());
     verify(form).setError(DiscordGuildRoleGateAuthenticator.ERROR_MESSAGE_KEY);
-    verify(authSession).removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
-    verifyNoInteractions(backendChecker);
-  }
-
-  /** A denial without an authentication session still renders the error page. */
-  @Test
-  void denies_whenAuthenticationSessionAbsent() {
-    stubConfig(VALID_CONFIG);
-    when(context.form()).thenReturn(form);
-    when(form.setError(anyString())).thenReturn(form);
-    when(form.createErrorPage(any())).thenReturn(mock(Response.class));
-    when(checker.lookup(any(), any(), any(), any()))
-        .thenReturn(
-            DiscordMembershipChecker.MemberLookup.denied(
-                DiscordMembershipChecker.Result.DENIED_NOT_MEMBER));
-
-    authenticator("tok", "Maverick", "mav@example.com").authenticate(context);
-
-    verify(context).failure(eq(AuthenticationFlowError.ACCESS_DENIED), any());
+    verify(form).createErrorPage(Response.Status.FORBIDDEN);
     verifyNoInteractions(authSession);
   }
 
@@ -211,7 +295,7 @@ class DiscordGuildRoleGateAuthenticatorTest {
     precheckUrl = PRECHECK_URL;
     sharedSecret = SECRET;
     stubConfig(VALID_CONFIG);
-    stubDenyForm();
+    stubAttachedDenial();
     when(checker.lookup(any(), any(), any(), any())).thenReturn(allowed("Mav"));
     when(backendChecker.check(
             eq(PRECHECK_URL), eq(SECRET), eq("Maverick"), eq("mav@example.com"), eq("Mav")))
@@ -219,9 +303,7 @@ class DiscordGuildRoleGateAuthenticatorTest {
 
     authenticator("tok", "Maverick", "mav@example.com").authenticate(context);
 
-    verify(context).failure(eq(AuthenticationFlowError.ACCESS_DENIED), any());
-    verify(form).setError(DiscordGuildRoleGateAuthenticator.ACCOUNT_EXISTS_MESSAGE_KEY);
-    verify(authSession).removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
+    assertReloadableDenial(DiscordGuildRoleGateAuthenticator.ACCOUNT_EXISTS_MESSAGE_KEY, null);
   }
 
   @Test

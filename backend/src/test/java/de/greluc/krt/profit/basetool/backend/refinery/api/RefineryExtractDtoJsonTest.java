@@ -21,10 +21,10 @@ package de.greluc.krt.profit.basetool.backend.refinery.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Deserializes the documented refinery-extract contract example, including {@code capturedAt}
@@ -84,8 +84,9 @@ class RefineryExtractDtoJsonTest {
       """;
 
   @Test
-  void deserializesContractExampleVerbatim() throws Exception {
-    JsonMapper mapper = JsonMapper.builder().addModule(new JavaTimeModule()).build();
+  void deserializesContractExampleVerbatim() {
+    JsonMapper mapper =
+        JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     RefineryExtractDto extract = mapper.readValue(CONTRACT_EXAMPLE, RefineryExtractDto.class);
 

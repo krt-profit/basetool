@@ -1368,9 +1368,9 @@ anything else is the enforced policy. `code_origin` comes from the violation's s
 
 | `code_origin` | Meaning |
 | --- | --- |
-| `self` | A script on our origin, or inline script in our page. Ours unless an extension injected it as inline script. |
+| `self` | Our page or a script on our origin is the named source: an inline script, style or style attribute in our page or inserted by our script. Ours, and the only origin `ClientErrorSpike` counts. |
 | `extension` | A `chrome-extension:`, `moz-extension:`, `safari-web-extension:` or `webkit-masked-url:` script: a member's browser extension, not our code. |
-| `inline` | The browser named no source file, e.g. a parser-inserted element. Read the blocked origin. |
+| `inline` | The browser named no source file: a stylesheet or policy a browser extension or browser feature injected into the page. Not our code, which always names its source. |
 | `other` | A script on another origin, or a report from a beacon older than this field. |
 
 To name the sink, the policy or the blocked origin, raise
@@ -1980,7 +1980,11 @@ The `acme` container (lego, `docker/acme/publish-loop.sh`) runs every 12 hours: 
 multi-SAN certificate for `ACME_HOSTS` (HTTP-01 through the edge's webroot) once it is within 30
 days of expiry, and publishes it into the `edge-certs` volume for each host, readable by the edge's
 uid (REQ-OPS-026). It needs `ACME_EMAIL` and `ACME_HOSTS` in `basetool.env`; with `ACME_HOSTS` empty it
-idles. The edge cannot be signalled by `acme`; `deploy.sh` fingerprints the served certificates
+idles. The certificate names exactly `ACME_HOSTS` (`LEGO_FORCE_CERT_DOMAINS` in the unit's
+environment): after a host is removed from the list, the next deploy re-renders `acme.env`, restarts
+`acme`, and its first pass issues a certificate without that name, whatever the remaining validity.
+Remove a name from `ACME_HOSTS` **before** its DNS record — a name without an address record fails
+the whole order. The edge cannot be signalled by `acme`; `deploy.sh` fingerprints the served certificates
 through the edge every tick and recreates it when they change, so a renewal is live within one tick.
 `AcmeRenewalFailing` and `CertificateExpiringSoon` watch both halves.
 
