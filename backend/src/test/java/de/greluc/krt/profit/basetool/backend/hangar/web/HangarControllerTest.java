@@ -379,14 +379,16 @@ class HangarControllerTest {
     MultipartFile file =
         new MockMultipartFile("file", "ships.json", "application/json", "[]".getBytes());
     FleetviewImportResponseDto response =
-        new FleetviewImportResponseDto(3, 0, 0, List.of(), List.of(), 0, List.of());
+        new FleetviewImportResponseDto(
+            3, 0, 0, List.of(), List.of(), 0, List.of(), List.of(), List.of(), List.of());
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
-    when(hangarImportService.importShips(ownerId, file, List.of())).thenReturn(response);
+    when(hangarImportService.importShips(ownerId, file, HangarImportChoicesDto.NONE))
+        .thenReturn(response);
 
     FleetviewImportResponseDto result = controller.importShips(jwt, file, null);
 
     assertThat(result).isSameAs(response);
-    verify(hangarImportService).importShips(ownerId, file, List.of());
+    verify(hangarImportService).importShips(ownerId, file, HangarImportChoicesDto.NONE);
   }
 
   @Test
@@ -399,9 +401,11 @@ class HangarControllerTest {
         List.of(new HangarImportChoiceDto("Talon", UUID.randomUUID()));
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
 
-    controller.importShips(jwt, file, new HangarImportChoicesDto(choices));
+    HangarImportChoicesDto sent = new HangarImportChoicesDto(choices, List.of(UUID.randomUUID()));
 
-    verify(hangarImportService).importShips(ownerId, file, choices);
+    controller.importShips(jwt, file, sent);
+
+    verify(hangarImportService).importShips(ownerId, file, sent);
   }
 
   @Test

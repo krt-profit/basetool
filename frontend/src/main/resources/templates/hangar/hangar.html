@@ -452,6 +452,27 @@
         </th:block>
     </th:block>
 
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='import-start-modal', titleKey='hangar.import.open', variant='krt-modal--wide', body=~{::import-start-modal-body})}">
+        <th:block th:ref="import-start-modal-body">
+            <div class="krt-modal-body">
+                <p class="m-0" th:text="#{hangar.import.description}">Importiere deine Schiffe aus einer Exportdatei.</p>
+                <div class="card card--inset import-help" data-testid="hangar-import-help">
+                    <p class="import-help__title"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-info"/></svg> <span th:text="#{hangar.import.help.title}">Exporteinstellungen</span></p>
+                    <ul class="import-help__list">
+                        <li th:text="#{hangar.import.help.ccuGame}">CCU Game: Apply: Saved CCU Chains ausschalten.</li>
+                        <li th:text="#{hangar.import.help.fleetyards}">Fleetyards: Loaner: Ausblenden.</li>
+                        <li th:text="#{hangar.import.help.loaners}">CCU Game f&uuml;hrt Loaner wie eigene Schiffe auf.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="import-start-modal"
+                        th:text="#{general.cancel}">Abbrechen</button>
+                <button type="button" id="import-choose-file" class="btn btn--cta" data-testid="hangar-import-choose"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-upload"/></svg> <span th:text="#{hangar.import.choose}">Datei w&auml;hlen</span></button>
+            </div>
+        </th:block>
+    </th:block>
+
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='import-result-modal', titleKey='hangar.import.result.title', variant='krt-modal--wide', titleId='import-result-title', closeId='import-result-close-x', closeTrigger='', body=~{::import-result-modal-body})}">
         <th:block th:ref="import-result-modal-body">
             <div class="krt-modal-body">
@@ -474,6 +495,39 @@
             <div class="stat-row">
                 <span th:text="#{hangar.import.result.duplicates}">Duplikate übersprungen</span>
                 <span id="import-res-duplicates">0</span>
+            </div>
+            <div class="stat-row" id="import-res-possible-loaners-row" hidden>
+                <span th:text="#{hangar.import.result.possibleLoaners}">M&ouml;gliche Loaner (nicht importiert)</span>
+                <span id="import-res-possible-loaners">0</span>
+            </div>
+            <p id="import-loaners-added" class="alert alert-info import-loaners-added" data-testid="hangar-import-loaners-added" hidden
+               th:data-template="#{hangar.import.result.loanersAdded}"></p>
+            <div id="import-possible-loaners-section" data-testid="hangar-import-possible-loaners" hidden>
+                <p class="import-list-title" th:text="#{hangar.import.result.possibleLoaners_list}">M&ouml;gliche Loaner</p>
+                <p class="form-hint" th:text="#{hangar.import.result.possibleLoaners_hint}">Diese Eintr&auml;ge sind laut Loaner-Matrix Loaner deiner Schiffe in der Datei.</p>
+                <div id="import-possible-loaners-list" class="import-tile-list"
+                     th:data-granted-by="#{hangar.import.result.possibleLoaners_grantedBy}"></div>
+                <template id="import-possible-loaner-tile">
+                    <div class="import-tile" data-testid="hangar-import-possible-loaner">
+                        <div class="import-tile__name"><span class="import-tile__title"></span><span class="import-tile__sub"></span></div>
+                        <div class="krt-segmented" role="radiogroup">
+                            <label class="krt-segmented__item"><input type="radio" value="skip" checked><span th:text="#{hangar.import.result.possibleLoaners_skip}">Als Loaner &uuml;berspringen</span></label>
+                            <label class="krt-segmented__item"><input type="radio" value="own"><span th:text="#{hangar.import.result.possibleLoaners_own}">Als eigenes Schiff importieren</span></label>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div id="import-former-loaners-section" data-testid="hangar-import-former-loaners" hidden>
+                <p class="import-list-title" th:text="#{hangar.import.result.formerLoaners_list}">Im Hangar, vermutlich fr&uuml;here Loaner</p>
+                <p class="form-hint" th:text="#{hangar.import.result.formerLoaners_hint}">Ein fr&uuml;herer Import hat diese Schiffe angelegt.</p>
+                <div id="import-former-loaners-list" class="import-tile-list"
+                     th:data-unnamed="#{hangar.import.result.formerLoaners_unnamed}"></div>
+                <template id="import-former-loaner-tile">
+                    <div class="import-tile" data-testid="hangar-import-former-loaner">
+                        <div class="import-tile__name"><span class="import-tile__title"></span><span class="import-tile__sub"></span></div>
+                        <button type="button" class="btn btn-quiet-danger btn-xs import-tile__delete"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-trash"/></svg> <span th:text="#{hangar.ship.delete}">L&ouml;schen</span></button>
+                    </div>
+                </template>
             </div>
             <div id="import-ambiguous-section" data-testid="hangar-import-ambiguous" hidden>
                 <p class="import-list-title" th:text="#{hangar.import.result.ambiguous_list}">Nicht eindeutige Schiffe</p>

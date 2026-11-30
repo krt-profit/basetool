@@ -63,6 +63,9 @@ import org.springframework.stereotype.Component;
  * {@link HangarShipRemoval}, which releases its mission units with the cause {@link
  * ShipLeaveCause#LOANER_ENDED}. Each member it changed gets one {@code HANGAR_LOANERS_RECONCILED}
  * under the trigger's actor, and every change is counted in {@code basetool_loaner_changes_total}.
+ * A member who newly holds a loaner of a type they own possible former loaners of hears it once on
+ * every trigger but the import, which lists them in its result ({@link
+ * LoanerTrigger#hintsFormerLoaners()}).
  *
  * <p>The caller holds the loaner locks ({@link LoanerLocks}): a member-side write the member's, a
  * catalogue trigger the loaner-grants lock exclusively.
@@ -81,6 +84,7 @@ class LoanerHoldings {
   private final OrgUnitStampingService orgUnitStampingService;
   private final AuditRecorder auditRecorder;
   private final LoanerMetrics metrics;
+  private final FormerLoaners formerLoaners;
   private final LiveSyncPublisher liveSync;
   private final HangarUnitLiveSync unitLiveSync;
   private final Clock clock = Clock.systemUTC();
@@ -167,6 +171,9 @@ class LoanerHoldings {
         trigger,
         changes.values().stream().mapToInt(change -> change.added().size()).sum(),
         changes.values().stream().mapToInt(change -> change.removed().size()).sum());
+    if (trigger.hintsFormerLoaners()) {
+      formerLoaners.tell(changes);
+    }
     return new LoanerReconcile(changes);
   }
 
