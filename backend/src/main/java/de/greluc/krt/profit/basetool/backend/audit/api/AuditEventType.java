@@ -604,6 +604,10 @@ public enum AuditEventType {
   HANGAR_HOME_LOCATION_SET(AuditDomain.HANGAR),
   /** A reconcile changed a member's loaners; target the member (REQ-HANGAR-036). */
   HANGAR_LOANERS_RECONCILED(AuditDomain.HANGAR),
+  /** A loaner type was hidden or shown; subject the type, target the member (REQ-HANGAR-044). */
+  HANGAR_LOANER_VISIBILITY_CHANGED(AuditDomain.HANGAR),
+  /** A selection of loaners was hidden or shown; target the member (REQ-HANGAR-044). */
+  HANGAR_LOANERS_BULK_VISIBILITY_CHANGED(AuditDomain.HANGAR),
   /** The hangar audit log was exported as a PDF or JSON for a period. */
   HANGAR_AUDIT_EXPORTED(AuditDomain.HANGAR),
   /** Hangar audit rows older than an admin-chosen cutoff were purged (retention). */

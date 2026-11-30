@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.web;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarEntryKind;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto;
@@ -32,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
@@ -118,6 +120,7 @@ public class HangarController {
   private final ShipMapper shipMapper;
   private final HangarAccessPolicy hangarAccessPolicy;
   private final HangarLoanerLinks loanerLinks;
+  private final HangarLoanerVisibility loanerVisibility;
 
   /**
    * Returns one page of the calling user's own ships and loaners in the fixed personal-hangar
@@ -133,6 +136,8 @@ public class HangarController {
    *     origin
    * @param kind optional filter on the kind of entry (REQ-HANGAR-042); absent means the own ships
    *     and the loaners
+   * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
+   *     own ships and the shown loaners
    * @return one ordered, optionally filtered page of the caller's ships
    */
   @GetMapping("/my-ships")
@@ -144,13 +149,37 @@ public class HangarController {
       @RequestParam(required = false) String search,
       @RequestParam(required = false) Boolean fitted,
       @RequestParam(required = false) ShipOrigin origin,
-      @RequestParam(required = false) HangarEntryKind kind) {
+      @RequestParam(required = false) HangarEntryKind kind,
+      @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
     UUID owner = userService.getUserIdFromJwt(jwt);
-    Page<Ship> p = hangarService.getMyShipsFiltered(owner, search, fitted, origin, kind, pageable);
-    Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(owner, p.getContent());
+    Page<Ship> p =
+        hangarService.getMyShipsFiltered(owner, search, fitted, origin, kind, visibility, pageable);
+    return hangarPage(owner, p, Set.of());
+  }
+
+  /**
+   * Projects one page of a member's hangar list: each loaner and granting ship carries its relation
+   * to the other (REQ-HANGAR-042), each loaner its hide mark (REQ-HANGAR-044), and each ship a
+   * pending relocation locks its marker (REQ-PATCH-023).
+   *
+   * @param owner the hangar's owner
+   * @param page the listed entries
+   * @param pending the ids of the listed ships a pending relocation locks
+   * @return the page of DTOs
+   */
+  private @NotNull PageResponse<ShipDto> hangarPage(
+      @NotNull UUID owner, @NotNull Page<Ship> page, @NotNull Set<UUID> pending) {
+    Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(owner, page.getContent());
+    Set<UUID> hiddenTypes = loanerVisibility.hiddenTypes(owner);
     return PageResponse.of(
-        p.map(ship -> shipMapper.toOwnerDto(ship).withLoanerLinks(links.get(ship.getId()))));
+        page.map(ship ->
+            shipMapper
+                .toOwnerDto(ship)
+                .withRelocationPending(pending.contains(ship.getId()))
+                .withLoanerLinks(links.get(ship.getId()))
+                .withLoanerHidden(
+                    ship.isLoaner() && hiddenTypes.contains(ship.getShipType().getId()))));
   }
 
   /**
@@ -396,11 +425,14 @@ public class HangarController {
    * Admin-only: lists a target user's ships and loaners in the order of „Meine Schiffe"
    * (REQ-HANGAR-002, REQ-HANGAR-011). User id comes from the path (not the JWT) so admins can
    * inspect any user's fleet; a ship a pending relocation locks carries {@code relocationPending}
-   * (REQ-PATCH-023), and each loaner and granting ship its relation to the other (REQ-HANGAR-042).
+   * (REQ-PATCH-023), each loaner and granting ship its relation to the other (REQ-HANGAR-042), and
+   * each loaner its hide mark (REQ-HANGAR-044).
    *
    * @param userId the hangar's owner
    * @param page zero-based page index
    * @param size page size
+   * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
+   *     own ships and the shown loaners
    * @return paged ship DTOs
    */
   @GetMapping("/admin/users/{userId}/ships")
@@ -409,17 +441,12 @@ public class HangarController {
   public PageResponse<ShipDto> getUserShips(
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
-      @RequestParam(required = false) Integer size) {
+      @RequestParam(required = false) Integer size,
+      @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
-    Page<Ship> p = hangarService.getMyShipsFiltered(userId, null, null, null, null, pageable);
-    Set<UUID> pending = hangarService.relocationPendingShips(p.getContent());
-    Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(userId, p.getContent());
-    return PageResponse.of(
-        p.map(ship ->
-            shipMapper
-                .toOwnerDto(ship)
-                .withRelocationPending(pending.contains(ship.getId()))
-                .withLoanerLinks(links.get(ship.getId()))));
+    Page<Ship> p =
+        hangarService.getMyShipsFiltered(userId, null, null, null, null, visibility, pageable);
+    return hangarPage(userId, p, hangarService.relocationPendingShips(p.getContent()));
   }
 
   /** Admin-only: adds a ship to a target user's hangar. */

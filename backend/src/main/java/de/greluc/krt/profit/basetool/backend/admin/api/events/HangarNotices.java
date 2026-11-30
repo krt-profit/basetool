@@ -85,7 +85,8 @@ public final class HangarNotices {
    * (REQ-HANGAR-008, REQ-HANGAR-042).
    *
    * @param memberId the hangar's owner, the single recipient
-   * @param changeCode {@code ADDED}, {@code UPDATED}, {@code DELETED} or {@code ORG_UNIT_CHANGED}
+   * @param changeCode {@code ADDED}, {@code UPDATED}, {@code DELETED}, {@code ORG_UNIT_CHANGED}, or
+   *     for a loaner {@code HIDDEN} or {@code SHOWN} (REQ-HANGAR-044)
    * @param shipType the ship's type name
    * @param kindCode {@code SHIP} or {@code LOANER}, the name of the row's {@code ShipKind}
    * @param actor the admin
@@ -149,6 +150,32 @@ public final class HangarNotices {
     params.put("count", Long.toString(count));
     return builder(
             NotificationEventType.HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
+            HANGAR_ENTITY_TYPE,
+            memberId,
+            actor)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * An admin hid or showed several loaners of a member in one action (REQ-HANGAR-008,
+   * REQ-HANGAR-044).
+   *
+   * @param memberId the loaners' holder, the single recipient
+   * @param changeCode {@code HIDDEN} or {@code SHOWN}
+   * @param count how many of their loaners changed
+   * @param actor the admin
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent loanersVisibilityChanged(
+      @NotNull UUID memberId, @NotNull String changeCode, long count, @NotNull ActorRef actor) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("actor", actor.name());
+    params.put("changeCode", changeCode);
+    params.put("count", Long.toString(count));
+    return builder(
+            NotificationEventType.HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
             HANGAR_ENTITY_TYPE,
             memberId,
             actor)

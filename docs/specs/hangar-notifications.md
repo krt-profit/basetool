@@ -62,6 +62,7 @@ one, the type's own text otherwise (REQ-NOTIF-028). A notice stored without a ca
 | `DELETED` | The ship is deleted: `HangarService#deleteShip`, `#deleteAllShipsForUser` and the patch wipe (REQ-PATCH-015), every path through `HangarShipRemoval`, and the account deletion below | The type's own text: the ship „wurde gelöscht und fällt aus der Planung" |
 | `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions. Or a hangar write retypes the ship to a concept type (REQ-P4K-080): `HangarService#updateShip`, which „Meine Schiffe", the admin member hangar and the Exchange's ship change sets share, releases it the same way, after flushing the retype, so an assignment that locked the ship meanwhile is released too. Finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
 | `LOANER_ENDED` | The member no longer holds the loaner: its last granting ship went or was retyped, or a catalogue trigger stopped granting it (REQ-HANGAR-036), or a merge left the member a second loaner of its type and dropped it (REQ-HANGAR-041). The reconciler deletes the row through `HangarShipRemoval`, which releases every unit carrying it | `.cause.LOANER_ENDED`: the loaner „wird nicht mehr gewährt und fällt aus der Planung" |
+| `LOANER_HIDDEN` | The member or an administrator hides the loaner (REQ-HANGAR-044), which counts as the loaner leaving: `HangarLoanerVisibility` releases every unit carrying it, those of finished missions without a notice, while its row stays. A loaner shown again is not assigned again | `.cause.LOANER_HIDDEN`: the loaner „wurde ausgeblendet und fällt aus der Planung" |
 
 The account deletion (REQ-DATA-008) does the same for every ship of the departing member, with the
 cause `DELETED`: `HangarUserErasure` calls `ShipLeavesMissionsObserver#beforeOwnerShipsDelete`
@@ -109,8 +110,19 @@ Hangar einen Loaner {change}: {shipType}", named by the loaner's type: the leadi
 (REQ-NOTIF-028), and `changeCode` is `UPDATED` or `ORG_UNIT_CHANGED`. A bulk unit change counts a
 loaner as a ship in `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`.
 
+**Hiding and showing loaners (REQ-HANGAR-044).** `HangarLoanerVisibility#setHiddenByAdmin`
+(`PUT /hangar/admin/users/{userId}/loaners/{loanerId}/visibility`) publishes
+`HANGAR_CHANGED_BY_ADMIN` in the loaner wording with the `changeCode` `HIDDEN` („ausgeblendet",
+"hid") or `SHOWN` („eingeblendet", "showed") when the mark changed;
+`#bulkSetHiddenByAdmin` (`POST /hangar/admin/users/{userId}/loaners/bulk-visibility`) publishes
+one notice per action: `HANGAR_CHANGED_BY_ADMIN` when one loaner changed,
+`HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN` with the coded `changeCode` and the `count` when
+several did („{actor} hat {count} Loaner in deinem Hangar {change}"), nothing when none did. The
+default rule (`V468`) notifies the member (`EVENT_RECIPIENT`), excludes the actor and can be
+muted.
+
 **Enforced by:** `HangarNoticeIntegrationTest`, `HangarLoanerEntriesIntegrationTest`,
-`LoanerChangedByAdminNoticeWordingTest`.
+`HangarLoanerVisibilityIntegrationTest`, `LoanerChangedByAdminNoticeWordingTest`.
 
 ### REQ-HANGAR-030 — A catalogue change of a held ship type tells its holders once
 
@@ -187,6 +199,12 @@ import locked them; such a client offers their removal itself, based on `GET
   notice; a loaner that ends releases its units with the cause `LOANER_ENDED`.
 - [x] A unit that lost its loaner keeps its type and name, and the loaner returning is not assigned
   to it again.
+- [x] Hiding an assigned loaner releases its unit with the cause `LOANER_HIDDEN`, a finished
+  mission's without a notice; showing it again assigns it to no unit.
+  *`MissionLoanerIntegrationTest`.*
+- [x] An admin hiding or showing one loaner tells the member with `HIDDEN` or `SHOWN`, several
+  in one action with one `HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN` and the count.
+  *`HangarLoanerVisibilityIntegrationTest`.*
 - [x] A member's own add of a concept ship, and the first revision applied beside the catalogue
   notice, tell the member once of the possible former loaners of the loaner types they newly
   hold; a type without one is not named, a reconcile adding no such type tells nothing, and the
@@ -223,5 +241,6 @@ import locked them; such a client offers their removal itself, based on `GET
 `V291__seed_admin_ship_org_unit_notification_rule.sql`,
 `V456__rename_ship_left_mission_rule.sql`,
 `V461__seed_catalogue_hangar_change_notification_rule.sql`,
-`V467__seed_possible_former_loaners_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
+`V467__seed_possible_former_loaners_notification_rule.sql`,
+`V468__loaner_hide_marks.sql`, `hangar/internal/HangarLoanerVisibility` · **Issues:** #2414, #2601, #3260, #3703,
 #3707, #3710, #3722, #3723

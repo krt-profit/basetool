@@ -24,6 +24,16 @@
       th:data-bulk-unit-message-loaners="#{hangar.bulk.unit.message.loaners}"
       th:data-loaner-success="#{notification.success.loaner_update}"
       th:data-loaner-error="#{error.hangar.loaner.update}"
+      th:data-hide-success="#{hangar.loaner.hide.success}"
+      th:data-show-success="#{hangar.loaner.show.success}"
+      th:data-bulk-hide-success="#{hangar.bulk.hide.success}"
+      th:data-bulk-hide-partial="#{hangar.bulk.hide.success.partial}"
+      th:data-bulk-show-success="#{hangar.bulk.show.success}"
+      th:data-bulk-show-partial="#{hangar.bulk.show.success.partial}"
+      th:data-bulk-visibility-none="#{hangar.bulk.visibility.none}"
+      th:data-visibility-error="#{error.hangar.loaner.visibility}"
+      th:data-bulk-visibility-action="@{/admin/members/{id}/hangar/loaners/bulk-visibility(id=${memberId})}"
+      th:data-hidden-count-template="#{hangar.loaner.hidden.count}"
       th:data-member-told="#{memberHangar.toast.memberTold}"
       th:data-bulk-unit-success="#{hangar.bulk.unit.success}"
       th:data-bulk-unit-success-partial="#{hangar.bulk.unit.success.partial}"
@@ -41,7 +51,7 @@
       th:data-conflict-question="#{frontend.ajax.conflict.question}">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.members', eyebrowHref=${backHref},
         titleText=${memberName != null ? #messages.msg('memberHangar.title', memberName) : #messages.msg('memberHangar.title.plain')},
-        count=${shipsPage.totalElements()}, countId='member-hangar-count', actions=~{::member-hangar-actions})}">
+        count=${shownCount}, countId='member-hangar-count', actions=~{::member-hangar-actions})}">
         <th:block th:ref="member-hangar-actions">
             <button type="button" class="btn btn--cta" data-testid="member-hangar-add"
                     data-trigger="member-hangar-add" th:data-action="@{/admin/members/{id}/hangar/add(id=${memberId})}"
@@ -55,9 +65,17 @@
     <div th:if="${error}" class="alert alert-danger" th:text="#{__${error}__}">Fehler</div>
 
     <section class="list-panel">
+        <form id="member-hangar-filter-form" class="no-track" role="search" method="get"
+              th:action="@{/admin/members/{id}/hangar(id=${memberId})}">
+            <div class="toolbar">
+                <th:block th:replace="~{hangar/fragments/loaner :: hiddenSwitch('member-hangar', ${showHidden}, ${hiddenLoanerCount})}"></th:block>
+            </div>
+            <input type="hidden" name="size" th:value="${pageSize}">
+        </form>
         <div id="member-hangar-results" class="card card--flush" th:data-live-sync-topic="${memberHangarLiveSyncTopic}">
         <th:block th:fragment="memberHangarResults">
-            <div hidden id="member-hangar-stats" th:data-total="${shipsPage.totalElements()}"></div>
+            <div hidden id="member-hangar-stats" th:data-total="${shownCount}"
+                 th:data-hidden-loaners="${hiddenLoanerCount}"></div>
             <div class="table-responsive" th:if="${!#lists.isEmpty(ships)}">
                 <table class="data-table data-table--stack hangar-table">
                     <thead>
@@ -87,6 +105,7 @@
                                      locName=${ship.location != null ? ship.location.name : null},
                                      loaner=${ship.loaner()},
                                      grants=${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
+                            th:classappend="${ship.loanerHidden()} ? 'hangar-row--hidden'"
                             th:attr="data-loaner=${loaner} ? 'true' : null">
                             <td>
                                 <div class="hangar-row__ship">
@@ -94,6 +113,7 @@
                                            data-testid="member-hangar-check"
                                            th:value="${ship.id}"
                                            th:data-loaner="${loaner}" th:data-grants="${grants}"
+                                           th:data-hidden="${ship.loanerHidden()}"
                                            th:data-org-unit-id="${ship.owningSquadron != null ? ship.owningSquadron.id() : ''}"
                                            th:data-org-unit-name="${ship.owningSquadron != null ? ship.owningSquadron.name() : ''}"
                                            th:title="#{hangar.bulk.select(${named ? ship.name : hull})}"
@@ -136,6 +156,7 @@
                                         th:data-org-unit-version="${ship.owningOrgUnitVersion}"
                                         th:data-loaner="${loaner}" th:data-grants="${grants}"
                                         th:title="#{hangar.ship.unit.change}" th:aria-label="#{hangar.ship.unit.change}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-users"/></svg></button>
+                                <th:block th:if="${loaner}"><button th:replace="~{hangar/fragments/loaner :: visibilityButton(${ship}, 'member-hangar-loaner-visibility', @{/admin/members/{id}/hangar/loaners/{ship}/visibility(id=${memberId},ship=${ship.id})}, 'member-hangar-loaner-visibility')}"></button></th:block>
                                 <th:block th:if="${loaner}"><button th:replace="~{hangar/fragments/loaner :: editButton(${ship}, 'member-hangar-edit-loaner', @{/admin/members/{id}/hangar/loaners/{ship}/update(id=${memberId},ship=${ship.id})}, 'member-hangar-edit-loaner')}"></button></th:block>
                                 <button th:unless="${loaner}" type="button" class="btn btn-ghost btn-icon"
                                         data-trigger="member-hangar-edit" data-testid="member-hangar-edit"
@@ -179,6 +200,7 @@
                 data-testid="member-hangar-bulk-origin-in-game" th:text="#{hangar.origin.bulk.inGame}">Als ingame gekauft markieren</button>
         <button type="button" class="btn btn-outline" data-trigger="member-hangar-open-bulk-unit"
                 data-testid="member-hangar-bulk-unit-open"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-users"/></svg> <span th:text="#{hangar.ship.unit.change}">Einheit &auml;ndern</span></button>
+        <th:block th:replace="~{hangar/fragments/loaner :: bulkVisibility('member-hangar-bulk-visibility', 'member-hangar')}"></th:block>
     </div>
 
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='member-ship-modal', titleKey='hangar.ship.modal_title', variant='krt-modal--wide', titleId='member-ship-modal-title', closeTrigger='', closeClass='close-member-ship-modal', body=~{::member-ship-modal-body})}">
@@ -273,7 +295,7 @@
         </th:block>
     </th:block>
 
-    <th:block th:replace="~{hangar/fragments/loaner :: dialog('member', ${locations}, 'memberHangar.loaner.dialog.hint')}"></th:block>
+    <th:block th:replace="~{hangar/fragments/loaner :: dialog('member', ${locations}, 'memberHangar.loaner.dialog.hint', 'member-hangar-loaner-visibility')}"></th:block>
 
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='member-ship-delete-modal', titleKey='info.delete.confirm.title', variant='krt-modal--danger', closeTrigger='', closeClass='close-member-ship-delete', body=~{::member-ship-delete-body})}">
         <th:block th:ref="member-ship-delete-body">

@@ -1260,6 +1260,12 @@ change-feed functions V465 replaces (`exchange_ship_changed`, `exchange_record_s
 `exchange_record_location_entries`, `exchange_org_unit_changed`) leave `LOANER` rows out of the
 ship resource, so the exchange's ship feed never names a loaner (REQ-XCH-017).
 
+**Loaner hide marks** (V468, REQ-HANGAR-044). `hangar_loaner_hidden (owner_id, ship_type_id,
+hidden_at)`, keyed by both ids, is the only source of a member's mark on a loaner type; it is
+not keyed by the loaner's row, so it outlives the loaner. Both foreign keys cascade: the
+account erasure removes a member's marks with the account, the deletion of a ship type its
+marks. The account merge and the ship-type merge move the marks (REQ-SEC-046, REQ-DATA-042).
+
 **Enforced by:** `TableOwnershipTest`, `TriggerColumnResolutionTest` · **Code:**
 `architecture/table-ownership.txt`, `SchemaCatalog`, `SqlReferences` (test sources)
 
@@ -1959,7 +1965,9 @@ already holds a loaner of the survivor, the partial unique index `uq_ship_loaner
 would refuse the move, so that one stays and the moving one goes first, with the gap notice when it
 was assigned. Once every reference moved, the revision in force is read through the moved mappings,
 the survivor takes the merged type's `loaner_matrix_grants` (REQ-HANGAR-032) and the members'
-loaners are reconciled; `CATALOGUE_SHIP_TYPE_MERGED` carries their totals.
+loaners are reconciled; `CATALOGUE_SHIP_TYPE_MERGED` carries their totals. The loaner hide
+marks of the merged type move onto the survivor by the rule of the loaners, before the ships
+move, and count among the merge's `references` (REQ-HANGAR-044).
 
 The survivor takes the Wiki identity of the merged row when the merged row's Wiki UUID is the P4K
 GUID the survivor holds once the caller's run is through, or when it has none and the merged row is

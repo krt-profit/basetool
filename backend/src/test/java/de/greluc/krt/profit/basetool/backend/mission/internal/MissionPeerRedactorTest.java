@@ -221,7 +221,8 @@ class MissionPeerRedactorTest {
             new ShipOriginDto(ShipOrigin.IN_GAME, false),
             false,
             loaner,
-            null);
+            null,
+            false);
     return new MissionUnitDto(
         UUID.randomUUID(), "Alpha", null, ship, 8.5, true, null, "note", 1L, List.of());
   }

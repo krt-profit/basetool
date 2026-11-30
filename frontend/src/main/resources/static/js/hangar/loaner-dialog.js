@@ -36,7 +36,9 @@ import { releaseUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-c
  * Wires the dialog „Loaner bearbeiten" of a hangar page (REQ-HANGAR-042): a row's edit button with
  * the given trigger opens it filled from its data attributes (type, granting types, location,
  * fitted mark, version), and the save sends the location, the fitted mark and the version to the
- * button's action, then hands over to the page, which swaps its list and tells its peers.
+ * button's action, then hands over to the page, which swaps its list and tells its peers. The
+ * foot offers „Ausblenden" for a shown loaner and „Einblenden" for a hidden one, posting to the
+ * loaner's visibility path, which the page's visibility wiring handles (REQ-HANGAR-044).
  *
  * @param {object} options the dialog's parts
  * @param {string} options.prefix the id prefix of the dialog, `hangar` or `member`
@@ -68,6 +70,8 @@ export function bindLoanerDialog({ prefix, trigger, texts, onSaved }) {
     const location = part('data-loaner-location');
     const fitted = part('data-loaner-fitted');
     const version = part('data-loaner-version');
+    const hide = /** @type {HTMLElement} */ (dialog.querySelector('[data-loaner-hide]'));
+    const show = /** @type {HTMLElement} */ (dialog.querySelector('[data-loaner-show]'));
 
     krtEvents.on('click', trigger, (btn) => {
         assignFormAction(
@@ -79,6 +83,17 @@ export function bindLoanerDialog({ prefix, trigger, texts, onSaved }) {
         location.value = btn.getAttribute('data-loc') || '';
         fitted.checked = btn.getAttribute('data-fitted') === 'true';
         version.value = btn.getAttribute('data-version') || '';
+        const hidden = btn.getAttribute('data-hidden') === 'true';
+        const visibility = (btn.getAttribute('data-action') || '').replace(
+            /\/update$/,
+            '/visibility',
+        );
+        [hide, show].forEach((toggle) => {
+            toggle.setAttribute('data-action', visibility);
+            toggle.setAttribute('data-type-name', type.textContent || '');
+        });
+        hide.hidden = hidden;
+        show.hidden = !hidden;
         krtModal.open(dialog);
     });
 

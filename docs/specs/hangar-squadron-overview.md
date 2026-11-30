@@ -70,7 +70,9 @@ writes; the overview does not tell them apart.
 - [x] A loaner ([REQ-HANGAR-035](hangar-loaners.md)) counts as a ship of its type in its own org
   unit: in the type row's count and in „n von m", fitted when its fitted mark is set, so an own
   Arrow and an Arrow loaner make 2× Arrow, and the tab count and the quick-access search follow the
-  same aggregate. The type row's sub line adds „davon n Loaner" beside the manufacturer.
+  same aggregate. The type row's sub line adds „davon n Loaner" beside the manufacturer. A loaner
+  its holder hid counts nowhere, neither in the type rows nor in the owner rows
+  ([REQ-HANGAR-044](hangar-loaners.md)).
 - [x] An owner row of a loaner carries the chip „Loaner" and never names the type that grants it.
 - [x] Below the tree and its pagination the box „Nicht flugbereit" lists the held concept ships (see
   below); everyone who sees the tab sees it, and it is not paged. Each of its rows names the loaners

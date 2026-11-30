@@ -61,8 +61,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The loaners through a ship-type merge against Postgres (REQ-HANGAR-041, REQ-DATA-042): a loaner
  * of the merged type moves onto the survivor with its state and assignment, a member already
  * holding a loaner of the survivor keeps that one while the carried one goes with the gap notice if
- * it was assigned, the survivor takes the merged type's matrix mark, and the reconciler runs
- * afterwards.
+ * it was assigned, the hide marks follow by the same rule (REQ-HANGAR-044), the survivor takes the
+ * merged type's matrix mark, and the reconciler runs afterwards.
  *
  * <p>Runs in a rolled-back transaction, so the notices are asserted as published events.
  */
@@ -254,6 +254,32 @@ class ShipTypeMergeLoanersIntegrationTest {
         .endsWith("members=1 loanersAdded=1 loanersRemoved=0");
   }
 
+  @Test
+  void theHideMarksMoveOntoTheSurvivorByTheRuleOfTheLoaners() {
+    User ada = user("ada");
+    ship(ada, kraken);
+    ship(ada, hullD);
+    User bob = user("bob");
+    ship(bob, kraken);
+    User erin = user("erin");
+    ship(erin, kraken);
+    User frank = user("frank");
+    applyMatrix();
+    hide(ada, polaris);
+    hide(bob, polarisGs);
+    hide(erin, polaris);
+    hide(frank, polaris);
+
+    mergePolaris();
+
+    assertThat(hiddenTypes(ada)).as("the survivor's loaner keeps its state").isEmpty();
+    assertThat(hiddenTypes(bob)).as("the carried loaner keeps its state").isEmpty();
+    assertThat(hiddenTypes(erin)).containsExactly(polarisGs.getId());
+    assertThat(hiddenTypes(frank))
+        .as("a member holding neither keeps the mark")
+        .containsExactly(polarisGs.getId());
+  }
+
   /** Keeps a revision of two concept rows and resolves every text of it, so it applies. */
   private void applyMatrix() {
     matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Hull D", "Polaris GS"}});
@@ -278,6 +304,21 @@ class ShipTypeMergeLoanersIntegrationTest {
     entityManager.flush();
     entityManager.clear();
     return ConceptShips.typeStatus(shipTypeRepository.findById(type.getId()).orElseThrow());
+  }
+
+  private void hide(@NotNull User member, @NotNull ShipType type) {
+    jdbc.update(
+        "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?, now())",
+        member.getId(),
+        type.getId());
+  }
+
+  private List<UUID> hiddenTypes(@NotNull User member) {
+    entityManager.flush();
+    return jdbc.queryForList(
+        "SELECT ship_type_id FROM hangar_loaner_hidden WHERE owner_id = ?",
+        UUID.class,
+        member.getId());
   }
 
   private List<UUID> loanerIds(@NotNull User member) {

@@ -78,6 +78,7 @@
                            data-testid="hangar-origin-unknown-filter" th:checked="${origin == 'UNKNOWN'}">
                     <span th:text="#{hangar.origin.filter.unknown}">Herkunft unbekannt</span>
                 </label>
+                <th:block th:replace="~{hangar/fragments/loaner :: hiddenSwitch('hangar', ${showHidden}, ${hiddenLoanerCount})}"></th:block>
                 <span class="toolbar__spacer"></span>
                 <span class="toolbar__count" id="hangar-fit-summary" data-testid="hangar-fit-summary"
                       th:title="#{hangar.fitSummary.title}"
@@ -97,7 +98,8 @@
                  th:data-total="${totalShipCount}" th:data-fitted="${fittedShipCount}"
                  th:data-readiness-total="${readinessShipCount}"
                  th:data-unknown-origin="${unknownOriginCount}"
-                 th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"></div>
+                 th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
+                 th:data-hidden-loaners="${hiddenLoanerCount}"></div>
             <div class="table-responsive" th:if="${!#lists.isEmpty(myShips)}">
                 <table class="data-table data-table--stack hangar-table">
                     <thead>
@@ -127,6 +129,7 @@
                                      locName=${ship.location != null ? ship.location.name : null},
                                      loaner=${ship.loaner()},
                                      grants=${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
+                            th:classappend="${ship.loanerHidden()} ? 'hangar-row--hidden'"
                             th:attr="data-loaner=${loaner} ? 'true' : null">
                             <td>
                                 <div class="hangar-row__ship">
@@ -134,6 +137,7 @@
                                            data-testid="hangar-ship-check"
                                            th:value="${ship.id}"
                                            th:data-loaner="${loaner}" th:data-grants="${grants}"
+                                           th:data-hidden="${ship.loanerHidden()}"
                                            th:data-org-unit-id="${ship.owningSquadron != null ? ship.owningSquadron.id() : ''}"
                                            th:data-org-unit-name="${ship.owningSquadron != null ? ship.owningSquadron.name() : ''}"
                                            th:title="#{hangar.bulk.select(${named ? ship.name : hull})}"
@@ -175,6 +179,7 @@
                                         th:data-org-unit-version="${ship.owningOrgUnitVersion}"
                                         th:data-loaner="${loaner}" th:data-grants="${grants}"
                                         th:title="#{hangar.ship.unit.change}" th:aria-label="#{hangar.ship.unit.change}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-users"/></svg></button>
+                                <th:block th:if="${loaner}"><button th:replace="~{hangar/fragments/loaner :: visibilityButton(${ship}, 'hangar-loaner-visibility', @{/hangar/loaners/{id}/visibility(id=${ship.id})}, 'hangar-loaner-visibility')}"></button></th:block>
                                 <th:block th:if="${loaner}"><button th:replace="~{hangar/fragments/loaner :: editButton(${ship}, 'hangar-edit-loaner', @{/hangar/loaners/{id}/update(id=${ship.id})}, 'hangar-edit-loaner')}"></button></th:block>
                                 <button th:unless="${loaner}" type="button" class="btn btn-ghost btn-icon edit-ship-btn"
                                         data-trigger="hangar-edit-ship"
@@ -198,10 +203,10 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(myShips) and error == null and search == null and fitted == '' and origin == '' and kind == ''}">
+            <th:block th:if="${#lists.isEmpty(myShips) and error == null and search == null and fitted == '' and origin == '' and kind == '' and !showHidden}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.empty', textKey='hangar.empty.text')}"></th:block>
             </th:block>
-            <th:block th:if="${#lists.isEmpty(myShips) and error == null and (search != null or fitted != '' or origin != '' or kind != '')}">
+            <th:block th:if="${#lists.isEmpty(myShips) and error == null and (search != null or fitted != '' or origin != '' or kind != '' or showHidden)}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
                     actionHref=@{/hangar(size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>
@@ -223,6 +228,7 @@
                     data-testid="hangar-bulk-origin-in-game" th:text="#{hangar.origin.bulk.inGame}">Als ingame gekauft markieren</button>
             <button type="button" class="btn btn-outline" data-trigger="hangar-open-bulk-unit"
                     data-testid="hangar-bulk-unit-open"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-users"/></svg> <span th:text="#{hangar.ship.unit.change}">Einheit &auml;ndern</span></button>
+            <th:block th:replace="~{hangar/fragments/loaner :: bulkVisibility('hangar-bulk-visibility', 'hangar')}"></th:block>
         </div>
     </th:block>
 
@@ -464,7 +470,7 @@
         </th:block>
     </th:block>
 
-    <th:block th:replace="~{hangar/fragments/loaner :: dialog('hangar', ${locations}, 'hangar.loaner.dialog.hint')}"></th:block>
+    <th:block th:replace="~{hangar/fragments/loaner :: dialog('hangar', ${locations}, 'hangar.loaner.dialog.hint', 'hangar-loaner-visibility')}"></th:block>
 
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='import-start-modal', titleKey='hangar.import.open', variant='krt-modal--wide', body=~{::import-start-modal-body})}">
         <th:block th:ref="import-start-modal-body">
@@ -668,6 +674,15 @@
         bulkUnitMessageLoaners: /*[[#{hangar.bulk.unit.message.loaners}]]*/ 'Welcher Einheit sollen die {0} markierten Eintraege zugeordnet sein? {1} davon sind Loaner.',
         loanerSuccess: /*[[#{notification.success.loaner_update}]]*/ 'Loaner aktualisiert.',
         loanerError:   /*[[#{error.hangar.loaner.update}]]*/ 'Speichern fehlgeschlagen.',
+        hideSuccess:   /*[[#{hangar.loaner.hide.success}]]*/ 'Ausgeblendet: {0}.',
+        showSuccess:   /*[[#{hangar.loaner.show.success}]]*/ 'Eingeblendet: {0}.',
+        bulkHideSuccess: /*[[#{hangar.bulk.hide.success}]]*/ '{0} Loaner ausgeblendet.',
+        bulkHidePartial: /*[[#{hangar.bulk.hide.success.partial}]]*/ '{0} Loaner ausgeblendet, {1} uebersprungen.',
+        bulkShowSuccess: /*[[#{hangar.bulk.show.success}]]*/ '{0} Loaner eingeblendet.',
+        bulkShowPartial: /*[[#{hangar.bulk.show.success.partial}]]*/ '{0} Loaner eingeblendet, {1} uebersprungen.',
+        bulkVisibilityNone: /*[[#{hangar.bulk.visibility.none}]]*/ 'Keine Aenderung.',
+        visibilityError: /*[[#{error.hangar.loaner.visibility}]]*/ 'Aendern fehlgeschlagen.',
+        hiddenCountTemplate: /*[[#{hangar.loaner.hidden.count}]]*/ '{0} Loaner ausgeblendet',
         bulkUnitSuccess:       /*[[#{hangar.bulk.unit.success}]]*/ 'Einheit bei {0} Schiffen geaendert.',
         bulkUnitSuccessPartial: /*[[#{hangar.bulk.unit.success.partial}]]*/ 'Einheit bei {0} Schiffen geaendert, {1} waren bereits dort.',
         bulkUnitNone:          /*[[#{hangar.bulk.unit.none}]]*/ 'Keine Aenderung.',

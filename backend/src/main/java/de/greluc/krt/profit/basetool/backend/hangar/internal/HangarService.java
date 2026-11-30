@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarEntryKind;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -260,14 +261,16 @@ public class HangarService {
   /**
    * Returns one page of the user's own ships and loaners in the personal-hangar order, optionally
    * filtered by ship-type or manufacturer name, by the fitted flag (REQ-HANGAR-002), by the
-   * effective origin (REQ-HANGAR-017) and by the kind of entry (REQ-HANGAR-042). Ordering and
-   * filtering run in the repository across the whole fleet.
+   * effective origin (REQ-HANGAR-017), by the kind of entry (REQ-HANGAR-042) and by the hide marks
+   * (REQ-HANGAR-044). Ordering and filtering run in the repository across the whole fleet.
    *
    * @param userId owner id; only this user's ships are returned
    * @param search optional ship-type/manufacturer name filter; {@code null}/blank means no filter
    * @param fitted optional fitted filter; {@code null} means fitted and unfitted ships
    * @param origin optional origin filter; {@code null} means every origin
    * @param kind optional kind filter; {@code null} means the own ships and the loaners
+   * @param visibility which entries the hide marks let through; {@code null} means the own ships
+   *     and the shown loaners
    * @param pageable page request, unsorted (the query defines the order)
    * @return one ordered, optionally filtered page of the user's ships
    */
@@ -277,15 +280,23 @@ public class HangarService {
       @Nullable Boolean fitted,
       @Nullable ShipOrigin origin,
       @Nullable HangarEntryKind kind,
+      @Nullable LoanerVisibility visibility,
       @NotNull Pageable pageable) {
     String normalizedSearch =
         search == null || search.isBlank() ? null : LikePatterns.escape(search.trim());
     return shipRepository.findByOwnerIdFiltered(
-        userId, normalizedSearch, fitted, origin, kind == null ? null : kind.loaners(), pageable);
+        userId,
+        normalizedSearch,
+        fitted,
+        origin,
+        kind == null ? null : kind.loaners(),
+        (visibility == null ? LoanerVisibility.SHOWN : visibility).hidden(),
+        pageable);
   }
 
   /**
-   * Returns how many ships the user owns and how many of them are fitted (REQ-HANGAR-016).
+   * Returns how many ships and shown loaners the user holds and how many of them are fitted;
+   * concept ships and hidden loaners count in neither (REQ-HANGAR-016, REQ-HANGAR-044).
    *
    * @param userId owner id
    * @return the user's hangar readiness

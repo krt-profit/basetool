@@ -27,8 +27,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The hangar's part of the Art. 15 / Art. 20 data export (REQ-SEC-058): the member's own ships, and
- * the loaners their ships grant with the types that grant each.
+ * The hangar's part of the Art. 15 / Art. 20 data export (REQ-SEC-058): the member's own ships, the
+ * loaners their ships grant with the types that grant each, and the loaner types they hid.
  */
 @Component
 public class HangarExportSections implements PersonalDataExportSection {
@@ -119,6 +119,22 @@ public class HangarExportSections implements PersonalDataExportSection {
                 "loaner_type",
                 "ship_type.name: a hull from the synced catalogue, as for hangar.ship_type.")
             .keeping("location", "location.name; see warehouseContributions.location.")
-            .keeping("org_unit", "org_unit.name; see orgUnitMemberships.org_unit."));
+            .keeping("org_unit", "org_unit.name; see orgUnitMemberships.org_unit."),
+        new Section(
+                112,
+                "hangarLoanerHideMarks",
+                ART_15_20,
+                "Set by the member, or by an administrator on the member's behalf, to hide a loaner"
+                    + " type; kept while the member holds no loaner of it.",
+                """
+                SELECT t.name AS loaner_type, h.hidden_at
+                FROM hangar_loaner_hidden h
+                  LEFT JOIN ship_type t ON t.id = h.ship_type_id
+                WHERE h.owner_id = :userId ORDER BY h.hidden_at
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
+            .keeping(
+                "loaner_type",
+                "ship_type.name: a hull from the synced catalogue, as for hangar.ship_type."));
   }
 }

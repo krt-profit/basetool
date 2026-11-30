@@ -123,7 +123,8 @@ class SharedFallbackSessionGateHandoffMvcTest {
   @Test
   void theHangarsParallelReadRedirectsTheFirstRefusalAndDiscardsThePass() throws Exception {
     HangarBackendClient hangarClient = mock(HangarBackendClient.class);
-    when(hangarClient.myShips(anyInt(), anyInt(), any(), any(), any(), any())).thenThrow(refusal);
+    when(hangarClient.myShips(anyInt(), anyInt(), any(), any(), any(), any(), any()))
+        .thenThrow(refusal);
     CachedCatalogListLoader catalogs = mock(CachedCatalogListLoader.class);
     when(catalogs.loadPageContent(any(), any(), anyString())).thenAnswer(_ -> new ArrayList<>());
 

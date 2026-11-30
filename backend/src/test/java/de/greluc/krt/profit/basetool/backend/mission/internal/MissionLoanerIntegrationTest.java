@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -72,8 +74,9 @@ import org.springframework.web.context.WebApplicationContext;
  * Loaners in missions end to end against Postgres (REQ-HANGAR-005, REQ-HANGAR-006,
  * REQ-MISSION-006): the unit-ship picker offers a participant's loaner beside their ships and marks
  * it, a unit takes a loaner's type and, without a name, the type's name, the owner hears of it in
- * the loaner wording, and a loaner that ends leaves the unit with its type and name and is not
- * assigned again when it returns.
+ * the loaner wording, a loaner that ends or is hidden leaves the unit with its type and name and is
+ * not assigned again when it returns or is shown, and a hidden loaner is offered nowhere
+ * (REQ-HANGAR-044).
  *
  * <p>Runs in a rolled-back transaction, so the notices are asserted as published events.
  */
@@ -92,6 +95,7 @@ class MissionLoanerIntegrationTest {
   @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerMatrixApplications applications;
   @Autowired private HangarService hangarService;
+  @Autowired private HangarLoanerVisibility loanerVisibility;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
   @Autowired private UserRepository userRepository;
@@ -227,6 +231,57 @@ class MissionLoanerIntegrationTest {
         .as("a returning loaner starts afresh")
         .isNotEqualTo(loaner.getId());
     assertThat(unitRow(unitId)).containsEntry("ship_id", null);
+  }
+
+  @Test
+  void aHiddenLoanerIsOfferedNowhere_andAUnitWriteRefusesIt() {
+    loanerVisibility.setHidden(ada.getId(), loaner.getId(), true);
+
+    assertThat(
+            missionStructureService.getSelectableUnitShips(missionId).stream()
+                .map(Ship::getId)
+                .toList())
+        .contains(arrowShip.getId())
+        .doesNotContain(loaner.getId());
+    assertThatThrownBy(() -> addUnitWith(loaner)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void hidingAnAssignedLoanerReleasesItsUnitWithTheGapNotice_andShowingItAssignsItNotAgain() {
+    UUID unitId = addUnitWith(loaner).getId();
+    events.clear();
+
+    loanerVisibility.setHidden(ada.getId(), loaner.getId(), true);
+
+    assertThat(unitRow(unitId))
+        .containsEntry("ship_id", null)
+        .containsEntry("ship_type_id", polaris.getId())
+        .containsEntry("name", polaris.getName());
+    assertThat(notices(NotificationEventType.HANGAR_SHIP_LEFT_MISSION))
+        .singleElement()
+        .satisfies(notice ->
+            assertThat(notice.renderParams()).containsEntry("causeCode", "LOANER_HIDDEN"));
+
+    loanerVisibility.setHidden(ada.getId(), loaner.getId(), false);
+
+    assertThat(unitRow(unitId)).containsEntry("ship_id", null);
+    assertThat(loanerOf(ada, polaris).getId())
+        .as("the loaner's row stays while it is hidden")
+        .isEqualTo(loaner.getId());
+  }
+
+  @Test
+  void hidingALoanerReleasesItFromAFinishedMissionToo_withoutANotice() {
+    UUID unitId = addUnitWith(loaner).getId();
+    entityManager.flush();
+    jdbc.update("UPDATE mission SET status = 'COMPLETED' WHERE id = ?", missionId);
+    entityManager.clear();
+    events.clear();
+
+    loanerVisibility.setHidden(ada.getId(), loaner.getId(), true);
+
+    assertThat(unitRow(unitId)).containsEntry("ship_id", null);
+    assertThat(notices(NotificationEventType.HANGAR_SHIP_LEFT_MISSION)).isEmpty();
   }
 
   private MissionUnit addUnitWith(@NotNull Ship ship) {

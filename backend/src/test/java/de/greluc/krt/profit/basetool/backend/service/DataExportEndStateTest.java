@@ -216,8 +216,8 @@ class DataExportEndStateTest {
   }
 
   /**
-   * Applies a one-row loaner matrix in which the members' hull grants a flight-ready loaner, and
-   * gives both members that loaner as the reconciler would.
+   * Applies a one-row loaner matrix in which the members' hull grants a flight-ready loaner, gives
+   * both members that loaner as the reconciler would, and lets both hide it (REQ-HANGAR-044).
    */
   private void seedLoaners() {
     ShipType loanerType = new ShipType();
@@ -264,6 +264,11 @@ class DataExportEndStateTest {
           location.getId(),
           owner.getId(),
           squadron.getId());
+      jdbc.update(
+          "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?,"
+              + " now())",
+          owner.getId(),
+          loanerType.getId());
     }
   }
 

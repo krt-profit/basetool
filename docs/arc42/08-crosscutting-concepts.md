@@ -236,8 +236,9 @@ rule and the retained fee and attendance basis live in [ADR-0375](../adr/0375-op
 Loaners are ship rows only the system writes into existence: a catalogue trigger holds the global
 loaner-grants advisory lock exclusively, and every write that can change a member's loaners takes
 it shared, then the members' loaner locks in ascending key order, before any ship row; a partial
-unique index keeps one loaner per member and type
-([REQ-HANGAR-035 and -036](../specs/hangar-loaners.md),
+unique index keeps one loaner per member and type. A member's hide mark on a loaner type lives in a
+table of its own and outlives the loaner; every reader leaves a hidden loaner out through one shared
+query fragment ([REQ-HANGAR-035, -036 and -044](../specs/hangar-loaners.md),
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)).
 
 ## 8.5 API conventions

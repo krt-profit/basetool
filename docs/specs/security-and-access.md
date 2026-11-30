@@ -3812,6 +3812,13 @@ against the source. The target's loaners are reconciled once the ships moved. `U
 reports the own ships under `ship.owner_id` and the loaners moved and dropped under
 `ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
 
+The loaner hide marks (REQ-HANGAR-044) follow the loaners by the same rule: before they move
+under `hangar_loaner_hidden.owner_id`, the source's mark on a type the target holds a loaner
+of goes, and the target's mark on a type only the source holds a loaner of goes when the
+source's loaner is shown; the marks of types neither holds a loaner of are united, a mark the
+target already carries kept. `USER_MERGED` counts them under
+`hangar_loaner_hidden.owner_id`.
+
 **Enforced by:** `LoanerAccountMergeIntegrationTest`, `UserAccountMergeEndStateTest`,
 `UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0420
 
@@ -5162,6 +5169,7 @@ Beyond the sections above, the export therefore carries:
 | Section | Rows | Selected |
 |---|---|---|
 | `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
+| `hangarLoanerHideMarks` | the loaner types the member hid (REQ-HANGAR-044), held or not | loaner type, when hidden |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
 | `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |

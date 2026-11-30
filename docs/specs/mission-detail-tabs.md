@@ -274,14 +274,17 @@ The unit head shows the type's chips: „Nicht mehr im Spiel", then „Konzeptsc
 Spiel" (`catalogue/fragments/type-status :: chips`).
 
 A loaner (REQ-HANGAR-035) is assigned like a ship. The hangar select lists the registered
-participants' loaners in the same list as their ships, each with the suffix „· Loaner" („Arrow
-(Kestrel) · Loaner"), and the hint under it says that the participants' ships and loaners are
-offered; `ShipDto.loaner` marks a loaner for every caller, since a loaner carries no pledge data or
+participants' shown loaners in the same list as their ships, each with the suffix „· Loaner"
+(„Arrow (Kestrel) · Loaner"), and the hint under it says that the participants' ships and
+„eingeblendete Loaner" are offered; a loaner its holder hid is offered nowhere, and a unit
+write naming one that is not the unit's current ship is a `400` (REQ-HANGAR-044); `ShipDto.loaner` marks a loaner for every caller, since a loaner carries no pledge data or
 origin the peer redaction would strip. A unit given a loaner takes its type, and without a name the
 type's name, since a loaner has none. Its head reads „— Polaris [Loaner] · Kestrel": the type, the
 chip „Loaner" (`.chip--info`) and the owner. When the loaner stops being held, the unit keeps its
 type and name and loses the loaner with the gap notice of REQ-HANGAR-006 (`LOANER_ENDED`), and the
-crew board refreshes in place; a loaner that returns is a new row and is not assigned again. A unit
+crew board refreshes in place; a loaner that returns is a new row and is not assigned again.
+Hiding an assigned loaner releases it the same way with the cause `LOANER_HIDDEN`; shown again,
+it is not assigned again. A unit
 with a type and no ship, after such a gap or by choice, shows the muted chip „nur Typ" in place of
 an owner. *`MissionLoanerIntegrationTest`, `MissionPeerRedactorTest`,
 `MissionPageControllerMvcTest`.*

@@ -77,7 +77,9 @@ already in the DOM:
   loaner follows the member's own ships of that type in the fixed order, the optional `kind`
   (`SHIP` / `LOANER`) is the filter „Alle · Schiffe · Loaner" with a count on each of its two
   segments, the origin filter leaves loaners out, and the tab count and „n von m einsatzbereit"
-  count a loaner as a ship and follow neither the fitted segment nor the kind filter.
+  count a loaner as a ship and follow neither the fitted segment nor the kind filter. A loaner
+  its holder hid is left out of the list and of every count, the switch „Ausgeblendete Loaner
+  zeigen" lists it dimmed ([REQ-HANGAR-044](hangar-loaners.md#req-hangar-044--a-hidden-loaner-counts-nowhere-and-is-offered-nowhere)).
 - `/my-ships` is per-user data and MUST stay **uncached** (never routed through the shared
   `getCached`); only the reference catalogs (ship types, locations, manufacturers) are cached.
 

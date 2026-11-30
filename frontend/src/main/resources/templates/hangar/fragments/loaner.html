@@ -15,6 +15,39 @@
       ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-right"/></svg><span
       th:text="#{hangar.loaner.grants(${ship.loanerLinks().grantsShown(#locale)})}">Loaner: Idris-P &middot; MPUV Cargo</span></span>
 
+<!--/* The chip of a loaner its holder hid (REQ-HANGAR-044), shown while the switch lists hidden loaners. */-->
+<span th:fragment="hiddenChip(ship)" th:if="${ship.loanerHidden()}" class="chip chip--muted hangar-row__hidden-chip"
+      data-testid="hangar-loaner-hidden" th:text="#{hangar.loaner.hidden}">Ausgeblendet</span>
+
+<!--/* The row action that hides a shown loaner or shows a hidden one again (REQ-HANGAR-044). */-->
+<button th:fragment="visibilityButton(ship, trigger, action, testid)" type="button"
+        th:with="typeName=${ship.shipType != null and ship.shipType.name != null ? ship.shipType.displayName(#locale) : ''},
+                 hidden=${ship.loanerHidden()}"
+        th:class="${hidden} ? 'btn btn-ghost btn-xs' : 'btn btn-ghost btn-icon'"
+        th:data-trigger="${trigger}" th:data-testid="${testid}" th:data-action="${action}"
+        th:data-hidden="${!hidden}" th:data-type-name="${typeName}"
+        th:title="${hidden} ? null : #{hangar.loaner.hide}" th:aria-label="${hidden} ? null : #{hangar.loaner.hide}"
+        ><svg class="krt-icon" aria-hidden="true"><use th:href="${hidden} ? '#krt-icon-eye' : '#krt-icon-eye-off'"/></svg><th:block
+        th:if="${hidden}"> <span th:text="#{hangar.loaner.show}">Einblenden</span></th:block></button>
+
+<!--/* The switch „Ausgeblendete Loaner zeigen" of a hangar list, the number of hidden loaners as its count badge (REQ-HANGAR-044). */-->
+<label th:fragment="hiddenSwitch(prefix, checked, count)" class="krt-switch" th:for="${prefix + '-show-hidden'}" data-filter-chip-ignore>
+    <input type="checkbox" role="switch" th:id="${prefix + '-show-hidden'}" name="hidden" value="true"
+           th:data-testid="${prefix + '-hidden-filter'}" th:checked="${checked}">
+    <span th:text="#{hangar.loaner.hidden.switch}">Ausgeblendete Loaner zeigen</span>
+    <span class="count-badge count-badge--sm" th:id="${prefix + '-hidden-count'}" th:data-testid="${prefix + '-hidden-count'}"
+          th:hidden="${count == null or count == 0}"
+          th:title="${count != null} ? #{hangar.loaner.hidden.count(${count})} : null"
+          th:text="${count != null ? count : 0}">2</span>
+</label>
+
+<!--/* The selection bar's „Ausblenden" and „Einblenden"; the script enables each while the selection holds a loaner it applies to. */-->
+<th:block th:fragment="bulkVisibility(trigger, prefix)">
+    <button type="button" class="btn btn-outline" th:data-trigger="${trigger}" data-hidden="true" disabled
+            th:data-testid="${prefix + '-bulk-hide'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye-off"/></svg> <span th:text="#{hangar.loaner.hide}">Ausblenden</span></button>
+    <button type="button" class="btn btn-outline" th:data-trigger="${trigger}" data-hidden="false" disabled
+            th:data-testid="${prefix + '-bulk-show'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye"/></svg> <span th:text="#{hangar.loaner.show}">Einblenden</span></button>
+</th:block>
 <!--/* The row action that opens „Loaner bearbeiten", which the script fills from its data attributes. */-->
 <button th:fragment="editButton(ship, trigger, action, testid)" type="button" class="btn btn-ghost btn-icon"
         th:with="typeName=${ship.shipType != null and ship.shipType.name != null ? ship.shipType.displayName(#locale) : ''},
@@ -26,13 +59,15 @@
         th:data-loc="${ship.location != null ? ship.location.id : ''}"
         th:data-fitted="${ship.fitted}"
         th:data-version="${ship.version}"
+        th:data-hidden="${ship.loanerHidden()}"
         th:title="#{hangar.loaner.edit}" th:aria-label="#{hangar.loaner.edit}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg></button>
 
 <!--/*
   The dialog „Loaner bearbeiten" (REQ-HANGAR-042): the facts type and granting types, the location
-  and the fitted switch; the script fills it from the row's edit button.
+  and the fitted switch, and in its foot „Ausblenden" or „Einblenden" (REQ-HANGAR-044); the script
+  fills it from the row's edit button.
 */-->
-<th:block th:fragment="dialog(prefix, locations, hintKey)">
+<th:block th:fragment="dialog(prefix, locations, hintKey, visibilityTrigger)">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId=${prefix + '-loaner-modal'}, titleKey='hangar.loaner.edit', titleId=${prefix + '-loaner-modal-title'}, closeTrigger='', closeClass=${prefix + '-close-loaner-modal'}, body=~{::loaner-modal-body})}">
         <th:block th:ref="loaner-modal-body">
             <form th:id="${prefix + '-loaner-form'}" class="m-0" data-loaner-form method="post" th:action="@{/hangar}"
@@ -61,6 +96,12 @@
                     <p class="form-hint m-0" th:text="#{__${hintKey}__}">Den Loaner vergibt das System, solange du ein gew&auml;hrendes Schiff h&auml;ltst.</p>
                 </div>
                 <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost foot-start hangar-loaner-toggle" data-loaner-hide data-hidden="true"
+                            th:data-trigger="${visibilityTrigger}" th:data-testid="${prefix + '-loaner-hide'}"
+                            ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye-off"/></svg> <span th:text="#{hangar.loaner.hide}">Ausblenden</span></button>
+                    <button type="button" class="btn btn-ghost foot-start hangar-loaner-toggle" data-loaner-show data-hidden="false" hidden
+                            th:data-trigger="${visibilityTrigger}" th:data-testid="${prefix + '-loaner-show'}"
+                            ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-eye"/></svg> <span th:text="#{hangar.loaner.show}">Einblenden</span></button>
                     <button type="submit" class="btn btn--cta" th:data-testid="${prefix + '-loaner-submit'}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{hangar.ship.save}">Speichern</span></button>
                 </div>
             </form>

@@ -1,11 +1,10 @@
 # ADR-0420 — Loaners are system-managed ship rows
 
-- **Status:** Accepted. Implementation pending in part: the rows, the reconciler with its member and
-  catalogue triggers, the daily repair run, the locks, the write guard, the Exchange exclusions, the
-  dry run and the merges are built; the hide marks land with the slice that builds them.
+- **Status:** Accepted.
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
+  REQ-HANGAR-044 ·
   REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0418 ·
   ADR-0419 ·
   `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
@@ -37,9 +36,10 @@ learn a second kind of entry.
    empty (`ck_ship_loaner_fields`). `ck_ship_origin` admits `LOANER`, and the partial unique index
    `(owner_id, ship_type_id) WHERE origin = 'LOANER'` backs one loaner of each type per member.
    `ShipOrigin#isChoice` excludes it and `ShipOriginRules` refuses setting or leaving it.
-2. **A hide mark per member and loaner type** will live in a table of its own,
+2. **A hide mark per member and loaner type** lives in a table of its own,
    `hangar_loaner_hidden (owner_id, ship_type_id)`, the only source of the mark; readers filter
-   loaner rows through one shared JPQL fragment. It outlives the held set.
+   loaner rows through one shared JPQL fragment (`ShipRepository#HIDDEN_LOANER`). It outlives the
+   held set, and the merges move it by the rule of the loaners (REQ-HANGAR-044).
 3. **One synchronous reconciler, `LoanerHoldings` in `hangar`**, keeps the rows equal to the grant
    rule inside the transaction of every trigger. It is split into computing the held set for a set
    of members (`LoanerPlanner`, read only) and applying the difference: a new loaner is inserted

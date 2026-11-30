@@ -344,7 +344,11 @@ web, naming its client (REQ-AUDIT-005):
   run) — and `added` / `removed` as ship-type ids and `detachedUnits`; the actor is whoever
   started the trigger, `system` for an automatically applied revision and for the repair run; a
   merge records the duplicate loaner it drops the same way, against the account whose row it was,
-  REQ-HANGAR-041). The admin paths on another member's hangar
+  REQ-HANGAR-041), a loaner type hidden or shown (`HANGAR_LOANER_VISIBILITY_CHANGED`,
+  REQ-HANGAR-044: subject the loaner type, labelled by its name, target the member, details
+  `hidden=true|false`, a hide also `detachedUnits`) and a selection of loaners hidden or shown
+  (`HANGAR_LOANERS_BULK_VISIBILITY_CHANGED`: target the member, no subject, details `hidden`,
+  `changed`, `skipped`, a hide also `detachedUnits`). The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
   a mission unit, deleted, of a type that became a concept ship or retyped to a concept type

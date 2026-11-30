@@ -23,7 +23,11 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibilityRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
@@ -108,6 +112,8 @@ public class HangarBackendClient {
    * @param fitted the fitted filter, or {@code null} for every entry
    * @param origin the origin filter, or {@code null} for every entry
    * @param kind the kind filter, or {@code null} for the own ships and the loaners
+   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
+   *     and the shown loaners (REQ-HANGAR-044)
    * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
    * @return the page, or {@code null} when the backend sent no body
    */
@@ -118,6 +124,7 @@ public class HangarBackendClient {
       @Nullable Boolean fitted,
       @Nullable ShipOrigin origin,
       @Nullable HangarEntryKind kind,
+      @Nullable LoanerVisibility visibility,
       @Nullable String search) {
     UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath("/api/v1/hangar/my-ships")
@@ -132,7 +139,74 @@ public class HangarBackendClient {
     if (kind != null) {
       uri.queryParam("kind", kind.name());
     }
+    if (visibility != null) {
+      uri.queryParam("visibility", visibility.name());
+    }
     return withSearch(uri, search, SHIP_PAGE);
+  }
+
+  /**
+   * Hides or shows one of the caller's loaners (REQ-HANGAR-044).
+   *
+   * @param loanerId the loaner
+   * @param request whether to hide or show it
+   * @return the loaner after the change, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto setLoanerVisibility(
+      @NotNull UUID loanerId, @NotNull LoanerVisibilityRequestDto request) {
+    return backendApiClient.put(
+        "/api/v1/hangar/loaners/{id}/visibility", request, ShipDto.class, loanerId);
+  }
+
+  /**
+   * Hides or shows the loaners of a selection of the caller's hangar entries (REQ-HANGAR-044).
+   *
+   * @param request the selected entries and whether to hide or show their loaners
+   * @return the changed and skipped counts, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerBulkVisibilityResultDto bulkSetLoanerVisibility(
+      @NotNull LoanerBulkVisibilityRequestDto request) {
+    return backendApiClient.post(
+        "/api/v1/hangar/loaners/bulk-visibility", request, LoanerBulkVisibilityResultDto.class);
+  }
+
+  /**
+   * Hides or shows a member's loaner on an admin's behalf (REQ-HANGAR-008, REQ-HANGAR-044).
+   *
+   * @param memberId the loaner's holder
+   * @param loanerId the loaner
+   * @param request whether to hide or show it
+   * @return the loaner after the change, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto setMemberLoanerVisibility(
+      @NotNull UUID memberId, @NotNull UUID loanerId, @NotNull LoanerVisibilityRequestDto request) {
+    return backendApiClient.put(
+        "/api/v1/hangar/admin/users/{userId}/loaners/{loanerId}/visibility",
+        request,
+        ShipDto.class,
+        memberId,
+        loanerId);
+  }
+
+  /**
+   * Hides or shows the loaners of a selection of a member's hangar entries on an admin's behalf
+   * (REQ-HANGAR-008, REQ-HANGAR-044).
+   *
+   * @param memberId the entries' holder
+   * @param request the selected entries and whether to hide or show their loaners
+   * @return the changed and skipped counts, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerBulkVisibilityResultDto bulkSetMemberLoanerVisibility(
+      @NotNull UUID memberId, @NotNull LoanerBulkVisibilityRequestDto request) {
+    return backendApiClient.post(
+        "/api/v1/hangar/admin/users/{userId}/loaners/bulk-visibility",
+        request,
+        LoanerBulkVisibilityResultDto.class,
+        memberId);
   }
 
   /**
@@ -328,17 +402,21 @@ public class HangarBackendClient {
    * @param memberId the hangar's owner
    * @param page zero-based page index
    * @param size page size
+   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
+   *     and the shown loaners (REQ-HANGAR-044)
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
-  public PageResponse<ShipDto> memberShips(@NotNull UUID memberId, int page, int size) {
-    String uri =
+  public PageResponse<ShipDto> memberShips(
+      @NotNull UUID memberId, int page, int size, @Nullable LoanerVisibility visibility) {
+    UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath(MEMBER_SHIPS)
             .queryParam("page", page)
-            .queryParam("size", size)
-            .build()
-            .toUriString();
-    return backendApiClient.get(uri, SHIP_PAGE, memberId);
+            .queryParam("size", size);
+    if (visibility != null) {
+      uri.queryParam("visibility", visibility.name());
+    }
+    return backendApiClient.get(uri.build().toUriString(), SHIP_PAGE, memberId);
   }
 
   /**
