@@ -2262,7 +2262,7 @@ to the shared group and restores the defect exactly.
 - [ ] A pull request runs the suite on the three engines × `375x812` and `1600x900`; the nightly
   `schedule` and every `workflow_dispatch` run all six device classes. `check_e2e_device_matrix.py`
   fails when the full axis and `DEVICE_CLASSES` disagree or the pull-request axis is not a non-empty
-  subset of the full one (ADR-0312).
+  subset of the full one (ADR-0312). Each cell runs in the shards of REQ-OPS-066.
 - [ ] The `Exchange changes carry the e2e label` job runs on `opened`, `synchronize`, `reopened` and
   on `labeled` only for the `e2e` label; any other label starts no runner for it (ADR-0311).
 - [ ] Isolated E2E stacks disable the UEX and SC Wiki schedulers through their canonical Spring
@@ -2275,7 +2275,7 @@ to the shared group and restores the defect exactly.
   architecture, engine and dependency catalog hash. A runner on another release downloads its
   own browser binaries even when Playwright uses the same browser revision.
 - [ ] Every E2E and smoke test method runs under a three-minute timeout, so a browser call that is
-  never answered fails that one test and names it, instead of holding the cell until the job's
+  never answered fails that one test and names it, instead of holding the shard until the job's
   45-minute limit; a method that legitimately runs longer carries its own `@Timeout`.
 
 **Enforced by:** `frontend/src/e2e/resources/junit-platform.properties` (the default test timeout) ·
@@ -4180,6 +4180,50 @@ resolve and reports reads, parameters and format arguments in that code as unuse
 
 **Enforced by:** `gradle.properties` · `.github/workflows/codeql.yml` (the JDK 17 configuration
 step) · **Related:** REQ-OPS-046
+
+### REQ-OPS-066 — Every E2E cell runs in shards that finish well inside the job limit
+
+**Status:** Accepted
+
+An `E2E flows` job boots one stack and runs its classes on it one after another, and the suite grows
+with every feature. A job the 45-minute limit cancels reports nothing about the code: every test that
+ran may have passed, and the whole cell has to run again. Between 2026-11-26 and 2026-11-30, nine of
+26 pull-request runs lost a leg that way, and the nightly Firefox median had risen from about
+24 minutes in late October to 34–45 minutes (ADR-0425).
+
+- **Each `(browser, device)` cell runs in `E2E_SHARDS` shards**, the `shard` axis of `e2e.yml`. Each
+  shard is a job of its own with its own stack, and passes `-Pe2e.shard=<index>/<total>` to
+  `e2eTest`.
+- **A test class runs in exactly one shard of a cell.** `TestShardFilter` keeps a class when the hash
+  of its top-level class name selects the shard, so the shards together run the whole suite once
+  per cell and a nested class stays with its outer class.
+- **The suite never holds more than 18 runners at once** (`max-parallel`), what the unsharded nightly
+  matrix held; a pull request runs 12 jobs.
+- **The slowest shard keeps a third of the limit free.** When its median job time passes 30 minutes,
+  a runner a third slower would no longer finish, and `E2E_SHARDS` goes up.
+
+**Acceptance**
+
+- [x] For two to four shards every class belongs to exactly one, a nested method stays in its
+  top-level class's shard, an unset shard keeps every test and a malformed one fails the run
+  (`TestShardTest`, `TestShardFilterTest`).
+- [x] `check_e2e_device_matrix.py` fails when the `shard` axis misses or repeats a shard of
+  `1..E2E_SHARDS` or the run step stops passing `-Pe2e.shard`, and `E2eShardWiringTest` fails when
+  `e2eTest` stops handing it to the filter or the `e2e` source set stops registering the filter.
+- [x] A dry run of `e2eTest` (`--test-dry-run`) with `-Pe2e.shard=1/2` and `2/2` lists two disjoint
+  sets of classes whose union is the unsharded run's.
+- [ ] On a pull request with the `e2e` label every shard job finishes green under 30 minutes, and the
+  two shards of a cell report the cell's full test count together.
+- [ ] A nightly run completes its 36 shard jobs in two waves of at most 18 without a cancelled job.
+
+**Enforced by:** `.github/workflows/e2e.yml` (`jobs.e2e`: the `shard` axis, `E2E_SHARDS`,
+`max-parallel`, `-Pe2e.shard`) · `frontend/build.gradle.kts` (`e2eTest`) ·
+`frontend/src/e2e/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
+`test-support/src/main/java/de/greluc/krt/profit/basetool/testsupport/shard/TestShard.java`,
+`TestShardFilter.java` · `.github/scripts/check_e2e_device_matrix.py` ·
+`frontend/src/test/java/de/greluc/krt/profit/basetool/frontend/architecture/E2eShardWiringTest.java` ·
+**Decision:** [ADR-0425](../adr/0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) ·
+**Related:** REQ-OPS-027, ADR-0312, ADR-0310
 
 ## Open questions
 
