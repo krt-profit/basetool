@@ -19,12 +19,17 @@
 
 package de.greluc.krt.profit.basetool.frontend.catalogue.client;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerImpactDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixReadResultDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerPairOverrideRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerPairWriteResultDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerPairsDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerRollbackResultDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerShipTypeOptionDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTextConfirmationResultDto;
@@ -43,7 +48,8 @@ import org.springframework.stereotype.Service;
 /**
  * Typed backend client of the page „Loaner-Matrix": the reads and revisions of the RSI loaner
  * article, "read now", the texts with their mappings, the waiting revision and its release past the
- * half-rows threshold (REQ-HANGAR-025…033).
+ * half-rows threshold, the rollback with its dry run and the pair overrides (REQ-HANGAR-025…033,
+ * REQ-HANGAR-038…040).
  */
 @Service
 @RequiredArgsConstructor
@@ -100,6 +106,54 @@ public class LoanerMatrixBackendClient {
   public LoanerMatrixRevisionDto applyRevision(@NotNull UUID id) {
     return backendApiClient.post(
         LOANER_MATRIX_URI + "/revisions/{id}/apply", null, LoanerMatrixRevisionDto.class, id);
+  }
+
+  /**
+   * Computes what putting an earlier kept revision in force again would do now; the backend answers
+   * {@code 409} for a revision that cannot be applied again.
+   *
+   * @param id the revision
+   * @return the dry run, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerImpactDto rollbackImpact(@NotNull UUID id) {
+    return backendApiClient.get(
+        LOANER_MATRIX_URI + "/revisions/{id}/impact", LoanerImpactDto.class, id);
+  }
+
+  /**
+   * Puts an earlier kept revision in force again; the backend answers {@code 409} for a revision
+   * that cannot be applied again.
+   *
+   * @param id the revision the administrator confirmed
+   * @return the revision with what the rollback did, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerRollbackResultDto rollback(@NotNull UUID id) {
+    return backendApiClient.post(
+        LOANER_MATRIX_URI + "/revisions/{id}/rollback", null, LoanerRollbackResultDto.class, id);
+  }
+
+  /**
+   * Reads every granting type with its pairs, for the tab „Paare".
+   *
+   * @return the tab, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerPairsDto pairs() {
+    return backendApiClient.get(LOANER_MATRIX_URI + "/pairs", LoanerPairsDto.class);
+  }
+
+  /**
+   * Sets or clears the override of one pair.
+   *
+   * @param request the pair, the setting and the counter the page last showed
+   * @return the pair after the write with its effect, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerPairWriteResultDto setPairOverride(@NotNull LoanerPairOverrideRequest request) {
+    return backendApiClient.put(
+        LOANER_MATRIX_URI + "/pairs", request, LoanerPairWriteResultDto.class);
   }
 
   /**

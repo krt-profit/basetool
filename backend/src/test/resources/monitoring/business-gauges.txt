@@ -12,6 +12,9 @@ GAUGE|basetool.job.order.open.count|{status=IN_PROGRESS}|null
 GAUGE|basetool.job.order.open.count|{status=OPEN}|null
 GAUGE|basetool.job.order.open.oldest.age|{}|seconds
 GAUGE|basetool.loaner.matrix.flags|{kind=mapping_resting}|null
+GAUGE|basetool.loaner.matrix.flags|{kind=override_covered}|null
+GAUGE|basetool.loaner.matrix.flags|{kind=override_no_longer_applies}|null
+GAUGE|basetool.loaner.matrix.flags|{kind=pair_resting}|null
 GAUGE|basetool.material.exchange.active.count|{status=ACTIVE}|null
 GAUGE|basetool.material.request.open.count|{status=ACTIVE}|null
 GAUGE|basetool.operation.open.count|{status=ACTIVE}|null

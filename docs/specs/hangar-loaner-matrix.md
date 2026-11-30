@@ -14,8 +14,8 @@ and the hangar can show members their loaners
 
 This spec is the catalogue side of the loaners: the source, the read, the revisions, the texts
 with their confirmed mappings, applying a revision with the matrix's share of the concept mark and
-the reads the hangar builds on, and the page „Loaner-Matrix". The pair overrides and the rollback
-join it with their slices; the member side is [`hangar-loaners.md`](hangar-loaners.md).
+the reads the hangar builds on, the administrators' per-pair overrides, the rollback to a kept
+revision, and the page „Loaner-Matrix"; the member side is [`hangar-loaners.md`](hangar-loaners.md).
 
 ## Requirements
 
@@ -136,11 +136,11 @@ only, checked in the frontend (`@PreAuthorize`) and the backend
   and says how many more are kept. The raw body never reaches the page. The waiting revision's
   frame and the revision in force are REQ-HANGAR-033's.
 - **Live update.** „Jetzt lesen" refreshes the tab shown in place, and every read, scheduled or a
-  peer's, announces the sections `loaner-revisions` and `loaner-texts` in the global
-  `CATALOGUE_ADMIN` room after it ends, so an open page follows it without a reload
+  peer's, announces the sections `loaner-revisions`, `loaner-texts` and `loaner-pairs` in the
+  global `CATALOGUE_ADMIN` room after it ends, so an open page follows it without a reload
   (REQ-FE-001…010).
 - The tab „Texte" and the open texts of the tab „Revisionen" are REQ-HANGAR-029's; the tab „Paare"
-  joins with its slice.
+  is REQ-HANGAR-040's, and „Diese Revision anwenden" on an earlier revision REQ-HANGAR-039's.
 
 ### REQ-HANGAR-027 — Every text of the matrix is resolved only by an administrator, and the mapping holds for every revision
 
@@ -219,15 +219,16 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   `GET /api/v1/catalog/admin/loaner-matrix/ship-types?kind=…&query=…` (`ADMIN`), which offers a ship
   text every ship type and a loaner text only the flight-ready game types, at most 50 by name.
 - **Live update.** Every write answers with a toast naming the text and refreshes the tab shown in
-  place, a stale `version` opens the conflict dialog, and each write announces `loaner-revisions`
-  and `loaner-texts` in the `CATALOGUE_ADMIN` room after its commit, so a peer's open page follows
+  place, a stale `version` opens the conflict dialog, and each write announces `loaner-revisions`,
+  `loaner-texts` and `loaner-pairs` in the `CATALOGUE_ADMIN` room after its commit, so a peer's open page follows
   it without a reload (REQ-FE-001…010). An open editor, the selection and the filter survive a
   refresh.
 
 ### REQ-HANGAR-031 — A revision applies as a whole, automatically once every text is resolved
 
 One kept revision is **in force**: the one the newest application names
-(`loaner_matrix_application`: the revision, when, and how — `AUTOMATIC` or `PAST_THRESHOLD`).
+(`loaner_matrix_application`: the revision, when, and how — `AUTOMATIC`, `PAST_THRESHOLD` or
+`ROLLBACK`, REQ-HANGAR-039).
 Applications are never changed or deleted, so the history knows every revision that was ever in
 force. Before the first application no revision is in force and nothing is granted or marked.
 
@@ -258,19 +259,20 @@ force. Before the first application no revision is in force and nothing is grant
   `previous` revision in force, then the loaner totals `members`, `loanersAdded` and
   `loanersRemoved` of the reconcile the apply runs (REQ-AUDIT-001, REQ-HANGAR-036); a mapping
   write's `CATALOGUE_LOANER_TEXT_*` event carries the totals of its own. It supersedes the waiting notice
-  (REQ-HANGAR-033) and announces `loaner-revisions` and `loaner-texts` in the `CATALOGUE_ADMIN`
+  (REQ-HANGAR-033) and announces `loaner-revisions`, `loaner-texts` and `loaner-pairs` in the `CATALOGUE_ADMIN`
   room; a moved mark also announces the global catalogue room.
-- **Serialised.** Keeping a revision, every mapping write, applying past the threshold and the
-  concept-ship override take the global loaner-grants advisory lock exclusively at their start
+- **Serialised.** Keeping a revision, every mapping write, applying past the threshold, a rollback
+  (REQ-HANGAR-039), every pair override (REQ-HANGAR-038) and the concept-ship override take the
+  global loaner-grants advisory lock exclusively at their start
   (`ShipTypeRepository#lockLoanerGrants`), so no two of them judge the matrix on a stale read and
   two administrators confirming the last two texts at once apply the revision exactly once. The
   members' hangar writes take the same lock in shared mode, so they wait for a trigger and never
   reconcile against a matrix it is changing (REQ-HANGAR-036).
-- **The members follow.** A revision applied and a mapping write each end with the trigger handed
-  to the `LoanerGrantsObserver`s once (`CatalogueTriggerEffects`), after the status observers:
-  the hangar brings every affected member's loaners in line (REQ-HANGAR-036). A mapping write
-  whose last open text lets the pending revision apply is two triggers in one transaction, the
-  mapping and the revision.
+- **The members follow.** A revision applied, a mapping write and a pair override each end with
+  the trigger handed to the `LoanerGrantsObserver`s once (`CatalogueTriggerEffects`), after the
+  status observers: the hangar brings every affected member's loaners in line (REQ-HANGAR-036),
+  and the open matrix pages refresh after the commit. A mapping write whose last open text lets
+  the pending revision apply is two triggers in one transaction, the mapping and the revision.
 
 ### REQ-HANGAR-032 — The applied revision marks concept ships and grants loaners
 
@@ -287,10 +289,11 @@ force. Before the first application no revision is in force and nothing is grant
   trigger's actor. `/ship-data` names the listing in the administrator's sources line („Matrix:
   gewährt Loaner").
 - **`LoanerGrants`** (`catalogue.api`): which loaner types a set of ship types grants under the
-  revision in force through the current mappings, as pairs of a ship type and a loaner type. Only
-  a concept ship grants and only a flight-ready game type is granted (`LoanerTargets`): a text set
-  to ignore grants nothing, and neither does a resting mapping or a row of a flight-ready ship.
-  Hidden types grant and are granted. The per-pair overrides join with their slice.
+  revision in force through the current mappings, as pairs of a ship type and a loaner type. It
+  reads the effective pairs of REQ-HANGAR-038: the revision's pairs without those set to *Do not
+  grant*, plus those set to *Grant*. Only a concept ship grants and only a flight-ready game type
+  is granted (`LoanerTargets`): a text set to ignore grants nothing, and neither does a resting
+  mapping, a resting pair or a row of a flight-ready ship. Hidden types grant and are granted.
 - **The possible loaner types** (`catalogue.api.PossibleLoanerTypes`): every resolved pair of the
   revision in force, CCU Game's reading of the matrix, optionally restricted to given ship types.
   Rows of flight-ready ships are in it and hidden types too; the grant rule, resting mappings and
@@ -313,7 +316,8 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
   when and how it was applied („automatisch" or „von einem Admin über die Schwelle freigegeben"),
   its rows and its last confirming read. The revision history marks the waiting revision
   „Wartet", the one in force „Angewendet" and every one in force before „Früher angewendet", with
-  its last application.
+  its last application, and offers „Diese Revision anwenden" on every revision REQ-HANGAR-039 may
+  put in force again.
 - **The banner** „Loaner-Matrix wartet", for administrators only, naming the revision and the
   open confirmations or the threshold, and the revision that holds until then: below the tabs of
   both tabs of the page „Loaner-Matrix" and below the page head of `/ship-data`, there with the
@@ -334,6 +338,111 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
   counts its open texts; both read 0 while none waits. The alert `LoanerMatrixRevisionWaiting`
   (`warning`) fires once a revision has waited 7 days; the panels 19 and 20 of the row „Loaner" on
   `12-p4k-catalogue` show both gauges.
+
+### REQ-HANGAR-038 — An administrator overrides the article per pair, keyed on ship types
+
+Each pair "granting type → loaner type" carries one of three settings
+(`loaner_pair_override`, `LoanerPairOverrides`):
+
+- *Automatic* (`AUTOMATIC`): the article decides;
+- *Grant* (`GRANT`): an entry of the administrator's own;
+- *Do not grant* (`DO_NOT_GRANT`): an article pair switched off.
+
+The setting is keyed on the two ship types, not on article text, so it survives a rewording and
+holds across revisions and rollbacks. A pair never set has no row and counts as *Automatic*; once
+set, the row stays, also when it is set back to *Automatic*, so its counter keeps counting.
+
+- **Effective pairs.** The effective pairs are the pairs the revision in force names through the
+  current mappings (REQ-HANGAR-032), without those set to *Do not grant*, plus those set to
+  *Grant*; `LoanerGrants` reads them, and the dry runs of REQ-HANGAR-037 and REQ-HANGAR-039 apply
+  the same overrides to their candidate. The grant rule stays: only a concept ship grants and only
+  a flight-ready game type is granted, so a pair that stops meeting either *rests* and grants
+  nothing until it meets both again. The possible loaner types of REQ-HANGAR-032 apply no override.
+- **Entry checks.** *Grant* needs a concept ship as the granting type and a flight-ready game type
+  as the loaner type (`LoanerTargets`). *Grant* on a pair the revision in force names already is
+  refused, and so is *Do not grant* on a pair it does not name; both answer
+  `400 CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED`, as does an unknown type or a pair naming one type
+  twice. Setting *Automatic* is always allowed. A write that repeats the pair's setting changes and
+  records nothing.
+- **Flags.** When a later revision names a pair set to *Grant*, or no longer names a pair set to
+  *Do not grant*, the override stays and the tab „Paare" flags it: „Artikel deckt ab · Eintrag
+  kann weg" (`COVERED_BY_ARTICLE`) and „Greift nicht mehr · Eintrag kann weg"
+  (`NO_LONGER_APPLIES`). A pair set to *Do not grant* that the waiting revision no longer names is
+  flagged „Greift nach der wartenden Revision nicht mehr" (`NO_LONGER_APPLIES_AFTER_WAITING`)
+  before it applies. An effective pair that rests is flagged „Ruht · Typ nicht flugbereit"
+  (`LOANER_NOT_FLIGHT_READY`) or „Ruht · kein Konzeptschiff" (`GRANTING_NOT_CONCEPT_SHIP`). The
+  system deletes no administrator's override; only the administrator clears one.
+- **A catalogue trigger.** Setting or clearing an override takes effect at once, under the
+  administrator as actor: `PUT /api/v1/catalog/admin/loaner-matrix/pairs` (`ADMIN`) takes the
+  loaner-grants lock exclusively (REQ-HANGAR-031) and ends with the trigger `PAIR_OVERRIDE` handed
+  to the `LoanerGrantsObserver`s, so the reconciler brings every affected member's loaners in line
+  and a removed assigned loaner sends the gap notice (REQ-HANGAR-036). It moves no concept mark.
+- **Concurrency.** Each pair override carries a `version` of its own; a write echoes the counter
+  the page showed, `null` for a pair never set, and a stale one is refused with `409`, so two
+  administrators collide only on the same pair.
+- **Audit** (REQ-AUDIT-001). Setting *Grant* or *Do not grant* records
+  `CATALOGUE_LOANER_PAIR_OVERRIDE_SET`, setting *Automatic* `CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED`,
+  both in the `CATALOGUE` area without a target user; subject the pair's override row, labelled
+  like „Kraken → Polaris" from the two type names; details `shipType`, `loanerType`, `from`, `to`
+  and the loaner totals `members`, `loanersAdded`, `loanersRemoved` of the reconcile.
+- **Ship-type merges** (REQ-DATA-042). Overrides naming a ship type merged away move to the
+  survivor (`LoanerPairOverrideShipTypeReferences`); where both carry a setting other than
+  *Automatic* for one pair, the survivor's stays, and a pair that would name the survivor twice
+  goes. An override counts as a reference, so the P4K import never retires its types as unused
+  (REQ-P4K-052).
+- **Monitoring** (REQ-OBS-011). `basetool_loaner_matrix_flags` counts the resting pairs of the tab
+  (`kind="pair_resting"`), the overrides the article covers (`override_covered`) and the
+  switched-off pairs the applied or the waiting revision no longer names
+  (`override_no_longer_applies`); a pair override's reconcile counts on
+  `basetool_loaner_changes_total{trigger="pair_override"}`, which `LoanerMassRemoval` watches.
+
+### REQ-HANGAR-039 — An administrator can put an earlier kept revision in force again
+
+- **Which revision.** Any kept revision other than the one in force and the pending one
+  (REQ-HANGAR-031), whose texts are all resolved: one in force before, or one that never applied
+  and no longer waits. The pending revision has its own release.
+- **The dry run.** „Diese Revision anwenden" in the revision history opens a danger confirmation
+  naming the revision and the dry run of REQ-HANGAR-037 against it under the current mappings and
+  pair overrides: the members touched, the loaners added and removed and how many of the removed a
+  mission unit carries, computed when the confirmation opens
+  (`GET /api/v1/catalog/admin/loaner-matrix/revisions/{id}/impact`, `ADMIN`). The confirm stays
+  disabled until the figures arrive. Nothing is stored or written.
+- **The rollback.** `POST /api/v1/catalog/admin/loaner-matrix/revisions/{id}/rollback` (`ADMIN`)
+  records an application with the mode `ROLLBACK`, the administrator as actor, and then does what
+  applying does (REQ-HANGAR-031): it moves the matrix's concept marks, reconciles the members and
+  records `CATALOGUE_LOANER_REVISION_APPLIED` with `mode=ROLLBACK`, the row counts against the
+  revision in force, the `previous` revision and the loaner totals. A revision in force, the pending
+  one or one with an open text is refused with `409`, an unknown one with `404`. The answer and the
+  toast name the effect.
+- **It holds until the article changes.** The revision stays in force until a newer revision
+  applies; the next new revision is read, waits and applies automatically as usual, measured
+  against the revision now in force. A revision that waits keeps waiting by the same rules, and its
+  waiting notice stays.
+- **No master switch.** Loaners start with the first applied revision and stay; nothing turns them
+  all off. A single type's loaners stop through the concept-ship override *Flight ready*
+  (REQ-P4K-081), by ignoring its text (REQ-HANGAR-027) or with *Do not grant* (REQ-HANGAR-038).
+
+### REQ-HANGAR-040 — The tab „Paare" shows every granting type with its pairs
+
+- **The tab.** „Paare" (`/admin/loaner-matrix/pairs`, with the number of granting types), `ADMIN`
+  only, checked in the frontend and the backend (`GET /api/v1/catalog/admin/loaner-matrix/pairs`).
+  It carries the banner „Loaner-Matrix wartet" below its tabs like the other two.
+- **Granting types.** Every concept ship and every type an override set to *Grant* or *Do not
+  grant* names as granting, by name, each with its type chip, „n Loaner wirksam" (its pairs that
+  grant now) and „Hinweis" while a pair of it is flagged. Selecting one shows its pairs beside the
+  list; the selection survives a refresh.
+- **Pairs.** The pairs the revision in force names for the type and its overridden ones, by the
+  loaner's name: the loaner with its type chip and the flags of REQ-HANGAR-038, the source
+  („Artikel", „Eigener Eintrag", „Abgeschaltet") and the setting „Automatisch · Gewähren · Nicht
+  gewähren", which writes at once. „Gewähren" on a pair the article names is refused with a
+  message before a request.
+- **Loaner gewähren.** Below the pairs, a picker of flight-ready game types (the search of
+  REQ-HANGAR-029 for a loaner text) with „Loaner gewähren", which sets the chosen pair to *Grant*.
+- **Live update.** Every write answers with a toast naming its effect — the members touched, the
+  loaners added and removed and the mission units told of a gap — and refreshes the tabs in place;
+  a refused or stale write re-renders the tab so it shows what holds. Every catalogue trigger
+  (REQ-HANGAR-036) announces `loaner-pairs` in the `CATALOGUE_ADMIN` room after its commit, so a
+  peer's open tab follows without a reload (REQ-FE-001…010).
 
 ## Abuse cases
 
@@ -363,6 +472,15 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
   `409`.
 - **Hostile text in the audit trail.** The audit label is the article's plain text, capped at 200
   characters; no administrator's free text is stored or recorded.
+- **A wide own entry or a mass removal.** Only `ADMIN` sets a pair override or rolls back; *Grant*
+  needs a concept ship and a flight-ready loaner, each write is audited with its counts, every
+  assigned loaner that leaves sends the gap notice, and catalogue-driven removals above 20 an hour
+  raise `LoanerMassRemoval`.
+- **A stale override form.** Each pair's own `version` refuses a setting made against an older
+  state with `409`; a pair cleared and set again keeps counting, so an old form never matches.
+- **A rollback taken blind.** The confirmation shows the dry run and stays disabled until it
+  arrives; a revision with an open text, the one in force and the pending one cannot be rolled back
+  to.
 
 ## Acceptance criteria
 
@@ -422,3 +540,20 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
 - [x] The gauges read the waiting revision's age on its reason's series and its open texts
   (`LoanerMatrixWaitingGaugesTest`); `LoanerMatrixRevisionWaiting` fires after 7 days of waiting
   for either reason and stays silent below (`monitoring/prometheus/tests/loaner_matrix_revision_waiting_test.yml`).
+- [x] The effective pairs are the article's without *Do not grant* plus *Grant*, and the members'
+  loaners follow at once; each entry check refuses its write and a repeated setting records
+  nothing; a stale counter answers `409` on the same pair only; a later revision flags the
+  overrides, which stay; a pair whose loaner stops qualifying rests; the tab lists every concept
+  ship and every type an override names; a merge moves the overrides with the survivor's winning;
+  each write records its event; the export's „granted by" follows the effective pairs
+  (`LoanerPairOverridesIntegrationTest`).
+- [x] A rollback puts an earlier revision in force with the counts its dry run showed and records
+  `mode=ROLLBACK`; the revision in force, the pending one and one with an open text are refused;
+  the next new revision applies as usual (`LoanerMatrixRollbackIntegrationTest`).
+- [x] `basetool_loaner_matrix_flags` counts the resting pairs and the flagged overrides
+  (`LoanerMatrixFlagGaugesTest`); `LoanerMassRemoval` counts pair-override removals
+  (`monitoring/prometheus/tests/loaner_mass_removal_test.yml`).
+- [x] The pair and rollback routes are admin-only and answer `400` and `409` (`AdminLoanerMatrixControllerTest`);
+  the tab „Paare" renders the granting types, the pairs with their sources, settings and flags and
+  the grant picker, the history offers „Diese Revision anwenden" only where it applies, and the
+  writes are relayed (`AdminLoanerMatrixPairsPageControllerMvcTest`).

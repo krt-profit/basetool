@@ -40,6 +40,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param revisions the newest kept revisions with their states, newest first, at most {@value
  *     LoanerMatrixOverviewService#MAX_LISTED_REVISIONS}
  * @param textCount how many distinct texts the kept revisions hold, for the tab „Texte"
+ * @param pairTypeCount how many granting types the tab „Paare" lists
  * @param openTexts the newest revision's texts that wait for a confirmation, in the article's order
  */
 public record LoanerMatrixOverviewDto(
@@ -50,6 +51,7 @@ public record LoanerMatrixOverviewDto(
     long revisionCount,
     @NotNull @Unmodifiable List<LoanerRevisionHistoryDto> revisions,
     long textCount,
+    long pairTypeCount,
     @NotNull @Unmodifiable List<LoanerMatrixTextDto> openTexts) {
 
   /**
@@ -62,6 +64,7 @@ public record LoanerMatrixOverviewDto(
    * @param revisionCount how many revisions are kept
    * @param revisions the newest kept revisions with their states, newest first
    * @param textCount how many distinct texts the kept revisions hold
+   * @param pairTypeCount how many granting types the tab „Paare" lists
    * @param openTexts the newest revision's open texts
    */
   public LoanerMatrixOverviewDto {

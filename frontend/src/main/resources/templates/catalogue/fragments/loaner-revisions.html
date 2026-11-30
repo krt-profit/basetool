@@ -114,6 +114,33 @@
           th:text="#{${'admin.loanerMatrix.history.state.' + entry.state}}">Angewendet</span>
 </th:block>
 
+<!--/* A history entry's „Diese Revision anwenden" (REQ-HANGAR-039), only for a revision that may be put in force again. */-->
+<th:block th:fragment="rollbackAction(entry)">
+    <button th:if="${entry.applicable}" type="button" class="btn btn-ghost btn-xs" data-trigger="loaner-revision-rollback-open"
+            data-testid="loaner-revision-rollback"
+            th:attr="data-revision-id=${entry.revision.id},data-revision-stamp=${entry.revision.stamp != null} ? ${entry.revision.stamp} : #{admin.loanerMatrix.history.noStamp}">
+        <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-reset"/></svg>
+        <span th:text="#{admin.loanerMatrix.apply.action}">Diese Revision anwenden</span>
+    </button>
+</th:block>
+
+<!--/* The danger confirmation of a rollback (REQ-HANGAR-039): it names the revision and the dry run computed when it opens; outside the swapped sections, so a refresh keeps it open. */-->
+<th:block th:fragment="rollbackConfirm">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loaner-rollback-confirm-modal', titleKey='admin.loanerMatrix.rollback.confirm.title', variant='krt-modal--danger', closeTrigger='loaner-rollback-close', body=~{::loaner-rollback-confirm-body})}">
+        <th:block th:ref="loaner-rollback-confirm-body">
+            <div class="krt-modal-body">
+                <p class="m-0" data-loaner-rollback-message data-testid="loaner-rollback-confirm-message"></p>
+                <p class="loaner-rollback__impact" data-loaner-rollback-impact data-testid="loaner-rollback-confirm-impact"></p>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" class="btn btn-ghost" data-trigger="loaner-rollback-close" th:text="#{info.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-danger" data-trigger="loaner-revision-rollback" data-testid="loaner-rollback-confirm" disabled
+                        th:text="#{admin.loanerMatrix.apply.confirm.button}">Revision anwenden</button>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+
 <!--/* The danger confirmation of „Diese Revision anwenden" (REQ-HANGAR-031): it names the revision and what it drops; outside the swapped sections, so a refresh keeps it open. */-->
 <th:block th:fragment="applyConfirm">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loaner-apply-confirm-modal', titleKey='admin.loanerMatrix.apply.confirm.title', variant='krt-modal--danger', closeTrigger='loaner-apply-close', body=~{::loaner-apply-confirm-body})}">
