@@ -911,7 +911,7 @@ holdable or not. The published enum of `typeStatus` is `FLIGHT_READY`, `IN_CONCE
 `IN_PRODUCTION`, `CONCEPT_SHIP` and `NOT_IN_GAME`: `IN_CONCEPT` and `IN_PRODUCTION` name a concept
 ship whose RSI production status the Basetool holds, `CONCEPT_SHIP` one without it, so while the
 catalogue holds no production status every concept ship reads `CONCEPT_SHIP`. A client reads the
-Basetool's mark here in place of UEX's `is_concept`, which decides nothing (ADR-0418). Additive in
+Basetool's mark here in place of UEX's `is_concept`, which decides nothing (ADR-0419). Additive in
 `v1` (REQ-XCH-026): two optional `item-ref` fields, `item-ref.schema.json#/$defs/typeStatus`
 holding the enum.
 
@@ -1351,7 +1351,7 @@ applies.
   member, into the feed with its new `typeStatus`, and no ship of another type; a P4K GUID arriving
   and leaving does the same, while a GUID replaced by another, a hidden type and another edit of the
   type announce nothing. *`ExchangeShipControllerTest`.*
-- [x] `V461` writes every ship into the feed once. *`V461ShipTypeStatusMigrationTest`.*
+- [x] `V462` writes every ship into the feed once. *`V462ShipTypeStatusMigrationTest`.*
 - [x] A re-announcement after a client's write makes the undo skip that ship as
   `CHANGED_AFTERWARDS`. *`ExchangeUndoControllerTest`.*
 - [x] Every ship page served counts on `basetool_exchange_hangar_reads_total{route="ships"}`.
@@ -1400,11 +1400,11 @@ the feed again, in the transaction of the change:
   it, reaches the exchange through `catalogue.api.ShipTypeStatusObserver`, which
   `ExchangeShipTypeStatusFeed` implements;
 - a P4K GUID arriving on a type or leaving it, which moves it between `NOT_IN_GAME` and
-  `FLIGHT_READY`, re-announces through the trigger `trg_ship_type_exchange_change` (V461), whatever
+  `FLIGHT_READY`, re-announces through the trigger `trg_ship_type_exchange_change` (V462), whatever
   path writes the GUID; another edit of the type, its hiding included, announces nothing.
 
 Both call `exchange_record_ship_type_ships`, which announces a ship at most once per writing
-transaction and is attributed like every change of the feed (REQ-XCH-013). `V461` writes every ship
+transaction and is attributed like every change of the feed (REQ-XCH-013). `V462` writes every ship
 into the feed once, so a client holding a cursor learns the statuses without a new snapshot. A
 re-announcement is a change of the ship's entry like a unit rename, so the undo of a client write
 made before it skips the ship as `CHANGED_AFTERWARDS` (REQ-XCH-022).
@@ -1429,7 +1429,7 @@ area with the client and journaled. Only the member's own ships are row-locked
 unknown one, is `unmatched` and its row is never locked, so a batch cannot hold up other members'
 web edits.
 
-**Concept ships in a change set** (REQ-P4K-080, REQ-P4K-081, ADR-0418). The plan reads the
+**Concept ships in a change set** (REQ-P4K-080, REQ-P4K-081, ADR-0419). The plan reads the
 resolver's own `holdable` and `typeStatus` of each `shipType` (`ExchangeShipTypeResolution`), so a
 change set refuses exactly the types `catalog/resolve` answers `holdable: false`:
 

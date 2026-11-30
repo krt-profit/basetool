@@ -38,7 +38,7 @@ public interface ExchangeChangeRepository extends JpaRepository<ExchangeChange, 
 
   /**
    * Brings every ship of a ship type, of every member, into the ship feed again, each at most once
-   * per writing transaction, through {@code exchange_record_ship_type_ships} (V461). Runs in the
+   * per writing transaction, through {@code exchange_record_ship_type_ships} (V462). Runs in the
    * caller's writing transaction.
    *
    * @param shipTypeId the ship type

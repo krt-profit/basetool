@@ -48,7 +48,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): under the
+ * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0419): under the
  * loaner-grants lock every catalogue trigger takes, it changes the override under its own counter
  * and, when the type's concept mark moves with it, hands the mark to every {@link
  * ShipTypeStatusObserver} and the trigger to the loaner observers inside the transaction ({@link

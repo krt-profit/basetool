@@ -28,11 +28,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Holds {@code V462__drop_ship_production_status.sql} to its effect: a ship carries no production
+ * Holds {@code V463__drop_ship_production_status.sql} to its effect: a ship carries no production
  * status of its own, and the pledge columns the import writes stay (REQ-HANGAR-015).
  */
 @SpringBootTest
-class V462DropShipProductionStatusMigrationTest {
+class V463DropShipProductionStatusMigrationTest {
 
   @Autowired private JdbcTemplate jdbc;
 
