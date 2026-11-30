@@ -143,8 +143,42 @@ public final class IdentityMetricNames {
   /** Tag: the role code of a role change, bounded by the four assignable roles. */
   public static final String TAG_ROLE = "role";
 
-  /** Tag: whether a role was assigned or withdrawn. */
+  /** Tag: whether a role was assigned or withdrawn, or which admin-OTP marker call ran. */
   public static final String TAG_ACTION = "action";
+
+  /**
+   * Counter {@code basetool_admin_otp_marker_writes_total} — tags {@link #TAG_ACTION} ({@link
+   * #MARKER_ACTION_GRANT} / {@link #MARKER_ACTION_REVOKE} / {@link #MARKER_ACTION_READ}) and {@link
+   * #TAG_OUTCOME} ({@link #MARKER_OUTCOME_SUCCESS} / {@link #MARKER_OUTCOME_FAILURE}). Bumped for
+   * every Keycloak call that keeps the admin-OTP realm role in step with the Basetool's Admin
+   * holders (REQ-SEC-082, REQ-OBS-011).
+   */
+  public static final String ADMIN_OTP_MARKER_WRITES = "basetool.admin.otp.marker.writes";
+
+  /**
+   * Gauge {@code basetool_admin_otp_marker_drift} — accounts whose admin-OTP realm role still
+   * disagrees with their Basetool Admin role after the last roster sync tried to repair it, i.e.
+   * the repair writes that failed (REQ-SEC-082).
+   */
+  public static final String ADMIN_OTP_MARKER_DRIFT = "basetool.admin.otp.marker.drift";
+
+  /** Tag: whether an admin-OTP marker call succeeded. */
+  public static final String TAG_OUTCOME = "outcome";
+
+  /** Admin-OTP marker action: the realm role was mapped to an Admin holder. */
+  public static final String MARKER_ACTION_GRANT = "grant";
+
+  /** Admin-OTP marker action: the realm role was removed from a non-holder. */
+  public static final String MARKER_ACTION_REVOKE = "revoke";
+
+  /** Admin-OTP marker action: the realm role's holders were read for the full reconciliation. */
+  public static final String MARKER_ACTION_READ = "read";
+
+  /** Admin-OTP marker outcome: Keycloak accepted the call. */
+  public static final String MARKER_OUTCOME_SUCCESS = "success";
+
+  /** Admin-OTP marker outcome: the call failed and is retried by the next roster sync. */
+  public static final String MARKER_OUTCOME_FAILURE = "failure";
 
   /** Role-change action: the role was assigned. */
   public static final String ROLE_ACTION_ASSIGNED = "assigned";

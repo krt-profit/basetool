@@ -204,6 +204,16 @@ tasks.named<Test>("test") {
     .withPropertyName("officerCutReport")
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
+  inputs
+    .dir(layout.settingsDirectory.dir("docker/postgres/initdb"))
+    .withPropertyName("postgresInitScripts")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .file(layout.settingsDirectory.file("scripts/db-owner-migration.sql"))
+    .withPropertyName("dbOwnerMigration")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
   val authzMatrixUpdate = providers.systemProperty("authz.matrix.update").orElse("false")
   inputs.property("authzMatrixUpdate", authzMatrixUpdate)
   jvmArgumentProviders.add(
