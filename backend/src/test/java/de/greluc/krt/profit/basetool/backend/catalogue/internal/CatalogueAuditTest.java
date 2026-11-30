@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyType;
@@ -164,10 +165,12 @@ class CatalogueAuditTest {
     cityService.clearLoadingDockOverride(ID);
 
     verifyEvent(
-        AuditEventType.CATALOGUE_CITY_LOADING_DOCK_OVERRIDDEN, "Lorville", "hasLoadingDock=true");
+        CatalogueAuditEventType.CATALOGUE_CITY_LOADING_DOCK_OVERRIDDEN,
+        "Lorville",
+        "hasLoadingDock=true");
     verify(auditRecorder)
         .record(
-            AuditEventType.CATALOGUE_CITY_LOADING_DOCK_OVERRIDE_CLEARED,
+            CatalogueAuditEventType.CATALOGUE_CITY_LOADING_DOCK_OVERRIDE_CLEARED,
             ID,
             "Lorville",
             null,
@@ -197,14 +200,18 @@ class CatalogueAuditTest {
     spaceStationService.setLoadingDockOverride(ID, true);
 
     verifyEvent(
-        AuditEventType.CATALOGUE_OUTPOST_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_OUTPOST_LOADING_DOCK_OVERRIDDEN,
         "Shubin SAL-2",
         "hasLoadingDock=false");
     verify(auditRecorder)
         .record(
-            AuditEventType.CATALOGUE_POI_LOADING_DOCK_OVERRIDE_CLEARED, ID, "Jumptown", null, null);
+            CatalogueAuditEventType.CATALOGUE_POI_LOADING_DOCK_OVERRIDE_CLEARED,
+            ID,
+            "Jumptown",
+            null,
+            null);
     verifyEvent(
-        AuditEventType.CATALOGUE_SPACE_STATION_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_SPACE_STATION_LOADING_DOCK_OVERRIDDEN,
         "Everus Harbor",
         "hasLoadingDock=true");
   }
@@ -223,23 +230,28 @@ class CatalogueAuditTest {
     terminalService.setAutoLoadOverride(ID, false);
     terminalService.clearAutoLoadOverride(ID);
 
-    verifyEvent(AuditEventType.CATALOGUE_TERMINAL_VISIBILITY_CHANGED, "TDD Area 18", "hidden=true");
     verifyEvent(
-        AuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_VISIBILITY_CHANGED,
+        "TDD Area 18",
+        "hidden=true");
+    verifyEvent(
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDDEN,
         "TDD Area 18",
         "hasLoadingDock=true");
     verify(auditRecorder)
         .record(
-            AuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDE_CLEARED,
+            CatalogueAuditEventType.CATALOGUE_TERMINAL_LOADING_DOCK_OVERRIDE_CLEARED,
             ID,
             "TDD Area 18",
             null,
             null);
     verifyEvent(
-        AuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDDEN, "TDD Area 18", "autoLoad=false");
+        CatalogueAuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDDEN,
+        "TDD Area 18",
+        "autoLoad=false");
     verify(auditRecorder)
         .record(
-            AuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDE_CLEARED,
+            CatalogueAuditEventType.CATALOGUE_TERMINAL_AUTO_LOAD_OVERRIDE_CLEARED,
             ID,
             "TDD Area 18",
             null,
@@ -263,11 +275,13 @@ class CatalogueAuditTest {
     shipTypeService.updateShipTypeVisibility(ID, false);
 
     verifyEvent(
-        AuditEventType.CATALOGUE_MANUFACTURER_VISIBILITY_CHANGED,
+        CatalogueAuditEventType.CATALOGUE_MANUFACTURER_VISIBILITY_CHANGED,
         "Drake Interplanetary",
         "hidden=true");
     verifyEvent(
-        AuditEventType.CATALOGUE_SHIP_TYPE_VISIBILITY_CHANGED, "Cutlass Black", "hidden=false");
+        CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_VISIBILITY_CHANGED,
+        "Cutlass Black",
+        "hidden=false");
   }
 
   @Test
@@ -294,8 +308,10 @@ class CatalogueAuditTest {
         ID, new LocationDto(ID, "Home", "new text", true, false, 0L, null, null, null));
     locationService.deleteLocation(ID);
 
-    verifyEvent(AuditEventType.CATALOGUE_LOCATION_UPDATED, "Home", "changed=description,hidden");
-    verify(auditRecorder).record(AuditEventType.CATALOGUE_LOCATION_DELETED, ID, "Home", null, null);
+    verifyEvent(
+        CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED, "Home", "changed=description,hidden");
+    verify(auditRecorder)
+        .record(CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, ID, "Home", null, null);
   }
 
   @Test
@@ -335,7 +351,9 @@ class CatalogueAuditTest {
         new MaterialCreateDto(
             "Quantanium", "RAW", "SCU", "secret note", null, null, null, null, null, null, null));
     verifyEvent(
-        AuditEventType.CATALOGUE_MATERIAL_CREATED, "Quantanium", "type=RAW quantityType=SCU");
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_CREATED,
+        "Quantanium",
+        "type=RAW quantityType=SCU");
 
     Material stored = new Material();
     stored.setId(ID);
@@ -350,11 +368,11 @@ class CatalogueAuditTest {
     incoming.setQuantityType(QuantityType.SCU);
     incoming.setDescription("old");
     materialService.updateMaterial(ID, incoming);
-    verifyEvent(AuditEventType.CATALOGUE_MATERIAL_UPDATED, "Quantainium", "changed=name");
+    verifyEvent(CatalogueAuditEventType.CATALOGUE_MATERIAL_UPDATED, "Quantainium", "changed=name");
 
     materialService.deleteMaterial(ID);
     verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_MATERIAL_DELETED, ID, "Quantainium", null, null);
+        .record(CatalogueAuditEventType.CATALOGUE_MATERIAL_DELETED, ID, "Quantainium", null, null);
   }
 
   @Test
@@ -374,7 +392,7 @@ class CatalogueAuditTest {
     aliasService.create(
         new MaterialExternalAliasWriteRequest(
             material.getId(), "UEX", "Quanta", null, null, null, "private note", null));
-    verifyEvent(AuditEventType.CATALOGUE_MATERIAL_ALIAS_CREATED, "Quanta", "source=UEX");
+    verifyEvent(CatalogueAuditEventType.CATALOGUE_MATERIAL_ALIAS_CREATED, "Quanta", "source=UEX");
 
     MaterialExternalAlias stored = new MaterialExternalAlias();
     stored.setId(ID);
@@ -388,10 +406,10 @@ class CatalogueAuditTest {
         ID,
         new MaterialExternalAliasWriteRequest(
             material.getId(), "UEX", "Quanta", null, null, null, "edited note", 0L));
-    verifyEvent(AuditEventType.CATALOGUE_MATERIAL_ALIAS_UPDATED, "Quanta", "changed=note");
+    verifyEvent(CatalogueAuditEventType.CATALOGUE_MATERIAL_ALIAS_UPDATED, "Quanta", "changed=note");
 
     aliasService.delete(ID);
-    verifyEvent(AuditEventType.CATALOGUE_MATERIAL_ALIAS_DELETED, "Quanta", "source=UEX");
+    verifyEvent(CatalogueAuditEventType.CATALOGUE_MATERIAL_ALIAS_DELETED, "Quanta", "source=UEX");
   }
 
   @Test
@@ -410,10 +428,11 @@ class CatalogueAuditTest {
     starSystemService.deleteStarSystem(ID);
 
     verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_STAR_SYSTEM_CREATED, ID, "Pyro", null, null);
-    verifyEvent(AuditEventType.CATALOGUE_STAR_SYSTEM_UPDATED, "Pyro", "changed=description");
+        .record(CatalogueAuditEventType.CATALOGUE_STAR_SYSTEM_CREATED, ID, "Pyro", null, null);
+    verifyEvent(
+        CatalogueAuditEventType.CATALOGUE_STAR_SYSTEM_UPDATED, "Pyro", "changed=description");
     verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_STAR_SYSTEM_DELETED, ID, "Pyro", null, null);
+        .record(CatalogueAuditEventType.CATALOGUE_STAR_SYSTEM_DELETED, ID, "Pyro", null, null);
   }
 
   @Test
@@ -436,15 +455,18 @@ class CatalogueAuditTest {
     frequencyTypeService.reorderFrequencyTypes(List.of(ID));
 
     verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_FREQUENCY_TYPE_CREATED, ID, "Weekly", null, null);
-    verifyEvent(AuditEventType.CATALOGUE_FREQUENCY_TYPE_UPDATED, "Weekly", "changed=active");
-    verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_FREQUENCY_TYPE_ACTIVATED, ID, "Weekly", null, null);
-    verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_FREQUENCY_TYPE_DEACTIVATED, ID, "Weekly", null, null);
+        .record(CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_CREATED, ID, "Weekly", null, null);
+    verifyEvent(
+        CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_UPDATED, "Weekly", "changed=active");
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_FREQUENCY_TYPES_REORDERED),
+            CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_ACTIVATED, ID, "Weekly", null, null);
+    verify(auditRecorder)
+        .record(
+            CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPE_DEACTIVATED, ID, "Weekly", null, null);
+    verify(auditRecorder)
+        .record(
+            eq(CatalogueAuditEventType.CATALOGUE_FREQUENCY_TYPES_REORDERED),
             isNull(),
             isNull(),
             isNull(),
@@ -469,12 +491,12 @@ class CatalogueAuditTest {
     jobTypeService.deleteJobType(ID);
     jobTypeService.activateJobType(ID);
 
-    verifyEvent(AuditEventType.CATALOGUE_JOB_TYPE_CREATED, "Pilot", "archetype=CREW");
-    verifyEvent(AuditEventType.CATALOGUE_JOB_TYPE_UPDATED, "Pilot", "changed=description");
+    verifyEvent(CatalogueAuditEventType.CATALOGUE_JOB_TYPE_CREATED, "Pilot", "archetype=CREW");
+    verifyEvent(CatalogueAuditEventType.CATALOGUE_JOB_TYPE_UPDATED, "Pilot", "changed=description");
     verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_JOB_TYPE_DEACTIVATED, ID, "Pilot", null, null);
+        .record(CatalogueAuditEventType.CATALOGUE_JOB_TYPE_DEACTIVATED, ID, "Pilot", null, null);
     verify(auditRecorder)
-        .record(AuditEventType.CATALOGUE_JOB_TYPE_ACTIVATED, ID, "Pilot", null, null);
+        .record(CatalogueAuditEventType.CATALOGUE_JOB_TYPE_ACTIVATED, ID, "Pilot", null, null);
     assertThat(type.isActive()).isTrue();
   }
 
@@ -490,7 +512,7 @@ class CatalogueAuditTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_SYNC_REPORTS_DELETED),
+            eq(CatalogueAuditEventType.CATALOGUE_SYNC_REPORTS_DELETED),
             isNull(),
             isNull(),
             isNull(),
@@ -498,7 +520,7 @@ class CatalogueAuditTest {
                 d -> d != null && "source=UEX olderThanDays=30 deleted=4".equals(d.toString())));
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_SYNC_REPORTS_DELETED),
+            eq(CatalogueAuditEventType.CATALOGUE_SYNC_REPORTS_DELETED),
             isNull(),
             isNull(),
             isNull(),

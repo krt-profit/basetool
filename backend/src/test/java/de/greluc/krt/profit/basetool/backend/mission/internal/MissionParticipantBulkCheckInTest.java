@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
@@ -93,7 +93,7 @@ class MissionParticipantBulkCheckInTest {
     verify(notificationPublisher).checkedIn(mission, second);
     verify(auditService, times(2))
         .record(
-            eq(AuditEventType.MISSION_PARTICIPANT_CHECKED_IN),
+            eq(MissionAuditEventType.MISSION_PARTICIPANT_CHECKED_IN),
             eq(missionId),
             eq("Op"),
             any(),
@@ -119,7 +119,7 @@ class MissionParticipantBulkCheckInTest {
     verify(missionParticipantRepository, never()).save(alreadyOut);
     verify(auditService, times(2))
         .record(
-            eq(AuditEventType.MISSION_PARTICIPANT_CHECKED_OUT),
+            eq(MissionAuditEventType.MISSION_PARTICIPANT_CHECKED_OUT),
             eq(missionId),
             eq("Op"),
             any(),

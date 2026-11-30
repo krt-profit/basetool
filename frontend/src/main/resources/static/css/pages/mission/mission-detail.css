@@ -1063,7 +1063,6 @@
     }
 
     .mission-template-apply-part[hidden],
-    .mission-template-apply-part .chip[hidden],
     .mission-template-apply-part [data-apply-count][hidden],
     .mission-template-apply-part__summary:empty {
         display: none;

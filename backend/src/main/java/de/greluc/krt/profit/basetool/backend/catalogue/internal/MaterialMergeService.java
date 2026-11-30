@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -89,7 +89,7 @@ class MaterialMergeService {
     materials.saveAndFlush(survivor);
     redirects.alias(retiredId, survivorId, snapshot, uexCommodityId);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_MERGED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_MERGED,
         survivorId,
         survivor.getName(),
         null,

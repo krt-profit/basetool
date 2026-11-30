@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
@@ -86,7 +86,12 @@ class ExchangeDepartureServiceTest {
     verify(keycloakService).revokeConsent(MEMBER, "other-app");
     verify(keycloakService).logoutUser(MEMBER);
     verify(auditService)
-        .record(eq(AuditEventType.EXCHANGE_MEMBER_DEPARTED), eq(null), eq(null), eq(MEMBER), any());
+        .record(
+            eq(ConnectedAppsAuditEventType.EXCHANGE_MEMBER_DEPARTED),
+            eq(null),
+            eq(null),
+            eq(MEMBER),
+            any());
     assertThat(count(ExchangeDepartureService.OUTCOME_DONE)).isEqualTo(1);
   }
 

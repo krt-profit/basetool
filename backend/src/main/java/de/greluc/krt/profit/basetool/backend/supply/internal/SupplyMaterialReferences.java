@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.supply.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -85,7 +85,7 @@ public class SupplyMaterialReferences implements MaterialReferenceParticipant {
   private int record(List<UUID> rows, UUID retiredId, UUID survivorId, String subject) {
     return MaterialReferenceParticipant.recordMoved(
         auditRecorder,
-        AuditEventType.SUPPLY_CATALOGUE_REASSIGNED,
+        SupplyAuditEventType.SUPPLY_CATALOGUE_REASSIGNED,
         rows,
         retiredId,
         survivorId,

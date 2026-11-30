@@ -461,12 +461,12 @@ class TableOwnershipTest {
                   + " payout mark for the account deletion; a downward read into mission"
                   + " (REQ-DATA-008)."));
 
-  /**
-   * The only classes allowed to run SQL that no repository declares, each with the reason: the GDPR
-   * registries, whose statements span every module by design, and the change-source binding.
-   */
+  /** The only classes allowed to run SQL that no repository declares, each with its reason. */
   static final Map<String, String> DYNAMIC_NATIVE_SQL_CLASSES =
       Map.of(
+          "de.greluc.krt.profit.basetool.backend.platform.internal.DatabaseLoginSuperuserMetric",
+          "Reads the login's superuser attribute from pg_roles at startup; names no table"
+              + " (REQ-DATA-050).",
           "de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService",
           "Runs the Art. 15 export sections that every module declares.",
           "de.greluc.krt.profit.basetool.backend.privacy.api.PersonSearchService",

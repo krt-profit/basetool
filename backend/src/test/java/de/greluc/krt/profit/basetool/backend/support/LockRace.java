@@ -114,7 +114,8 @@ public final class LockRace implements AutoCloseable {
     }
 
     /**
-     * Lets the held transaction commit and waits for it.
+     * Lets the held transaction end and waits for it: it commits, or rolls back when it was held
+     * with {@link LockRace#holdRolledBack}.
      *
      * @return the step's result
      * @throws Exception when the step or the commit failed, or did not end in time
@@ -137,13 +138,44 @@ public final class LockRace implements AutoCloseable {
    */
   public <T> @NotNull Held<T> hold(@Nullable Caller caller, @NotNull Supplier<T> step)
       throws Exception {
+    return hold(caller, step, false);
+  }
+
+  /**
+   * Runs a step in a transaction on a worker thread and returns once the step returned, with the
+   * transaction still open; it rolls back once released, so a step that writes shared data, such as
+   * a whole P4K APPLY, leaves nothing behind.
+   *
+   * @param caller the member the step runs as, or {@code null} for none
+   * @param step the step
+   * @param <T> the step's result
+   * @return the held transaction
+   * @throws Exception when the step failed or did not return in time
+   */
+  public <T> @NotNull Held<T> holdRolledBack(@Nullable Caller caller, @NotNull Supplier<T> step)
+      throws Exception {
+    return hold(caller, step, true);
+  }
+
+  /**
+   * Runs a step in a held transaction that commits or rolls back once released.
+   *
+   * @param caller the member the step runs as, or {@code null} for none
+   * @param step the step
+   * @param rollBack whether the transaction rolls back instead of committing
+   * @param <T> the step's result
+   * @return the held transaction
+   * @throws Exception when the step failed or did not return in time
+   */
+  private <T> @NotNull Held<T> hold(
+      @Nullable Caller caller, @NotNull Supplier<T> step, boolean rollBack) throws Exception {
     CountDownLatch returned = new CountDownLatch(1);
     CountDownLatch commit = new CountDownLatch(1);
     Future<T> result =
         submit(
             caller,
             () ->
-                transactions.execute(_ -> {
+                transactions.execute(status -> {
                   T value;
                   try {
                     value = step.get();
@@ -151,6 +183,9 @@ public final class LockRace implements AutoCloseable {
                     returned.countDown();
                   }
                   await(commit);
+                  if (rollBack) {
+                    status.setRollbackOnly();
+                  }
                   return value;
                 }));
     await(returned);

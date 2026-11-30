@@ -351,7 +351,8 @@ loki.process "container_mask" {
 		}
 	}
 
-	// nginx error lines quote the full request and its referrer, query strings included.
+	// nginx error lines quote the full request, upstream URL and referrer. The edge masks their query
+	// values itself (docker/edge/redact-error-log.awk) into the same "?***"; these stages back it up.
 	stage.match {
 		selector = "{app=\"edge\"}"
 

@@ -33,10 +33,12 @@ public interface ShipCommands {
 
   /**
    * Takes the loaner locks of the member before a batch of writes, before any ship row is read or
-   * locked: the shared loaner-grants lock and the member's loaner lock, waiting for a catalogue
-   * trigger and for the member's other writes.
+   * locked: the shared loaner-grants lock, waiting a bounded time for a catalogue trigger, and the
+   * member's loaner lock, waiting for the member's other writes.
    *
    * @param member the member whose ships the batch writes
+   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past the
+   *     bound; the caller's transaction can only roll back
    */
   void lockLoaners(@NotNull UUID member);
 

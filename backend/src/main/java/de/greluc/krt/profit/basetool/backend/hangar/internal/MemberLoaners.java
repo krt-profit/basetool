@@ -38,13 +38,25 @@ class MemberLoaners {
   private final LoanerHoldings holdings;
 
   /**
-   * Takes the shared loaner-grants lock and the member's loaner lock, waiting for a catalogue
-   * trigger and for the member's other writes.
+   * Takes the shared loaner-grants lock, waiting a bounded time for a catalogue trigger, and the
+   * member's loaner lock, waiting for the member's other writes.
    *
    * @param member the member whose ships the write changes
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException when a
+   *     catalogue trigger held the grants lock past the bound
    */
   void lock(@NotNull UUID member) {
     locks.forMembers(List.of(member));
+  }
+
+  /**
+   * Takes the shared loaner-grants lock and the member's loaner lock, waiting for a catalogue
+   * trigger as long as it runs; for the daily repair run, which no one waits for.
+   *
+   * @param member the member whose loaners the run repairs
+   */
+  void lockWaiting(@NotNull UUID member) {
+    locks.forMembersWaiting(List.of(member));
   }
 
   /**

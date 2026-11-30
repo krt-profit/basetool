@@ -456,9 +456,11 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 ## 6.17 A ship type becomes a concept ship
 
 1. **The trigger.** The administrator's override, an applied matrix revision or a mapping edit of
-   it (6.18), a P4K import or review that gives or takes a type's GUID, or a ship-type merge moves
-   the concept marks of types and hands every moved type to `ConceptMarkRecorder` in its own
-   transaction.
+   it (6.18), a P4K review that gives or takes a type's GUID, or a ship-type merge moves the
+   concept marks of types and hands every moved type to `ConceptMarkRecorder` in its own
+   transaction. A P4K import only notes the marks its GUIDs moved and commits; a short follow-up
+   transaction right after its commit settles them under the loaner-grants lock, and the daily
+   loaner repair run settles what a failed follow-up left.
 2. **The hangar and the Exchange follow.** The recorder calls every
    `catalogue.api.ShipTypeStatusObserver` once: the hangar sets the type's ships to `PLEDGE`
    without a fitted mark and releases them from planned and active missions with the gap notice,
@@ -499,9 +501,11 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
 
 ## 6.19 The loaners follow a trigger
 
-1. **The locks.** A catalogue trigger holds the global loaner-grants lock exclusively; every write
-   that can change a member's loaners takes it shared, then the members' loaner locks, before any
-   ship row ([backend-concurrency](../agents/backend-concurrency.md)).
+1. **The locks.** A catalogue trigger holds the global loaner-grants lock exclusively for its own
+   short transaction; a P4K import holds it only after its commit, in its settlement. Every write
+   that can change a member's loaners takes it shared, waiting at most 1.5 s and otherwise refused
+   with `409 HANGAR_LOANERS_BUSY`, then the members' loaner locks, before any ship row
+   ([backend-concurrency](../agents/backend-concurrency.md), ADR-0421 amendment 1).
 2. **The reconcile.** `LoanerHoldings` computes what the members' own ships grant through
    `catalogue.api.LoanerGrants` and applies the difference: a new loaner is inserted, an ended one
    is removed like a ship with the gap notice, and a kept one's stored granting types are rewritten

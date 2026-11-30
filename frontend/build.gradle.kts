@@ -1335,6 +1335,19 @@ val testLoanerTextsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
   }
 
+val testShipDataConceptJs =
+  registerNodeScriptTest(
+    "testShipDataConceptJs",
+    "Regression tests for the concept-ship override of /ship-data: the press posts state and counter, a saved one toasts and re-renders the list, and opened concept rows survive a list swap.",
+    "scripts/ship-data-concept.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
+    )
+  }
+
 val testHiddenLoanersJs =
   registerNodeScriptTest(
     "testHiddenLoanersJs",
@@ -1556,6 +1569,7 @@ tasks.named("check").configure {
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,
+    testShipDataConceptJs,
     testHiddenLoanersJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,

@@ -40,6 +40,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,8 +60,9 @@ import tools.jackson.databind.ObjectMapper;
  * while the first is in flight is refused with {@code 409 IDEMPOTENCY_IN_PROGRESS}. Under the claim
  * the cache is read again, so a request that raced the first one's answer replays it instead of
  * writing twice. The gates, limits and quota run before this filter, so a refused request is never
- * cached; neither is any {@code 401}, {@code 403}, {@code 429}, {@code 5xx}, a staged mass change
- * or the answer to a body that is not a JSON document ({@link #NOT_REPLAYABLE}). A write the byte
+ * cached; neither is any {@code 401}, {@code 403}, {@code 429}, {@code 5xx}, a staged mass change,
+ * a refusal while a catalogue update holds the member's loaners ({@link #NEVER_CACHED_CODES}) or
+ * the answer to a body that is not a JSON document ({@link #NOT_REPLAYABLE}). A write the byte
  * budget refuses gives its daily quota count back and is told to retry when enough of the budget
  * expires.
  */
@@ -84,6 +86,14 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
   /** What a client waits before retrying a store refusal. */
   static final String RETRY_AFTER_SECONDS = "60";
+
+  /**
+   * The domain refusals that are never replayed, since the same request may succeed when sent again
+   * under the same key: a staged mass change waits for the member, and {@code HANGAR_LOANERS_BUSY}
+   * ends with the catalogue update (REQ-HANGAR-036).
+   */
+  static final Set<String> NEVER_CACHED_CODES =
+      Set.of("MASS_CHANGE_CONFIRMATION_REQUIRED", "HANGAR_LOANERS_BUSY");
 
   private final ExchangeIdempotency idempotency;
   private final ExchangeBudget budget;
@@ -337,7 +347,8 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
   /**
    * Whether an answer may be replayed: a success or a domain refusal, never an authentication,
-   * permission, limit, availability or server failure, and never a staged mass change.
+   * permission, limit, availability or server failure, and never one of {@link
+   * #NEVER_CACHED_CODES}.
    *
    * @param status the status
    * @param body the body
@@ -350,7 +361,8 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
     if (status != 400 && status != 404 && status != 409 && status != 410 && status != 422) {
       return false;
     }
-    return !"MASS_CHANGE_CONFIRMATION_REQUIRED".equals(code(body));
+    String code = code(body);
+    return code == null || !NEVER_CACHED_CODES.contains(code);
   }
 
   /**

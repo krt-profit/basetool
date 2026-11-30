@@ -57,7 +57,7 @@ snapshot_config_tree() {
   [[ -f "${COMPOSE_DIR}/docker-compose.yml" ]] \
     && cp -a "${COMPOSE_DIR}/docker-compose.yml" "${dst}/docker-compose.yml"
   local sub
-  for sub in maintenance edge acme; do
+  for sub in maintenance edge acme postgres; do
     if [[ -d "${COMPOSE_DIR}/docker/${sub}" ]]; then
       install -d "${dst}/docker"
       cp -a "${COMPOSE_DIR}/docker/${sub}" "${dst}/docker/${sub}"
@@ -102,6 +102,11 @@ apply_config_tree() {
     install -d "${dst}/docker"
     note_acme_loop_change "${src}" "${dst}"
     mirror_dir "${src}/docker/acme" "${dst}/docker/acme"
+  fi
+  # The init scripts run only on an empty data directory, so a changed tree restarts no database.
+  if [[ -d "${src}/docker/postgres" ]]; then
+    install -d "${dst}/docker"
+    mirror_dir "${src}/docker/postgres" "${dst}/docker/postgres"
   fi
   if [[ -d "${src}/keycloak-theme" ]]; then
     mirror_dir "${src}/keycloak-theme" "${dst}/keycloak-theme"
@@ -256,7 +261,7 @@ assert_config_tree_writable() {
   elif [[ -d "${src}/env.d" && ! -w "${ENV_D_DIR%/*}" ]]; then
     fail "PRE-FLIGHT: ${ENV_D_DIR} does not exist and ${ENV_D_DIR%/*} is not writable by $(id -un), so it cannot be created — nothing was changed; the role's --tags directories creates it"
   fi
-  for sub in monitoring docker/maintenance docker/edge docker/acme keycloak-theme quadlet; do
+  for sub in monitoring docker/maintenance docker/edge docker/acme docker/postgres keycloak-theme quadlet; do
     [[ -d "${src}/${sub}" ]] || continue
     d="${COMPOSE_DIR}/${sub}"
     if [[ -e "${d}" ]]; then

@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarRelocationGuard.LockedShips;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -91,7 +91,7 @@ public class HangarFittedResetService {
             locked.before());
     if (reset > 0) {
       auditRecorder.record(
-          AuditEventType.HANGAR_FITTED_RESET,
+          HangarAuditEventType.HANGAR_FITTED_RESET,
           null,
           null,
           null,

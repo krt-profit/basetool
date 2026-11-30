@@ -27,7 +27,9 @@ import org.jetbrains.annotations.NotNull;
 public interface BlueprintImports {
 
   /**
-   * Previews how each entry resolves for the owner.
+   * Previews how each entry resolves for the owner. Only a bounded number of entries per preview
+   * run the fuzzy search; a later entry that needs it is {@link BlueprintImportStatus#UNMATCHED}
+   * without suggestions (REQ-INV-014).
    *
    * @param ownerUserId the owner the preview is for
    * @param parsed the de-duplicated entries

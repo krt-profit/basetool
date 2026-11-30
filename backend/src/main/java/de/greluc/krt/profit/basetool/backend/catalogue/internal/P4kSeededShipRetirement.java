@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -33,15 +34,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
  * Retires the ship types an earlier seeding created whose record no seeding rule would create any
  * more ({@code ai}, {@code mission}) and that no module references (REQ-P4K-052): each is hidden
  * and gives its in-game name up for its record's class name. A referenced one stays a {@code
- * SEEDED_NOT_CREATABLE} case.
+ * SEEDED_NOT_CREATABLE} case. {@link #plan} picks them without writing, so the ship reconciler can
+ * decide on the twins and the loaner-grants lock before its first ship-type write; {@link #retire}
+ * writes.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,18 +55,14 @@ class P4kSeededShipRetirement {
   private final List<ShipTypeReferenceParticipant> participants;
 
   /**
-   * Retires the unreferenced seeded ship types of an APPLY, or reports those a preview would.
+   * Picks the unreferenced seeded ship types a run retires, writing nothing.
    *
    * @param stored the stored ship types
    * @param ships the catalogue's ships
-   * @param context the run
-   * @return the ship types this run retires
+   * @return the ship types to retire, each with its record
    */
   @NotNull
-  Set<UUID> retire(
-      @NotNull List<ShipType> stored,
-      @NotNull List<P4kShipDto> ships,
-      @NotNull P4kImportContext context) {
+  Retirement plan(@NotNull List<ShipType> stored, @NotNull List<P4kShipDto> ships) {
     Map<UUID, P4kShipDto> records = new HashMap<>();
     ships.forEach(ship -> {
       UUID guid = ship.parsedGuid();
@@ -81,23 +82,44 @@ class P4kSeededShipRetirement {
       }
     }
     if (candidates.isEmpty()) {
-      return Set.of();
+      return new Retirement(List.of());
     }
     Set<UUID> referenced = new HashSet<>();
     participants.forEach(
         participant -> referenced.addAll(participant.referencedShipTypes(candidates.keySet())));
-    Set<String> names = new HashSet<>();
-    stored.forEach(row -> names.add(P4kMatchKeys.fold(row.getName())));
-    Set<UUID> retired = new HashSet<>();
+    List<Candidate> retiring = new ArrayList<>();
     candidates.forEach((id, candidate) -> {
       if (!referenced.contains(id)) {
-        retired.add(id);
-        context.retire(P4kKind.SHIP, id);
-        hide(candidate, context);
-        releaseName(candidate, names, context);
+        retiring.add(candidate);
       }
     });
-    return Set.copyOf(retired);
+    return new Retirement(retiring);
+  }
+
+  /**
+   * Retires the planned ship types of an APPLY, or reports those a preview would.
+   *
+   * @param retirement the ship types {@link #plan} picked
+   * @param stored the stored ship types
+   * @param context the run
+   * @return the ship types this run retires
+   */
+  @NotNull
+  Set<UUID> retire(
+      @NotNull Retirement retirement,
+      @NotNull List<ShipType> stored,
+      @NotNull P4kImportContext context) {
+    if (retirement.candidates().isEmpty()) {
+      return Set.of();
+    }
+    Set<String> names = new HashSet<>();
+    stored.forEach(row -> names.add(P4kMatchKeys.fold(row.getName())));
+    for (Candidate candidate : retirement.candidates()) {
+      context.retire(P4kKind.SHIP, Objects.requireNonNull(candidate.row().getId()));
+      hide(candidate, context);
+      releaseName(candidate, names, context);
+    }
+    return retirement.ids();
   }
 
   /**
@@ -153,4 +175,34 @@ class P4kSeededShipRetirement {
    * @param record the catalogue record of its GUID
    */
   private record Candidate(@NotNull ShipType row, @NotNull P4kShipDto record) {}
+
+  /**
+   * The seeded ship types a run retires, in the order {@link #retire} handles them.
+   *
+   * @param candidates each ship type with its record
+   */
+  record Retirement(@NotNull @Unmodifiable List<Candidate> candidates) {
+
+    /**
+     * Copies the candidates so the plan stays immutable.
+     *
+     * @param candidates each ship type with its record
+     */
+    Retirement {
+      candidates = List.copyOf(candidates);
+    }
+
+    /**
+     * Returns the ids of the ship types to retire.
+     *
+     * @return their ids
+     */
+    @NotNull
+    @Unmodifiable
+    Set<UUID> ids() {
+      return candidates.stream()
+          .map(candidate -> Objects.requireNonNull(candidate.row().getId()))
+          .collect(Collectors.toUnmodifiableSet());
+    }
+  }
 }

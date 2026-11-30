@@ -41,3 +41,7 @@
   Freigaben decken das ab. Will eine Anwendung viele Loaner auf einmal ausblenden, zeigt die
   Bestätigung, welche Loaner-Typen es trifft.
 - **Datenauskunft.** Die Datenauskunft führt deine Loaner in einem eigenen Abschnitt.
+- **Hangar während einer Katalog-Aktualisierung.** Ändert gerade eine Katalog-Aktualisierung die
+  Loaner, wartet eine Schiffsänderung höchstens kurz und meldet sonst „Der Katalog wird gerade
+  aktualisiert …“, ohne etwas zu speichern; ein P4K-Import hält den Hangar nicht mehr auf.
+  Verbundene Anwendungen erhalten dafür den Fehler `HANGAR_LOANERS_BUSY`.

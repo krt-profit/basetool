@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerTextMappingRefusedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -100,9 +101,9 @@ public class LoanerTextMappings {
     texts.flush();
     AuditEventType event =
         switch (before) {
-          case OPEN -> AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED;
-          case CONFIRMED -> AuditEventType.CATALOGUE_LOANER_TEXT_REMAPPED;
-          case IGNORED -> AuditEventType.CATALOGUE_LOANER_TEXT_UNIGNORED;
+          case OPEN -> CatalogueAuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED;
+          case CONFIRMED -> CatalogueAuditEventType.CATALOGUE_LOANER_TEXT_REMAPPED;
+          case IGNORED -> CatalogueAuditEventType.CATALOGUE_LOANER_TEXT_UNIGNORED;
         };
     record(event, text, previous, mapped, applications.mappingsChanged());
     LoanerMatrixTextDto written = view.toDto(text);
@@ -135,7 +136,7 @@ public class LoanerTextMappings {
     text.ignore();
     texts.flush();
     record(
-        AuditEventType.CATALOGUE_LOANER_TEXT_IGNORED,
+        CatalogueAuditEventType.CATALOGUE_LOANER_TEXT_IGNORED,
         text,
         previous,
         Set.of(),
@@ -191,7 +192,8 @@ public class LoanerTextMappings {
           inForce.contains(LoanerTextKey.of(text))
               ? applications.mappingsChanged()
               : LoanerGrantOutcome.NONE;
-      record(AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped, loaners);
+      record(
+          CatalogueAuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped, loaners);
     });
     applications.settleAfterMappings(waiting);
     liveSync.loanerMatrixChanged();

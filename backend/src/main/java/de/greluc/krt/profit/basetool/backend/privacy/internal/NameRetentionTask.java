@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.privacy.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.platform.api.NameRetentionParticipant;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
@@ -42,7 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Daily name retention (REQ-DATA-047): every {@link NameRetentionParticipant} removes the names and
  * free texts of its records older than {@code app.privacy.name-retention.max-age}, and one {@link
- * AuditEventType#NAME_RETENTION_APPLIED} records the counts when anything changed.
+ * RoleAuditEventType#NAME_RETENTION_APPLIED} records the counts when anything changed.
  */
 @Component
 @ConditionalOnProperty(
@@ -111,7 +111,7 @@ public class NameRetentionTask {
     for (Map.Entry<String, Integer> area : changed.entrySet()) {
       details = details.with(area.getKey(), area.getValue());
     }
-    auditRecorder.record(AuditEventType.NAME_RETENTION_APPLIED, null, null, null, details);
+    auditRecorder.record(RoleAuditEventType.NAME_RETENTION_APPLIED, null, null, null, details);
   }
 
   /**

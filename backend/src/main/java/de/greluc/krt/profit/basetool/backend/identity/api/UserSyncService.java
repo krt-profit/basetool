@@ -54,6 +54,9 @@ public class UserSyncService {
   private final UserReconciliationService userReconciliationService;
   private final UserSyncFollowUp userSyncFollowUp;
 
+  /** Keeps the admin-OTP realm role in step with the Admin holders after each sync. */
+  private final AdminOtpMarker adminOtpMarker;
+
   /**
    * Records {@link IdentityMetricNames#USER_SYNC_FAILURES} for per-user reconciliation failures.
    */
@@ -64,7 +67,8 @@ public class UserSyncService {
    *
    * <p>A failing user is logged, counted and still treated as present; users absent from the fetch
    * are flagged via {@link UserReconciliationService#markMissingUsers(java.util.Collection)}. An
-   * empty fetch skips the run; batch-level failures propagate.
+   * empty fetch skips the run; batch-level failures propagate. A completed run then reconciles the
+   * admin-OTP realm role with the Admin holders ({@link AdminOtpMarker#reconcileAll()}).
    *
    * @return the number of users synced; {@code 0} when Keycloak returned an empty roster
    */
@@ -110,6 +114,7 @@ public class UserSyncService {
     } catch (Exception e) {
       log.error("Bank holder reconcile failed; will retry on the next sync run.", e);
     }
+    adminOtpMarker.reconcileAll();
     return count;
   }
 }

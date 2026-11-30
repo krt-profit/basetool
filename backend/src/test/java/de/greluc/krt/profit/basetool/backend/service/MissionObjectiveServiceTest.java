@@ -30,8 +30,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionObjective;
@@ -133,7 +133,7 @@ class MissionObjectiveServiceTest {
     verify(missionObjectiveRepository).save(any(MissionObjective.class));
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_ADDED),
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_ADDED),
             eq(missionId),
             eq(mission.getName()),
             isNull(),
@@ -160,7 +160,11 @@ class MissionObjectiveServiceTest {
     assertEquals(4L, result.getObjectivesVersion());
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_UPDATED), eq(missionId), any(), isNull(), any());
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_UPDATED),
+            eq(missionId),
+            any(),
+            isNull(),
+            any());
   }
 
   @Test
@@ -183,7 +187,11 @@ class MissionObjectiveServiceTest {
     assertEquals(4L, result.getObjectivesVersion());
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_REMOVED), eq(missionId), any(), isNull(), any());
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_REMOVED),
+            eq(missionId),
+            any(),
+            isNull(),
+            any());
   }
 
   @Test
@@ -197,7 +205,7 @@ class MissionObjectiveServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_REORDERED),
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_REORDERED),
             eq(missionId),
             any(),
             isNull(),
@@ -221,7 +229,7 @@ class MissionObjectiveServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OBJECTIVE_ADDED),
+            eq(MissionAuditEventType.MISSION_OBJECTIVE_ADDED),
             eq(missionId),
             label.capture(),
             isNull(),

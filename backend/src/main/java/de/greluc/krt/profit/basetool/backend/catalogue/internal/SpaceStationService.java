@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -81,7 +81,7 @@ public class SpaceStationService {
     station.setHasLoadingDock(value);
     station.setHasLoadingDockOverridden(true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SPACE_STATION_LOADING_DOCK_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_SPACE_STATION_LOADING_DOCK_OVERRIDDEN,
         station.getId(),
         station.getName(),
         null,
@@ -101,7 +101,7 @@ public class SpaceStationService {
     SpaceStation station = getSpaceStation(id);
     station.setHasLoadingDockOverridden(false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SPACE_STATION_LOADING_DOCK_OVERRIDE_CLEARED,
+        CatalogueAuditEventType.CATALOGUE_SPACE_STATION_LOADING_DOCK_OVERRIDE_CLEARED,
         station.getId(),
         station.getName(),
         null,

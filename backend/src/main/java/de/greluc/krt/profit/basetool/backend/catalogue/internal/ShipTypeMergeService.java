@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -108,7 +108,7 @@ class ShipTypeMergeService {
         leftUex == null || leftUex.equals(survivor.getUexVehicleId()) ? null : leftUex);
     LoanerGrantOutcome loaners = loanerMatrix.shipTypesMerged();
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SHIP_TYPE_MERGED,
+        CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_MERGED,
         survivorId,
         survivor.getName(),
         null,

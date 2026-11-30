@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
@@ -113,7 +113,7 @@ public class InventoryBulkRebookService {
     log.info(
         "Bulk checkout completed: {} items removed for user {}", toDelete.size(), currentUserId);
     auditRecorder.record(
-        AuditEventType.INVENTORY_BULK_CHECKED_OUT,
+        InventoryAuditEventType.INVENTORY_BULK_CHECKED_OUT,
         null,
         null,
         currentUserId,
@@ -172,7 +172,7 @@ public class InventoryBulkRebookService {
         result.skipped());
     if (result.rebooked() > 0) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_BULK_REBOOKED,
+          InventoryAuditEventType.INVENTORY_BULK_REBOOKED,
           null,
           null,
           currentUserId,

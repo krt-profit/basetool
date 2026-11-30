@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -326,7 +326,7 @@ public class ExchangeBulkUndoService {
                 .startedAt(clock.instant())
                 .build());
     auditRecorder.record(
-        AuditEventType.EXCHANGE_BULK_UNDO_STARTED,
+        ConnectedAppsAuditEventType.EXCHANGE_BULK_UNDO_STARTED,
         client.getId(),
         client.getClientId(),
         null,

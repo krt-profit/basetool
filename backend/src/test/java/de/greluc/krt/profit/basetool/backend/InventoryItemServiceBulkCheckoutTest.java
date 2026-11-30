@@ -22,8 +22,8 @@ package de.greluc.krt.profit.basetool.backend;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -158,7 +158,7 @@ class InventoryItemServiceBulkCheckoutTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_BULK_CHECKED_OUT),
+            eq(InventoryAuditEventType.INVENTORY_BULK_CHECKED_OUT),
             isNull(),
             isNull(),
             eq(userId),

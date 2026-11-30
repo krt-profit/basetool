@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarRelocationGuard.LockedShips;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -209,6 +209,6 @@ class HangarFittedResetServiceTest {
 
     service.resetAllFittedStatus();
     verify(auditRecorder)
-        .record(eq(AuditEventType.HANGAR_FITTED_RESET), isNull(), isNull(), isNull(), any());
+        .record(eq(HangarAuditEventType.HANGAR_FITTED_RESET), isNull(), isNull(), isNull(), any());
   }
 }

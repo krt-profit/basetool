@@ -27,9 +27,10 @@ document needs: [`docs/agents/requirements-and-companion-docs.md`](docs/agents/r
   ones it touches. A behaviour change with no matching spec change is incomplete.
 - **Every change to an audited area keeps its audit log in sync** (REQ-AUDIT-001,
   [`docs/specs/audit.md`](docs/specs/audit.md)): the Bank's own trail plus the fifteen
-  `AuditDomain` areas log **every** state-mutating activity. Add or adjust the `AuditEventType`, the
-  `auditRecorder.record(...)` call (no user free text, no PII in the details), the viewer's
-  event-type filter, the DE/EN labels and the REQ-AUDIT-001 coverage list in the same PR.
+  `AuditDomain` areas log **every** state-mutating activity. Add or adjust the event type in its
+  area's `<Area>AuditEventType` enum (ADR-0430), the `auditRecorder.record(...)` call (no user free
+  text, no PII in the details), the viewer's event-type filter, the DE/EN labels and the
+  REQ-AUDIT-001 coverage list in the same PR.
 - **Every change keeps the monitoring in sync** ([`docs/specs/observability.md`](docs/specs/observability.md),
   REQ-OBS-005…011): business metrics (`basetool_*`), alert rules and dashboards under
   [`monitoring/`](monitoring/), Alloy/Loki pipelines, blackbox probes, tracing. A new job, audited

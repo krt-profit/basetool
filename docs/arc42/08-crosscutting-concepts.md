@@ -70,7 +70,9 @@ Beyond roles there are three mechanisms that are easy to miss:
   `INTERNAL_TLS_VERIFY_HOSTNAME` and fallback mounts; the committed test material already has the
   shape (ADR-0139 amendment 1). Production completed the rollout on 2026-09-25: each service on
   its own leaf since v1.12.0, every anchor the CA alone since step 4 the same evening.
-- **Forwarded headers are one family** — the edge sends `X-Forwarded-*`, and only that family is
+- **Forwarded headers are one family, and the edge writes all of it** — the edge sends
+  `X-Forwarded-Host`, `-Proto` and `-For` from what it derived itself and drops a client's
+  `X-Forwarded-Port`, `-Prefix`, `-Ssl` and `Forwarded` (REQ-SEC-091, ADR-0426); only that family is
   read: by the frontend's `ForwardedHeaderFilter` and the ingest's `RemoteIpValve`, each set to it
   explicitly; a standard `Forwarded` header and `X-Forwarded-Prefix` are never applied, and the
   backend reads none (REQ-SEC-011, REQ-INGEST-005, ADR-0272). A `Location` Tomcat writes stays
@@ -176,6 +178,11 @@ what it maps deliberately, and a cache holds the mapped record, never the entity
 backend builds in code (`JsonColumnFormatConfig`), not by whichever mapper Hibernate finds on the
 class path; instants are stored as ISO-8601 strings (`REQ-DATA-049`, ADR-0417).
 
+The backend and Keycloak log in to their databases as non-superuser owner roles that own their
+schema, so Flyway and Liquibase migrate inside one database and a compromised service cannot create
+roles or run programs in the database container; the bootstrap superuser only administers, and a
+superuser login is alerted on (`REQ-DATA-050`, ADR-0428).
+
 Authority: [`data-persistence.md`](../specs/data-persistence.md) (`REQ-DATA-*`),
 [`db/migration/README.md`](../../backend/src/main/resources/db/migration/README.md).
 
@@ -238,9 +245,11 @@ Operation payout marks and input writes share a transaction lock per operation. 
 rule and the retained fee and attendance basis live in [ADR-0375](../adr/0375-operation-payout-inputs-freeze-while-paid.md).
 
 Loaners are ship rows only the system writes into existence: a catalogue trigger holds the global
-loaner-grants advisory lock exclusively, and every write that can change a member's loaners takes
-it shared, then the members' loaner locks in ascending key order, before any ship row; a partial
-unique index keeps one loaner per member and type. A member's hide mark on a loaner type lives in a
+loaner-grants advisory lock exclusively for its own short transaction (a P4K import only for its
+settlement after its commit), and every write that can change a member's loaners takes it shared,
+waiting at most 1.5 s before it is refused with `409 HANGAR_LOANERS_BUSY`, then the members' loaner
+locks in ascending key order, before any ship row; a partial unique index keeps one loaner per
+member and type. A member's hide mark on a loaner type lives in a
 table of its own and outlives the loaner; every reader leaves a hidden loaner out through one shared
 query fragment ([REQ-HANGAR-035, -036 and -044](../specs/hangar-loaners.md),
 [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)).

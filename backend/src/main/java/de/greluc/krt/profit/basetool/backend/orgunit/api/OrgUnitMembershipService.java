@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.orgunit.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.MembershipDeltaRequest;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -120,7 +120,7 @@ public class OrgUnitMembershipService {
       firstMembershipObserver.onUserGainedFirstOrgUnit(userId, sc);
     }
     auditRecorder.record(
-        AuditEventType.MEMBERSHIP_GRANTED,
+        RoleAuditEventType.MEMBERSHIP_GRANTED,
         sc.getId(),
         OrgUnitLabels.shorthandOrName(sc),
         userId,
@@ -216,7 +216,7 @@ public class OrgUnitMembershipService {
     OrgUnitMembership saved = membershipRepository.saveAndFlush(m);
     final boolean firstGrant = previousRole == null || previousRole == MembershipRole.MEMBER;
     auditRecorder.record(
-        firstGrant ? AuditEventType.ROLE_GRANTED : AuditEventType.ROLE_CHANGED,
+        firstGrant ? RoleAuditEventType.ROLE_GRANTED : RoleAuditEventType.ROLE_CHANGED,
         bereich.getId(),
         OrgUnitLabels.shorthandOrName(bereich),
         userId,
@@ -249,7 +249,7 @@ public class OrgUnitMembershipService {
         responsibleHolderTrackerProvider.getObject().snapshotResponsibleHolders(bereichId);
     membershipRepository.delete(m);
     auditRecorder.record(
-        AuditEventType.ROLE_REVOKED,
+        RoleAuditEventType.ROLE_REVOKED,
         bereichId,
         orgUnitLabelById(bereichId),
         userId,
@@ -302,7 +302,7 @@ public class OrgUnitMembershipService {
     m.setRole(MembershipRole.OL_MEMBER);
     final OrgUnitMembership saved = membershipRepository.saveAndFlush(m);
     auditRecorder.record(
-        AuditEventType.ROLE_GRANTED,
+        RoleAuditEventType.ROLE_GRANTED,
         ol.getId(),
         OrgUnitLabels.shorthandOrName(ol),
         userId,
@@ -342,7 +342,7 @@ public class OrgUnitMembershipService {
           orgUnitRepository.saveAndFlush(u);
         });
     auditRecorder.record(
-        AuditEventType.ROLE_REVOKED,
+        RoleAuditEventType.ROLE_REVOKED,
         organisationsleitungId,
         orgUnitLabelById(organisationsleitungId),
         userId,
@@ -380,14 +380,14 @@ public class OrgUnitMembershipService {
     orgUnitRepository.saveAndFlush(ol);
     if (previous != null) {
       auditRecorder.record(
-          AuditEventType.ROLE_CHANGED,
+          RoleAuditEventType.ROLE_CHANGED,
           ol.getId(),
           OrgUnitLabels.shorthandOrName(ol),
           previous,
           AuditDetails.of("grandAdmiral", false));
     }
     auditRecorder.record(
-        AuditEventType.ROLE_CHANGED,
+        RoleAuditEventType.ROLE_CHANGED,
         ol.getId(),
         OrgUnitLabels.shorthandOrName(ol),
         userId,
@@ -413,7 +413,7 @@ public class OrgUnitMembershipService {
     ol.setGrandAdmiralUserId(null);
     orgUnitRepository.saveAndFlush(ol);
     auditRecorder.record(
-        AuditEventType.ROLE_CHANGED,
+        RoleAuditEventType.ROLE_CHANGED,
         ol.getId(),
         OrgUnitLabels.shorthandOrName(ol),
         previousUser,
@@ -531,7 +531,7 @@ public class OrgUnitMembershipService {
     }
     OrgUnitMembership saved = membershipRepository.saveAndFlush(m);
     auditRecorder.record(
-        AuditEventType.CAPABILITY_FLAGS_CHANGED,
+        RoleAuditEventType.CAPABILITY_FLAGS_CHANGED,
         squadron.getId(),
         OrgUnitLabels.shorthandOrName(squadron),
         userId,
@@ -640,7 +640,7 @@ public class OrgUnitMembershipService {
         membershipRepository.save(fresh);
         Squadron sq = targetSquadrons.get(squadronId);
         auditRecorder.record(
-            AuditEventType.MEMBERSHIP_GRANTED,
+            RoleAuditEventType.MEMBERSHIP_GRANTED,
             squadronId,
             OrgUnitLabels.shorthandOrName(sq),
             user.getId(),
@@ -693,7 +693,7 @@ public class OrgUnitMembershipService {
     m.setRole(request.isLead() ? MembershipRole.SK_LEAD : MembershipRole.MEMBER);
     final OrgUnitMembership saved = membershipRepository.saveAndFlush(m);
     auditRecorder.record(
-        request.isLead() ? AuditEventType.ROLE_GRANTED : AuditEventType.ROLE_REVOKED,
+        request.isLead() ? RoleAuditEventType.ROLE_GRANTED : RoleAuditEventType.ROLE_REVOKED,
         specialCommandId,
         orgUnitLabelById(specialCommandId),
         userId,
@@ -766,7 +766,7 @@ public class OrgUnitMembershipService {
 
     final boolean firstGrant = previousRole == MembershipRole.MEMBER;
     auditRecorder.record(
-        firstGrant ? AuditEventType.ROLE_GRANTED : AuditEventType.ROLE_CHANGED,
+        firstGrant ? RoleAuditEventType.ROLE_GRANTED : RoleAuditEventType.ROLE_CHANGED,
         squadronId,
         orgUnitLabelById(squadronId),
         userId,
@@ -806,7 +806,7 @@ public class OrgUnitMembershipService {
     m.setKommandoGroup(null);
     final OrgUnitMembership saved = membershipRepository.saveAndFlush(m);
     auditRecorder.record(
-        AuditEventType.ROLE_REVOKED,
+        RoleAuditEventType.ROLE_REVOKED,
         squadronId,
         orgUnitLabelById(squadronId),
         userId,
@@ -1008,18 +1008,22 @@ public class OrgUnitMembershipService {
     UUID orgUnitId = membership.getId().getOrgUnitId();
     UUID userId = membership.getId().getUserId();
     auditRecorder.record(
-        AuditEventType.MEMBERSHIP_REVOKED, orgUnitId, label, userId, AuditDetails.of("kind", kind));
+        RoleAuditEventType.MEMBERSHIP_REVOKED,
+        orgUnitId,
+        label,
+        userId,
+        AuditDetails.of("kind", kind));
     MembershipRole role = membership.getRole();
     if (role == MembershipRole.SK_LEAD || role.isSquadronRank()) {
       auditRecorder.record(
-          AuditEventType.ROLE_REVOKED, orgUnitId, label, userId, AuditDetails.of("role", role));
+          RoleAuditEventType.ROLE_REVOKED, orgUnitId, label, userId, AuditDetails.of("role", role));
       seatNotifier.seatChanged(userId, unitName(label), role, false, null);
     }
   }
 
   /**
-   * Records a {@link AuditEventType#CAPABILITY_FLAGS_CHANGED} event with the resulting Logistician
-   * / Mission-Manager flag values of a membership (REQ-AUDIT-001).
+   * Records a {@link RoleAuditEventType#CAPABILITY_FLAGS_CHANGED} event with the resulting
+   * Logistician / Mission-Manager flag values of a membership (REQ-AUDIT-001).
    *
    * @param orgUnitId the org unit the membership belongs to; never {@code null}.
    * @param userId the affected user; never {@code null}.
@@ -1028,7 +1032,7 @@ public class OrgUnitMembershipService {
   private void recordCapabilityFlagsChanged(
       @NotNull UUID orgUnitId, @NotNull UUID userId, @NotNull OrgUnitMembership saved) {
     auditRecorder.record(
-        AuditEventType.CAPABILITY_FLAGS_CHANGED,
+        RoleAuditEventType.CAPABILITY_FLAGS_CHANGED,
         orgUnitId,
         orgUnitLabelById(orgUnitId),
         userId,

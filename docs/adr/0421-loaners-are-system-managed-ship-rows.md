@@ -1,10 +1,11 @@
 # ADR-0421 — Loaners are system-managed ship rows
 
-- **Status:** Accepted
+- **Status:** Accepted; decision 4 and the P4K import's part of it are amended by Amendment 1
+  below (a P4K APPLY settles after its commit, a member's write waits a bounded time)
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
-  REQ-HANGAR-044 ·
+  REQ-HANGAR-044 · REQ-P4K-081 · REQ-OBS-022 ·
   REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · REQ-XCH-058 · ADR-0017 · ADR-0258 · ADR-0386 ·
   ADR-0419 · ADR-0420 ·
   `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
@@ -117,3 +118,66 @@ learn a second kind of entry.
   copy of the grant rule that the reconciler would have to keep in step; it is computed per page
   instead. Only the granting types, which the loaner feed must announce when they change, are kept
   on the row (decision 8).
+
+## Amendment 1 (2026-11-30) — a P4K APPLY settles after its commit, and a member's write waits a bounded time
+
+**Context.** Measured on production (#3854): a P4K APPLY ran 830 s and 848 s, and since it took
+the loaner-grants lock right after reading its payload, it held the lock for nearly all of that.
+Every loaner-affecting member write waited up to 14 minutes on a database connection; the frontend
+gave up after its 3 s socket read timeout, but the write still committed after the APPLY, so a
+retried "add ship" created a second ship.
+
+**Decision** (owner):
+
+1. **Settle after commit.** The APPLY takes no loaner-grants lock for its GUID writes. It notes
+   the GUID holders at its start and, at its end, every type whose concept mark its GUIDs moved in
+   `p4k_concept_mark_pending`, keeping the state before the earliest unsettled APPLY, then commits.
+   Still under the `SyncCoordinator` lock, one short follow-up transaction (`P4kLoanerSettlement`)
+   takes the lock exclusively, moves the pending marks with their consequences (REQ-P4K-081:
+   ships to `PLEDGE`, out of planned and active mission units, gap notices, the mark events with
+   `cause=P4K`), reconciles every affected member's loaners from the committed state, and records
+   `CATALOGUE_P4K_LOANERS_SETTLED` with the loaner totals. `CATALOGUE_P4K_APPLIED` keeps its place
+   in the APPLY's transaction and carries `conceptMarksPending` instead of the totals. A failed
+   follow-up leaves the committed APPLY and its pending marks as they are; it is logged, counted
+   and alerted, and the daily repair run settles the pending marks before it repairs the members.
+   The pending table also covers a restart between the commit and the follow-up, which an
+   in-memory hand-off would lose and the repair run could not reconstruct.
+2. **The lock order.** The APPLY's GUID writes take ship-type row locks and no loaner-grants lock.
+   A concept-ship override takes the lock and then updates its ship-type row; during an APPLY it
+   waits for that row until the APPLY commits, and the APPLY never waits for the lock, so the two
+   cannot wait for each other. The follow-up takes the lock after the commit and before its first
+   ship-type write, the order of every catalogue trigger: `SyncCoordinator` → loaner grants →
+   ship-type rows → ships. An APPLY that merges ship-type twins is the exception: a merge is a
+   catalogue trigger, so the APPLY decides from a read-only plan whether it will merge and then
+   takes the lock before its first ship-type write and holds it to its commit
+   (`P4kShipTwins#lockBeforeMerging`). A review resolution that attaches a GUID keeps lock, rows
+   and settlement in its one short transaction.
+3. **Bounded wait.** A member's write takes the shared lock under a transaction-local
+   `lock_timeout` of 1.5 s and then puts the transaction's own setting back; past it the write is
+   refused with `409 HANGAR_LOANERS_BUSY` and a DE/EN message, and its transaction rolls back, so
+   a retry never duplicates. 1.5 s stays well under the frontend's 3 s socket read timeout and its
+   5 s response budget, leaving at least 1.5 s for the member lock and the write itself, so the
+   refusal reaches the member before the frontend gives up, and it is long enough for a member's
+   write to ride out the short exclusive holders (a matrix apply, a mapping edit, an override, a
+   merge) in the common case; `LoanerWritesRefused` reports when they hold longer. `409` rather than
+   `503`: the frontend's resilience layer takes a 4xx as an answer, so it neither retries nor opens
+   its circuit breaker, as for the patch-change history's busy refusal (REQ-PATCH-064). Exchange
+   clients get the same code, which the gateway never caches for its `Idempotency-Key`. The daily
+   repair run, which no one waits for, waits as long as a trigger runs.
+4. **Monitoring.** `basetool_p4k_apply_duration_seconds{outcome}`,
+   `basetool_loaner_grants_wait_seconds{outcome}` (a histogram from 1 ms to 2 s) and
+   `basetool_p4k_loaner_settlements_total{source,outcome}`; the alerts
+   `P4kLoanerSettlementMissed` and `LoanerWritesRefused` (REQ-OBS-022).
+
+**Consequences.** The consequence that the members' writes wait while a catalogue trigger runs is
+replaced: they wait at most 1.5 s and are then refused, and a P4K APPLY no longer makes them wait,
+unless it merges twins, which refuses them for the rest of that APPLY. Between the APPLY's commit
+and its settlement, a few seconds, a member's own write already reconciles from the committed
+state; the concept-mark consequences of the other members follow with the settlement. For the
+APPLY, the alternative "reconciling after the commit" is now chosen, with the pending marks and
+the daily run closing the gap it names; "a 409 instead of waiting" now applies after the bound.
+
+**Alternatives considered.** Keeping the settlement in the APPLY's transaction holds the lock for
+the whole APPLY. A try-lock loop with a deadline polls, is not a lock wait the database queues
+fairly or shows, and needs a sleep on a pooled connection. A bound near the frontend's timeout
+would let a slow write commit after the frontend gave up.

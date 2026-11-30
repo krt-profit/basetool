@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -192,7 +192,7 @@ class InventoryStolenMarkServiceTest {
     verify(inventoryItemRepository, never()).save(any());
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_STOLEN_MARKED),
+            eq(InventoryAuditEventType.INVENTORY_STOLEN_MARKED),
             eq(item.getId()),
             any(),
             eq(CALLER),
@@ -224,7 +224,11 @@ class InventoryStolenMarkServiceTest {
     verify(stockChangeObserver).lower(item.getId(), 6.0, StockChangeReason.REBOOK);
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_STOLEN_MARKED), eq(item.getId()), any(), eq(CALLER), any());
+            eq(InventoryAuditEventType.INVENTORY_STOLEN_MARKED),
+            eq(item.getId()),
+            any(),
+            eq(CALLER),
+            any());
   }
 
   @Test
@@ -241,7 +245,7 @@ class InventoryStolenMarkServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_STOLEN_UNMARKED),
+            eq(InventoryAuditEventType.INVENTORY_STOLEN_UNMARKED),
             eq(item.getId()),
             any(),
             eq(CALLER),
@@ -343,7 +347,7 @@ class InventoryStolenMarkServiceTest {
     assertThat(plain.getStolen()).isTrue();
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_BULK_STOLEN_CHANGED),
+            eq(InventoryAuditEventType.INVENTORY_BULK_STOLEN_CHANGED),
             isNull(),
             isNull(),
             eq(CALLER),
@@ -384,7 +388,7 @@ class InventoryStolenMarkServiceTest {
     assertThat(foreign.getStolen()).isTrue();
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_STOLEN_MARKED),
+            eq(InventoryAuditEventType.INVENTORY_STOLEN_MARKED),
             eq(foreign.getId()),
             any(),
             eq(CALLER),

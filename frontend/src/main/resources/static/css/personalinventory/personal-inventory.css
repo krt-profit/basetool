@@ -691,10 +691,6 @@
         overflow-wrap: anywhere;
     }
 
-    .krt-bp-detail-chips .chip[hidden] {
-        display: none;
-    }
-
     .krt-bp-detail-actions {
         display: flex;
         gap: var(--space-2);

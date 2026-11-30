@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
@@ -103,7 +103,7 @@ public class DefaultBlueprintService {
     entity.setCreatedBy(createdBy);
     DefaultBlueprint saved = repository.save(entity);
     auditRecorder.record(
-        AuditEventType.BLUEPRINT_DEFAULT_ADDED,
+        BlueprintAuditEventType.BLUEPRINT_DEFAULT_ADDED,
         saved.getId(),
         saved.getProductName(),
         null,
@@ -131,7 +131,7 @@ public class DefaultBlueprintService {
         Entities.require(repository.findById(id), () -> "DefaultBlueprint not found: " + id);
     repository.delete(entity);
     auditRecorder.record(
-        AuditEventType.BLUEPRINT_DEFAULT_REMOVED,
+        BlueprintAuditEventType.BLUEPRINT_DEFAULT_REMOVED,
         id,
         entity.getProductName(),
         null,

@@ -184,20 +184,19 @@ class AdminLoanerMatrixPageControllerMvcTest {
     String german = revisionsTab(Locale.GERMAN);
 
     assertThat(german)
-        .contains("class=\"loaner-diff-overrides\" data-testid=\"loaner-pending-overrides\"")
+        .contains("class=\"diff-box__notes\" data-testid=\"loaner-pending-overrides\"")
+        .contains("class=\"diff-box__note\" data-testid=\"loaner-pending-override\"")
         .contains("aria-label=\"Betroffene Paar-Einstellungen\"")
         .contains("data-setting=\"GRANT\"")
         .contains("data-ship-type-id=\"" + KRAKEN + "\"")
         .contains("data-loaner-type-id=\"" + CARRACK + "\"")
         .contains("\u201eGew\u00e4hren\u201c f\u00fcr Kraken \u2192 Carrack")
         .containsPattern(
-            "class=\"chip loaner-diff-override__effect chip--info\"[^>]*>"
-                + "Artikel deckt danach ab \u00b7 Eintrag kann weg<")
+            "class=\"chip chip--info\"[^>]*>Artikel deckt danach ab \u00b7 Eintrag kann weg<")
         .contains("data-setting=\"DO_NOT_GRANT\"")
         .contains("\u201eNicht gew\u00e4hren\u201c f\u00fcr Pioneer \u2192 Carrack")
         .containsPattern(
-            "class=\"chip loaner-diff-override__effect chip--warning\"[^>]*>"
-                + "Greift danach nicht mehr \u00b7 Eintrag kann weg<")
+            "class=\"chip chip--warning\"[^>]*>Greift danach nicht mehr \u00b7 Eintrag kann weg<")
         .contains("title=\"Sobald die Revision gilt, nennt der Artikel das Paar nicht mehr;");
     assertThat(german.split("data-testid=\"loaner-pending-override\"", -1))
         .as("one entry per affected override, none for the Mustang row")

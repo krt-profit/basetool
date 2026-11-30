@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
@@ -346,7 +346,7 @@ class P4kShopTerminalLinkTest {
                     null,
                     null,
                     null,
-                    AuditEventType.CATALOGUE_SHOP_LINK_SET,
+                    CatalogueAuditEventType.CATALOGUE_SHOP_LINK_SET,
                     null,
                     PageRequest.of(0, 50))
                 .getContent())

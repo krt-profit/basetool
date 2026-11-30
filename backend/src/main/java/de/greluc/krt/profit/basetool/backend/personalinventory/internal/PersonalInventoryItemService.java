@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PersonalInventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
@@ -129,7 +129,7 @@ public class PersonalInventoryItemService {
     log.info(
         "Created personal inventory item id={} for ownerUserId={}", saved.getId(), ownerUserId);
     auditRecorder.record(
-        AuditEventType.PERSONAL_INVENTORY_CREATED,
+        PersonalInventoryAuditEventType.PERSONAL_INVENTORY_CREATED,
         saved.getId(),
         personalLabel(saved),
         ownerUserId,
@@ -173,7 +173,11 @@ public class PersonalInventoryItemService {
     repository.delete(entity);
     log.info("Deleted personal inventory item id={} for ownerUserId={}", id, ownerUserId);
     auditRecorder.record(
-        AuditEventType.PERSONAL_INVENTORY_DELETED, id, label, ownerUserId, "scope=own");
+        PersonalInventoryAuditEventType.PERSONAL_INVENTORY_DELETED,
+        id,
+        label,
+        ownerUserId,
+        "scope=own");
   }
 
   /**
@@ -238,7 +242,11 @@ public class PersonalInventoryItemService {
     log.info(
         "Admin deleted personal inventory item id={} ownerUserId={}", id, entity.getOwnerUserId());
     auditRecorder.record(
-        AuditEventType.PERSONAL_INVENTORY_DELETED, id, label, ownerUserId, "scope=admin");
+        PersonalInventoryAuditEventType.PERSONAL_INVENTORY_DELETED,
+        id,
+        label,
+        ownerUserId,
+        "scope=admin");
   }
 
   /**
@@ -296,7 +304,7 @@ public class PersonalInventoryItemService {
         saved.getId(),
         saved.getOwnerUserId());
     auditRecorder.record(
-        AuditEventType.PERSONAL_INVENTORY_UPDATED,
+        PersonalInventoryAuditEventType.PERSONAL_INVENTORY_UPDATED,
         saved.getId(),
         personalLabel(saved),
         saved.getOwnerUserId(),

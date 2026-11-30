@@ -45,7 +45,10 @@ class AdminPersonalBlueprintsPageControllerReauthMvcTest {
 
   @BeforeEach
   void setUp() {
-    mockMvc = ReauthPageMvc.standalone(new AdminPersonalBlueprintsPageController(blueprintClient));
+    mockMvc =
+        ReauthPageMvc.standalone(
+            new AdminPersonalBlueprintsPageController(
+                blueprintClient, mock(BlueprintExportUploadGate.class)));
     ReauthPageMvc.signInMember("ADMIN");
   }
 

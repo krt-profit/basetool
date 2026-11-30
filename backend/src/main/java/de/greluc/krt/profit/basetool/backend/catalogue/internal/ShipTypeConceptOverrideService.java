@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
@@ -102,7 +102,7 @@ public class ShipTypeConceptOverrideService {
                 ConceptMarkCause.OVERRIDE,
                 List.of(new MovedMark(after, fromStatus)));
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED,
+        CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED,
         id,
         after.getName(),
         null,

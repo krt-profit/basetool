@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockRow;
@@ -266,7 +266,7 @@ public class JobOrderService {
   void reopenUnderfulfilledMoneyOrder(JobOrder order) {
     JobOrderEdit edit = applyStatus(order, JobOrderStatus.IN_PROGRESS, webActor());
     auditRecorder.record(
-        AuditEventType.JOB_ORDER_STATUS_CHANGED,
+        JobOrderAuditEventType.JOB_ORDER_STATUS_CHANGED,
         order.getId(),
         JobOrderAuditLabel.of(order),
         null,
@@ -340,7 +340,7 @@ public class JobOrderService {
           jobOrder.setCountBlueprintsWithVariants(countWithVariants);
           return JobOrderEdit.audited(
               jobOrderRepository.saveAndFlush(jobOrder),
-              AuditEventType.JOB_ORDER_BLUEPRINT_COUNTING_CHANGED,
+              JobOrderAuditEventType.JOB_ORDER_BLUEPRINT_COUNTING_CHANGED,
               AuditDetails.of("countWithVariants", countWithVariants));
         });
   }
@@ -382,7 +382,7 @@ public class JobOrderService {
                       before,
                       JobOrderEdit.audited(
                           outcome.order(),
-                          AuditEventType.JOB_ORDER_UPDATED,
+                          JobOrderAuditEventType.JOB_ORDER_UPDATED,
                           AuditDetails.of("materialsRemoved", outcome.removedCount())
                               .with("materials", outcome.order().getMaterials().size())
                               .with("orphanedClaimsWithdrawn", outcome.orphanedClaimsWithdrawn())));
@@ -541,7 +541,7 @@ public class JobOrderService {
         before,
         JobOrderEdit.audited(
             jobOrder,
-            AuditEventType.JOB_ORDER_ITEM_UPDATED,
+            JobOrderAuditEventType.JOB_ORDER_ITEM_UPDATED,
             AuditDetails.of("lines", jobOrder.getItems().size())
                 .with("orphanedClaimsWithdrawn", orphanedClaimsWithdrawn)));
   }
@@ -588,7 +588,7 @@ public class JobOrderService {
                       replaceMaterialsWithinTransaction(id, jobOrder, materials);
                   return JobOrderEdit.audited(
                           outcome.order(),
-                          AuditEventType.JOB_ORDER_UPDATED,
+                          JobOrderAuditEventType.JOB_ORDER_UPDATED,
                           AuditDetails.of("materialsRemoved", outcome.removedCount())
                               .with("materials", outcome.order().getMaterials().size())
                               .with("orphanedClaimsWithdrawn", outcome.orphanedClaimsWithdrawn())
@@ -660,7 +660,7 @@ public class JobOrderService {
         materialClaimService.withdrawOrphanedClaimsWithinTransaction(refreshed);
     return JobOrderEdit.audited(
             refreshed,
-            AuditEventType.JOB_ORDER_ITEM_UPDATED,
+            JobOrderAuditEventType.JOB_ORDER_ITEM_UPDATED,
             AuditDetails.of("lines", refreshed.getItems().size())
                 .with("orphanedClaimsWithdrawn", orphanedClaimsWithdrawn)
                 .with("byRequester", true))
@@ -719,7 +719,9 @@ public class JobOrderService {
       jobOrderPriorityService.normalizePriorities();
     }
     return JobOrderEdit.audited(
-            order, AuditEventType.JOB_ORDER_DELETED, AuditDetails.of("priorityWas", priority))
+            order,
+            JobOrderAuditEventType.JOB_ORDER_DELETED,
+            AuditDetails.of("priorityWas", priority))
         .notifying(List.of(closed, deletedNotice));
   }
 
@@ -766,7 +768,7 @@ public class JobOrderService {
           stockCommands.releaseJobOrderEarmark(inventoryItemId, current.getId());
           return JobOrderEdit.audited(
               current,
-              AuditEventType.JOB_ORDER_INVENTORY_UNLINKED,
+              JobOrderAuditEventType.JOB_ORDER_INVENTORY_UNLINKED,
               AuditDetails.of("inventoryItem", inventoryItemId));
         });
   }
@@ -841,7 +843,7 @@ public class JobOrderService {
       jobOrderPriorityService.normalizePriorities();
       stockCommands.releaseJobOrderEarmarks(jobOrder.getId());
       auditRecorder.record(
-          AuditEventType.JOB_ORDER_COMPLETED,
+          JobOrderAuditEventType.JOB_ORDER_COMPLETED,
           jobOrder.getId(),
           JobOrderAuditLabel.of(jobOrder),
           null,
@@ -927,7 +929,7 @@ public class JobOrderService {
 
     return JobOrderEdit.audited(
             jobOrder,
-            AuditEventType.JOB_ORDER_REASSIGNED,
+            JobOrderAuditEventType.JOB_ORDER_REASSIGNED,
             JobOrderResponsibilityAudit.transferred(jobOrder, previous, root))
         .notifying(List.of(reassignedNotice));
   }

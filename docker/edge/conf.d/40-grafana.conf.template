@@ -15,13 +15,15 @@ server {
   include /etc/nginx/edge/include/maintenance.conf;
   include /etc/nginx/edge/include/error-pages.conf;
 
+  client_max_body_size 4m;
+
   # Grafana serves these without a login: its own metrics, its version and its API reference.
   location = /metrics    { return 404; }
   location = /api/health { return 404; }
   location = /swagger    { return 404; }
 
   location / {
-    include /etc/nginx/edge/include/proxy.conf;
+    include /etc/nginx/edge/include/proxy-common.conf;
     ${EDGE_GRAFANA_UPSTREAM_TLS}
     set $upstream_host grafana;
     proxy_pass https://$upstream_host:3000$request_uri;

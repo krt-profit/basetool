@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -287,7 +287,7 @@ public class LoanerMatrixApplications {
       details.with("previous", previous.revision().getId());
     }
     auditRecorder.record(
-        AuditEventType.CATALOGUE_LOANER_REVISION_APPLIED,
+        CatalogueAuditEventType.CATALOGUE_LOANER_REVISION_APPLIED,
         revision.getId(),
         revision.getStamp(),
         null,

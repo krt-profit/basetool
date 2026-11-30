@@ -157,19 +157,19 @@ class ExchangeLoanerWriteControllerTest {
         .andExpect(jsonPath("$.detachedFromMissions").value(0))
         .andExpect(jsonPath("$.loanersAdded").doesNotExist());
 
-    assertThat(locationOf(loaner)).isEqualTo(lorville);
-    assertThat(column("fitted", loaner, Boolean.class)).isTrue();
-    assertThat(column("version", loaner, Long.class)).isEqualTo(1L);
+    assertThat(column(ShipColumn.LOCATION, loaner)).isEqualTo(lorville);
+    assertThat(column(ShipColumn.FITTED, loaner)).isTrue();
+    assertThat(column(ShipColumn.VERSION, loaner)).isEqualTo(1L);
     assertThat(audit("HANGAR_SHIP_UPDATED", loaner))
         .containsExactly("changed=location loaner=true");
     assertThat(frames()).isEqualTo(framesBefore + 1);
 
     change(ops(update(loaner, 1, null, null))).andExpect(jsonPath("$.applied").value(1));
-    assertThat(locationOf(loaner)).as("an absent location clears it").isNull();
+    assertThat(column(ShipColumn.LOCATION, loaner)).as("an absent location clears it").isNull();
 
     change(ops(update(loaner, 2, null, false))).andExpect(jsonPath("$.applied").value(1));
     change(ops(update(loaner, 3, null, false))).andExpect(jsonPath("$.unchanged").value(1));
-    assertThat(column("fitted", loaner, Boolean.class)).isFalse();
+    assertThat(column(ShipColumn.FITTED, loaner)).isFalse();
     assertThat(journal())
         .extracting(entry -> entry.getAction().name() + " " + entry.isRemoval())
         .containsExactly("LOANER_UPDATE false", "LOANER_UPDATE false", "LOANER_UPDATE false");
@@ -194,9 +194,9 @@ class ExchangeLoanerWriteControllerTest {
         .andExpect(jsonPath("$.results[0].reason").value("ORG_UNIT_NOT_ALLOWED"))
         .andExpect(jsonPath("$.results[1].reason").value("ORG_UNIT_VERSION_CONFLICT"));
 
-    assertThat(column("owning_org_unit_id", loaner, UUID.class)).isEqualTo(squadron);
-    assertThat(column("owning_org_unit_version", loaner, Long.class)).isEqualTo(1L);
-    assertThat(column("version", loaner, Long.class)).isZero();
+    assertThat(column(ShipColumn.ORG_UNIT, loaner)).isEqualTo(squadron);
+    assertThat(column(ShipColumn.ORG_UNIT_VERSION, loaner)).isEqualTo(1L);
+    assertThat(column(ShipColumn.VERSION, loaner)).isZero();
     assertThat(audit("HANGAR_SHIP_ORG_UNIT_CHANGED", loaner)).hasSize(1);
 
     change(ops(inUnit(update(loaner, 0, null, null), "\"" + squadron + "\"", 1L)))
@@ -224,8 +224,8 @@ class ExchangeLoanerWriteControllerTest {
         .andExpect(jsonPath("$.results[3].index").value(4))
         .andExpect(jsonPath("$.results[3].reason").value("VERSION_CONFLICT"));
 
-    assertThat(column("fitted", loaner, Boolean.class)).isFalse();
-    assertThat(column("fitted", mole, Boolean.class)).isFalse();
+    assertThat(column(ShipColumn.FITTED, loaner)).isFalse();
+    assertThat(column(ShipColumn.FITTED, mole)).isFalse();
     assertThat(hiddenTypes())
         .as("the hide applied, the later ops on the loaner did not")
         .hasSize(1);
@@ -372,13 +372,13 @@ class ExchangeLoanerWriteControllerTest {
         .andExpect(jsonPath("$.skipped[?(@.label =~ /Vulture.*/)].reason").value("GONE"))
         .andExpect(jsonPath("$.skipped[*].resource").value(everyItem(is("LOANER"))));
 
-    assertThat(locationOf(edited)).isEqualTo(area18);
-    assertThat(column("fitted", edited, Boolean.class)).isTrue();
-    assertThat(column("owning_org_unit_id", edited, UUID.class)).isNull();
+    assertThat(column(ShipColumn.LOCATION, edited)).isEqualTo(area18);
+    assertThat(column(ShipColumn.FITTED, edited)).isTrue();
+    assertThat(column(ShipColumn.ORG_UNIT, edited)).isNull();
     assertThat(hiddenTypes())
         .as("the hidden loaner is shown, the ended one's mark stays")
         .hasSize(1);
-    assertThat(column("fitted", touchedInWeb, Boolean.class)).isFalse();
+    assertThat(column(ShipColumn.FITTED, touchedInWeb)).isFalse();
   }
 
   @Test
@@ -530,12 +530,16 @@ class ExchangeLoanerWriteControllerTest {
         .toList();
   }
 
-  private @Nullable UUID locationOf(@NotNull UUID ship) {
-    return column("location_id", ship, UUID.class);
-  }
-
-  private <T> @Nullable T column(@NotNull String name, @NotNull UUID ship, @NotNull Class<T> type) {
-    return jdbc.queryForObject("SELECT " + name + " FROM ship WHERE id = ?", type, ship);
+  /**
+   * Reads one column of a ship row through the column's fixed query.
+   *
+   * @param column the column
+   * @param ship the ship's id
+   * @param <T> the column's Java type
+   * @return the stored value, or {@code null} for SQL {@code NULL}
+   */
+  private <T> @Nullable T column(@NotNull ShipColumn<T> column, @NotNull UUID ship) {
+    return jdbc.queryForObject(column.query(), column.type(), ship);
   }
 
   private @Nullable UUID shipOfUnit(@NotNull UUID unit) {
@@ -659,5 +663,35 @@ class ExchangeLoanerWriteControllerTest {
         mission,
         ship);
     return id;
+  }
+
+  /**
+   * A column of the {@code ship} table the tests read, each through a fixed query of its own.
+   *
+   * @param query the query selecting the column of the ship whose id it binds
+   * @param type the column's Java type
+   * @param <T> the column's Java type
+   */
+  private record ShipColumn<T>(@NotNull String query, @NotNull Class<T> type) {
+
+    /** The fitted mark. */
+    static final ShipColumn<Boolean> FITTED =
+        new ShipColumn<>("SELECT fitted FROM ship WHERE id = ?", Boolean.class);
+
+    /** The row's optimistic-lock version. */
+    static final ShipColumn<Long> VERSION =
+        new ShipColumn<>("SELECT version FROM ship WHERE id = ?", Long.class);
+
+    /** The location's id. */
+    static final ShipColumn<UUID> LOCATION =
+        new ShipColumn<>("SELECT location_id FROM ship WHERE id = ?", UUID.class);
+
+    /** The owning org unit's id. */
+    static final ShipColumn<UUID> ORG_UNIT =
+        new ShipColumn<>("SELECT owning_org_unit_id FROM ship WHERE id = ?", UUID.class);
+
+    /** The owning org unit's own counter. */
+    static final ShipColumn<Long> ORG_UNIT_VERSION =
+        new ShipColumn<>("SELECT owning_org_unit_version FROM ship WHERE id = ?", Long.class);
   }
 }

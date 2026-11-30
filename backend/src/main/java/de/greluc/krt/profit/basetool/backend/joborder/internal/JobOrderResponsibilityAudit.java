@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderActor;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
@@ -46,11 +47,11 @@ final class JobOrderResponsibilityAudit {
   static @NotNull AuditEventType createdType(
       @NotNull JobOrderType type, @NotNull JobOrderActor actor) {
     if (actor.viaClient()) {
-      return AuditEventType.JOB_ORDER_CREATED_VIA_CLIENT;
+      return JobOrderAuditEventType.JOB_ORDER_CREATED_VIA_CLIENT;
     }
     return switch (type) {
-      case MATERIAL, AUEC -> AuditEventType.JOB_ORDER_CREATED;
-      case ITEM -> AuditEventType.JOB_ORDER_ITEM_CREATED;
+      case MATERIAL, AUEC -> JobOrderAuditEventType.JOB_ORDER_CREATED;
+      case ITEM -> JobOrderAuditEventType.JOB_ORDER_ITEM_CREATED;
     };
   }
 

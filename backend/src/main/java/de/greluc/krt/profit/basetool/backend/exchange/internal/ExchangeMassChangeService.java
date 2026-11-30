@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNameDto;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
@@ -141,7 +141,7 @@ public class ExchangeMassChangeService {
                 transaction.execute(_ -> {
                   ExchangeChangeResultDto applied = run(caller, client, request, false);
                   auditRecorder.record(
-                      AuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
+                      ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
                       client.getId(),
                       client.getClientId(),
                       member,
@@ -191,7 +191,7 @@ public class ExchangeMassChangeService {
       throw new BadRequestException("The staged change set's staging time lies in the future");
     }
     if (auditRecorder.recordedSince(
-        AuditEventType.EXCHANGE_CLIENT_SUSPENDED, client.getId(), stagedAt)) {
+        ConnectedAppsAuditEventType.EXCHANGE_CLIENT_SUSPENDED, client.getId(), stagedAt)) {
       throw new AccessDeniedException("The client was suspended after the batch was staged");
     }
     boolean clientRevoked =

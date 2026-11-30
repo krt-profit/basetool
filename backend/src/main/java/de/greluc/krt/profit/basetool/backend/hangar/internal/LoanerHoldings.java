@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -34,9 +34,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.Mem
 import de.greluc.krt.profit.basetool.backend.identity.api.HomeLocationPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import java.time.Clock;
@@ -95,7 +92,7 @@ class LoanerHoldings {
   private final AuditRecorder auditRecorder;
   private final LoanerMetrics metrics;
   private final FormerLoaners formerLoaners;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
   private final HangarUnitLiveSync unitLiveSync;
   private final Clock clock;
 
@@ -201,7 +198,7 @@ class LoanerHoldings {
       regranted.add(loaner.member());
     }
     if (plan.isEmpty()) {
-      regranted.forEach(this::refreshHangar);
+      regranted.forEach(ownLiveSync::shipsChanged);
       return LoanerReconcile.NONE;
     }
     Map<UUID, Set<UUID>> removedByMember = new HashMap<>();
@@ -220,7 +217,9 @@ class LoanerHoldings {
       changes.put(member, change);
       record(member, change, trigger);
     }
-    regranted.stream().filter(member -> !changes.containsKey(member)).forEach(this::refreshHangar);
+    regranted.stream()
+        .filter(member -> !changes.containsKey(member))
+        .forEach(ownLiveSync::shipsChanged);
     metrics.count(
         trigger,
         changes.values().stream().mapToInt(change -> change.added().size()).sum(),
@@ -333,7 +332,7 @@ class LoanerHoldings {
   private void record(
       @NotNull UUID member, @NotNull MemberChange change, @NotNull LoanerTrigger trigger) {
     auditRecorder.record(
-        AuditEventType.HANGAR_LOANERS_RECONCILED,
+        HangarAuditEventType.HANGAR_LOANERS_RECONCILED,
         null,
         null,
         member,
@@ -341,17 +340,7 @@ class LoanerHoldings {
             .with("added", ids(change.added()))
             .with("removed", ids(change.removed()))
             .with("detachedUnits", change.detachedUnits()));
-    refreshHangar(member);
-  }
-
-  /**
-   * Refreshes the member's open hangar pages after the commit (REQ-HANGAR-042).
-   *
-   * @param member the member whose hangar pages refresh
-   */
-  private void refreshHangar(@NotNull UUID member) {
-    liveSync.publishAfterCommit(
-        LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), List.of(HangarUnitLiveSync.SHIPS));
+    ownLiveSync.shipsChanged(member);
   }
 
   /**

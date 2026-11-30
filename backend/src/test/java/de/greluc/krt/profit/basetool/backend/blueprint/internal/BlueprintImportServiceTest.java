@@ -20,14 +20,20 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,12 +43,13 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportStatus;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportSuggestionDto;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintMetricNames;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeys;
@@ -52,10 +59,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.FuzzyNameMatcher;
 import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,20 +95,26 @@ class BlueprintImportServiceTest {
   @Mock private GameItemRepository gameItemRepository;
   @Mock private AuditService auditService;
 
+  private FuzzyNameMatcher fuzzyMatcher;
+  private SimpleMeterRegistry meterRegistry;
   private BlueprintImportService service;
 
   @BeforeEach
   void setUp() {
+    fuzzyMatcher = spy(new FuzzyNameMatcher());
+    meterRegistry = new SimpleMeterRegistry();
     service =
         new BlueprintImportService(
             JsonMapper.builder().build(),
             blueprintProductService,
             new ProductKeys(new BlueprintNameNormalizer()),
-            new FuzzyNameMatcher(),
+            fuzzyMatcher,
             aliasRepository,
             personalBlueprintRepository,
             gameItemRepository,
-            auditService);
+            auditService,
+            meterRegistry);
+    service.registerCounters();
   }
 
   private static ResolvedProduct product(String key, String name) {
@@ -642,6 +657,113 @@ class BlueprintImportServiceTest {
     verify(blueprintProductService, never()).productsByNameKey();
   }
 
+  /** A name longer than the name columns is refused with its own message before any matching. */
+  @Test
+  void preview_aTooLongNameIsRefusedBeforeTheCatalogueIsRead() {
+    String name = "x".repeat(BlueprintExportParser.MAX_NAME_LENGTH + 1);
+    MultipartFile file = upload("{\"blueprints\":[{\"productName\":\"" + name + "\"}]}");
+
+    assertThatThrownBy(() -> service.previewImport(SUB, file))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage("error.personalBlueprint.import.nameTooLong");
+    verify(blueprintProductService, never()).productsByNameKey();
+    verifyNoInteractions(fuzzyMatcher);
+  }
+
+  /** The bound applies to the trimmed name, so a name of the full column width still imports. */
+  @Test
+  void preview_aTrimmedNameOfTheFullColumnWidthIsPreviewed() {
+    when(blueprintProductService.productsByNameKey())
+        .thenReturn(byName(List.of(product("arclight pistol", "Arclight Pistol"))));
+    String name = "x".repeat(BlueprintExportParser.MAX_NAME_LENGTH);
+
+    BlueprintImportPreviewDto preview =
+        service.previewImport(
+            SUB, upload("{\"blueprints\":[{\"productName\":\"  " + name + "  \"}]}"));
+
+    assertEquals(1, preview.total());
+    assertEquals(name, preview.entries().get(0).externalName());
+    assertEquals(BlueprintImportStatus.UNMATCHED, preview.entries().get(0).status());
+  }
+
+  /**
+   * A synthetic import with more unknown names than the budget against a large synthetic catalogue:
+   * the fuzzy search runs exactly the budget's lookups, the later names stay unmatched for the
+   * member instead of being dropped, the preview succeeds and the exhaustion is counted once.
+   */
+  @Test
+  void preview_fuzzyLookupsStopAtTheBudgetAndTheLaterNamesStayUnmatched() {
+    int budget = BlueprintImportService.MAX_FUZZY_LOOKUPS_PER_IMPORT;
+    int beyondBudget = 10;
+    int names = budget + beyondBudget;
+    int catalogueSize = 2 * budget;
+    List<ResolvedProduct> catalogue = new ArrayList<>(catalogueSize);
+    for (int i = 0; i < catalogueSize; i++) {
+      String name = catalogueName("Item", i);
+      catalogue.add(product(name.toLowerCase(Locale.ROOT), name));
+    }
+    when(blueprintProductService.productsByNameKey()).thenReturn(byName(catalogue));
+    StringBuilder json = new StringBuilder("{\"blueprints\":[");
+    for (int i = 0; i < names; i++) {
+      json.append(i > 0 ? "," : "")
+          .append("{\"productName\":\"")
+          .append(catalogueName("Itme", i))
+          .append("\"}");
+    }
+    json.append("]}");
+
+    BlueprintImportPreviewDto preview = service.previewImport(SUB, upload(json.toString()));
+
+    verify(fuzzyMatcher, times(budget))
+        .topMatches(anyString(), anyCollection(), any(), any(), anyInt(), anyDouble());
+    assertEquals(names, preview.total());
+    assertEquals(budget, preview.suggested());
+    assertEquals(beyondBudget, preview.unmatched());
+    assertEquals("catalogue item 0000", preview.entries().get(0).suggestions().get(0).productKey());
+    assertThat(preview.entries().subList(budget, names))
+        .allSatisfy(entry -> {
+          assertEquals(BlueprintImportStatus.UNMATCHED, entry.status());
+          assertThat(entry.suggestions()).isEmpty();
+        });
+    assertEquals(1.0, budgetExhaustedCount());
+  }
+
+  /** A preview whose unknown names fit the budget searches every one and counts no exhaustion. */
+  @Test
+  void preview_withinTheBudgetEveryUnknownNameIsSearchedAndNothingIsCounted() {
+    when(blueprintProductService.productsByNameKey())
+        .thenReturn(byName(List.of(product("calico legs tactical", "Calico Legs Tactical"))));
+
+    BlueprintImportPreviewDto preview =
+        service.previewImport(
+            SUB, upload("{\"blueprints\":[{\"productName\":\"Calico Legs Tacticl\"}]}"));
+
+    assertEquals(1, preview.suggested());
+    verify(fuzzyMatcher, times(1))
+        .topMatches(anyString(), anyCollection(), any(), any(), anyInt(), anyDouble());
+    assertEquals(0.0, budgetExhaustedCount());
+  }
+
+  /**
+   * Builds a synthetic catalogue-style name.
+   *
+   * @param word the middle word, a typo of it for a name the catalogue does not hold
+   * @param index the running number
+   * @return the name, e.g. {@code Catalogue Item 0042}
+   */
+  private static String catalogueName(String word, int index) {
+    return String.format(Locale.ROOT, "Catalogue %s %04d", word, index);
+  }
+
+  /**
+   * Reads the counter of previews that spent their fuzzy-lookup budget.
+   *
+   * @return the count so far
+   */
+  private double budgetExhaustedCount() {
+    return meterRegistry.counter(BlueprintMetricNames.IMPORT_FUZZY_BUDGET_EXHAUSTED).count();
+  }
+
   @Test
   void preview_aNameOfOneGuidProductMatchesUnderTheGuidKey() {
     when(blueprintProductService.productsByNameKey())
@@ -710,7 +832,7 @@ class BlueprintImportServiceTest {
     verify(personalBlueprintRepository, times(1)).save(any());
     verify(aliasRepository, times(1)).save(any(BlueprintExternalAlias.class));
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_IMPORTED), isNull(), isNull(), eq(SUB), any());
+        .record(eq(BlueprintAuditEventType.BLUEPRINT_IMPORTED), isNull(), isNull(), eq(SUB), any());
   }
 
   @Test

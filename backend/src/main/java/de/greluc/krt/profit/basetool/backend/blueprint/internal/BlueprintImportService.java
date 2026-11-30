@@ -20,13 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportStatus;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportSuggestionDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImports;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintMetricNames;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.NameResolution;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ParsedEntry;
@@ -37,6 +38,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.FuzzyNameMatcher;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -77,6 +80,13 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional(readOnly = true)
 public class BlueprintImportService implements BlueprintImports {
 
+  /**
+   * Most entries of one preview that run the fuzzy search over the whole catalogue (REQ-INV-014).
+   * An entry beyond it that needs the search is {@code UNMATCHED} without suggestions, for the
+   * member to pick by hand.
+   */
+  static final int MAX_FUZZY_LOOKUPS_PER_IMPORT = 500;
+
   /** External catalogue every import row and learned alias belongs to. */
   private static final BlueprintExternalAliasSource SOURCE = BlueprintExternalAliasSource.SCMDB;
 
@@ -91,6 +101,13 @@ public class BlueprintImportService implements BlueprintImports {
   private final PersonalBlueprintRepository personalBlueprintRepository;
   private final GameItemRepository gameItemRepository;
   private final AuditRecorder auditRecorder;
+  private final MeterRegistry meterRegistry;
+
+  /** Registers the counter of previews that spent their fuzzy-lookup budget at zero. */
+  @PostConstruct
+  void registerCounters() {
+    meterRegistry.counter(BlueprintMetricNames.IMPORT_FUZZY_BUDGET_EXHAUSTED);
+  }
 
   /**
    * Parses an uploaded export and previews how each unique blueprint resolves for {@code
@@ -99,7 +116,8 @@ public class BlueprintImportService implements BlueprintImports {
    * @param ownerUserId the {@code app_user.id} the preview is for
    * @param file the uploaded blueprint export JSON
    * @return the preview with per-name rows and per-status counts
-   * @throws BadRequestException if the file is empty, not valid JSON, or carries no blueprint array
+   * @throws BadRequestException if {@link BlueprintExportParser#parse} refuses the file: empty, too
+   *     large, not valid JSON, no blueprint array, too many entries or a name that is too long
    */
   @NotNull
   public BlueprintImportPreviewDto previewImport(
@@ -110,6 +128,9 @@ public class BlueprintImportService implements BlueprintImports {
   /**
    * Previews how each already de-duplicated entry resolves for {@code ownerUserId}, as {@link
    * #previewImport} does for an uploaded file. Nothing is persisted.
+   *
+   * <p>At most {@link #MAX_FUZZY_LOOKUPS_PER_IMPORT} entries run the fuzzy search, in the order
+   * given; a later entry that needs it is {@code UNMATCHED} without suggestions.
    *
    * @param ownerUserId the {@code app_user.id} the preview is for
    * @param parsed the entries, one per blueprint
@@ -124,15 +145,27 @@ public class BlueprintImportService implements BlueprintImports {
         parsed.stream().anyMatch(e -> e.tag() != null)
             ? blueprintProductService.scwikiKeyToProductKeyIndex()
             : Map.of();
+    BlueprintFuzzySearch fuzzy =
+        new BlueprintFuzzySearch(
+            fuzzyMatcher, productKeys, products.all(), MAX_FUZZY_LOOKUPS_PER_IMPORT);
 
     List<Resolution> resolutions = new ArrayList<>(parsed.size());
     Set<String> resolvedKeys = new HashSet<>();
     for (ParsedEntry entry : parsed) {
-      Resolution resolution = resolve(entry, products, tagIndex);
+      Resolution resolution = resolve(entry, products, tagIndex, fuzzy);
       resolutions.add(resolution);
       if (resolution.product != null) {
         resolvedKeys.add(resolution.product.productKey());
       }
+    }
+    if (fuzzy.refusedLookups() > 0) {
+      meterRegistry.counter(BlueprintMetricNames.IMPORT_FUZZY_BUDGET_EXHAUSTED).increment();
+      log.info(
+          "Blueprint import preview for ownerUserId={}: fuzzy budget of {} lookups spent, {}"
+              + " entries left unmatched without a search",
+          ownerUserId,
+          MAX_FUZZY_LOOKUPS_PER_IMPORT,
+          fuzzy.refusedLookups());
     }
 
     Set<String> ownedKeys = ownedKeys(ownerUserId, resolvedKeys);
@@ -184,7 +217,8 @@ public class BlueprintImportService implements BlueprintImports {
 
   /**
    * Resolves bare product names through the import's own matching chain — exact, alias, pack-tag
-   * strip, fuzzy suggestions — without an owner (REQ-XCH-012).
+   * strip, fuzzy suggestions — without an owner (REQ-XCH-012). Every name may run the fuzzy search;
+   * the caller bounds the number of names.
    *
    * @param names the raw product names
    * @return one resolution per name, in the order given
@@ -196,9 +230,11 @@ public class BlueprintImportService implements BlueprintImports {
       return List.of();
     }
     Products products = products();
+    BlueprintFuzzySearch fuzzy =
+        new BlueprintFuzzySearch(fuzzyMatcher, productKeys, products.all(), names.size());
     List<NameResolution> resolutions = new ArrayList<>(names.size());
     for (String name : names) {
-      Resolution resolution = resolve(new ParsedEntry(name, null, null), products, Map.of());
+      Resolution resolution = resolve(new ParsedEntry(name, null, null), products, Map.of(), fuzzy);
       resolutions.add(
           new NameResolution(resolution.status, resolution.product, resolution.suggestions));
     }
@@ -274,7 +310,7 @@ public class BlueprintImportService implements BlueprintImports {
 
     if (added + aliasesLearned + acquiredAtUpdated > 0) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_IMPORTED,
+          BlueprintAuditEventType.BLUEPRINT_IMPORTED,
           null,
           null,
           ownerUserId,
@@ -352,13 +388,16 @@ public class BlueprintImportService implements BlueprintImports {
    * @param entry the parsed name, tag and acquisition suggestion
    * @param products the master products
    * @param tagIndex lower-cased {@code scwiki_key} to product key
+   * @param fuzzy the request's fuzzy search; once its budget is spent the entry is {@code
+   *     UNMATCHED}
    * @return the resolution (status, product, suggestions)
    */
   @NotNull
   private Resolution resolve(
       @NotNull ParsedEntry entry,
       @NotNull Products products,
-      @NotNull Map<String, String> tagIndex) {
+      @NotNull Map<String, String> tagIndex,
+      @NotNull BlueprintFuzzySearch fuzzy) {
     ResolvedProduct viaTag = resolveViaTag(entry.tag(), products.byKey(), tagIndex);
     if (viaTag != null) {
       return matched(entry, BlueprintImportStatus.MATCHED, viaTag);
@@ -394,11 +433,7 @@ public class BlueprintImportService implements BlueprintImports {
     }
 
     List<BlueprintImportSuggestionDto> suggestions =
-        topSuggestions(
-            untaggedKey != null ? untaggedKey : nameKey,
-            products.all(),
-            FuzzyNameMatcher.DEFAULT_LIMIT,
-            FuzzyNameMatcher.DEFAULT_THRESHOLD);
+        fuzzy.suggest(untaggedKey != null ? untaggedKey : nameKey);
     return new Resolution(
         entry.externalName(),
         suggestions.isEmpty() ? BlueprintImportStatus.UNMATCHED : BlueprintImportStatus.SUGGESTED,
@@ -611,36 +646,4 @@ public class BlueprintImportService implements BlueprintImports {
       @Nullable ResolvedProduct product,
       @Nullable Instant suggestedAcquiredAt,
       @NotNull List<BlueprintImportSuggestionDto> suggestions) {}
-
-  /**
-   * Returns the best {@code limit} products scoring at least {@code threshold}, highest first, ties
-   * broken by product name; a domain wrapper over {@link FuzzyNameMatcher#topMatches}.
-   *
-   * @param normalizedQuery the normalized external name
-   * @param candidates the master products to score
-   * @param limit maximum number of suggestions ({@code <= 0} yields an empty list)
-   * @param threshold minimum score in {@code [0.0, 1.0]}
-   * @return the top suggestions, highest score first
-   */
-  @NotNull
-  private List<BlueprintImportSuggestionDto> topSuggestions(
-      @NotNull String normalizedQuery,
-      @NotNull List<ResolvedProduct> candidates,
-      int limit,
-      double threshold) {
-    return fuzzyMatcher
-        .topMatches(
-            normalizedQuery,
-            candidates,
-            p -> productKeys.nameKey(p.productName()),
-            Comparator.comparing(
-                ResolvedProduct::productName, Comparator.nullsLast(String::compareToIgnoreCase)),
-            limit,
-            threshold)
-        .stream()
-        .map(match ->
-            new BlueprintImportSuggestionDto(
-                match.candidate().productKey(), match.candidate().productName(), match.score()))
-        .toList();
-  }
 }

@@ -64,9 +64,9 @@ public interface ShipTypeRepository
    * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031,
    * REQ-HANGAR-036): every catalogue trigger that changes what grants loaners or which types are
    * concept ships takes it at its start, so keeping a revision, a text's mapping, applying a
-   * revision, a concept-ship override, a ship-type merge and a P4K import run one after another,
-   * each on the state the one before committed, and no member-side reconcile reads a matrix or a
-   * mark that is changing.
+   * revision, a concept-ship override, a ship-type merge and the settlement of a P4K import run one
+   * after another, each on the state the one before committed, and no member-side reconcile reads a
+   * matrix or a mark that is changing.
    *
    * @return always {@code 1}
    */
@@ -79,7 +79,8 @@ public interface ShipTypeRepository
    * Takes the global loaner-grants lock in shared mode for the transaction (REQ-HANGAR-036): every
    * hangar write that can change a member's loaners takes it at its start and waits while a
    * catalogue trigger holds it, so it reads the ship types and the matrix as that trigger commits
-   * them; such writes do not wait for each other.
+   * them; such writes do not wait for each other. A member's write bounds the wait with a
+   * transaction-local {@code lock_timeout}, which fails this statement once it runs out.
    *
    * @return always {@code 1}
    */

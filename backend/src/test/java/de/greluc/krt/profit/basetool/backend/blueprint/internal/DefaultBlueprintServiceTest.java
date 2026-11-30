@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -96,7 +96,11 @@ class DefaultBlueprintServiceTest {
     verify(provisioningService).grantDefaultsToAllUsers();
     verify(auditService)
         .record(
-            eq(AuditEventType.BLUEPRINT_DEFAULT_ADDED), any(), eq("S-38 Pistol"), isNull(), any());
+            eq(BlueprintAuditEventType.BLUEPRINT_DEFAULT_ADDED),
+            any(),
+            eq("S-38 Pistol"),
+            isNull(),
+            any());
   }
 
   @Test
@@ -148,7 +152,8 @@ class DefaultBlueprintServiceTest {
     verify(repository).delete(entity);
     verify(keyService).refresh();
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_DEFAULT_REMOVED), eq(id), any(), isNull(), any());
+        .record(
+            eq(BlueprintAuditEventType.BLUEPRINT_DEFAULT_REMOVED), eq(id), any(), isNull(), any());
   }
 
   @Test

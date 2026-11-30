@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
@@ -104,7 +104,7 @@ public class P4kImportJobService {
     payloadRepository.save(payload);
     P4kBuild build = upload.getBuild();
     auditRecorder.record(
-        AuditEventType.CATALOGUE_P4K_PREVIEW_ENQUEUED,
+        CatalogueAuditEventType.CATALOGUE_P4K_PREVIEW_ENQUEUED,
         job.getId(),
         build.version(),
         null,

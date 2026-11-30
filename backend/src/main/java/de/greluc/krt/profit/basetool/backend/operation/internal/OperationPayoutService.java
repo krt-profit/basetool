@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.operation.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.OperationAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -67,7 +67,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Expenses are reimbursed first, the remaining total is split by attendance share among PAYOUT
  * participants, and the in-game transfer fee from the {@code operation.transfer_fee_rate} system
  * setting is deducted from every gross payout. The paid-out toggle is audited as {@link
- * AuditEventType#OPERATION_PAYOUT_TOGGLED}.
+ * OperationAuditEventType#OPERATION_PAYOUT_TOGGLED}.
  */
 @Service
 @RequiredArgsConstructor
@@ -350,7 +350,11 @@ public class OperationPayoutService {
       details.with("orphanedMark", status.getId());
     }
     auditRecorder.record(
-        AuditEventType.OPERATION_PAYOUT_TOGGLED, operationId, operation.getName(), null, details);
+        OperationAuditEventType.OPERATION_PAYOUT_TOGGLED,
+        operationId,
+        operation.getName(),
+        null,
+        details);
 
     if (!orphanedMark) {
       publishPayoutNotice(operation, participantKey, wasPaidOut, paidOut);

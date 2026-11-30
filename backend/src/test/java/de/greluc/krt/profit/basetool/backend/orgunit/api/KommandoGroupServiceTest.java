@@ -28,8 +28,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Optional;
@@ -87,7 +87,7 @@ class KommandoGroupServiceTest {
     assertEquals(2, dto.sortIndex(), "appended at the end (count = 2)");
     assertEquals(squadronId, dto.squadronId());
     verify(auditService)
-        .record(eq(AuditEventType.KOMMANDO_GROUP_CREATED), any(), eq("Jagd"), eq(null), any());
+        .record(eq(RoleAuditEventType.KOMMANDO_GROUP_CREATED), any(), eq("Jagd"), eq(null), any());
   }
 
   @Test
@@ -133,7 +133,11 @@ class KommandoGroupServiceTest {
     assertEquals(1, dto.sortIndex());
     verify(auditService)
         .record(
-            eq(AuditEventType.KOMMANDO_GROUP_UPDATED), eq(groupId), eq("Renamed"), eq(null), any());
+            eq(RoleAuditEventType.KOMMANDO_GROUP_UPDATED),
+            eq(groupId),
+            eq("Renamed"),
+            eq(null),
+            any());
   }
 
   @Test
@@ -165,7 +169,7 @@ class KommandoGroupServiceTest {
     verify(kommandoGroupRepository).delete(group);
     verify(auditService)
         .record(
-            eq(AuditEventType.KOMMANDO_GROUP_DELETED),
+            eq(RoleAuditEventType.KOMMANDO_GROUP_DELETED),
             eq(groupId),
             eq("Alpha"),
             eq(null),

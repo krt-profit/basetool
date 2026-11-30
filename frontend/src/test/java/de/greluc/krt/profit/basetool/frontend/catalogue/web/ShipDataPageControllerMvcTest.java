@@ -45,7 +45,6 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
-import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collections;
@@ -220,7 +219,6 @@ class ShipDataPageControllerMvcTest {
         .andExpect(content().string(containsString("value=\"Avenger Titan\"")))
         .andExpect(content().string(containsString("value=\"Aegis Dynamics\"")))
         .andExpect(content().string(containsString("src=\"/js/catalogue/ship-data.js\"")))
-        .andExpect(PageStylesheets.content(containsString(".row-hidden-chip[hidden]")))
         .andExpect(content().string(containsString("</html>")));
   }
 

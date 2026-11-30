@@ -28,8 +28,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -74,7 +74,7 @@ class AuditQueryIntegrationTest {
             Instant.now().minus(1, ChronoUnit.DAYS),
             Instant.now().plus(1, ChronoUnit.DAYS),
             UUID.randomUUID(),
-            AuditEventType.INVENTORY_ITEM_CREATED,
+            InventoryAuditEventType.INVENTORY_ITEM_CREATED,
             "basetool-android",
             pageable);
 
@@ -87,7 +87,11 @@ class AuditQueryIntegrationTest {
         IllegalTransactionStateException.class,
         () ->
             auditService.record(
-                AuditEventType.INVENTORY_ITEM_CREATED, null, "no-tx", null, "should not persist"));
+                InventoryAuditEventType.INVENTORY_ITEM_CREATED,
+                null,
+                "no-tx",
+                null,
+                "should not persist"));
   }
 
   @Test
@@ -129,7 +133,7 @@ class AuditQueryIntegrationTest {
         AuditEvent.builder()
             .occurredAt(Instant.now())
             .domain(AuditDomain.INVENTORY)
-            .eventType(AuditEventType.INVENTORY_ITEM_CREATED)
+            .eventType(InventoryAuditEventType.INVENTORY_ITEM_CREATED)
             .actorHandle("integration-test")
             .subjectLabel("Quantanium @ Port Olisar")
             .details("qty=5.0")

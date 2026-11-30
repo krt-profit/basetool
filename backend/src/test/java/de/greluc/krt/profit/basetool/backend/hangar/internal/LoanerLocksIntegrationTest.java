@@ -19,9 +19,18 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -34,9 +43,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The two loaner lock levels under concurrency (REQ-HANGAR-036): a member-side write waits while a
- * catalogue trigger holds the loaner-grants lock, two writes of different members do not wait for
- * each other, and two writes of one member do.
+ * The two loaner lock levels under concurrency (REQ-HANGAR-036): a member-side write waits a
+ * bounded time while a catalogue trigger holds the loaner-grants lock and is refused once the bound
+ * runs out, two writes of different members do not wait for each other, two writes of one member
+ * do, and the repair run waits as long as the trigger runs.
  */
 @SpringBootTest
 class LoanerLocksIntegrationTest {
@@ -44,6 +54,7 @@ class LoanerLocksIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private MemberLoaners memberLoaners;
+  @Autowired private MeterRegistry meterRegistry;
   @Autowired private JdbcTemplate jdbc;
 
   private TransactionTemplate transactions;
@@ -71,6 +82,59 @@ class LoanerLocksIntegrationTest {
   }
 
   @Test
+  void aMemberSideWriteIsRefusedOnceATriggerHoldsTheLoanerGrantsLockPastTheBound()
+      throws Exception {
+    LockRace.Held<Integer> trigger = race.hold(null, shipTypes::lockLoanerGrants);
+    long refusedBefore = waits(HangarMetricNames.GRANTS_WAIT_REFUSED);
+    long start = System.nanoTime();
+
+    Future<Void> write = race.start(null, () -> lockMember(UUID.randomUUID()));
+
+    assertThatThrownBy(() -> LockRace.finish(write))
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(LoanerGrantsBusyException.class);
+    assertThat(Duration.ofNanos(System.nanoTime() - start))
+        .isGreaterThanOrEqualTo(LoanerLocks.GRANTS_WAIT_BOUND)
+        .isLessThan(LoanerLocks.GRANTS_WAIT_BOUND.plusSeconds(2));
+    assertThat(waits(HangarMetricNames.GRANTS_WAIT_REFUSED)).isEqualTo(refusedBefore + 1);
+    trigger.commit();
+  }
+
+  @Test
+  void theBoundCoversTheGrantsLockAlone_soTheWriteKeepsItsOwnLockTimeoutAndIsTimed() {
+    long acquiredBefore = waits(HangarMetricNames.GRANTS_WAIT_ACQUIRED);
+
+    String timeout =
+        transactions.execute(_ -> {
+          jdbc.execute("SET LOCAL lock_timeout = '250ms'");
+          memberLoaners.lock(UUID.randomUUID());
+          return jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
+        });
+
+    assertThat(timeout).isEqualTo("250ms");
+    assertThat(waits(HangarMetricNames.GRANTS_WAIT_ACQUIRED)).isEqualTo(acquiredBefore + 1);
+  }
+
+  @Test
+  void theRepairRunWaitsPastTheBoundWhileACatalogueTriggerHoldsTheLoanerGrantsLock()
+      throws Exception {
+    LockRace.Held<Integer> trigger = race.hold(null, shipTypes::lockLoanerGrants);
+
+    Future<Void> repair =
+        race.startWaiting(
+            null,
+            () -> {
+              transactions.executeWithoutResult(_ -> memberLoaners.lockWaiting(UUID.randomUUID()));
+              return null;
+            });
+    Thread.sleep(LoanerLocks.GRANTS_WAIT_BOUND.plusMillis(500).toMillis());
+
+    assertThat(repair.isDone()).as("the repair run still waits past the bound").isFalse();
+    trigger.commit();
+    LockRace.finish(repair);
+  }
+
+  @Test
   void writesOfTwoMembersShareTheGrantsLock_whileTwoWritesOfOneMemberQueue() throws Exception {
     UUID member = UUID.randomUUID();
     LockRace.Held<Void> write = race.hold(null, () -> lockMemberHere(member));
@@ -80,6 +144,21 @@ class LoanerLocksIntegrationTest {
 
     write.commit();
     LockRace.finish(sameMember);
+  }
+
+  /**
+   * Reads how many members' waits for the loaner-grants lock ended with an outcome.
+   *
+   * @param outcome {@link HangarMetricNames#GRANTS_WAIT_ACQUIRED} or {@link
+   *     HangarMetricNames#GRANTS_WAIT_REFUSED}
+   * @return the timer's count
+   */
+  private long waits(@NotNull String outcome) {
+    return meterRegistry
+        .get(HangarMetricNames.LOANER_GRANTS_WAIT)
+        .tag(MetricNames.TAG_OUTCOME, outcome)
+        .timer()
+        .count();
   }
 
   /**

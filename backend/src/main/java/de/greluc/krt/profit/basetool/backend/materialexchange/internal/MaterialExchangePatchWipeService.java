@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -72,7 +72,7 @@ public class MaterialExchangePatchWipeService implements MaterialExchangePatchWi
           LiveSyncTopic.global(LiveSyncTopicClass.MATERIALBOARD), List.of("board"));
     }
     auditRecorder.record(
-        AuditEventType.MARKET_OFFERS_ENDED_BY_PATCH,
+        MarketAuditEventType.MARKET_OFFERS_ENDED_BY_PATCH,
         patchChangeId,
         patchLabel,
         null,

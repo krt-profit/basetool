@@ -1,6 +1,6 @@
 # Activity audit logs — the unified admin audit trail
 
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-08.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 
 Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-BANK-012),
 [`observability.md`](observability.md) (the log-stream PII rule), [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md).
@@ -563,11 +563,24 @@ non-bank tab offers is still produced, so a removed type leaves the filter in th
 **Enforced by:** `AuditServiceTest`, `AuditQueryIntegrationTest`, `AuditAdminControllerSecurityTest`,
 `RoleServiceTest`, `AdminAuditLogPageControllerTest`,
 per-domain emission assertions in the service tests (for the external assignee
-`JobOrderServiceAssigneeAndListTest` `externalAssignee_*` and `JobOrderAssigneeGrantIntegrationTest`)
+`JobOrderServiceAssigneeAndListTest` `externalAssignee_*` and `JobOrderAssigneeGrantIntegrationTest`),
+`AuditEventTypeTest`, `AuditAdminControllerEventTypeBindingTest`
 · **Code:** `audit/api/AuditRecorder`,
-`audit/api/AuditService`, `audit/api/AuditEvent`, `audit/api/AuditDomain`, `audit/api/AuditEventType`,
-`audit/web/AuditAdminController`,
-`db/migration/V179` · **Decision:** [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md)
+`audit/api/AuditService`, `audit/api/AuditEvent`, `audit/api/AuditDomain`, `audit/api/AuditEventType`
+with the area enums `audit/api/*AuditEventType`, `audit/api/AuditEventTypeConverter`,
+`audit/web/AuditEventTypeFormatter`,
+`audit/web/AuditEventTypeOpenApi`, `audit/web/AuditAdminController`,
+`db/migration/V179` · **Decision:** [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md),
+[ADR-0430](../adr/0430-the-audit-event-types-are-one-enum-per-audited-area-behind-a-sealed-interface.md)
+
+#### Amendment (ADR-0430) — one enum per area
+
+The event types are one closed vocabulary, `AuditEventType`, declared area by area: each
+`AuditDomain` has its own enum (`InventoryAuditEventType` … `PatchChangeAuditEventType`), and the
+enum fixes the domain of every type it declares. A new type goes into its area's enum. A row stores
+the type's constant name, which is unique across all areas; the viewer's `eventType` filter, the
+JSON export, `AuditEventDto.eventType` and the string enum of `openapi.json` carry the same names.
+An empty `eventType` filters on nothing, and a name no area declares is a 400.
 
 #### Amendment (ADR-0298, ADR-0300, ADR-0302)
 
@@ -610,8 +623,14 @@ The coverage list holds the **Katalog** area
     an admin uploads a catalogue (subject the PREVIEW job, label the Build version, details
     `branch` and `change`), and `CATALOGUE_P4K_APPLIED` in the APPLY's own transaction (subject the
     run, label the Build version, details `branch`, `change`, `createItemsAndShips`, the counts per
-    kind and `ingredientsResolved`). The background job acts under the enqueuing admin's
-    authentication, so the APPLY names that admin as actor;
+    kind, `ingredientsResolved` and `conceptMarksPending`, the concept marks it left for its
+    settlement). The background job acts under the enqueuing admin's authentication, so the APPLY
+    names that admin as actor. `CATALOGUE_P4K_LOANERS_SETTLED` records the settlement of those marks
+    and of the members' loaners in its own transaction after the APPLY's commit (REQ-HANGAR-036,
+    ADR-0421 amendment 1): subject the run, label its Build version, details `settledBy` (`APPLY`
+    under the APPLY's admin, `REPAIR` as `system` when the daily loaner repair run makes up for a
+    failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
+    and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
     marking anyway" override, with the kind, the rows to stamp and their share in percent; and the
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
@@ -671,7 +690,7 @@ The coverage list holds the **Katalog** area
     `loanersRemoved` of the reconcile the apply runs (REQ-HANGAR-036); the mapping writes'
     `CATALOGUE_LOANER_TEXT_*` events, the pair overrides' `CATALOGUE_LOANER_PAIR_OVERRIDE_*`
     events, the override's `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` and
-    `CATALOGUE_P4K_APPLIED` end with the same three totals, every text of one confirmation by
+    `CATALOGUE_P4K_LOANERS_SETTLED` end with the same three totals, every text of one confirmation by
     selection with the totals of its one reconcile. The actor is `system` for an automatic apply,
     also when an administrator's last confirmation or "read now" started it, and the administrator
     for a release past the half-rows threshold and a rollback;
