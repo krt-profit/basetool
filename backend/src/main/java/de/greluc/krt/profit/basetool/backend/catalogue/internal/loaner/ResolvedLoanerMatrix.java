@@ -101,12 +101,24 @@ record ResolvedLoanerMatrix(@NotNull @Unmodifiable List<Row> rows, int openTexts
   @NotNull
   Set<LoanerPair> pairs() {
     Set<LoanerPair> pairs = new LinkedHashSet<>();
-    for (Row row : rows) {
-      for (UUID shipType : row.shipTypes()) {
-        row.loanerTypes().forEach(loaner -> pairs.add(new LoanerPair(shipType, loaner)));
-      }
-    }
+    rows.forEach(row -> pairs.addAll(row.pairs()));
     return pairs;
+  }
+
+  /**
+   * Lists the resolved pairs a row with the given texts and mark names; rows with the same texts
+   * read alike.
+   *
+   * @param text a row as the article writes it
+   * @return the row's pairs, empty when the revision holds no such row
+   */
+  @NotNull
+  Set<LoanerPair> pairsOf(@NotNull LoanerMatrixRowText text) {
+    return rows.stream()
+        .filter(row -> row.text().equals(text))
+        .findFirst()
+        .map(Row::pairs)
+        .orElse(Set.of());
   }
 
   /**
@@ -153,6 +165,21 @@ record ResolvedLoanerMatrix(@NotNull @Unmodifiable List<Row> rows, int openTexts
     Row {
       shipTypes = Set.copyOf(shipTypes);
       loanerTypes = Set.copyOf(loanerTypes);
+    }
+
+    /**
+     * Lists the row's resolved pairs: each ship type its ship text maps to with each loaner type
+     * its loaner texts map to.
+     *
+     * @return the pairs, each once
+     */
+    @NotNull
+    Set<LoanerPair> pairs() {
+      Set<LoanerPair> pairs = new LinkedHashSet<>();
+      for (UUID shipType : shipTypes) {
+        loanerTypes.forEach(loaner -> pairs.add(new LoanerPair(shipType, loaner)));
+      }
+      return pairs;
     }
   }
 }

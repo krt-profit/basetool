@@ -27,13 +27,13 @@ import java.util.List;
  * REQ-HANGAR-037).
  *
  * @param waiting the waiting revision and why it waits
- * @param added the rows it adds
- * @param dropped the rows of the applied revision it drops
+ * @param added the rows it adds, each with the pair overrides it affects
+ * @param dropped the rows of the applied revision it drops, each with the pair overrides it affects
  * @param impact the dry run of applying it now
  */
 @DtoMirror
 public record LoanerMatrixPendingDto(
     LoanerMatrixWaitingDto waiting,
-    List<LoanerMatrixRowText> added,
-    List<LoanerMatrixRowText> dropped,
+    List<LoanerDiffRowDto> added,
+    List<LoanerDiffRowDto> dropped,
     LoanerImpactDto impact) {}

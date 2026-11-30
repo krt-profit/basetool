@@ -126,6 +126,27 @@
     .loaner-pending > .diff-box {
         margin-inline: var(--space-4);
     }
+    /* A row's affected overrides take a line of their own below its texts. */
+    .loaner-diff-overrides {
+        display: flex;
+        flex-basis: 100%;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin: var(--space-1) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+    .loaner-diff-override {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .loaner-diff-override__effect {
+        white-space: normal;
+    }
     .loaner-pending__hint {
         margin: 0;
         padding: var(--space-3) var(--space-4);

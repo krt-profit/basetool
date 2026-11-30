@@ -33,8 +33,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerAffectedOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerApplicationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerApplyMode;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerDiffRowDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerImpactDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixAppliedDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
@@ -45,9 +47,12 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisi
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRowText;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixTextsDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerPairSetting;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerRevisionHistoryDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerRevisionState;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerWaitingReason;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.SyncRunDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import java.time.Instant;
@@ -74,6 +79,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
   private static final String OVERVIEW_URI = "/api/v1/catalog/admin/loaner-matrix";
   private static final Instant READ = Instant.parse("2026-11-24T06:00:00Z");
   private static final UUID WAITING_ID = UUID.fromString("7a11e000-0000-4000-8000-000000000001");
+  private static final UUID KRAKEN = UUID.fromString("7a11e000-0000-4000-8000-000000000002");
+  private static final UUID CARRACK = UUID.fromString("7a11e000-0000-4000-8000-000000000003");
 
   private MockMvc mockMvc;
 
@@ -166,6 +173,52 @@ class AdminLoanerMatrixPageControllerMvcTest {
     assertThat(html.indexOf("data-testid=\"loaner-matrix-banner\""))
         .as("the banner sits below the tabs")
         .isGreaterThan(html.indexOf("data-testid=\"loaner-tab-revisions\""));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theDiffBoxNamesBesideEachRowThePairOverridesItAffects() throws Exception {
+    when(backendApiClient.get(eq(OVERVIEW_URI), eq(LoanerMatrixOverviewDto.class)))
+        .thenReturn(waitingWithAffectedOverrides());
+
+    String german = revisionsTab(Locale.GERMAN);
+
+    assertThat(german)
+        .contains("class=\"loaner-diff-overrides\" data-testid=\"loaner-pending-overrides\"")
+        .contains("aria-label=\"Betroffene Paar-Einstellungen\"")
+        .contains("data-setting=\"GRANT\"")
+        .contains("data-ship-type-id=\"" + KRAKEN + "\"")
+        .contains("data-loaner-type-id=\"" + CARRACK + "\"")
+        .contains("\u201eGew\u00e4hren\u201c f\u00fcr Kraken \u2192 Carrack")
+        .containsPattern(
+            "class=\"chip loaner-diff-override__effect chip--info\"[^>]*>"
+                + "Artikel deckt danach ab \u00b7 Eintrag kann weg<")
+        .contains("data-setting=\"DO_NOT_GRANT\"")
+        .contains("\u201eNicht gew\u00e4hren\u201c f\u00fcr Pioneer \u2192 Carrack")
+        .containsPattern(
+            "class=\"chip loaner-diff-override__effect chip--warning\"[^>]*>"
+                + "Greift danach nicht mehr \u00b7 Eintrag kann weg<")
+        .contains("title=\"Sobald die Revision gilt, nennt der Artikel das Paar nicht mehr;");
+    assertThat(german.split("data-testid=\"loaner-pending-override\"", -1))
+        .as("one entry per affected override, none for the Mustang row")
+        .hasSize(3);
+    assertThat(german.indexOf("\u201eGew\u00e4hren\u201c f\u00fcr Kraken \u2192 Carrack"))
+        .as("the covered own entry stands beside its added row")
+        .isBetween(
+            german.indexOf("data-testid=\"loaner-pending-added\""),
+            german.indexOf("data-testid=\"loaner-pending-dropped\""));
+    assertThat(german.indexOf("\u201eNicht gew\u00e4hren\u201c f\u00fcr Pioneer \u2192 Carrack"))
+        .as("the lapsing switch-off stands beside its dropped row")
+        .isBetween(
+            german.indexOf("data-testid=\"loaner-pending-dropped\""),
+            german.indexOf("data-testid=\"loaner-pending-impact\""));
+
+    assertThat(revisionsTab(Locale.ENGLISH))
+        .contains("aria-label=\"Affected pair overrides\"")
+        .contains("\u201cGrant\u201d for Kraken \u2192 Carrack")
+        .contains("Covered by the article afterwards \u00b7 entry can go")
+        .contains("\u201cDo not grant\u201d for Pioneer \u2192 Carrack")
+        .contains("No longer applies afterwards \u00b7 entry can go");
   }
 
   @Test
@@ -351,8 +404,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
             new LoanerMatrixWaitingDto(waiting, LoanerWaitingReason.ROW_THRESHOLD, 0, inForce),
             List.of(),
             List.of(
-                new LoanerMatrixRowText("Hull D, E", List.of("Hull C", "Arrow"), false),
-                new LoanerMatrixRowText("Mustang", List.of("Arrow"), false)),
+                row(new LoanerMatrixRowText("Hull D, E", List.of("Hull C", "Arrow"), false)),
+                row(new LoanerMatrixRowText("Mustang", List.of("Arrow"), false))),
             new LoanerImpactDto(2, 1, 3, 1, READ)),
         new LoanerMatrixAppliedDto(inForce, application),
         2,
@@ -362,5 +415,71 @@ class AdminLoanerMatrixPageControllerMvcTest {
         0,
         0,
         List.of());
+  }
+
+  /**
+   * Builds a tab whose waiting revision covers an own entry with an added row and takes a
+   * switched-off pair with a dropped one, while another dropped row affects no override.
+   *
+   * @return the tab
+   */
+  private static LoanerMatrixOverviewDto waitingWithAffectedOverrides() {
+    LoanerMatrixRevisionDto waiting =
+        new LoanerMatrixRevisionDto(
+            WAITING_ID, "Last Updated: November 20th, 2026", READ, READ, READ, 2);
+    LoanerTypeDto kraken = new LoanerTypeDto(KRAKEN, "Kraken", ShipTypeStatus.CONCEPT_SHIP);
+    LoanerTypeDto pioneer =
+        new LoanerTypeDto(UUID.randomUUID(), "Pioneer", ShipTypeStatus.CONCEPT_SHIP);
+    LoanerTypeDto carrack = new LoanerTypeDto(CARRACK, "Carrack", ShipTypeStatus.FLIGHT_READY);
+    return new LoanerMatrixOverviewDto(
+        null,
+        null,
+        new LoanerMatrixPendingDto(
+            new LoanerMatrixWaitingDto(waiting, LoanerWaitingReason.OPEN_TEXTS, 1, null),
+            List.of(
+                new LoanerDiffRowDto(
+                    new LoanerMatrixRowText("Kraken", List.of("Polaris", "Carrack"), false),
+                    List.of(
+                        new LoanerAffectedOverrideDto(kraken, carrack, LoanerPairSetting.GRANT)))),
+            List.of(
+                new LoanerDiffRowDto(
+                    new LoanerMatrixRowText("Pioneer", List.of("Carrack"), false),
+                    List.of(
+                        new LoanerAffectedOverrideDto(
+                            pioneer, carrack, LoanerPairSetting.DO_NOT_GRANT))),
+                row(new LoanerMatrixRowText("Mustang", List.of("Arrow"), false))),
+            new LoanerImpactDto(0, 0, 0, 0, READ)),
+        null,
+        1,
+        List.of(new LoanerRevisionHistoryDto(waiting, LoanerRevisionState.WAITING, null, false)),
+        0,
+        0,
+        List.of());
+  }
+
+  /**
+   * Wraps a row of the diff box that affects no override.
+   *
+   * @param text the row as the article writes it
+   * @return the diff row
+   */
+  private static LoanerDiffRowDto row(LoanerMatrixRowText text) {
+    return new LoanerDiffRowDto(text, List.of());
+  }
+
+  /**
+   * Renders the tab „Revisionen" in a language.
+   *
+   * @param locale the language
+   * @return the page's HTML
+   * @throws Exception when the request fails
+   */
+  private String revisionsTab(Locale locale) throws Exception {
+    return mockMvc
+        .perform(get("/admin/loaner-matrix").param("lang", locale.getLanguage()).locale(locale))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 }
