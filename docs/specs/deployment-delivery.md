@@ -3777,6 +3777,22 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325).
   `.github/trivy/ignore.yaml` with its id, the `purls` or `paths` it is limited to, a `statement`
   why it does not apply and an `expired_at` no more than six months ahead; from that day on the
   scan fails on it again.
+- **The third-party runtime images are scanned too.** The same workflow, also on pull requests that
+  touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
+  monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
+  exporters, lego) and runs Trivy over each digest. Each `Scan image (<image>)` job writes the
+  number of `HIGH,CRITICAL` findings with and without a fix to the run summary and, outside pull
+  requests, the fixed ones as SARIF under `trivy-image-<image>`. The image scan is advisory: a
+  finding never fails it, because a digest moves only with the upstream rebuild, while a job that
+  cannot scan counts as a failed scheduled scan. The project's own images are gated at promotion
+  instead (REQ-OPS-024).
+- **Grafana's bundled data sources meet their minimum versions.** `scripts/check-monitoring-configs.sh`
+  starts the pinned Grafana image and refuses one whose bundled data source plugins fall below
+  `monitoring/grafana/plugin-minimums.json` (the Prometheus data source at least `13.2.6`, which fixes
+  CVE-2026-106472; Grafana `13.3.2` bundles `13.2.7`), so a Grafana bump cannot bring an older plugin
+  back unnoticed. The check starts the image with plugin preinstall off and anonymous admin on a
+  loopback port, so it reads the versions the digest bundles, not a catalog download: a Grafana
+  with egress and preinstall on may fetch a newer catalog version at startup.
 - **Dependabot alerts** report a new advisory against `main` between scans.
 
 **Acceptance**
@@ -3789,6 +3805,10 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325).
   MEDIUM finding of the backend SBOM once MEDIUM is included.
 - [ ] *Dependency review* and every `Scan (<target>)` job pass on the pull request that introduces
   them.
+- [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<image>)` job whose summary
+  counts fixed and unfixed `HIGH,CRITICAL` findings.
+- [ ] A bundled Grafana data source below its minimum version fails the monitoring config check
+  (`check-monitoring-configs.test.sh`).
 
 **Enforced by:** `.github/workflows/dependency-submission.yml` ·
 `.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
