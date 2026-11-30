@@ -185,55 +185,6 @@ class LayoutModelScopeMvcTest {
   }
 
   /**
-   * While the backend withholds the caller's Admin role, the start page exposes the step-up flag
-   * and shows the notice with the sign-in that unlocks it (REQ-SEC-082).
-   *
-   * @throws Exception if the request fails
-   */
-  @Test
-  @WithMockUser(roles = "KRT_MEMBER")
-  void renderedStartPage_withAdminWithheld_showsTheStepUpNotice() throws Exception {
-    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
-        .thenReturn(LayoutResponses.withCapabilities(LayoutResponses.adminSecondFactor(true)));
-
-    String html =
-        mockMvc
-            .perform(get("/"))
-            .andExpect(status().isOk())
-            .andExpect(model().attribute("adminSecondFactorRequired", true))
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-
-    assertThat(html)
-        .contains("data-testid=\"admin-step-up-notice\"")
-        .contains("href=\"/oauth2/authorization/keycloak?step_up=second-factor\"");
-  }
-
-  /**
-   * Without a withheld Admin role the start page shows no step-up notice.
-   *
-   * @throws Exception if the request fails
-   */
-  @Test
-  @WithMockUser(roles = "KRT_MEMBER")
-  void renderedStartPage_withoutAdminWithheld_showsNoStepUpNotice() throws Exception {
-    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
-        .thenReturn(LayoutResponses.withCapabilities(LayoutResponses.adminSecondFactor(false)));
-
-    String html =
-        mockMvc
-            .perform(get("/"))
-            .andExpect(status().isOk())
-            .andExpect(model().attribute("adminSecondFactorRequired", false))
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-
-    assertThat(html).doesNotContain("admin-step-up-notice");
-  }
-
-  /**
    * Every first argument the mocked client was called with, in call order — the backend path, or
    * the {@code CachedCatalog} constant for {@code getCached}.
    *

@@ -6808,7 +6808,7 @@ dry run by default, with a rollback file, never deleting.
   `MeControllerTest`); the bank's caller actor drops `Admin`, another member's does not
   (`DatabaseBankActorsTest`, `BankCallerTest`).
 - [x] The web shows the notice with the step-up link only while the flag is set
-  (`AdminStepUpNoticeRenderTest`, `LayoutModelScopeMvcTest`, `CapabilityFlagsAdviceTest`); the
+  (`AdminStepUpNoticeRenderTest`, `DashboardRenderMvcTest`, `CapabilityFlagsAdviceTest`); the
   authorization request carries `prompt=login` for exactly `step_up=second-factor`
   (`KeycloakAuthorizationRequestCustomizerTest`); a login drops the role-sync stamp
   (`RoleResyncOnLoginSuccessHandlerTest`).
@@ -6822,7 +6822,7 @@ dry run by default, with a rollback file, never deleting.
 `scripts/provision-keycloak-realm.test.sh`, `scripts/build-sandbox-realm.py --selftest` and
 `--check`, `CustomJwtGrantedAuthoritiesConverterTest`, `BootstrapAdminLoginIntegrationTest`,
 `UserProfileControllerTest`, `MeControllerTest`, `DatabaseBankActorsTest`, `BankCallerTest`,
-`AuthHelperServiceTest`, `AdminStepUpNoticeRenderTest`, `LayoutModelScopeMvcTest`,
+`AuthHelperServiceTest`, `AdminStepUpNoticeRenderTest`, `DashboardRenderMvcTest`,
 `CapabilityFlagsAdviceTest`, `KeycloakAuthorizationRequestCustomizerTest`,
 `RoleResyncOnLoginSuccessHandlerTest` · **Code:** `scripts/harden-keycloak-realm.py`,
 `scripts/keycloak/session-windows.json`, `scripts/keycloak/hardening_probe.py`,
