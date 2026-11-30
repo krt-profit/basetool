@@ -3,10 +3,9 @@
 - **Status:** Accepted — **amends [ADR-0404](0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md)**
   (a member may also hold a concept ship; the offered types exclude concept ships) and **amends
   [ADR-0295](0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md)**
-  (no production status per ship). Implementation pending in part: the mark, its override, the
-  type status, the holdable rule, the hangar writes, the Exchange's ship change sets and the drop
-  of the per-ship production status are built; the mission, matrix and dataset parts land with the
-  slices that build them.
+  (no production status per ship). Implementation pending in part: p4kx's non-flight-ready
+  dataset as a source, with RSI's status in concept or in production, waits for the P4K import of
+  p4kx 0.5.0; everything else is built.
 - **Date:** 2026-11-25
 - **Deciders:** @greluc
 - **Related:** REQ-P4K-080 · REQ-P4K-081 · REQ-HANGAR-015 · REQ-HANGAR-017 · ADR-0404 · ADR-0295 ·
@@ -63,7 +62,7 @@ and no override change bumps the row version the syncs check.
 ## Consequences
 
 - The Javelin leaves the pickers once an administrator sets the override *Concept ship*; until
-  the dataset slice that override is the only way to mark a type that holds a GUID.
+  the catalogue reads the dataset, that override is the only way to mark a type that holds a GUID.
 - Every surface reads one status per type: flight ready, concept ship (with RSI's status in
   concept or in production once the dataset is read) or not in the game.
 - The P4K import report and the matrix sync report list every override that contradicts their

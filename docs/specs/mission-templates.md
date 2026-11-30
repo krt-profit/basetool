@@ -104,7 +104,7 @@ refused with 403 on list and create.
   `refusedShipTypes` with `typeStatus` `CONCEPT_SHIP`, and a save keeping it passes; the editor
   names it with the chip „Konzeptschiff" in place of „Nicht im Spiel" (`MissionTemplateHttpTest`,
   `mission-refused-ship-types.test.mjs`).
-- [ ] The editor shows such a unit's type by its name with its chip, and the chip follows the
+- [x] The editor shows such a unit's type by its name with its chip, and the chip follows the
   selected type (`MissionTemplateEditorE2eTest`).
 
 
@@ -212,5 +212,5 @@ from the server-managed mission collection the write-DTO rule guards. A stale, d
   unit without its type, with its name, note, flag and frequency and the hint naming the type, and a
   create that names the refused type is refused (`MissionTemplateHttpTest`,
   `:frontend:testRefusedShipTypesJs`).
-- [ ] The create form shows the hint on the unit row and creates the mission
+- [x] The create form shows the hint on the unit row and creates the mission
   (`MissionTemplateEditorE2eTest`).

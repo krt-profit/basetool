@@ -2099,7 +2099,7 @@ OPTIMISTIC_LOCK`, and a request for the current state changes and records nothin
 the row writes the override, so a sync never carries a stale one back. A ship-type merge keeps the
 survivor's override, as it keeps its hide flag.
 
-**Type status.** `ShipTypeStatus.of` gives every type one status, and `ShipTypeDto.typeStatus`
+**Type status.** `ConceptShips#typeStatus` gives every type one status, and `ShipTypeDto.typeStatus`
 carries it to every surface: `CONCEPT_SHIP` for a concept ship, `NOT_IN_GAME` for a type without a
 P4K GUID that is no concept ship, `FLIGHT_READY` otherwise; neither the hide toggle nor a P4K
 retirement changes it. The chips read it: „Konzeptschiff" (warning) and „Nicht im Spiel"
@@ -2116,8 +2116,8 @@ sync report lists it too, and `basetool_catalogue_concept_overrides_contradicted
 
 **`/ship-data`.** Every member sees each type's chip beside its name. For administrators a chevron
 opens a row below the type with the setting „Automatisch · Konzeptschiff · Flugbereit", the sources
-line („Matrix: gewährt Loaner" while the applied matrix lists the type, „P4K-GUID: ja / nein"; the
-dataset joins it with its slice) and the chip
+line („Matrix: gewährt Loaner" while the applied matrix lists the type, „P4K-GUID: ja / nein";
+the dataset has no line while the catalogue does not hold it) and the chip
 „Widerspricht den Quellen" when the override disagrees with them. A change applies at once and
 updates the list in place with the open rows kept; it announces the global catalogue room
 (REQ-FE-010), so every open catalogue page and the frontend's ship-type caches follow without a
@@ -2126,7 +2126,7 @@ reload.
 **What a moved mark does.** Every catalogue trigger that moves the marks of types (the override,
 an applied matrix revision and a mapping edit of the applied one, a P4K GUID arriving on or leaving
 a type the matrix lists, a ship-type merge handing the merged type's matrix mark to the survivor,
-REQ-HANGAR-041; later the dataset) hands them through `ConceptMarkRecorder`
+REQ-HANGAR-041) hands them through `ConceptMarkRecorder`
 to every `ShipTypeStatusObserver` in one call (see *Observers* below), inside its own transaction
 and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to every
 `LoanerGrantsObserver` (`CatalogueTriggerEffects`, REQ-HANGAR-036); the hangar's

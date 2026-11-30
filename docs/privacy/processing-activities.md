@@ -231,7 +231,8 @@ requires it and duplicating it into further files spreads personal data for no g
 ### A11 — Connected applications (the exchange API)
 
 - **Purpose:** let an approved client on the member's own device read and write the member's own
-  blueprints, warehouse stock (personal and shared) and ships, read the member's loaners and read the anonymised open demand of the
+  blueprints, warehouse stock (personal and shared) and ships, read the member's loaners and change
+  their location, fitted mark, unit and hide mark, read the anonymised open demand of the
   member's units and the units the member directly belongs to, at the member's request; let the
   member follow the job orders of their direct units and their own assignee entries and, as a
   Logistician of the requesting unit, raise and change aUEC orders; let the member see, disconnect and undo every
