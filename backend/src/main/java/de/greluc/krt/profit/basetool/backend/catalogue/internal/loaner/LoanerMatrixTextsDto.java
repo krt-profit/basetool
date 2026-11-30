@@ -28,11 +28,13 @@ import org.jetbrains.annotations.Unmodifiable;
  * (REQ-HANGAR-029).
  *
  * @param revisionCount how many revisions are kept, for the tab „Revisionen"
+ * @param pairTypeCount how many granting types the tab „Paare" lists
  * @param counts the texts per state
  * @param texts every text, ship texts first, each kind by text
  */
 public record LoanerMatrixTextsDto(
     long revisionCount,
+    long pairTypeCount,
     @NotNull LoanerTextCountsDto counts,
     @NotNull @Unmodifiable List<LoanerMatrixTextDto> texts) {
 
@@ -40,6 +42,7 @@ public record LoanerMatrixTextsDto(
    * Copies the texts so the tab stays immutable.
    *
    * @param revisionCount how many revisions are kept
+   * @param pairTypeCount how many granting types the tab „Paare" lists
    * @param counts the texts per state
    * @param texts every text
    */

@@ -35,9 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The applied loaner matrix revision as the catalogue offers it to the other modules
- * (REQ-HANGAR-032): the pairs it grants under the grant rule ({@link LoanerGrants}, {@link
- * LoanerGrantRule}) and every resolved pair, CCU Game's reading ({@link PossibleLoanerTypes}). Both
- * read the revision through the current mappings of its texts.
+ * (REQ-HANGAR-032, REQ-HANGAR-038): the effective pairs that grant under the grant rule ({@link
+ * LoanerGrants}, {@link LoanerGrantRule}, the administrators' pair overrides applied) and every
+ * resolved pair, CCU Game's reading ({@link PossibleLoanerTypes}, no override applied). Both read
+ * the revision through the current mappings of its texts.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,13 +46,19 @@ public class AppliedLoanerMatrix implements LoanerGrants, PossibleLoanerTypes {
 
   private final LoanerMatrixApplicationRepository applications;
   private final LoanerMatrixResolver resolver;
+  private final LoanerPairOverrideRepository overrides;
   private final ShipTypeRepository shipTypes;
 
   @Override
   @Transactional(readOnly = true)
   public @NotNull Set<LoanerPair> grantedBy(@NotNull Collection<UUID> shipTypeIds) {
+    if (shipTypeIds.isEmpty()) {
+      return Set.of();
+    }
     return LoanerGrantRule.granted(
-        possibleLoaners(shipTypeIds), shipTypes, ShipType::isLoanerMatrixGrants);
+        overrides.active().effective(applied().pairs(), Set.copyOf(shipTypeIds)),
+        shipTypes,
+        ShipType::isLoanerMatrixGrants);
   }
 
   @Override

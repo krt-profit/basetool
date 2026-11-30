@@ -29,5 +29,8 @@ public enum LoanerApplyMode {
   AUTOMATIC,
 
   /** Applied by an administrator past the half-rows threshold. */
-  PAST_THRESHOLD
+  PAST_THRESHOLD,
+
+  /** An earlier kept revision an administrator put in force again (REQ-HANGAR-039). */
+  ROLLBACK
 }

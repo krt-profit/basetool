@@ -28,7 +28,12 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param locationName the ship's location, or {@code null}
  * @param fitted whether the ship is fitted
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023)
+ * @param loaner whether the row is a loaner, shown with the chip „Loaner" (REQ-HANGAR-001)
  */
 @DtoMirror
 public record SquadronShipDetailDto(
-    String ownerName, String locationName, boolean fitted, boolean relocationPending) {}
+    String ownerName,
+    String locationName,
+    boolean fitted,
+    boolean relocationPending,
+    boolean loaner) {}

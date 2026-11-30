@@ -23,6 +23,8 @@ import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toa
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { initLoanerTexts } from '/js/catalogue/loaner-texts.js';
 import { initLoanerRevisionApply } from '/js/catalogue/loaner-revision-apply.js';
+import { initLoanerRevisionRollback } from '/js/catalogue/loaner-revision-rollback.js';
+import { initLoanerPairs } from '/js/catalogue/loaner-pairs.js';
 import { initLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
 
 /** The page's path; `/read` below it reads the article at once. */
@@ -31,8 +33,8 @@ const PAGE_URL = '/admin/loaner-matrix';
 /** The HTTP status the backend answers while a sync or import holds the lock. */
 const CONFLICT = 409;
 
-/** A read may keep a revision with new texts, which both tabs show. */
-const REFRESH = ['loaner-revisions', 'loaner-texts'];
+/** A read may keep and apply a revision, which every tab shows. */
+const REFRESH = ['loaner-revisions', 'loaner-texts', 'loaner-pairs'];
 
 /**
  * Shows the toast naming what a "read now" came to (REQ-HANGAR-025).
@@ -59,10 +61,11 @@ function announceOutcome(result) {
 }
 
 /**
- * Wires the page „Loaner-Matrix" (REQ-HANGAR-026, REQ-HANGAR-029): "read now" with its outcome
- * toast, the texts with their type pickers, the release of a revision past the half-rows threshold
- * (REQ-HANGAR-031), and the `catalogue-admin` room every read, mapping and apply announces in, on
- * which the tab shown refreshes in place.
+ * Wires the page „Loaner-Matrix" (REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-040): "read now" with
+ * its outcome toast, the texts with their type pickers, the release of a revision past the
+ * half-rows threshold (REQ-HANGAR-031), the rollback to an earlier kept revision (REQ-HANGAR-039),
+ * the pair overrides (REQ-HANGAR-038), and the `catalogue-admin` room every read, mapping,
+ * override and apply announces in, on which the tab shown refreshes in place.
  */
 function initLoanerMatrix() {
     const sections = krtPageSections.create({
@@ -74,6 +77,7 @@ function initLoanerMatrix() {
         sections: {
             'loaner-revisions': { container: '#loaner-revisions', fragmentValue: 'revisions' },
             'loaner-texts': { container: '#loaner-texts', fragmentValue: 'texts' },
+            'loaner-pairs': { container: '#loaner-pairs', fragmentValue: 'pairs' },
         },
         pageUrl() {
             return window.location.pathname;
@@ -85,6 +89,8 @@ function initLoanerMatrix() {
     initLoanerTypePickers();
     initLoanerTexts(sections);
     initLoanerRevisionApply(sections);
+    initLoanerRevisionRollback(sections);
+    initLoanerPairs(sections);
 
     const button = /** @type {HTMLButtonElement | null} */ (
         document.getElementById('loaner-read-now')

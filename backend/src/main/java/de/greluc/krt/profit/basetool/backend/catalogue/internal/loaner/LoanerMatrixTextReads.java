@@ -51,6 +51,7 @@ public class LoanerMatrixTextReads {
   private final LoanerMatrixRevisionRepository revisions;
   private final LoanerMatrixRowRepository rows;
   private final ShipTypeRepository shipTypes;
+  private final LoanerPairsService pairs;
 
   /**
    * Reads every text with its mapping, proposal and state, and the counts per state.
@@ -65,7 +66,7 @@ public class LoanerMatrixTextReads {
             .sorted(LoanerTextView.TEXT_ORDER)
             .map(view::toDto)
             .toList();
-    return new LoanerMatrixTextsDto(revisions.count(), counts(all), all);
+    return new LoanerMatrixTextsDto(revisions.count(), pairs.grantingTypeCount(), counts(all), all);
   }
 
   /**

@@ -838,10 +838,14 @@ public enum AuditEventType {
   /** An admin mapped an ignored loaner matrix text to ship types (REQ-HANGAR-027). */
   CATALOGUE_LOANER_TEXT_UNIGNORED(AuditDomain.CATALOGUE),
   /**
-   * A kept loaner matrix revision came into force, automatically or by an admin past the half-rows
-   * threshold, with its {@code mode} (REQ-HANGAR-031).
+   * A kept loaner matrix revision came into force, automatically, past the threshold or rolled back
+   * to by an admin, with its {@code mode} (REQ-HANGAR-031, REQ-HANGAR-039).
    */
   CATALOGUE_LOANER_REVISION_APPLIED(AuditDomain.CATALOGUE),
+  /** An admin set a loaner pair to grant or not to grant (REQ-HANGAR-038). */
+  CATALOGUE_LOANER_PAIR_OVERRIDE_SET(AuditDomain.CATALOGUE),
+  /** An admin set a loaner pair back to automatic (REQ-HANGAR-038). */
+  CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED(AuditDomain.CATALOGUE),
   /** An admin created a material. */
   CATALOGUE_MATERIAL_CREATED(AuditDomain.CATALOGUE),
   /** An admin edited a material. */

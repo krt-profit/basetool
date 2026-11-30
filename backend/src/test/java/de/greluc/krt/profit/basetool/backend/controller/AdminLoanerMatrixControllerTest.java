@@ -24,6 +24,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,9 +48,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * {@link AdminLoanerMatrixController} is admin-only, lists the kept revisions without their raw
- * bodies and answers the waiting revision and its release past the threshold (REQ-HANGAR-026,
- * REQ-HANGAR-031, REQ-HANGAR-033).
+ * {@link AdminLoanerMatrixController} and the pair routes are admin-only, list the kept revisions
+ * without their raw bodies and answer the waiting revision, its release past the threshold, the
+ * rollback and the pair overrides (REQ-HANGAR-026, REQ-HANGAR-031, REQ-HANGAR-033,
+ * REQ-HANGAR-038…040).
  */
 @SpringBootTest
 class AdminLoanerMatrixControllerTest {
@@ -94,6 +96,53 @@ class AdminLoanerMatrixControllerTest {
             post(BASE + "/revisions/{id}/apply", UUID.randomUUID())
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void anOfficerCanNeitherRollBackNorReadOrSetThePairs() throws Exception {
+    mockMvc
+        .perform(
+            get(BASE + "/revisions/{id}/impact", UUID.randomUUID())
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            post(BASE + "/revisions/{id}/rollback", UUID.randomUUID())
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            get(BASE + "/pairs")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER"))))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            put(BASE + "/pairs")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OFFICER")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"shipTypeId\":\""
+                        + UUID.randomUUID()
+                        + "\",\"loanerTypeId\":\""
+                        + UUID.randomUUID()
+                        + "\",\"setting\":\"GRANT\",\"version\":null}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void anUnknownRevisionCannotBeRolledBackTo_andAPairNeedsItsTypesAndSetting() throws Exception {
+    mockMvc
+        .perform(
+            post(BASE + "/revisions/{id}/rollback", UUID.randomUUID())
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(
+            put(BASE + "/pairs")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"shipTypeId\":\"" + UUID.randomUUID() + "\",\"version\":null}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

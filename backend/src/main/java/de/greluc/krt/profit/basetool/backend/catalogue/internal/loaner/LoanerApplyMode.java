@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 /**
  * How a kept revision of the loaner matrix came into force, recorded on its application and as the
- * {@code mode} of {@code CATALOGUE_LOANER_REVISION_APPLIED} (REQ-HANGAR-031).
+ * {@code mode} of {@code CATALOGUE_LOANER_REVISION_APPLIED} (REQ-HANGAR-031, REQ-HANGAR-039).
  */
 public enum LoanerApplyMode {
 
@@ -31,5 +31,8 @@ public enum LoanerApplyMode {
   /**
    * Applied by an administrator although it drops more than half of the applied revision's rows.
    */
-  PAST_THRESHOLD
+  PAST_THRESHOLD,
+
+  /** An earlier kept revision an administrator put in force again. */
+  ROLLBACK
 }

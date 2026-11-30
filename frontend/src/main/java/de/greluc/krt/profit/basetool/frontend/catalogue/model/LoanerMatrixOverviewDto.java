@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * @param revisionCount how many revisions are kept
  * @param revisions the newest kept revisions with their states, newest first
  * @param textCount how many distinct texts the kept revisions hold, for the tab „Texte"
+ * @param pairTypeCount how many granting types the tab „Paare" lists
  * @param openTexts the newest revision's texts that wait for a confirmation, in the article's order
  */
 @DtoMirror
@@ -46,9 +47,10 @@ public record LoanerMatrixOverviewDto(
     long revisionCount,
     List<LoanerRevisionHistoryDto> revisions,
     long textCount,
+    long pairTypeCount,
     List<LoanerMatrixTextDto> openTexts) {
 
   /** The overview shown when the backend is unreachable: no read, no revision, no text. */
   public static final LoanerMatrixOverviewDto EMPTY =
-      new LoanerMatrixOverviewDto(null, null, null, null, 0, List.of(), 0, List.of());
+      new LoanerMatrixOverviewDto(null, null, null, null, 0, List.of(), 0, 0, List.of());
 }

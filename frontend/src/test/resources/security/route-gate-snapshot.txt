@@ -42,8 +42,12 @@
 /admin/items/list GET -> AdminItemsController#items gate=class:hasRole('ADMIN') layout=no
 /admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix GET -> AdminLoanerMatrixPageController#page gate=class:hasRole('ADMIN') layout=yes
+/admin/loaner-matrix/pairs GET -> AdminLoanerMatrixPageController#pairs gate=class:hasRole('ADMIN') layout=yes
+/admin/loaner-matrix/pairs POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#setPairOverride gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/read POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#readNow gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/revisions/{id}/apply POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#applyRevision gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/revisions/{id}/impact GET headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#rollbackImpact gate=class:hasRole('ADMIN') layout=no
+/admin/loaner-matrix/revisions/{id}/rollback POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#rollback gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/ship-types GET headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#shipTypes gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/texts GET -> AdminLoanerMatrixPageController#texts gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/texts/confirm POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#confirmTexts gate=class:hasRole('ADMIN') layout=no

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.squadron;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
@@ -31,15 +32,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerPair;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -64,7 +71,9 @@ import org.springframework.data.domain.Pageable;
 class HangarUnitOverviewServiceTest {
 
   @Mock private ShipRepository shipRepository;
+  @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private ShipTypeMapper shipTypeMapper;
+  @Mock private LoanerGrants loanerGrants;
   @Mock private RequestScopeResolver requestScopeResolver;
   @Mock private AccessGateService accessGateService;
   @Mock private HangarRelocationGuard relocationGuard;
@@ -76,10 +85,75 @@ class HangarUnitOverviewServiceTest {
     overviewService =
         new HangarUnitOverviewService(
             shipRepository,
+            shipTypeRepository,
             shipTypeMapper,
+            loanerGrants,
             requestScopeResolver,
             accessGateService,
             relocationGuard);
+  }
+
+  @Test
+  void getSquadronOverview_namesTheLoanersOfATypeRow_andMarksALoanerInTheOwnerRows() {
+    UUID squadronId = UUID.randomUUID();
+    Pageable pageable = PageRequest.of(0, 20);
+    when(requestScopeResolver.currentUnitOverviewScope())
+        .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
+    ShipType arrow = shipType("Arrow");
+    when(shipRepository.countShipsByType(false, squadronId, Set.of(), null, pageable))
+        .thenReturn(
+            new PageImpl<>(List.<Object[]>of(new Object[] {arrow, 2L, 1L, 1L}), pageable, 1));
+    Ship own = shipOf(arrow, "ada", squadronId);
+    Ship loaner = shipOf(arrow, "bob", squadronId);
+    loaner.setOrigin(ShipOrigin.LOANER);
+    when(accessGateService.canActAsOfficerInOwner(squadronId)).thenReturn(true);
+    when(shipRepository.findByShipTypeInScoped(List.of(arrow), false, squadronId, Set.of()))
+        .thenReturn(List.of(own, loaner));
+
+    SquadronShipOverviewDto row =
+        overviewService.getSquadronOverview(pageable, true, null).getContent().getFirst();
+
+    assertThat(row.count()).as("an own Arrow and a loaner").isEqualTo(2L);
+    assertThat(row.loanerCount()).isEqualTo(1L);
+    assertThat(row.details())
+        .extracting(SquadronShipDetailDto::ownerName, SquadronShipDetailDto::loaner)
+        .containsExactly(tuple("ada", false), tuple("bob", true));
+  }
+
+  @Test
+  void getConceptShips_namesTheLoanersEachConceptTypeGrants_inNameOrder() {
+    UUID squadronId = UUID.randomUUID();
+    when(requestScopeResolver.currentUnitOverviewScope())
+        .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
+    ShipType kraken = shipType("Kraken");
+    ShipType odin = shipType("Odin");
+    ShipType idris = shipType("Idris");
+    ShipType polaris = shipType("Polaris");
+    ShipType mole = shipType("Mole");
+    when(shipRepository.countConceptShipsByType(false, squadronId, Set.of(), null))
+        .thenReturn(
+            List.of(
+                new ShipTypeCount(idris, 1L),
+                new ShipTypeCount(kraken, 2L),
+                new ShipTypeCount(odin, 1L)));
+    when(loanerGrants.grantedBy(List.of(idris.getId(), kraken.getId(), odin.getId())))
+        .thenReturn(
+            Set.of(
+                new LoanerPair(kraken.getId(), polaris.getId()),
+                new LoanerPair(kraken.getId(), mole.getId()),
+                new LoanerPair(odin.getId(), polaris.getId())));
+    when(shipTypeRepository.findAllById(Set.of(polaris.getId(), mole.getId())))
+        .thenReturn(List.of(polaris, mole));
+    ShipTypeDto polarisDto = dto(polaris);
+    ShipTypeDto moleDto = dto(mole);
+    when(shipTypeMapper.toDto(polaris)).thenReturn(polarisDto);
+    when(shipTypeMapper.toDto(mole)).thenReturn(moleDto);
+
+    List<SquadronConceptShipDto> rows = overviewService.getConceptShips(false, null);
+
+    assertThat(rows)
+        .extracting(SquadronConceptShipDto::grants)
+        .containsExactly(List.of(), List.of(moleDto, polarisDto), List.of(polarisDto));
   }
 
   @Test
@@ -90,7 +164,7 @@ class HangarUnitOverviewServiceTest {
         .thenReturn(new ScopePredicate(false, squadronId, Set.of()));
     ShipType fighter = shipType("Fighter");
     Page<Object[]> counts =
-        new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 1L, 1L}), pageable, 1);
+        new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 1L, 1L, 0L}), pageable, 1);
     when(shipRepository.countShipsByType(false, squadronId, Set.of(), null, pageable))
         .thenReturn(counts);
     Ship inScopeShip = shipOf(fighter, "pilot", squadronId);
@@ -119,7 +193,8 @@ class HangarUnitOverviewServiceTest {
     ShipType fighter = shipType("Fighter");
     when(shipRepository.countShipsByType(
             eq(false), isNull(), eq(Set.of(reachedUnit, foreignUnit)), isNull(), eq(pageable)))
-        .thenReturn(new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 3L, 0L}), pageable, 1));
+        .thenReturn(
+            new PageImpl<>(List.<Object[]>of(new Object[] {fighter, 3L, 0L, 0L}), pageable, 1));
     Ship reached = shipOf(fighter, "reached", reachedUnit);
     Ship foreign = shipOf(fighter, "foreign", foreignUnit);
     Ship ownerless = shipOf(fighter, "ownerless", null);
@@ -212,6 +287,7 @@ class HangarUnitOverviewServiceTest {
     assertThat(overviewService.getConceptShips(true, null)).isEmpty();
     verify(shipRepository, never())
         .findByShipTypeInScoped(anyList(), anyBoolean(), any(), anyCollection());
+    verify(loanerGrants, never()).grantedBy(anyCollection());
   }
 
   private static @NotNull ShipType shipType(@NotNull String name) {
@@ -220,6 +296,10 @@ class HangarUnitOverviewServiceTest {
     type.setP4kUuid(UUID.randomUUID());
     type.setName(name);
     return type;
+  }
+
+  private static @NotNull ShipTypeDto dto(@NotNull ShipType type) {
+    return new ShipTypeDto(type.getId(), type.getName(), null, null, BigDecimal.ZERO, false);
   }
 
   private static @NotNull Ship shipOf(

@@ -596,8 +596,10 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
 
   /**
    * Aggregates the ships in scope by type for the squadron overview: rows of {@code [ShipType,
-   * totalCount, fittedCount]} ordered by ship-type name. Concept ships are left out of the rows and
-   * their counts; {@link #countConceptShipsByType} counts them (REQ-P4K-081).
+   * totalCount, fittedCount, loanerCount]} ordered by ship-type name. A loaner counts as a ship of
+   * its type in its own org unit, and {@code loanerCount} says how many of a row's ships are
+   * loaners (REQ-HANGAR-001). Concept ships are left out of the rows and their counts; {@link
+   * #countConceptShipsByType} counts them (REQ-P4K-081).
    *
    * <p>The count query counts distinct ship types, so the page metadata reflects groups.
    *
@@ -607,12 +609,14 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @param query optional case-insensitive contains-filter on ship-type/manufacturer name; {@code
    *     null} returns every type in scope
    * @param pageable page request (sortable by {@code shipType.name})
-   * @return one row per ship type: {@code [ShipType, totalCount, fittedCount]}
+   * @return one row per ship type: {@code [ShipType, totalCount, fittedCount, loanerCount]}
    */
   @Query(
       value =
           """
-          SELECT s.shipType, COUNT(s), SUM(CASE WHEN s.fitted = true THEN 1 ELSE 0 END)
+          SELECT s.shipType, COUNT(s), SUM(CASE WHEN s.fitted = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER
+          THEN 1 ELSE 0 END)
           FROM Ship s LEFT JOIN s.shipType.manufacturer m
           WHERE
           """
@@ -679,6 +683,18 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
           + " WHERE s.shipType.id = :shipTypeId")
   List<@Nullable UUID> findOrgUnitIdsByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists the org units that hold a concept ship (REQ-P4K-081), for the unit hangar live sync of a
+   * catalogue trigger that may change what concept ships grant (ADR-0260).
+   *
+   * @return the distinct org unit ids, with one {@code null} entry when a concept ship has no unit;
+   *     empty when no member holds a concept ship
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o WHERE s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<@Nullable UUID> findOrgUnitIdsOfConceptShips();
 
   /**
    * Returns the ships of the given types within the caller's scope, for the squadron-overview

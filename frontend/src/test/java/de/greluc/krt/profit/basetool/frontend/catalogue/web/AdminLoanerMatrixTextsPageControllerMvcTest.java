@@ -98,7 +98,7 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
     when(backendApiClient.get(eq(BASE_URI), eq(LoanerMatrixOverviewDto.class)))
         .thenReturn(
             new LoanerMatrixOverviewDto(
-                null, null, null, null, 1, List.of(), 3, List.of(openText(), groupedText())));
+                null, null, null, null, 1, List.of(), 3, 0, List.of(openText(), groupedText())));
 
     String html =
         mockMvc
@@ -129,7 +129,7 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
     when(backendApiClient.get(eq(BASE_URI + "/texts"), eq(LoanerMatrixTextsDto.class)))
         .thenReturn(
             new LoanerMatrixTextsDto(
-                2, new LoanerTextCountsDto(1, 0, 0, 1), List.of(openText(), restingText())));
+                2, 0, new LoanerTextCountsDto(1, 0, 0, 1), List.of(openText(), restingText())));
 
     String html =
         mockMvc
@@ -158,7 +158,8 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
   void theTextsFragmentRendersOnlyTheTab() throws Exception {
     when(backendApiClient.get(eq(BASE_URI + "/texts"), eq(LoanerMatrixTextsDto.class)))
         .thenReturn(
-            new LoanerMatrixTextsDto(0, new LoanerTextCountsDto(1, 0, 0, 0), List.of(openText())));
+            new LoanerMatrixTextsDto(
+                0, 0, new LoanerTextCountsDto(1, 0, 0, 0), List.of(openText())));
 
     String html =
         mockMvc

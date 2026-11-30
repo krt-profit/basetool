@@ -255,9 +255,12 @@ the Spring `Trigger` `LoanerMatrixReadTrigger` and `LoanerMatrixReadNow` the adm
 revision (`loaner_matrix_text`), `LoanerTextMappings` holds the administrator's mapping writes and
 `LoanerTextProposals` proposes types through the hangar import's `ShipTypeMatcher`, which lies in
 `catalogue.api`; `LoanerMatrixApplications` applies a revision as a whole and `LoanerMatrixMarks`
-keeps the matrix's share of the concept mark on `ship_type`, and `AppliedLoanerMatrix` offers the
-revision in force to the hangar through `catalogue.api.LoanerGrants` and `PossibleLoanerTypes`
-(REQ-HANGAR-021…033,
+keeps the matrix's share of the concept mark on `ship_type`; `LoanerPairOverrides` holds the
+administrators' per-pair overrides (`loaner_pair_override`) and `LoanerPairsService` reads the tab
+„Paare", `LoanerRollbackTargets` names the revisions a rollback may put in force again and
+`LoanerRevisionImpacts` computes the dry run of a pending revision or a rollback; and
+`AppliedLoanerMatrix` offers the revision in force, its effective pairs, to the hangar through
+`catalogue.api.LoanerGrants` and `PossibleLoanerTypes` (REQ-HANGAR-021…033, REQ-HANGAR-038…040,
 [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which
@@ -365,7 +368,7 @@ The platform modules reach the domains only through SPIs they own and the domain
 | `supply.api.NeedPriceAudience` | who may read a need's maximum price and purchase progress beyond the raising unit | purchasing (`PurchasingNeedPriceAudience`) |
 | `catalogue.api.LocationUsage` | whether any row of a module still references a location, so the catalogue refuses to delete it; the first usage by position that says yes names the refusal | hangar (`ShipLocationUsage`), refinery (`RefineryLocationUsage`) |
 | `catalogue.api.ShipTypeStatusObserver` | a ship type's status changed by a catalogue trigger (a concept mark set or lifted, REQ-P4K-081), inside the trigger's transaction | hangar (`HangarTypeStatusLiveSync`, which refreshes the open unit overviews), exchange (`ExchangeShipTypeStatusFeed`, which re-announces the type's ships in the ship feed, REQ-XCH-017) |
-| `catalogue.api.LoanerGrantsObserver` | a catalogue trigger (concept mark, override, revision, mapping, ship-type merge) moved the loaner grants, after the status observers and inside the trigger's transaction; the totals it returns go into the trigger's own audit event (REQ-HANGAR-036) | hangar (`HangarCatalogueLoaners`, which reconciles the holders of the moved types through `LoanerHoldings` and sends one notice per member) |
+| `catalogue.api.LoanerGrantsObserver` | a catalogue trigger (concept mark, override, revision, mapping, pair override, ship-type merge) moved the loaner grants, after the status observers and inside the trigger's transaction; the totals it returns go into the trigger's own audit event (REQ-HANGAR-036) | hangar (`HangarCatalogueLoaners`, which reconciles the holders of the moved types through `LoanerHoldings` and sends one notice per member; `HangarLoanerGrantsLiveSync`, which refreshes the open unit overviews of every unit holding a concept ship, REQ-HANGAR-013) |
 | `catalogue.api.LoanerImpactPreview` | what applying a waiting loaner matrix revision would do to the members' loaners, for the dry run (REQ-HANGAR-037) | hangar (`HangarLoanerPreview`) |
 | `platform.api.UserErasureParticipant` | a module's part of the account deletion: its rows removed, reassigned to the fallback admin or unlinked, by phase (`DELETE`, `REASSIGN`, `UNLINK`) and position, inside the deletion's one transaction; the counts it returns feed the deletion's audit rows | materialexchange, inventory, hangar, personalinventory, blueprint, notification (`DELETE`); mission, refinery (`REASSIGN`); mission, joborder, supply (`UNLINK`) |
 | `platform.api.HandleAnonymisationParticipant` | a module's part of the granted Art. 17 handle anonymisation: the handle snapshots of its tables replaced by the sentinel, by position, inside the anonymisation's one transaction; the counts it returns feed the marker rows, and a participant records its own marker | audit (`AuditHandleAnonymisation`), bank (`BankHandleAnonymisation`), joborder (`JobOrderHandleAnonymisation`) |

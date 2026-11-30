@@ -34,7 +34,8 @@ import org.springframework.stereotype.Component;
  * transaction and under the exclusive loaner-grants lock (REQ-P4K-081, REQ-HANGAR-036): the concept
  * marks it moved go to the status observers and are recorded ({@link ConceptMarkRecorder}), then
  * the trigger goes to every {@link LoanerGrantsObserver}, which brings the members' loaners in line
- * and tells each member once.
+ * and tells each member once. The open loaner matrix pages refresh after the commit, since every
+ * trigger can move what the tab „Paare" lists and flags (REQ-HANGAR-040).
  */
 @Component
 @RequiredArgsConstructor
@@ -44,6 +45,8 @@ public class CatalogueTriggerEffects {
 
   /** The modules that keep loaners, the hangar. */
   private final List<LoanerGrantsObserver> loanerObservers;
+
+  private final CatalogueAdminLiveSync liveSync;
 
   /**
    * Settles one trigger.
@@ -58,11 +61,33 @@ public class CatalogueTriggerEffects {
       @NotNull LoanerGrantTrigger trigger,
       @NotNull ConceptMarkCause cause,
       @NotNull List<MovedMark> moved) {
-    List<ShipTypeStatusChange> changes = conceptMarkRecorder.record(cause, moved);
+    return tellLoanerObservers(trigger, conceptMarkRecorder.record(cause, moved));
+  }
+
+  /**
+   * Settles one trigger that moves no concept mark, such as a loaner pair override.
+   *
+   * @param trigger the trigger, as the loaner observers hear it
+   * @return what the trigger did to the members' loaners, for its own audit event
+   */
+  public @NotNull LoanerGrantOutcome settle(@NotNull LoanerGrantTrigger trigger) {
+    return tellLoanerObservers(trigger, List.of());
+  }
+
+  /**
+   * Hands the trigger to every loaner observer once.
+   *
+   * @param trigger the trigger
+   * @param changes the status changes it moved
+   * @return the sum of what the observers changed
+   */
+  private @NotNull LoanerGrantOutcome tellLoanerObservers(
+      @NotNull LoanerGrantTrigger trigger, @NotNull List<ShipTypeStatusChange> changes) {
     LoanerGrantOutcome outcome = LoanerGrantOutcome.NONE;
     for (LoanerGrantsObserver observer : loanerObservers) {
       outcome = outcome.plus(observer.loanerGrantsChanged(trigger, changes));
     }
+    liveSync.loanerMatrixChanged();
     return outcome;
   }
 }

@@ -24,14 +24,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One kept revision as the revision history of the page „Loaner-Matrix" lists it (REQ-HANGAR-026,
- * REQ-HANGAR-033).
+ * REQ-HANGAR-033, REQ-HANGAR-039).
  *
  * @param revision the revision without its raw body
  * @param state „Wartet", „Angewendet" or „Früher angewendet", or {@code null} for a revision that
  *     was never applied and no longer waits
  * @param lastApplied when and how it was last applied, or {@code null} when it never was
+ * @param applicable whether „Diese Revision anwenden" may put it in force again: it is neither in
+ *     force nor pending and every text of it is resolved
  */
 public record LoanerRevisionHistoryDto(
     @NotNull LoanerMatrixRevisionDto revision,
     @Nullable LoanerRevisionState state,
-    @Nullable LoanerApplicationDto lastApplied) {}
+    @Nullable LoanerApplicationDto lastApplied,
+    boolean applicable) {}
