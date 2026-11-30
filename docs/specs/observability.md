@@ -4409,10 +4409,15 @@ alerts never carry `source="P4K"`.
   audited one event per change.
 - **Flagged loaner matrix states.** `basetool_loaner_matrix_flags{kind}` (`LoanerMatrixFlagGauges`,
   REQ-HANGAR-027) counts the states the page „Loaner-Matrix" flags, read on every sample; `kind` is
-  a bounded enum. `kind="mapping_resting"` counts the confirmed loaner texts that rest because a
-  type they map to is no longer a flight-ready game type, registered at zero at start. The pair
-  overrides' kinds join with their slice. The dashboard shows it in the row „Loaner" below. It has
-  no alert: a resting mapping is a state for an administrator to look at, and it grants nothing.
+  a bounded enum, every kind registered at zero at start. `kind="mapping_resting"` counts the
+  confirmed loaner texts that rest because a type they map to is no longer a flight-ready game
+  type; `pair_resting` the pairs in force on the tab „Paare" that rest because their loaner is no
+  flight-ready game type or their granting type no concept ship; `override_covered` the pair
+  overrides set to *Grant* that the applied revision names by now; `override_no_longer_applies`
+  the pairs set to *Do not grant* that the applied or the waiting revision no longer names
+  (REQ-HANGAR-038). The dashboard shows it in the row „Loaner" below. It has no alert: a flagged
+  state is for an administrator to look at, and a resting pair grants nothing. **Enforced by:**
+  `LoanerMatrixFlagGaugesTest`.
 - **The waiting loaner matrix revision.** `basetool_loaner_matrix_revision_waiting_age_seconds{reason}`
   and `basetool_loaner_matrix_open_texts` (`LoanerMatrixWaitingGauges`, REQ-HANGAR-033), read on
   every sample: how long the newest kept revision has waited since its first read while it waits
@@ -4427,10 +4432,11 @@ alerts never carry `source="P4K"`.
 - **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`,
   REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or removes
   (`change="removed"`); `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
-  `concept_mark`, `revision`, `mapping`, `override`, `erasure`; the merges and the daily repair run
-  join with their slices), and every series is registered at zero at start. `LoanerMassRemoval`
-  (`warning`) fires when catalogue triggers (`concept_mark`, `override`, `revision`, `mapping`,
-  `merge`) remove more than 20 loaners within an hour, for 5 minutes; the members' own writes,
+  `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`; the merges and the
+  daily repair run join with their slices), and every series is registered at zero at start. A
+  rollback counts as `revision`. `LoanerMassRemoval` (`warning`) fires when catalogue triggers
+  (`concept_mark`, `override`, `pair_override`, `revision`, `mapping`, `merge`) remove more than 20
+  loaners within an hour, for 5 minutes; the members' own writes,
   Exchange writes and erasures do not count. Panel 21 of the row „Loaner" shows the changes per
   hour by trigger. **Enforced by:** `LoanerReconcileIntegrationTest`,
   `tests/loaner_mass_removal_test.yml`.

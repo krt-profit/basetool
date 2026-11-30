@@ -20,10 +20,10 @@ spec with their slices; until then a loaner row reads as a ship of its type with
 ### REQ-HANGAR-034 — A member holds a loaner of each type their concept ships grant, once
 
 A member holds a loaner of type L when at least one of their own ships has a type that is a concept
-ship (REQ-P4K-081) and whose row in the applied matrix revision grants L under the current
-mappings: `LoanerGrants#grantedBy`, the pairs whose ship type is a concept ship and whose loaner
-type is a flight-ready game type (`LoanerTargets`, REQ-HANGAR-032). Nothing is held before the first
-applied revision.
+ship (REQ-P4K-081) and whose effective pairs grant L under the current mappings and the
+administrators' pair overrides: `LoanerGrants#grantedBy`, the effective pairs (REQ-HANGAR-038)
+whose ship type is a concept ship and whose loaner type is a flight-ready game type
+(`LoanerTargets`, REQ-HANGAR-032). Nothing is held before the first applied revision.
 
 - **No stacking.** At most one loaner of each type, however many of the member's ships grant it.
 - **Beside an own ship.** An own ship of type L does not suppress the loaner; both are held.
@@ -97,8 +97,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   erasure deletes the member's loaners with the ships (`ERASURE`, counted, no reconcile).
 - **Catalogue triggers**, each reconciling every member who holds a loaner or a ship of a type that
   grants one: a concept mark moved by the P4K import or by a P4K review attaching a GUID
-  (`CONCEPT_MARK`), a concept-ship override (`OVERRIDE`), a revision applied (`REVISION`) and a
-  mapping edit (`MAPPING`). The catalogue announces each trigger once at its end through the
+  (`CONCEPT_MARK`), a concept-ship override (`OVERRIDE`), a revision applied automatically, past
+  the threshold or by a rollback (`REVISION`), a mapping edit (`MAPPING`) and a pair override
+  (`PAIR_OVERRIDE`, REQ-HANGAR-038). The catalogue announces each trigger once at its end through the
   `@ObserverSpi` `LoanerGrantsObserver`, after its `ShipTypeStatusObserver`s
   (`CatalogueTriggerEffects`).
 - **Locks.** Two advisory levels come before any ship row: the global loaner-grants lock (`LOAN`),
@@ -113,9 +114,11 @@ and applies the difference to their loaner rows, synchronously in the transactio
   target the member, no subject, details `trigger`, `added` and `removed` (ship-type ids) and
   `detachedUnits`; the actor is whoever started the trigger, `system` for an automatic revision.
   The causing catalogue event (`CATALOGUE_P4K_APPLIED`, `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`,
-  `CATALOGUE_LOANER_REVISION_APPLIED`, the `CATALOGUE_LOANER_TEXT_*` events of a mapping write)
-  carries the totals `members`, `loanersAdded` and `loanersRemoved`; every text of one confirmation
-  by selection carries the totals of its one reconcile.
+  `CATALOGUE_LOANER_REVISION_APPLIED`, the `CATALOGUE_LOANER_TEXT_*` events of a mapping write,
+  `CATALOGUE_LOANER_PAIR_OVERRIDE_SET` and `_CLEARED`) carries the totals `members`,
+  `loanersAdded` and `loanersRemoved`; every text of one confirmation by selection carries the
+  totals of its one reconcile. The trigger's outcome also counts the mission units the removed
+  loaners left, which the administrator's toast names (REQ-HANGAR-040).
 - **Notice.** Each member a catalogue trigger touched hears once, with `HANGAR_CHANGED_BY_CATALOGUE`
   naming the loaners added and removed beside the types now concept ships or flight ready
   (REQ-HANGAR-030). The first applied revision tells every member holding concept ships their new
@@ -153,11 +156,12 @@ and applies the difference to their loaner rows, synchronously in the transactio
 
 The waiting revision's frame on the tab „Revisionen" of „Loaner-Matrix" (REQ-HANGAR-033) gains the
 line „Wirkung": the reconciler's computation evaluated against the candidate revision under the
-current mappings and concept-ship overrides (`LoanerImpactPreview`), compared with the current
-loaners. It shows the members touched, the loaners added and removed, and how many of the removed
-ones a mission unit carries. It is computed whenever the tab is read, stores and writes nothing,
-and is labelled with the time it was computed; the audit details of the apply carry the actual
-counts.
+current mappings, concept-ship overrides and pair overrides (`LoanerImpactPreview`,
+`LoanerRevisionImpacts`), compared with the current loaners. It shows the members touched, the
+loaners added and removed, and how many of the removed ones a mission unit carries. It is computed
+whenever the tab is read, stores and writes nothing, and is labelled with the time it was
+computed; the audit details of the apply carry the actual counts. The danger confirmation of a
+rollback shows the same dry run against the revision it puts in force again (REQ-HANGAR-039).
 
 **Acceptance**
 

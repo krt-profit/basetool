@@ -39,9 +39,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * The gauge {@code basetool_loaner_matrix_flags}: the states the page „Loaner-Matrix" flags, read
- * fresh on every sample (REQ-HANGAR-027, REQ-OBS-011). The kind {@code mapping_resting} counts the
- * confirmed loaner texts that rest. It has no alert: a resting mapping is a state for an
- * administrator to look at, not an outage.
+ * fresh on every sample (REQ-HANGAR-027, REQ-HANGAR-038, REQ-OBS-011). The kind {@code
+ * mapping_resting} counts the confirmed loaner texts that rest, {@code pair_resting} the pairs in
+ * force on the tab „Paare" that rest, {@code override_covered} the overrides the article covers by
+ * now and {@code override_no_longer_applies} the switched-off pairs the applied or the waiting
+ * revision no longer names. It has no alert: a flagged state is for an administrator to look at,
+ * not an outage.
  */
 @Component
 @RequiredArgsConstructor
@@ -49,19 +52,64 @@ public class LoanerMatrixFlagGauges implements BusinessGaugeSource {
 
   private final LoanerMatrixTextRepository texts;
   private final ShipTypeRepository shipTypes;
+  private final LoanerPairsService pairs;
 
   private final AtomicLong restingMappings = new AtomicLong();
+  private final AtomicLong restingPairs = new AtomicLong();
+  private final AtomicLong coveredOverrides = new AtomicLong();
+  private final AtomicLong lapsedOverrides = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
-    Gauge.builder(
-            CatalogueMetricNames.LOANER_MATRIX_FLAGS, restingMappings, AtomicLong::doubleValue)
-        .tag(MetricNames.TAG_KIND, CatalogueMetricNames.LOANER_FLAG_MAPPING_RESTING)
-        .register(registry);
+    registerKind(registry, CatalogueMetricNames.LOANER_FLAG_MAPPING_RESTING, restingMappings);
+    registerKind(registry, CatalogueMetricNames.LOANER_FLAG_PAIR_RESTING, restingPairs);
+    registerKind(registry, CatalogueMetricNames.LOANER_FLAG_OVERRIDE_COVERED, coveredOverrides);
+    registerKind(
+        registry, CatalogueMetricNames.LOANER_FLAG_OVERRIDE_NO_LONGER_APPLIES, lapsedOverrides);
   }
 
   @Override
   public void sample() {
+    sampleMappings();
+    List<LoanerPairDto> listed =
+        pairs.grantingTypes().stream().flatMap(type -> type.pairs().stream()).toList();
+    restingPairs.set(
+        listed.stream()
+            .filter(pair -> pair.flags().stream().anyMatch(LoanerPairFlag::rests))
+            .count());
+    coveredOverrides.set(count(listed, LoanerPairFlag.COVERED_BY_ARTICLE));
+    lapsedOverrides.set(
+        count(listed, LoanerPairFlag.NO_LONGER_APPLIES)
+            + count(listed, LoanerPairFlag.NO_LONGER_APPLIES_AFTER_WAITING));
+  }
+
+  /**
+   * Registers one kind's series.
+   *
+   * @param registry the registry
+   * @param kind the {@code kind} label
+   * @param value the value the series reads
+   */
+  private static void registerKind(
+      @NotNull MeterRegistry registry, @NotNull String kind, @NotNull AtomicLong value) {
+    Gauge.builder(CatalogueMetricNames.LOANER_MATRIX_FLAGS, value, AtomicLong::doubleValue)
+        .tag(MetricNames.TAG_KIND, kind)
+        .register(registry);
+  }
+
+  /**
+   * Counts the pairs carrying a flag.
+   *
+   * @param listed the pairs of the tab „Paare"
+   * @param flag the flag
+   * @return how many carry it
+   */
+  private static long count(@NotNull List<LoanerPairDto> listed, @NotNull LoanerPairFlag flag) {
+    return listed.stream().filter(pair -> pair.flags().contains(flag)).count();
+  }
+
+  /** Counts the confirmed loaner texts that rest. */
+  private void sampleMappings() {
     List<LoanerMatrixText> confirmed =
         texts.findByKindAndResolution(LoanerTextKind.LOANER, LoanerTextResolution.CONFIRMED);
     Set<UUID> mapped =

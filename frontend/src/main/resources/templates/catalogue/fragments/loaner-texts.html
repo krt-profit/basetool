@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="de">
 <body>
 
-<nav th:fragment="tabs(active, revisionCount, textCount)" class="tab-nav loaner-matrix-tabs"
+<nav th:fragment="tabs(active, revisionCount, textCount, pairCount)" class="tab-nav loaner-matrix-tabs"
      th:attr="aria-label=#{admin.loanerMatrix.tabs}">
     <a th:href="@{/admin/loaner-matrix}" class="tab" th:classappend="${active == 'revisions'} ? 'active'"
        th:attr="aria-current=${active == 'revisions'} ? 'page' : null" data-testid="loaner-tab-revisions">
@@ -13,6 +13,11 @@
        th:attr="aria-current=${active == 'texts'} ? 'page' : null" data-testid="loaner-tab-texts">
         <span th:text="#{admin.loanerMatrix.tab.texts}">Texte</span>
         <span class="tab-count" data-testid="loaner-text-count" th:text="${textCount}">0</span>
+    </a>
+    <a th:href="@{/admin/loaner-matrix/pairs}" class="tab" th:classappend="${active == 'pairs'} ? 'active'"
+       th:attr="aria-current=${active == 'pairs'} ? 'page' : null" data-testid="loaner-tab-pairs">
+        <span th:text="#{admin.loanerMatrix.tab.pairs}">Paare</span>
+        <span class="tab-count" data-testid="loaner-pair-count" th:text="${pairCount}">0</span>
     </a>
 </nav>
 

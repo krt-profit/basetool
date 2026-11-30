@@ -48,13 +48,14 @@ record LoanerReconcile(@NotNull @Unmodifiable Map<UUID, MemberChange> byMember) 
   /**
    * Sums the change up for the trigger's own audit event.
    *
-   * @return the members changed and the loaners added and removed
+   * @return the members changed, the loaners added and removed and the mission units released
    */
   @NotNull
   LoanerGrantOutcome outcome() {
     int added = byMember.values().stream().mapToInt(change -> change.added().size()).sum();
     int removed = byMember.values().stream().mapToInt(change -> change.removed().size()).sum();
-    return new LoanerGrantOutcome(byMember.size(), added, removed);
+    int detached = byMember.values().stream().mapToInt(MemberChange::detachedUnits).sum();
+    return new LoanerGrantOutcome(byMember.size(), added, removed, detached);
   }
 
   /**

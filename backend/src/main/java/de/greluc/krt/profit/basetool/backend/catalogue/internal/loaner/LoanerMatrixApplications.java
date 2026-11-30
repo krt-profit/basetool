@@ -41,12 +41,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Applies kept revisions of the loaner matrix (REQ-HANGAR-031…033). A revision applies as a whole,
- * automatically and as the system, once every text of it is resolved and it drops at most half of
- * the rows of the revision in force; one that drops more waits for an administrator. Until then the
- * revision in force stays. Applying moves the matrix's concept marks, brings the members' loaners
- * in line (REQ-HANGAR-036), records {@code CATALOGUE_LOANER_REVISION_APPLIED} with the loaner
- * totals and supersedes the waiting notice; a revision that starts waiting tells the
+ * Applies kept revisions of the loaner matrix (REQ-HANGAR-031…033, REQ-HANGAR-039). A revision
+ * applies as a whole, automatically and as the system, once every text of it is resolved and it
+ * drops at most half of the rows of the revision in force; one that drops more waits for an
+ * administrator. Until then the revision in force stays. An administrator can also put an earlier
+ * kept revision in force again. Applying moves the matrix's concept marks, brings the members'
+ * loaners in line (REQ-HANGAR-036), records {@code CATALOGUE_LOANER_REVISION_APPLIED} with the
+ * loaner totals and supersedes the waiting notice; a revision that starts waiting tells the
  * administrators.
  *
  * <p>Every caller holds the loaner-grants lock ({@link ShipTypeRepository#lockLoanerGrants()}), so
@@ -65,6 +66,7 @@ public class LoanerMatrixApplications {
   private final ApplicationEventPublisher eventPublisher;
   private final AuthHelperService authHelper;
   private final CatalogueAdminLiveSync liveSync;
+  private final LoanerRollbackTargets rollbackTargets;
   private final Clock clock = Clock.systemUTC();
 
   /**
@@ -149,6 +151,33 @@ public class LoanerMatrixApplications {
   }
 
   /**
+   * Puts an earlier kept revision in force again, the administrator as actor (REQ-HANGAR-039). It
+   * stays in force until a newer revision applies; a revision that waits keeps waiting and applies
+   * by the usual rules, measured against the revision now in force.
+   *
+   * @param revisionId the revision the administrator chose
+   * @return the revision, now in force, with what the rollback did to the members' loaners
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when no revision has the
+   *     id
+   * @throws BusinessConflictException when the revision is in force, pending, or has an open text
+   */
+  @Transactional
+  public @NotNull LoanerRollbackResultDto rollback(@NotNull UUID revisionId) {
+    shipTypes.lockLoanerGrants();
+    LoanerMatrixState state = states.current();
+    LoanerRollbackTargets.Target target = rollbackTargets.require(state, revisionId);
+    LoanerGrantOutcome loaners =
+        apply(
+            state,
+            target.revision(),
+            target.matrix(),
+            LoanerRowDiff.of(state.appliedMatrix().texts(), target.matrix().texts()),
+            LoanerApplyMode.ROLLBACK);
+    return new LoanerRollbackResultDto(
+        LoanerMatrixRevisionDto.of(target.revision()), LoanerEffectDto.of(loaners));
+  }
+
+  /**
    * Applies the pending revision when it may apply, else tells the administrators when it starts
    * waiting or waits for another reason than before.
    *
@@ -185,16 +214,35 @@ public class LoanerMatrixApplications {
       @NotNull LoanerMatrixState state,
       @NotNull LoanerMatrixState.Pending pending,
       @NotNull LoanerApplyMode mode) {
-    LoanerMatrixRevision revision = pending.revision();
+    apply(state, pending.revision(), pending.matrix(), pending.diff(), mode);
+  }
+
+  /**
+   * Puts a revision in force under the current actor. It supersedes the waiting notice unless a
+   * revision still waits, which only a rollback leaves.
+   *
+   * @param state the matrix before the apply
+   * @param revision the revision to apply
+   * @param matrix its reading through the current mappings
+   * @param diff the rows it adds and drops against the revision in force
+   * @param mode how it comes into force
+   * @return what the apply did to the members' loaners
+   */
+  private @NotNull LoanerGrantOutcome apply(
+      @NotNull LoanerMatrixState state,
+      @NotNull LoanerMatrixRevision revision,
+      @NotNull ResolvedLoanerMatrix matrix,
+      @NotNull LoanerRowDiff diff,
+      @NotNull LoanerApplyMode mode) {
     applications.saveAndFlush(LoanerMatrixApplication.of(revision.getId(), clock.instant(), mode));
     LoanerGrantOutcome loaners =
         triggerEffects.settle(
-            LoanerGrantTrigger.REVISION, ConceptMarkCause.MATRIX, marks.refresh(pending.matrix()));
+            LoanerGrantTrigger.REVISION, ConceptMarkCause.MATRIX, marks.refresh(matrix));
     AuditDetails details =
         AuditDetails.of("mode", mode.name())
             .with("rows", revision.getRowCount())
-            .with("added", pending.diff().added().size())
-            .with("dropped", pending.diff().dropped().size());
+            .with("added", diff.added().size())
+            .with("dropped", diff.dropped().size());
     LoanerMatrixState.InForce previous = state.inForce();
     if (previous != null) {
       details.with("previous", previous.revision().getId());
@@ -205,8 +253,11 @@ public class LoanerMatrixApplications {
         revision.getStamp(),
         null,
         loaners.addTo(details));
-    eventPublisher.publishEvent(LoanerMatrixNotices.applied(actorSub()));
+    if (mode != LoanerApplyMode.ROLLBACK || state.pending() == null) {
+      eventPublisher.publishEvent(LoanerMatrixNotices.applied(actorSub()));
+    }
     liveSync.loanerMatrixChanged();
+    return loaners;
   }
 
   /**

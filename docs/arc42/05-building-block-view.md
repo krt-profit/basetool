@@ -255,9 +255,12 @@ the Spring `Trigger` `LoanerMatrixReadTrigger` and `LoanerMatrixReadNow` the adm
 revision (`loaner_matrix_text`), `LoanerTextMappings` holds the administrator's mapping writes and
 `LoanerTextProposals` proposes types through the hangar import's `ShipTypeMatcher`, which lies in
 `catalogue.api`; `LoanerMatrixApplications` applies a revision as a whole and `LoanerMatrixMarks`
-keeps the matrix's share of the concept mark on `ship_type`, and `AppliedLoanerMatrix` offers the
-revision in force to the hangar through `catalogue.api.LoanerGrants` and `PossibleLoanerTypes`
-(REQ-HANGAR-021…033,
+keeps the matrix's share of the concept mark on `ship_type`; `LoanerPairOverrides` holds the
+administrators' per-pair overrides (`loaner_pair_override`) and `LoanerPairsService` reads the tab
+„Paare", `LoanerRollbackTargets` names the revisions a rollback may put in force again and
+`LoanerRevisionImpacts` computes the dry run of a pending revision or a rollback; and
+`AppliedLoanerMatrix` offers the revision in force, its effective pairs, to the hangar through
+`catalogue.api.LoanerGrants` and `PossibleLoanerTypes` (REQ-HANGAR-021…033, REQ-HANGAR-038…040,
 [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)). The kernel types
 `AbstractEntity` and `PageResponse` lie in `kernel` since 2026-10-12, and the catalogue's entities,
 enums, DTOs, repositories and validation types followed (P4-5 part 2): 69 in `catalogue.api`, which

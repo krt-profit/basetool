@@ -31,9 +31,12 @@ public enum LoanerGrantTrigger {
   /** An administrator's concept-ship override moved a ship type's concept mark. */
   OVERRIDE,
 
-  /** A loaner matrix revision came into force. */
+  /** A loaner matrix revision came into force, automatically, past the threshold or rolled back. */
   REVISION,
 
   /** An administrator's mapping of a text changed how the applied revision reads. */
-  MAPPING
+  MAPPING,
+
+  /** An administrator set or cleared the override of a loaner pair (REQ-HANGAR-038). */
+  PAIR_OVERRIDE
 }

@@ -24,16 +24,18 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * What one catalogue trigger did to the members' loaners, which its own audit event carries as
- * totals (REQ-HANGAR-036, REQ-AUDIT-001).
+ * totals and the administrator's toast names (REQ-HANGAR-036, REQ-HANGAR-040, REQ-AUDIT-001).
  *
  * @param members how many members' loaners changed
  * @param loanersAdded how many loaners the members newly hold
  * @param loanersRemoved how many loaners the members stopped holding
+ * @param detachedUnits how many mission units the removed loaners left, each with its gap notice
  */
-public record LoanerGrantOutcome(int members, int loanersAdded, int loanersRemoved) {
+public record LoanerGrantOutcome(
+    int members, int loanersAdded, int loanersRemoved, int detachedUnits) {
 
   /** The outcome of a trigger that changed no member's loaners. */
-  public static final LoanerGrantOutcome NONE = new LoanerGrantOutcome(0, 0, 0);
+  public static final LoanerGrantOutcome NONE = new LoanerGrantOutcome(0, 0, 0, 0);
 
   /**
    * Adds the outcome another observer reported for the same trigger.
@@ -46,7 +48,8 @@ public record LoanerGrantOutcome(int members, int loanersAdded, int loanersRemov
     return new LoanerGrantOutcome(
         members + other.members,
         loanersAdded + other.loanersAdded,
-        loanersRemoved + other.loanersRemoved);
+        loanersRemoved + other.loanersRemoved,
+        detachedUnits + other.detachedUnits);
   }
 
   /**

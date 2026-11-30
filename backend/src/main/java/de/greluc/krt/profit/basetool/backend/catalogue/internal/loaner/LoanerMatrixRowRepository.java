@@ -19,10 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Persists the rows of the kept loaner matrix revisions. */
 public interface LoanerMatrixRowRepository extends JpaRepository<LoanerMatrixRow, UUID> {
@@ -35,4 +39,21 @@ public interface LoanerMatrixRowRepository extends JpaRepository<LoanerMatrixRow
    */
   @EntityGraph(attributePaths = "loanerTexts")
   List<LoanerMatrixRow> findByRevisionIdOrderByPosition(UUID revisionId);
+
+  /**
+   * Tells which of the given revisions hold a text that is open or not registered yet.
+   *
+   * @param revisionIds the revisions asked about
+   * @return the ones with an open text among them
+   */
+  @Query(
+      value =
+          "SELECT DISTINCT r.revision_id FROM loaner_matrix_row r WHERE r.revision_id IN (:ids)"
+              + " AND (NOT EXISTS (SELECT 1 FROM loaner_matrix_text t WHERE t.kind = 'SHIP'"
+              + " AND t.text = r.ship_text AND t.resolution <> 'OPEN')"
+              + " OR EXISTS (SELECT 1 FROM loaner_matrix_row_loaner l WHERE l.row_id = r.id"
+              + " AND NOT EXISTS (SELECT 1 FROM loaner_matrix_text t WHERE t.kind = 'LOANER'"
+              + " AND t.text = l.loaner_text AND t.resolution <> 'OPEN')))",
+      nativeQuery = true)
+  Set<UUID> findRevisionsWithOpenTexts(@Param("ids") Collection<UUID> revisionIds);
 }

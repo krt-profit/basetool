@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerImpactDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixOverviewService;
@@ -26,6 +27,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixReadResultDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixWaitingDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerRevisionImpacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerRollbackResultDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -43,8 +46,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Admin-only surface of the page „Loaner-Matrix": the reads and revisions of the RSI loaner
- * article, "read now", the waiting revision and its release past the half-rows threshold
- * (REQ-HANGAR-025, REQ-HANGAR-026, REQ-HANGAR-031, REQ-HANGAR-033).
+ * article, "read now", the waiting revision and its release past the half-rows threshold, and the
+ * rollback to an earlier kept revision with its dry run (REQ-HANGAR-025, REQ-HANGAR-026,
+ * REQ-HANGAR-031, REQ-HANGAR-033, REQ-HANGAR-039).
  */
 @RestController
 @RequestMapping("/api/v1/catalog/admin/loaner-matrix")
@@ -55,6 +59,7 @@ public class AdminLoanerMatrixController {
   private final LoanerMatrixOverviewService overviewService;
   private final LoanerMatrixReadNow readNow;
   private final LoanerMatrixApplications applications;
+  private final LoanerRevisionImpacts impacts;
 
   /**
    * Returns the last read, the next scheduled read, the waiting revision with its diff, the
@@ -137,5 +142,50 @@ public class AdminLoanerMatrixController {
   @PostMapping("/revisions/{id}/apply")
   public @NotNull LoanerMatrixRevisionDto apply(@PathVariable @NotNull UUID id) {
     return applications.applyPastThreshold(id);
+  }
+
+  /**
+   * Computes what putting an earlier kept revision in force again would do now, for the danger
+   * confirmation of „Diese Revision anwenden".
+   *
+   * @param id the revision the administrator is about to apply again
+   * @return the dry run: members touched, loaners added and removed, removed assigned ones
+   */
+  @Operation(
+      summary = "Preview a loaner matrix rollback",
+      description =
+          "Admin-only. Computes, without writing anything, what applying the kept revision again"
+              + " would do to the members' loaners now. Refused with 409 for the revision in"
+              + " force, the pending revision or one with an open text.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Dry run returned"),
+    @ApiResponse(responseCode = "404", description = "No such revision"),
+    @ApiResponse(responseCode = "409", description = "The revision cannot be applied again")
+  })
+  @GetMapping("/revisions/{id}/impact")
+  public @NotNull LoanerImpactDto rollbackImpact(@PathVariable @NotNull UUID id) {
+    return impacts.rollback(id);
+  }
+
+  /**
+   * Puts an earlier kept revision in force again.
+   *
+   * @param id the revision the administrator confirmed
+   * @return the revision, now in force, with what the rollback did to the members' loaners
+   */
+  @Operation(
+      summary = "Roll the loaner matrix back to a kept revision",
+      description =
+          "Admin-only. Puts a kept revision whose texts are all resolved in force again; it stays"
+              + " until a newer revision applies. Refused with 409 for the revision in force, the"
+              + " pending revision or one with an open text.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Revision in force again"),
+    @ApiResponse(responseCode = "404", description = "No such revision"),
+    @ApiResponse(responseCode = "409", description = "The revision cannot be applied again")
+  })
+  @PostMapping("/revisions/{id}/rollback")
+  public @NotNull LoanerRollbackResultDto rollback(@PathVariable @NotNull UUID id) {
+    return applications.rollback(id);
   }
 }
