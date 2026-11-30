@@ -132,7 +132,10 @@ types (`OptimisticLock`, `StringNormalization`, `LikePatterns`, `Quality`, `Requ
 request settings form the `platform` module (`platform.api`: `AuthenticatedSubject`,
 `SubjectAuthentication`, `OrgUnitContextualAuthority`, `ClientAttribution`, the refused-subject
 window, the resilient Redis listener container and the shared rate-limit, role-scope and
-authorities-cache settings; `platform.internal`: the metric client list and the body limit);
+authorities-cache settings, and `DatabaseMigrationCommand`, the backend's second entry point:
+`BackendApplication` started with the argument `migrate` runs only Flyway in a context of its own
+and exits, which is the one-shot migration step of REQ-DATA-051; `platform.internal`: the metric
+client list, the body limit and the schema's one Flyway configuration);
 every other helper sits in `<module>.internal`, or in `<module>.api` when another module uses it
 (for example `inventory.api.StockRow`, `livesync.api.LiveSyncTopic`,
 `catalogue.api.QuantityTypeRounding`, `orgunit.api.StaffelMembershipResolver`). `mission`

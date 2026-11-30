@@ -219,6 +219,14 @@ case "$*" in
     done
     exit 0
     ;;
+  *is-failed*)
+    for a in "$@"; do
+      case "$a" in
+        *.service) if listed "${FAKE_FAILED_UNITS:-}" "${a%.service}"; then exit 0; fi ;;
+      esac
+    done
+    exit 1
+    ;;
   *start*|*restart*|*stop*)
     fake_verb=""
     for a in "$@"; do
@@ -4326,6 +4334,114 @@ scenario_retired_unit_that_cannot_be_stopped_fails_the_release
 scenario_rollback_after_a_rename_starts_the_restored_units
 scenario_missing_mount_source_of_a_new_unit_refuses_before_anything_changes
 scenario_podman_redefined_edge_restarts_alone_before_the_window
+
+# The backend's migration step as the generator writes it: a oneshot the backend Requires= (REQ-DATA-051).
+migrate_units() {
+  local unit="${T_UNIT_DIR}/backend.container" body
+  body="$(cat "${unit}")"
+  printf '[Unit]\nAfter=db-backend.service backend-migrate.service\nRequires=db-backend.service backend-migrate.service\n%s\n' \
+    "${body}" >"${unit}"
+  printf '[Unit]\nRequires=db-backend.service\n[Container]\nContainerName=backend-migrate\nImage=placeholder\nExec=migrate\n[Service]\nType=oneshot\n' \
+    >"${T_UNIT_DIR}/backend-migrate.container"
+}
+
+scenario_podman_migration_step_runs_inside_the_backend_start() {
+  echo "Scenario: the migration step runs as part of the backend's start, pinned to the backend's digest"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  podman_units "${tmp}"
+  migrate_units
+  write_marker "${PMARKER_OLD}"
+  mapfile -t pod < <(podman_env)
+  mapfile -t conv < <(podman_converged_env)
+  run_deploy -- "${pod[@]}" "${conv[@]}" || rc=$?
+  assert_exit 0 "$rc" "migrate: a release that moves the backend deploys"
+  assert_contains "deploy successful" "migrate: success is reported"
+  assert_pin_binds backend "${PDIG_BACKEND}" "migrate: the backend is pinned to the release's digest"
+  assert_pin_binds backend-migrate "${PDIG_BACKEND}" "migrate: ...and the step to the same digest, so it migrates for the image that starts"
+  assert_docker "systemctl --user start backend.service" "migrate: the backend is started, which runs the step first (Requires=, After=)"
+  assert_no_docker "start backend-migrate.service" "migrate: the step is never started on its own, which would run it twice"
+  assert_no_docker "stop backend-migrate.service" "migrate: ...nor stopped, which would take the backend down with it"
+  assert_contains "one restart window: stopping [backend frontend ingest] and what requires them" \
+    "migrate: the window names the re-pinned apps, not the step"
+  if grep -A1 -x '  backend-migrate:' "${T_STATE_DIR}/current-digest-pin.yml" 2>/dev/null \
+    | grep -qx "    image: ghcr.io/krt-profit/basetool-backend@${PDIG_BACKEND}"; then
+    record 1 "migrate: the pin record names the step, so a rollback rebinds it"
+  else
+    record 0 "migrate: the pin record names the step, so a rollback rebinds it"
+  fi
+  rm -rf "${tmp}"
+}
+
+scenario_podman_failed_migration_rolls_the_release_back() {
+  echo "Scenario: a migration step that fails keeps the release's backend from starting and rolls the release back"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  podman_units "${tmp}"
+  migrate_units
+  write_marker "${PMARKER_OLD}"
+  mapfile -t pod < <(podman_env)
+  mapfile -t conv < <(podman_converged_env)
+  run_deploy -- "${pod[@]}" "${conv[@]}" >/dev/null 2>&1 || true
+
+  : >"${T_DOCKER_LOG}"
+  run_deploy -- "${pod[@]}" "${conv[@]}" \
+    "FAKE_REMOTE_BACKEND=${PDIG_BACKEND_NEW}" \
+    "FAKE_UNHEALTHY_DIGEST=${PDIG_BACKEND_NEW}" \
+    "FAKE_FAILED_UNITS=backend-migrate" || rc=$?
+  assert_exit 1 "$rc" "failed migration: the release fails"
+  assert_contains "did not come up, in start order: [backend-migrate backend]" \
+    "failed migration: the step is named before the backend that required it"
+  assert_contains "the migration step backend-migrate failed, so the backend never started (the backend image changed: yes)" \
+    "failed migration: the gate says the migration is the cause"
+  assert_contains "rolled back to previous digest pin successfully" "failed migration: the previous release comes back"
+  assert_pin_binds backend "${PDIG_BACKEND}" "failed migration: the backend is rebound to the previous digest"
+  assert_pin_binds backend-migrate "${PDIG_BACKEND}" "failed migration: ...and the step with it"
+  assert_no_docker "start backend-migrate.service" "failed migration: the step is never started on its own, not even by the rollback"
+  rm -rf "${tmp}"
+}
+
+scenario_podman_unset_runtime_login_stops_nothing() {
+  echo "Scenario: a release whose units need the runtime login the host .env lacks is refused before anything stops"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  env_d_host "${tmp}"
+  write_strict_env_renderer
+  printf 'BACKEND_DB_USER=basetool_backend\nBACKEND_DB_PASSWORD=owner-thr0waway\n' >>"${T_CONFIG_DIR}/basetool.env"
+  write_env_d_bundle "${ENV_D_BUNDLE}" updated old
+  # shellcheck disable=SC2016
+  printf 'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_APP_USER:?BACKEND_DB_APP_USER must be set in .env}\n' \
+    >>"${ENV_D_BUNDLE}/quadlet/env.d/backend.env.tmpl"
+  # shellcheck disable=SC2016
+  printf 'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_USER:?BACKEND_DB_USER must be set in .env}\n' \
+    >"${ENV_D_BUNDLE}/quadlet/env.d/backend-migrate.env.tmpl"
+  run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff7)" || rc=$?
+  assert_exit 1 "$rc" "runtime login: the release is refused"
+  assert_contains "required variables are unset: BACKEND_DB_APP_USER" "runtime login: the missing variable is named"
+  assert_contains "rendering ${T_CONFIG_DIR}/env.d from the bundle's templates failed" \
+    "runtime login: the render refusal is what stops it"
+  assert_count '^systemctl --user (stop|restart|start) ' 0 "runtime login: no unit is stopped, restarted or started"
+  assert_env_d_says backend 'BACKEND_SETTING=old' "runtime login: the running backend keeps the environment it had"
+
+  printf 'BACKEND_DB_APP_USER=basetool_backend_app\n' >>"${T_CONFIG_DIR}/basetool.env"
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy --force -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff7)" || rc=$?
+  assert_exit 0 "$rc" "runtime login: once the host .env sets it, the same release deploys"
+  # shellcheck disable=SC2016
+  assert_env_d_says backend 'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_APP_USER:?BACKEND_DB_APP_USER must be set in .env}' \
+    "runtime login: the backend's environment names the runtime role"
+  # shellcheck disable=SC2016
+  assert_env_d_says backend-migrate 'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_USER:?BACKEND_DB_USER must be set in .env}' \
+    "runtime login: ...and the step's the owner role"
+  rm -rf "${tmp}"
+}
+
+scenario_podman_migration_step_runs_inside_the_backend_start
+scenario_podman_failed_migration_rolls_the_release_back
+scenario_podman_unset_runtime_login_stops_nothing
 
 echo
 if [[ "$tests_failed" -eq 0 ]]; then

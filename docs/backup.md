@@ -285,10 +285,10 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    denied` per entry. Verify the payload instead — every expected file present and non-empty, and
    `gzip -t` on each archive.
 
-   Step 6 needs `scripts/db-owner-migration.sql` of the deployed release, which no host script
-   carries. Copy it from a checkout of that release tag (`scp scripts/db-owner-migration.sql
-   greluc@<host>:`), then
-   `install -m 0644 /home/greluc/db-owner-migration.sql /var/lib/basetool/backup/restore/`.
+   Step 6 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the deployed
+   release, which no host script carries. Copy them from a checkout of that release tag
+   (`scp scripts/db-owner-migration.sql scripts/db-runtime-role.sql greluc@<host>:`), then
+   `install -m 0644 /home/greluc/db-owner-migration.sql /home/greluc/db-runtime-role.sql /var/lib/basetool/backup/restore/`.
 
 2. **Restore host config** from `${R}/config/`:
 
@@ -372,7 +372,9 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --no-owner -d "$POSTGRES_DB"' < "${R}/krt_basetool.dump"
    ${PODMAN} exec -i db-backend sh -c 'psql -X -U "$POSTGRES_USER" -p 15432 -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v mode=apply -f -' \
      < /var/lib/basetool/backup/restore/db-owner-migration.sql
-   # repeat for db-keycloak on port 15433 with keycloak.dump
+   ${PODMAN} exec -i db-backend sh -c 'psql -X -U "$POSTGRES_USER" -p 15432 -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v app="$DB_APP_USER" -v mode=apply -f -' \
+     < /var/lib/basetool/backup/restore/db-runtime-role.sql
+   # repeat for db-keycloak on port 15433 with keycloak.dump, without db-runtime-role.sql
    ```
 
    > Restore Keycloak from **`keycloak.dump`**, not `realm-export.json` — the dump is the source of
@@ -384,7 +386,10 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    restore runs as the superuser, so `db-owner-migration.sql` then hands it every restored object. It
    ends with `summary|changed=<n>|foreign=0`; without it the backend's Flyway and Keycloak's
    Liquibase fail on objects they do not own. Run it again without `-v mode=apply` to see
-   `summary|pending=0|foreign=0`.
+   `summary|pending=0|foreign=0`. The serving backend logs in as the runtime role of
+   `BACKEND_DB_APP_USER` (REQ-DATA-051), which the init scripts recreate with the restored password
+   but which holds no grant on the restored objects: `db-runtime-role.sql` gives them, again ending
+   with `summary|changed=<n>|foreign=0`, and without it the backend refuses to start.
 
 7. **Re-apply the deletions made since the snapshot** before any member can sign in. The privacy
    policy promises it (section 17), and both restored databases still hold every account deleted
@@ -408,7 +413,8 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    ${SYSTEMCTL} start keycloak.service backend.service
    ```
 
-   The backend's `erasure_register` job runs at startup: it deletes every registered account row
+   The backend's start runs the `backend-migrate` step first, which finds nothing to migrate on a
+   dump of the deployed release. The backend's `erasure_register` job runs at startup: it deletes every registered account row
    again, with every module's part, and the account's Keycloak user (REQ-DATA-048). Wait for the
    backend log line `Erasure register: … deleted again` and for
    `basetool_erasure_register_pending_count` to read `0` (or
@@ -434,9 +440,10 @@ compromise** (ransomware, intrusion — as opposed to hardware loss or an accide
 secrets must be assumed exposed: **rotate them once the stack is back up** (REQ-OPS-010). At
 minimum —
 
-- the backend/Keycloak **database passwords** (`POSTGRES_PASSWORD`, `KC_POSTGRES_PASSWORD`, and the
-  owner roles' `BACKEND_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, set in the database with `\password`
-  as in [`deployment.md` → *Service database logins*](deployment.md#service-database-logins)) and the
+- the backend/Keycloak **database passwords** (`POSTGRES_PASSWORD`, `KC_POSTGRES_PASSWORD`, the
+  owner roles' `BACKEND_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD` and the backend runtime role's
+  `BACKEND_DB_APP_PASSWORD`, set in the database with `\password` as in [`deployment.md` → *Service
+  database logins*](deployment.md#service-database-logins)) and the
   **Redis passwords** (`REDIS_SESSION_PASSWORD`, `REDIS_SESSION_EXPORTER_PASSWORD`,
   `REDIS_SESSION_FRONTEND_PASSWORD`, `REDIS_PASSWORD`, `REDIS_EXPORTER_PASSWORD` and the per-service
   `REDIS_FRONTEND_PASSWORD` / `_BACKEND_` / `_INGEST_`) in `/etc/basetool/basetool.env`,

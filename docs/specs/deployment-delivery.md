@@ -294,7 +294,7 @@ holds back the re-apply of another service's missing container. `--force` bypass
 
 The host configuration — both compose files, the maintenance page (`docker/maintenance/`), the edge
 configuration (`docker/edge/`), the ACME publishing loop (`docker/acme/`), the databases' init
-scripts (`docker/postgres/`, REQ-DATA-050 — a changed one restarts no database, because it runs only
+scripts (`docker/postgres/`, REQ-DATA-050, REQ-DATA-051 — a changed one restarts no database, because it runs only
 on an empty data directory), the Keycloak login theme
 (`keycloak-theme/`), the monitoring configuration (`monitoring/`) and the **Quadlet units with their
 environment templates** (`quadlet/`) — is delivered to the host as the signed `basetool-config` OCI
@@ -334,7 +334,10 @@ redis-shared keycloak backend frontend ingest acme`, the edge first by REQ-OPS-0
 before ingest by REQ-OPS-007; `redis` is the single instance a rollback to
 a release before ADR-0388 brings back, and both Redis instances start before the backend that uses
 `redis-shared` without `Requires=`), with any installed unit a stack unit `Requires=` placed before the first unit
-that requires it; every other installed unit is a monitoring unit. The list is derived again after a
+that requires it; every other installed unit is a monitoring unit. A `Type=oneshot` stack unit —
+the backend's migration step `backend-migrate`, REQ-DATA-051 — is neither stopped nor started on its
+own: the start of the unit that `Requires=` it runs it, and when that start fails while the one-shot
+unit is failed, the gate names the one-shot unit first. Its pin is the backend's digest. The list is derived again after a
 config apply and after a rollback's restore, so either side of a rename starts exactly the units its
 tree has. **Before anything is stopped or changed**, a new or changed unit whose `Volume=` mounts a
 host path that does not exist is refused (`PRE-FLIGHT: required mount source missing: <path> (<unit>)`;
@@ -387,6 +390,10 @@ Behind the PROXY-protocol front end the tunnel arrives as the host loopback, whi
   order filtered to what is installed, an installed unit a stack unit `Requires=` before its first
   dependent — on the release and on its rollback; `backup.sh` tells monitoring units from stack units
   the same way.
+- [ ] A `Type=oneshot` stack unit is never stopped, started or listed in the restart window on its
+  own and is never taken for a monitoring unit; a failed one is named before the unit whose start it
+  failed, and `backend-migrate` is pinned to the backend's digest and rebound with it on a rollback
+  (`deploy.test.sh`, `container-runtime.test.sh`, REQ-DATA-051).
 - [ ] A new or changed unit that mounts a host path (`Volume=/…:`) the host does not have is refused
   before any snapshot, mirror, stop or start, with a line naming the path and the unit; a named volume
   and a path inside the release tree are not checked.

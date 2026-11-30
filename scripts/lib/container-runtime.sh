@@ -266,6 +266,30 @@ rt_use_installed_stack() {
   export RT_STACK_SERVICES
 }
 
+# A one-shot unit runs inside the start of the unit that Requires= it, so it is neither started nor
+# stopped on its own: a start would run it twice, a stop would take what requires it down.
+rt_unit_is_oneshot() {
+  grep -qx 'Type=oneshot' "${RT_UNIT_DIR:-}/$1.container" 2>/dev/null
+}
+
+# Prints each one-shot unit $1 Requires= whose last run failed, which is why the start of $1 failed.
+rt_failed_oneshots() {
+  local dep
+  while IFS= read -r dep; do
+    rt_unit_is_oneshot "${dep}" || continue
+    if ${RT_SYSTEMCTL} is-failed --quiet "${dep}.service" 2>/dev/null; then
+      printf '%s\n' "${dep}"
+    fi
+  done < <(rt_unit_requires "$1")
+}
+
+rt_note_failed() {
+  case " ${RT_FAILED_SERVICES} " in
+    *" $1 "*) return 0 ;;
+  esac
+  RT_FAILED_SERVICES="${RT_FAILED_SERVICES}${RT_FAILED_SERVICES:+ }$1"
+}
+
 rt_unit_down() {
   case "$(${RT_SYSTEMCTL} is-active "$1.service" 2>/dev/null)" in
     inactive | failed | unknown) return 0 ;;
@@ -302,7 +326,9 @@ rt_edge_redefined() {
 rt_window_services() {
   local svc out=""
   for svc in ${RT_CHANGED_SERVICES}; do
-    [[ "${svc}" == "${RT_EDGE_SERVICE}" ]] || out="${out}${out:+ }${svc}"
+    [[ "${svc}" == "${RT_EDGE_SERVICE}" ]] && continue
+    rt_unit_is_oneshot "${svc}" && continue
+    out="${out}${out:+ }${svc}"
   done
   printf '%s\n' "${out}"
 }
@@ -326,6 +352,7 @@ rt_apply_stack() {
       *" ${svc} "*) ;;
       *) continue ;;
     esac
+    rt_unit_is_oneshot "${svc}" && continue
     if [[ "${svc}" != "${RT_EDGE_SERVICE}" ]]; then
       redefined+=("${svc}.service")
     elif ! ${RT_SYSTEMCTL} restart "${svc}.service"; then
@@ -363,7 +390,7 @@ rt_recreate() {
 }
 
 rt_await_stack() {
-  local svc rc=0
+  local svc dep rc=0
   RT_FAILED_SERVICES=""
   if [[ $# -eq 0 ]]; then
     local -a svcs=()
@@ -371,9 +398,13 @@ rt_await_stack() {
     set -- "${svcs[@]}"
   fi
   for svc in "$@"; do
+    rt_unit_is_oneshot "${svc}" && continue
     if ! ${RT_SYSTEMCTL} start "${svc}.service"; then
       rc=1
-      RT_FAILED_SERVICES="${RT_FAILED_SERVICES}${RT_FAILED_SERVICES:+ }${svc}"
+      while IFS= read -r dep; do
+        rt_note_failed "${dep}"
+      done < <(rt_failed_oneshots "${svc}")
+      rt_note_failed "${svc}"
     fi
   done
   return "${rc}"
@@ -493,6 +524,7 @@ rt_monitoring_services() {
     case " ${RT_STACK_SERVICES:-} ${RT_RETIRED_SERVICES} " in
       *" ${name} "*) continue ;;
     esac
+    rt_unit_is_oneshot "${name}" && continue
     printf '%s\n' "${name}"
   done
 }

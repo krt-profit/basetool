@@ -68,12 +68,22 @@ x-ingest-watch: &ingest-watch
       - action: rebuild
         path: ./gradle/libs.versions.toml
 
+x-backend-migrate-image: &backend-migrate-image
+  image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-backend:${BASETOOL_VERSION:-local}
+  pull_policy: never
+
 services:
   backend:
     <<: *backend-build
 
+  backend-migrate:
+    <<: *backend-migrate-image
+
   backend-dev:
     <<: [*backend-build, *backend-watch]
+
+  backend-migrate-dev:
+    <<: *backend-migrate-image
 
   frontend:
     <<: *frontend-build

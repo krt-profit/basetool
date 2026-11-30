@@ -67,7 +67,7 @@ ${RT_CLI} exec -i db-backend sh -c \
     fail "createdb failed; the writers stay stopped until the database exists again"
   }
 
-log "handing the new database to the backend's owner role (REQ-DATA-050)"
+log "handing the new database to the backend's owner role and its runtime role (REQ-DATA-050, REQ-DATA-051)"
 # shellcheck disable=SC2016
 ${RT_CLI} exec -i db-backend sh -c \
   'set -- /docker-entrypoint-initdb.d/*.sql; [ -f "$1" ] || { echo "no init script is mounted" >&2; exit 1; }
@@ -81,4 +81,4 @@ ${RT_CLI} exec -i db-backend sh -c \
 
 restart_writers
 trap - EXIT
-log "done: Flyway rebuilds the schema on the backend's start; re-seed with scripts/seed-briefing.py"
+log "done: the backend-migrate step rebuilds the schema before the backend starts; re-seed with scripts/seed-briefing.py"

@@ -22,9 +22,10 @@ package de.greluc.krt.profit.basetool.backend.platform.internal;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -56,10 +57,13 @@ public class DatabaseLoginSuperuserMetric {
    * Reads the login's superuser attribute, registers the gauge with it as a constant and logs a
    * warning while it is set.
    *
+   * <p>Runs once the application is ready, so a context refresh alone, like the image's AOT
+   * training run, needs no database.
+   *
    * @throws org.springframework.dao.DataAccessException when the database cannot be read, which
    *     fails the startup the way the migration on the same data source would
    */
-  @PostConstruct
+  @EventListener(ApplicationReadyEvent.class)
   public void register() {
     superuser = Boolean.TRUE.equals(jdbcTemplate.queryForObject(SUPERUSER_QUERY, Boolean.class));
     Gauge.builder(

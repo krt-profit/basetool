@@ -117,9 +117,10 @@ df -h /var/lib/basetool
 ```
 
 - **Roles:** a dump carries no roles. The services' owner roles of `BACKEND_DB_USER` /
-  `KEYCLOAK_DB_USER` (REQ-DATA-050) are created by the init scripts in step 7, with the passwords of
-  `basetool.env`; every other role besides the superuser of `POSTGRES_USER` / `KC_POSTGRES_USER` is
-  recreated in step 8 — on this stack the exporters' `monitoring` role.
+  `KEYCLOAK_DB_USER` (REQ-DATA-050) and the backend's runtime role of `BACKEND_DB_APP_USER`
+  (REQ-DATA-051) are created by the init scripts in step 7, with the passwords of `basetool.env`;
+  every other role besides the superuser of `POSTGRES_USER` / `KC_POSTGRES_USER` is recreated in
+  step 8 — on this stack the exporters' `monitoring` role.
 - **Settings:** a role or database setting (`setting` lines) is applied again by hand in step 8,
   and only when the new major still knows the parameter.
 - **Locale:** the new cluster is initialised by the image's `initdb` with `LANG=en_US.utf8`, which
@@ -180,9 +181,11 @@ tail -n 3 /var/log/basetool/backup.log         # must end with "backup complete"
 ${UPOD} pull "${NEW_PG}"
 ```
 
-Step 9 needs `scripts/db-owner-migration.sql` of the release, which no host script carries: copy it
-from a checkout of the release tag (`scp scripts/db-owner-migration.sql greluc@<host>:`), then
-`install -m 0644 /home/greluc/db-owner-migration.sql "${W}/"` once `${W}` exists (step 5).
+Step 9 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the release,
+which no host script carries: copy them from a checkout of the release tag
+(`scp scripts/db-owner-migration.sql scripts/db-runtime-role.sql greluc@<host>:`), then
+`install -m 0644 /home/greluc/db-owner-migration.sql /home/greluc/db-runtime-role.sql "${W}/"` once
+`${W}` exists (step 5).
 
 **4. Stop everything that talks to the databases.** The edge stays up and serves the maintenance
 page; the exporters stay up and report `pg_up 0`.
@@ -219,14 +222,16 @@ the SELinux label; the old cluster's files are not opened.
 **7. Initialise the new clusters** in throwaway containers that run as the units do — the same image,
 uid, environment file, mounts and init scripts — but with no network, so nothing can connect. The
 init scripts create the owner role from `DB_OWNER_USER` / `DB_OWNER_PASSWORD` of the environment
-file and, in `db-backend`, the extensions (REQ-DATA-050):
+file and, in `db-backend`, the extensions and the runtime role of `DB_APP_USER` / `DB_APP_PASSWORD`
+(REQ-DATA-050, REQ-DATA-051):
 
 ```bash
 INITDB=/opt/basetool/docker/postgres/initdb
 for c in ${CLUSTERS}; do
   set -- -v "${INITDB}/10-service-owner.sql:/docker-entrypoint-initdb.d/10-service-owner.sql:ro"
   [ "${c}" = db-backend ] && set -- "$@" \
-    -v "${INITDB}/20-backend-extensions.sql:/docker-entrypoint-initdb.d/20-backend-extensions.sql:ro"
+    -v "${INITDB}/20-backend-extensions.sql:/docker-entrypoint-initdb.d/20-backend-extensions.sql:ro" \
+    -v "${INITDB}/30-backend-runtime-role.sql:/docker-entrypoint-initdb.d/30-backend-runtime-role.sql:ro"
   ${UPOD} run -d --name "${c}-upgrade" --user 70:70 --network none \
     --env-file "/etc/basetool/env.d/${c}.env" "$@" \
     -v "/var/lib/basetool/${c}:/var/lib/postgresql/data" "${NEW_PG}"
@@ -262,12 +267,15 @@ for c in ${CLUSTERS}; do
     <"${W}/${c}.dump" && echo "${c}: restored" || echo "RESTORE OF ${c} FAILED"
   ${UPOD} exec -i "${c}-upgrade" sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v mode=apply -f -' \
     <"${W}/db-owner-migration.sql" | tail -n 1
+  [ "${c}" = db-backend ] && ${UPOD} exec -i "${c}-upgrade" sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v app="$DB_APP_USER" -v mode=apply -f -' \
+    <"${W}/db-runtime-role.sql" | grep '^summary|'
   ${UPOD} exec "${c}-upgrade" sh -c 'vacuumdb -U "$POSTGRES_USER" -d "$POSTGRES_DB" --analyze-only --quiet'
 done
 ```
 
-Each cluster prints `summary|changed=<n>|foreign=0`. A `FAILED` line, a non-zero `foreign=` or a
-failed hand-over is a no-go: go to *Rollback before reopening*.
+Each cluster prints `summary|changed=<n>|foreign=0`, `db-backend` a second one for the runtime
+role's grants on the restored objects. A `FAILED` line, a non-zero `foreign=` or a failed hand-over
+is a no-go: go to *Rollback before reopening*.
 
 **10. Verify — the go/no-go:**
 
@@ -278,12 +286,14 @@ for c in ${CLUSTERS}; do
   sql "${c}-upgrade" <<<"SELECT 'extension', extname, extversion FROM pg_extension ORDER BY extname;"
   ${UPOD} exec -i "${c}-upgrade" sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -f -' \
     <"${W}/db-owner-migration.sql"
+  [ "${c}" = db-backend ] && ${UPOD} exec -i "${c}-upgrade" sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v owner="$DB_OWNER_USER" -v app="$DB_APP_USER" -f -' \
+    <"${W}/db-runtime-role.sql"
 done
 ```
 
 **Go** only when `diff` prints nothing for every cluster, both `invalid-…` lines read `0` as they did
-on the old cluster, every extension of step 4 is there, and the owner report reads
-`summary|pending=0|foreign=0` with no `password|` line. The extension versions may be higher:
+on the old cluster, every extension of step 4 is there, and the owner report — and on `db-backend`
+the runtime-role report — reads `summary|pending=0|foreign=0` with no `password|` line. The extension versions may be higher:
 the restore creates each extension in the new major's default version. Anything else is a
 **no-go**. This is the last point at which nothing is lost by going back: from step 12 on, members
 write to the new cluster.

@@ -320,10 +320,14 @@ not happened.
   create roles, read the other databases and run `COPY … TO PROGRAM` in the database container.
   REQ-DATA-050 / ADR-0428 ship non-superuser owner roles; each existing host needs the one-time
   hand-over before the release applies
-  ([`deployment.md` → *Service database logins*](../deployment.md#service-database-logins)). Left
-  behind on purpose: the owner role is also the backend's runtime login, so it can still change or
-  drop its own schema; a DML-only runtime role with a separate migration step is the decided next
-  step.
+  ([`deployment.md` → *Service database logins*](../deployment.md#service-database-logins)).
+  REQ-DATA-051 / ADR-0429 then move the serving backend to a runtime role that owns nothing, with
+  Flyway in a one-shot step as the owner role; each existing host needs the runtime role and its
+  grants before that release applies
+  ([`deployment.md` → *Backend runtime login and migration step*](../deployment.md#backend-runtime-login-and-migration-step)).
+  Left behind on purpose: Keycloak still logs in as the role that owns its schema, because Liquibase
+  migrates inside Keycloak at every start; and the backend's runtime role can still change every
+  row, `flyway_schema_history` included, which only a restore undoes.
 
 ## 11.7a Accepted risks of the exchange API
 
