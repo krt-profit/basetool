@@ -40,8 +40,10 @@ import org.jetbrains.annotations.Unmodifiable;
  *     null} when the source gives none
  * @param url the project's source repository or home page, or {@code null} when the source gives
  *     none
- * @param modules the shipped modules that carry the component ({@code backend}, {@code frontend},
- *     {@code ingest}, {@code keycloak-spi}), sorted; never empty
+ * @param modules where the component ships, each with a {@code licenses.module.*} label: the
+ *     modules carrying a library ({@code backend}, {@code frontend}, {@code ingest}, {@code
+ *     keycloak-spi}), sorted, or the deliverables carrying a bundled asset, which add {@code
+ *     keycloak-theme}, {@code maintenance} and {@code sandbox-keycloak}; never empty
  * @param licenses every licence the component is offered under; a POM that lists several means the
  *     recipient may choose any of them (Maven's reading, and Licensee's), so the component appears
  *     under each

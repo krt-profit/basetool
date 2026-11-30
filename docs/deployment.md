@@ -749,7 +749,9 @@ Within about five minutes the timer fires `deploy.sh`, which:
    unit whose rendered `env.d/<svc>.env` differs from the file it replaced counts as **re-defined**,
    exactly like a changed unit file (`env.d: <svc>.env differs from the one it replaced → <svc> is
    re-defined …` in the log, and under `unit definitions […]`): a container reads its
-   `EnvironmentFile=` only when it is created;
+   `EnvironmentFile=` only when it is created. `acme` is re-defined the same way when the delivered
+   `docker/acme/` differs from the live tree (`docker/acme differs from the one it replaces → acme is
+   re-defined …`), because its shell reads the loop only when the container starts (REQ-OPS-026);
 5. writes the digest-pin record and the per-service pin drop-ins — after the config, so a release
    the stateful-infra gate holds back leaves no pin behind — pulls the three app images, swaps a
    moved provider JAR into `keycloak/providers/` when it differs byte for byte from the live one (the
@@ -1995,9 +1997,12 @@ idles. The certificate names exactly `ACME_HOSTS` (`LEGO_FORCE_CERT_DOMAINS` in 
 environment): after a host is removed from the list, the next deploy re-renders `acme.env`, restarts
 `acme`, and its first pass issues a certificate without that name, whatever the remaining validity.
 Remove a name from `ACME_HOSTS` **before** its DNS record — a name without an address record fails
-the whole order. The edge cannot be signalled by `acme`; `deploy.sh` fingerprints the served certificates
-through the edge every tick and recreates it when they change, so a renewal is live within one tick.
-`AcmeRenewalFailing` and `CertificateExpiringSoon` watch both halves.
+the whole order. A release that changes `docker/acme/` restarts `acme` as well: its shell reads the
+loop only when the container starts, so `deploy.sh` re-defines the unit whenever the delivered tree
+differs from the live one, and again when a rollback puts the previous tree back. The edge cannot be
+signalled by `acme`; `deploy.sh` fingerprints the served certificates through the edge every tick
+and recreates it when they change, so a renewal is live within one tick. `AcmeRenewalFailing` and
+`CertificateExpiringSoon` watch both halves.
 
 ```bash
 ${UPOD} logs --since 24h acme                     # the last renewal pass

@@ -32,8 +32,10 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryYieldBonusDto;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
 /** MapStruct mapper between Refinery Order entities and DTOs. */
 @Mapper(
@@ -130,7 +132,8 @@ public interface RefineryOrderMapper {
 
   /**
    * Builds a new {@link RefineryOrder} entity from a create request. Id, version, status, owner and
-   * org unit are owned by the service and stay unset here.
+   * org unit are owned by the service and stay unset here; the goods are added by {@link
+   * #addGoods}.
    *
    * @param request the create request; {@code null} returns {@code null}
    * @return a transient order with shallow id-only references
@@ -140,7 +143,6 @@ public interface RefineryOrderMapper {
   @Mapping(target = "status", ignore = true)
   @Mapping(target = "owner", ignore = true)
   @Mapping(target = "missionId", source = "mission.id")
-  @Mapping(target = "missionReferenceWithoutId", ignore = true)
   @Mapping(target = "owningOrgUnit", ignore = true)
   @Mapping(target = "storedAt", ignore = true)
   @Mapping(target = "readyNotifiedAt", ignore = true)
@@ -149,34 +151,12 @@ public interface RefineryOrderMapper {
   @Mapping(target = "gameDataVersion", ignore = true)
   @Mapping(target = "financesVersion", ignore = true)
   @Mapping(target = "provenance", ignore = true)
+  @Mapping(target = "goods", ignore = true)
   RefineryOrder toEntity(RefineryOrderCreateRequest request);
 
   /**
-   * Builds the transient {@link RefineryOrder} that carries an update request's values into {@code
-   * RefineryOrderService#updateRefineryOrderParts}. The order is identified by the path, so no id,
-   * owner or org unit is read from the request.
-   *
-   * @param request the update request; {@code null} returns {@code null}
-   * @return a transient order holding the requested values and the echoed section counters
-   */
-  @Mapping(target = "id", ignore = true)
-  @Mapping(target = "version", ignore = true)
-  @Mapping(target = "owner", ignore = true)
-  @Mapping(target = "missionId", source = "mission.id")
-  @Mapping(
-      target = "missionReferenceWithoutId",
-      expression = "java(request.mission() != null && request.mission().id() == null)")
-  @Mapping(target = "owningOrgUnit", ignore = true)
-  @Mapping(target = "storedAt", ignore = true)
-  @Mapping(target = "readyNotifiedAt", ignore = true)
-  @Mapping(target = "createdAt", ignore = true)
-  @Mapping(target = "updatedAt", ignore = true)
-  @Mapping(target = "provenance", ignore = true)
-  RefineryOrder toEntity(RefineryOrderUpdateRequest request);
-
-  /**
-   * Maps one inbound good. The back-reference to its order is wired by {@code RefineryOrderService}
-   * when it attaches the goods; version and timestamps belong to the persistence provider.
+   * Maps one inbound good. The back-reference to its order is wired by {@link
+   * RefineryOrder#addGood}; version and timestamps belong to the persistence provider.
    *
    * @param dto the inbound good; {@code null} returns {@code null}.
    * @return a transient good without its order.
@@ -186,6 +166,34 @@ public interface RefineryOrderMapper {
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
   RefineryGood toEntity(RefineryGoodDto dto);
+
+  /**
+   * Adds the create request's goods to the order {@link #toEntity(RefineryOrderCreateRequest)}
+   * built, each through {@link RefineryOrder#addGood} so it carries its back-reference.
+   *
+   * @param request the create request
+   * @param order the order built from it
+   */
+  @AfterMapping
+  default void addGoods(RefineryOrderCreateRequest request, @MappingTarget RefineryOrder order) {
+    if (request.goods() != null) {
+      request.goods().forEach(good -> order.addGood(toEntity(good)));
+    }
+  }
+
+  /**
+   * Maps an update request to the {@link RefineryOrderUpdate} that {@code
+   * RefineryOrderService#updateRefineryOrderParts} applies. The order is identified by the path, so
+   * the request carries no id, owner or org unit.
+   *
+   * @param request the update request; {@code null} returns {@code null}
+   * @return the requested values with shallow references and the echoed section counters
+   */
+  @Mapping(target = "missionId", source = "mission.id")
+  @Mapping(
+      target = "missionReferenceWithoutId",
+      expression = "java(request.mission() != null && request.mission().id() == null)")
+  RefineryOrderUpdate toUpdate(RefineryOrderUpdateRequest request);
 
   /**
    * Computes profit as {@code oreSales − expenses − otherExpenses}, treating {@code null} values as
