@@ -1,0 +1,93 @@
+rule_files:
+  - ../alerts/meta.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires when the running config was rendered from another template
+    interval: 1m
+    input_series:
+      - series: 'basetool_alertmanager_template_info{template_sha256="5e1e408e", job="node", instance="host:9100"}'
+        values: "1x80"
+      - series: 'basetool_alertmanager_config_rendered_info{template_sha256="0a9b17c3", job="node", instance="host:9100"}'
+        values: "1x80"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              template_sha256: 5e1e408e
+              job: node
+              instance: host:9100
+            exp_annotations:
+              summary: "Alertmanager is not running the config template the release carries"
+              description: "The running alertmanager.yml was not rendered from the deployed template (sha256 5e1e408e), or its render was never stamped. Grouping, repeat intervals, routes and inhibitions from git are not live — a stale file can mail every job separately every hour. Re-render it per monitoring/README.md → Re-rendering the Alertmanager config; the recipe's last step writes /var/lib/basetool/textfile/alertmanager-rendered.prom with the hash it rendered from."
+
+  - name: fires when the render was never stamped
+    interval: 1m
+    input_series:
+      - series: 'basetool_alertmanager_template_info{template_sha256="5e1e408e", job="node", instance="host:9100"}'
+        values: "1x80"
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              template_sha256: 5e1e408e
+              job: node
+              instance: host:9100
+            exp_annotations:
+              summary: "Alertmanager is not running the config template the release carries"
+              description: "The running alertmanager.yml was not rendered from the deployed template (sha256 5e1e408e), or its render was never stamped. Grouping, repeat intervals, routes and inhibitions from git are not live — a stale file can mail every job separately every hour. Re-render it per monitoring/README.md → Re-rendering the Alertmanager config; the recipe's last step writes /var/lib/basetool/textfile/alertmanager-rendered.prom with the hash it rendered from."
+
+  - name: silent when the running config was rendered from the deployed template
+    interval: 1m
+    input_series:
+      - series: 'basetool_alertmanager_template_info{template_sha256="5e1e408e", job="node", instance="host:9100"}'
+        values: "1x80"
+      - series: 'basetool_alertmanager_config_rendered_info{template_sha256="5e1e408e", job="node", instance="host:9100"}'
+        values: "1x80"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts: []
+
+  - name: resolves once the re-render stamps the deployed template
+    interval: 1m
+    input_series:
+      - series: 'basetool_alertmanager_template_info{template_sha256="5e1e408e", job="node", instance="host:9100"}'
+        values: "1x120"
+      - series: 'basetool_alertmanager_config_rendered_info{template_sha256="0a9b17c3", job="node", instance="host:9100"}'
+        values: "1x70 _x50"
+      - series: 'basetool_alertmanager_config_rendered_info{template_sha256="5e1e408e", job="node", instance="host:9100"}'
+        values: "_x70 1x50"
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              template_sha256: 5e1e408e
+              job: node
+              instance: host:9100
+            exp_annotations:
+              summary: "Alertmanager is not running the config template the release carries"
+              description: "The running alertmanager.yml was not rendered from the deployed template (sha256 5e1e408e), or its render was never stamped. Grouping, repeat intervals, routes and inhibitions from git are not live — a stale file can mail every job separately every hour. Re-render it per monitoring/README.md → Re-rendering the Alertmanager config; the recipe's last step writes /var/lib/basetool/textfile/alertmanager-rendered.prom with the hash it rendered from."
+      - eval_time: 75m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts: []
+
+  - name: silent when the deployer writes no template hash (monitoring reconcile off)
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="host:9100"}'
+        values: "1x80"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: AlertmanagerConfigNotRendered
+        exp_alerts: []

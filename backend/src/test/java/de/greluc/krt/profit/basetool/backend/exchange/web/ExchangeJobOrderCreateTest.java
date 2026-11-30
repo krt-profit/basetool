@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.JobOrderFingerprintRecomputation;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.JobOrderFingerprintRuns;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
@@ -68,6 +69,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The create options and the create of aUEC orders under {@code exchange.joborders.write}: the pair
@@ -315,7 +318,7 @@ class ExchangeJobOrderCreateTest {
   @Test
   void theCreatedOrderLandsInTheMembersReadSet() throws Exception {
     UUID id = createdId(create(logistician, body(requesting, responsible, 1L), key()));
-    fingerprints.recomputeMarked();
+    JobOrderFingerprintRuns.drain(jdbc, fingerprints, id);
 
     JsonNode page =
         objectMapper.readTree(
@@ -364,7 +367,7 @@ class ExchangeJobOrderCreateTest {
 
     assertThat(response.getStatus()).isEqualTo(200);
     String content = response.getContentAsString();
-    ExchangePublishedSchemas.assertMatches(OPTIONS_SCHEMA, content, "the create options");
+    assertMatchesTheOptionsSchema(content);
     JsonNode options = objectMapper.readTree(content);
     assertThat(ids(options.get("requestingUnits"))).containsExactly(requesting.toString());
     assertThat(ids(options.get("responsibleUnits")))
@@ -575,8 +578,7 @@ class ExchangeJobOrderCreateTest {
     MockHttpServletResponse response =
         mockMvc.perform(world.relayed(get(OPTIONS), logistician, WRITE)).andReturn().getResponse();
 
-    ExchangePublishedSchemas.assertMatches(
-        OPTIONS_SCHEMA, response.getContentAsString(), "the create options");
+    assertMatchesTheOptionsSchema(response.getContentAsString());
     JsonNode limits = objectMapper.readTree(response.getContentAsString()).get("limits");
     assertThat(limits.propertyNames())
         .containsExactlyInAnyOrder("openOrderCap", "openOrders", "dailyCreateCap", "createdToday");
@@ -584,6 +586,27 @@ class ExchangeJobOrderCreateTest {
     assertThat(limits.get("openOrders").asInt()).isEqualTo(2);
     assertThat(limits.get("dailyCreateCap").asInt()).isEqualTo(DAILY_CREATE_CAP);
     assertThat(limits.get("createdToday").asInt()).isEqualTo(2);
+  }
+
+  /**
+   * Asserts that a create-options answer matches its published schema, its responsible units
+   * narrowed to the world's own: the schema caps that list at 100, and every unit other tests leave
+   * below the shared Profit area is an eligible Profit unit as well.
+   *
+   * @param content the answer
+   */
+  private void assertMatchesTheOptionsSchema(@NotNull String content) {
+    Set<String> worldUnits = Set.of(profit.toString(), responsible.toString());
+    ObjectNode options = (ObjectNode) objectMapper.readTree(content);
+    ArrayNode own = objectMapper.createArrayNode();
+    for (JsonNode unit : options.get("responsibleUnits")) {
+      if (worldUnits.contains(unit.get("id").asString())) {
+        own.add(unit);
+      }
+    }
+    options.set("responsibleUnits", own);
+    ExchangePublishedSchemas.assertMatches(
+        OPTIONS_SCHEMA, objectMapper.writeValueAsString(options), "the create options");
   }
 
   private void assertOneWinsTheRace(

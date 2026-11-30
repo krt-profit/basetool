@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +47,16 @@ import tools.jackson.databind.node.ObjectNode;
 @SpringBootTest
 @Transactional
 class P4kChangeReportTest {
+
+  /**
+   * The report columns whose new value is the time of the run that sets them; a run sets them on
+   * the materials and items other tests leave in the shared database as well.
+   */
+  private static final Set<String> RUN_TIME_COLUMNS =
+      Set.of(P4kMaterialRetirement.HIDDEN_COLUMN, P4kSourcelessMaterials.COLUMN);
+
+  /** Stands in for the run's own time in a compared row. */
+  private static final String RUN_TIME = "<the run's time>";
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -136,15 +147,41 @@ class P4kChangeReportTest {
     List<P4kImportChangeDto> previewed =
         runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes().stream()
             .map(P4kImportChangeDto::of)
+            .map(P4kChangeReportTest::withoutRunTime)
             .toList();
     P4kImportResultDto applied = runs.apply(P4kTestCatalogues.fixtureBytes(), true);
     List<P4kImportChangeDto> written =
         P4kImportRuns.report(changeRepository, applied.runId()).stream()
             .map(P4kImportChangeDto::of)
+            .map(P4kChangeReportTest::withoutRunTime)
             .toList();
 
     assertThat(previewed).isNotEmpty();
     assertThat(written).containsExactlyInAnyOrderElementsOf(previewed);
+  }
+
+  /**
+   * Replaces the new value of a row that stamps the run's own time with {@link #RUN_TIME}: a
+   * preview and the APPLY after it read the clock apart, so those values never agree.
+   *
+   * @param change the report row
+   * @return the row as compared
+   */
+  private static P4kImportChangeDto withoutRunTime(P4kImportChangeDto change) {
+    if (change.newValue() == null || !RUN_TIME_COLUMNS.contains(change.fieldName())) {
+      return change;
+    }
+    return new P4kImportChangeDto(
+        change.kind(),
+        change.changeType(),
+        change.guid(),
+        change.fieldName(),
+        change.oldValue(),
+        RUN_TIME,
+        change.className(),
+        change.nameEn(),
+        change.recordPath(),
+        change.stillLiveElsewhere());
   }
 
   /**

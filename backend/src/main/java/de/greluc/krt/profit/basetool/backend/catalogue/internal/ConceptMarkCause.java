@@ -29,7 +29,8 @@ public enum ConceptMarkCause {
   OVERRIDE,
 
   /**
-   * The loaner matrix: a revision applied, or a ship text's mapping changed under the applied one.
+   * The loaner matrix: a revision applied, or a ship text's mapping changed under the applied one,
+   * by an administrator or by a ship-type merge.
    */
   MATRIX,
 

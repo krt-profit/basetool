@@ -38,5 +38,11 @@ public enum LoanerGrantTrigger {
   MAPPING,
 
   /** An administrator set or cleared the override of a loaner pair (REQ-HANGAR-038). */
-  PAIR_OVERRIDE
+  PAIR_OVERRIDE,
+
+  /**
+   * Two ship types of one game ship merged (REQ-DATA-042): the merged type's ships, loaners,
+   * mappings and pair overrides now name the survivor.
+   */
+  SHIP_TYPE_MERGE
 }

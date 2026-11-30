@@ -108,10 +108,32 @@ public class LoanerMatrixApplications {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull LoanerGrantOutcome mappingsChanged() {
+    return readThroughMappings(LoanerGrantTrigger.MAPPING);
+  }
+
+  /**
+   * Follows a merge of two ship types (REQ-DATA-042, REQ-HANGAR-041): the merged type's mappings
+   * name the survivor now, so the revision in force is read through them, the survivor takes the
+   * matrix's share of the concept mark, and the members' loaners follow under the merge's actor, a
+   * {@link LoanerGrantTrigger#SHIP_TYPE_MERGE} trigger. The caller holds the loaner-grants lock.
+   *
+   * @return what the merge did to the members' loaners, for the merge's own audit event
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull LoanerGrantOutcome shipTypesMerged() {
+    return readThroughMappings(LoanerGrantTrigger.SHIP_TYPE_MERGE);
+  }
+
+  /**
+   * Reads the revision in force through the current mappings, moves the matrix's concept marks with
+   * it and hands the trigger on.
+   *
+   * @param trigger the trigger that changed the mappings
+   * @return what the trigger did to the members' loaners
+   */
+  private @NotNull LoanerGrantOutcome readThroughMappings(@NotNull LoanerGrantTrigger trigger) {
     return triggerEffects.settle(
-        LoanerGrantTrigger.MAPPING,
-        ConceptMarkCause.MATRIX,
-        marks.refresh(states.current().appliedMatrix()));
+        trigger, ConceptMarkCause.MATRIX, marks.refresh(states.current().appliedMatrix()));
   }
 
   /**

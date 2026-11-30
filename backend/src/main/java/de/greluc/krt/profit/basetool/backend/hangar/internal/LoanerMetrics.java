@@ -29,15 +29,19 @@ import org.springframework.stereotype.Component;
 
 /**
  * Counts every loaner the reconciler adds or removes, by trigger (REQ-HANGAR-036, REQ-OBS-011):
- * {@code basetool_loaner_changes_total{trigger,change}}. Both labels are bounded enumerations, and
- * every series is registered at zero at start, so the first change is an increase the alert {@code
- * LoanerMassRemoval} sees.
+ * {@code basetool_loaner_changes_total{trigger,change}}, and apart from it what the daily repair
+ * run repaired: {@code basetool_loaner_repairs_total{change}}. Every label is a bounded
+ * enumeration, and every series is registered at zero at start, so the first change is an increase
+ * the alerts {@code LoanerMassRemoval} and {@code LoanerDriftRepaired} see.
  */
 @Component
 class LoanerMetrics {
 
   /** Counter {@code basetool_loaner_changes_total{trigger,change}}. */
   static final String LOANER_CHANGES = "basetool.loaner.changes";
+
+  /** Counter {@code basetool_loaner_repairs_total{change}}. */
+  static final String LOANER_REPAIRS = "basetool.loaner.repairs";
 
   /** Tag key: the {@link LoanerTrigger} in lower case. */
   static final String TAG_TRIGGER = "trigger";
@@ -53,9 +57,11 @@ class LoanerMetrics {
 
   private final Map<LoanerTrigger, Counter> added = new EnumMap<>(LoanerTrigger.class);
   private final Map<LoanerTrigger, Counter> removed = new EnumMap<>(LoanerTrigger.class);
+  private final Counter repairsAdded;
+  private final Counter repairsRemoved;
 
   /**
-   * Registers every trigger's two series at zero.
+   * Registers every trigger's two series and the two repair series at zero.
    *
    * @param meterRegistry the registry
    */
@@ -64,6 +70,8 @@ class LoanerMetrics {
       added.put(trigger, counter(meterRegistry, trigger, ADDED));
       removed.put(trigger, counter(meterRegistry, trigger, REMOVED));
     }
+    repairsAdded = repairCounter(meterRegistry, ADDED);
+    repairsRemoved = repairCounter(meterRegistry, REMOVED);
   }
 
   /**
@@ -79,7 +87,18 @@ class LoanerMetrics {
   }
 
   /**
-   * Builds one series.
+   * Counts what the repair run repaired on one member, once the repair is committed.
+   *
+   * @param addedCount the loaners it added
+   * @param removedCount the loaners it removed
+   */
+  void countRepair(int addedCount, int removedCount) {
+    repairsAdded.increment(addedCount);
+    repairsRemoved.increment(removedCount);
+  }
+
+  /**
+   * Builds one change series.
    *
    * @param meterRegistry the registry
    * @param trigger the trigger
@@ -93,6 +112,21 @@ class LoanerMetrics {
     return Counter.builder(LOANER_CHANGES)
         .description("Loaners the reconciler added or removed, by trigger (REQ-HANGAR-036)")
         .tag(TAG_TRIGGER, trigger.tag())
+        .tag(TAG_CHANGE, change)
+        .register(meterRegistry);
+  }
+
+  /**
+   * Builds one repair series.
+   *
+   * @param meterRegistry the registry
+   * @param change {@code added} or {@code removed}
+   * @return the counter
+   */
+  private static @NotNull Counter repairCounter(
+      @NotNull MeterRegistry meterRegistry, @NotNull String change) {
+    return Counter.builder(LOANER_REPAIRS)
+        .description("Loaners the daily repair run added or removed (REQ-HANGAR-036)")
         .tag(TAG_CHANGE, change)
         .register(meterRegistry);
   }

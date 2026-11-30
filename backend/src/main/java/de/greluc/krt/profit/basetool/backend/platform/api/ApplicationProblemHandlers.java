@@ -83,7 +83,8 @@ public abstract class ApplicationProblemHandlers extends RequestProblemHandlers 
    *
    * <p>For {@link ErrorDisclosurePolicy#SUPPRESSED} the detail is always the generic localized text
    * and the exception is logged at ERROR with the correlation id; otherwise the message is resolved
-   * and the problem logged at WARN.
+   * and the problem logged at WARN, or at DEBUG for a {@link AppException#routineAnswer() routine
+   * answer}.
    *
    * @param ex the thrown {@link AppException}
    * @param request servlet request for instance URI + access-log enrichment
@@ -120,7 +121,7 @@ public abstract class ApplicationProblemHandlers extends RequestProblemHandlers 
       if (origin != null) {
         extra.put("thrownAt", origin);
       }
-      logProblem(request, pd, ex.logLabel(), extra);
+      logProblem(request, pd, ex.logLabel(), extra, ex.routineAnswer());
     }
     ResponseEntity<ProblemDetail> entity = toEntity(pd);
     if (ex.responseHeaders().isEmpty()) {

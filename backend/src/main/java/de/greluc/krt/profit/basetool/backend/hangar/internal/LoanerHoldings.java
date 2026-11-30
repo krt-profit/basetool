@@ -106,7 +106,33 @@ class LoanerHoldings {
    */
   @NotNull
   LoanerReconcile reconcileAffected(@NotNull LoanerTrigger trigger) {
-    return reconcile(planner.affectedMembers(grants), trigger);
+    return reconcile(affectedMembers(), trigger);
+  }
+
+  /**
+   * Lists every member whose loaners the applied matrix concerns: those who hold a loaner and those
+   * who hold a ship that grants one. No other member's loaners can differ from the grant rule.
+   *
+   * @return the member ids
+   */
+  @NotNull
+  Set<UUID> affectedMembers() {
+    return planner.affectedMembers(grants);
+  }
+
+  /**
+   * Deletes the loaner rows a merge would leave a member twice (REQ-HANGAR-041): each leaves its
+   * mission units with the cause {@link ShipLeaveCause#LOANER_ENDED}, is recorded against the
+   * member whose row it was and counted, as every loaner the reconciler removes.
+   *
+   * @param duplicates the rows to delete, with the member whose row each is
+   * @param trigger the merge
+   * @return what changed
+   */
+  @NotNull
+  LoanerReconcile dropDuplicates(
+      @NotNull List<EndedLoaner> duplicates, @NotNull LoanerTrigger trigger) {
+    return apply(new LoanerPlan(List.of(), duplicates), trigger);
   }
 
   /**

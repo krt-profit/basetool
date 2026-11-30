@@ -49,7 +49,7 @@ services:
   grafana:
     <<: *mon-base
     container_name: grafana
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "768MiB"
@@ -110,7 +110,7 @@ services:
   loki:
     <<: *mon-base
     container_name: loki
-    image: grafana/loki:3.7.10@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "288MiB"
@@ -182,7 +182,7 @@ services:
   alertmanager:
     <<: *mon-base
     container_name: alertmanager
-    image: quay.io/prometheus/alertmanager:v0.35.0@sha256:5f6e66c01bd610aef6dd671642a52eee775fd3a89bd8788ebada33efaf373d10
+    image: quay.io/prometheus/alertmanager:v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "36MiB"
@@ -190,6 +190,7 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
       - --data.retention=744h
+      - --cluster.listen-address=
     volumes:
       - /etc/basetool/monitoring/secrets/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - /var/lib/basetool/monitoring/alertmanager:/alertmanager
@@ -275,7 +276,7 @@ services:
   redis-session-exporter:
     <<: *mon-base
     container_name: redis-session-exporter
-    image: oliver006/redis_exporter:v1.97.0@sha256:f5f903fbe77571d455ede0453b084d6840bc62fc105efac001034421cab83b99
+    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "24MiB"
@@ -295,7 +296,7 @@ services:
   redis-shared-exporter:
     <<: *mon-base
     container_name: redis-shared-exporter
-    image: oliver006/redis_exporter:v1.97.0@sha256:f5f903fbe77571d455ede0453b084d6840bc62fc105efac001034421cab83b99
+    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "24MiB"

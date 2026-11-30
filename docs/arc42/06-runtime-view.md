@@ -540,9 +540,9 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
 ## 6.19 The loaners follow a trigger
 
 1. **The locks.** A catalogue trigger (concept mark, override, revision apply, mapping edit, P4K
-   import) holds the global loaner-grants lock exclusively. Every write that can change a member's
-   loaners (a hangar write, the hangar import, an Exchange ship change set, the account deletion)
-   takes it shared at its start, then the members' loaner locks in ascending key order, then the
+   import, ship-type merge) holds the global loaner-grants lock exclusively. Every write that can
+   change a member's loaners (a hangar write, the hangar import, an Exchange ship change set, the
+   account deletion, the account merge) takes it shared at its start, then the members' loaner locks in ascending key order, then the
    ship rows (REQ-HANGAR-036,
    [backend-concurrency](../agents/backend-concurrency.md)).
 2. **The plan.** `LoanerHoldings` reads the members' own ships and loaner rows, asks
@@ -556,6 +556,15 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
    hangar room refreshes after the commit. A catalogue trigger gets the totals back through
    `LoanerGrantsObserver` (6.17, step 5).
+5. **The daily repair.** The scheduled job `loaner_reconcile` (`LoanerRepairRun`) runs the same
+   plan and apply for every member who holds a loaner or a granting ship, one member per
+   transaction under the member-side locks of step 1, with the trigger `REPAIR` and the system as
+   actor. What it changes is a drift no trigger reconciled: `basetool_loaner_repairs_total` counts
+   it and `LoanerDriftRepaired` fires.
+6. **The merges.** Before an account merge or a ship-type merge moves a loaner, a loaner the
+   member would then hold twice goes, the one already held stays (`LoanerMerges`); the account
+   merge reconciles the surviving account afterwards, and the ship-type merge reads the matrix
+   through the moved mappings and reconciles every affected member (REQ-HANGAR-041).
 
-Authority: [REQ-HANGAR-034…037](../specs/hangar-loaners.md),
+Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md).

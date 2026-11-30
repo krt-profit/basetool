@@ -22,7 +22,6 @@ declare -A AM_DUMMY=(
   [SMTP_AUTH_PASSWORD]="ci-dummy-password"
   [ALERT_EMAIL_TO]="ops@example.invalid"
   [HEARTBEAT_URL]="https://heartbeat.example.invalid/ping/ci"
-  [DISCORD_WEBHOOK_URL]="https://discord.example.invalid/api/webhooks/0/ci"
 )
 
 failures=()
