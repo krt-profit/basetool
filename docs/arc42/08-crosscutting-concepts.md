@@ -236,7 +236,7 @@ loaner-grants advisory lock exclusively, and every write that can change a membe
 it shared, then the members' loaner locks in ascending key order, before any ship row; a partial
 unique index keeps one loaner per member and type
 ([REQ-HANGAR-035 and -036](../specs/hangar-loaners.md),
-[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)).
+[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)).
 
 ## 8.5 API conventions
 

@@ -35,14 +35,14 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 /**
- * Verifies that V455 moves every rule of the gap notice's event onto {@code
+ * Verifies that V456 moves every rule of the gap notice's event onto {@code
  * HANGAR_SHIP_LEFT_MISSION}, rewording the seeded rule's description only while an admin has not
  * changed it (REQ-HANGAR-006).
  */
 @SpringBootTest
-class V455ShipLeftMissionRuleMigrationTest {
+class V456ShipLeftMissionRuleMigrationTest {
 
-  private static final String SCRIPT = "db/migration/V455__rename_ship_left_mission_rule.sql";
+  private static final String SCRIPT = "db/migration/V456__rename_ship_left_mission_rule.sql";
   private static final String OLD_EVENT = "HANGAR_SHIP_DELETED_FROM_MISSION";
   private static final String NEW_EVENT = "HANGAR_SHIP_LEFT_MISSION";
   private static final UUID SEEDED_RULE = UUID.fromString("62200000-0000-0000-0000-000000000033");

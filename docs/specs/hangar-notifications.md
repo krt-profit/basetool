@@ -119,7 +119,7 @@ types' part `CONCEPT_SHIP`, `FLIGHT_READY` or `BOTH` and the loaners' part `LOAN
 for the first revision); it picks the variant
 `notifications.type.HANGAR_CHANGED_BY_CATALOGUE.mark.<code>` that names only those lists
 (REQ-NOTIF-028). A type that loses the mark without a GUID becomes „Nicht im Spiel" and tells nobody
-for its own sake. The default rule (`V460`) notifies that member (`EVENT_RECIPIENT`)
+for its own sake. The default rule (`V461`) notifies that member (`EVENT_RECIPIENT`)
 and excludes the actor of the trigger (REQ-HANGAR-006); the notice links to `/hangar` and can be
 muted. A member's own write, an Exchange write and an administrator's write of a member's hangar
 send no such notice: the member's own page, the change set's result and REQ-HANGAR-008 tell them.
@@ -165,7 +165,7 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `HangarServiceTest`, `HangarUserErasureTest`, `UserDeletionShipReleaseIntegrationTest`,
 `HangarShipAdminOrgUnitChangeIntegrationTest`,
 `PersonalBlueprintServiceTest`, `SeededNotificationRulesIntegrationTest`,
-`V455ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
+`V456ShipLeftMissionRuleMigrationTest`, `ShipLeftMissionNoticeWordingTest`,
 `ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
 `ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
@@ -183,6 +183,6 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `blueprint/api/PersonalBlueprintRepository#countRemovableByOwner`,
 `V280__seed_hangar_and_blueprint_notification_rules.sql`,
 `V291__seed_admin_ship_org_unit_notification_rule.sql`,
-`V455__rename_ship_left_mission_rule.sql`,
-`V460__seed_catalogue_hangar_change_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
+`V456__rename_ship_left_mission_rule.sql`,
+`V461__seed_catalogue_hangar_change_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
 #3707, #3710, #3722
