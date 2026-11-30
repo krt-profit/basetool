@@ -7961,6 +7961,22 @@
             + .krt-segmented__item {
             border-left: 0;
         }
+
+        .krt-segmented--stack {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .krt-segmented--stack > .krt-segmented__item {
+            white-space: normal;
+            text-align: center;
+        }
+
+        .krt-segmented--stack > .krt-segmented__item + .krt-segmented__item {
+            border-top: 1px solid var(--control-border);
+            border-left: 0;
+        }
     }
     @media (width <= 1024px), (pointer: coarse) {
         .krt-segmented .krt-segmented__item:not(:has(> input)) {

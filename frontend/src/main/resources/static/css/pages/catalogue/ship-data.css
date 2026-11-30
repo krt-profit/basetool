@@ -66,6 +66,9 @@
         .sd-concept__body {
             padding-left: 0;
         }
+        .sd-concept__setting {
+            flex-basis: 100%;
+        }
         .sd-concept > td {
             flex: 1 1 100%;
         }

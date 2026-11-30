@@ -2400,6 +2400,10 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    Selected = tint, orange border and a 3px underline, never a filled orange block.
    Each segment is as wide as its label plus the segment padding; the toggle keeps no gap between
    segments and does not grow in a flex row, also when it is a `<nav>` in the page head.
+   A setting of three or more options whose labels do not share one phone row (a loaner pair's
+   setting, a ship type's concept override) carries `.krt-segmented--stack`: on the phone class its
+   segments stand in one column at the full width of their line, so none is left alone on a
+   wrapped line.
    On/off options are `label.krt-switch` with `role="switch"`.
 4. **Lists.** The page head uses `.count-badge` for its count. A toolbar, filter chips, table
    and pagination share one `section.list-panel` with the Design 3.0 box radius. The toolbar

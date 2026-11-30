@@ -75,10 +75,10 @@
                             </span>
                         </td>
                         <td th:attr="data-label=#{admin.loanerMatrix.pairs.source}"><span th:replace="~{catalogue/fragments/loaner-pairs :: source(${pair.source})}"></span></td>
-                        <td class="loaner-pair__setting" th:attr="data-label=#{admin.loanerMatrix.pairs.setting}">
+                        <td class="loaner-pair__setting cell-block" th:attr="data-label=#{admin.loanerMatrix.pairs.setting}">
                             <th:block th:replace="~{kernel/fragments/components :: segmentedButtons(name=${pairName},
                                 label=#{admin.loanerMatrix.pairs.setting.group(${pairLabel})},
-                                variant='krt-segmented--sm loaner-pair__segmented', selected=${pair.setting.name()},
+                                variant='krt-segmented--sm krt-segmented--stack loaner-pair__segmented', selected=${pair.setting.name()},
                                 options=${ {{value: 'AUTOMATIC', labelKey: 'admin.loanerMatrix.pairs.setting.AUTOMATIC'},
                                             {value: 'GRANT', labelKey: 'admin.loanerMatrix.pairs.setting.GRANT'},
                                             {value: 'DO_NOT_GRANT', labelKey: 'admin.loanerMatrix.pairs.setting.DO_NOT_GRANT'}} },

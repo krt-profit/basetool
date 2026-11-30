@@ -200,6 +200,9 @@
         }
     }
     @media (width <= 768px) {
+        .loaner-pair__setting {
+            flex-basis: 100%;
+        }
         .loaner-pairs__grant {
             flex-direction: column;
             align-items: stretch;
