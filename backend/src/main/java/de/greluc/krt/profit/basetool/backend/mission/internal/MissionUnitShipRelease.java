@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -35,6 +36,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.ApplicationEventPublisher;
@@ -65,6 +67,28 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause) {
+    return release(shipId, cause, UnaryOperator.identity());
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int shipLeaves(
+      @NotNull UUID shipId, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge) {
+    return release(shipId, cause, unitRelease -> unitRelease.withResponsibleMerged(merge));
+  }
+
+  /**
+   * Releases the ship from the units its cause names, each reported as {@code addressing} makes it.
+   *
+   * @param shipId the ship that leaves its missions
+   * @param cause why it leaves them
+   * @param addressing what each unit's release names as its responsible member
+   * @return the number of mission units released
+   */
+  private int release(
+      @NotNull UUID shipId,
+      @NotNull ShipLeaveCause cause,
+      @NotNull UnaryOperator<UnitShipRelease> addressing) {
     List<MissionUnit> units =
         missionUnitRepository.findByShipId(shipId).stream()
             .filter(unit ->
@@ -76,7 +100,7 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
     }
     ActorRef actor = userService.currentActor();
     for (MissionUnit unit : units) {
-      UnitShipRelease release = UnitShipRelease.of(unit, shipId);
+      UnitShipRelease release = addressing.apply(UnitShipRelease.of(unit, shipId));
       unit.setShip(null);
       missionUnitRepository.save(unit);
       report(release, cause, actor);

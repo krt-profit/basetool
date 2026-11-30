@@ -220,7 +220,7 @@ ADR-0260). The create dialog keeps the „Zuordnen zu" picker; the edit dialog d
 
 **Enforced by:** `HangarShipOrgUnitChangeIntegrationTest`, `HangarWriteAjaxControllerTest`,
 `HangarBackendClientTest`, `HangarPagePatternRenderTest` · **Code:**
-`HangarController#changeMyShipOrgUnit`, `HangarService#changeShipOrgUnit`,
+`HangarController#changeMyShipOrgUnit`, `HangarShipOrgUnitService#changeShipOrgUnit`,
 `ShipRepository#changeOwningOrgUnitIfVersionMatches`,
 `OrgUnitStampingService#resolveOwnerMembershipTarget`,
 `HangarShipOrgUnitProxyController`, `hangar/hangar.html`, `hangar/hangar.js` ·
@@ -267,7 +267,7 @@ is the repair after a connected application created many ships without a unit.
 **Enforced by:** `HangarShipBulkOrgUnitChangeIntegrationTest`,
 `HangarShipBulkOrgUnitConcurrencyIntegrationTest`, `HangarWriteAjaxControllerTest`,
 `HangarBackendClientTest`, `HangarPagePatternRenderTest`, `HangarBulkUnitE2eTest` · **Code:**
-`HangarController#bulkChangeMyShipsOrgUnit`, `HangarService#bulkChangeShipOrgUnit`,
+`HangarController#bulkChangeMyShipsOrgUnit`, `HangarShipOrgUnitService#bulkChangeShipOrgUnit`,
 `ShipRepository#lockAllByIdOrderById`, `HangarShipOrgUnitProxyController`, `hangar/hangar.html`,
 `hangar/hangar.js` · **Issues:** #2599 (epic #2595, #2581).
 
@@ -360,7 +360,8 @@ REQ-HANGAR-009 and REQ-HANGAR-010 applied to the **member**.
 `SeededNotificationRulesIntegrationTest`, `MemberHangarPageControllerTest`,
 `HangarBackendClientTest`, `NotificationPageControllerTest`, `MemberHangarE2eTest` · **Code:**
 `HangarController#changeUserShipOrgUnit`, `#bulkChangeUserShipsOrgUnit`,
-`HangarService#changeShipOrgUnitByAdmin`, `#bulkChangeShipOrgUnitByAdmin`, `HangarNotices`,
+`HangarShipOrgUnitService#changeShipOrgUnitByAdmin`, `#bulkChangeShipOrgUnitByAdmin`,
+`HangarNotices`,
 `MemberHangarShipProxyController`, `hangar/member-hangar.html`, `hangar/member-hangar.js`,
 `V291__seed_admin_ship_org_unit_notification_rule.sql` · **Issues:** #2601 (epic #2595, #2581).
 

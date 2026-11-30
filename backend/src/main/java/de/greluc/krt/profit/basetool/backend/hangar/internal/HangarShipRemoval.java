@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.ToIntFunction;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -53,9 +56,35 @@ class HangarShipRemoval {
    * @return how many mission units the ships were detached from
    */
   int remove(@NotNull List<Ship> ships, @NotNull ShipLeaveCause cause) {
+    return remove(ships, shipId -> shipLeavesMissionsObserver.shipLeaves(shipId, cause));
+  }
+
+  /**
+   * Deletes the given ships of an account merge's source inside the merge's transaction, before the
+   * merge moves the source's unit responsibilities: a unit the source is responsible for addresses
+   * its gap notice to the target (REQ-HANGAR-041).
+   *
+   * @param ships the managed ships to delete
+   * @param cause why they leave their mission units, a cause that leaves every unit
+   * @param merge the account merge they leave in
+   * @return how many mission units the ships were detached from
+   */
+  int remove(
+      @NotNull List<Ship> ships, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge) {
+    return remove(ships, shipId -> shipLeavesMissionsObserver.shipLeaves(shipId, cause, merge));
+  }
+
+  /**
+   * Lets each ship leave its missions, then deletes the ships.
+   *
+   * @param ships the managed ships to delete
+   * @param leave releases one ship's mission units and returns how many it released
+   * @return how many mission units the ships were detached from
+   */
+  private int remove(@NotNull List<Ship> ships, @NotNull ToIntFunction<UUID> leave) {
     int detached = 0;
     for (Ship ship : ships) {
-      detached += shipLeavesMissionsObserver.shipLeaves(ship.getId(), cause);
+      detached += leave.applyAsInt(ship.getId());
     }
     entityManager.flush();
     shipRepository.deleteAll(ships);

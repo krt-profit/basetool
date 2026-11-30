@@ -47,22 +47,15 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
-import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarRelocationGuard.LockedShips;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
-import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
-import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
-import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
-import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import jakarta.persistence.EntityManager;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,8 +81,6 @@ class HangarServiceTest {
   @Mock private ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   @Mock private EntityManager entityManager;
   @Mock private de.greluc.krt.profit.basetool.backend.identity.api.UserRepository userRepository;
-  @Mock private RequestScopeResolver requestScopeResolver;
-  @Mock private AccessGateService accessGateService;
   @Mock private OrgUnitStampingService orgUnitStampingService;
   @Mock private AuditService auditService;
   @Mock private ApplicationEventPublisher eventPublisher;
@@ -111,17 +102,12 @@ class HangarServiceTest {
             new HangarShipRemoval(
                 shipLeavesMissionsObserver, entityManager, shipRepository, unitLiveSync),
             shipLeavesMissionsObserver,
-            requestScopeResolver,
-            accessGateService,
             orgUnitStampingService,
             auditService,
-            eventPublisher,
-            userService,
             unitLiveSync,
             new HangarAdminNotifier(userService, eventPublisher),
             relocationGuard,
             memberLoaners);
-    lenient().when(relocationGuard.lockedFor(any())).thenReturn(LockedShips.NONE);
   }
 
   @Test
@@ -308,30 +294,6 @@ class HangarServiceTest {
   }
 
   @Test
-  void bulkUnitChange_announcesTheOldUnitsAndTheTarget() {
-    UUID userId = UUID.randomUUID();
-    User owner = new User();
-    owner.setId(userId);
-    de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron from = squadron(UUID.randomUUID());
-    de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron target = squadron(UUID.randomUUID());
-    Ship inFrom = new Ship();
-    inFrom.setId(UUID.randomUUID());
-    inFrom.setOwner(owner);
-    inFrom.setOwningOrgUnit(from);
-    Ship unitless = new Ship();
-    unitless.setId(UUID.randomUUID());
-    unitless.setOwner(owner);
-    List<UUID> ids = List.of(inFrom.getId(), unitless.getId());
-    when(shipRepository.lockAllByIdOrderById(ids)).thenReturn(List.of(inFrom, unitless));
-    when(orgUnitStampingService.resolveOwnerMembershipTarget(owner, target.getId()))
-        .thenReturn(target);
-
-    hangarService.bulkChangeShipOrgUnit(userId, ids, target.getId());
-
-    verify(unitLiveSync).shipsChanged(java.util.Arrays.asList(target, from, null));
-  }
-
-  @Test
   void deleteShip_detachesUnitsAndRecordsBothTrails() {
     UUID userId = UUID.randomUUID();
     UUID shipId = UUID.randomUUID();
@@ -370,37 +332,6 @@ class HangarServiceTest {
     ArgumentCaptor<Object> captured = ArgumentCaptor.forClass(Object.class);
     verify(eventPublisher, times(expected)).publishEvent(captured.capture());
     return captured.getAllValues().stream().map(NoticeEvent.class::cast).toList();
-  }
-
-  @Test
-  void resettingTheFittedMarksTellsEachOwnerOnceWithTheirCount() {
-    UUID first = UUID.randomUUID();
-    UUID second = UUID.randomUUID();
-    ShipRepository.OwnerShipCount a = org.mockito.Mockito.mock(ShipRepository.OwnerShipCount.class);
-    ShipRepository.OwnerShipCount b = org.mockito.Mockito.mock(ShipRepository.OwnerShipCount.class);
-    when(a.getOwnerId()).thenReturn(first);
-    when(a.getShipCount()).thenReturn(3L);
-    when(b.getOwnerId()).thenReturn(second);
-    when(b.getShipCount()).thenReturn(1L);
-    when(requestScopeResolver.currentScopePredicate())
-        .thenReturn(new ScopePredicate(false, null, Set.of()));
-    when(shipRepository.countFittedByOwnerScoped(false, null, Set.of(), Set.of(), null))
-        .thenReturn(List.of(a, b));
-    when(shipRepository.resetAllFittedScoped(false, null, Set.of(), Set.of(), null)).thenReturn(4);
-    UUID unit = UUID.randomUUID();
-    when(shipRepository.findFittedOrgUnitIdsScoped(false, null, Set.of(), Set.of(), null))
-        .thenReturn(List.of(unit));
-    when(userService.currentActor()).thenReturn(ACTOR);
-
-    hangarService.resetAllFittedStatus();
-
-    verify(unitLiveSync).unitsChanged(List.of(unit));
-
-    List<NoticeEvent> sent = published(2);
-    assertEquals(first, sent.get(0).contextRecipientUserId());
-    assertEquals("3", sent.get(0).renderParams().get("count"));
-    assertEquals(second, sent.get(1).contextRecipientUserId());
-    assertEquals(NotificationEventType.HANGAR_FITTED_RESET_FOR_OWNER, sent.get(1).eventType());
   }
 
   @Test
@@ -498,91 +429,6 @@ class HangarServiceTest {
         .thenReturn(Optional.of(saved.getShipType()));
     when(shipRepository.save(any(Ship.class))).thenReturn(saved);
     return owner;
-  }
-
-  @Test
-  void resetAllFittedStatus_unpinnedOfficer_resetsOnlyTheUnitsInReach() {
-    UUID reachedUnit = UUID.randomUUID();
-    UUID foreignUnit = UUID.randomUUID();
-    when(requestScopeResolver.currentScopePredicate())
-        .thenReturn(new ScopePredicate(false, null, Set.of(reachedUnit, foreignUnit)));
-    when(accessGateService.canActAsOfficerIn(reachedUnit)).thenReturn(true);
-    when(accessGateService.canActAsOfficerIn(foreignUnit)).thenReturn(false);
-    when(shipRepository.resetAllFittedScoped(false, null, Set.of(reachedUnit), Set.of(), null))
-        .thenReturn(2);
-    when(userService.currentActor()).thenReturn(ACTOR);
-
-    hangarService.resetAllFittedStatus();
-
-    verify(shipRepository).resetAllFittedScoped(false, null, Set.of(reachedUnit), Set.of(), null);
-  }
-
-  @Test
-  void resetAllFittedStatus_pinnedUnit_resetsThePinnedUnitOnly() {
-    UUID pinned = UUID.randomUUID();
-    when(requestScopeResolver.currentScopePredicate())
-        .thenReturn(new ScopePredicate(false, pinned, Set.of(UUID.randomUUID())));
-    when(accessGateService.canActAsOfficerIn(pinned)).thenReturn(true);
-    when(shipRepository.resetAllFittedScoped(false, null, Set.of(pinned), Set.of(), null))
-        .thenReturn(0);
-
-    hangarService.resetAllFittedStatus();
-
-    verify(shipRepository).resetAllFittedScoped(false, null, Set.of(pinned), Set.of(), null);
-  }
-
-  @Test
-  void resetAllFittedStatus_adminAllScope_staysUnnarrowed() {
-    when(requestScopeResolver.currentScopePredicate())
-        .thenReturn(new ScopePredicate(true, null, Set.of()));
-    when(shipRepository.resetAllFittedScoped(true, null, Set.of(), Set.of(), null)).thenReturn(0);
-
-    hangarService.resetAllFittedStatus();
-
-    verify(shipRepository).resetAllFittedScoped(true, null, Set.of(), Set.of(), null);
-    verify(accessGateService, never()).canActAsOfficerIn(any());
-  }
-
-  @Test
-  void resetAllFittedStatus_leavesOutTheShipsTheRelocationLockKeepsFromTheCaller() {
-    UUID lockedOwner = UUID.randomUUID();
-    Instant liveAt = Instant.parse("2026-01-01T00:00:00Z");
-    ShipRepository.OwnerShipCount fitted = mock(ShipRepository.OwnerShipCount.class);
-    when(fitted.getOwnerId()).thenReturn(lockedOwner);
-    when(requestScopeResolver.currentScopePredicate())
-        .thenReturn(new ScopePredicate(false, null, Set.of()));
-    when(shipRepository.countFittedByOwnerScoped(false, null, Set.of(), Set.of(), null))
-        .thenReturn(List.of(fitted));
-    when(relocationGuard.lockedFor(List.of(lockedOwner)))
-        .thenReturn(new LockedShips(Set.of(lockedOwner), liveAt));
-    when(shipRepository.countFittedByOwnerScoped(
-            false, null, Set.of(), Set.of(lockedOwner), liveAt))
-        .thenReturn(List.of());
-    when(shipRepository.resetAllFittedScoped(false, null, Set.of(), Set.of(lockedOwner), liveAt))
-        .thenReturn(0);
-
-    hangarService.resetAllFittedStatus();
-
-    verify(shipRepository)
-        .findFittedOrgUnitIdsScoped(false, null, Set.of(), Set.of(lockedOwner), liveAt);
-    verify(shipRepository).resetAllFittedScoped(false, null, Set.of(), Set.of(lockedOwner), liveAt);
-    verifyNoInteractions(auditService);
-  }
-
-  @Test
-  void resetAllFittedStatus_recordsOnlyWhenShipsChanged() {
-    when(requestScopeResolver.currentScopePredicate())
-        .thenReturn(new ScopePredicate(false, null, Set.of()));
-    when(shipRepository.resetAllFittedScoped(false, null, Set.of(), Set.of(), null))
-        .thenReturn(0, 4);
-    org.mockito.Mockito.lenient().when(userService.currentActor()).thenReturn(ACTOR);
-
-    hangarService.resetAllFittedStatus();
-    verifyNoInteractions(auditService);
-
-    hangarService.resetAllFittedStatus();
-    verify(auditService)
-        .record(eq(HangarAuditEventType.HANGAR_FITTED_RESET), isNull(), isNull(), isNull(), any());
   }
 
   @Test

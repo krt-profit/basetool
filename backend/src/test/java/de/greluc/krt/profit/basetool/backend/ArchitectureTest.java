@@ -127,7 +127,9 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOriginDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPledgeDto;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.RejectedRegistrationRetentionProperties;
 import de.greluc.krt.profit.basetool.backend.identity.api.TermsConsentCheck;
@@ -730,6 +732,8 @@ class ArchitectureTest {
           RefineryOrderQueryService.class,
           RefineryOrderStoreService.class,
           HangarService.class,
+          HangarShipOrgUnitService.class,
+          HangarFittedResetService.class,
           OperationService.class,
           JobOrderService.class,
           JobOrderCreation.class,

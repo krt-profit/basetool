@@ -223,7 +223,10 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   place, a stale `version` opens the conflict dialog, and each write announces `loaner-revisions`,
   `loaner-texts` and `loaner-pairs` in the `CATALOGUE_ADMIN` room after its commit, so a peer's open page follows
   it without a reload (REQ-FE-001…010). An open editor, the selection and the filter survive a
-  refresh.
+  refresh, and so do the chips a shown type picker holds unsaved, also through the refresh the
+  administrator's own write starts; a failed write keeps its own editor and chips. Kept chips stay
+  on the `version` they were made against, so saving them over a peer's change opens the conflict
+  dialog.
 
 ### REQ-HANGAR-031 — A revision applies as a whole, automatically once every text is resolved
 
@@ -520,6 +523,10 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
 - [x] The text routes are admin-only, a stale `version` answers `409` and a refused mapping `400`
   (`AdminLoanerMatrixTextControllerTest`); the tabs render the open texts with nothing preselected
   and the texts with their states, and the writes are relayed (`AdminLoanerMatrixTextsPageControllerMvcTest`).
+- [x] Saving or ignoring a text keeps every other open editor and open text with the chips its
+  picker holds unsaved, a failed save keeps its own, a cancelled editor shows the saved chips again,
+  and kept chips are saved with the `version` they were made against
+  (`frontend/scripts/loaner-texts.test.mjs`).
 - [x] `basetool_loaner_matrix_flags{kind="mapping_resting"}` counts the resting texts
   (`LoanerMatrixFlagGaugesTest`).
 - [x] A revision waits while a text is open and applies as the system with its last text, the

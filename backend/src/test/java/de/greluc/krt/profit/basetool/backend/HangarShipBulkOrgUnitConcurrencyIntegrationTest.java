@@ -25,7 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -63,7 +63,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest
 class HangarShipBulkOrgUnitConcurrencyIntegrationTest {
 
-  @Autowired private HangarService hangarService;
+  @Autowired private HangarShipOrgUnitService shipOrgUnitService;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private DataSource dataSource;
   @Autowired private UserRepository userRepository;
@@ -125,10 +125,10 @@ class HangarShipBulkOrgUnitConcurrencyIntegrationTest {
       int waitingBefore = lockWaiters();
 
       Future<ShipBulkOrgUnitResultDto> first =
-          pool.submit(() -> hangarService.bulkChangeShipOrgUnit(owner, forward, null));
+          pool.submit(() -> shipOrgUnitService.bulkChangeShipOrgUnit(owner, forward, null));
       Future<ShipBulkOrgUnitResultDto> second =
           pool.submit(
-              () -> hangarService.bulkChangeShipOrgUnit(owner, backward, Squadron.IRIDIUM_ID));
+              () -> shipOrgUnitService.bulkChangeShipOrgUnit(owner, backward, Squadron.IRIDIUM_ID));
       awaitLockWaiters(waitingBefore + 2);
       blocker.rollback();
 
