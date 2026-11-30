@@ -9,8 +9,9 @@
 > [0176](../adr/0176-layout-floors-are-defaults-that-controls-opt-out-of.md) and
 > [0191](../adr/0191-touch-drags-the-crew-board-through-pointer-events.md) (REQ-UI-009) ·
 > [0177](../adr/0177-the-app-has-exactly-one-dialog-shape.md) (REQ-UI-013) ·
-> [0197](../adr/0197-shipped-dependencies-pass-a-gpl-compatible-licence-gate-and-are-listed-on-a-public-page.md) and
-> [0422](../adr/0422-the-licence-page-also-lists-the-third-party-layers-of-the-public-sandbox-images.md) (REQ-UI-021) ·
+> [0197](../adr/0197-shipped-dependencies-pass-a-gpl-compatible-licence-gate-and-are-listed-on-a-public-page.md),
+> [0422](../adr/0422-the-licence-page-also-lists-the-third-party-layers-of-the-public-sandbox-images.md) and
+> [0423](../adr/0423-the-licence-page-lists-the-libraries-the-images-carry.md) (REQ-UI-021) ·
 > [0212](../adr/0212-every-stylesheet-sits-in-a-cascade-layer.md) (REQ-UI-024) ·
 > [0239](../adr/0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) (supported browsers) ·
 > [0240](../adr/0240-navigation-is-a-structured-drawer-a-quick-access-and-a-phone-tab-bar.md) (REQ-UI-026) ·
@@ -1513,16 +1514,23 @@ table), REQ-OBS-012 (the edge posture probes).
 
 The Basetool is GPL-3.0-only and its images are distributed, so every third-party component inside
 them is owed a notice, and every library among them must be GPL-3.0-compatible. Both halves are
-decided in [ADR-0197](../adr/0197-shipped-dependencies-pass-a-gpl-compatible-licence-gate-and-are-listed-on-a-public-page.md),
-and [ADR-0422](../adr/0422-the-licence-page-also-lists-the-third-party-layers-of-the-public-sandbox-images.md)
-extends the page to the public sandbox images; this requirement is the user-facing one. The discontinued Android app had the same screen
-(`REQ-APP-SET-006` in `basetool-android`), and the web page followed it.
+decided in [ADR-0197](../adr/0197-shipped-dependencies-pass-a-gpl-compatible-licence-gate-and-are-listed-on-a-public-page.md);
+[ADR-0422](../adr/0422-the-licence-page-also-lists-the-third-party-layers-of-the-public-sandbox-images.md)
+extends the page to the public sandbox images, and
+[ADR-0423](../adr/0423-the-licence-page-lists-the-libraries-the-images-carry.md) narrows the library
+rows to what the images carry. This requirement is the user-facing one. The discontinued Android
+app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web page followed it.
 
 - **Where.** `/licenses`, titled „Open-Source-Lizenzen" / "Open-source licences". Linked from the
   footer directly after „Nutzungsbedingungen", from the legal links at the end of the phone menu
   sheet (REQ-UI-026) and from the landing page's legal links. **Public** (`REQ-SEC-052`) and a legal page for both session gates.
-- **What.** Every runtime library of the four shipped modules (`backend`, `frontend`, `ingest`,
-  `keycloak-spi`), read from each module's Licensee report, plus the non-Maven components listed in
+- **What.** Every third-party library the four shipped modules (`backend`, `frontend`, `ingest`,
+  `keycloak-spi`) deliver, read from each module's Licensee report and narrowed by its
+  `shippedLicenseReport` to what the deliverable packs: for the three Spring Boot applications the
+  jars their images carry in `/app/lib` (the `productionRuntimeClasspath` without the jars whose
+  `Spring-Boot-Jar-Type` is `dependencies-starter` or `development-tool`), for `keycloak-spi` its
+  runtime classpath. A packed jar without a Licensee entry fails the build. Plus the non-Maven
+  components listed in
   `frontend/oss-bundled-components.json`: the Lato font, the Temurin JRE and the Alpine layer of the
   application images, and Keycloak, the Red Hat build of OpenJDK and the UBI 9 Micro layer of the
   public `basetool-sandbox-keycloak` image. Every image the project publishes is covered, the
@@ -1556,8 +1564,8 @@ extends the page to the public sandbox images; this requirement is the user-faci
   `META-INF/resources/logos/` holds only the org mark `krt.*` the PDF exports use.
 
 Tests: `OssLicenseCatalogTest` (the generated report exists, merges the modules, contains no
-AspectJ, every library carries an allowed SPDX licence, and every module chip has a label in both
-bundles), `OssLicensesControllerTest` (public, rendered, linked beside the terms in the footer),
+AspectJ and no development tool, starter or multiplatform root coordinate, every library carries an
+allowed SPDX licence, and every module chip has a label in both bundles), `OssLicensesControllerTest` (public, rendered, linked beside the terms in the footer),
 `OssBundledComponentsTest` (`OFL.txt` beside every font, every font family listed, every named
 image still pinned by its Dockerfile), and the public-page
 entries in `AnonymousSurfaceSweepMvcTest`, `PublicPathsTest`, `TermsGateTest` and
