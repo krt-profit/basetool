@@ -6681,10 +6681,16 @@ dry run by default, with a rollback file, never deleting.
   or password*, and an *alternative* beside the block is ignored.
 - **The realm role `Admin` is the OTP marker only** ([ADR-0355](../adr/0355-roles-are-held-in-the-basetool-database.md)
   *Amendment 3*). The Basetool authorises from `user_roles` and never reads it; the realm keeps the
-  role, the provisioner never deletes it and lists a realm without it as a manual step, and its
-  assignments are kept in step with the Basetool's `Admin` by hand
-  ([`deployment.md` → *Roles in the Basetool*](../deployment.md#roles-in-the-basetool-keeping-admin-in-step-with-keycloak)).
-  An account holding the Basetool's `Admin` without the realm role is not asked for a second factor.
+  role, and the provisioner never deletes it and lists a realm without it as a manual step.
+- **The Basetool keeps the marker in step with its own `Admin`** (ADR-0355 *Amendment 5*).
+  `KeycloakAdminOtpMarker` maps the realm role to a member after every committed role change that
+  leaves them holding `Admin` and removes it otherwise, and after every roster sync it compares the
+  role's holders with the Basetool's `Admin` holders and repairs both directions, the bootstrap grant
+  included. It writes through `backend-service`'s `manage-users` role and only while the Keycloak
+  sync is enabled. A failed write is logged and counted in
+  `basetool_admin_otp_marker_writes_total{outcome="failure"}`, a mismatch the sync could not repair
+  is `basetool_admin_otp_marker_drift`, and `AdminOtpMarkerOutOfStep` alerts on either; the next
+  sync, or *Jetzt synchronisieren*, retries.
 - **Forgot password (step 2).** The switch and the realm's own SMTP sender are one decision: a link
   that cannot be answered with a mail is not offered. The reset page (`login-reset-password.ftl`)
   asks for the e-mail address or the username and tells a Discord-registered user that the username
@@ -6720,14 +6726,22 @@ dry run by default, with a rollback file, never deleting.
   `harden-keycloak-realm.integration.py`).
 - [x] The provisioner keeps the realm role `Admin` and names a realm without it as a manual step
   (`provision-keycloak-realm.test.sh`, sections 4c and 4d).
+- [x] A committed role change maps the realm role `Admin` to a member who holds the Basetool's
+  `Admin` and removes it from one who does not; the roster sync maps it to every missing admin and
+  removes it from every other holder; a failed Keycloak call is counted, never thrown, and a
+  disabled sync writes nothing (`KeycloakAdminOtpMarkerTest`, `KeycloakServiceTest`,
+  `UserSyncServiceTest`, `admin_otp_marker_test.yml`).
 - [ ] A login that comes in through Discord is gated: **not testable in the repository** (the test
   realm has no real Discord provider, only a disabled stand-in the bind is exercised on); the owner checks it at the production run
   ([`OWNER_STEPS_2026-10.md`](../archive/OWNER_STEPS_2026-10.md) § 7).
 
 **Enforced by:** `scripts/harden-keycloak-realm.py --selftest`,
 `scripts/harden-keycloak-realm.integration.py` (needs Docker; run before changing the script) ·
+`KeycloakAdminOtpMarkerTest`, `admin_otp_marker_test.yml` ·
 **Code:** `scripts/harden-keycloak-realm.py`, `scripts/keycloak/session-windows.json`,
-`scripts/keycloak/hardening_probe.py` · **Related:** REQ-SEC-052, REQ-SEC-053, ADR-0159, ADR-0202,
+`scripts/keycloak/hardening_probe.py`, `identity/internal/KeycloakAdminOtpMarker`,
+`KeycloakService#grantRealmRole` / `#revokeRealmRole` / `#realmRoleHolders` · **Related:**
+REQ-SEC-052, REQ-SEC-053, ADR-0159, ADR-0202,
 [`OWNER_STEPS_2026-10.md`](../archive/OWNER_STEPS_2026-10.md)
 
 ---

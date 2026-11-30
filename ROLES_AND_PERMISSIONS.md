@@ -247,8 +247,9 @@ counter (`roles_version`), separate from the user record's version. The last act
 audited (`USER_ROLE_ASSIGNED` / `USER_ROLE_WITHDRAWN`) and announced to the member. Approving a
 registration grants `KRT Member`. A change applies in the backend on the member's next request and
 in the web UI within a minute; neither the login nor the roster sync writes a role. Keycloak keeps
-only the realm role `Admin`, as the condition of the admin OTP (REQ-SEC-082): whoever gives or
-withdraws the Basetool's `Admin` maps or unmaps it there by hand; the Basetool never reads it.
+only the realm role `Admin`, as the condition of the admin OTP (REQ-SEC-082): the backend maps it
+to every holder of the Basetool's `Admin` and removes it from everyone else, after each role change
+and each roster sync; the Basetool never reads it.
 
 ### Role hierarchy (backend + frontend identical)
 

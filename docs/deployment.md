@@ -1786,12 +1786,14 @@ the seat holders; the application mirror (`user_roles`) refreshes at the next lo
 The four roles — `Admin`, `KRT Member`, `Bank Employee`, `Bank Management` — are assigned in the
 Basetool alone (ADR-0355, REQ-SEC-088); neither the login nor the roster sync writes a role. The
 realm role `Admin` stays in Keycloak only as the condition of the admin OTP (REQ-SEC-082, ADR-0355
-*Amendment 3*); the Basetool never reads it. Whoever gives an account the Basetool's `Admin` on the
-member page also maps the realm role (*Users → <user> → Role mapping → Assign role → `Admin`*), and
-whoever withdraws it unmaps the realm role; an admin without the realm role is not asked for a
-second factor. To check that both agree, compare a read-only count of the `ADMIN` holders in
-`user_roles` against *Realm roles → `Admin` → Users in role*. The one-time switch to this model is
-recorded in [`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md).
+*Amendment 3*); the Basetool never reads it. The backend maps it itself (ADR-0355 *Amendment 5*):
+after every role change on the member page, after the bootstrap grant, and for the whole realm after
+every roster sync, so nobody maps or unmaps it by hand, and a mapping made in the console is undone
+by the next sync. When `AdminOtpMarkerOutOfStep` fires, read the backend log for `Admin-OTP marker`,
+fix the cause (Keycloak unreachable, `backend-service` lost `manage-users`, the realm role `Admin`
+missing) and press *Jetzt synchronisieren* on the member page; `basetool_admin_otp_marker_drift`
+returns to 0 once every mismatch is repaired. The one-time switch to the role model is recorded in
+[`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md).
 
 ### Updating the operational scripts and units
 
