@@ -911,7 +911,7 @@ holdable or not. The published enum of `typeStatus` is `FLIGHT_READY`, `IN_CONCE
 `IN_PRODUCTION`, `CONCEPT_SHIP` and `NOT_IN_GAME`: `IN_CONCEPT` and `IN_PRODUCTION` name a concept
 ship whose RSI production status the Basetool holds, `CONCEPT_SHIP` one without it, so while the
 catalogue holds no production status every concept ship reads `CONCEPT_SHIP`. A client reads the
-Basetool's mark here in place of UEX's `is_concept`, which decides nothing (ADR-0419). Additive in
+Basetool's mark here in place of UEX's `is_concept`, which decides nothing (ADR-0420). Additive in
 `v1` (REQ-XCH-026): two optional `item-ref` fields, `item-ref.schema.json#/$defs/typeStatus`
 holding the enum.
 
@@ -1429,7 +1429,7 @@ area with the client and journaled. Only the member's own ships are row-locked
 unknown one, is `unmatched` and its row is never locked, so a batch cannot hold up other members'
 web edits.
 
-**Concept ships in a change set** (REQ-P4K-080, REQ-P4K-081, ADR-0419). The plan reads the
+**Concept ships in a change set** (REQ-P4K-080, REQ-P4K-081, ADR-0420). The plan reads the
 resolver's own `holdable` and `typeStatus` of each `shipType` (`ExchangeShipTypeResolution`), so a
 change set refuses exactly the types `catalog/resolve` answers `holdable: false`:
 

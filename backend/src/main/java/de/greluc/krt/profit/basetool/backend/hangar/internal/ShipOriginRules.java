@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The rules a create and an edit apply to a ship's origin (REQ-HANGAR-017): a ship of a concept
  * type is always {@code PLEDGE}, without the import lock, so its origin is editable again once the
- * type is flight ready (ADR-0419). {@code LOANER} is the system's alone: no write sets it, and a
+ * type is flight ready (ADR-0420). {@code LOANER} is the system's alone: no write sets it, and a
  * loaner never leaves it (REQ-HANGAR-035).
  */
 final class ShipOriginRules {

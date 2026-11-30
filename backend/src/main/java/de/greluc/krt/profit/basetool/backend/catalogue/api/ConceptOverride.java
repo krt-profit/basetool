@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-/** An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0419). */
+/** An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0420). */
 public enum ConceptOverride {
 
   /** The sources decide whether the type is a concept ship. */
