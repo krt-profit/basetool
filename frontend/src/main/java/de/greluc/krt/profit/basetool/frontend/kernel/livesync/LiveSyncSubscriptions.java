@@ -172,10 +172,11 @@ final class LiveSyncSubscriptions {
 
   /**
    * Re-checks the rooms a socket holds whose class needs a check (REQ-FE-015): closes the socket
-   * with {@link LiveSyncWebSocketHandler#TOKEN_EXPIRED} once its captured token has lapsed, and
-   * otherwise, at most once per {@link #REAUTHORIZE_INTERVAL}, re-runs the authorizer for those
-   * rooms on {@link #authExecutor} with what the handshake captured. A saturated executor keeps the
-   * rooms until the next interval; a socket without a checked room is left alone.
+   * with {@link LiveSyncWebSocketHandler#TOKEN_EXPIRED} once its captured token has lapsed or when
+   * it recorded no expiry at all, and otherwise, at most once per {@link #REAUTHORIZE_INTERVAL},
+   * re-runs the authorizer for those rooms on {@link #authExecutor} with what the handshake
+   * captured. A saturated executor keeps the rooms until the next interval; a socket without a
+   * checked room is left alone.
    *
    * @param session the socket, as the session registry holds it
    * @param nowNanos the current {@link #nanoClock} reading
@@ -185,7 +186,7 @@ final class LiveSyncSubscriptions {
     if (checked.isEmpty()) {
       return;
     }
-    if (tokenLapsed(session)) {
+    if (!holdsUnexpiredToken(session)) {
       countReauthorized(checked, MetricNames.REAUTHORIZE_TOKEN_EXPIRED);
       log.debug(
           "Live-sync socket holding {} checked room(s) closed: its captured token lapsed",
@@ -551,6 +552,19 @@ final class LiveSyncSubscriptions {
     return session.getAttributes().get(LiveSyncWebSocketHandler.ATTR_TOKEN_EXPIRES_AT)
             instanceof Instant expiresAt
         && !Instant.now().plus(TOKEN_EXPIRY_SKEW).isBefore(expiresAt);
+  }
+
+  /**
+   * Reports whether the socket recorded a token expiry that has not lapsed; a socket without one
+   * holds nothing that may keep a checked room.
+   *
+   * @param session the session
+   * @return {@code true} when an expiry was captured and lies beyond {@link #TOKEN_EXPIRY_SKEW}
+   */
+  private static boolean holdsUnexpiredToken(@NotNull WebSocketSession session) {
+    return session.getAttributes().get(LiveSyncWebSocketHandler.ATTR_TOKEN_EXPIRES_AT)
+            instanceof Instant
+        && !tokenLapsed(session);
   }
 
   /**

@@ -45,6 +45,7 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -59,9 +60,10 @@ import org.springframework.web.socket.WebSocketHandler;
 
 /**
  * Tests for {@link LiveSyncSyncHandshakeInterceptor}: it always marks the future session
- * multiplexed and proceeds, captures the OAuth2 token from the authorized-client manager and the
- * active-org-unit pin when available, relays the consent gate's handoff mark, and still proceeds
- * without a token when the manager returns nothing or throws.
+ * multiplexed and proceeds, records the HTTP session and the active-org-unit pin, relays the
+ * consent gate's handoff mark, captures the token, its expiry, the authorities and the member's id
+ * only together with a live expiring token, and still proceeds without any of them when the manager
+ * returns nothing, throws or hands back an expired or expiry-less token.
  */
 class LiveSyncSyncHandshakeInterceptorTest {
 
@@ -199,6 +201,8 @@ class LiveSyncSyncHandshakeInterceptorTest {
                 List.of(
                     new SimpleGrantedAuthority("ROLE_BANK_EMPLOYEE"),
                     new SimpleGrantedAuthority("ROLE_KRT_MEMBER"))));
+    OAuth2AuthorizedClient client = liveClient();
+    when(authorizedClientManager.authorize(any())).thenReturn(client);
 
     interceptor.beforeHandshake(request, response, wsHandler, attributes);
 
@@ -223,10 +227,63 @@ class LiveSyncSyncHandshakeInterceptorTest {
     SecurityContextHolder.getContext()
         .setAuthentication(
             new UsernamePasswordAuthenticationToken(principal, "n/a", principal.getAuthorities()));
+    OAuth2AuthorizedClient client = liveClient();
+    when(authorizedClientManager.authorize(any())).thenReturn(client);
 
     interceptor.beforeHandshake(request, response, wsHandler, attributes);
 
     assertThat(attributes.get(LiveSyncWebSocketHandler.ATTR_SUBJECT)).isEqualTo(member);
+  }
+
+  /**
+   * A token without an expiry is not captured, and neither is anything that admits a checked room:
+   * such a socket could otherwise hold a role-gated room with no deadline (REQ-FE-015).
+   */
+  @Test
+  void aTokenWithoutExpiry_capturesNothingThatAdmitsACheckedRoom() {
+    authenticateAsAdminMember();
+    OAuth2AuthorizedClient client = mock(OAuth2AuthorizedClient.class);
+    when(client.getAccessToken())
+        .thenReturn(
+            new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "no-exp", null, null));
+    when(authorizedClientManager.authorize(any())).thenReturn(client);
+
+    boolean proceed = interceptor.beforeHandshake(request, response, wsHandler, attributes);
+
+    assertThat(proceed).isTrue();
+    assertNothingThatAdmitsACheckedRoom();
+  }
+
+  /** An expired token leaves the authorities and the member's id uncaptured too. */
+  @Test
+  void anExpiredToken_capturesNeitherTheAuthoritiesNorTheMembersId() {
+    authenticateAsAdminMember();
+    OAuth2AuthorizedClient client = mock(OAuth2AuthorizedClient.class);
+    when(client.getAccessToken())
+        .thenReturn(
+            new OAuth2AccessToken(
+                OAuth2AccessToken.TokenType.BEARER,
+                "stale",
+                Instant.now().minusSeconds(600),
+                Instant.now().minusSeconds(300)));
+    when(authorizedClientManager.authorize(any())).thenReturn(client);
+
+    interceptor.beforeHandshake(request, response, wsHandler, attributes);
+
+    assertNothingThatAdmitsACheckedRoom();
+  }
+
+  /** The id of the HTTP session is recorded, so the session's end closes the socket. */
+  @Test
+  void recordsTheHttpSessionTheSocketBelongsTo() {
+    MockHttpServletRequest servletRequest = new MockHttpServletRequest();
+    servletRequest.setSession(new MockHttpSession(null, "http-session-1"));
+
+    interceptor.beforeHandshake(
+        new ServletServerHttpRequest(servletRequest), response, wsHandler, attributes);
+
+    assertThat(attributes.get(LiveSyncWebSocketHandler.ATTR_HTTP_SESSION_ID))
+        .isEqualTo("http-session-1");
   }
 
   @Test
@@ -270,21 +327,65 @@ class LiveSyncSyncHandshakeInterceptorTest {
 
   @Test
   void noAuthorizedClient_proceedsWithoutToken() {
+    authenticateAsAdminMember();
     when(authorizedClientManager.authorize(any())).thenReturn(null);
 
     boolean proceed = interceptor.beforeHandshake(request, response, wsHandler, attributes);
 
     assertThat(proceed).isTrue();
-    assertThat(attributes).doesNotContainKey(LiveSyncWebSocketHandler.ATTR_ACCESS_TOKEN);
+    assertNothingThatAdmitsACheckedRoom();
   }
 
   @Test
   void refreshFailure_proceedsWithoutToken() {
+    authenticateAsAdminMember();
     when(authorizedClientManager.authorize(any())).thenThrow(new IllegalStateException("boom"));
 
     boolean proceed = interceptor.beforeHandshake(request, response, wsHandler, attributes);
 
     assertThat(proceed).isTrue();
-    assertThat(attributes).doesNotContainKey(LiveSyncWebSocketHandler.ATTR_ACCESS_TOKEN);
+    assertNothingThatAdmitsACheckedRoom();
+  }
+
+  /**
+   * An authorized client whose token carries a five-minute expiry.
+   *
+   * @return the mocked client
+   */
+  private static OAuth2AuthorizedClient liveClient() {
+    OAuth2AuthorizedClient client = mock(OAuth2AuthorizedClient.class);
+    when(client.getAccessToken())
+        .thenReturn(
+            new OAuth2AccessToken(
+                OAuth2AccessToken.TokenType.BEARER,
+                "live-tok",
+                Instant.now(),
+                Instant.now().plusSeconds(300)));
+    return client;
+  }
+
+  /** Signs in an OIDC member holding Admin, whose authorities and id would admit checked rooms. */
+  private static void authenticateAsAdminMember() {
+    OidcUser principal =
+        new DefaultOidcUser(
+            List.of(new SimpleGrantedAuthority("ROLE_ADMIN")),
+            OidcIdToken.withTokenValue("id-token")
+                .subject(UUID.randomUUID().toString())
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(principal, "n/a", principal.getAuthorities()));
+  }
+
+  /** Asserts that neither the token, its expiry, the authorities nor the member's id was stored. */
+  private void assertNothingThatAdmitsACheckedRoom() {
+    assertThat(attributes)
+        .doesNotContainKeys(
+            LiveSyncWebSocketHandler.ATTR_ACCESS_TOKEN,
+            LiveSyncWebSocketHandler.ATTR_TOKEN_EXPIRES_AT,
+            LiveSyncWebSocketHandler.ATTR_AUTHORITIES,
+            LiveSyncWebSocketHandler.ATTR_SUBJECT);
   }
 }

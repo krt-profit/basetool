@@ -98,8 +98,9 @@ public class LiveSyncWebSocketConfig implements WebSocketConfigurer {
   /**
    * Bounded thread pool that runs {@code /ws/sync} subscribe-authorization probes off the WebSocket
    * container threads. An {@code AbortPolicy} makes a full queue throw {@link
-   * java.util.concurrent.RejectedExecutionException} so the handler fails that subscribe open (and
-   * counts it) rather than blocking. Shut down on context close.
+   * java.util.concurrent.RejectedExecutionException} so the handler resolves that subscribe as
+   * indeterminate, which denies a room whose class needs a check (and counts it), rather than
+   * blocking. Shut down on context close.
    *
    * @return the subscribe-authorization executor
    */
