@@ -56,12 +56,14 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -104,6 +106,11 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
   @Autowired private BankAccountRepository bankAccounts;
   @Autowired private TransactionTemplate transactionTemplate;
 
+  /**
+   * Removes the units, accounts, material and place each test commits, with what hangs off them.
+   */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private MockMvc mockMvc;
   private UUID orderId;
   private UUID requesterUnitId;
@@ -127,7 +134,8 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
       Squadron unitB =
           OrgUnitFixtures.persistedProfitSquadron(
               squadronRepository, orgUnitRepository, "Alloc-B-" + tag, "AB" + tag);
-      requesterUnitId = unitB.getId();
+      committed.orgUnit(unitA.getId());
+      requesterUnitId = committed.orgUnit(unitB.getId());
       User assignee = newUser("alloc-assignee-" + tag, UUID.randomUUID());
       assigneeId = assignee.getId();
       joinUnit(assignee, unitB);
@@ -140,7 +148,7 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
       material.setName("Alloc Ore " + tag);
       material.setType(MaterialType.REFINED);
       material.setQuantityType(QuantityType.SCU);
-      materialId = materialRepository.save(material).getId();
+      materialId = committed.material(materialRepository.save(material).getId());
 
       Mission mission = new Mission();
       mission.setOwningOrgUnit(unitA);
@@ -165,6 +173,7 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
       Location location = new Location();
       location.setName("Alloc Depot " + tag);
       row.setLocation(locationRepository.save(TestPlaces.onOwnCity(location, cityRepository)));
+      committed.city(location.getCity().getId());
       row.setMaterial(material);
       row.setQuality(500);
       row.setAmount(10.0);
@@ -330,7 +339,7 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
 
   private User newUser(String username, UUID id) {
     User user = new User();
-    user.setId(id);
+    user.setId(committed.user(id));
     user.setUsername(username);
     return userRepository.save(user);
   }

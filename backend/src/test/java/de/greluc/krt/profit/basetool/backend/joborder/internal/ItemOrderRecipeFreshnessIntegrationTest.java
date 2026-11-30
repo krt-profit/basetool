@@ -207,6 +207,7 @@ class ItemOrderRecipeFreshnessIntegrationTest extends MaterialContributionTestSu
       GameItem output = new GameItem();
       output.setName("Fresh recipe output " + UUID.randomUUID());
       output = gameItems.save(output);
+      committed.gameItem(output.getId());
       Blueprint recipe = new Blueprint();
       recipe.setOutputItem(output);
       recipe.setOutputName(output.getName());

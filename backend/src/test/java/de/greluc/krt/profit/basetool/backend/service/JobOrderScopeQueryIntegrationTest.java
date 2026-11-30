@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepositor
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.util.List;
 import java.util.Set;
@@ -45,6 +46,7 @@ import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
@@ -69,6 +71,9 @@ class JobOrderScopeQueryIntegrationTest {
   @Autowired private TransactionTemplate transactionTemplate;
   @Autowired private DataSource dataSource;
 
+  /** Removes the units and accounts each test commits, with their orders. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private static final List<JobOrderStatus> ALL_STATUSES = List.of(JobOrderStatus.values());
   private static final PageRequest ALL_ROWS = PageRequest.of(0, 10_000);
   private static final UUID NIL = new UUID(0L, 0L);
@@ -91,9 +96,9 @@ class JobOrderScopeQueryIntegrationTest {
           OrgUnitFixtures.persistedProfitSquadron(
               squadronRepository, orgUnitRepository, "Scope-B-" + tag, "B" + tag);
       SpecialCommand sk = newSpecialCommand("Scope-SK-" + tag, "S" + tag);
-      squadronAId = sqA.getId();
-      squadronBId = sqB.getId();
-      skId = sk.getId();
+      squadronAId = committed.orgUnit(sqA.getId());
+      squadronBId = committed.orgUnit(sqB.getId());
+      skId = committed.orgUnit(sk.getId());
 
       orderRespA = newOrder(sqA, sqA).getId();
       orderRespB = newOrder(sqB, sqA).getId();
@@ -161,17 +166,20 @@ class JobOrderScopeQueryIntegrationTest {
   void countInActiveProfitHierarchyByIdIn_countsProfitEligibleAcrossBothKinds() {
     String tag = UUID.randomUUID().toString().substring(0, 8);
     UUID profitId =
-        OrgUnitFixtures.persistedProfitSquadron(
-                squadronRepository, orgUnitRepository, "Profit-" + tag, "P" + tag)
-            .getId();
+        committed.orgUnit(
+            OrgUnitFixtures.persistedProfitSquadron(
+                    squadronRepository, orgUnitRepository, "Profit-" + tag, "P" + tag)
+                .getId());
     UUID nonProfitId =
-        OrgUnitFixtures.persistedSquadron(squadronRepository, "NonProfit-" + tag, "N" + tag, null)
-            .getId();
+        committed.orgUnit(
+            OrgUnitFixtures.persistedSquadron(
+                    squadronRepository, "NonProfit-" + tag, "N" + tag, null)
+                .getId());
     SpecialCommand profitSk = new SpecialCommand();
     profitSk.setName("ProfitSK-" + tag);
     profitSk.setShorthand("X" + tag);
     withinProfit(profitSk, persistedProfitArea(orgUnitRepository));
-    UUID profitSkId = specialCommandRepository.save(profitSk).getId();
+    UUID profitSkId = committed.orgUnit(specialCommandRepository.save(profitSk).getId());
 
     assertThat(
             orgUnitRepository.countInActiveProfitHierarchyByIdIn(
@@ -216,7 +224,7 @@ class JobOrderScopeQueryIntegrationTest {
       String tag = UUID.randomUUID().toString().substring(0, 8);
       Squadron nonProfit =
           OrgUnitFixtures.persistedSquadron(squadronRepository, "Scope-N-" + tag, "N" + tag, null);
-      ids[0] = nonProfit.getId();
+      ids[0] = committed.orgUnit(nonProfit.getId());
       ids[1] = newOrder(nonProfit, nonProfit).getId();
     });
 
@@ -416,7 +424,9 @@ class JobOrderScopeQueryIntegrationTest {
     User user = new User();
     user.setId(UUID.randomUUID());
     user.setUsername("scope-assignee-" + UUID.randomUUID().toString().substring(0, 8));
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    committed.user(saved.getId());
+    return saved;
   }
 
   private Set<UUID> processingIds(ScopePredicate scope, Set<UUID> processingOrgUnitIds) {

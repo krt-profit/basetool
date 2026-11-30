@@ -73,3 +73,6 @@ Full rules: [`docs/agents/backend-testing.md`](../docs/agents/backend-testing.md
 - **Count a statement bound on the calling thread** with `support.StatementCounter`
   (`preparedBy` / `measured`), never with the global `getPrepareStatementCount()`, and assert the
   count is positive where `0 == 0` would pass.
+- **Remove what a test commits**: record the root rows a fixture commits outside a test transaction
+  in a `@RegisterExtension` `support.CommittedRows`, which deletes them and every row referring to
+  them after each test.

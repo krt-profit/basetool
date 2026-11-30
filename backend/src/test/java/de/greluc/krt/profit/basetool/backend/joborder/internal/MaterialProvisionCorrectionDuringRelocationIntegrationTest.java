@@ -147,7 +147,7 @@ class MaterialProvisionCorrectionDuringRelocationIntegrationTest
     home = TestPlaces.insertHomeLocation(jdbc, "Provision home " + UUID.randomUUID());
     Authentication previous = SecurityContextHolder.getContext().getAuthentication();
     User adminUser = new User();
-    adminUser.setId(UUID.randomUUID());
+    adminUser.setId(committed.user(UUID.randomUUID()));
     adminUser.setUsername("relocation-admin-" + UUID.randomUUID());
     UUID adminId = users.saveAndFlush(adminUser).getId();
     Jwt admin =

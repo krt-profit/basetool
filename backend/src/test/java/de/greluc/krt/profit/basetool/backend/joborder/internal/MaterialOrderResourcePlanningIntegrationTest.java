@@ -57,7 +57,7 @@ class MaterialOrderResourcePlanningIntegrationTest extends MaterialContributionT
           Material material = new Material();
           material.setName("Replacement material " + UUID.randomUUID());
           material.setType(MaterialType.RAW);
-          return materialRepository.saveAndFlush(material).getId();
+          return committed.material(materialRepository.saveAndFlush(material).getId());
         });
     StockFixture fresh =
         stock(

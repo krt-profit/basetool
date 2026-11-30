@@ -37,9 +37,11 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -101,6 +103,9 @@ abstract class MaterialContributionTestSupport {
   /** Commits fixture facts used by independent public transactions. */
   @Autowired protected TransactionTemplate transactionTemplate;
 
+  /** Removes the units, materials, accounts and places the fixtures commit after each test. */
+  @RegisterExtension protected final CommittedRows committed = new CommittedRows();
+
   /**
    * The persisted ten-unit order and two distinct eligible supporting Staffeln.
    *
@@ -124,19 +129,23 @@ abstract class MaterialContributionTestSupport {
       sk.setShorthand("S" + tag);
       withinProfit(sk, persistedProfitArea(orgUnitRepository));
       sk = specialCommandRepository.save(sk);
+      committed.orgUnit(sk.getId());
 
       Squadron sqA =
           OrgUnitFixtures.persistedProfitSquadron(
               squadronRepository, orgUnitRepository, "Claim-A-" + tag, "A" + tag);
+      committed.orgUnit(sqA.getId());
 
       Squadron sqB =
           OrgUnitFixtures.persistedProfitSquadron(
               squadronRepository, orgUnitRepository, "Claim-B-" + tag, "B" + tag);
+      committed.orgUnit(sqB.getId());
 
       Material mat = new Material();
       mat.setName("ClaimMat-" + tag);
       mat.setType(MaterialType.RAW);
       mat = materialRepository.save(mat);
+      committed.material(mat.getId());
 
       JobOrder order =
           JobOrder.builder()
@@ -273,9 +282,11 @@ abstract class MaterialContributionTestSupport {
       holder.setUsername("provision-" + UUID.randomUUID());
       holder.setDisplayName("Provision holder");
       holder = users.saveAndFlush(holder);
+      committed.user(holder.getId());
       UUID locationId = UUID.randomUUID();
-      de.greluc.krt.profit.basetool.backend.support.TestPlaces.insertLocation(
-          jdbc, locationId, "Provision " + locationId);
+      committed.city(
+          de.greluc.krt.profit.basetool.backend.support.TestPlaces.insertLocation(
+              jdbc, locationId, "Provision " + locationId));
       jdbc.update("UPDATE location SET version = 0 WHERE id = ?", locationId);
       var location = locations.findById(locationId).orElseThrow();
       var order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
@@ -309,6 +320,7 @@ abstract class MaterialContributionTestSupport {
       member.setUsername("handing-over-" + UUID.randomUUID());
       member.setDisplayName("Handing-over member");
       member = users.saveAndFlush(member);
+      committed.user(member.getId());
       var order = jobOrderRepository.findById(fixture.orderId()).orElseThrow();
       jdbc.update(
           "INSERT INTO org_unit_membership (user_id, org_unit_id) VALUES (?, ?)",

@@ -259,6 +259,7 @@ class MaterialCrossOrderCorrectionIntegrationTest extends MaterialContributionTe
       sk.setShorthand("C" + tag);
       withinProfit(sk, persistedProfitArea(orgUnitRepository));
       sk = specialCommandRepository.save(sk);
+      committed.orgUnit(sk.getId());
       JobOrder order =
           JobOrder.builder()
               .responsibleOrgUnit(sk)

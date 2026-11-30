@@ -50,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Instant;
@@ -58,6 +59,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -98,6 +100,9 @@ class JobOrderHandoverFragmentedStockIntegrationTest {
 
   @Autowired private TransactionTemplate transactionTemplate;
 
+  /** Removes the unit, account, place and materials each fixture commits, with the order. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private record Fixture(
       UUID jobOrderId,
       UUID actorId,
@@ -121,6 +126,7 @@ class JobOrderHandoverFragmentedStockIntegrationTest {
               orgUnitRepository,
               "Handover Processor " + unitTag,
               "H" + unitTag);
+      committed.orgUnit(processor.getId());
 
       User user = new User();
       user.setId(UUID.randomUUID());
@@ -128,6 +134,7 @@ class JobOrderHandoverFragmentedStockIntegrationTest {
       user.setApprovalStatus(ApprovalStatus.ACTIVE);
       user.setInKeycloak(true);
       user = userRepository.save(user);
+      committed.user(user.getId());
       OrgUnitMembership membership = new OrgUnitMembership();
       membership.setId(new OrgUnitMembershipId(user.getId(), processor.getId()));
       membership.setUser(user);
@@ -138,16 +145,19 @@ class JobOrderHandoverFragmentedStockIntegrationTest {
       Location location = new Location();
       location.setName("Hub-" + UUID.randomUUID());
       location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+      committed.city(location.getCity().getId());
 
       Material aslarite = new Material();
       aslarite.setName("Aslarite-" + UUID.randomUUID());
       aslarite.setType(MaterialType.RAW);
       aslarite = materialRepository.save(aslarite);
+      committed.material(aslarite.getId());
 
       Material ouratite = new Material();
       ouratite.setName("Ouratite-" + UUID.randomUUID());
       ouratite.setType(MaterialType.RAW);
       ouratite = materialRepository.save(ouratite);
+      committed.material(ouratite.getId());
 
       JobOrder jobOrder =
           JobOrder.builder()
