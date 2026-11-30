@@ -2183,6 +2183,12 @@ Three properties make the handover correct, and each of them has failed in produ
 The certificates the cutover seeds from the previous proxy are valid for weeks, which is exactly why
 a broken handover is invisible: nothing is observably wrong until they expire.
 
+The loop itself reaches the running client only through a restart. `acme`'s shell parses
+`docker/acme/publish-loop.sh` once, when the container starts, so a script delivered into the
+bind-mounted tree changes nothing on its own. `deploy.sh` therefore re-defines `acme` whenever the
+release's `docker/acme` tree differs from the live one, exactly like a changed `acme.env`, and
+again when a rollback puts the previous tree back.
+
 **Acceptance**
 
 - [ ] The set of hosts `acme` publishes equals the set of hosts the edge names in an
@@ -2200,11 +2206,15 @@ a broken handover is invisible: nothing is observably wrong until they expire.
 - [ ] A certificate that changed on disk is loaded by the running edge without manual action;
   one that did not change recreates nothing, and a fingerprint read that fails recreates nothing
   either.
+- [ ] A release whose `docker/acme` tree differs from the live one restarts `acme`, one with the
+  same tree does not stop it, and a rollback restarts it on the previous tree.
 
 **Enforced by:** `scripts/check-acme-publish.sh` (runs `docker/acme/publish-loop.sh` — the file the
 `acme` service and unit actually execute, not a copy of it) · `scripts/check-edge-nginx.sh` (host-list agreement) ·
 `scripts/container-cleanup.sh` (no volume prune on Podman) ·
-`scripts/deploy.test.sh` (`scenario_edge_reloads_a_renewed_certificate`) ·
+`scripts/deploy.test.sh` (`scenario_edge_reloads_a_renewed_certificate`,
+`scenario_podman_changed_acme_loop_restarts_acme`,
+`scenario_podman_acme_loop_is_rolled_back_with_the_config_tree`) ·
 `scripts/check-loki-rule-signatures.py` (`AcmeRenewalFailing`) ·
 `.github/workflows/repo-lint.yml` · **Related:** REQ-OPS-014 (the capability baseline that shapes
 it), ADR-0162 (why the two containers are separate)
