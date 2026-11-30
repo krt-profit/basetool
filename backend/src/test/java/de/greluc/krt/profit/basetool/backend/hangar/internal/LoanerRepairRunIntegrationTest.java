@@ -22,20 +22,18 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -78,9 +76,7 @@ class LoanerRepairRunIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private LoanerRepairRun repairRun;
   @Autowired private LoanerRowRepository loanerRows;
-  @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionUnitRepository missionUnitRepository;
   @Autowired private MeterRegistry meterRegistry;
@@ -88,6 +84,7 @@ class LoanerRepairRunIntegrationTest {
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
 
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType polaris;
   private ShipType mole;
@@ -97,21 +94,21 @@ class LoanerRepairRunIntegrationTest {
   void setUp() {
     // Loaner rows other test classes committed would be repaired too and skew the counts.
     jdbc.update("DELETE FROM ship WHERE origin = 'LOANER'");
-    kraken = shipType("Kraken", false);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    arrow = shipType("Arrow", true);
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(MATRIX);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    arrow = seed.shipType("Arrow", true);
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            MATRIX,
+            Map.of("Kraken", List.of(kraken), "Polaris", List.of(polaris), "Mole", List.of(mole)));
   }
 
   @Test
   void aDriftedMemberIsRepairedInBothDirectionsAsTheSystem_andTheRepairIsCounted() {
-    User ada = user("ada");
-    ship(ada, kraken);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
     UUID stray = insertLoaner(ada, arrow);
     unit(mission("PLANNED"), stray, arrow);
     events.clear();
@@ -153,8 +150,8 @@ class LoanerRepairRunIntegrationTest {
 
   @Test
   void aMemberWhoseLoanersMatchTheirShipsIsLeftUntouched() {
-    User bob = user("bob");
-    ship(bob, kraken);
+    User bob = seed.user("bob");
+    seed.ship(bob, kraken);
     repairRun.repairAll();
     List<UUID> loaners = loanerIds(bob);
     events.clear();
@@ -171,9 +168,9 @@ class LoanerRepairRunIntegrationTest {
 
   @Test
   void aRepairThatAddsALoanerOfAPossibleFormerLoanersTypeTellsTheMemberNothing() {
-    User carol = user("carol");
-    ship(carol, kraken);
-    Ship imported = ship(carol, polaris);
+    User carol = seed.user("carol");
+    seed.ship(carol, kraken);
+    Ship imported = seed.ship(carol, polaris);
     imported.setOriginLocked(true);
     shipRepository.saveAndFlush(imported);
     events.clear();
@@ -246,30 +243,6 @@ class LoanerRepairRunIntegrationTest {
     UUID id = UUID.randomUUID();
     loanerRows.insertLoaner(id, member.getId(), type.getId(), null, null, "{}", Instant.now());
     return id;
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 
   private Mission mission(@NotNull String status) {

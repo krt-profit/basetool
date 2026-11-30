@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.RANKED_OUTSIDE_KEYCLOAK;
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.ownedBy;
 import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSquadron;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,29 +33,24 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -81,15 +78,14 @@ class AccountMergeHangarLiveSyncIntegrationTest {
           LiveSyncTopicClass.HANGAR_UNIT,
           LiveSyncTopicClass.HANGAR_UNITS);
 
+  @Autowired private ApplicationContext context;
   @Autowired private UserAccountMergeService mergeService;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private EntityManager entityManager;
 
   @MockitoSpyBean private LiveSyncPublisher publisher;
 
+  private HangarFixtures seed;
   private ShipType shipType;
   private OrgUnit sourceUnitA;
   private OrgUnit sourceUnitB;
@@ -100,23 +96,24 @@ class AccountMergeHangarLiveSyncIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    shipType = shipType();
+    seed = HangarFixtures.of(context).withTag(TAG);
+    shipType = seed.shipType("Cutlass", true);
     sourceUnitA = persistedSquadron(squadronRepository, TAG + "-A", null);
     sourceUnitB = persistedSquadron(squadronRepository, TAG + "-B", null);
     targetUnit = persistedSquadron(squadronRepository, TAG + "-T", null);
-    source = user("source");
-    target = user("target");
-    admin = user("admin");
+    source = seed.user("source", RANKED_OUTSIDE_KEYCLOAK);
+    target = seed.user("target", RANKED_OUTSIDE_KEYCLOAK);
+    admin = seed.user("admin", RANKED_OUTSIDE_KEYCLOAK);
     doNothing().when(publisher).publish(any(), anyList());
   }
 
   @Test
   void theMovedShipsUnitsAndBothAccountsHangarsHearTheMergeOnce_afterTheCommit() {
-    ship(source, sourceUnitA);
-    ship(source, sourceUnitA);
-    ship(source, sourceUnitB);
-    ship(source, null);
-    ship(target, targetUnit);
+    seed.ship(source, shipType, ownedBy(sourceUnitA));
+    seed.ship(source, shipType, ownedBy(sourceUnitA));
+    seed.ship(source, shipType, ownedBy(sourceUnitB));
+    seed.ship(source, shipType);
+    seed.ship(target, shipType, ownedBy(targetUnit));
 
     List<String> rooms = hangarRoomsAtCommit();
 
@@ -132,7 +129,7 @@ class AccountMergeHangarLiveSyncIntegrationTest {
 
   @Test
   void aMergeThatMovesNoShipAnnouncesNoHangarRoom() {
-    ship(target, targetUnit);
+    seed.ship(target, shipType, ownedBy(targetUnit));
 
     assertThat(hangarRoomsAtCommit()).isEmpty();
   }
@@ -169,32 +166,5 @@ class AccountMergeHangarLiveSyncIntegrationTest {
         .filter(topic -> HANGAR_ROOMS.contains(topic.topicClass()))
         .map(LiveSyncTopic::canonical)
         .toList();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    user.setRank(1);
-    user.setInKeycloak(false);
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType() {
-    ShipType type = new ShipType();
-    type.setName(TAG + " Cutlass");
-    type.setP4kUuid(UUID.randomUUID());
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private void ship(@NotNull User owner, @Nullable OrgUnit unit) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(shipType);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    ship.setOwningOrgUnit(unit);
-    shipRepository.saveAndFlush(ship);
   }
 }
