@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerPair;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.NewLoaner;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.RegrantedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository.HeldShip;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository.LoanerRow;
 import java.util.ArrayList;
@@ -34,7 +35,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +49,9 @@ import org.springframework.stereotype.Component;
  * Computes the loaners members hold and compares them with their loaner rows (REQ-HANGAR-034,
  * REQ-HANGAR-036): a member holds a loaner of type L when one of their own ships has a type that
  * grants L, at most one of each type however many ships grant it, beside an own ship of type L, and
- * never through a loaner. It reads and never writes, so the reconciler and the dry run share it.
+ * never through a loaner. It also names each loaner's distinct granting types and the kept loaners
+ * whose stored granting types differ from them. It reads and never writes, so the reconciler and
+ * the dry run share it.
  */
 @Component
 @RequiredArgsConstructor
@@ -79,7 +84,7 @@ class LoanerPlanner {
    *
    * @param members the members
    * @param grants the reading
-   * @return what a reconcile adds and removes
+   * @return what a reconcile adds and removes, and the kept loaners whose granting types changed
    */
   @NotNull
   LoanerPlan plan(@NotNull Collection<UUID> members, @NotNull LoanerGrants grants) {
@@ -97,25 +102,46 @@ class LoanerPlanner {
                   .computeIfAbsent(pair.shipTypeId(), _ -> new HashSet<>())
                   .add(pair.loanerTypeId()));
     }
-    Map<MemberLoaner, UnitPreset> wanted = new TreeMap<>(MemberLoaner.ORDER);
+    Map<MemberLoaner, Granting> wanted = new TreeMap<>(MemberLoaner.ORDER);
     for (HeldShip ship : held) {
       for (UUID loaner : loanersByGrantingType.getOrDefault(ship.shipTypeId(), Set.of())) {
         wanted
-            .computeIfAbsent(new MemberLoaner(ship.ownerId(), loaner), _ -> new UnitPreset())
-            .add(ship.orgUnitId());
+            .computeIfAbsent(new MemberLoaner(ship.ownerId(), loaner), _ -> new Granting())
+            .add(ship);
       }
     }
     List<EndedLoaner> removed = new ArrayList<>();
+    List<RegrantedLoaner> regranted = new ArrayList<>();
     for (LoanerRow row : rows.findLoanerRows(members)) {
-      if (wanted.remove(new MemberLoaner(row.ownerId(), row.shipTypeId())) == null) {
+      Granting granting = wanted.remove(new MemberLoaner(row.ownerId(), row.shipTypeId()));
+      if (granting == null) {
         removed.add(new EndedLoaner(row.shipId(), row.ownerId(), row.shipTypeId()));
+      } else if (!granting.types.equals(stored(row))) {
+        regranted.add(new RegrantedLoaner(row.shipId(), List.copyOf(granting.types)));
       }
     }
     removed.sort(Comparator.comparing(EndedLoaner::shipId));
+    regranted.sort(Comparator.comparing(RegrantedLoaner::shipId));
     List<NewLoaner> added = new ArrayList<>(wanted.size());
-    wanted.forEach((key, unit) ->
-        added.add(new NewLoaner(key.member(), key.loanerTypeId(), unit.unit, unit.shared)));
-    return new LoanerPlan(added, removed);
+    wanted.forEach((key, granting) ->
+        added.add(
+            new NewLoaner(
+                key.member(),
+                key.loanerTypeId(),
+                granting.unit,
+                granting.shared,
+                List.copyOf(granting.types))));
+    return new LoanerPlan(added, removed, regranted);
+  }
+
+  /**
+   * Reads the granting types stored on a loaner row as a set, so their order never counts.
+   *
+   * @param row the loaner row
+   * @return the stored granting types, empty when none are stored
+   */
+  private static @NotNull Set<UUID> stored(@NotNull LoanerRow row) {
+    return row.grantingTypes() == null ? Set.of() : new TreeSet<>(row.grantingTypes());
   }
 
   /**
@@ -131,8 +157,14 @@ class LoanerPlanner {
         Comparator.comparing(MemberLoaner::member).thenComparing(MemberLoaner::loanerTypeId);
   }
 
-  /** The unit a new loaner takes from its granting ships: theirs when they all share one. */
-  private static final class UnitPreset {
+  /**
+   * What a loaner takes from its granting ships: the distinct granting types, and the unit a new
+   * loaner is preset to, theirs when they all share one.
+   */
+  private static final class Granting {
+
+    /** The distinct types of the granting ships, in ascending order. */
+    private final SortedSet<UUID> types = new TreeSet<>();
 
     /** The unit of the first granting ship, {@code null} for none. */
     private @Nullable UUID unit;
@@ -144,15 +176,16 @@ class LoanerPlanner {
     private boolean shared = true;
 
     /**
-     * Notes one granting ship's unit.
+     * Notes one granting ship.
      *
-     * @param orgUnitId the ship's unit, or {@code null} for none
+     * @param ship the ship, with its type and unit
      */
-    void add(@Nullable UUID orgUnitId) {
+    void add(@NotNull HeldShip ship) {
+      types.add(ship.shipTypeId());
       if (!seen) {
         seen = true;
-        unit = orgUnitId;
-      } else if (!Objects.equals(unit, orgUnitId)) {
+        unit = ship.orgUnitId();
+      } else if (!Objects.equals(unit, ship.orgUnitId())) {
         shared = false;
       }
     }

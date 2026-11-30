@@ -187,6 +187,7 @@ POST /api/v1/exchange/me/drafts/blueprints | ExchangeDraftController#blueprints 
 POST /api/v1/exchange/me/drafts/refinery-orders | ExchangeDraftController#refineryOrders | pre=@exchangeGate.allows('exchange.drafts.refinery', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/installation | ExchangeInstallationController#current | pre=@exchangeGate.allows('exchange.connect', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/me/installation | ExchangeInstallationController#label | pre=@exchangeGate.allows('exchange.connect', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/me/loaners | ExchangeLoanerController#loaners | pre=@exchangeGate.allows('exchange.hangar.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/org-demand | ExchangeDemandController#orgDemand | pre=@exchangeGate.allows('exchange.demand.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/org-units | ExchangeOrgUnitController#orgUnits | pre=@exchangeGate.allows('exchange.orgunits.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/patch-change | ExchangePatchChangeController#patchChange | pre=@exchangeGate.allows('exchange.patch.read', authentication) | url=anyRequest -> authenticated

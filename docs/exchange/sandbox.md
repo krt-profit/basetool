@@ -391,15 +391,15 @@ exchange off. The gateway sees a change within about 5 seconds.
 - **Catalogue.** A manufacturer; Sandbox City (UEX city id `990001`) and Sandbox Station (UEX space
   station id `990002`) with one warehouse location each, Sandbox City Hangar and Sandbox Station
   Storage, of which Sandbox Station hosts a refinery, so a refinery order runs at Sandbox Station
-  Storage; the ship types Sandbox Hauler and Sandbox Miner, and Sandbox Concept Cruiser, a concept
-  ship without a game-file GUID; the materials Sandbox Ore (Raw) (raw,
-  refines into Sandbox Metal), Sandbox Metal (refined), Sandbox Trade Goods (a commodity) and
-  Sandbox Component (counted in pieces); the items Sandbox Rifle and Sandbox Helmet; blueprints
-  with the scmdb tags `BP_CRAFT_SBXM_RIFLE_01`, `BP_CRAFT_SBXM_HELMET_01` and
-  `BP_CRAFT_SBXM_KNIFE_01`; and the Basetool's eight default blueprints under their names, without
-  an scmdb tag: S-38 Magazine (20 cap), P4-AR Magazine (40 cap), Field Recon Suit Arms, Core, Helmet
-  and Legs, S-38 Pistol and P4-AR Rifle. Nothing else: the catalogue imports of production do not
-  run.
+  Storage; the ship types Sandbox Hauler and Sandbox Miner, Sandbox Concept Cruiser, a concept
+  ship without a game-file GUID, and Sandbox Loaner Fighter, a flight-ready loaner type; the
+  materials Sandbox Ore (Raw) (raw, refines into Sandbox Metal), Sandbox Metal (refined), Sandbox
+  Trade Goods (a commodity) and Sandbox Component (counted in pieces); the items Sandbox Rifle and
+  Sandbox Helmet; blueprints with the scmdb tags `BP_CRAFT_SBXM_RIFLE_01`,
+  `BP_CRAFT_SBXM_HELMET_01` and `BP_CRAFT_SBXM_KNIFE_01`; and the Basetool's eight default
+  blueprints under their names, without an scmdb tag: S-38 Magazine (20 cap), P4-AR Magazine (40
+  cap), Field Recon Suit Arms, Core, Helmet and Legs, S-38 Pistol and P4-AR Rifle. Nothing else:
+  the catalogue imports of production do not run.
 - **Blueprints.** `sandbox-member` owns Sandbox Rifle and Sandbox Knife, `sandbox-member-2` owns
   Sandbox Helmet. The default blueprints (`isDefault: true` in the feed) are granted to every member
   within a minute of the start.
@@ -411,6 +411,10 @@ exchange off. The gateway sees a change within about 5 seconds.
   `sandbox-member-2` holds one lot of Sandbox Metal.
 - **Ships.** Three for `sandbox-member`, SBX Concept Cruiser One of the concept type among them,
   and one for `sandbox-member-2`.
+- **Loaner matrix and loaners.** An applied loaner matrix revision with two rows: Sandbox Concept
+  Cruiser and Sandbox Hauler each list Sandbox Loaner Fighter. Only a concept ship grants, so the
+  row of the flight-ready Sandbox Hauler grants nothing. `sandbox-member` holds one loaner, a
+  Sandbox Loaner Fighter granted by SBX Concept Cruiser One; `sandbox-member-2` holds none.
 - **Open orders.** A material order and an item order for IRIDIUM and a material order for Sandbox
   Squadron, with minimum qualities. Sandbox Squadron is under the active Profit area, and IRIDIUM
   is outside that hierarchy. `GET /exchange/v1/me/org-demand` shows `sandbox-member` the demand
@@ -489,7 +493,7 @@ The eleventh check of one member within an hour is `429 RATE_LIMITED` with `Retr
 ### Reading
 
 **Snapshot and feed.** Read `GET /exchange/v1/me/blueprints`, `/me/stock`, `/me/ships`,
-`/me/refinery-orders`, `/me/org-demand`, `/me/org-units` and `/org-stock`, and
+`/me/loaners`, `/me/refinery-orders`, `/me/org-demand`, `/me/org-units` and `/org-stock`, and
 `GET /exchange/v1/catalog/locations` — each `200`.
 Page the snapshot until `hasMore` is `false`, keep `nextCursor`, and read again with
 `?cursor=<it>`: without changes in between, the feed is empty. Resolve with
@@ -510,6 +514,17 @@ Cruiser One reads `typeStatus` `CONCEPT_SHIP` and `origin` `PLEDGE`, the other t
 Sandbox Concept Cruiser on `/ship-data` to *Automatic*: your next pull with the cursor carries SBX
 Concept Cruiser One again with `NOT_IN_GAME`, since the type has no game-file GUID, and resolving it
 answers `holdable: false`. Set it back to *Concept ship*, or [`reset`](#start-reset-stop).
+
+**Loaners.** `GET /exchange/v1/me/loaners` answers one loaner for `sandbox-member`: `shipType`
+Sandbox Loaner Fighter, `grantedBy` `[{"name": "Sandbox Concept Cruiser", …}]`, `hidden: false`,
+and no name, insurance or `origin`; it is not in `/me/ships`. As `sandbox-member-2` the snapshot is
+empty. Keep the cursor, then hide the loaner in the web as `sandbox-member` (*Hangar*, the loaner's
+row): your next pull carries it again with `hidden: true`, and showing it again brings it back with
+`hidden: false`. Set the concept-ship setting of Sandbox Concept Cruiser to *Automatic*, as in
+[Ship type status](#reading): the type no longer grants, and the next pull answers the loaner as a
+tombstone. Set it back to *Concept ship*: the loaner is granted again as a new entry with a new
+`loanerId`. [`reset`](#start-reset-stop) brings back the seeded loaner. This scenario follows
+`SandboxSeedLoanerTest` and has not been run against a live sandbox yet.
 
 **Expired cursor.** `GET /exchange/v1/me/blueprints?cursor=forged-cursor` answers
 `410 CURSOR_EXPIRED`. Recover with a full snapshot reconciled against your last baseline

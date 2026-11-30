@@ -289,6 +289,12 @@ class TableOwnershipTest {
                   "V462 change feed: a ship type gaining or losing its P4K GUID changes its"
                       + " typeStatus, so every ship of the type, read from ship, is re-announced"
                       + " to its owner (REQ-XCH-017).")),
+          Map.entry(
+              "trg_hangar_loaner_hidden_exchange_change",
+              new Crossing(
+                  Set.of("exchange_change", "app_user"),
+                  "V469 loaner feed: a hide mark that comes, goes or moves announces the member's"
+                      + " loaner of its type, read from ship (REQ-XCH-058).")),
           Map.entry("trg_location_exchange_change", locationReannouncement("place")),
           Map.entry("trg_city_exchange_change", locationReannouncement("city")),
           Map.entry("trg_space_station_exchange_change", locationReannouncement("space station")),

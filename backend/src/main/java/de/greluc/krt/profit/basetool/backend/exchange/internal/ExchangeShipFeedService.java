@@ -20,27 +20,21 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.ExchangeLocationGuid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInsuranceDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRefDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUnitDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTombstoneDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ExchangeShipRow;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -75,7 +69,7 @@ public class ExchangeShipFeedService {
   private final ShipRepository shipRepository;
   private final ExchangeShipLinkRepository linkRepository;
   private final ExchangeFeedReader feedReader;
-  private final LocationRepository locationRepository;
+  private final ExchangeHangarRefs refs;
   private final ShipTypeRepository shipTypeRepository;
   private final ExchangeHangarMetrics metrics;
 
@@ -202,17 +196,7 @@ public class ExchangeShipFeedService {
    * @return the GUID by location id; a location without one is absent
    */
   private @NotNull Map<UUID, UUID> guids(@NotNull Collection<ExchangeShipRow> ships) {
-    Set<UUID> locations =
-        ships.stream()
-            .map(ExchangeShipRow::locationId)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
-    if (locations.isEmpty()) {
-      return Map.of();
-    }
-    return locationRepository.findExchangeGuids(locations).stream()
-        .collect(
-            Collectors.toMap(ExchangeLocationGuid::getLocationId, ExchangeLocationGuid::getGuid));
+    return refs.guids(ships.stream().map(ExchangeShipRow::locationId).toList());
   }
 
   /**
@@ -255,29 +239,17 @@ public class ExchangeShipFeedService {
             ship.shipTypeId().toString(), ExchangeNames.cut(ship.shipTypeName())),
         ship.name() == null || ship.name().isBlank() ? null : ship.name(),
         insurance(ship.insurance()),
-        ship.locationName() == null
-            ? null
-            : new ExchangeLocationDto(
-                ExchangeNames.cut(ship.locationName()),
-                ExchangeCatalogService.uex(ship.uexCityId(), ship.uexSpaceStationId()),
-                ship.locationId() == null ? null : guids.get(ship.locationId())),
+        ExchangeHangarRefs.location(
+            ship.locationName(),
+            ship.locationId(),
+            ship.uexCityId(),
+            ship.uexSpaceStationId(),
+            guids),
         ship.fitted(),
-        orgUnit(ship.orgUnit()),
+        ExchangeHangarRefs.orgUnit(ship.orgUnit()),
         ship.orgUnitVersion(),
         ship.effectiveOrigin().name(),
         statuses.get(ship.shipTypeId()));
-  }
-
-  /**
-   * Maps a ship's org unit.
-   *
-   * @param unit the unit, or {@code null}
-   * @return the unit with its id, name, shorthand and kind, or {@code null} when the ship has none
-   */
-  private static @Nullable ExchangeOrgUnitDto orgUnit(@Nullable OrgUnit unit) {
-    return unit == null
-        ? null
-        : new ExchangeOrgUnitDto(unit.getId(), unit.getName(), unit.getShorthand(), unit.getKind());
   }
 
   /**

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixRevisions;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerWriteRefusedException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -100,6 +101,7 @@ class LoanerReconcileIntegrationTest {
   @Autowired private HangarService hangarService;
   @Autowired private HangarExportSections exportSections;
   @Autowired private LoanerRowRepository loanerRows;
+  @Autowired private LoanerExchangeRepository loanerFeedRows;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
   @Autowired private UserRepository userRepository;
@@ -198,7 +200,7 @@ class LoanerReconcileIntegrationTest {
     ship(ada, kraken);
     User bob = user("bob");
     loanerRows.insertLoaner(
-        UUID.randomUUID(), bob.getId(), kraken.getId(), null, null, Instant.now());
+        UUID.randomUUID(), bob.getId(), kraken.getId(), null, null, "{}", Instant.now());
     jdbc.update("UPDATE ship_type SET hidden = TRUE WHERE id = ?", kraken.getId());
 
     applyFirst();
@@ -422,6 +424,80 @@ class LoanerReconcileIntegrationTest {
     assertThat(ships).extracting(row -> row.get("ship_type")).containsExactly(kraken.getName());
   }
 
+  @Test
+  void aNewLoanerKeepsItsGrantingTypes_andEntersTheLoanerFeedOnce() {
+    User ada = user("ada");
+    ship(ada, kraken);
+    ship(ada, hullD);
+
+    applyFirst();
+
+    assertThat(grantingTypes(ada, polaris)).containsExactly(kraken.getId());
+    assertThat(grantingTypes(ada, hullC)).containsExactly(hullD.getId());
+    assertThat(loanerFeed(ada))
+        .as("each new loaner once, under LOANER and never under SHIP")
+        .containsExactlyInAnyOrder(
+            loaner(ada, polaris).getId().toString(),
+            loaner(ada, mole).getId().toString(),
+            loaner(ada, hullC).getId().toString());
+  }
+
+  @Test
+  void aShipWriteThatChangesALoanersGrantingTypesBringsOnlyThatLoanerIntoTheFeed() {
+    User ada = user("ada");
+    ship(ada, kraken);
+    Ship firstHull = ship(ada, hullD);
+    applyFirst();
+    UUID hullCLoaner = loaner(ada, hullC).getId();
+    int before = loanerFeed(ada).size();
+
+    hangarService.addShip(ada.getId(), request(hullE, null));
+
+    assertThat(grantingTypes(ada, hullC)).containsExactlyInAnyOrder(hullD.getId(), hullE.getId());
+    assertThat(loanerFeed(ada).subList(before, loanerFeed(ada).size()))
+        .containsExactly(hullCLoaner.toString());
+
+    int afterAdd = loanerFeed(ada).size();
+    hangarService.addShip(ada.getId(), request(hullD, null));
+
+    assertThat(loanerFeed(ada))
+        .as("a second ship of a type already granting changes no granting type")
+        .hasSize(afterAdd);
+
+    hangarService.deleteShip(ada.getId(), firstHull.getId());
+    hangarService.deleteShip(
+        ada.getId(),
+        Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT id FROM ship WHERE owner_id = ? AND ship_type_id = ? AND origin <>"
+                    + " 'LOANER'",
+                UUID.class,
+                ada.getId(),
+                hullD.getId())));
+
+    assertThat(grantingTypes(ada, hullC)).containsExactly(hullE.getId());
+    assertThat(loanerFeed(ada).subList(afterAdd, loanerFeed(ada).size()))
+        .containsExactly(hullCLoaner.toString());
+  }
+
+  @Test
+  void aMappingEditThatChangesTheGrantingTypesBringsTheLoanersIntoTheFeed() {
+    User ada = user("ada");
+    ship(ada, kraken);
+    ship(ada, hullD);
+    ship(ada, hullE);
+    applyFirst();
+    assertThat(grantingTypes(ada, hullC)).containsExactlyInAnyOrder(hullD.getId(), hullE.getId());
+    int before = loanerFeed(ada).size();
+
+    matrix.mapShip("Hull D, E", hullD);
+
+    assertThat(grantingTypes(ada, hullC)).containsExactly(hullD.getId());
+    assertThat(grantingTypes(ada, polaris)).containsExactly(kraken.getId());
+    assertThat(loanerFeed(ada).subList(before, loanerFeed(ada).size()))
+        .containsExactly(loaner(ada, hullC).getId().toString());
+  }
+
   /** Keeps the first revision and resolves every text of it, the Arrow last, so it applies. */
   private void applyFirst() {
     matrix.keep(FIRST);
@@ -452,6 +528,25 @@ class LoanerReconcileIntegrationTest {
             type.getId());
     entityManager.clear();
     return shipRepository.findById(Objects.requireNonNull(id)).orElseThrow();
+  }
+
+  private List<UUID> grantingTypes(@NotNull User member, @NotNull ShipType type) {
+    entityManager.flush();
+    entityManager.clear();
+    return loanerFeedRows
+        .findExchangeLoanersByIds(member.getId(), List.of(loaner(member, type).getId()))
+        .stream()
+        .flatMap(row -> Objects.requireNonNull(row.grantingTypeIds()).stream())
+        .toList();
+  }
+
+  private List<String> loanerFeed(@NotNull User member) {
+    entityManager.flush();
+    return jdbc.queryForList(
+        "SELECT entity_key FROM exchange_change WHERE user_id = ? AND resource = 'LOANER'"
+            + " ORDER BY seq",
+        String.class,
+        member.getId());
   }
 
   private List<String> reconciled(@NotNull User member) {

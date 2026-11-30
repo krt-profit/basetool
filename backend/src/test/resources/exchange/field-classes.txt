@@ -404,6 +404,11 @@ job-order.schema.json#/properties/updatedAt FACT_VALUE
 job-order.schema.json#/properties/versions/properties/comment FACT_VALUE
 job-order.schema.json#/properties/versions/properties/lifecycle FACT_VALUE
 job-order.schema.json#/properties/versions/properties/target FACT_VALUE
+loaner.schema.json#/properties/fitted FACT_VALUE
+loaner.schema.json#/properties/hidden FACT_VALUE
+loaner.schema.json#/properties/loanerId IDENTIFIER
+loaner.schema.json#/properties/orgUnitVersion IDENTIFIER
+loaner.schema.json#/properties/version IDENTIFIER
 location-ref.schema.json#/properties/guid IDENTIFIER
 location-ref.schema.json#/properties/name SHORT_NAME
 location-ref.schema.json#/properties/uex/properties/id IDENTIFIER

@@ -79,7 +79,8 @@ class ExchangeResourceTest {
             "ORG_STOCK",
             "BANK_REQUEST",
             "REFINERY_ORDER",
-            "JOB_ORDER");
+            "JOB_ORDER",
+            "LOANER");
   }
 
   @Test

@@ -98,6 +98,12 @@ and applies the difference to their loaner rows, synchronously in the transactio
 - **A loaner no longer held** is deleted through `HangarShipRemoval`, which releases its mission
   units with the gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`. A loaner that returns
   starts afresh.
+- **Granting types.** Every loaner row keeps the distinct types of the member's own ships that
+  grant it (`ship.loaner_granting_types`), written with a new loaner. At every trigger the planner
+  compares the stored types of each loaner it keeps with the ones it computes, and the reconciler
+  rewrites those that differ, outside the row `version`; the rewrite brings the loaner into the
+  exchange's loaner feed (REQ-XCH-058). The repair run rewrites stale ones too, without counting
+  them as repairs.
 - **Member triggers**, each reconciling the member it writes: a create, retype or delete in „Meine
   Schiffe" and the admin member hangar and „Hangar leeren" (`SHIP_WRITE`), the hangar import
   (`IMPORT`), an Exchange ship change set and its undo (`EXCHANGE`, once per batch). The account
@@ -176,6 +182,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   fails.
 - [x] The run records as `loaner_reconcile` with the members it checked as items and publishes its
   enabled gauge; `ScheduledJobStale` and `LoanerDriftRepaired` fire and stay silent as stated.
+- [x] A new loaner keeps its granting types; a ship write or a mapping edit that changes a kept
+  loaner's granting types rewrites them and brings only that loaner into the loaner feed; a second
+  ship of a type already granting changes nothing.
 
 **Enforced by:** `LoanerReconcileIntegrationTest`, `LoanerRepairRunIntegrationTest`,
 `LoanerRepairRunTest`, `LoanerRepairTaskTest`, `P4kConceptMarksIntegrationTest`,

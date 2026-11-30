@@ -51,6 +51,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWithTargetDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWrittenDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgDemandDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockMembersDto;
@@ -209,6 +210,7 @@ class ExchangeWireContractTest {
           Map.entry("page--blueprintPage", ExchangeBlueprintPageDto.class),
           Map.entry("page--stockPage", ExchangeStockPageDto.class),
           Map.entry("page--shipPage", ExchangeShipPageDto.class),
+          Map.entry("page--loanerPage", ExchangeLoanerPageDto.class),
           Map.entry("page--orgStockPage", ExchangeOrgStockPageDto.class),
           Map.entry("page--refineryOrderPage", ExchangeRefineryOrderPageDto.class),
           Map.entry("page--bankAccountPage", ExchangeBankAccountPageDto.class),
@@ -405,7 +407,7 @@ class ExchangeWireContractTest {
     }
     assertThat(items)
         .as("every paged resource shows its seeded entry")
-        .hasSize(5)
+        .hasSize(6)
         .allSatisfy((path, seen) -> assertThat(seen).as(path).isPositive());
     assertThat(
             mapper.readTree(read(ExchangeSeam.RELAY_PREFIX + "/me/org-units")).path("items").size())
@@ -448,7 +450,7 @@ class ExchangeWireContractTest {
     }
     assertThat(removed)
         .as("every feed reports its removed entry")
-        .hasSize(4)
+        .hasSize(5)
         .allSatisfy((path, count) -> assertThat(count).as(path).isPositive());
   }
 
@@ -487,7 +489,7 @@ class ExchangeWireContractTest {
   /**
    * Seeds one owned blueprint, one stock lot at a UEX city, one Logistician membership of a
    * Staffel, one shared material and one shared ship component lot in that Staffel's pool, one ship
-   * in that Staffel and one running refinery order with one good for the member.
+   * and one loaner in that Staffel and one running refinery order with one good for the member.
    */
   private void seed() {
     Blueprint blueprint = new Blueprint();
@@ -614,6 +616,20 @@ class ExchangeWireContractTest {
         shipType,
         member,
         orgUnit);
+    UUID loanerType = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_type (id, name) VALUES (?, ?)", loanerType, "Wire loaner " + loanerType);
+    shipTypes.add(loanerType);
+    jdbc.update(
+        "INSERT INTO ship (id, version, ship_type_id, location_id, fitted, owner_id,"
+            + " owning_org_unit_id, origin, loaner_granting_types)"
+            + " VALUES (?, 0, ?, ?, false, ?, ?, 'LOANER', CAST(? AS uuid[]))",
+        UUID.randomUUID(),
+        loanerType,
+        location,
+        member,
+        orgUnit,
+        "{" + shipType + "}");
 
     UUID order = UUID.randomUUID();
     jdbc.update(

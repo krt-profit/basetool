@@ -231,7 +231,7 @@ requires it and duplicating it into further files spreads personal data for no g
 ### A11 — Connected applications (the exchange API)
 
 - **Purpose:** let an approved client on the member's own device read and write the member's own
-  blueprints, warehouse stock (personal and shared) and ships and read the anonymised open demand of the
+  blueprints, warehouse stock (personal and shared) and ships, read the member's loaners and read the anonymised open demand of the
   member's units and the units the member directly belongs to, at the member's request; let the
   member follow the job orders of their direct units and their own assignee entries and, as a
   Logistician of the requesting unit, raise and change aUEC orders; let the member see, disconnect and undo every
@@ -241,7 +241,8 @@ requires it and duplicating it into further files spreads personal data for no g
   client-supplied label (at most 40 characters, never logged or audited), first and last seen, and
   the ship links; per refinery order a client created, the client's own key of it (client, key,
   order id, created and retired time); per disconnected client the revocation time; the change sequence of the member's
-  synced data (resource, key, channel, client, installation) with its tombstones; the write journal
+  synced data (resource, key, channel, client, installation) with its tombstones, the member's
+  loaners and hide marks included (resource `LOANER`); the write journal
   (client, installation, resource, key, action and the entry before and after — which can carry a
   blueprint note or a ship name); the entries an admin bulk undo left alone; audit rows in the
   Blueprints, Lager, Hangar and „Verbundene Anwendungen" areas naming the client; the notifications
@@ -265,7 +266,9 @@ requires it and duplicating it into further files spreads personal data for no g
   and comment as their author typed them, never an assignee (REQ-XCH-047, built) —, the member's
   direct org units, the member's own refinery orders with the linked mission by id only (REQ-XCH-051,
   built), the org unit of each
-  of the member's ships (name, shorthand, kind) and catalogue data — never the e-mail address
+  of the member's ships (name, shorthand, kind), the member's loaners with their type, granting
+  ship types, location, fitted mark, org unit and hide mark (REQ-XCH-058, built; no ship id or
+  name of a granting ship) and catalogue data — never the e-mail address
   (REQ-XCH-009, REQ-XCH-017, REQ-XCH-018, REQ-XCH-048). The one exception for other members' data
   is the shared stock of a unit (ADR-0257, REQ-XCH-042…045): a client approved for it receives the
   shared stock of each unit the member directly belongs to, summed per lot over every holder and

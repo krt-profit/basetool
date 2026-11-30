@@ -5,6 +5,16 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-11-30
 
+- **New: the loaner feed.** `GET /exchange/v1/me/loaners` answers the member's loaners as a
+  snapshot and a change feed with tombstones, under `exchange.hangar.read`, whose label now reads
+  "Read the ships and loaners in the hangar"; existing consents cover it. Each loaner carries
+  `loanerId`, `version`, its `shipType`, the distinct types of the member's ships that grant it
+  (`grantedBy`), `location`, `fitted`, `orgUnit` with `orgUnitVersion` and `hidden`, and no name,
+  insurance, origin or purchase data. A loaner is in the feed again when its granting types, place,
+  unit or hide mark change; one that ends is a tombstone, and one granted again is a new entry
+  ([loaners](resources/loaners.md), [sync guide](sync-guide.md#ships-loaners-are-not-ships)).
+  Additive: a new route, the schema `loaner` and the page definition `loanerPage`; the sandbox seeds
+  a loaner ([sandbox](sandbox.md)).
 - **New: loaners stay out of ship change sets.** The Basetool now keeps the loaners a member's ships
   grant. They are never in `GET /exchange/v1/me/ships`, and a `link`, an `upsert` with `shipId` or a
   `remove` naming a loaner's id is `rejected` with the new reason `IS_LOANER`. The mass-change

@@ -495,6 +495,7 @@ class ExchangeGoldenAnswerTest {
         "route-post-ship-changes",
         post(
             "/me/ships/changes", fixture("change-set--shipChangeSet/valid/link-then-upsert.json")));
+    routes.put("route-get-loaners", get("/me/loaners?limit=10"));
     routes.put("route-get-refinery-orders", get("/me/refinery-orders?limit=10"));
     routes.put(
         "route-post-refinery-order-changes",
@@ -606,6 +607,7 @@ class ExchangeGoldenAnswerTest {
         case "GET /api/v1/exchange/me/blueprints" -> fixture("page--blueprintPage/valid/feed.json");
         case "GET /api/v1/exchange/me/stock" -> fixture("page--stockPage/valid/snapshot.json");
         case "GET /api/v1/exchange/me/ships" -> SHIP_PAGE;
+        case "GET /api/v1/exchange/me/loaners" -> fixture("page--loanerPage/valid/feed.json");
         case "GET /api/v1/exchange/me/refinery-orders" ->
             fixture("page--refineryOrderPage/valid/snapshot.json");
         case "POST /api/v1/exchange/me/refinery-orders/changes" ->
