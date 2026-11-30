@@ -49,6 +49,10 @@ Beyond roles there are three mechanisms that are easy to miss:
   frontend can put into a session are derived from its bytecode, and the list names exactly those
   application types, by class name — no application package is admitted by prefix (REQ-FE-027,
   D-10, since 2026-10-04).
+- **The public surface names only what its operation needs** — a caller without an account learns
+  neither the running version (the frontend sends an opaque build id) nor Grafana's runtime, the
+  `master` realm shares the admin console's allow-list, and the edge owns HSTS and answers its own
+  refusals neutrally (ADR-0423, REQ-SEC-052, REQ-SEC-064, REQ-OBS-012).
 - **The frontend's security checks key on what it serves, not on packages** — a committed
   route/gate snapshot pins every mapping with its effective `@PreAuthorize`, every handler carries a
   gate of its own or its class's (nine public handlers excepted), and the template `T(…)`

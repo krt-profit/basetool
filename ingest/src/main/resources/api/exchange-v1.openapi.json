@@ -15,10 +15,6 @@
     {
       "url": "https://ingest.profit-base.online",
       "description": "production"
-    },
-    {
-      "url": "https://localhost:11262",
-      "description": "local sandbox"
     }
   ],
   "paths": {

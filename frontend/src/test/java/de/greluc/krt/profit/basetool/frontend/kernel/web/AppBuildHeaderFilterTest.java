@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.layout.AppBuildId;
 import java.util.Optional;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
@@ -31,35 +33,38 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * Unit tests for {@link AppVersionHeaderFilter} (REQ-FE-042): every answer names the running
- * version, the build's version or the {@code dev} fallback, and the request goes on unchanged.
+ * Unit tests for {@link AppBuildHeaderFilter} (REQ-FE-042): every answer names the running build by
+ * its opaque identifier, never by its version, and the request goes on unchanged.
  */
-class AppVersionHeaderFilterTest {
+class AppBuildHeaderFilterTest {
 
   @Test
-  void everyAnswerNamesTheBuildVersionAndTheRequestGoesOn() throws Exception {
+  void everyAnswerNamesTheBuildIdentifierAndTheRequestGoesOn() throws Exception {
     Properties props = new Properties();
     props.setProperty("version", "1.27.0");
-    AppVersionHeaderFilter filter =
-        new AppVersionHeaderFilter(Optional.of(new BuildProperties(props)));
+    props.setProperty("time", "2026-11-30T09:18:52.217Z");
+    BuildProperties build = new BuildProperties(props);
+    AppBuildHeaderFilter filter = new AppBuildHeaderFilter(Optional.of(build));
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/favicon.ico");
     MockHttpServletResponse response = new MockHttpServletResponse();
     MockFilterChain chain = new MockFilterChain();
 
     filter.doFilter(request, response, chain);
 
-    assertEquals("1.27.0", response.getHeader(AppVersionHeaderFilter.HEADER));
+    String header = response.getHeader(AppBuildHeaderFilter.HEADER);
+    assertEquals(AppBuildId.of(build), header);
+    assertNotEquals("1.27.0", header, "the header must not name the version");
     assertSame(request, chain.getRequest());
   }
 
   @Test
   void withoutBuildInfoTheAnswerNamesTheDevFallback() throws Exception {
-    AppVersionHeaderFilter filter = new AppVersionHeaderFilter(Optional.empty());
+    AppBuildHeaderFilter filter = new AppBuildHeaderFilter(Optional.empty());
     MockHttpServletResponse response = new MockHttpServletResponse();
 
     filter.doFilter(
         new MockHttpServletRequest("GET", "/missions"), response, new MockFilterChain());
 
-    assertEquals("dev", response.getHeader(AppVersionHeaderFilter.HEADER));
+    assertEquals("dev", response.getHeader(AppBuildHeaderFilter.HEADER));
   }
 }

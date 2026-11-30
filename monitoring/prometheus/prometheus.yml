@@ -184,6 +184,9 @@ scrape_configs:
           - https://profit-base.online/auth/metrics
           - https://ingest.profit-base.online/actuator/prometheus
           - https://ingest.profit-base.online/actuator/health
+          - https://grafana.profit-base.online/metrics
+          - https://grafana.profit-base.online/api/health
+          - https://grafana.profit-base.online/swagger
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

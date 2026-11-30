@@ -19,31 +19,40 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.layout.AppVersion;
+import de.greluc.krt.profit.basetool.frontend.kernel.layout.AppBuildId;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Sends the running version ({@link AppVersion}) with every answer, page, fragment, JSON and static
- * file alike, so an open page that was rendered by another version offers a reload (REQ-FE-042).
+ * Sends the running build's opaque identifier ({@link AppBuildId}) with every answer, page,
+ * fragment, JSON and static file alike, so an open page that was rendered by another build offers a
+ * reload (REQ-FE-042).
  */
 @Component
-@RequiredArgsConstructor
-public class AppVersionHeaderFilter extends OncePerRequestFilter {
+public class AppBuildHeaderFilter extends OncePerRequestFilter {
 
-  /** The response header naming the running version; {@code krt-app-version.js} reads it. */
-  static final String HEADER = "X-Basetool-Version";
+  /** The response header naming the running build; {@code krt-app-version.js} reads it. */
+  static final String HEADER = "X-Basetool-Build";
 
-  private final Optional<BuildProperties> buildProperties;
+  /** The identifier every answer carries, derived once from the build info. */
+  private final String buildId;
+
+  /**
+   * Derives the identifier the filter sends.
+   *
+   * @param buildProperties the build info; empty when the context has none
+   */
+  public AppBuildHeaderFilter(@NotNull Optional<BuildProperties> buildProperties) {
+    this.buildId = AppBuildId.of(buildProperties.orElse(null));
+  }
 
   @Override
   protected void doFilterInternal(
@@ -51,7 +60,7 @@ public class AppVersionHeaderFilter extends OncePerRequestFilter {
       @NotNull HttpServletResponse response,
       @NotNull FilterChain filterChain)
       throws ServletException, IOException {
-    response.setHeader(HEADER, AppVersion.of(buildProperties.orElse(null)));
+    response.setHeader(HEADER, buildId);
     filterChain.doFilter(request, response);
   }
 }

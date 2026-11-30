@@ -353,7 +353,7 @@ changes **which** leg the published ports DNAT over, and that is a `networks:` c
 `net-edge-ingress` did exactly this on 2026-09-12: every gateway in the allow-list kept its address
 and the Keycloak admin console still went dark, because the tunnel began arriving on the new bridge
 instead. **A `networks:` change that touches the edge's own attachments MUST be checked against the
-`/auth/admin` allow-list in `docker/edge/conf.d/10-frontend.conf.template` in the same change** —
+Keycloak admin allow-list in `docker/edge/include/admin-allow.conf` in the same change** —
 and, under Quadlet, against the edge's pinned addresses, which `EDGE_TRUSTED_PROXY` and the role's
 `basetool_host_edge_trusted_proxies` must name one for one (the generator refuses a mismatch).
 Behind the PROXY-protocol front end the tunnel arrives as the host loopback, which
