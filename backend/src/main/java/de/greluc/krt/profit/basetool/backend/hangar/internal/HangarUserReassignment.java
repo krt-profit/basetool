@@ -29,6 +29,8 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The hangar's part of the account merge: the ships and loaners follow the member (REQ-SEC-046,
@@ -38,6 +40,7 @@ import org.springframework.stereotype.Component;
  * ship.owner_id} and the loaners moved and dropped under {@code ship.owner_id.loaners}.
  */
 @Component
+@Transactional(propagation = Propagation.MANDATORY)
 public class HangarUserReassignment extends OwnedRowsReassignment
     implements PreparedUserReassignmentParticipant {
 
@@ -47,7 +50,7 @@ public class HangarUserReassignment extends OwnedRowsReassignment
   private static final OwnedRows SHIPS = OwnedRows.of("ship", "owner_id");
 
   /** The audit row's label of the loaners among the moved rows of {@link #SHIPS}. */
-  static final String LOANERS = SHIPS.qualified() + ".loaners";
+  private static final String LOANERS = SHIPS.qualified() + ".loaners";
 
   private final LoanerMerges loanerMerges;
 
