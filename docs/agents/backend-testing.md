@@ -80,9 +80,9 @@ request runs on it.
 
 ## Committed rows — remove what a test commits
 
-Every `@SpringBootTest` class of a fork shares one PostgreSQL, so a row a test commits outside a
-test transaction stays for every class after it. A fixture written through a `TransactionTemplate`,
-an HTTP call or a race between two transactions removes its rows again; a test that must commit (a
+A row a test commits outside a test transaction stays in the shared database (see "One shared
+database" above) for every class after it. A fixture written through a `TransactionTemplate`, an
+HTTP call or a race between two transactions removes its rows again; a test that must commit (a
 race, a lock order, an after-commit effect) stays non-`@Transactional`.
 
 - Register `support.CommittedRows` as an instance field with `@RegisterExtension` and record each
