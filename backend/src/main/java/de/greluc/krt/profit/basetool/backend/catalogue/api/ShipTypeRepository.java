@@ -64,8 +64,9 @@ public interface ShipTypeRepository
    * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031,
    * REQ-HANGAR-036): every catalogue trigger that changes what grants loaners or which types are
    * concept ships takes it at its start, so keeping a revision, a text's mapping, applying a
-   * revision, a concept-ship override and a P4K import run one after another, each on the state the
-   * one before committed, and no member-side reconcile reads a matrix or a mark that is changing.
+   * revision, a concept-ship override, a ship-type merge and a P4K import run one after another,
+   * each on the state the one before committed, and no member-side reconcile reads a matrix or a
+   * mark that is changing.
    *
    * @return always {@code 1}
    */
@@ -152,13 +153,14 @@ public interface ShipTypeRepository
 
   /**
    * Sets or clears the loaner matrix's share of the concept mark on ship types, leaving the row
-   * {@code @Version} alone so no catalogue sync's check fails on it (REQ-HANGAR-032).
+   * {@code @Version} alone so no catalogue sync's check fails on it (REQ-HANGAR-032). It leaves the
+   * persistence context as it is: the caller refreshes the rows it holds.
    *
    * @param ids the ship types
    * @param grants whether the applied revision now marks them
    * @return how many rows changed
    */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Modifying(flushAutomatically = true)
   @Query("UPDATE ShipType s SET s.loanerMatrixGrants = :grants WHERE s.id IN :ids")
   int changeLoanerMatrixGrants(@Param("ids") Collection<UUID> ids, @Param("grants") boolean grants);
 

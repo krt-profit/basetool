@@ -4427,12 +4427,15 @@ alerts never carry `source="P4K"`.
 - **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`,
   REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or removes
   (`change="removed"`); `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
-  `concept_mark`, `revision`, `mapping`, `override`, `erasure`; the merges and the daily repair run
-  join with their slices), and every series is registered at zero at start. `LoanerMassRemoval`
-  (`warning`) fires when catalogue triggers (`concept_mark`, `override`, `revision`, `mapping`,
-  `merge`) remove more than 20 loaners within an hour, for 5 minutes; the members' own writes,
-  Exchange writes and erasures do not count. Panel 21 of the row „Loaner" shows the changes per
-  hour by trigger. **Enforced by:** `LoanerReconcileIntegrationTest`,
+  `concept_mark`, `revision`, `mapping`, `override`, `erasure`, `ship_type_merge`, `account_merge`
+  — a merge counts the duplicates it drops and the reconcile after it, REQ-HANGAR-041; the daily
+  repair run joins with its slice), and every series is registered at zero at start.
+  `LoanerMassRemoval` (`warning`) fires when catalogue triggers (`concept_mark`, `override`,
+  `revision`, `mapping`, `ship_type_merge`) remove more than 20 loaners within an hour, for 5
+  minutes; the members' own writes, Exchange writes, account merges and erasures do not count.
+  Panel 21 of the row „Loaner" shows the changes per hour by trigger. **Enforced by:**
+  `LoanerReconcileIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
+  `LoanerAccountMergeIntegrationTest`,
   `tests/loaner_mass_removal_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,

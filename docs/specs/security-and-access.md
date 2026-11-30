@@ -3799,6 +3799,22 @@ with its order and cut, the emptied account's rows removed), `UserReassignmentOr
 target's tab bar, start pages and dashboards in `NavigationUserReassignmentTest` · **Related:** REQ-UI-032, REQ-UI-034, REQ-DATA-021,
 ADR-0298, ADR-0299
 
+#### Amendment (REQ-HANGAR-041)
+
+The member's loaners follow the ships (`HangarUserReassignment`, position 20, a
+`PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared and both accounts'
+loaner locks before the merge locks the account rows, as every hangar write that can change a
+member's loaners does. A loaner only the source held moves with its location, fitted mark, unit
+and mission assignment. Where both held one of a type, the partial unique index would refuse the
+move, so the target's stays and the source's goes first, releasing its mission units with the gap
+notice (`LOANER_ENDED`) and recorded in `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`
+against the source. The target's loaners are reconciled once the ships moved. `USER_MERGED`
+reports the own ships under `ship.owner_id` and the loaners moved and dropped under
+`ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
+
+**Enforced by:** `LoanerAccountMergeIntegrationTest`, `UserAccountMergeEndStateTest`,
+`UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0419
+
 ### REQ-SEC-047 — A client is told its authorisation, never left to derive it
 
 > **Status: shipped** (ADR-0300, ADR-0301, map #2800). The officer flags and the

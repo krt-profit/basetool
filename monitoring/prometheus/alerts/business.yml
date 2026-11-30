@@ -103,13 +103,13 @@ groups:
           description: "A kept revision of the RSI loaner article has waited more than 7 days since it was first read ({{ $labels.reason }}: open_texts means texts still wait for a confirmation, row_threshold means it drops more than half of the applied revision's rows and waits for an administrator). The applied revision stays in force. Confirm the open texts, or check the drop and apply the revision, on the loaner matrix page."
 
       - alert: LoanerMassRemoval
-        expr: sum(increase(basetool_loaner_changes_total{change="removed",trigger=~"concept_mark|revision|mapping|override|merge"}[1h])) > 20
+        expr: sum(increase(basetool_loaner_changes_total{change="removed",trigger=~"concept_mark|revision|mapping|override|ship_type_merge"}[1h])) > 20
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Loaner mass removal (>20 in 1h)"
-          description: "Catalogue triggers (a concept mark, an override, an applied revision, a mapping edit or a merge) removed more than 20 loaners within an hour; a member whose removed loaner sat in a mission unit got a gap notice. Members' own writes and account erasures do not count. Check the latest CATALOGUE_* events and HANGAR_LOANERS_RECONCILED in the audit log and the loaner matrix page, and correct the mapping or override if the removal was not intended."
+          description: "Catalogue triggers (a concept mark, an override, an applied revision, a mapping edit or a ship-type merge) removed more than 20 loaners within an hour; a member whose removed loaner sat in a mission unit got a gap notice. Members' own writes, account merges and account erasures do not count. Check the latest CATALOGUE_* events and HANGAR_LOANERS_RECONCILED in the audit log and the loaner matrix page, and correct the mapping or override if the removal was not intended."
 
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3

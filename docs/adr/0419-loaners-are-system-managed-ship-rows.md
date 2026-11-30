@@ -1,12 +1,13 @@
 # ADR-0419 — Loaners are system-managed ship rows
 
 - **Status:** Accepted. Implementation pending in part: the rows, the reconciler with its member and
-  catalogue triggers, the locks, the write guard, the Exchange exclusions and the dry run are built;
-  the hide marks, the daily repair run and the merges land with the slices that build them.
+  catalogue triggers, the locks, the write guard, the Exchange exclusions, the dry run and the
+  merges are built; the hide marks and the daily repair run land with the slices that build them.
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
-- **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-017 ·
-  REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0417 · ADR-0418 ·
+- **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
+  REQ-HANGAR-017 · REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0417 ·
+  ADR-0418 ·
   `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
   `catalogue.api.LoanerGrantsObserver`
 
@@ -80,9 +81,10 @@ learn a second kind of entry.
   member: a handful of queries. A catalogue trigger reconciles every member who holds a loaner or a
   granting ship, a few hundred at most.
 - The members' hangar writes wait while a catalogue trigger runs; a long P4K import makes them wait
-  only for its final step.
-- A loaner row in a ship-type merge or an account merge needs its own rule (the unique index would
-  otherwise fail the merge); the merge slice adds it.
+  only for its final step, or from its first ship-type merge on.
+- A loaner row in a ship-type merge or an account merge needs its own rule, since the unique index
+  would otherwise fail the merge: the loaner the member already holds stays and the moving one goes
+  (REQ-HANGAR-041).
 - The undo of an Exchange ship write is a reconcile trigger like the write.
 
 ## Alternatives considered

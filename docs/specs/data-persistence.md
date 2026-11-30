@@ -1947,6 +1947,15 @@ a text that maps to the merged type maps to the survivor instead, once even when
 its own counter moves, so an administrator's stale edit of it is refused with `409`. The moved texts
 count among the merge's references, and the open matrix page hears of the change through live sync.
 
+A merge is a loaner catalogue trigger (REQ-HANGAR-041): it takes the loaner-grants lock
+exclusively before it locks the two rows. A loaner of the merged type moves onto the survivor with
+its state and assignment (`HANGAR_SHIP_CATALOGUE_REASSIGNED` with `loaner=true`); where its member
+already holds a loaner of the survivor, the partial unique index `uq_ship_loaner_per_owner_and_type`
+would refuse the move, so that one stays and the moving one goes first, with the gap notice when it
+was assigned. Once every reference moved, the revision in force is read through the moved mappings,
+the survivor takes the merged type's `loaner_matrix_grants` (REQ-HANGAR-032) and the members'
+loaners are reconciled; `CATALOGUE_SHIP_TYPE_MERGED` carries their totals.
+
 The survivor takes the Wiki identity of the merged row when the merged row's Wiki UUID is the P4K
 GUID the survivor holds once the caller's run is through, or when it has none and the merged row is
 no vanished edition (`EDITION_OF_BASE`); it takes the UEX identity when it has none and the merged
@@ -1958,7 +1967,8 @@ resolvable through `findById`, `existsById`, `findAllById` and `getReferenceById
 the append-only journal keeps the merged id. A row holding a P4K GUID is merged away only when its
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
-**Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest` · **Code:**
+**Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest`,
+`ShipTypeMergeLoanersIntegrationTest` · **Code:**
 `ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
 implementations · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)

@@ -45,8 +45,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The hangar's ship type references: the ship types a member's ship is of (REQ-P4K-052), moved onto
- * the ship type that stays when two are merged (REQ-DATA-042).
+ * The hangar's ship type references: the ship types a member's ship or loaner is of (REQ-P4K-052),
+ * moved onto the ship type that stays when two are merged (REQ-DATA-042, REQ-HANGAR-041).
  */
 @Component
 @RequiredArgsConstructor
@@ -58,6 +58,7 @@ public class HangarShipTypeReferences
   private final AuditRecorder auditRecorder;
   private final LiveSyncPublisher liveSync;
   private final HangarUnitLiveSync unitLiveSync;
+  private final LoanerMerges loanerMerges;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -73,6 +74,15 @@ public class HangarShipTypeReferences
             .getResultList());
   }
 
+  /**
+   * Moves the merged type's ships onto the survivor, its loaners with their state and assignment; a
+   * loaner whose member already holds one of the survivor goes instead ({@link LoanerMerges}). The
+   * merge holds the loaner-grants lock.
+   *
+   * @param retiredId the ship type merged away
+   * @param survivorId the ship type that stays
+   * @return how many ships referenced the merged type, the dropped loaners included
+   */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int reassignShipType(@NotNull UUID retiredId, @NotNull UUID survivorId) {
@@ -80,20 +90,23 @@ public class HangarShipTypeReferences
     if (ships.isEmpty()) {
       return 0;
     }
+    List<Ship> moving = loanerMerges.beforeShipTypeMove(ships, survivorId);
     ShipType survivor = entityManager.getReference(ShipType.class, survivorId);
     Set<UUID> owners = new HashSet<>();
     List<OrgUnit> units = new ArrayList<>();
-    for (Ship ship : ships) {
+    for (Ship ship : moving) {
       ship.setShipType(survivor);
       UUID owner = ship.getOwner().getId();
       owners.add(owner);
       units.add(ship.getOwningOrgUnit());
+      AuditDetails details =
+          AuditDetails.of("retiredShipType", retiredId).with("survivorShipType", survivorId);
       auditRecorder.record(
           AuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
           ship.getId(),
           survivor.getName(),
           owner,
-          AuditDetails.of("retiredShipType", retiredId).with("survivorShipType", survivorId));
+          ship.isLoaner() ? details.with("loaner", true) : details);
     }
     entityManager.flush();
     owners.forEach(owner ->
