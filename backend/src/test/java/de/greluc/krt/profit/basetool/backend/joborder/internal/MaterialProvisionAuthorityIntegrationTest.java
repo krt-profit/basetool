@@ -458,7 +458,7 @@ class MaterialProvisionAuthorityIntegrationTest extends MaterialContributionTest
   private UUID writer(UUID unitId) {
     return transactionTemplate.execute(_ -> {
       User user = new User();
-      user.setId(UUID.randomUUID());
+      user.setId(committed.user(UUID.randomUUID()));
       user.setUsername("correction-writer-" + user.getId());
       user.setDisplayName("Correction writer");
       user = users.saveAndFlush(user);

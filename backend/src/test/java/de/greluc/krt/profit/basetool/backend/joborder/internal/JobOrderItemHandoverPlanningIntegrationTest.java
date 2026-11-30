@@ -191,6 +191,7 @@ class JobOrderItemHandoverPlanningIntegrationTest extends MaterialContributionTe
         GameItem item = new GameItem();
         item.setName("Handover output " + UUID.randomUUID());
         item = gameItems.saveAndFlush(item);
+        committed.gameItem(item.getId());
         Blueprint blueprint = new Blueprint();
         blueprint.setOutputItem(item);
         blueprint.setOutputName(item.getName());
@@ -208,12 +209,13 @@ class JobOrderItemHandoverPlanningIntegrationTest extends MaterialContributionTe
       jobOrderRepository.saveAndFlush(order);
       for (var line : order.getItems()) {
         var holder = new de.greluc.krt.profit.basetool.backend.identity.api.User();
-        holder.setId(UUID.randomUUID());
+        holder.setId(committed.user(UUID.randomUUID()));
         holder.setUsername("handover-" + UUID.randomUUID());
         holder = users.saveAndFlush(holder);
         UUID locationId = UUID.randomUUID();
-        de.greluc.krt.profit.basetool.backend.support.TestPlaces.insertLocation(
-            jdbc, locationId, "Handover " + locationId);
+        committed.city(
+            de.greluc.krt.profit.basetool.backend.support.TestPlaces.insertLocation(
+                jdbc, locationId, "Handover " + locationId));
         jdbc.update("UPDATE location SET version = 0 WHERE id = ?", locationId);
         InventoryItem row = new InventoryItem();
         row.setUser(holder);

@@ -57,8 +57,10 @@ public final class TestPlaces {
    * @param jdbc the test's JDBC template
    * @param id the location's id
    * @param name the location's name
+   * @return the id of the location's city
    */
-  public static void insertLocation(
+  @NotNull
+  public static UUID insertLocation(
       @NotNull JdbcTemplate jdbc, @NotNull UUID id, @NotNull String name) {
     UUID city = UUID.randomUUID();
     jdbc.update(
@@ -68,6 +70,7 @@ public final class TestPlaces {
         "Test city of " + name);
     jdbc.update(
         "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)", id, name, city);
+    return city;
   }
 
   /**

@@ -176,6 +176,7 @@ class ItemOrderResourcePlanningIntegrationTest extends MaterialContributionTestS
       var output = new de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem();
       output.setName("Prepared item " + UUID.randomUUID());
       output = gameItems.save(output);
+      committed.gameItem(output.getId());
       var previous = new de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint();
       previous.setOutputItem(output);
       previous.setOutputName(output.getName());
@@ -200,9 +201,11 @@ class ItemOrderResourcePlanningIntegrationTest extends MaterialContributionTestS
       material.setName("Required bridge " + UUID.randomUUID());
       material.setType(MaterialType.RAW);
       material = materialRepository.save(material);
+      committed.material(material.getId());
       var component = new de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem();
       component.setName(material.getName());
       component = gameItems.save(component);
+      committed.gameItem(component.getId());
       var replacement = new de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint();
       replacement.setOutputItem(output);
       replacement.setOutputName(output.getName());

@@ -69,7 +69,7 @@ class MaterialQualityCapacityRaceIntegrationTest extends MaterialContributionTes
           Material material = new Material();
           material.setName("Independent capacity " + UUID.randomUUID());
           material.setType(MaterialType.RAW);
-          return materialRepository.saveAndFlush(material).getId();
+          return committed.material(materialRepository.saveAndFlush(material).getId());
         });
     List<CreateJobOrderMaterialDto> originalDemand =
         List.of(

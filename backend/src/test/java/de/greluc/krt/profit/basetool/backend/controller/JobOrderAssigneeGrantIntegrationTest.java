@@ -48,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -56,6 +57,7 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -94,6 +96,9 @@ class JobOrderAssigneeGrantIntegrationTest {
   @Autowired private DataSource dataSource;
   @Autowired private OrgHierarchyService hierarchy;
 
+  /** Removes the units and accounts each test commits, with the order and its grants. */
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
   private final JsonMapper json = JsonMapper.builder().build();
 
   private MockMvc mockMvc;
@@ -118,8 +123,8 @@ class JobOrderAssigneeGrantIntegrationTest {
               squadronRepository, orgUnitRepository, "Grant-A-" + tag, "GA" + tag);
       Squadron unitB =
           OrgUnitFixtures.persistedSquadron(squadronRepository, "Grant-B-" + tag, "GB" + tag, null);
-      unitAId = unitA.getId();
-      unitBId = unitB.getId();
+      unitAId = committed.orgUnit(unitA.getId());
+      unitBId = committed.orgUnit(unitB.getId());
       User assignee = newUser("grant-assignee-" + tag);
       User unitMate = newUser("grant-mate-" + tag);
       newUser("grant-admin-" + tag, adminId);
@@ -134,6 +139,7 @@ class JobOrderAssigneeGrantIntegrationTest {
       Squadron unitC =
           OrgUnitFixtures.persistedProfitSquadron(
               squadronRepository, orgUnitRepository, "Grant-C-" + otherTag, "GC" + otherTag);
+      committed.orgUnit(unitC.getId());
       User unitCMember = newUser("grant-cmember-" + otherTag);
       unitCMemberId = unitCMember.getId();
       joinUnit(unitCMember, unitC);
@@ -468,7 +474,7 @@ class JobOrderAssigneeGrantIntegrationTest {
 
   private User newUser(String username, UUID id) {
     User user = new User();
-    user.setId(id);
+    user.setId(committed.user(id));
     user.setUsername(username);
     return userRepository.save(user);
   }

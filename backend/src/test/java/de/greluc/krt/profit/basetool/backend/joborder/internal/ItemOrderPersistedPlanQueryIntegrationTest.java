@@ -134,10 +134,11 @@ class ItemOrderPersistedPlanQueryIntegrationTest extends MaterialContributionTes
         material.setName("Batch cost " + UUID.randomUUID());
         material.setType(MaterialType.RAW);
         material = materialRepository.save(material);
-        materialIds.add(material.getId());
+        materialIds.add(committed.material(material.getId()));
         GameItem output = new GameItem();
         output.setName("Batch output " + UUID.randomUUID());
         output = gameItems.save(output);
+        committed.gameItem(output.getId());
         Blueprint recipe = new Blueprint();
         recipe.setOutputItem(output);
         recipe.setOutputName(output.getName());

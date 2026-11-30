@@ -145,9 +145,11 @@ class JobOrderCommentVersionIntegrationTest extends MaterialContributionTestSupp
       GameItem output = new GameItem();
       output.setName("Commented item " + UUID.randomUUID());
       output = gameItems.save(output);
+      committed.gameItem(output.getId());
       GameItem component = new GameItem();
       component.setName(material.getName());
       component = gameItems.save(component);
+      committed.gameItem(component.getId());
       BlueprintIngredient ingredient = new BlueprintIngredient();
       ingredient.setOrderIndex(0);
       ingredient.setKind(BlueprintIngredientKind.ITEM);
