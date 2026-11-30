@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 > **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0258](../adr/0258-a-ships-org-unit-has-its-own-optimistic-counter.md), [ADR-0295](../adr/0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md), [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exchanged.md), [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md)
 
 # Personal hangar overview — pagination & server-side sort/filter
@@ -410,7 +410,9 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   already in the hangar — first a ship with the same pledge id, then a ship without a pledge id
   (preferring one with the same insurance); only entries left over create ships. A ship whose
   origin is `IN_GAME` is never matched (REQ-HANGAR-017): a member who owns a pledged and an
-  in-game ship of one type never sees the in-game one turned into a pledge. A matched ship
+  in-game ship of one type never sees the in-game one turned into a pledge. A loaner is never
+  matched either, and the member's loaners follow the import at its end (REQ-HANGAR-036). A
+  matched ship
   takes the entry's pledge data and keeps everything else (name, insurance, location, fitted,
   unit). So JSON then CSV, or the same file twice, never duplicates ships; ships missing from the
   upload are never deleted. The other formats follow the same matching and carry no pledge data.
@@ -517,6 +519,13 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   ship without a fitted mark (REQ-HANGAR-016). When a ship's type becomes a concept ship, the
   system sets a stored `IN_GAME` or `UNKNOWN` origin to `PLEDGE` and clears the fitted mark, also
   without the lock (REQ-P4K-081, REQ-HANGAR-030).
+- **Loaners.** A fourth origin, `LOANER`, marks a loaner the system keeps from the member's ships
+  ([REQ-HANGAR-035](hangar-loaners.md#req-hangar-035--a-loaner-is-a-ship-row-only-the-system-writes-into-existence)).
+  Only the reconciler sets it, and it never changes: no create or edit, from the web, the admin
+  member hangar or a connected application, names it (`400`), a loaner's edit names no origin
+  (`400 HANGAR_LOANER_WRITE_REFUSED`), and `ShipOrigin#isChoice` excludes it. The patch wipe, the
+  origin filter and the unknown-origin hint leave loaners out, and the bulk origin marks
+  (REQ-HANGAR-018) skip them and count them as skipped.
 - **Starting values.** `V418` starts every ship that held a pledge id or an imported production
   status as locked `PLEDGE` — only the Hangar Extension import set those — and every other ship as
   `UNKNOWN`; a later re-import locks the imported ones.

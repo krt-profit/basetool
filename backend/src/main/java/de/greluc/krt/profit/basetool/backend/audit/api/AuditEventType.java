@@ -602,6 +602,8 @@ public enum AuditEventType {
   HANGAR_FITTED_RESET(AuditDomain.HANGAR),
   /** A member set one home location on every ship they own. */
   HANGAR_HOME_LOCATION_SET(AuditDomain.HANGAR),
+  /** A reconcile changed a member's loaners; target the member (REQ-HANGAR-036). */
+  HANGAR_LOANERS_RECONCILED(AuditDomain.HANGAR),
   /** The hangar audit log was exported as a PDF or JSON for a period. */
   HANGAR_AUDIT_EXPORTED(AuditDomain.HANGAR),
   /** Hangar audit rows older than an admin-chosen cutoff were purged (retention). */

@@ -101,6 +101,7 @@ codes, whichever side refuses it.
 | `UNIT_MISMATCH` | The quantity's unit does not match the material's; also a refinery store line's. | Fix the unit. |
 | `LOCATION_UNKNOWN` | The place has no warehouse location; for a refinery order, it has no location. | Offer a place from `catalog/locations`. |
 | `LINK_TARGET_TAKEN` | The server ship is already linked to another external id of this installation. | Pull and re-link. |
+| `IS_LOANER` | A ship `link`, `upsert` with `shipId` or `remove` names one of the member's loaners, which the Basetool keeps itself and which is never in the ship feed. | Drop the op; never send loaners as ships. |
 | `ORIGIN_LOCKED` | A ship `upsert` sends another `origin` than `PLEDGE` for a ship a hangar import or a pledge id locked to `PLEDGE`, and no concept type sets the origin. | Take `PLEDGE` from the feed; resend without `origin` or with `PLEDGE`. |
 | `ORIGIN_SET_BY_TYPE` | A ship `upsert` sends `IN_GAME` or `UNKNOWN` for a ship of a concept type, which is always `PLEDGE`: a create, an update or a change to such a type. Comes before `ORIGIN_LOCKED`. | Resend without `origin` or with `PLEDGE`. |
 | `SHIP_TYPE_NOT_HOLDABLE` | A ship `upsert` would create a ship of, or change a ship to, a type no member may hold: `catalog/resolve` answers it `holdable: false`. | Keep the ship local and tell the member; resolve the type again later. |

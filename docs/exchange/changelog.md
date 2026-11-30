@@ -3,6 +3,15 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-11-30
+
+- **New: loaners stay out of ship change sets.** The Basetool now keeps the loaners a member's ships
+  grant. They are never in `GET /exchange/v1/me/ships`, and a `link`, an `upsert` with `shipId` or a
+  `remove` naming a loaner's id is `rejected` with the new reason `IS_LOANER`. The mass-change
+  guard counts only the member's own ships. A change set that creates, retypes or removes a ship can
+  change the member's loaners ([ships](resources/ships.md), [errors](errors.md)). No schema
+  changes.
+
 ## 2026-11-29
 
 - **Changed: concept ships in ship change sets.** A create, or a change of a ship's type, may name

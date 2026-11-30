@@ -333,8 +333,12 @@ web, naming its client (REQ-AUDIT-005):
   Fleetview export (`HANGAR_IMPORTED`, only when it created or updated ships; created / updated /
   already present / unmatched / ambiguous counts, never pledge values or names — REQ-HANGAR-015,
   REQ-HANGAR-019), the officer's fitted reset (`HANGAR_FITTED_RESET`, only when it cleared a
-  flag; count and whether all units were in scope) and a member's home location for every ship
-  (`HANGAR_HOME_LOCATION_SET`, subject the location). The admin paths on another member's hangar
+  flag; count and whether all units were in scope), a member's home location for every ship
+  (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
+  loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
+  `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION` or
+  `MAPPING` — and `added` / `removed` as ship-type ids and `detachedUnits`; the actor is whoever
+  started the trigger, `system` for an automatically applied revision). The admin paths on another member's hangar
   write the same events. The subject is the ship, labelled by its **ship-type name** — never the
   ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
   a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
@@ -650,7 +654,11 @@ The coverage list holds the **Katalog** area
   - `CATALOGUE_LOANER_REVISION_APPLIED`, a kept loaner matrix revision coming into force
     (REQ-HANGAR-031), no target user, subject the revision, labelled by its "Last Updated" stamp;
     details `mode` (`AUTOMATIC` or `PAST_THRESHOLD`), `rows`, `added` and `dropped` (the row counts
-    against the revision in force before) and `previous` (that revision's id, absent for the first).
+    against the revision in force before) and `previous` (that revision's id, absent for the first),
+    then the loaner totals `members`, `loanersAdded` and `loanersRemoved` of the reconcile the apply
+    runs (REQ-HANGAR-036); the mapping writes' `CATALOGUE_LOANER_TEXT_*` events, the override's
+    `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` and `CATALOGUE_P4K_APPLIED` end with the same
+    three totals, every text of one confirmation by selection with the totals of its one reconcile.
     The actor is `system` for an automatic apply, also when an administrator's last confirmation or
     "read now" started it, and the administrator for a release past the half-rows threshold;
   - `CATALOGUE_MANUFACTURER_MERGED`, one event per manufacturer row only UEX created that the UEX
@@ -685,7 +693,8 @@ The coverage list holds the **Katalog** area
     `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=MATRIX` and the same details, one per
     type, under the trigger's actor: the administrator for a mapping edit of the revision in force
     and for a release past the threshold, `system` for an automatic apply (REQ-HANGAR-031,
-    REQ-HANGAR-032); the admin choice of a manufacturer's primary SC Wiki entry
+    REQ-HANGAR-032); a mark a P4K GUID moves, in an import or a review resolution, records it with
+    `cause=P4K` under the import's or the resolving administrator's actor (REQ-P4K-081); the admin choice of a manufacturer's primary SC Wiki entry
     among its Wiki duplicates (`CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED` with `from=` and `to=`
     the Wiki UUIDs, ADR-0361); locations (`CATALOGUE_LOCATION_*`); the loading-dock
     overrides on terminals, cities, outposts, POIs and space stations

@@ -31,5 +31,11 @@ public enum ConceptMarkCause {
   /**
    * The loaner matrix: a revision applied, or a ship text's mapping changed under the applied one.
    */
-  MATRIX
+  MATRIX,
+
+  /**
+   * The P4K catalogue: an import or a review resolution gave a ship type the matrix marks a P4K
+   * GUID, or took it away.
+   */
+  P4K
 }

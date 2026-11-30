@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 > **Owner area:** HANGAR · **Related ADRs:** [ADR-0245](../adr/0245-group-recipients-time-based-notices-and-muting-extend-the-notification-engine.md)
 
 # Hangar and blueprint notifications
@@ -52,7 +52,8 @@ one, the type's own text otherwise (REQ-NOTIF-028). A notice stored without a ca
 | Cause | When the ship leaves | Text |
 |-------|----------------------|------|
 | `DELETED` | The ship is deleted: `HangarService#deleteShip`, `#deleteAllShipsForUser` and the patch wipe (REQ-PATCH-015), every path through `HangarShipRemoval`, and the account deletion below | The type's own text: the ship „wurde gelöscht und fällt aus der Planung" |
-| `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions. Or a hangar write retypes the ship to a concept type (REQ-P4K-080): `HangarService#updateShip`, which „Meine Schiffe", the admin member hangar and the Exchange's ship change sets share, releases it the same way. Finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
+| `NOT_FLIGHT_READY` | The ship's type becomes a concept ship by any catalogue trigger (REQ-P4K-081): `HangarConceptMarks` releases every ship of the type from the units of `PLANNED` and `ACTIVE` missions. Or a hangar write retypes the ship to a concept type (REQ-P4K-080): `HangarService#updateShip`, which „Meine Schiffe", the admin member hangar and the Exchange's ship change sets share, releases it the same way, after flushing the retype, so an assignment that locked the ship meanwhile is released too. Finished missions keep it | `.cause.NOT_FLIGHT_READY`: the ship „ist als Konzeptschiff nicht flugbereit und fällt aus der Planung" |
+| `LOANER_ENDED` | The member no longer holds the loaner: its last granting ship went or was retyped, or a catalogue trigger stopped granting it (REQ-HANGAR-036). The reconciler deletes the row through `HangarShipRemoval`, which releases every unit carrying it | `.cause.LOANER_ENDED`: the loaner „wird nicht mehr gewährt und fällt aus der Planung" |
 
 The account deletion (REQ-DATA-008) does the same for every ship of the departing member, with the
 cause `DELETED`: `HangarUserErasure` calls `ShipLeavesMissionsObserver#beforeOwnerShipsDelete`
@@ -93,18 +94,24 @@ own data hears nothing.
 
 ### REQ-HANGAR-030 — A catalogue change of a held ship type tells its holders once
 
-When a catalogue trigger makes ship types concept ships or flight ready again (REQ-P4K-081: the
-administrator's override, an applied loaner matrix revision and a mapping edit of the applied one
-(REQ-HANGAR-031), later p4kx's non-flight-ready dataset, a merge or a GUID arriving),
-`HangarConceptMarks`, a `ShipTypeStatusObserver`, publishes one `HANGAR_CHANGED_BY_CATALOGUE` per
-trigger to each member who holds a ship of a moved type, however many such ships and types they
-hold: the observer hears all of a trigger's moved types in one call. The notice carries the
-member's types now a concept ship (their ships set to origin Pledge, the fitted mark removed) in
-`conceptShips` and their types now flight ready in `flightReady`, type names only, each list in
-name order. The coded `markCode` (`CONCEPT_SHIP`, `FLIGHT_READY`, or `BOTH` for a notice that
-carries both lists) picks the variant `notifications.type.HANGAR_CHANGED_BY_CATALOGUE.mark.<code>`
-that names only the lists the notice carries (REQ-NOTIF-028). A type that loses the mark without a
-GUID becomes „Nicht im Spiel" and tells nobody. The default rule (`V460`) notifies that member (`EVENT_RECIPIENT`)
+When a catalogue trigger makes ship types concept ships or flight ready again or changes a
+member's loaners (REQ-P4K-081, REQ-HANGAR-036: the administrator's override, an applied loaner
+matrix revision and a mapping edit of the applied one (REQ-HANGAR-031), a P4K GUID arriving on or
+leaving a type the matrix marks, later p4kx's non-flight-ready dataset and a merge),
+`HangarCatalogueLoaners`, the hangar's `LoanerGrantsObserver`, publishes one
+`HANGAR_CHANGED_BY_CATALOGUE` per trigger to each member who holds a ship of a moved type or whose
+loaners the trigger changed, however many such ships, types and loaners they hold: the observer
+hears the trigger once, with all of its moved types, after `HangarConceptMarks` changed the ships.
+The notice carries the member's types now a concept ship (their ships set to origin Pledge, the
+fitted mark removed) in `conceptShips`, their types now flight ready in `flightReady`, the loaner
+types they newly hold in `loanersAdded` and those they no longer hold in `loanersRemoved`, type
+names only, each list in name order. The coded `markCode` names the lists the notice carries: the
+types' part `CONCEPT_SHIP`, `FLIGHT_READY` or `BOTH` and the loaners' part `LOANERS_ADDED`,
+`LOANERS_REMOVED` or `LOANERS`, joined by `_` when it carries both parts (`CONCEPT_SHIP_LOANERS_ADDED`
+for the first revision); it picks the variant
+`notifications.type.HANGAR_CHANGED_BY_CATALOGUE.mark.<code>` that names only those lists
+(REQ-NOTIF-028). A type that loses the mark without a GUID becomes „Nicht im Spiel" and tells nobody
+for its own sake. The default rule (`V460`) notifies that member (`EVENT_RECIPIENT`)
 and excludes the actor of the trigger (REQ-HANGAR-006); the notice links to `/hangar` and can be
 muted. A member's own write, an Exchange write and an administrator's write of a member's hangar
 send no such notice: the member's own page, the change set's result and REQ-HANGAR-008 tell them.
@@ -133,6 +140,8 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
   only the lists the notice carries, and never the trigger's actor.
 - [x] One trigger moving several types, an applied loaner matrix revision that marks two types of a
   member for example, tells that member once, naming both.
+- [x] A trigger that changes a member's loaners names the loaners added and removed in the same
+  notice; a loaner that ends releases its units with the cause `LOANER_ENDED`.
 - [x] A member who muted `HANGAR_SHIP_REMOVED_FROM_UNIT` hears nothing of any cause.
 - [x] Every rule of the gap notice's event, the seeded one and an admin's own, matches
   `HANGAR_SHIP_LEFT_MISSION`.
@@ -148,11 +157,13 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
 `ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
+`LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,
 `hangar/internal/HangarShipRemoval`, `hangar/internal/HangarConceptMarks`,
+`hangar/internal/HangarCatalogueLoaners`,
 `hangar/internal/HangarService`, `hangar/internal/HangarUserErasure`, `blueprint/internal/PersonalBlueprintService`,
 `hangar/api/ShipRepository#countFittedByOwnerScoped`,
 `blueprint/api/PersonalBlueprintRepository#countRemovableByOwner`,

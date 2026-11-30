@@ -108,4 +108,56 @@ class HangarChangedByCatalogueNoticeWordingTest {
             "The ship catalogue now lists Kraken as a concept ship (your ships concerned are set to"
                 + " origin Pledge and no longer marked fitted) and Javelin as flight ready");
   }
+
+  @Test
+  void loanersAloneNameOnlyTheLoaners() {
+    Map<String, String> params = notice("LOANERS_ADDED", "", "");
+    params.put("loanersAdded", "Mole, Polaris");
+    params.put("loanersRemoved", "");
+
+    assertThat(controller().render(TYPE, params, Locale.GERMAN))
+        .isEqualTo("Der Schiffskatalog gibt dir neue Loaner: Mole, Polaris");
+    assertThat(controller().render(TYPE, params, Locale.ENGLISH))
+        .isEqualTo("The ship catalogue grants you new loaners: Mole, Polaris");
+  }
+
+  @Test
+  void typesAndLoanersReadInOneNotice() {
+    Map<String, String> params = notice("CONCEPT_SHIP_LOANERS", "Kraken", "");
+    params.put("loanersAdded", "Polaris");
+    params.put("loanersRemoved", "Arrow");
+
+    assertThat(controller().render(TYPE, params, Locale.GERMAN))
+        .isEqualTo(
+            "Der Schiffskatalog führt Kraken jetzt als Konzeptschiff: Deine Schiffe davon stehen"
+                + " auf Herkunft Pledge und sind nicht mehr ausgerüstet. Neue Loaner: Polaris."
+                + " Entfallene Loaner: Arrow");
+    assertThat(controller().render(TYPE, params, Locale.ENGLISH))
+        .isEqualTo(
+            "The ship catalogue now lists Kraken as a concept ship: your ships concerned are set to"
+                + " origin Pledge and no longer marked fitted. New loaners: Polaris. Loaners gone:"
+                + " Arrow");
+  }
+
+  @Test
+  void everyCombinationOfTheListsRendersWithoutAnOpenPlaceholder() {
+    for (String types : List.of("", "CONCEPT_SHIP", "FLIGHT_READY", "BOTH")) {
+      for (String loaners : List.of("", "LOANERS_ADDED", "LOANERS_REMOVED", "LOANERS")) {
+        if (types.isEmpty() && loaners.isEmpty()) {
+          continue;
+        }
+        String code =
+            types.isEmpty() || loaners.isEmpty() ? types + loaners : types + "_" + loaners;
+        Map<String, String> params = notice(code, "Kraken", "Javelin");
+        params.put("loanersAdded", "Polaris");
+        params.put("loanersRemoved", "Arrow");
+        for (Locale locale : List.of(Locale.GERMAN, Locale.ENGLISH)) {
+          assertThat(controller().render(TYPE, params, locale))
+              .as("%s in %s", code, locale)
+              .doesNotContain("{")
+              .doesNotContain("Notification");
+        }
+      }
+    }
+  }
 }

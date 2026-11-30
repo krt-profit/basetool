@@ -215,6 +215,78 @@ class DataExportEndStateTest {
     shipTypeRepository.save(shipType);
   }
 
+  /**
+   * Applies a one-row loaner matrix in which the members' hull grants a flight-ready loaner, and
+   * gives both members that loaner as the reconciler would.
+   */
+  private void seedLoaners() {
+    ShipType loanerType = new ShipType();
+    loanerType.setName("Zzz Export Loaner");
+    loanerType.setManufacturer(shipType.getManufacturer());
+    shipTypeRepository.save(loanerType);
+    entityManager.flush();
+    jdbc.update(
+        "UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), loanerType.getId());
+    jdbc.update("UPDATE ship_type SET loaner_matrix_grants = TRUE WHERE id = ?", shipType.getId());
+    UUID revision = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO loaner_matrix_revision (id, version, first_read_at, last_read_at,"
+            + " article_updated_at, content_hash, raw_body, row_count)"
+            + " VALUES (?, 0, now(), now(), now(), ?, '<table></table>', 1)",
+        revision,
+        (UUID.randomUUID() + "" + UUID.randomUUID()).replace("-", ""));
+    UUID row = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO loaner_matrix_row (id, revision_id, position, ship_text, marked)"
+            + " VALUES (?, ?, 0, ?, FALSE)",
+        row,
+        revision,
+        shipType.getName());
+    jdbc.update(
+        "INSERT INTO loaner_matrix_row_loaner (row_id, position, loaner_text) VALUES (?, 0, ?)",
+        row,
+        loanerType.getName());
+    mappedText("SHIP", shipType);
+    mappedText("LOANER", loanerType);
+    jdbc.update(
+        "INSERT INTO loaner_matrix_application (id, revision_id, applied_at, mode)"
+            + " VALUES (?, ?, '2999-01-01T00:00:00Z', 'AUTOMATIC')",
+        UUID.randomUUID(),
+        revision);
+    for (User owner : new User[] {subject, other}) {
+      jdbc.update(
+          "INSERT INTO ship (id, version, created_at, updated_at, ship_type_id, location_id,"
+              + " fitted, owner_id, owning_org_unit_id, owning_org_unit_version, origin,"
+              + " origin_locked) VALUES (?, 0, now(), now(), ?, ?, FALSE, ?, ?, 0, 'LOANER',"
+              + " FALSE)",
+          UUID.randomUUID(),
+          loanerType.getId(),
+          location.getId(),
+          owner.getId(),
+          squadron.getId());
+    }
+  }
+
+  /**
+   * Confirms one loaner matrix text onto one ship type.
+   *
+   * @param kind {@code SHIP} or {@code LOANER}
+   * @param target the ship type the text maps to, whose name is the text
+   */
+  private void mappedText(String kind, ShipType target) {
+    UUID text = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO loaner_matrix_text (id, version, kind, text, resolution)"
+            + " VALUES (?, 1, ?, ?, 'CONFIRMED')",
+        text,
+        kind,
+        target.getName());
+    jdbc.update(
+        "INSERT INTO loaner_matrix_text_ship_type (text_id, ship_type_id) VALUES (?, ?)",
+        text,
+        target.getId());
+  }
+
   private User member(String username) {
     User user = new User();
     user.setId(UUID.randomUUID());
@@ -345,6 +417,7 @@ class DataExportEndStateTest {
               .build());
     }
     entityManager.flush();
+    seedLoaners();
     for (User owner : new User[] {subject, other}) {
       jdbc.update(
           "INSERT INTO supply_donation (id, donor_user_id, receiving_org_unit_id,"

@@ -177,6 +177,7 @@ public class MissionStructureService {
 
     MissionUnit missionUnit = new MissionUnit();
     missionUnit.setMission(mission);
+    final Ship assignedShip = shipId == null ? null : lockShip(shipId);
 
     if (shipTypeId != null) {
       ShipType shipType =
@@ -187,10 +188,8 @@ public class MissionStructureService {
       missionUnit.setShipType(null);
     }
 
-    if (shipId != null) {
-      Ship ship =
-          requireFlyableOrCurrent(
-              Entities.require(shipRepository.findById(shipId), "Ship not found"), null);
+    if (assignedShip != null) {
+      Ship ship = requireFlyableOrCurrent(assignedShip, null);
       if (shipTypeId != null && !ship.getShipType().getId().equals(shipTypeId)) {
         throw new IllegalArgumentException("Ship does not match the specified ShipType");
       }
@@ -325,6 +324,7 @@ public class MissionStructureService {
         missionUnit.getVersion(), expectedVersion, MissionUnit.class, unitId);
 
     final Ship previousShip = missionUnit.getShip();
+    final Ship assignedShip = shipId == null ? null : lockShip(shipId);
     missionUnit.setHighValueUnit(attributes.highValueUnit());
     final UUID previousResponsible =
         missionUnit.getResponsibleUser() == null ? null : missionUnit.getResponsibleUser().getId();
@@ -345,10 +345,8 @@ public class MissionStructureService {
       missionUnit.setShipType(null);
     }
 
-    if (shipId != null) {
-      Ship ship =
-          requireFlyableOrCurrent(
-              Entities.require(shipRepository.findById(shipId), "Ship not found"), previousShip);
+    if (assignedShip != null) {
+      Ship ship = requireFlyableOrCurrent(assignedShip, previousShip);
       if (shipTypeId != null && !ship.getShipType().getId().equals(shipTypeId)) {
         throw new IllegalArgumentException("Ship does not match the specified ShipType");
       }
@@ -401,6 +399,20 @@ public class MissionStructureService {
     if (current != null) {
       notificationPublisher.shipAssigned(mission, unit, current);
     }
+  }
+
+  /**
+   * Locks the ship a unit write assigns in share mode before its type is read, so a retype or a
+   * concept mark of the ship that holds its row commits first and is read as committed; a retype
+   * that comes second releases the unit after this write commits (REQ-HANGAR-006, REQ-P4K-080).
+   *
+   * @param shipId the ship the write assigns
+   * @return the locked ship
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the ship does not
+   *     exist
+   */
+  private @NotNull Ship lockShip(@NotNull UUID shipId) {
+    return Entities.require(shipRepository.lockForAssignment(shipId), "Ship not found");
   }
 
   /**

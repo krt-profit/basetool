@@ -96,6 +96,7 @@ class HangarServiceTest {
   @Mock private UserService userService;
   @Mock private HangarUnitLiveSync unitLiveSync;
   @Mock private HangarRelocationGuard relocationGuard;
+  @Mock private MemberLoaners memberLoaners;
 
   private HangarService hangarService;
 
@@ -118,7 +119,8 @@ class HangarServiceTest {
             userService,
             unitLiveSync,
             new HangarAdminNotifier(userService, eventPublisher),
-            relocationGuard);
+            relocationGuard,
+            memberLoaners);
     lenient().when(relocationGuard.lockedFor(any())).thenReturn(LockedShips.NONE);
   }
 

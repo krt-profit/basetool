@@ -58,6 +58,19 @@ public final class ConceptShips {
   }
 
   /**
+   * Whether the ship type would be a concept ship if a loaner matrix revision other than the
+   * applied one gave its share of the mark, as the dry run of a pending revision reads it
+   * (REQ-HANGAR-037).
+   *
+   * @param shipType the ship type
+   * @param matrixGrants whether that revision lists the type as granting loaners
+   * @return the override's resolution of the sources' verdict under that revision
+   */
+  public static boolean isConceptShipUnder(@NotNull ShipType shipType, boolean matrixGrants) {
+    return shipType.getConceptOverride().resolve(matrixGrants && shipType.getP4kUuid() == null);
+  }
+
+  /**
    * Whether the ship type's override forces a verdict its sources do not give.
    *
    * @param shipType the ship type

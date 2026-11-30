@@ -76,6 +76,8 @@ final class NotificationPersonParams {
           "grantChangeCode",
           "item",
           "jobOrderType",
+          "loanersAdded",
+          "loanersRemoved",
           "location",
           "lots",
           "markCode",

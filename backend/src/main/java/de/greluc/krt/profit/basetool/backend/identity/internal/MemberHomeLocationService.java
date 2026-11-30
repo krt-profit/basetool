@@ -30,9 +30,14 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -101,6 +106,19 @@ public class MemberHomeLocationService implements HomeLocationPreference {
     }
     recordChange(member, location.getName(), HomeLocationPreferenceSource.PROFILE);
     return new MyHomeLocationResponse(locationId, version + 1);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull @Unmodifiable Map<UUID, UUID> homeLocationsOf(@NotNull Collection<UUID> members) {
+    if (members.isEmpty()) {
+      return Map.of();
+    }
+    return repository.findAllById(Set.copyOf(members)).stream()
+        .filter(row -> row.getLocationId() != null)
+        .collect(
+            Collectors.toUnmodifiableMap(
+                MemberHomeLocation::getId, MemberHomeLocation::getLocationId));
   }
 
   @Override

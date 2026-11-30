@@ -1,0 +1,274 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.hangar.internal;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.NewLoaner;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerReconcile.MemberChange;
+import de.greluc.krt.profit.basetool.backend.identity.api.HomeLocationPreference;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * The loaner reconciler {@code LoanerHoldings} (REQ-HANGAR-036, ADR-0419): it keeps the members'
+ * loaner rows equal to what their ships grant under the applied loaner matrix, inside the
+ * transaction of the trigger. {@link LoanerPlanner} computes the difference; this applies it.
+ *
+ * <p>A new loaner is inserted against the unique index at the member's home location
+ * (REQ-PATCH-033) or without one, not fitted, in the unit all its granting ships share, else the
+ * member's only stampable unit, else none (REQ-ORG-004). A loaner no longer held is deleted through
+ * {@link HangarShipRemoval}, which releases its mission units with the cause {@link
+ * ShipLeaveCause#LOANER_ENDED}. Each member it changed gets one {@code HANGAR_LOANERS_RECONCILED}
+ * under the trigger's actor, and every change is counted in {@code basetool_loaner_changes_total}.
+ *
+ * <p>The caller holds the loaner locks ({@link LoanerLocks}): a member-side write the member's, a
+ * catalogue trigger the loaner-grants lock exclusively.
+ */
+@Component
+@RequiredArgsConstructor
+class LoanerHoldings {
+
+  private final LoanerPlanner planner;
+  private final LoanerGrants grants;
+  private final LoanerRowRepository rows;
+  private final ShipRepository shipRepository;
+  private final HangarShipRemoval shipRemoval;
+  private final HomeLocationPreference homeLocations;
+  private final UserRepository userRepository;
+  private final OrgUnitStampingService orgUnitStampingService;
+  private final AuditRecorder auditRecorder;
+  private final LoanerMetrics metrics;
+  private final LiveSyncPublisher liveSync;
+  private final HangarUnitLiveSync unitLiveSync;
+  private final Clock clock = Clock.systemUTC();
+
+  /**
+   * Brings the given members' loaners in line with their ships under the applied matrix.
+   *
+   * @param members the members a write changed ships of
+   * @param trigger what made them reconcile
+   * @return what changed
+   */
+  @NotNull
+  LoanerReconcile reconcile(@NotNull Collection<UUID> members, @NotNull LoanerTrigger trigger) {
+    return apply(planner.plan(members, grants), trigger);
+  }
+
+  /**
+   * Brings every member's loaners in line whose loaners the applied matrix may change: those who
+   * hold a loaner and those who hold a ship that grants one.
+   *
+   * @param trigger the catalogue trigger
+   * @return what changed
+   */
+  @NotNull
+  LoanerReconcile reconcileAffected(@NotNull LoanerTrigger trigger) {
+    return reconcile(planner.affectedMembers(grants), trigger);
+  }
+
+  /**
+   * Applies a plan.
+   *
+   * @param plan what to add and remove
+   * @param trigger what made the members reconcile
+   * @return what changed
+   */
+  @NotNull
+  private LoanerReconcile apply(@NotNull LoanerPlan plan, @NotNull LoanerTrigger trigger) {
+    if (plan.isEmpty()) {
+      return LoanerReconcile.NONE;
+    }
+    Map<UUID, Set<UUID>> removedByMember = new HashMap<>();
+    Map<UUID, Integer> detachedByMember = new HashMap<>();
+    remove(plan.removed(), removedByMember, detachedByMember);
+    Map<UUID, Set<UUID>> addedByMember = add(plan.added());
+    Map<UUID, MemberChange> changes = new TreeMap<>();
+    for (UUID member : plan.members()) {
+      Set<UUID> added = addedByMember.getOrDefault(member, Set.of());
+      Set<UUID> removed = removedByMember.getOrDefault(member, Set.of());
+      if (added.isEmpty() && removed.isEmpty()) {
+        continue;
+      }
+      MemberChange change =
+          new MemberChange(added, removed, detachedByMember.getOrDefault(member, 0));
+      changes.put(member, change);
+      record(member, change, trigger);
+    }
+    metrics.count(
+        trigger,
+        changes.values().stream().mapToInt(change -> change.added().size()).sum(),
+        changes.values().stream().mapToInt(change -> change.removed().size()).sum());
+    return new LoanerReconcile(changes);
+  }
+
+  /**
+   * Deletes the loaner rows the members no longer hold, member by member, releasing their mission
+   * units.
+   *
+   * @param ended the rows to delete
+   * @param removedByMember collects the removed loaner types by member
+   * @param detachedByMember collects the released units by member
+   */
+  private void remove(
+      @NotNull List<EndedLoaner> ended,
+      @NotNull Map<UUID, Set<UUID>> removedByMember,
+      @NotNull Map<UUID, Integer> detachedByMember) {
+    if (ended.isEmpty()) {
+      return;
+    }
+    Map<UUID, List<EndedLoaner>> byMember =
+        ended.stream()
+            .collect(Collectors.groupingBy(EndedLoaner::member, TreeMap::new, Collectors.toList()));
+    byMember.forEach((member, loaners) -> {
+      List<Ship> ships =
+          shipRepository.lockAllByIdOrderById(loaners.stream().map(EndedLoaner::shipId).toList());
+      if (ships.isEmpty()) {
+        return;
+      }
+      detachedByMember.put(member, shipRemoval.remove(ships, ShipLeaveCause.LOANER_ENDED));
+      removedByMember.put(
+          member,
+          ships.stream().map(ship -> ship.getShipType().getId()).collect(Collectors.toSet()));
+    });
+  }
+
+  /**
+   * Inserts the loaners the members newly hold.
+   *
+   * @param loaners the new loaners
+   * @return the inserted loaner types by member
+   */
+  @NotNull
+  private Map<UUID, Set<UUID>> add(@NotNull List<NewLoaner> loaners) {
+    if (loaners.isEmpty()) {
+      return Map.of();
+    }
+    Set<UUID> members = loaners.stream().map(NewLoaner::member).collect(Collectors.toSet());
+    Map<UUID, UUID> home = homeLocations.homeLocationsOf(members);
+    Map<UUID, OnlyUnit> onlyUnits = new HashMap<>();
+    Map<UUID, Set<UUID>> added = new HashMap<>();
+    Set<UUID> units = new HashSet<>();
+    for (NewLoaner loaner : loaners) {
+      UUID unit =
+          loaner.shared()
+              ? loaner.sharedUnit()
+              : onlyUnits.computeIfAbsent(loaner.member(), this::onlyStampableUnit).id();
+      int inserted =
+          rows.insertLoaner(
+              UUID.randomUUID(),
+              loaner.member(),
+              loaner.loanerTypeId(),
+              home.get(loaner.member()),
+              unit,
+              clock.instant());
+      if (inserted > 0) {
+        added.computeIfAbsent(loaner.member(), _ -> new HashSet<>()).add(loaner.loanerTypeId());
+        if (unit != null) {
+          units.add(unit);
+        }
+      }
+    }
+    unitLiveSync.unitsChanged(new ArrayList<>(units));
+    return added;
+  }
+
+  /**
+   * Reads the member's only stampable unit (REQ-ORG-004).
+   *
+   * @param member the member
+   * @return the unit, or none when the member has none or several
+   */
+  @NotNull
+  private OnlyUnit onlyStampableUnit(@NotNull UUID member) {
+    OrgUnit unit =
+        userRepository
+            .findPlainById(member)
+            .map(orgUnitStampingService::resolveOrgUnitForClientCreate)
+            .orElse(null);
+    return new OnlyUnit(unit == null ? null : unit.getId());
+  }
+
+  /**
+   * Records what changed on one member's loaners and refreshes their open hangar pages after the
+   * commit.
+   *
+   * @param member the member
+   * @param change what changed
+   * @param trigger what made the member reconcile
+   */
+  private void record(
+      @NotNull UUID member, @NotNull MemberChange change, @NotNull LoanerTrigger trigger) {
+    auditRecorder.record(
+        AuditEventType.HANGAR_LOANERS_RECONCILED,
+        null,
+        null,
+        member,
+        AuditDetails.of("trigger", trigger.name())
+            .with("added", ids(change.added()))
+            .with("removed", ids(change.removed()))
+            .with("detachedUnits", change.detachedUnits()));
+    liveSync.publishAfterCommit(
+        LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), List.of(HangarUnitLiveSync.SHIPS));
+  }
+
+  /**
+   * Joins ship type ids in a stable order.
+   *
+   * @param shipTypeIds the ids
+   * @return the ids, sorted and comma-separated, empty for none
+   */
+  @NotNull
+  private static String ids(@NotNull Set<UUID> shipTypeIds) {
+    return shipTypeIds.stream().map(UUID::toString).sorted().collect(Collectors.joining(","));
+  }
+
+  /**
+   * A member's only stampable unit, looked up once per reconcile.
+   *
+   * @param id the unit, or {@code null} for none
+   */
+  private record OnlyUnit(@Nullable UUID id) {}
+}

@@ -31,7 +31,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The ordinary deletion path of ships: each ship first leaves its missions through {@link
- * ShipLeavesMissionsObserver} with the cause {@link ShipLeaveCause#DELETED}, so a mission unit is
+ * ShipLeavesMissionsObserver} with its cause, {@link ShipLeaveCause#DELETED} for a deleted ship and
+ * {@link ShipLeaveCause#LOANER_ENDED} for a loaner the member no longer holds, so a mission unit is
  * released with its notice, then the ships go and the unit hangar overviews refresh after the
  * commit. The caller records its own audit event.
  */
@@ -48,12 +49,13 @@ class HangarShipRemoval {
    * Deletes the given ships inside the caller's transaction.
    *
    * @param ships the managed ships to delete
+   * @param cause why they leave their mission units, a cause that leaves every unit
    * @return how many mission units the ships were detached from
    */
-  int remove(@NotNull List<Ship> ships) {
+  int remove(@NotNull List<Ship> ships, @NotNull ShipLeaveCause cause) {
     int detached = 0;
     for (Ship ship : ships) {
-      detached += shipLeavesMissionsObserver.shipLeaves(ship.getId(), ShipLeaveCause.DELETED);
+      detached += shipLeavesMissionsObserver.shipLeaves(ship.getId(), cause);
     }
     entityManager.flush();
     shipRepository.deleteAll(ships);

@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
@@ -47,10 +49,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * An administrator's concept-ship override of a ship type (REQ-P4K-081, ADR-0418): under the
- * loaner-grants lock every catalogue trigger takes, it changes the override under its own counter,
- * records the override's change and, when the type's concept mark moves with it, hands the mark to
- * every {@link ShipTypeStatusObserver} inside the transaction and records the mark's change through
- * {@link ConceptMarkRecorder}, and tells every open catalogue reader once the change commits.
+ * loaner-grants lock every catalogue trigger takes, it changes the override under its own counter
+ * and, when the type's concept mark moves with it, hands the mark to every {@link
+ * ShipTypeStatusObserver} and the trigger to the loaner observers inside the transaction ({@link
+ * CatalogueTriggerEffects}, REQ-HANGAR-036), records the override's change with the loaner totals,
+ * and tells every open catalogue reader once the change commits.
  */
 @Service
 @RequiredArgsConstructor
@@ -59,7 +62,7 @@ public class ShipTypeConceptOverrideService {
   private final ShipTypeRepository shipTypeRepository;
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
-  private final ConceptMarkRecorder conceptMarkRecorder;
+  private final CatalogueTriggerEffects triggerEffects;
   private final LiveSyncPublisher liveSyncPublisher;
 
   /**
@@ -91,16 +94,19 @@ public class ShipTypeConceptOverrideService {
       throw new ObjectOptimisticLockingFailureException(ShipType.class, id);
     }
     ShipType after = requireShipType(id);
+    LoanerGrantOutcome loaners =
+        ConceptShips.isConceptShip(after) == wasConceptShip
+            ? LoanerGrantOutcome.NONE
+            : triggerEffects.settle(
+                LoanerGrantTrigger.OVERRIDE,
+                ConceptMarkCause.OVERRIDE,
+                List.of(new MovedMark(after, fromStatus)));
     auditRecorder.record(
         AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED,
         id,
         after.getName(),
         null,
-        AuditDetails.of("from", from.name()).with("to", state.name()));
-    if (ConceptShips.isConceptShip(after) != wasConceptShip) {
-      conceptMarkRecorder.record(
-          ConceptMarkCause.OVERRIDE, List.of(new MovedMark(after, fromStatus)));
-    }
+        loaners.addTo(AuditDetails.of("from", from.name()).with("to", state.name())));
     liveSyncPublisher.publishAfterCommit(
         LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE),
         List.of(P4kCatalogueChange.CATALOGUE_SECTION));

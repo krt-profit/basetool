@@ -808,6 +808,61 @@ class ExchangeShipWriteControllerTest {
   }
 
   @Test
+  void anOpNamingALoanerIsRejectedAndTheGuardsDenominatorCountsNoLoaner() throws Exception {
+    UUID cutlass = shipType("Cutlass Black");
+    UUID polaris = shipType("Polaris");
+    List<UUID> loaners =
+        IntStream.range(0, 20)
+            .mapToObj(i -> loaner(i == 0 ? polaris : shipType("Loaner " + i)))
+            .toList();
+    UUID loaner = loaners.getFirst();
+    List<UUID> own =
+        IntStream.range(0, 20).mapToObj(i -> ship(member, "Ship " + i, cutlass, "LTI")).toList();
+
+    change(
+            ops(
+                link("vk-1", loaner),
+                upsert("vk-2", loaner, 0L, polaris, null, LTI, null),
+                remove(loaner, 0L)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(0))
+        .andExpect(jsonPath("$.results[0].result").value("rejected"))
+        .andExpect(jsonPath("$.results[0].reason").value("IS_LOANER"))
+        .andExpect(jsonPath("$.results[1].reason").value("IS_LOANER"))
+        .andExpect(jsonPath("$.results[2].reason").value("IS_LOANER"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship WHERE id = ? AND origin = 'LOANER'", Long.class, loaner))
+        .isEqualTo(1);
+
+    change(
+            "{\"ops\":["
+                + own.subList(0, 5).stream()
+                    .map(id -> remove(id, 0L))
+                    .collect(Collectors.joining(","))
+                + "]}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+  }
+
+  /**
+   * Inserts a loaner row of the member, as the reconciler keeps one.
+   *
+   * @param type the loaner type
+   * @return its id
+   */
+  private @NotNull UUID loaner(@NotNull UUID type) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, version, ship_type_id, fitted, owner_id, owning_org_unit_version,"
+            + " origin, origin_locked) VALUES (?, 0, ?, FALSE, ?, 0, 'LOANER', FALSE)",
+        id,
+        type,
+        member);
+    return id;
+  }
+
+  @Test
   void anUpdateRenamingAShipToAConceptTypeCountsAsARemoval() throws Exception {
     UUID cutlass = shipType("Cutlass Black");
     UUID javelin = conceptType("Javelin", false);

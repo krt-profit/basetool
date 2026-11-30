@@ -25,9 +25,28 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The hangar's ship writes for other modules (plan §5.3): each joins the caller's transaction and
- * records its {@code HANGAR} audit event (REQ-HANGAR-004).
+ * records its {@code HANGAR} audit event (REQ-HANGAR-004). A caller writes a member's ships in a
+ * batch: {@link #lockLoaners(UUID)} before it touches a ship, the writes, then {@link
+ * #settleLoaners(UUID)} once (REQ-HANGAR-036).
  */
 public interface ShipCommands {
+
+  /**
+   * Takes the loaner locks of the member before a batch of writes, before any ship row is read or
+   * locked: the shared loaner-grants lock and the member's loaner lock, waiting for a catalogue
+   * trigger and for the member's other writes.
+   *
+   * @param member the member whose ships the batch writes
+   */
+  void lockLoaners(@NotNull UUID member);
+
+  /**
+   * Brings the member's loaners in line with their ships after a batch of writes; the caller took
+   * {@link #lockLoaners(UUID)} in the same transaction.
+   *
+   * @param member the member whose ships the batch wrote
+   */
+  void settleLoaners(@NotNull UUID member);
 
   /**
    * Adds a ship a connected application creates for the member without naming a unit (REQ-XCH-017),

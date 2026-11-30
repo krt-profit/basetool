@@ -113,6 +113,7 @@ public class ExchangeChangeSetRunner {
               outcome.patchChange()));
     }
     if (!dryRun && applied > 0) {
+      execution.complete();
       execution.announce();
     }
     ExchangeChangeSetAdapter.Effects effects = execution.effects();

@@ -379,6 +379,7 @@ public class AdminAuditLogPageController {
                   "HANGAR_IMPORTED",
                   "HANGAR_FITTED_RESET",
                   "HANGAR_HOME_LOCATION_SET",
+                  "HANGAR_LOANERS_RECONCILED",
                   "HANGAR_SHIP_CATALOGUE_REASSIGNED",
                   "HANGAR_AUDIT_EXPORTED",
                   "HANGAR_AUDIT_PURGED")),

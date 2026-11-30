@@ -2119,12 +2119,16 @@ updates the list in place with the open rows kept; it announces the global catal
 reload.
 
 **What a moved mark does.** Every catalogue trigger that moves the marks of types (the override,
-an applied matrix revision and a mapping edit of the applied one; later the dataset, a merge or a
-GUID arriving) hands them through `ConceptMarkRecorder` to every `ShipTypeStatusObserver` in one
-call (see *Observers* below), inside its own transaction and under the global loaner-grants lock
-(REQ-HANGAR-031); the hangar's `HangarConceptMarks` is one of them, so the dependency points
-from `hangar` to `catalogue`. When a type becomes a concept ship, at its first mark and every later
-one:
+an applied matrix revision and a mapping edit of the applied one, a P4K GUID arriving on or leaving
+a type the matrix lists; later the dataset and a merge) hands them through `ConceptMarkRecorder`
+to every `ShipTypeStatusObserver` in one call (see *Observers* below), inside its own transaction
+and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to every
+`LoanerGrantsObserver` (`CatalogueTriggerEffects`, REQ-HANGAR-036); the hangar's
+`HangarConceptMarks` is one of the former and `HangarCatalogueLoaners` the latter, so the
+dependency points from `hangar` to `catalogue`. The P4K import notes which types hold a GUID before
+it starts and settles at its end, under the lock it takes then (`P4kConceptMarks`), and so does a
+review resolution that attaches a GUID; a member's hangar write therefore waits only for that last
+step. When a type becomes a concept ship, at its first mark and every later one:
 
 - its ships stored `IN_GAME` or `UNKNOWN` are set to `PLEDGE`, so the patch wipe never deletes a
   pledge, and their fitted marks are cleared; `originLocked` is not set, so the origin is editable
@@ -2146,7 +2150,10 @@ override's `from` and `to`, and, when the mark moves with it,
 and the counts `shipsSetToPledge` and `fittedCleared`; subject the ship type, no target user, the
 administrator as actor. A mark the loaner matrix moves records the same event with `cause=MATRIX`,
 the administrator as actor for a mapping edit and for a revision released past the half-rows
-threshold, `system` for a revision applied automatically (REQ-HANGAR-031).
+threshold, `system` for a revision applied automatically (REQ-HANGAR-031). A mark a P4K GUID moves
+records it with `cause=P4K`, under the import's actor, the administrator who enqueued it, and
+`CATALOGUE_P4K_APPLIED` carries the loaner totals `members`, `loanersAdded` and `loanersRemoved`
+(REQ-HANGAR-036); so does the override's event.
 
 **Observers.** The status changes of one catalogue trigger are handed, inside the trigger's
 transaction, to every `catalogue.api.ShipTypeStatusObserver` (an `@ObserverSpi`) in one call,
@@ -2190,10 +2197,12 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `ShipTypeConceptOverrideServiceTest`, `ShipRepositoryUnitOverviewTest`,
 `P4kConceptOverrideReportTest`, `ConceptOverrideBusinessGaugesTest`,
 `ShipTypeConceptOverrideRelayControllerTest`, `ShipDataPageControllerMvcTest`,
-`ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest` · **Code:**
+`ConceptMarkConsequencesIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
+`P4kConceptMarksIntegrationTest` · **Code:**
 `ConceptShips`, `ConceptShipJpql`, `ConceptOverride`, `ShipTypeStatus`, `ShipTypeStatusObserver`,
 `ShipTypeStatusChange`, `LoanerMatrixMarks`,
-`ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `ConceptMarkShipCounts`,
+`ShipTypeConceptOverrideService`, `ConceptMarkRecorder`, `CatalogueTriggerEffects`,
+`P4kConceptMarks`, `ConceptMarkShipCounts`,
 `HangarConceptMarks`, `P4kConceptOverrideCheck`, `ConceptOverrideBusinessGauges`,
 `ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`,
 `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·

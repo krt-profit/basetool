@@ -5145,6 +5145,7 @@ Beyond the sections above, the export therefore carries:
 
 | Section | Rows | Selected |
 |---|---|---|
+| `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
 | `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |

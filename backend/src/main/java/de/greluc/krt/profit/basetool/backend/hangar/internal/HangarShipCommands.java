@@ -33,13 +33,27 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The hangar's published ship writes, delegating to {@link HangarService} in the caller's
- * transaction.
+ * transaction. A caller's batch of writes takes the member's loaner locks once before it and
+ * settles the loaners once after it (REQ-HANGAR-036).
  */
 @Service
 @RequiredArgsConstructor
 public class HangarShipCommands implements ShipCommands {
 
   private final HangarService hangarService;
+  private final MemberLoaners memberLoaners;
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockLoaners(@NotNull UUID member) {
+    memberLoaners.lock(member);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void settleLoaners(@NotNull UUID member) {
+    memberLoaners.settle(member, LoanerTrigger.EXCHANGE);
+  }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -65,12 +79,12 @@ public class HangarShipCommands implements ShipCommands {
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull ShipUpdate updateShip(
       @NotNull UUID member, @NotNull UUID shipId, @NotNull ShipRequestDto ship) {
-    return hangarService.updateShip(member, shipId, ship);
+    return hangarService.updateShipForBatch(member, shipId, ship);
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int deleteShip(@NotNull UUID member, @NotNull UUID shipId) {
-    return hangarService.deleteShip(member, shipId);
+    return hangarService.deleteShipForBatch(member, shipId);
   }
 }

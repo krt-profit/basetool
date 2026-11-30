@@ -1,0 +1,73 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - an applied revision removes 25 loaners at once
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_changes_total{trigger="revision",change="removed"}'
+        values: "0x10 25x60"
+      - series: 'basetool_loaner_changes_total{trigger="revision",change="added"}'
+        values: "0x10 40x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LoanerMassRemoval
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Loaner mass removal (>20 in 1h)"
+              description: "Catalogue triggers (a concept mark, an override, an applied revision, a mapping edit or a merge) removed more than 20 loaners within an hour; a member whose removed loaner sat in a mission unit got a gap notice. Members' own writes and account erasures do not count. Check the latest CATALOGUE_* events and HANGAR_LOANERS_RECONCILED in the audit log and the loaner matrix page, and correct the mapping or override if the removal was not intended."
+
+  - name: fires - several catalogue triggers add up within the hour
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_changes_total{trigger="mapping",change="removed"}'
+        values: "0x10 12x60"
+      - series: 'basetool_loaner_changes_total{trigger="override",change="removed"}'
+        values: "0x10 12x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LoanerMassRemoval
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Loaner mass removal (>20 in 1h)"
+              description: "Catalogue triggers (a concept mark, an override, an applied revision, a mapping edit or a merge) removed more than 20 loaners within an hour; a member whose removed loaner sat in a mission unit got a gap notice. Members' own writes and account erasures do not count. Check the latest CATALOGUE_* events and HANGAR_LOANERS_RECONCILED in the audit log and the loaner matrix page, and correct the mapping or override if the removal was not intended."
+
+  - name: silent - the members' own writes and the erasure do not count
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_changes_total{trigger="ship_write",change="removed"}'
+        values: "0x10 100x60"
+      - series: 'basetool_loaner_changes_total{trigger="erasure",change="removed"}'
+        values: "0x10 100x60"
+      - series: 'basetool_loaner_changes_total{trigger="exchange",change="removed"}'
+        values: "0x10 100x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LoanerMassRemoval
+        exp_alerts: []
+
+  - name: silent - a few catalogue removals within the hour
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_changes_total{trigger="revision",change="removed"}'
+        values: "0x10 15x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LoanerMassRemoval
+        exp_alerts: []
+
+  - name: silent - added loaners are no removal
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_changes_total{trigger="revision",change="added"}'
+        values: "0x10 100x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LoanerMassRemoval
+        exp_alerts: []

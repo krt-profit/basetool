@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.api.events.MissionNotices;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -101,6 +102,14 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
       report(release.withoutResponsible(ownerId), ShipLeaveCause.DELETED, actor);
     }
     return releases.size();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int countAssigned(@NotNull Collection<UUID> shipIds) {
+    return shipIds.isEmpty()
+        ? 0
+        : Math.toIntExact(missionUnitRepository.countDistinctShipsIn(shipIds));
   }
 
   /**

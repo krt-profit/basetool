@@ -140,7 +140,9 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * while it is one of the member's stampable units; a recreated ship gets a new id and does not
    * rejoin mission units, and one whose unit is not restored is stamped like a client's create. The
    * earlier origin is restored unless an import has since locked the ship; a ship restored with a
-   * concept type reads {@code PLEDGE} whatever its earlier origin was (REQ-P4K-080).
+   * concept type reads {@code PLEDGE} whatever its earlier origin was (REQ-P4K-080). The undo takes
+   * the member's loaner locks first and brings the loaners in line after a restore
+   * (REQ-HANGAR-036).
    *
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id
@@ -148,6 +150,25 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @return whether the ship could be restored
    */
   private boolean restoreShip(
+      @NotNull UndoScope scope, @NotNull String rawId, @Nullable State before) {
+    UUID member = scope.member();
+    shipCommands.lockLoaners(member);
+    boolean restored = restoreShipOf(scope, rawId, before);
+    if (restored) {
+      shipCommands.settleLoaners(member);
+    }
+    return restored;
+  }
+
+  /**
+   * Sets the ship back as {@link #restoreShip} describes, the member's loaner locks held.
+   *
+   * @param scope the member and the member's stampable units
+   * @param rawId the ship's id
+   * @param before the state before the client's first write, or {@code null} when it was absent
+   * @return whether the ship could be restored
+   */
+  private boolean restoreShipOf(
       @NotNull UndoScope scope, @NotNull String rawId, @Nullable State before) {
     UUID member = scope.member();
     UUID shipId = UUID.fromString(rawId);

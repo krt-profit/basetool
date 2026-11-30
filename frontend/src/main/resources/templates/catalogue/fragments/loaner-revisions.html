@@ -24,7 +24,7 @@
     <span th:text="${#strings.listJoin(row.loanerTexts, ', ')}">Polaris, Ironclad Assault</span>
 </li>
 
-<!--/* The waiting revision's frame (REQ-HANGAR-033): stamp, read time and rows, what it adds and drops against the revision in force, why it waits and, past the half-rows threshold, its release. */-->
+<!--/* The waiting revision's frame (REQ-HANGAR-033): stamp, read time and rows, what it adds and drops against the revision in force, the dry run of applying it now (REQ-HANGAR-037), why it waits and, past the half-rows threshold, its release. */-->
 <section th:fragment="pendingFrame(pending)" class="card loaner-matrix-card loaner-pending" data-testid="loaner-pending"
          aria-labelledby="loaner-pending-title"
          th:with="revision=${pending.waiting.revision}">
@@ -57,6 +57,14 @@
                 <th:block th:each="row : ${pending.dropped}"><li th:replace="~{catalogue/fragments/loaner-revisions :: row(${row})}"></li></th:block>
             </ul>
             <span th:if="${#lists.isEmpty(pending.dropped)}" class="muted" th:text="#{admin.loanerMatrix.diff.none}">keine Zeile</span>
+        </dd>
+        <dt th:text="#{admin.loanerMatrix.diff.impact}">Wirkung</dt>
+        <dd data-testid="loaner-pending-impact" th:with="impact=${pending.impact}">
+            <span th:text="#{admin.loanerMatrix.impact.summary(${impact.members}, ${impact.loanersAdded}, ${impact.loanersRemoved}, ${impact.removedAssigned})}">Nach dem Anwenden, Stand jetzt: 2 Mitglieder, +1 Loaner, &minus;0 Loaner, davon 0 einer Einsatzeinheit zugeteilt.</span>
+            <span class="cell-sub">
+                <span th:text="#{admin.loanerMatrix.impact.computed}">berechnet</span>
+                <span class="utc-time" th:text="${impact.computedAt}">2026-11-29T12:00:00Z</span>
+            </span>
         </dd>
     </dl>
     <p class="loaner-pending__hint" data-testid="loaner-pending-hint">

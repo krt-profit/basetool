@@ -300,6 +300,12 @@ interface ExchangeChangeSetAdapter<S, C> {
     Outcome run(@NotNull C change);
 
     /**
+     * Completes the writes after the last op, inside the transaction, when at least one op applied
+     * and the change set is no dry run; the default does nothing.
+     */
+    default void complete() {}
+
+    /**
      * Returns what the writes did beyond the ops' outcomes.
      *
      * @return the effects

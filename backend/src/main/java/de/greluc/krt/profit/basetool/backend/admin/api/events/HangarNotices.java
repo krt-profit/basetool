@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The notices that tell a member somebody else or the catalogue changed their hangar or blueprints
@@ -152,27 +153,36 @@ public final class HangarNotices {
 
   /**
    * A catalogue trigger made ship types the member holds concept ships, whose ships it set to
-   * {@code PLEDGE} and whose fitted marks it cleared, or flight ready (REQ-HANGAR-030). The {@code
-   * markCode} says which of the two lists the notice names: {@code CONCEPT_SHIP}, {@code
-   * FLIGHT_READY} or {@code BOTH}.
+   * {@code PLEDGE} and whose fitted marks it cleared, or flight ready, or gave or took loaners
+   * (REQ-HANGAR-030, REQ-HANGAR-036). The {@code markCode} says which lists the notice names: the
+   * types' part {@code CONCEPT_SHIP}, {@code FLIGHT_READY} or {@code BOTH} and the loaners' part
+   * {@code LOANERS_ADDED}, {@code LOANERS_REMOVED} or {@code LOANERS}, joined by {@code _} when the
+   * notice carries both parts.
    *
    * @param memberId the hangar's owner, the single recipient
    * @param conceptShips the names of the member's types now concept ships, in display order
    * @param flightReady the names of the member's types now flight ready, in display order
+   * @param loanersAdded the names of the loaner types the member newly holds, in display order
+   * @param loanersRemoved the names of the loaner types the member no longer holds, in display
+   *     order
    * @param actor who started the trigger
    * @return the event
-   * @throws IllegalArgumentException when both lists are empty
+   * @throws IllegalArgumentException when every list is empty
    */
   @NotNull
   public static NoticeEvent hangarChangedByCatalogue(
       @NotNull UUID memberId,
       @NotNull Collection<String> conceptShips,
       @NotNull Collection<String> flightReady,
+      @NotNull Collection<String> loanersAdded,
+      @NotNull Collection<String> loanersRemoved,
       @NotNull ActorRef actor) {
     Map<String, String> params = new LinkedHashMap<>();
-    params.put("markCode", markCode(conceptShips, flightReady));
+    params.put("markCode", markCode(conceptShips, flightReady, loanersAdded, loanersRemoved));
     params.put("conceptShips", String.join(NAME_SEPARATOR, conceptShips));
     params.put("flightReady", String.join(NAME_SEPARATOR, flightReady));
+    params.put("loanersAdded", String.join(NAME_SEPARATOR, loanersAdded));
+    params.put("loanersRemoved", String.join(NAME_SEPARATOR, loanersRemoved));
     return builder(
             NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE, HANGAR_ENTITY_TYPE, memberId, actor)
         .renderParams(params)
@@ -184,19 +194,49 @@ public final class HangarNotices {
    *
    * @param conceptShips the types now concept ships
    * @param flightReady the types now flight ready
-   * @return {@code CONCEPT_SHIP}, {@code FLIGHT_READY} or {@code BOTH}
-   * @throws IllegalArgumentException when both lists are empty
+   * @param loanersAdded the loaner types newly held
+   * @param loanersRemoved the loaner types no longer held
+   * @return the types' part, the loaners' part, or both joined by {@code _}
+   * @throws IllegalArgumentException when every list is empty
    */
   @NotNull
   private static String markCode(
-      @NotNull Collection<String> conceptShips, @NotNull Collection<String> flightReady) {
-    if (conceptShips.isEmpty() && flightReady.isEmpty()) {
-      throw new IllegalArgumentException("A catalogue notice names at least one ship type");
+      @NotNull Collection<String> conceptShips,
+      @NotNull Collection<String> flightReady,
+      @NotNull Collection<String> loanersAdded,
+      @NotNull Collection<String> loanersRemoved) {
+    String types = part(conceptShips, flightReady, "CONCEPT_SHIP", "FLIGHT_READY", "BOTH");
+    String loaners =
+        part(loanersAdded, loanersRemoved, "LOANERS_ADDED", "LOANERS_REMOVED", "LOANERS");
+    if (types == null) {
+      if (loaners == null) {
+        throw new IllegalArgumentException("A catalogue notice names at least one ship type");
+      }
+      return loaners;
     }
-    if (flightReady.isEmpty()) {
-      return "CONCEPT_SHIP";
+    return loaners == null ? types : types + "_" + loaners;
+  }
+
+  /**
+   * Names which of two lists a part of a catalogue notice carries.
+   *
+   * @param first the first list
+   * @param second the second list
+   * @param onlyFirst the part's name when only the first list has names
+   * @param onlySecond the part's name when only the second list has names
+   * @param both the part's name when both have names
+   * @return the part's name, or {@code null} when both lists are empty
+   */
+  private static @Nullable String part(
+      @NotNull Collection<String> first,
+      @NotNull Collection<String> second,
+      @NotNull String onlyFirst,
+      @NotNull String onlySecond,
+      @NotNull String both) {
+    if (first.isEmpty()) {
+      return second.isEmpty() ? null : onlySecond;
     }
-    return conceptShips.isEmpty() ? "FLIGHT_READY" : "BOTH";
+    return second.isEmpty() ? onlyFirst : both;
   }
 
   /**

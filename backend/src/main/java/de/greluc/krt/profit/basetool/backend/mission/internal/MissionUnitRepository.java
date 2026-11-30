@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -34,6 +35,16 @@ import org.springframework.data.repository.query.Param;
 public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> {
   /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
   List<MissionUnit> findByShipId(UUID shipId);
+
+  /**
+   * Counts the given ships at least one mission unit carries, for the loaner dry run
+   * (REQ-HANGAR-037).
+   *
+   * @param shipIds the ships asked about, not empty
+   * @return how many of them a unit carries
+   */
+  @Query("SELECT COUNT(DISTINCT u.ship.id) FROM MissionUnit u WHERE u.ship.id IN :shipIds")
+  long countDistinctShipsIn(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
    * Locks every mission unit planned with a ship type in ascending id order, so a ship-type merge

@@ -1,0 +1,103 @@
+# ADR-0419 — Loaners are system-managed ship rows
+
+- **Status:** Accepted. Implementation pending in part: the rows, the reconciler with its member and
+  catalogue triggers, the locks, the write guard, the Exchange exclusions and the dry run are built;
+  the hide marks, the daily repair run and the merges land with the slices that build them.
+- **Date:** 2026-11-30
+- **Deciders:** @greluc
+- **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-017 ·
+  REQ-HANGAR-006 · REQ-XCH-017 · ADR-0017 · ADR-0258 · ADR-0386 · ADR-0417 · ADR-0418 ·
+  `hangar.internal.LoanerHoldings` · `catalogue.api.LoanerGrants` ·
+  `catalogue.api.LoanerGrantsObserver`
+
+## Context
+
+The RSI loaner matrix (ADR-0417) names, for each ship RSI sells but no player can fly yet, the
+ships a member may fly in its place. A member holds a loaner of type L when at least one of their
+own ships is of a concept type (ADR-0418) whose row in the applied revision grants L: one loaner of
+each type however many ships grant it, beside an own ship of type L, never through a loaner, and a
+hidden concept type keeps granting.
+
+Every held loaner has state the member edits and that lives only while it is held: a location, a
+fitted mark and an org unit with its own counter (ADR-0258). The moment a loaner stops being held
+is observable: a mission unit that carries it loses it with a gap notice, and a loaner that returns
+starts afresh. The held set changes at once with any of its inputs: a ship created, retyped or
+deleted by the member, an administrator, the hangar import, an Exchange client or the account
+erasure; a concept mark moved by the P4K import or an override; a revision applied; a mapping edit.
+
+ADR-0017 rejected "virtual ownership" of default blueprints because 27 read paths would have had to
+learn a second kind of entry.
+
+## Decision
+
+1. **A loaner is a `ship` row with `origin = LOANER`**, a fourth `ShipOrigin` value that only the
+   system sets and that never changes. Location, fitted, `version` and the org unit with its own
+   counter are the existing columns; name, insurance, the pledge columns and the origin lock stay
+   empty (`ck_ship_loaner_fields`). `ck_ship_origin` admits `LOANER`, and the partial unique index
+   `(owner_id, ship_type_id) WHERE origin = 'LOANER'` backs one loaner of each type per member.
+   `ShipOrigin#isChoice` excludes it and `ShipOriginRules` refuses setting or leaving it.
+2. **A hide mark per member and loaner type** will live in a table of its own,
+   `hangar_loaner_hidden (owner_id, ship_type_id)`, the only source of the mark; readers filter
+   loaner rows through one shared JPQL fragment. It outlives the held set.
+3. **One synchronous reconciler, `LoanerHoldings` in `hangar`**, keeps the rows equal to the grant
+   rule inside the transaction of every trigger. It is split into computing the held set for a set
+   of members (`LoanerPlanner`, read only) and applying the difference: a new loaner is inserted
+   with `INSERT … ON CONFLICT DO NOTHING` at the member's home location, not fitted, in the unit
+   its granting ships share, else the member's only stampable unit, else none; a loaner no longer
+   held is deleted through `HangarShipRemoval` with the leave cause `LOANER_ENDED`. Each member it
+   changes gets one `HANGAR_LOANERS_RECONCILED`; every change is counted in
+   `basetool_loaner_changes_total{trigger,change}`. A daily run reconciles every member as a
+   safety net and counts what it repairs.
+4. **Two advisory lock levels before any ship row.** The global loaner-grants lock is taken
+   exclusively by a catalogue trigger and in shared mode by every member-side write that can
+   change loaners; the per-member loaner locks follow, in ascending key order (the member's id
+   hashed into the key). Such a write takes both at its start and waits; an edit of a loaner's
+   location, fitted mark or unit takes neither. The lock order becomes history → Profit hierarchy →
+   material scopes → lots → rows → loaner grants → member loaners → ships. A catalogue trigger
+   holds the global lock exclusively, so it takes no member lock; the P4K import takes the global
+   lock at its end only and reads the marks fresh, so members' hangar writes do not wait for a
+   whole import.
+5. **The `catalogue` / `hangar` seam stays one-way.** `catalogue` (rank 2) holds the matrix, its
+   revisions and mappings, the concept mark and its override. It offers the narrow read
+   `LoanerGrants` and announces every trigger once, at its end, through the `@ObserverSpi`
+   `LoanerGrantsObserver`, after its `ShipTypeStatusObserver`s, inside the trigger's transaction
+   (`CatalogueTriggerEffects`). `hangar` (rank 7) holds the rows and the reconciler and tells each
+   member a catalogue trigger touched once, with `HANGAR_CHANGED_BY_CATALOGUE`. The causing
+   catalogue event carries the totals `members`, `loanersAdded` and `loanersRemoved`.
+6. **The dry run uses the same computation.** The pending revision's line „Wirkung" evaluates the
+   planner against the candidate revision under the current mappings and overrides
+   (`LoanerImpactPreview`, implemented in `hangar`) and compares it with the current loaners; it
+   stores and writes nothing.
+7. **Loaners stay out of the Exchange's ship resource.** The ship feed, its change-log triggers,
+   `lockOwnedById` and the mass-change guard's denominator never see a `LOANER` row; a ship op
+   naming one is `rejected / IS_LOANER`. ADR-0386 stays unchanged.
+
+## Consequences
+
+- The overviews, the mission assignment, the fitted mark and the location keep working on loaners
+  as on ships; each surface decides in its own slice how it shows them.
+- Every hangar write that can change loaners pays two advisory locks and one reconcile of the
+  member: a handful of queries. A catalogue trigger reconciles every member who holds a loaner or a
+  granting ship, a few hundred at most.
+- The members' hangar writes wait while a catalogue trigger runs; a long P4K import makes them wait
+  only for its final step.
+- A loaner row in a ship-type merge or an account merge needs its own rule (the unique index would
+  otherwise fail the merge); the merge slice adds it.
+- The undo of an Exchange ship write is a reconcile trigger like the write.
+
+## Alternatives considered
+
+- **Deriving loaners on read:** still needs a state table for location, fitted mark and unit, plus a
+  reconciler for the observable end of a loaner, and adds a second kind of entry to every reader.
+- **A table `hangar_loaner` with a second `mission_unit` foreign key,** or a `hangar_entry`
+  supertype with joined inheritance: migrates every ship and breaks `PessimisticLockShapeTest`.
+- **A `kind` column beside the origin,** or a mirrored `hidden` column on the row: two sources of
+  one fact.
+- **Reconciling after the commit, or without the daily run:** a crash between the commit and the
+  reconcile would leave the rows wrong until the next trigger.
+- **Member locks only, or a `409` instead of waiting:** a member write could read a matrix a
+  revision is changing, and a member could not save while a catalogue trigger runs.
+- **A `loaner` module of its own, or the matrix in `hangar`:** the dependencies would no longer
+  point one way.
+- **Storing the relation between a loaner and its granting ships:** a third copy of the grant rule
+  that the reconciler would have to keep in step; it is computed per page instead.

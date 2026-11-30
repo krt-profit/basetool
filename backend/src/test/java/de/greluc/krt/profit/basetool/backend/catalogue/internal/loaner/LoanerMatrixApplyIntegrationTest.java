@@ -179,7 +179,9 @@ class LoanerMatrixApplyIntegrationTest {
         .satisfies(row -> {
           assertThat(row.get("actor_user_id")).as("an automatic apply is the system's").isNull();
           assertThat(row.get("details").toString())
-              .isEqualTo("mode=AUTOMATIC rows=3 added=3 dropped=0");
+              .isEqualTo(
+                  "mode=AUTOMATIC rows=3 added=3 dropped=0 members=0 loanersAdded=0"
+                      + " loanersRemoved=0");
         });
     assertThat(auditOf("CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED"))
         .hasSize(3)
@@ -211,8 +213,11 @@ class LoanerMatrixApplyIntegrationTest {
         .singleElement()
         .satisfies(notice ->
             assertThat(notice.renderParams())
-                .containsEntry("markCode", "CONCEPT_SHIP")
-                .containsEntry("conceptShips", hullD.getName() + ", " + kraken.getName()));
+                .containsEntry("markCode", "CONCEPT_SHIP_LOANERS_ADDED")
+                .containsEntry("conceptShips", hullD.getName() + ", " + kraken.getName())
+                .containsEntry(
+                    "loanersAdded",
+                    hullC.getName() + ", " + mole.getName() + ", " + polaris.getName()));
     assertThat(origin(adasKraken)).isEqualTo(ShipOrigin.PLEDGE);
   }
 
@@ -270,7 +275,10 @@ class LoanerMatrixApplyIntegrationTest {
         .satisfies(row -> {
           assertThat(row.get("actor_user_id")).isEqualTo(admin.getId());
           assertThat(row.get("details").toString())
-              .isEqualTo("mode=PAST_THRESHOLD rows=1 added=0 dropped=2 previous=" + first);
+              .isEqualTo(
+                  "mode=PAST_THRESHOLD rows=1 added=0 dropped=2 previous="
+                      + first
+                      + " members=0 loanersAdded=0 loanersRemoved=0");
         });
     assertThat(notices(NotificationEventType.LOANER_MATRIX_REVISION_APPLIED)).hasSize(1);
     assertThat(states(overviews.overview()))

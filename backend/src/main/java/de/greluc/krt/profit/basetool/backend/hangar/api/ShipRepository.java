@@ -46,8 +46,15 @@ import org.springframework.stereotype.Repository;
 public interface ShipRepository extends JpaRepository<Ship, UUID> {
 
   /**
-   * A member's ships with their type, location and org unit, as the exchange reads them
-   * (REQ-XCH-017).
+   * The ship aliased {@code s} is no loaner the system keeps (REQ-HANGAR-035): the exchange's ship
+   * reads and writes and the hangar import see only the member's own ships.
+   */
+  String NOT_LOANER =
+      " s.origin <> de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER ";
+
+  /**
+   * A member's own ships with their type, location and org unit, as the exchange reads them; a
+   * loaner is never among them (REQ-XCH-017).
    */
   String EXCHANGE_SHIPS =
       """
@@ -57,8 +64,9 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       st.idSpaceStation, s.fitted, o, s.owningOrgUnitVersion, s.origin, s.originLocked)
       FROM Ship s JOIN s.shipType t LEFT JOIN s.location l
       LEFT JOIN l.city c LEFT JOIN l.spaceStation st LEFT JOIN s.owningOrgUnit o
-      WHERE s.owner.id = :member
-      """;
+      WHERE s.owner.id = :member AND
+      """
+          + NOT_LOANER;
 
   /**
    * Returns one snapshot page of a member's ships, ordered by id.
@@ -84,16 +92,42 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       @Param("member") UUID member, @Param("ids") Collection<UUID> ids);
 
   /**
-   * Locks one of a member's ships for an exchange write; another member's ship is neither returned
-   * nor locked.
+   * Locks one of a member's own ships for an exchange write; another member's ship and a loaner are
+   * neither returned nor locked.
    *
    * @param id the ship's id
    * @param owner the member
-   * @return the ship, locked for this transaction, if it exists and the member owns it
+   * @return the ship, locked for this transaction, if it exists, is no loaner and the member owns
+   *     it
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
+  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + NOT_LOANER)
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
+
+  /**
+   * Locks a ship in share mode for a mission unit write that assigns it, so a retype or a concept
+   * mark that holds the row commits first and the write reads the ship's type as committed, and a
+   * retype that comes second waits for the write (REQ-HANGAR-006, REQ-P4K-080).
+   *
+   * @param id the ship's id
+   * @return the ship, locked in share mode for this transaction, if it exists
+   */
+  @Lock(LockModeType.PESSIMISTIC_READ)
+  @Query("SELECT s FROM Ship s WHERE s.id = :id")
+  Optional<Ship> lockForAssignment(@Param("id") UUID id);
+
+  /**
+   * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
+   * (REQ-XCH-017); nothing is locked.
+   *
+   * @param id the ship's id
+   * @param owner the member
+   * @return {@code true} when the member holds a loaner of that id
+   */
+  @Query(
+      "SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND s.owner.id = :owner"
+          + " AND s.origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER")
+  boolean isLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
    * Locks the ships with the given ids in ascending id order, so two writers over overlapping
@@ -178,12 +212,13 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   List<Ship> lockPatchWipeable(@Param("cutoff") Instant cutoff);
 
   /**
-   * Counts a member's ships.
+   * Counts a member's own ships, the mass-change guard's denominator of the exchange's ship change
+   * sets (REQ-XCH-021); loaners are not counted.
    *
    * @param owner the member
-   * @return the number of ships the member owns
+   * @return the number of ships the member owns, concept ships included
    */
-  @Query("SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner")
+  @Query("SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner AND" + NOT_LOANER)
   long countOwnedBy(@Param("owner") UUID owner);
 
   /**

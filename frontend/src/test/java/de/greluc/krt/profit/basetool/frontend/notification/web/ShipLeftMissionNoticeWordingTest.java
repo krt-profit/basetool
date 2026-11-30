@@ -102,4 +102,16 @@ class ShipLeftMissionNoticeWordingTest {
             + " flight ready, and drops out of the plan",
         controller().render(TYPE, gap("NOT_FLIGHT_READY"), Locale.ENGLISH));
   }
+
+  @Test
+  void aLoanerNoLongerGrantedReadsAsALoanerThatEnded() {
+    assertEquals(
+        "Der Loaner Cutlass Black der Einheit Alpha im Einsatz Op Aurora wird nicht mehr gewährt"
+            + " und fällt aus der Planung",
+        controller().render(TYPE, gap("LOANER_ENDED"), Locale.GERMAN));
+    assertEquals(
+        "The loaner Cutlass Black of the unit Alpha in the mission Op Aurora is no longer granted"
+            + " and drops out of the plan",
+        controller().render(TYPE, gap("LOANER_ENDED"), Locale.ENGLISH));
+  }
 }

@@ -31,13 +31,14 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserv
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant.Erased;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant.Phase;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -48,16 +49,39 @@ class HangarUserErasureTest {
   @Mock private ShipRepository shipRepository;
   @Mock private ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   @Mock private HangarUnitLiveSync unitLiveSync;
+  @Mock private LoanerLocks loanerLocks;
+  @Mock private LoanerRowRepository loanerRows;
 
-  @InjectMocks private HangarUserErasure participant;
-
+  private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
   private final UUID userId = UUID.randomUUID();
   private final UUID adminId = UUID.randomUUID();
+
+  private HangarUserErasure participant;
+
+  @BeforeEach
+  void setUp() {
+    participant =
+        new HangarUserErasure(
+            shipRepository,
+            shipLeavesMissionsObserver,
+            unitLiveSync,
+            loanerLocks,
+            loanerRows,
+            new LoanerMetrics(meterRegistry));
+  }
 
   @Test
   void runsInTheDeletePhaseAtItsPosition() {
     assertThat(participant.phase()).isEqualTo(Phase.DELETE);
     assertThat(participant.position()).isEqualTo(30);
+  }
+
+  @Test
+  void preparingTakesTheMembersLoanerLocks() {
+    participant.prepareErasure(userId);
+
+    verify(loanerLocks).forMembers(List.of(userId));
+    verifyNoInteractions(shipRepository);
   }
 
   @Test
@@ -69,6 +93,16 @@ class HangarUserErasureTest {
     assertThat(participant.erase(userId, adminId)).isEqualTo(Map.of(Erased.SHIPS, 7));
     verify(shipRepository).deleteByOwnerId(userId);
     verify(unitLiveSync).unitsChanged(List.of(unit));
+  }
+
+  @Test
+  void countsTheMembersLoanersAsRemovedByTheErasure() {
+    when(loanerRows.countLoanersOf(userId)).thenReturn(2L);
+    when(shipRepository.deleteByOwnerId(userId)).thenReturn(5);
+
+    participant.erase(userId, adminId);
+
+    assertThat(removedByErasure()).isEqualTo(2.0);
   }
 
   @Test
@@ -89,5 +123,15 @@ class HangarUserErasureTest {
 
     assertThat(participant.erase(userId, adminId)).isEqualTo(Map.of(Erased.SHIPS, 0));
     verifyNoInteractions(unitLiveSync);
+    assertThat(removedByErasure()).isZero();
+  }
+
+  private double removedByErasure() {
+    return meterRegistry
+        .get(LoanerMetrics.LOANER_CHANGES)
+        .tag(LoanerMetrics.TAG_TRIGGER, LoanerTrigger.ERASURE.tag())
+        .tag(LoanerMetrics.TAG_CHANGE, LoanerMetrics.REMOVED)
+        .counter()
+        .count();
   }
 }
