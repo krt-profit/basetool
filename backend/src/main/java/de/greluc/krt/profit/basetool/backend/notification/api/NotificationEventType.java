@@ -436,8 +436,8 @@ public enum NotificationEventType {
   ORG_MEMBER_DEPARTED,
 
   /**
-   * A ship was assigned to a mission unit by somebody other than its owner (REQ-HANGAR-005). The
-   * default rule notifies the ship's owner.
+   * A ship or loaner was assigned to a mission unit by somebody other than its owner
+   * (REQ-HANGAR-005). The default rule notifies the owner.
    */
   HANGAR_SHIP_ASSIGNED_TO_UNIT,
 

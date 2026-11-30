@@ -37,9 +37,10 @@ import org.jetbrains.annotations.NotNull;
 public interface UserReassignmentParticipant {
 
   /**
-   * The rows one column moved.
+   * The rows one column moved, or one share of them a module reports apart.
    *
-   * @param column the column as {@code table.column}
+   * @param column the column as {@code table.column}, or {@code table.column.share} for a share of
+   *     its rows; the shares and the rest of the column never count a row twice
    * @param rows the rows re-pointed
    * @param dropped the duplicate rows removed
    */

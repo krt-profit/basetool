@@ -47,8 +47,9 @@ import org.springframework.stereotype.Component;
  * the trigger to the loaner observers ({@link CatalogueTriggerEffects}).
  *
  * <p>The lock is taken at the end only, so the members' hangar writes do not wait for a whole
- * import; a concept-ship override or a matrix revision committed meanwhile is read fresh, so only
- * the GUIDs' own moves are recorded here.
+ * import; a ship-type merge of the run takes it earlier, before it moves a ship ({@code
+ * ShipTypeMergeService}). A concept-ship override or a matrix revision committed meanwhile is read
+ * fresh, so only the GUIDs' own moves are recorded here.
  */
 @Component
 @RequiredArgsConstructor

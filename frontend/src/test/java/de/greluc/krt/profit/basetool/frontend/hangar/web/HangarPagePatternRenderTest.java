@@ -166,6 +166,7 @@ class HangarPagePatternRenderTest {
         0L,
         null,
         null,
+        false,
         false);
   }
 
@@ -217,6 +218,7 @@ class HangarPagePatternRenderTest {
             4L,
             null,
             null,
+            false,
             false);
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
         .thenReturn(page(List.of(assigned), 1L));
@@ -271,6 +273,7 @@ class HangarPagePatternRenderTest {
                 true,
                 false),
             null,
+            false,
             false);
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
         .thenReturn(page(List.of(imported, ship("Plain", "0", false)), 2L));
@@ -313,6 +316,7 @@ class HangarPagePatternRenderTest {
             4L,
             null,
             null,
+            false,
             false);
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
         .thenReturn(page(List.of(assigned), 1L));
@@ -476,6 +480,7 @@ class HangarPagePatternRenderTest {
         ship.owningOrgUnitVersion(),
         ship.pledge(),
         origin,
+        false,
         false);
   }
 
@@ -611,6 +616,7 @@ class HangarPagePatternRenderTest {
         ship.owningOrgUnitVersion(),
         ship.pledge(),
         new ShipOriginDto("PLEDGE", false),
+        false,
         false);
   }
 

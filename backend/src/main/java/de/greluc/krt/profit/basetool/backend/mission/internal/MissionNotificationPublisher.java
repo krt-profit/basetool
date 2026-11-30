@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
@@ -274,12 +275,12 @@ public class MissionNotificationPublisher {
   }
 
   /**
-   * Tells the owner of a ship that it was assigned to a mission unit (REQ-HANGAR-005); nothing
-   * happens when the owner assigned it.
+   * Tells the owner of a ship or loaner that it was assigned to a mission unit (REQ-HANGAR-005), in
+   * the loaner wording for a loaner; nothing happens when the owner assigned it.
    *
    * @param mission the managed mission
    * @param unit the managed unit
-   * @param ship the assigned ship
+   * @param ship the assigned ship or loaner
    */
   public void shipAssigned(
       @NotNull Mission mission, @NotNull MissionUnit unit, @NotNull Ship ship) {
@@ -294,6 +295,7 @@ public class MissionNotificationPublisher {
             unit.getId(),
             ownerId,
             ship.getShipType() == null ? null : ship.getShipType().getName(),
+            ShipKind.of(ship),
             mission.getName(),
             unit.getName(),
             mission.getPlannedStartTime(),

@@ -35,5 +35,11 @@ public enum LoanerGrantTrigger {
   REVISION,
 
   /** An administrator's mapping of a text changed how the applied revision reads. */
-  MAPPING
+  MAPPING,
+
+  /**
+   * Two ship types of one game ship merged (REQ-DATA-042): the merged type's ships, loaners and
+   * mappings now name the survivor.
+   */
+  SHIP_TYPE_MERGE
 }

@@ -2120,7 +2120,8 @@ reload.
 
 **What a moved mark does.** Every catalogue trigger that moves the marks of types (the override,
 an applied matrix revision and a mapping edit of the applied one, a P4K GUID arriving on or leaving
-a type the matrix lists; later the dataset and a merge) hands them through `ConceptMarkRecorder`
+a type the matrix lists, a ship-type merge handing the merged type's matrix mark to the survivor,
+REQ-HANGAR-041; later the dataset) hands them through `ConceptMarkRecorder`
 to every `ShipTypeStatusObserver` in one call (see *Observers* below), inside its own transaction
 and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to every
 `LoanerGrantsObserver` (`CatalogueTriggerEffects`, REQ-HANGAR-036); the hangar's
@@ -2128,7 +2129,7 @@ and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to ev
 dependency points from `hangar` to `catalogue`. The P4K import notes which types hold a GUID before
 it starts and settles at its end, under the lock it takes then (`P4kConceptMarks`), and so does a
 review resolution that attaches a GUID; a member's hangar write therefore waits only for that last
-step. When a type becomes a concept ship, at its first mark and every later one:
+step, or from the run's first ship-type merge on, which takes the lock before it moves a ship. When a type becomes a concept ship, at its first mark and every later one:
 
 - its ships stored `IN_GAME` or `UNKNOWN` are set to `PLEDGE`, so the patch wipe never deletes a
   pledge, and their fitted marks are cleared; `originLocked` is not set, so the origin is editable
