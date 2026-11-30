@@ -1,6 +1,7 @@
 # ADR-0205 — Log hygiene lives in one shipped `logging-support` module
 
-- **Status:** Accepted
+- **Status:** Accepted — amendment 1 (2026-11-30) adds the parse-failure descriptor
+  `ParseFailures`
 - **Date:** 2026-09-23
 - **Deciders:** @greluc (improvement audit 2026-09, finding XMOD-SIMP-01, approved with the audit's
   open questions on 2026-09-22)
@@ -89,3 +90,24 @@ and delete the copies.
 - **A general `common` module.** Rejected: a module named for no purpose accumulates everything,
   and the frontend/backend DTO separation is deliberate. A narrowly named module states what may
   enter it.
+
+## Amendment 1 — the parse-failure descriptor (2026-11-30)
+
+The security analysis of 2026-11-30 (finding 06) found user input in the logs of all three
+applications through one shape: a Jackson failure logged with its message, which quotes the token
+or value it could not read. Each site needs the same rendering — the exception's class, the
+position and the property path, never the message — and three per-module copies of it would be the
+duplication this ADR removed.
+
+`ParseFailures` joins the four classes in `de.greluc.krt.profit.basetool.logging`. It is log
+hygiene in the sense of decision 4: it renders a caught failure for a log line and knows no domain.
+It reads `JacksonException` and `PropertyBindingException`, so the module declares
+`tools.jackson.core:jackson-databind` as `implementation`. The library was already on its compile
+classpath through the Logstash encoder and ships in all three applications, so neither the resolved
+graph nor a boot JAR changes; the public API takes a `Throwable` and returns a `String`, so no
+Jackson type crosses the module boundary. REQ-OBS-001 (*A parse failure is logged by its class and
+position*) states the rule and lists the sites.
+
+Rejected: one helper per application kernel (three copies of the same rendering), and
+`technical-support` (it owns normalization and observation privacy, not log rendering, and has no
+Jackson on its classpath).

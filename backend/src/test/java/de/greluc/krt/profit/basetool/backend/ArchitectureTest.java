@@ -209,8 +209,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionFinanceEntryDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionFrequencyDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionObjectiveDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionObjectiveKind;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationDto;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionStepDto;
@@ -539,14 +538,13 @@ class ArchitectureTest {
           MissionUnitDto.class,
           MissionCrewDto.class,
           MissionFrequencyDto.class,
-          MissionOperationDto.class,
+          MissionOperationReferenceDto.class,
           MissionStepDto.class,
           MissionObjectiveDto.class,
           JobTypeDto.class,
           FrequencyTypeDto.class,
           OrgUnitReferenceDto.class,
           MissionObjectiveKind.class,
-          MissionOperationSummary.class,
           PayoutPreference.class,
           JobTypeArchetype.class,
           OrgUnitKind.class,

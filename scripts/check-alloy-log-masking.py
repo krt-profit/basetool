@@ -141,6 +141,7 @@ REQUIRED_MASKS = {
     ),
     'selector = "{app=\\"keycloak-stdout\\"}"': ("identity_provider_identity=",),
     'selector = "{app=\\"edge\\"}"': ("request: ", "upstream: ", "referrer: "),
+    'loki.process "host_credential_mask"': ("password",),
 }
 
 

@@ -33,6 +33,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
+import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -63,6 +64,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.session.MapSession;
+import org.springframework.session.events.SessionDeletedEvent;
+import org.springframework.session.events.SessionExpiredEvent;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
@@ -264,6 +268,26 @@ class LiveSyncWebSocketHandlerTest {
 
     assertThat(service.trackedTopics()).isEmpty();
     assertThat(session.sent).isEmpty();
+  }
+
+  @Test
+  void malformedPayload_isLoggedAtDebugByPositionWithoutItsText() throws Exception {
+    String marker = "SECRETMARKER06";
+    FakeSession session = openMultiplexedSession(oidcUser("user-1", "Alice"));
+    logAppender.list.clear();
+
+    handler.handleTextMessage(session, new TextMessage("{\"type\": " + marker + "}"));
+
+    assertThat(logAppender.list)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+          assertThat(event.getFormattedMessage())
+              .isEqualTo(
+                  "Discarding malformed live-sync message (exception=StreamReadException line=1"
+                      + " column=10)");
+        });
+    assertThat(LogLines.rendered(logAppender.list)).doesNotContain(marker);
   }
 
   @Test
@@ -1698,6 +1722,49 @@ class LiveSyncWebSocketHandlerTest {
     verify(authorizer, times(1)).authorize(any(), any(), any(), any(), any(), any());
   }
 
+  /**
+   * A socket that holds a checked room without a recorded token expiry is closed with {@code 4401}
+   * instead of keeping the room with no deadline (REQ-FE-015).
+   */
+  @Test
+  void reauthorization_checkedRoomWithoutARecordedExpiry_closesTheSocketWith4401()
+      throws Exception {
+    FakeSession alice = openSubscribed(operationTopic(), oidcUser("user-1", "Alice"));
+    alice.attributes.remove(LiveSyncWebSocketHandler.ATTR_TOKEN_EXPIRES_AT);
+
+    handler.tickReauthorize();
+
+    assertThat(alice.closeStatus).isEqualTo(LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+    verify(authorizer, times(1)).authorize(any(), any(), any(), any(), any(), any());
+  }
+
+  /**
+   * The end of the HTTP session a socket was opened under — a logout or an expiry — closes that
+   * socket with {@code 4401} and leaves the sockets of other sessions open (REQ-FE-015).
+   */
+  @Test
+  void httpSessionEnded_closesItsSocketsWith4401AndLeavesTheOthersOpen() throws Exception {
+    FakeSession aliceTab1 = openInHttpSession(oidcUser("user-1", "Alice"), "http-1");
+    FakeSession aliceTab2 = openInHttpSession(oidcUser("user-1", "Alice"), "http-1");
+    FakeSession bob = openInHttpSession(oidcUser("user-2", "Bob"), "http-2");
+
+    handler.onHttpSessionEnded(new SessionDeletedEvent(this, new MapSession("http-1")));
+
+    assertThat(aliceTab1.closeStatus).isEqualTo(LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+    assertThat(aliceTab2.closeStatus).isEqualTo(LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+    assertThat(bob.closeStatus).isNull();
+  }
+
+  /** An expired HTTP session closes its sockets like a logout does. */
+  @Test
+  void httpSessionExpired_closesItsSockets() throws Exception {
+    FakeSession alice = openInHttpSession(oidcUser("user-1", "Alice"), "http-1");
+
+    handler.onHttpSessionEnded(new SessionExpiredEvent(this, new MapSession("http-1")));
+
+    assertThat(alice.closeStatus).isEqualTo(LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+  }
+
   @Test
   void reauthorization_rejectedToken_closesTheSocketWith4401() throws Exception {
     FakeSession alice = openSubscribed(operationTopic(), oidcUser("user-1", "Alice"));
@@ -1933,6 +2000,20 @@ class LiveSyncWebSocketHandlerTest {
     return session;
   }
 
+  /**
+   * Opens a multiplexed socket whose handshake ran under the given HTTP session.
+   *
+   * @param user the socket owner
+   * @param httpSessionId the id of the HTTP session the handshake recorded
+   * @return the established session
+   */
+  private FakeSession openInHttpSession(OidcUser user, String httpSessionId) throws Exception {
+    FakeSession session = multiplexedSession(user);
+    session.attributes.put(LiveSyncWebSocketHandler.ATTR_HTTP_SESSION_ID, httpSessionId);
+    handler.afterConnectionEstablished(session);
+    return session;
+  }
+
   /** Lets one re-authorization interval pass on the frozen clock and runs the sweep. */
   private void sweepAfterOneInterval() {
     nanoClock.addAndGet(LiveSyncSubscriptions.REAUTHORIZE_INTERVAL.toNanos());
@@ -1941,7 +2022,8 @@ class LiveSyncWebSocketHandlerTest {
 
   /**
    * Builds, without establishing, a multiplexed {@code /ws/sync} {@link FakeSession} for a test
-   * that establishes it on its own handler.
+   * that establishes it on its own handler. Its handshake recorded a token expiry five minutes
+   * ahead, as every handshake that captured a live token does.
    *
    * @param user the socket owner
    * @return the un-established multiplexed session
@@ -1951,6 +2033,8 @@ class LiveSyncWebSocketHandlerTest {
     session.open = true;
     session.uri = URI.create("ws://localhost/ws/sync");
     session.attributes.put(LiveSyncWebSocketHandler.ATTR_MULTIPLEXED, Boolean.TRUE);
+    session.attributes.put(
+        LiveSyncWebSocketHandler.ATTR_TOKEN_EXPIRES_AT, Instant.now().plusSeconds(300));
     session.principal =
         new UsernamePasswordAuthenticationToken(
             user, "n/a", List.of(new SimpleGrantedAuthority("ROLE_USER")));

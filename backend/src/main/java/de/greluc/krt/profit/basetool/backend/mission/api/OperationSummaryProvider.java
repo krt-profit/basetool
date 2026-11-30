@@ -33,14 +33,15 @@ import org.jetbrains.annotations.NotNull;
 public interface OperationSummaryProvider {
 
   /**
-   * Looks the operations up in one read. A mission shows its operation to everyone who may see the
-   * mission (REQ-ORG-032), so the lookup applies no read scope.
+   * Looks the operations up in one read. A mission names its operation to everyone who may see the
+   * mission (REQ-ORG-032), so the lookup applies no read scope and returns only the operation's id
+   * and name (REQ-MISSION-034).
    *
    * @param ids the operations
-   * @return each existing operation by id; an unknown id is absent
+   * @return the reference of each existing operation by id; an unknown id is absent
    */
   @NotNull
-  Map<UUID, MissionOperationSummary> operations(@NotNull Collection<UUID> ids);
+  Map<UUID, MissionOperationReferenceDto> operations(@NotNull Collection<UUID> ids);
 
   /**
    * Tells whether the caller may link a mission to the operation, by the operation's edit rule: a

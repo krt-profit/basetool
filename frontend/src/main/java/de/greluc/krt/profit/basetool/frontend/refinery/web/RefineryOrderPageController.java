@@ -584,7 +584,7 @@ public class RefineryOrderPageController {
       }
     } catch (Exception e) {
       SectionFallback.rethrowHandOff(e);
-      log.error("Refinery import relay failed (ajax)", e);
+      RefineryImportProxyController.logRelayFailure(log, "Refinery import relay failed (ajax)", e);
       model.addAttribute("importErrorKey", "refineryImport.error.failed");
     }
     populateCreateFormModel(model, form, principal);

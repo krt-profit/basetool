@@ -39,6 +39,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportEntryDto;
@@ -54,6 +58,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormaliz
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.FuzzyNameMatcher;
+import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -69,6 +74,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.json.JsonMapper;
@@ -81,6 +87,7 @@ class BlueprintImportServiceTest {
   private static final BlueprintExternalAliasSource SCMDB = BlueprintExternalAliasSource.SCMDB;
   private static final String LIGHT_GUID = "de20695c-eb2f-4b68-be6f-9806cbd205a7";
   private static final String HEAVY_GUID = "bef9cd69-24f0-434a-ba7a-2bf751228093";
+  private static final String LOG_MARKER = "SECRETMARKER06";
 
   @Mock private BlueprintProductService blueprintProductService;
   @Mock private BlueprintExternalAliasRepository aliasRepository;
@@ -862,6 +869,63 @@ class BlueprintImportServiceTest {
     assertEquals(2, result.skipped());
     verify(personalBlueprintRepository, never()).save(any());
     verifyNoInteractions(auditService);
+  }
+
+  @Test
+  void apply_learnedAliasLineNamesTheProductKeyButNeverTheExternalName() {
+    when(blueprintProductService.productsByNameKey())
+        .thenReturn(byName(List.of(product("calico legs tactical", "Calico Legs Tactical"))));
+    when(personalBlueprintRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+    List<ILoggingEvent> events =
+        logsOf(() ->
+            service.applyImport(
+                SUB,
+                List.of(
+                    new BlueprintImportResolutionDto(
+                        "Calico " + LOG_MARKER, "calico legs tactical", null, null))));
+
+    assertThat(LogLines.rendered(events))
+        .contains(
+            "Learned blueprint alias for productKey='calico legs tactical' ownerUserId=" + SUB)
+        .doesNotContain(LOG_MARKER);
+  }
+
+  @Test
+  void apply_unresolvableKeyIsSkippedWithoutLoggingTheClientValue() {
+    when(blueprintProductService.productsByNameKey())
+        .thenReturn(byName(List.of(product("arclight pistol", "Arclight Pistol"))));
+
+    List<ILoggingEvent> events =
+        logsOf(() ->
+            service.applyImport(
+                SUB, List.of(new BlueprintImportResolutionDto("Ghost", LOG_MARKER, null, null))));
+
+    assertThat(LogLines.rendered(events))
+        .contains("skipping an unresolvable product key for ownerUserId=" + SUB)
+        .doesNotContain(LOG_MARKER);
+  }
+
+  /**
+   * Runs {@code action} with the service's logger captured at DEBUG.
+   *
+   * @param action the service call under test
+   * @return the events the call logged
+   */
+  private static List<ILoggingEvent> logsOf(Runnable action) {
+    Logger logger = (Logger) LoggerFactory.getLogger(BlueprintImportService.class);
+    Level previous = logger.getLevel();
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    logger.setLevel(Level.DEBUG);
+    try {
+      action.run();
+    } finally {
+      logger.detachAppender(appender);
+      logger.setLevel(previous);
+    }
+    return appender.list;
   }
 
   @Test

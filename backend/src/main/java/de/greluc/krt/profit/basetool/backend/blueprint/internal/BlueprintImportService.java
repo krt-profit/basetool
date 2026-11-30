@@ -276,7 +276,8 @@ public class BlueprintImportService implements BlueprintImports {
       }
       ResolvedProduct product = productByKey.get(chosenKey);
       if (product == null) {
-        log.debug("Import apply: skipping unresolvable product key '{}'", chosenKey);
+        log.debug(
+            "Import apply: skipping an unresolvable product key for ownerUserId={}", ownerUserId);
         skipped++;
         continue;
       }
@@ -371,8 +372,7 @@ public class BlueprintImportService implements BlueprintImports {
     alias.setCreatedBy(ownerUserId.toString());
     aliasRepository.save(alias);
     log.info(
-        "Learned blueprint alias: external='{}' -> productKey='{}' by={}",
-        externalName,
+        "Learned blueprint alias for productKey='{}' ownerUserId={}",
         product.productKey(),
         ownerUserId);
     return true;

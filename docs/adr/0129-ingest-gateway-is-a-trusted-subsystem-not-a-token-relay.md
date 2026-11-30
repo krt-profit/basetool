@@ -180,3 +180,19 @@ exchange routes alone, where the member holds the reduced exchange authenticatio
 two import endpoints stay for the web's own uploads and refuse the header (`endpoint_not_bound`,
 REQ-SEC-029). The trusted-subsystem shape — the gateway's own token, the named member, the four
 guards — is unchanged. `BackendImportClient` is gone; the header constant lives in `ExchangeRelay`.
+
+## Amendment 2 — a login no longer lifts a recorded lock
+
+The liveness decision above let a revocation take effect "at the next sync pass, or immediately at
+the member's next login", and the login path implemented the second half by setting
+`enabled_in_keycloak` back to `true` on every token it reconciled. A token issued before the account
+was disabled — still valid for minutes, or served from the authorities cache — therefore undid a lock
+the sync had just recorded, and the flag stayed wrong until the next daily pass (security analysis
+2026-11-30, finding 04).
+
+1. **Only the roster sync writes `enabled_in_keycloak`.** The sync is the authoritative release: the
+   daily pass, or an admin's manual sync after re-enabling an account in Keycloak.
+2. **The login refuses a locked account** with `DisabledAccountException` (`401`, like a deleted
+   account under REQ-DATA-048) before it writes, activates or grants anything.
+3. **A departure evicts the cached authorities**, so a still-valid token of an account the sync just
+   saw disabled reaches the reconciliation and is refused on its next request (REQ-SEC-088).

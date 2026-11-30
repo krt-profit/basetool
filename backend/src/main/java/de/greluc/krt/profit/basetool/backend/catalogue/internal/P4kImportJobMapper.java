@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -93,7 +94,8 @@ public class P4kImportJobMapper {
     try {
       return objectMapper.readValue(resultJson, P4kImportResultDto.class);
     } catch (JacksonException e) {
-      log.warn("P4K import job: stored result_json could not be parsed — {}", e.getMessage());
+      log.warn(
+          "P4K import job: stored result_json could not be parsed ({})", ParseFailures.describe(e));
       return null;
     }
   }

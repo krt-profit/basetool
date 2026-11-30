@@ -141,11 +141,12 @@ score does not depend on it.
 
 **Every refusal tells the member why, in their language** (owner decision 2026-09-28). Each
 refusal of the preview carries a localised `detail` from `error.personalBlueprint.*` (backend:
-empty, too large, not JSON, no blueprint list, too many entries, a name that is too long, a broken
-envelope, another `formatVersion` major) or `personalInventory.blueprints.import.error.*` (the
-frontend proxy's own empty and too-large checks). Both proxies — the member's
-`/personal-inventory/blueprints/import/*` and the admin's `/admin/personal-blueprints/{sub}/import/*`
-— relay a backend refusal of the preview and of the apply as `application/problem+json` with its status, `code`, `detail` and
+empty, too large, not JSON or an entry of the wrong shape, no blueprint list, too many entries, a
+name that is too long, a broken envelope, another `formatVersion` major) or
+`personalInventory.blueprints.import.error.*` (the frontend proxy's own empty and too-large checks).
+Both proxies — the member's `/personal-inventory/blueprints/import/*` and the admin's
+`/admin/personal-blueprints/{sub}/import/*` — relay a backend refusal of the preview and of the
+apply as `application/problem+json` with its status, `code`, `detail` and
 `correlationId` (`BackendErrorResponses`), and the page's `krtFetch` call shows that `detail` in
 its error toast, the generic „Import fehlgeschlagen." only when there is none. *Until 2026-09-28
 the page showed the generic toast for every refusal and the proxies answered a backend refusal
@@ -212,6 +213,9 @@ entry level (`BlueprintExportEntryDto`):
   refusals to messages, and both proxies relay them as `problem+json` or answer their own checks
   with one (`ExchangeDraftControllerTest`, `PersonalBlueprintImportProxyControllerTest`,
   `AdminPersonalBlueprintsControllerTest`, `RelayedBackendStatusMvcTest`).
+- [x] An upload that is not JSON, or holds an entry of the wrong shape, is refused as unreadable
+  (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
+  *`BlueprintExportParserTest`.*
 - [x] A trimmed name longer than 255 characters is refused with its localised detail before the
   catalogue is read; a trimmed name of 255 characters imports.
   *`BlueprintImportServiceTest#preview_aTooLongNameIsRefusedBeforeTheCatalogueIsRead`,
@@ -230,7 +234,8 @@ entry level (`BlueprintExportEntryDto`):
 `preview_acceptsFullScmdbNetProfileExportIgnoringMissions`, `preview_skipsNotCompletedScmdbNetEntries`,
 `preview_acceptsBareArrayOfScmdbNetEntries`, the name-length and fuzzy-budget tests above),
 `FuzzyNameMatcherTest`, `ExchangeDraftControllerTest`
-(`theWebImportReadsTheEnvelopeAndStillTheOldExport`) · **Code:** `BlueprintExportFileDto`,
+(`theWebImportReadsTheEnvelopeAndStillTheOldExport`), `BlueprintExportParserTest` · **Code:**
+`BlueprintExportFileDto`,
 `BlueprintExportEntryDto`, `BlueprintExportParser#parse` (called from `BlueprintImportService`),
 `BlueprintUploadPreviewService` (the envelope), `BlueprintImportService#previewEntries`,
 `BlueprintFuzzySearch`, `kernel/FuzzyNameMatcher`, `blueprint/api/BlueprintMetricNames` ·
