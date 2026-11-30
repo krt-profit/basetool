@@ -19,11 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
-import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationCommand;
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
