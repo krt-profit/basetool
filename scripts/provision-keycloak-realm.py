@@ -243,7 +243,8 @@ class ClientSpec:
     `fields` are converged on every run; `create_only` is written only on creation. List fields
     are unions: missing entries are added, extra ones reported, and `withheld_*` entries removed
     wherever found; `withheld_scope_reasons` names why for one scope, else `withheld_scope_reason`,
-    when set, for the scopes instead of `withheld_reason`. With `exact_mappers`, every client-level protocol mapper not in `mappers` is
+    when set, for the scopes instead of `withheld_reason`; `withheld_redirect_uri_reasons` names
+    why for one redirect URI instead of `withheld_reason`. With `exact_mappers`, every client-level protocol mapper not in `mappers` is
     removed instead of reported. `withheld_service_account_roles` are taken back from the service
     account wherever it holds them, for `withheld_service_account_reason`. `value_env` names the
     environment variable that supplies a confidential client's credential; only that name is ever printed. `credential_hint`, when set,
@@ -261,6 +262,7 @@ class ClientSpec:
     create_only: dict = field(default_factory=dict)
     withheld_scopes: list[str] = field(default_factory=list)
     withheld_redirect_uris: list[str] = field(default_factory=list)
+    withheld_redirect_uri_reasons: dict[str, str] = field(default_factory=dict)
     withheld_web_origins: list[str] = field(default_factory=list)
     withheld_reason: str = ""
     withheld_scope_reason: str = ""
@@ -330,6 +332,7 @@ _STANDARD_DEFAULT = ["acr", "basic", "email", "profile", "roles", "web-origins"]
 _STANDARD_OPTIONAL = ["address", "microprofile-jwt", "offline_access", "organization", "phone"]
 _OPTIONAL_WITHOUT_OFFLINE = [s for s in _STANDARD_OPTIONAL if s != OFFLINE_ACCESS]
 _NO_OFFLINE_SESSION = "offline sessions are for the exchange clients only, ADR-0202 amendment 5"
+_EXACT_CALLBACK_ONLY = "the web login returns to its exact callback only, ADR-0202 amendment 11"
 
 _CONFIDENTIAL_ATTRIBUTES = {
     "backchannel.logout.revoke.offline.tokens": "false",
@@ -457,7 +460,7 @@ def client_specs(
                 "oauth2.jwt.authorization.grant.enabled": "false",
                 "oidc.ciba.grant.enabled": "false",
                 "pkce.code.challenge.method": "S256",
-                "post.logout.redirect.uris": f"{public_origin}/*##{public_origin}",
+                "post.logout.redirect.uris": public_origin,
                 "standard.token.exchange.enabled": "false",
                 "saml.assertion.signature": "false",
                 "saml.authnstatement": "false",
@@ -469,9 +472,10 @@ def client_specs(
                 "saml.server.signature": "false",
                 "saml_force_name_id_format": "false",
             },
-            redirect_uris=[f"{public_origin}/*", f"{public_origin}/login/oauth2/code/keycloak"],
+            redirect_uris=[f"{public_origin}/login/oauth2/code/keycloak"],
             web_origins=[public_origin],
-            withheld_redirect_uris=["http://frontend:18081/*"],
+            withheld_redirect_uris=["http://frontend:18081/*", f"{public_origin}/*"],
+            withheld_redirect_uri_reasons={f"{public_origin}/*": _EXACT_CALLBACK_ONLY},
             withheld_web_origins=["http://frontend:18081"],
             withheld_reason="compose-internal origin retired 2026-09-22",
             default_scopes=["email", "extractor-ingest", "profile", "web-origins"],
@@ -1331,9 +1335,8 @@ class Planner:
         for origin in missing_origins:
             changes.append(Change(f"+ web origin {origin}", lambda: None))
         for uri in retired_redirects:
-            changes.append(
-                Change(f"- redirect URI {uri} withheld ({spec.withheld_reason})", lambda: None)
-            )
+            reason = spec.withheld_redirect_uri_reasons.get(uri, spec.withheld_reason)
+            changes.append(Change(f"- redirect URI {uri} withheld ({reason})", lambda: None))
         for origin in retired_origins:
             changes.append(
                 Change(f"- web origin {origin} withheld ({spec.withheld_reason})", lambda: None)

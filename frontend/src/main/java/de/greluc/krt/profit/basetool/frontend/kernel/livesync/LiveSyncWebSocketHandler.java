@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
 import de.greluc.krt.profit.basetool.logging.LogSafe;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -41,6 +42,8 @@ import java.util.function.LongSupplier;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.event.EventListener;
+import org.springframework.session.events.SessionDestroyedEvent;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -126,6 +129,13 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
   public static final String ATTR_SUBJECT = "livesync.subject";
 
   /**
+   * Session-attribute key ({@link String}) holding the id of the HTTP session the handshake ran
+   * under; when that session ends, {@link #onHttpSessionEnded} closes the socket. Public so the
+   * interceptor can populate it.
+   */
+  public static final String ATTR_HTTP_SESSION_ID = "livesync.httpSessionId";
+
+  /**
    * Maximum concurrent {@code /ws/sync} sockets per user; a refused socket is closed with {@link
    * #SOCKET_CAP_EXCEEDED}.
    */
@@ -158,7 +168,8 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
    * Session-attribute key ({@link Instant}) holding the expiry of the access token captured at
    * handshake. Once it has lapsed, a socket holding a room whose class needs a check is closed with
    * {@link #TOKEN_EXPIRED} by the re-authorization sweep, and any other socket by its next
-   * subscribe to a topic it has not subscribed to. Public so the interceptor can populate it.
+   * subscribe to a topic it has not subscribed to. A socket holding a checked room without one is
+   * closed by the sweep as well. Public so the interceptor can populate it.
    */
   public static final String ATTR_TOKEN_EXPIRES_AT = "livesync.tokenExpiresAt";
 
@@ -292,6 +303,21 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
   }
 
   /**
+   * Closes the sockets of an HTTP session that ended — a logout, an expiry or a termination — with
+   * {@link #TOKEN_EXPIRED}, so none keeps receiving a room's changes past the session it was opened
+   * under (REQ-FE-015).
+   *
+   * @param event the ended session
+   */
+  @EventListener
+  public void onHttpSessionEnded(@NotNull SessionDestroyedEvent event) {
+    int closed = sessions.closeSessionsOf(event.getSessionId(), TOKEN_EXPIRED);
+    if (closed > 0) {
+      log.debug("Live-sync closed {} socket(s) of an ended HTTP session", closed);
+    }
+  }
+
+  /**
    * Reports whether the handler admits sockets.
    *
    * @return {@code true} until {@link #closeAllForRestart()}
@@ -330,7 +356,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
     try {
       node = objectMapper.readTree(message.getPayload());
     } catch (JacksonException e) {
-      log.debug("Discarding malformed live-sync message", e);
+      log.debug("Discarding malformed live-sync message ({})", ParseFailures.describe(e));
       return;
     }
     String type = textValue(node, "type");

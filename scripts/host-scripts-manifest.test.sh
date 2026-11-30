@@ -314,7 +314,7 @@ scenario_the_promotion_compares_the_manifests() {
   check "promote.yml runs host-scripts-manifest.sh compare" grep -q 'scripts/host-scripts-manifest.sh compare' "${wf}"
   check "promote.yml reads both manifests from the config image" grep -q '/config/host-scripts.sha256' "${wf}"
   check "promote.yml offers the host_scripts_installed confirmation" grep -q '^      host_scripts_installed:$' "${wf}"
-  check "the approval waits for the host-scripts job" grep -qE '^    needs: \[validate-inputs, scan, host-scripts\]$' "${wf}"
+  check "the approval waits for the host-scripts job" grep -qE '^    needs: \[validate-inputs, resolve, scan, host-scripts\]$' "${wf}"
 }
 
 scenario_list_names_real_unique_files

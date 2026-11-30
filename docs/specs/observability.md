@@ -237,9 +237,15 @@ gateway log alone:
 - **401 / 403** — `DEBUG` and `WARN` respectively, per the same expected-noise reasoning the backend
   applies; see REQ-API-004 for the response shape.
 - **Backend refusal** — the exchange relay logs an answer it cannot pass on at `WARN` with the backend
-  path and status (`ExchangeRelay`); a refusal with a registry code reaches the client without a
-  gateway line, since the backend already logged it. *(The `/v1` relay's `DEBUG` line for a backend
-  4xx went with the routes on 2026-09-28.)*
+  path and status (`ExchangeRelay`), and an unreachable backend with the path and the exception class.
+  The path is logged **without its query** and with UUID and numeric segments collapsed to `{id}`
+  (`ObservationPrivacy.scrub`): the query carries cursors, which encode ids and exact timestamps, time
+  windows and unit, material and bank-account ids, none of which reaches a log line; the route
+  template is the `exchangeRoute` MDC field. A refusal with a registry code reaches the client
+  without a gateway line, since the backend already logged it. *(The `/v1` relay's `DEBUG` line for a
+  backend 4xx went with the routes on 2026-09-28.)* **Enforced by:** `ExchangeRelayTest` (a relayed
+  answer, an unreadable answer, a backend 5xx and an unreachable backend, each with a marker in the
+  query).
 
 **The accepted payload's shape is logged, its content never is.** Before relaying, the gateway
 records `schemaVersion`, the producing tool/version and the order / goods-row / source-image counts
@@ -340,6 +346,34 @@ known-sensitive value at the call site, `LogSafe` removes structure-breaking cha
 logger sees the value; a value that is both sensitive and user-supplied needs a masker **and**
 `LogSafe`. Sanitising is not a licence — a value forbidden by REQ-OBS-004 (callsign, name, e-mail,
 token, client IP) stays forbidden after passing through it.
+
+**Business input is not logged at all where an event code says enough.** A line about a member's
+import or form names what happened and the server's own identifiers — the product key the server
+resolved, the owner's `sub`, a count — never the text the member supplied: the blueprint import's
+learned-alias line names the product key and the owner, not the external name, and an unresolvable
+product key or an unparseable `receivedAt` is skipped without being named.
+
+**A parse failure is logged by its class and position, never by its message.** Jackson's message
+quotes the token or value it could not read — a member's upload, a form's JSON row carrier, a socket
+frame, a request body, or stored data that can hold names — and no masker can tell such a quote from
+structure. Every site that parses text a user supplied, or data stored from it, logs
+`ParseFailures.describe(…)` from `logging-support` instead of the exception or its message: the
+exception's class (for a wrapper, also its Jackson cause's class), the line and column, and the
+property path, in which a property name renders only when it is an identifier and the unknown name
+an `UnrecognizedPropertyException` reports never does (`?`). The sites are the backend's blueprint
+and ship-list upload parsers (a record of the wrong shape is refused like invalid JSON, `400`, not
+`500`), the unreadable-body `400` (`RequestProblemHandlers`, fields `rootCause` and `parseFailure`),
+stored notification parameters and stored P4K import results; the frontend's refinery-extract upload
+and its relay, the mission form's planning rows and operation id, a malformed live-sync frame, and a
+JSON failure of any backend call (`BackendErrorMapper`, which also hands on its exception without the
+cause, so no later stack trace prints the message). A parser that reads server-built objects or a
+classpath resource keeps its stack trace. **Enforced by:** `ParseFailuresTest` (`logging-support`);
+`BlueprintExportParserTest`, `FleetExportParserTest`, `BlueprintImportServiceTest`,
+`GlobalExceptionHandlerUnreadableBodyLogTest`, `NotificationParamsCodecTest`,
+`P4kImportJobMapperTest` (backend); `RefineryImportFailureLogTest`,
+`MissionWriteControllerFailureLogTest`, `LiveSyncWebSocketHandlerTest`, `BackendErrorMapperTest`
+(frontend) — each feeds a marker as the free text or the unreadable token and asserts that it
+reaches no captured line, neither its message nor its throwable (`LogLines` in `test-support`).
 
 **The levels of the lines added in the 2026-08 logging audit**, with the reasoning that fixed each
 one. The governing rule is the one stated above: anything a client or an attacker can trigger at will
@@ -570,6 +604,12 @@ Loki over the 30 days to 2026-10-12, the backend's 4xx WARN lines were `ACCESS_D
 `BAD_REQUEST` 4, `PRODUCTION_ALLOCATION` 4, `MASS_CHANGE_CONFIRMATION_REQUIRED` 2 and
 `OWNER_ORG_UNIT_REQUIRED` 1: no other refusal is frequent or ambiguous enough to need a reason.
 **Enforced by:** `DomainRefusalLogLineTest` and `DomainProblemContractTest`.
+
+**No exception message that quotes input, and no query string.** A name can reach a log line through
+the text a parser quotes or through a relayed query, not only through a field logged on purpose. A
+parse failure is therefore logged by its class, position and property path (REQ-OBS-001, *A parse
+failure is logged by its class and position*), and a relayed path without its query (REQ-OBS-001,
+*Backend refusal*). **Enforced by:** the tests listed there.
 
 **A session id is a token.** Whoever holds a Spring session id holds the session and the OAuth2
 tokens stored in it, so it is never logged verbatim either. Where a line needs to correlate the
@@ -871,11 +911,14 @@ not silent — so the only detector was a human reading a log export.
 
 **The masks that must exist are gate-enforced too.** The same checker fails when the
 `keycloak_mask` block lacks its `identity_provider_identity=` or e-mail stage, the `keycloak-stdout`
-match lacks `identity_provider_identity=`, or the `edge` match lacks the stages that cut the query
-string from an nginx error line's `request:`, `upstream:` and `referrer:` fields (`REQUIRED_MASKS`).
+match lacks `identity_provider_identity=`, the `edge` match lacks the stages that cut the query
+string from an nginx error line's `request:`, `upstream:` and `referrer:` fields, or the
+`host_credential_mask` block lacks its `password` stage (`REQUIRED_MASKS`).
 The edge access log needs no mask: its `krt_no_query` format never writes a query string
 (REQ-OBS-010). The error log is not formattable in nginx, and every warn line it writes — an upstream
-timeout, a buffered body, a rate-limit refusal — quotes the full request.
+timeout, a buffered body, a rate-limit refusal — quotes the full request. The edge masks those three
+fields itself before the first durable write (REQ-OBS-010, ADR-0426); the `edge` stages here are
+the second line of defence and produce the same `?***`, so a line passes them unchanged.
 
 > [!warning] Corrected 2026-09-20
 > Eight of the fourteen replace stages were written the regexp-substitution way and had been since
@@ -931,11 +974,16 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   owner-approved data-protection decision (2026-07-02) for security monitoring and abuse
   detection; it is conditioned on the privacy-policy extension (`shell/privacy.html` + DE/EN
   bundles) that ships with the Phase-2 PR, and Loki is deliberately excluded from backups so
-  the GFS retention cannot silently extend those 31 days (ADR-0072). Since ADR-0162 the native
-  edge writes access and error lines to its container stdout (`app="edge"`), which reaches Loki
-  through the container-stdout source and is deliberately **not** in `container_mask`'s selectors —
-  the client IPs are the point of the stream. The NPM-era `npm-access` / `npm-error` file tails were
-  removed from `config.alloy` on 2026-09-20.
+  the GFS retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
+  tails pass `loki.process.host_credential_mask`, which masks the value of every `NAME=value`
+  argument whose name holds `password`, `passwd`, `secret` or `token`: `sudo`'s `COMMAND=` and
+  auditd's `EXECVE` record quote a command line verbatim, so a credential typed as an argument
+  would otherwise be stored. The runbooks never put one there (REQ-OPS-012). Since ADR-0162 the native
+  edge writes access lines to its container stdout and error lines, query values already masked
+  inside the container (ADR-0426), to its stderr; the journal holds both as one stream
+  (`app="edge"`), which reaches Loki through the container-stdout source and is deliberately
+  **not** in `container_mask`'s selectors — the client IPs are the point of the stream. The NPM-era
+  `npm-access` / `npm-error` file tails were removed from `config.alloy` on 2026-09-20.
 - **Edge-adjacent operational container stdout** (`app="acme"`, the certificate client of
   ADR-0162) — operational lines only, **no client IPs or usernames**, so no shipper masking and not
   part of the 31-day IP-retention set. The NPM stdout stream (`app="npm"`) it replaces has had no
@@ -1252,16 +1300,34 @@ The monitoring plane ingests four log streams **including client IPs / usernames
 [#936](https://github.com/krt-profit/basetool/issues/936), ADR-0072) for security monitoring and
 abuse detection:
 
-- **Edge access/error log** (`app="edge"`) — the native edge's stdout since ADR-0162, one stream for
-  all public vhosts, client IPs included (edge 4xx/5xx rates, scan/probe detection; per-vhost
+- **Edge access/error log** (`app="edge"`) — the native edge's container output since ADR-0162:
+  the access log on stdout, the error log on stderr, which the journal and Loki hold as one stream
+  for all public vhosts, client IPs included (edge 4xx/5xx rates, scan/probe detection; per-vhost
   questions are answered from the line's own host field, since NPM's per-proxy-host files are gone).
   Until 2026-09-20 this was the NPM access-log file tail. The access log uses the `krt_no_query`
   format (`docker/edge/nginx.conf`): the combined layout with the query string and fragment cut
   from the request target and the referrer, plus `$host` at the end, so a search term — the admin
   person search sends a name as `?q=` — never reaches the log. `scripts/check-edge-nginx.sh` fails
   when an `access_log` uses another format or the format names `$request`, `$request_uri`, `$args`,
-  `$query_string` or `$http_referer`. The error log still quotes a refused request in full; it is
-  written only for the rare request the rate limiter rejects.
+  `$query_string` or `$http_referer`.
+
+  **The error log is redacted inside the container, before its first durable write** (ADR-0426).
+  nginx writes an error line for every refused body, rate-limit refusal, buffered body and upstream
+  failure, and quotes the request line, the upstream URL and the referrer in it — queries included:
+  person searches, handoff ids, the OIDC `code` and `state`, the logout's `id_token_hint`. Podman's
+  journald driver keeps the container's stderr for 31 days and rsyslog copies it, so a mask at the
+  shipper alone is too late. `render-and-run.sh` therefore starts nginx (`error_log stderr warn`,
+  nginx stays PID 1) with its stderr on a FIFO that `error-log-filter.sh` reads through
+  `redact-error-log.awk` onto the container's stderr: the `request:`, `upstream:` and `referrer:`
+  fields keep their path and `?`, the rest of the query becomes `***` — the shape the Alloy `edge`
+  stages produce, which stay as the second line of defence, so dashboards and alerts read the same
+  lines. A filter that exits is restarted after a second and says so on stderr; with no filter at
+  all nginx keeps serving (a write without a reader fails with `EPIPE`) and `healthcheck.sh` turns
+  the container unhealthy (`ContainerUnhealthy`). The configuration is tested with the container's
+  own stderr before nginx starts, so a start that fails on it says why. `check-edge-nginx.sh` holds
+  the filter to recorded line shapes and asserts on a running edge that a refused request's error
+  line reaches stderr with its query and referrer masked, that a killed filter is restarted, that a
+  reload keeps the error log on the filter, and that a missing filter turns the healthcheck red.
 - **SSH / host-auth logs** (`app="host-auth"`) — Debian's `/var/log/auth.log` or, on the RHEL
   family, `/var/log/secure`; `config.alloy` tails both names under `/hostlog`, and on a given host
   exactly one exists (REQ-OBS-019): failed-auth spikes, invalid users, sudo failures, successful
@@ -1306,6 +1372,9 @@ Binding conditions on this retention:
   size cap. The bootstrap role sets `MaxRetentionSec=31d` and an explicit `SystemMaxUse=4G`
   (`tasks/27-observability.yml`); a size cap that binds first deletes sooner, which stays inside the
   approved retention.
+- **No query value of an edge line reaches any copy** (ADR-0426). The access log never writes one,
+  and the error log is masked inside the container before it reaches stderr, so the journal,
+  `/var/log/messages` and Loki hold only `?***`; client addresses are retained as approved above.
 - **Every host-side file copy is held inside the 31 days as well** (since 2026-11-22). rsyslog's
   `imjournal` copies the whole journal into `/var/log/messages` — the edge's access log and
   HAProxy's connection log with every client address among it — and writes `/var/log/secure`,

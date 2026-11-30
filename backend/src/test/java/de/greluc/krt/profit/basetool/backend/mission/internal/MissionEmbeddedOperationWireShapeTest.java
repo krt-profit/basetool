@@ -23,42 +23,37 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionListDto;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationDto;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary;
-import de.greluc.krt.profit.basetool.backend.operation.internal.OperationDto;
-import de.greluc.krt.profit.basetool.backend.operation.internal.OperationStatus;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
+import de.greluc.krt.profit.basetool.backend.operation.internal.OperationReferenceDto;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.RecordComponent;
-import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Pins the wire shape of the operation a mission DTO embeds: the field names, their order and their
- * values, whatever Java type carries them (plan §7.6 P4-4).
+ * Pins the wire shape of the operation a mission DTO names: exactly the operation's id and name, in
+ * the list row and in the detail for admins and peers alike, described by the {@code
+ * OperationReferenceDto} schema of the OpenAPI document (REQ-MISSION-034).
  */
 class MissionEmbeddedOperationWireShapeTest {
 
   private static final UUID OPERATION_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
 
-  private static final UUID UNIT_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+  private static final MissionOperationReferenceDto REFERENCE =
+      new MissionOperationReferenceDto(OPERATION_ID, "Op");
 
   private static final String EXPECTED_JSON =
-      "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"name\":\"Op\","
-          + "\"description\":\"Desc\",\"status\":\"ACTIVE\","
-          + "\"owningSquadron\":{\"id\":\"22222222-2222-2222-2222-222222222222\","
-          + "\"name\":\"Unit\",\"shorthand\":\"U\"},\"version\":3,"
-          + "\"createdAt\":\"2026-10-01T10:00:00Z\",\"updatedAt\":\"2026-10-02T10:00:00Z\","
-          + "\"payoutPreliminary\":null}";
+      "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"name\":\"Op\"}";
 
-  private static final String EXPECTED_ORDER =
-      "id,name,description,status,owningSquadron,version,createdAt,updatedAt,payoutPreliminary";
+  private static final String SCHEMA_REF = "#/components/schemas/OperationReferenceDto";
 
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   @Test
-  void theEmbeddedOperationKeepsItsFieldNamesOrderAndValues() {
+  void aListRowNamesItsOperationByIdAndNameOnly() {
     MissionListDto row =
         new MissionListDto(
             UUID.randomUUID(),
@@ -72,52 +67,81 @@ class MissionEmbeddedOperationWireShapeTest {
             null,
             null,
             Boolean.TRUE,
-            MissionOperationDto.of(summary()),
+            REFERENCE,
             null,
             null,
             0L,
             false,
             1L);
 
-    String json = mapper.writeValueAsString(row);
-
-    assertThat(mapper.readTree(json).get("operation").toString()).isEqualTo(EXPECTED_JSON);
+    assertThat(operationJson(row)).isEqualTo(EXPECTED_JSON);
   }
 
   @Test
-  void theEmbeddedOperationHasTheComponentsOfTheOperationEndpointInTheSameOrder() {
-    RecordComponent list = component(MissionListDto.class, "operation");
-    RecordComponent full = component(MissionDto.class, "operation");
+  void theDetailNamesItsOperationByIdAndNameOnlyForAdminsAndPeersAlike() {
+    MissionDto detail = detail();
 
-    assertThat(full.getType()).isEqualTo(list.getType());
-    assertThat(names(list.getType())).isEqualTo(EXPECTED_ORDER);
-    assertThat(names(OperationDto.class)).isEqualTo(EXPECTED_ORDER);
+    assertThat(operationJson(detail)).isEqualTo(EXPECTED_JSON);
+    assertThat(operationJson(new MissionPeerRedactor().cleanupMissionForPeer(detail)))
+        .isEqualTo(EXPECTED_JSON);
   }
 
   @Test
-  void anOwnerlessOperationEmbedsNoSquadron() {
-    MissionOperationDto dto =
-        MissionOperationDto.of(
-            new MissionOperationSummary(
-                OPERATION_ID, "Op", null, "PLANNED", null, null, null, 0L, null, null));
+  void bothMissionDtosCarryTheReferenceTheirOpenApiSchemaDescribes() throws NoSuchFieldException {
+    for (Class<?> dto : List.of(MissionDto.class, MissionListDto.class)) {
+      RecordComponent operation = component(dto, "operation");
 
-    assertThat(dto.owningSquadron()).isNull();
-    assertThat(dto.status()).isEqualTo("PLANNED");
-    assertThat(dto.payoutPreliminary()).isNull();
+      assertThat(operation.getType()).isEqualTo(MissionOperationReferenceDto.class);
+      assertThat(dto.getDeclaredField("operation").getAnnotation(Schema.class).ref())
+          .isEqualTo(SCHEMA_REF);
+    }
+    assertThat(names(MissionOperationReferenceDto.class))
+        .containsExactly("id", "name")
+        .isEqualTo(names(OperationReferenceDto.class));
   }
 
-  private static MissionOperationSummary summary() {
-    return new MissionOperationSummary(
-        OPERATION_ID,
-        "Op",
-        "Desc",
-        OperationStatus.ACTIVE.name(),
-        UNIT_ID,
-        "Unit",
-        "U",
-        3L,
-        Instant.parse("2026-10-01T10:00:00Z"),
-        Instant.parse("2026-10-02T10:00:00Z"));
+  private String operationJson(Object dto) {
+    return mapper.readTree(mapper.writeValueAsString(dto)).get("operation").toString();
+  }
+
+  private static MissionDto detail() {
+    return new MissionDto(
+        UUID.randomUUID(),
+        "Mission",
+        null,
+        null,
+        "PLANNED",
+        null,
+        null,
+        null,
+        null,
+        null,
+        Boolean.FALSE,
+        null,
+        null,
+        List.of(),
+        REFERENCE,
+        null,
+        null,
+        false,
+        false,
+        1L,
+        1L,
+        1L,
+        1L,
+        0,
+        0,
+        null,
+        1L,
+        null,
+        null,
+        1L,
+        List.of(),
+        1L,
+        List.of(),
+        1L,
+        null,
+        1L);
   }
 
   private static RecordComponent component(Class<?> type, String name) {
@@ -127,8 +151,7 @@ class MissionEmbeddedOperationWireShapeTest {
         .orElseThrow();
   }
 
-  private static String names(Class<?> type) {
-    return String.join(
-        ",", Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList());
+  private static List<String> names(Class<?> type) {
+    return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList();
   }
 }

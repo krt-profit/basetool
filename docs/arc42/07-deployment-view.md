@@ -139,6 +139,11 @@ Consequences worth stating:
   key, remain `PodmanArgs=`.
 - **The edge publishes on loopback only** and is pinned with `ip=` on every network it joins, so
   the set of addresses haproxy's PROXY header can arrive from is finite (§11.5c).
+- **The edge's error log is redacted inside the container** (ADR-0426): nginx stays PID 1 with its
+  stderr on a FIFO, and a small filter (`error-log-filter.sh`, `redact-error-log.awk`) masks query
+  values before the journal sees a line; the unit's health command (`healthcheck.sh`) checks the
+  filter beside the loopback health listener. Buffered request bodies use the second tmpfs,
+  `/var/cache/nginx` (`mode=1777`), never `/tmp`.
 - **No vhost reaches the backend.** The edge joins `net-proxy-frontend`, `-keycloak`, `-ingest` and
   `-grafana`, and since #2672 nothing else: `net-proxy-api` and the vhost that used it are deleted,
   so there is no route from the edge to the backend's `11261` connector or its `11271` management

@@ -102,8 +102,9 @@ public class User extends AbstractEntity<UUID> {
 
   /**
    * The Keycloak account's {@code enabled} flag as of the last roster sync (ADR-0129), distinct
-   * from the presence flag {@link #inKeycloak}. Read only by the acting-member liveness guard;
-   * defaults to {@code true} so a row not yet synced is not locked out.
+   * from the presence flag {@link #inKeycloak}. Written only by the roster sync; while it is {@code
+   * false} the login path refuses every token of the account and the acting-member guard refuses to
+   * act for it (REQ-SEC-088). Defaults to {@code true} so a row not yet synced is not locked out.
    */
   @Column(name = "enabled_in_keycloak", nullable = false)
   private boolean enabledInKeycloak = true;

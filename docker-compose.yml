@@ -846,7 +846,8 @@ services:
         hard: 65536
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
-      - /var/cache/nginx:rw,noexec,nosuid,size=64m
+      # The runtime mounts a tmpfs root-owned; 1777 lets uid 101 create its body buffers here.
+      - /var/cache/nginx:rw,noexec,nosuid,size=64m,mode=1777
     deploy:
       resources:
         limits:
@@ -862,7 +863,7 @@ services:
       EDGE_ADMIN_ALLOW: ${EDGE_ADMIN_ALLOW:-}
       EDGE_GRAFANA_UPSTREAM_VERIFY: ${EDGE_GRAFANA_UPSTREAM_VERIFY:-off}
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      test: ["CMD", "sh", "/etc/nginx/edge/healthcheck.sh"]
       interval: 30s
       timeout: 5s
       retries: 3

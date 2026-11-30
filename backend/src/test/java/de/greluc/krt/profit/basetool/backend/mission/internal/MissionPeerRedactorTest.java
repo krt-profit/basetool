@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionDto;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionStepDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnitDto;
@@ -119,6 +120,7 @@ class MissionPeerRedactorTest {
     assertThat(redacted.canManageManagers()).isFalse();
     assertThat(redacted.description()).isEqualTo("secret plan");
     assertThat(redacted.owningSquadron()).isEqualTo(squadron);
+    assertThat(redacted.operation()).isEqualTo(full.operation()).isNotNull();
     assertThat(redacted.steps()).isSameAs(steps);
     MissionParticipantDto cleaned = redacted.participants().iterator().next();
     assertThat(cleaned.user().email()).isNull();
@@ -303,7 +305,7 @@ class MissionPeerRedactorTest {
         Set.of(participant),
         assignedUnits,
         List.of(),
-        null,
+        new MissionOperationReferenceDto(UUID.randomUUID(), "Op Nord"),
         owner,
         Set.of(new UserReferenceDto(UUID.randomUUID(), "mgr", "Mgr", "Mgr", 8)),
         managing,

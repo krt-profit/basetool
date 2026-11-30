@@ -24,6 +24,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationService;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEvent;
+import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.UserRolesChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitCascadeService;
@@ -72,7 +73,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * token's {@code realm_access} claim grants nothing (REQ-SEC-088). Each miss syncs the local user
  * via {@link UserReconciliationService#syncUser(Jwt)}, retrying optimistic-lock conflicts up to
  * {@value #MAX_SYNC_ATTEMPTS} times before rejecting with {@link AuthenticationServiceException}. A
- * committed role change evicts the member's cached authorities.
+ * committed role change, deletion or departure evicts the member's cached authorities; a deleted or
+ * disabled account is refused by the reconciliation and nothing is cached for it.
  */
 @Component
 @Slf4j
@@ -266,6 +268,19 @@ public class CustomJwtGrantedAuthoritiesConverter
    */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onAccountErased(@NonNull AccountErasedEvent event) {
+    evict(event.userId());
+  }
+
+  /**
+   * Drops every cached authority set of a departed member once the departure is committed, so a
+   * still-valid token of an account disabled in Keycloak reaches the reconciliation again and is
+   * refused instead of being served from the cache (REQ-SEC-088).
+   *
+   * @param event the committed departure
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void onMemberDeparted(@NonNull MemberDepartedEvent event) {
+    roleChanges.incrementAndGet();
     evict(event.userId());
   }
 

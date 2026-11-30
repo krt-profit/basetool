@@ -1,9 +1,10 @@
 name: Re-tag a signature-verified digest
 
 description: >
-  Resolves <image>:<source-tag> to its manifest digest, cosign-verifies that digest against this
-  repository's release-images.yml keyless identity, and moves <image>:<target-tag> onto it. The
-  promotion step shared by promote.yml (:stable) and promote-testing.yml (:testing).
+  Takes the manifest digest the caller pinned, or resolves <image>:<source-tag> to one,
+  cosign-verifies that digest against this repository's release-images.yml keyless identity, and
+  moves <image>:<target-tag> onto it. The promotion step shared by promote.yml (:stable) and
+  promote-testing.yml (:testing).
 
 inputs:
   module:
@@ -12,6 +13,13 @@ inputs:
   source-tag:
     description: The tag whose digest is promoted (e.g. "1.4.3", "sha-abc1234", "stable").
     required: true
+  source-digest:
+    description: >-
+      The manifest digest (sha256:…) the caller resolved once for the whole run. When set, the
+      action never reads source-tag again, so a tag moved after that resolution cannot change what
+      is verified and re-tagged; source-tag then only names the release in the summary.
+    required: false
+    default: ''
   target-tag:
     description: The rolling tag to move onto that digest ("stable" or "testing").
     required: true
@@ -49,8 +57,18 @@ runs:
       env:
         IMAGE: ${{ inputs.registry }}/${{ inputs.owner }}/basetool-${{ inputs.module }}
         VERSION: ${{ inputs.source-tag }}
+        PINNED: ${{ inputs.source-digest }}
       run: |
         set -euo pipefail
+        if [ -n "${PINNED}" ]; then
+          if ! [[ "${PINNED}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::source-digest '${PINNED}' is not a sha256 manifest digest" >&2
+            exit 1
+          fi
+          echo "digest=${PINNED}" >> "$GITHUB_OUTPUT"
+          echo "Source: ${IMAGE}@${PINNED} (pinned by the caller for ${VERSION})"
+          exit 0
+        fi
         DIGEST=""
         for attempt in 1 2 3; do
           if DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{.Manifest.Digest}}'); then

@@ -190,9 +190,14 @@ sudo chown deploy:deploy /etc/basetool/deploy/backup.env && sudo chmod 0600 /etc
 
 ### 5. Initialize the repository
 
+Run restic as `deploy` and let that process read `backup.env` itself. The secrets then live only in
+restic's environment; the command line, which `sudo` logs to the auth log and auditd records with
+every `execve`, names the file and never a value. **Never** expand the file into the command line
+(`env $(… backup.env | xargs) restic …`): that writes the repository password into the auth log,
+the audit log and Loki.
+
 ```bash
-sudo -u deploy env RESTIC_CACHE_DIR=/var/cache/basetool/restic \
-  $(sudo grep -v '^#' /etc/basetool/deploy/backup.env | xargs) restic init   # one-time (backup.sh inits only a repository that does not exist)
+sudo -u deploy bash -c 'set -a; . /etc/basetool/deploy/backup.env; set +a; RESTIC_CACHE_DIR=/var/cache/basetool/restic exec restic "$@"' restic init   # one-time (backup.sh inits only a repository that does not exist)
 ```
 
 ### 6. Start the timers
@@ -466,7 +471,8 @@ A restore with **no** compromise suspected keeps the restored secrets as-is.
 
 ## Routine operations
 
-- **List / inspect:** `sudo -u deploy env RESTIC_CACHE_DIR=/var/cache/basetool/restic $(sudo grep -v '^#' /etc/basetool/deploy/backup.env | xargs) restic snapshots`.
+- **List / inspect** (the file is read inside the `deploy` process, as in step 5 of the setup):
+  `sudo -u deploy bash -c 'set -a; . /etc/basetool/deploy/backup.env; set +a; RESTIC_CACHE_DIR=/var/cache/basetool/restic exec restic "$@"' restic snapshots`.
 - **Rotate the Nextcloud credential:** create a new app password in Nextcloud, update
   `/etc/basetool/deploy/rclone.conf`, revoke the old token. A host compromise is contained by revoking this one
   token (`REQ-OPS-012`).

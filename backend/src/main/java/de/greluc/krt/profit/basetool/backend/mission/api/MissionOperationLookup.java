@@ -23,16 +23,19 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** The mission module's lookup of an operation summary, memoised for the running transaction. */
+/**
+ * The mission module's lookup of the operation a mission belongs to, memoised for the running
+ * transaction.
+ */
 public interface MissionOperationLookup {
 
   /**
-   * Returns the operation a mission belongs to; the first miss in a transaction loads every
-   * operation the missions of the persistence context belong to in one read.
+   * Returns the reference to the operation a mission belongs to; the first miss in a transaction
+   * loads every operation the missions of the persistence context belong to in one read.
    *
    * @param operationId the operation
-   * @return the operation's summary, or {@code null} when it does not exist
+   * @return the operation's id and name, or {@code null} when it does not exist
    */
   @Nullable
-  MissionOperationSummary operation(@NotNull UUID operationId);
+  MissionOperationReferenceDto operation(@NotNull UUID operationId);
 }

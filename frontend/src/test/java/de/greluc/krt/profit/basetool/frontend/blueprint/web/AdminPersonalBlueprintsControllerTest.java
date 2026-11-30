@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.support.RealBackendApiClient;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -47,7 +48,9 @@ import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
@@ -77,8 +80,12 @@ class AdminPersonalBlueprintsControllerTest {
     server.start();
     WebClient webClient = WebClient.builder().baseUrl(server.url("/").toString()).build();
     backendApiClient = RealBackendApiClient.mockExecutingOver(webClient);
+    StaticMessageSource messages = new StaticMessageSource();
+    messages.addMessage(BlueprintExportUploadGate.EMPTY_KEY, Locale.getDefault(), "Leere Datei.");
+    messages.addMessage(BlueprintExportUploadGate.TOO_LARGE_KEY, Locale.getDefault(), "Zu gross.");
     controller =
-        new AdminPersonalBlueprintsPageController(new BlueprintBackendClient(backendApiClient));
+        new AdminPersonalBlueprintsPageController(
+            new BlueprintBackendClient(backendApiClient), new BlueprintExportUploadGate(messages));
   }
 
   @AfterEach
@@ -207,6 +214,59 @@ class AdminPersonalBlueprintsControllerTest {
     assertEquals(HttpStatus.BAD_REQUEST, refused.getStatusCode());
     assertEquals(
         "Die Datei ist kein lesbares JSON.", ((Map<?, ?>) refused.getBody()).get("detail"));
+  }
+
+  @Test
+  void previewImport_refusesAnOversizedUploadWithItsLocalisedMessageUnread() {
+    MultipartFile file =
+        new MockMultipartFile(
+            "file",
+            "big.json",
+            "application/json",
+            new byte[(int) BlueprintExportUploadGate.MAX_EXPORT_BYTES + 1]);
+
+    ResponseEntity<Object> refused = controller.previewImport(TARGET, file);
+
+    assertEquals(HttpStatus.CONTENT_TOO_LARGE, refused.getStatusCode());
+    assertEquals(MediaType.APPLICATION_PROBLEM_JSON, refused.getHeaders().getContentType());
+    assertEquals("UPLOAD_TOO_LARGE", ((Map<?, ?>) refused.getBody()).get("code"));
+    assertEquals("Zu gross.", ((Map<?, ?>) refused.getBody()).get("detail"));
+    assertEquals(0, server.getRequestCount(), "an oversized upload must not be relayed");
+  }
+
+  @Test
+  void previewImport_forwardsAnUploadOfExactlyTheCap() throws Exception {
+    server.enqueue(
+        new MockResponse()
+            .setResponseCode(200)
+            .setHeader("Content-Type", "application/json")
+            .setBody(
+                "{\"total\":0,\"matched\":0,\"matchedByAlias\":0,\"suggested\":0,\"unmatched\":0,"
+                    + "\"alreadyOwned\":0,\"entries\":[]}"));
+    MultipartFile file =
+        new MockMultipartFile(
+            "file",
+            "full.json",
+            "application/json",
+            new byte[(int) BlueprintExportUploadGate.MAX_EXPORT_BYTES]);
+
+    ResponseEntity<Object> response = controller.previewImport(TARGET, file);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(server.takeRequest(1, TimeUnit.SECONDS), "the upload at the cap is relayed");
+  }
+
+  @Test
+  void previewImport_refusesAnEmptyUploadWithItsLocalisedMessageUnread() {
+    MultipartFile file =
+        new MockMultipartFile("file", "empty.json", "application/json", new byte[0]);
+
+    ResponseEntity<Object> refused = controller.previewImport(TARGET, file);
+
+    assertEquals(HttpStatus.BAD_REQUEST, refused.getStatusCode());
+    assertEquals("VALIDATION_FAILED", ((Map<?, ?>) refused.getBody()).get("code"));
+    assertEquals("Leere Datei.", ((Map<?, ?>) refused.getBody()).get("detail"));
+    assertEquals(0, server.getRequestCount(), "an empty upload must not be relayed");
   }
 
   @Test

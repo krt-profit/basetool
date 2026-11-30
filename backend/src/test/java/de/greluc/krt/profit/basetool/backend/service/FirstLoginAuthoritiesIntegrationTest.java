@@ -20,10 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
+import de.greluc.krt.profit.basetool.backend.identity.api.DisabledAccountException;
+import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakUserDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationService;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRegistrationService;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.identity.internal.AssignableRole;
@@ -64,6 +68,7 @@ class FirstLoginAuthoritiesIntegrationTest {
   @Autowired private UserRegistrationService userRegistrationService;
   @Autowired private UserRoleAssignmentService userRoleAssignmentService;
   @Autowired private TermsAcceptanceService termsAcceptanceService;
+  @Autowired private UserReconciliationService userReconciliationService;
   @Autowired private JdbcTemplate jdbcTemplate;
 
   /** Subjects this class created, so the shared container is left as it was found. */
@@ -189,6 +194,30 @@ class FirstLoginAuthoritiesIntegrationTest {
     userRoleAssignmentService.change(id, AssignableRole.BANK_EMPLOYEE, true, 0L);
 
     assertThat(authorities(jwt)).contains(Roles.authority(Roles.BANK_EMPLOYEE));
+  }
+
+  @Test
+  @DisplayName(
+      "an account the roster sync saw disabled is refused at once, and only the sync lifts it")
+  void aDisabledAccountIsRefusedOnTheWarmCacheAndOnlyTheSyncLiftsTheLock() {
+    UUID id = storedMember("disabled-member", Roles.KRT_MEMBER);
+    Jwt jwt = tokenFor(id, "disabled-member", List.of());
+    assertThat(authorities(jwt)).contains(Roles.authority(Roles.KRT_MEMBER));
+
+    userReconciliationService.syncUser(
+        new KeycloakUserDto(id, "disabled-member", "disabled-member@example.test", false, null));
+
+    assertThatThrownBy(() -> authorities(jwt))
+        .as("the cached authorities were evicted and the reconciliation refuses the token")
+        .isInstanceOf(DisabledAccountException.class);
+    assertThat(userRepository.findById(id).orElseThrow().isEnabledInKeycloak())
+        .as("a token never lifts the lock")
+        .isFalse();
+
+    userReconciliationService.syncUser(
+        new KeycloakUserDto(id, "disabled-member", "disabled-member@example.test", true, null));
+
+    assertThat(authorities(jwt)).contains(Roles.authority(Roles.KRT_MEMBER));
   }
 
   @Test

@@ -74,8 +74,11 @@ existing, already-validated digest to `:stable`. The app images, the `basetool-c
 and the `basetool-keycloak-spi` provider-JAR bundle are promoted **in lock-step**, so the compose
 file, the Keycloak provider JAR and the image versions the host applies always match each other.
 
-A promotion passes four gates before it flips `:stable`. Gate (1) is the **vulnerability** gate —
-Trivy scans the three app images at the digest the requested tag resolves to, on both architectures,
+A promotion passes four gates before it flips `:stable`, all of them on **one list of digests**: the
+`resolve` job turns the requested tag into the five manifest digests once, and no later job reads
+the tag again, so a tag moved during the run cannot change what is scanned, approved, verified and
+re-tagged. Gate (1) is the **vulnerability** gate —
+Trivy scans the three app images at those digests, on both architectures,
 and a fixed HIGH/CRITICAL finding fails the run before a reviewer is ever asked
 ([REQ-OPS-024](#req-ops-024--a-promotion-is-gated-on-the-promoted-digests-vulnerability-scan)).
 Gate (2) is the **human-approval** gate — a dedicated
@@ -119,6 +122,10 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
   run creates exactly one deployment record (no phantom "Inactive" badge on the repo home page).
 - [ ] The `promote` job cosign-verifies the resolved digest against the release-images identity
   before re-tagging; an image not signed by our own release pipeline cannot be promoted.
+- [ ] Only the `resolve` job reads the version tag. `scan`, `host-scripts`, `verify`,
+  `same-revision`, `promote` and `sync-testing` take each digest from its `digests` output
+  (`retag-verified-digest` with `source-digest`); `scripts/check-promote-digest-pinning.py` fails
+  `repo-lint.yml` otherwise.
 - [ ] A `scan` job runs ahead of `approve` and fails the run on a fixed HIGH/CRITICAL finding in any
   of the three app images, on either architecture, unless `allow_vulnerable` was set (REQ-OPS-024).
 - [ ] A run dispatched from any ref other than `refs/heads/main` fails in `validate-inputs`, before
@@ -126,7 +133,7 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
 - [ ] No job in `promote.yml` or `promote-testing.yml` holds `id-token: write`; permissions are
   declared per job, and only the re-tagging jobs hold `packages: write`.
 
-**Enforced by:** `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`environment`, cosign gate) · **Runbook:** `docs/deployment.md` → *Promoting to production*
+**Enforced by:** `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`resolve`, `environment`, cosign gate) · `scripts/check-promote-digest-pinning.py` · **Runbook:** `docs/deployment.md` → *Promoting to production*
 
 > Non-production environments are fed by their own channel and their own tag — see
 > [REQ-OPS-022](#req-ops-022--non-production-environments-are-fed-by-their-own-promotion-channel).
@@ -1978,7 +1985,9 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 `promote.yml` scans the digest it is about to promote and **fails on a fixed HIGH/CRITICAL
 finding** in any of the three app images, on either architecture, before the human-approval gate is
-reached. The scan uses settings **identical** to the advisory scan in `release-images.yml`
+reached. "The digest it is about to promote" is literal: the scan legs read their digest from the
+`resolve` job's output, the same value `verify` checks and `promote` re-tags, never from the tag
+(ADR-0155 Amendment 1). The scan uses settings **identical** to the advisory scan in `release-images.yml`
 (`severity: HIGH,CRITICAL`, `ignore-unfixed: true`), so the Security tab and the gate can never
 disagree about what counts.
 
@@ -2026,9 +2035,9 @@ that is not production — gating it would make the bypass routine and wear it o
 
 - [ ] The three app images' runtime stages carry `apk upgrade --no-cache`, because pinning a
   current base digest is measurably not enough to pass this gate.
-- [ ] The `scan` job runs on `needs: validate-inputs` and `approve` runs on `needs: [validate-inputs, scan]`,
-  so a reviewer is only asked about an image that passed — or about one whose bypass the approval
-  step states.
+- [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
+  `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
+  listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
   to both.
 - [ ] `TRIVY_PLATFORM` is pinned to the matrix platform on both legs — the pushed artifact is an OCI
@@ -2041,7 +2050,8 @@ that is not production — gating it would make the bypass routine and wear it o
   approval record and a bypass note in the step summary.
 - [ ] `promote-testing.yml` is unchanged and remains ungated.
 
-**Enforced by:** `.github/workflows/promote.yml` (`scan`) · `.github/workflows/release-images.yml`
+**Enforced by:** `.github/workflows/promote.yml` (`resolve`, `scan`) ·
+`scripts/check-promote-digest-pinning.py` · `.github/workflows/release-images.yml`
 (the advisory twin, whose settings this gate mirrors) · **Runbook:** `docs/deployment.md` →
 *Promoting to production* · **Decision:** ADR-0155
 
@@ -2634,7 +2644,8 @@ there.
   empty. A realm in shape produces no write at all.
 - **Additive.** An object only the target realm has is reported and left alone. The exceptions are
   owner decisions, each named in the script — the retired Android client (below), the
-  retirements of 2026-09-22 (below), every client-level protocol mapper on `basetool-sc-extractor` and on a
+  retirements of 2026-09-22 (below), the frontend's wildcard callback (below, ADR-0202 amendment
+  11), every client-level protocol mapper on `basetool-sc-extractor` and on a
   third-party client (2026-09-28, ADR-0202 amendment 4), and `offline_access` on
   `basetool-frontend`, `backend-service`, `basetool-ingest-gateway` and `grafana` (2026-09-28,
   ADR-0202 amendment 5) — and the scope lists of a client the same run created.
@@ -2659,6 +2670,13 @@ there.
   its two loopback wildcard redirect URIs (`REQ-INGEST-002`); `basetool-frontend`'s
   `http://frontend:18081` redirect URI and web origin. Gone from production since the owner-approved provisioner apply of 2026-09-23;
   the testing realm keeps them until it is provisioned.
+- **`basetool-frontend` returns to its exact callback only** (owner decision, ADR-0202 amendment
+  11, `REQ-SEC-091`): its only redirect URI is `<--public-origin>/login/oauth2/code/keycloak` and its
+  only post-logout target the bare `<--public-origin>`. The former `<--public-origin>/*` is withheld
+  — a planned `- redirect URI <origin>/* withheld (the web login returns to its exact callback only,
+  ADR-0202 amendment 11)` line wherever found, never reported as “not in the production shape” —
+  and the post-logout attribute converges like every attribute. Production narrows on the owner's
+  next apply (`docs/deployment.md` → *Narrowing the web login's callbacks*).
 - **`basetool-frontend` carries `baseUrl` = `<--public-origin>/`** (2026-09-25, ADR-0202
   amendment 3, `REQ-SEC-071`) — an added field, not in the 2026-09-22 production snapshot, so that
   Keycloak's error pages for the web login link back to the app. Production carries it, equal to
@@ -2719,6 +2737,10 @@ there.
   diffs only in the lines its header lists as environment-specific.
 - [ ] `provision-keycloak-realm.test.sh` section 8: against a realm still carrying the entries
   retired on 2026-09-22, the plan removes exactly those and a second apply is empty.
+- [x] Section 26: a `basetool-frontend` with the former `<origin>/*` redirect URI and the
+  `<origin>/*##<origin>` post-logout list plans exactly the withheld wildcard and the narrowed
+  attribute, writes nothing in the dry run, is left with the exact callback and the bare origin by
+  the apply, and a second apply sends no write.
 - [x] Section 13: a passwordless policy with `requireResidentKey` = `Yes` converges to
   `not specified` and keeps its entity name, signature algorithms, user verification and passkey
   switch; the stub, like Keycloak, ignores a WebAuthn policy update without its `RpEntityName` and
@@ -2898,7 +2920,8 @@ record.
 
 **Acceptance**
 
-- [ ] `promote.yml` re-tags nothing before every artifact verified and all five share one revision.
+- [ ] `promote.yml` re-tags nothing before every artifact verified and all five share one revision,
+  and verifies, compares and re-tags the digests its `resolve` job published, not the tag.
 - [ ] `deploy.sh` neither pulls nor applies when the target images' revision labels differ or one
   is missing, and leaves no `failed.digests` record.
 - [ ] Differing labels inside the grace exit 0 without a deploy-failure stamp; past the grace, and
@@ -3775,6 +3798,22 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325).
   `.github/trivy/ignore.yaml` with its id, the `purls` or `paths` it is limited to, a `statement`
   why it does not apply and an `expired_at` no more than six months ahead; from that day on the
   scan fails on it again.
+- **The third-party runtime images are scanned too.** The same workflow, also on pull requests that
+  touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
+  monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
+  exporters, lego) and runs Trivy over each digest. Each `Scan image (<image>)` job writes the
+  number of `HIGH,CRITICAL` findings with and without a fix to the run summary and, outside pull
+  requests, the fixed ones as SARIF under `trivy-image-<image>`. The image scan is advisory: a
+  finding never fails it, because a digest moves only with the upstream rebuild, while a job that
+  cannot scan counts as a failed scheduled scan. The project's own images are gated at promotion
+  instead (REQ-OPS-024).
+- **Grafana's bundled data sources meet their minimum versions.** `scripts/check-monitoring-configs.sh`
+  starts the pinned Grafana image and refuses one whose bundled data source plugins fall below
+  `monitoring/grafana/plugin-minimums.json` (the Prometheus data source at least `13.2.6`, which fixes
+  CVE-2026-106472; Grafana `13.3.2` bundles `13.2.7`), so a Grafana bump cannot bring an older plugin
+  back unnoticed. The check starts the image with plugin preinstall off and anonymous admin on a
+  loopback port, so it reads the versions the digest bundles, not a catalog download: a Grafana
+  with egress and preinstall on may fetch a newer catalog version at startup.
 - **Dependabot alerts** report a new advisory against `main` between scans.
 
 **Acceptance**
@@ -3787,6 +3826,10 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325).
   MEDIUM finding of the backend SBOM once MEDIUM is included.
 - [ ] *Dependency review* and every `Scan (<target>)` job pass on the pull request that introduces
   them.
+- [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<image>)` job whose summary
+  counts fixed and unfixed `HIGH,CRITICAL` findings.
+- [ ] A bundled Grafana data source below its minimum version fails the monitoring config check
+  (`check-monitoring-configs.test.sh`).
 
 **Enforced by:** `.github/workflows/dependency-submission.yml` ·
 `.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
