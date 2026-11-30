@@ -537,4 +537,28 @@ class ExchangeRelayResponses {
     }
     return answer.body(problem);
   }
+
+  /**
+   * Answers that a store the exchange needs is full or unreachable.
+   *
+   * @param code the code
+   * @param detail the detail
+   * @param retryAfterSeconds the {@code Retry-After}
+   * @return {@code 503} with {@code Retry-After}
+   */
+  @NotNull
+  ResponseEntity<?> unavailable(
+      @NotNull String code, @NotNull String detail, long retryAfterSeconds) {
+    ProblemDetail problem =
+        Problems.of(
+            loggingProperties,
+            HttpStatus.SERVICE_UNAVAILABLE,
+            HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+            code,
+            detail);
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
 }
