@@ -36,7 +36,8 @@ import org.springframework.data.repository.query.Param;
 /**
  * The reads and writes of the loaner reconciler on the {@code ship} table (REQ-HANGAR-035,
  * REQ-HANGAR-036): the members' own ships as the grant rule reads them, their loaner rows, the
- * insert of a new loaner against the unique index, and the per-member loaner lock.
+ * insert of a new loaner against the unique index, the per-member loaner lock, and the possible
+ * former loaners a new loaner points to (REQ-HANGAR-043).
  */
 interface LoanerRowRepository extends Repository<Ship, UUID> {
 
@@ -128,6 +129,24 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   List<UUID> findLoanerOwners();
 
   /**
+   * Lists the members' possible former loaners of the given types (REQ-HANGAR-015, REQ-HANGAR-043):
+   * own ships an import locked to {@code PLEDGE} that carry no pledge id. An import-locked ship
+   * reads as {@code PLEDGE}, so none of them reads as bought in-game.
+   *
+   * @param owners the members, not empty
+   * @param shipTypeIds the loaner types, not empty
+   * @return one row per such ship
+   */
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.hangar.internal"
+          + ".LoanerRowRepository$FormerLoaner(s.id, s.owner.id, s.shipType.id) FROM Ship s"
+          + " WHERE s.owner.id IN :owners AND s.shipType.id IN :shipTypeIds"
+          + " AND s.originLocked = TRUE AND s.pledgeId IS NULL AND"
+          + ShipRepository.NOT_LOANER)
+  List<FormerLoaner> findFormerLoaners(
+      @Param("owners") Collection<UUID> owners, @Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
+  /**
    * Counts one member's loaners.
    *
    * @param owner the member
@@ -209,4 +228,13 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
    * @param shipTypeId the loaner type
    */
   record LoanerRow(@NotNull UUID shipId, @NotNull UUID ownerId, @NotNull UUID shipTypeId) {}
+
+  /**
+   * One own ship of a member that is probably a former loaner an import created.
+   *
+   * @param shipId the ship
+   * @param ownerId the member
+   * @param shipTypeId the ship's type, a loaner type
+   */
+  record FormerLoaner(@NotNull UUID shipId, @NotNull UUID ownerId, @NotNull UUID shipTypeId) {}
 }

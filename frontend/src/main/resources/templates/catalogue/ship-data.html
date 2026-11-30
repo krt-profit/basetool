@@ -12,6 +12,10 @@
     <th:block sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
         <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='hangar.catalog', eyebrowKey='nav.group.operations', titleText=#{nav.hangar_data}, actions=~{::ship-data-actions})}">
             <th:block th:ref="ship-data-actions">
+                <a class="btn btn-ghost" th:href="@{/admin/loaner-matrix}" data-testid="ship-data-loaner-matrix">
+                    <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-list"/></svg>
+                    <span th:text="#{admin.loanerMatrix.title}">Loaner-Matrix</span>
+                </a>
                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id='ship-data-menu', items=~{::ship-data-menu-items})}">
                     <th:block th:ref="ship-data-menu-items">
                         <button type="button" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
@@ -61,11 +65,15 @@
 
         <div id="ship-types-results" class="card card--flush">
             <th:block th:fragment="shipTypesResults">
+            <th:block th:if="${loaners != null and !loaners.available()}">
+                <div th:replace="~{kernel/fragments/components :: alert('warning', 'shipdata.loaners.unavailable', null)}"></div>
+            </th:block>
             <div class="table-responsive" th:unless="${#lists.isEmpty(shipTypes)}">
                 <table id="shipTypesTable" class="data-table data-table--stack">
                     <thead>
                         <tr>
                             <th th:text="#{ship.shiptype.name}">Name</th>
+                            <th th:text="#{shipdata.loaners}">Loaner</th>
                             <th th:text="#{ship.shiptype.description}">Beschreibung</th>
                             <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)" th:text="#{general.action}">Aktion</th>
                         </tr>
@@ -87,6 +95,7 @@
                                     </span>
                                 </div>
                             </td>
+                            <td th:replace="~{catalogue/fragments/ship-data-loaners :: cell(${loaners}, ${st.id})}">Loaner</td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
                                 <form th:action="@{/ship-data/ship-types/{id}/visibility(id=${st.id})}" method="post"
@@ -102,7 +111,7 @@
                            class="sd-concept" th:id="${conceptRowId}" hidden data-testid="ship-type-concept-row"
                            th:with="override=${st.conceptOverride != null ? st.conceptOverride : T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto).AUTOMATIC}">
                         <tr>
-                            <td colspan="3">
+                            <td colspan="4">
                                 <div class="sd-concept__body">
                                     <span class="sd-concept__label" th:text="#{shipdata.concept.title}">Konzeptschiff</span>
                                     <div class="sd-concept__setting" data-testid="ship-type-concept-setting"

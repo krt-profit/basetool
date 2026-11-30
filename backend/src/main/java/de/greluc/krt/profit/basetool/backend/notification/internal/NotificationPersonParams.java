@@ -79,6 +79,7 @@ final class NotificationPersonParams {
           "kindCode",
           "loanersAdded",
           "loanersRemoved",
+          "loanerTypes",
           "location",
           "lots",
           "markCode",

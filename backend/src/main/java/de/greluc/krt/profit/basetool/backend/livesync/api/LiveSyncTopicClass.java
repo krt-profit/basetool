@@ -42,7 +42,11 @@ public enum LiveSyncTopicClass {
    */
   INVENTORY_ALL("inventory", false, "inventory_all"),
 
-  /** Shared member-readable catalogue enrichment and reference-data room. */
+  /**
+   * Shared member-readable catalogue enrichment and reference-data room: the backend pokes {@code
+   * catalogue} after a committed source write and {@code loaners} after a change of what grants
+   * what (REQ-ADMIN-001).
+   */
   CATALOGUE("catalogue", false, "catalogue"),
 
   /**
@@ -181,7 +185,7 @@ public enum LiveSyncTopicClass {
   public Set<String> allowedSections() {
     return switch (this) {
       case INVENTORY_ALL -> INVENTORY_ALL_SECTIONS;
-      case CATALOGUE -> Set.of("catalogue");
+      case CATALOGUE -> Set.of("catalogue", "loaners");
       case CATALOGUE_ADMIN -> CATALOGUE_ADMIN_SECTIONS;
       case ORDER ->
           Set.of(

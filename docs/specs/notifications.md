@@ -116,6 +116,7 @@ is the notification-engine view of it; the linked requirement is canonical.
 | `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` | `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN` | V291 | `EVENT_RECIPIENT` (the member); one per bulk action that moved several ships, with the `count` | REQ-HANGAR-008, REQ-HANGAR-012 |
 | `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN` | V419 | `EVENT_RECIPIENT` (the member); one per bulk action that changed the origin of several ships, with the `count`, never the origin | REQ-HANGAR-008, REQ-HANGAR-018 |
 | `HANGAR_CHANGED_BY_CATALOGUE` | `HANGAR_CHANGED_BY_CATALOGUE` | V461 | `EVENT_RECIPIENT` (the member), actor excluded; one per member and catalogue trigger that made held ship types concept ships or flight ready or changed the member's loaners, with the type names `conceptShips`, `flightReady`, `loanersAdded` and `loanersRemoved` and the coded `markCode` (the types part and the loaners part joined by `_`); mutable | REQ-HANGAR-030, REQ-HANGAR-036 |
+| `HANGAR_POSSIBLE_FORMER_LOANERS` | `HANGAR_POSSIBLE_FORMER_LOANERS` | V467 | `EVENT_RECIPIENT` (the member), actor **not** excluded; one per member and reconcile other than the member's own hangar import that gave the member loaner types of which they own ships an import locked to Pledge without a pledge id, naming those types in `loanerTypes`; mutable | REQ-HANGAR-043 |
 | `LOANER_MATRIX_REVISION_WAITING` | `LOANER_MATRIX_REVISION_WAITING` | V464 | `ROLE` `ADMIN` (the actor excluded); when a loaner matrix revision starts waiting, with the stamp `revision`, the count `open` and the coded `reasonCode` `OPEN_TEXTS` / `ROW_THRESHOLD`; supersedes the earlier waiting notice; mutable | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
 | `LOANER_MATRIX_REVISION_APPLIED` | none (no rule) | — | supersedes `LOANER_MATRIX_REVISION_WAITING` | [REQ-HANGAR-033](hangar-loaner-matrix.md) |
 | `BLUEPRINT_CHANGED_BY_ADMIN` | `BLUEPRINT_CHANGED_BY_ADMIN` | V280 | `EVENT_RECIPIENT` (the member); coded `changeCode` | REQ-HANGAR-008 |
@@ -1484,7 +1485,7 @@ it is about when the viewer can open it. `NotificationViewDto.href` is set by
 | `LOANER_MATRIX_REVISION_WAITING` | admins: `/admin/loaner-matrix` |
 | `INVENTORY_TRANSFERRED_TO_USER`, `INVENTORY_TRANSFERRED_FROM_USER`, `INVENTORY_BOOKED_OUT_BY_OTHER`, `INVENTORY_POOL_CHANGED_BY_OTHER` | `/inventory?storage=my` (the notice names a source row, not the recipient's) |
 | `INVENTORY_STOCK_LEVEL_LOW` | `/inventory/stock-levels` |
-| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE` | `/hangar` |
+| `HANGAR_SHIP_ASSIGNED`, `HANGAR_FITTED_RESET`, `HANGAR_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN`, `HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN`, `HANGAR_CHANGED_BY_CATALOGUE`, `HANGAR_POSSIBLE_FORMER_LOANERS` | `/hangar` |
 | `BLUEPRINT_CHANGED_BY_ADMIN`, `BLUEPRINT_PURGED_BY_ADMIN` | `/personal-inventory/blueprints` |
 | `ACCOUNT_DELETION_REQUEST_DECLINED` | `/profile#profile-deletion-host` |
 | `ACCOUNT_DELETION_REQUESTED` | admins: `/admin/deletion-requests?focus={member id}` |

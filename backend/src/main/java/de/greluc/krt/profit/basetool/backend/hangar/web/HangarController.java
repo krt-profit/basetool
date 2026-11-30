@@ -552,9 +552,11 @@ public class HangarController {
    *
    * @param jwt caller's JWT — its {@code sub} claim becomes the new rows' owner id
    * @param file uploaded export file
-   * @param choices the member's choices for ambiguous names, sent with a repeated import of the
-   *     same file, or {@code null} on a first import (REQ-HANGAR-019)
-   * @return import summary: the counts, the unmatched names and the ambiguous names with options
+   * @param choices the member's choices for ambiguous names and possible loaners, sent with a
+   *     repeated import of the same file, or {@code null} on a first import (REQ-HANGAR-015,
+   *     REQ-HANGAR-019)
+   * @return import summary: the counts, the unmatched names, the ambiguous names with options and
+   *     the possible loaners, possible former loaners and added loaners
    */
   @PostMapping("/import/ships")
   @PreAuthorize("isAuthenticated()")
@@ -565,7 +567,9 @@ public class HangarController {
       @RequestPart(value = "choices", required = false) @Valid @Nullable
           HangarImportChoicesDto choices) {
     return hangarImportService.importShips(
-        userService.getUserIdFromJwt(jwt), file, choices == null ? List.of() : choices.choices());
+        userService.getUserIdFromJwt(jwt),
+        file,
+        choices == null ? HangarImportChoicesDto.NONE : choices);
   }
 
   /**

@@ -333,8 +333,9 @@ web, naming its client (REQ-AUDIT-005):
   adds `loaners=n` to the bulk summary (REQ-HANGAR-042); delete (`HANGAR_SHIP_DELETED`, with the
   number of mission units detached), empty own hangar (`HANGAR_EMPTIED`), import of a hangar or
   Fleetview export (`HANGAR_IMPORTED`, only when it created or updated ships; created / updated /
-  already present / unmatched / ambiguous counts, never pledge values or names — REQ-HANGAR-015,
-  REQ-HANGAR-019), the officer's fitted reset (`HANGAR_FITTED_RESET`, only when it cleared a
+  already present / unmatched / ambiguous counts and the loaner counts `possibleLoaners`,
+  `possibleLoanersOwned`, `formerLoaners` and `loanersAdded`, never pledge values or names —
+  REQ-HANGAR-015, REQ-HANGAR-019), the officer's fitted reset (`HANGAR_FITTED_RESET`, only when it cleared a
   flag; count and whether all units were in scope), a member's home location for every ship
   (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
   loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details

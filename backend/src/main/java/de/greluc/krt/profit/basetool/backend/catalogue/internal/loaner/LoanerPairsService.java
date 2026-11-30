@@ -106,6 +106,28 @@ public class LoanerPairsService {
   }
 
   /**
+   * Reads the pairs of the column „Loaner" on {@code /ship-data} in one batch (REQ-ADMIN-001), the
+   * hidden types included: for a member the pairs that grant now, without marks; for an
+   * administrator every pair the tab lists, each with its mark.
+   *
+   * @param withMarks whether the reader is an administrator
+   * @return the pairs by granting type, then by loaner, as the tab orders them
+   */
+  @Transactional(readOnly = true)
+  public @NotNull List<ShipTypeLoanerPairDto> shipDataPairs(boolean withMarks) {
+    return grantingTypes().stream()
+        .flatMap(granting ->
+            granting.pairs().stream()
+                .filter(pair -> withMarks || pair.grants())
+                .map(pair ->
+                    new ShipTypeLoanerPairDto(
+                        granting.shipType(),
+                        pair.loanerType(),
+                        withMarks ? LoanerPairMark.of(pair) : null)))
+        .toList();
+  }
+
+  /**
    * Collects the types the tab lists: every concept ship, and every type an override set to grant
    * or not to grant names as granting.
    *

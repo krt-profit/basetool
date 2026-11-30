@@ -527,7 +527,9 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
    (the effective pairs a member's ship types grant: the revision's pairs without those an
    administrator set to *Do not grant*, plus those set to *Grant*) and `PossibleLoanerTypes`
    (every resolved pair), always through the current mappings, so a mapping edit or a pair
-   override takes effect at once.
+   override takes effect at once. `/ship-data` reads the pairs of the tab „Paare"
+   (`LoanerPairsService`) once per list for its column „Loaner", and every trigger announces
+   `loaners` in the global catalogue room so its open pages follow (REQ-ADMIN-001).
 6. **A rollback.** An administrator puts an earlier kept revision in force again after a danger
    confirmation that shows its dry run (`LoanerRevisionImpacts`); `LoanerMatrixApplications`
    records the application with `mode=ROLLBACK` and runs steps 3 and 5 as for any apply. It holds
@@ -535,6 +537,7 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
 
 Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-matrix.md),
 [REQ-P4K-081](../specs/p4k-catalogue.md),
+[REQ-ADMIN-001](../specs/admin-catalog-completeness.md),
 [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md).
 
 ## 6.19 The loaners follow a trigger
@@ -558,7 +561,9 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    loaners. A catalogue trigger gets the totals back through `LoanerGrantsObserver` (6.17, step 5),
    whose second hangar implementation, `HangarLoanerGrantsLiveSync`, refreshes the unit hangar
    room of every unit holding a concept ship, whose box „Nicht flugbereit" names what it grants
-   (REQ-HANGAR-013).
+   (REQ-HANGAR-013). A member who newly holds loaner types of which they own ships an import
+   locked without a pledge id gets one `HANGAR_POSSIBLE_FORMER_LOANERS` from `FormerLoaners`, on
+   every trigger but the hangar import.
 5. **The daily repair.** The scheduled job `loaner_reconcile` (`LoanerRepairRun`) runs the same
    plan and apply for every member who holds a loaner or a granting ship, one member per
    transaction under the member-side locks of step 1, with the trigger `REPAIR` and the system as
@@ -568,6 +573,14 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    member would then hold twice goes, the one already held stays (`LoanerMerges`); the account
    merge reconciles the surviving account afterwards, and the ship-type merge reads the matrix
    through the moved mappings and reconciles every affected member (REQ-HANGAR-041).
+7. **The hangar import.** A CCU Game Fleetview upload first sets aside one entry of each possible
+   loaner type the file lists (`ImportLoaners`, through `catalogue.api.PossibleLoanerTypes`
+   restricted to the file's types), matches and creates the rest, reconciles the member with the
+   trigger `IMPORT` and returns the possible loaners, the loaners added and the possible former
+   loaners the upload left unexplained; a second run with the member's choices imports a chosen
+   possible loaner as an own ship.
 
 Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
+[REQ-HANGAR-015 and -019](../specs/personal-hangar-overview.md),
+[REQ-HANGAR-043](../specs/hangar-notifications.md),
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md).

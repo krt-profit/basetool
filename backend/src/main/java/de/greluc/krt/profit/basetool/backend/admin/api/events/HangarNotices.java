@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The notices that tell a member somebody else or the catalogue changed their hangar or blueprints
- * in bulk or on their behalf (REQ-HANGAR-007, -008, -030), built from scalars so they can be
+ * in bulk or on their behalf (REQ-HANGAR-007, -008, -030, -043), built from scalars so they can be
  * delivered after the commit.
  */
 public final class HangarNotices {
@@ -190,6 +190,30 @@ public final class HangarNotices {
     params.put("loanersRemoved", String.join(NAME_SEPARATOR, loanersRemoved));
     return builder(
             NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE, HANGAR_ENTITY_TYPE, memberId, actor)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * A reconcile outside the member's own import gave the member loaners of types they own ships of
+   * that an import locked and that carry no pledge id, probably loaners an earlier import created
+   * as ships (REQ-HANGAR-043).
+   *
+   * @param memberId the hangar's owner, the single recipient
+   * @param loanerTypes the names of those loaner types, in display order
+   * @param actor who started the reconcile
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent possibleFormerLoaners(
+      @NotNull UUID memberId, @NotNull Collection<String> loanerTypes, @NotNull ActorRef actor) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("loanerTypes", String.join(NAME_SEPARATOR, loanerTypes));
+    return builder(
+            NotificationEventType.HANGAR_POSSIBLE_FORMER_LOANERS,
+            HANGAR_ENTITY_TYPE,
+            memberId,
+            actor)
         .renderParams(params)
         .build();
   }

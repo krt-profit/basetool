@@ -427,6 +427,23 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 - **Concept ships.** Every format adds a holdable concept ship (REQ-P4K-080, REQ-P4K-081) through
   the name stages of REQ-HANGAR-019, created like any other ship: locked to `PLEDGE` and not fitted.
   The catalogue alone marks a concept ship; no cap beyond the entry limit applies to them.
+- **Possible loaners (CCU Game Fleetview only).** After resolving names, the import sets aside at
+  most one entry of each *possible loaner type*, preferring one without a name of its own, then
+  matches and creates the rest as above. The possible loaner types are CCU Game's reading of the
+  applied loaner matrix revision restricted to the file's own types: the loaner types of every
+  resolved pair whose ship type the file lists (`PossibleLoanerTypes`, the same function as
+  `possibleLoaners` of the matrix route, REQ-HANGAR-032), whatever the grant rule (REQ-HANGAR-034)
+  and the pair overrides say, so a Mustang Alpha beside an Arena Commander ship counts too. CCU
+  Game's hard-coded pairs (Carrack → URSA Rover and the like) are not copied; what they add imports
+  as an own ship. A possible loaner creates nothing in the first run; the member may import it as
+  an own ship with the choice of REQ-HANGAR-019. Nothing is remembered, so every run proposes
+  afresh. No other format is recognised: Fleetyards lists loaners only when the member shows them.
+- **Possible former loaners.** A candidate is an own ship (not `LOANER`, not `IN_GAME`) an import
+  locked to `PLEDGE` that carries no pledge id and that no entry of the upload matched, of a type
+  the upload set aside a possible loaner of, or of a loaner type the import's own reconcile
+  (REQ-HANGAR-036) gave the member. The result dialog lists the run's candidates for every format;
+  nothing is deleted automatically, and the member deletes one with the ordinary ship delete. Every
+  other reconcile trigger tells the member instead (REQ-HANGAR-043).
 - **Origin.** Every format reads only pledged ships, so every ship an import creates or matches is
   locked to the origin `PLEDGE` (REQ-HANGAR-017); a newly locked matched ship counts as updated.
 - **Locking.** Pledge and origin-lock columns are written only by the import and lie outside the
@@ -439,11 +456,34 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   before it keeps its ships and pledge data, and the status it stored is gone. Before that
   release, the owner reads the concept-ship override candidates from the column
   ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
+- **Import dialog.** „Schiffsliste importieren" opens a dialog before the file is chosen. Its help
+  block „Exporteinstellungen" names the export settings: CCU Game with „Apply: Saved CCU Chains"
+  off, Fleetyards with „Loaner: Ausblenden", and that CCU Game lists loaners as ships, which the
+  Basetool recognises and asks about.
 - **Result.** The result dialog shows „Importiert", „Aktualisiert", „Nicht erkannt", „Nicht
-  eindeutig" (REQ-HANGAR-019) and „Bereits im Hangar"; the list refreshes in place when ships were
-  created or updated. The audit event `HANGAR_IMPORTED` (REQ-HANGAR-004) is recorded when ships
-  were created or updated, with the counts `created`, `updated`, `alreadyPresent`, `unmatched` and
-  `ambiguous`, never pledge values.
+  eindeutig" (REQ-HANGAR-019) and „Bereits im Hangar"; a possible loaner counts in none of them.
+  A Fleetview run with possible loaners adds the figure „Mögliche Loaner (nicht importiert)" and
+  the section „Mögliche Loaner"; a run whose reconcile added loaners shows the line „Neue Loaner
+  durch diesen Import: …" with their types; a run with candidates shows the section „Im Hangar,
+  vermutlich frühere Loaner", one tile per ship with name, type, location and unit and „Löschen"
+  (the delete confirmation, the gap notice of REQ-HANGAR-006, the live update). The list refreshes
+  in place when ships were created, updated or deleted. The audit event `HANGAR_IMPORTED`
+  (REQ-HANGAR-004) is recorded when ships were created or updated, with the counts `created`,
+  `updated`, `alreadyPresent`, `unmatched`, `ambiguous`, `possibleLoaners` (set aside),
+  `possibleLoanersOwned` (chosen as own ships), `formerLoaners` (candidates listed) and
+  `loanersAdded`, never pledge values or names. No metric counts possible loaners.
+
+**Rationale.** Only two of the six formats can carry loaners: CCU Game's Fleetview export by
+default, and the Fleetyards export when the member set its hangar filter „Loaner" to show them.
+HangarXPLOR, StarJump / Hangar Link and the Hangar Extension read the RSI pledges page and carry
+none. Neither of the two marks a loaner (CCU Game writes `type: "ship"` for every entry, Fleetyards'
+schema has no loaner field), both list one entry per loaner type and never dedupe a loaner against
+an own ship of the same type, so an own Mole plus the Mole loaner are two entries. Setting aside one
+entry per type keeps the own one; asking instead of guessing keeps a real ship from being lost.
+CCU Game's default export also applies saved CCU chains, listing chain targets as ships; nothing in
+the file tells them apart, so the help block is the only remedy. An upload crafted to pass ships
+off as loaners only keeps ships out of the member's own hangar: loaners come only from the grant
+rule, and the import never matches or writes one.
 
 **Acceptance**
 
@@ -466,11 +506,23 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   `…_neverMatchesAShipBoughtInGame`), `HangarShipOriginIntegrationTest`.*
 - [x] An import adds a holdable concept ship, locked to `PLEDGE` and not fitted.
   *`HangarConceptShipIntegrationTest`.*
+- [x] A Fleetview file with several entries of a possible loaner type sets aside one of them,
+  preferring one without a name, and creates the rest; a possible loaner of a flight-ready row
+  counts too, and nothing else counts it. *`HangarImportLoanersIntegrationTest`,
+  `PossibleLoanerEntriesTest`.*
+- [x] The candidates of both conditions are listed, never a ship added by hand, one with a pledge
+  id or one an entry matched; the import itself sends no former-loaner notice.
+  *`HangarImportLoanersIntegrationTest`.*
+- [x] The import dialog shows the help block, and the result dialog renders the figure, the line
+  and the two sections. *`HangarPagePatternRenderTest`.*
 
 **Enforced by:** `HangarImportServiceTest` (`importShips_hangarExtension*`),
 `HangarExtensionCsvParserTest`, `HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
+`HangarImportLoanersIntegrationTest`, `PossibleLoanerEntriesTest`,
 `ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
-**Code:** `FleetExportParser`, `HangarExtensionCsvParser`, `HangarImportService#importShips`,
+**Code:** `FleetExportParser`, `FleetExportFormat`, `HangarExtensionCsvParser`,
+`HangarImportService#importShips`, `ImportLoaners`, `PossibleLoanerEntries`, `FormerLoaners`,
+`catalogue/api/PossibleLoanerTypes`, `hangar/hangar-import.js`,
 `ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`,
 `V309__add_ship_pledge_and_production_status.sql`, `V463__drop_ship_production_status.sql`,
 `hangar/fragments/ship-meta.html`, `hangar/fragments/ship-row.html`.
@@ -673,6 +725,15 @@ the member to choose in the result dialog instead of skipping it.
   reports the names left open again. A choice applies only when it names one of the name's current
   options. The import matches before it creates (REQ-HANGAR-015), so the repeated run finds the
   ships the first run created and creates only the chosen ones.
+- **Possible loaners.** The section „Mögliche Loaner" of a CCU Game Fleetview run (REQ-HANGAR-015)
+  lists each possible loaner per type with „Laut Matrix Loaner für …" (the file's types whose
+  matrix row names it) and the segmented choice „Als Loaner überspringen" (preset) · „Als eigenes
+  Schiff importieren". „Auswahl importieren" is enabled once a name has a ship or a possible loaner
+  is set to import, and sends the same file with the second kind of choice in the same part:
+  `{choices: [...], importAsOwned: [shipTypeId]}` (at most 1000, absent reads as none). The run
+  matches and creates a chosen entry like any other. A forged part can only choose among the run's
+  own possible loaners: a type that is none is ignored, and an invalid part (not a UUID, a `null`
+  element) is a `400`.
 - **Unknown names** that find no ship stay under „Nicht erkannt oder nicht im Spiel".
 - **Only holdable ship types add ships** (REQ-P4K-080). The name stages run on the holdable ship
   types (offered, or a concept ship that is not hidden; REQ-P4K-081) and on those the member's
@@ -703,8 +764,12 @@ the member to choose in the result dialog instead of skipping it.
 - [x] The index holds a concept ship that is not hidden; a hidden concept type and a type neither
   offered nor a concept ship add no ship, while an entry matching an existing ship of one updates
   it. *`HangarConceptShipIntegrationTest`.*
+- [x] A possible loaner chosen as an own ship is imported, a choice of a type that is no possible
+  loaner of the run is ignored, and an invalid part is a `400`.
+  *`HangarImportLoanersIntegrationTest`, `HangarControllerTest`, `HangarBackendClientTest`.*
 
 **Enforced by:** `ShipTypeMatcherTest`, `HangarImportServiceTest`, `HangarImportIntegrationTest`,
+`HangarImportLoanersIntegrationTest`,
 `HangarControllerTest`, `HangarImportProxyControllerTest`, `HangarBackendClientTest`,
 `HangarPagePatternRenderTest`, `HangarImportChoiceE2eTest` · **Code:** `ShipTypeMatcher#resolveImport`, `ImportShipMatch`,
 `ImportEntryResolver`, `HangarImportService#importShips`, `HangarController#importShips`,

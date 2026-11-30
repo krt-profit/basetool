@@ -1447,7 +1447,7 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`)    | `BANK_EMPLOYEE`                                                         | `BANK_EMPLOYEE`                                                                |
 | Berechtigungen (`/bank/grants`)                                                                                                      | `BANK_MANAGEMENT`                                                       | `BANK_MANAGEMENT`                                                              |
 | Mitgliederverwaltung (`/members/**`) and every `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Orte, Materialien, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, P4K-Import, Gegenstände, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin) | `hasRole('ADMIN')`                                                      | `ADMIN`, in the drawer’s administration mode                                   |
-| Schiffsdaten (`/ship-data`)                                                                                                          | page `isAuthenticated()`; every write `ADMIN`                           | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode                                   |
+| Schiffsdaten (`/ship-data`)                                                                                                          | page `isAuthenticated()`; every write and the loaner sources `ADMIN`    | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode                                   |
 | Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`)                                                               | `isAuthenticated()`; reached by redirect, not navigation                | —                                                                              |
 
 `/ship-data` is the one listed admin screen whose **read** is not admin-gated in the frontend: a
@@ -1457,7 +1457,12 @@ Spiel"), but no control that writes. The concept-ship override (REQ-P4K-081: „
 Konzeptschiff · Flugbereit", with the sources line and „Widerspricht den Quellen") takes the
 permission of the hide toggle: the chevron that opens it renders for `ADMIN` only, and both the
 frontend proxy `POST /ship-data/ship-types/{id}/concept-override` and the backend
-`PUT /api/v1/ship-types/{id}/concept-override` are `hasRole('ADMIN')`.
+`PUT /api/v1/ship-types/{id}/concept-override` are `hasRole('ADMIN')`. Every member also sees the
+column „Loaner" (REQ-ADMIN-001): what a type grants and what it is a loaner for, from the pairs
+that grant now. The source of each pair („Artikel", „eigener Eintrag", „abgeschaltet", „ruht") and
+the head action „Loaner-Matrix" are `ADMIN` only; the backend read
+`GET /api/v1/ship-types/loaner-pairs` is `isAuthenticated()` and returns the marks and the pairs
+that grant nothing to an `ADMIN` caller only.
 
 ---
 

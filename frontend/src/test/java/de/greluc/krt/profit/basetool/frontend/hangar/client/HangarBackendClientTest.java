@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportRespon
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.PossibleLoanerDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
@@ -63,7 +64,11 @@ class HangarBackendClientTest {
           + "\"skippedShips\":[\"Odd\"],\"duplicateShips\":[],\"updatedCount\":3,"
           + "\"ambiguousShips\":[{\"name\":\"Talon\",\"count\":2,\"options\":[{\"id\":\""
           + SHIP
-          + "\",\"name\":\"Esperia Talon\"}]}]}";
+          + "\",\"name\":\"Esperia Talon\"}]}],"
+          + "\"possibleLoaners\":[{\"shipTypeId\":\""
+          + SHIP
+          + "\",\"name\":\"Esperia Talon\",\"grantedBy\":[\"Kraken\"]}],"
+          + "\"formerLoaners\":[],\"loanersAdded\":[\"Polaris\"]}";
 
   private BackendClientHarness backend;
   private HangarBackendClient client;
@@ -298,7 +303,10 @@ class HangarBackendClientTest {
                 3,
                 List.of(
                     new AmbiguousShipDto(
-                        "Talon", 2, List.of(new ShipTypeOptionDto(SHIP, "Esperia Talon"))))));
+                        "Talon", 2, List.of(new ShipTypeOptionDto(SHIP, "Esperia Talon")))),
+                List.of(new PossibleLoanerDto(SHIP, "Esperia Talon", List.of("Kraken"))),
+                List.of(),
+                List.of("Polaris")));
     RecordedRequest request = backend.expect("POST", "/api/v1/hangar/import/ships");
     assertThat(request.getHeader("Content-Type")).startsWith("multipart/form-data");
     assertThat(request.getBody().readString(StandardCharsets.UTF_8))
@@ -314,14 +322,16 @@ class HangarBackendClientTest {
 
     client.importShips(
         upload("shiplist.json"),
-        new HangarImportChoicesDto(List.of(new HangarImportChoiceDto("Talon", SHIP))));
+        new HangarImportChoicesDto(
+            List.of(new HangarImportChoiceDto("Talon", SHIP)), List.of(SHIP)));
 
     RecordedRequest request = backend.expect("POST", "/api/v1/hangar/import/ships");
     assertThat(request.getBody().readString(StandardCharsets.UTF_8))
         .contains("name=\"file\"")
         .contains("name=\"choices\"")
         .contains("Content-Type: application/json")
-        .contains("{\"choices\":[{\"name\":\"Talon\",\"shipTypeId\":\"" + SHIP + "\"}]}");
+        .contains("{\"choices\":[{\"name\":\"Talon\",\"shipTypeId\":\"" + SHIP + "\"}],")
+        .contains("\"importAsOwned\":[\"" + SHIP + "\"]}");
   }
 
   /**
