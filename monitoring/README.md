@@ -239,6 +239,7 @@ section above.
 | **PostgresConnectionsCritical** | Connection pool near max. Check for a connection leak or runaway query; inspect HikariCP and `pg_stat_activity`. |
 | **PostgresWraparoundCritical** | XID wraparound age > 1.5 billion (the metric value is an XID count, not seconds). Autovacuum is not freezing; the DB nears a forced read-only shutdown. Check autovacuum progress and terminate long-idle transactions urgently. |
 | **PostgresFatalOrPanic** | **CRITICAL.** A PostgreSQL container logged a `PANIC` or a non-benign `FATAL` (the restart-lifecycle FATALs are excluded). Read `{app=~"postgres-.+"} \|~ "FATAL\|PANIC"` in Loki; a PANIC means the server restarted — check disk space on `/var/lib/basetool`, then `journalctl CONTAINER_NAME=db-backend` (or `db-keycloak`). |
+| **DatabaseLoginSuperuser** | The backend logs in to `db-backend` as a PostgreSQL superuser (`basetool_database_login_superuser == 1`, read once at startup; REQ-DATA-050). Expected only during the documented rollback, where `BACKEND_DB_USER` names the superuser. Otherwise compare `BACKEND_DB_USER` in `/etc/basetool/basetool.env` with `POSTGRES_USER`, run `scripts/db-owner-migration.sql` in report mode, point the login at the owner role and redeploy ([`deployment.md` → *Service database logins*](../docs/deployment.md#service-database-logins)); it clears with the backend's restart. Keycloak's login: `check-conformance.py --only database-logins-unprivileged`. |
 | **PostgresDeadlocks** | Deadlocks in the last 15 minutes. The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`. |
 | **PostgresLongTransaction** | A transaction has been open for over an hour and blocks autovacuum (bloat, XID age). Find it in `pg_stat_activity` (`state`, `xact_start`, `application_name`) and end it with `pg_terminate_backend(pid)` once you know what it is — a gated write on production. |
 | **PostgresCacheHitLow** | The buffer-cache hit ratio of one database stayed under 90 % for 30 minutes — queries read from disk. Check recent query or plan changes and `shared_buffers` against the container's memory. |
@@ -373,6 +374,7 @@ section above.
 | **UserDeletionUnfinished** | An account has been gone from Keycloak for more than 7 days while its local row is still there. Finish it in Administration -> Mitglieder (REQ-SEC-059). Service-account rows (`service-account-%`) are excluded. |
 | **DeletedAccountsBack** | Accounts in the erasure register have an account row again for 30 minutes, usually after a database restore, and the `erasure_register` job has not deleted them. Check the job's log and `ScheduledJobStale`; keep frontend and ingest stopped after a restore until the gauge reads 0 (REQ-DATA-048, `docs/backup.md`). |
 | **AccountErasureKeycloakDeleteFailed / AdminAccountAutoActivated** | An erasure deleted the local data and not the Keycloak account, or an account earned `Admin` at login as a bootstrap subject, with no admin's decision behind it. The remedy is manual; the paired audit row carries the account id the Keycloak console needs. |
+| **AdminOtpMarkerOutOfStep** | The backend could not map or remove the Keycloak realm role `Admin` (the admin-OTP marker), or the last roster sync left a mismatch it could not repair; an admin without the marker is not asked for a second factor. Read the backend log for `Admin-OTP marker`, fix Keycloak's reachability, `backend-service`'s `manage-users` or the missing realm role, then press *Jetzt synchronisieren* (REQ-SEC-082). |
 | **P4kImportStuck / P4kImportRunningStuck / P4kImportFailed** | A P4K import has been PENDING > 6h (the worker is wedged), RUNNING > 3h (the worker is wedged or the job's end could not be recorded; a restart marks it FAILED), or reached FAILED in the last 24h. Check the backend log and the job list. |
 | **JobOrderStale / RefineryOrderStale / OperationStale** | A work-queue item has been open past its baseline (job order > 180d, refinery order / operation > 90d). Close, reassign or cancel it. |
 | **MailDeliveryFailing** | Outgoing SMTP mail is failing (>2/h). Check the relay and the backend log. |
@@ -661,7 +663,9 @@ chmod 640 grafana.key && chmod 644 grafana.crt && restorecon -F grafana.crt graf
 `pg_monitor`. A `pg_dump` restore does **not** carry roles (they are cluster-wide, not part of a
 database dump), so on a host restored from dumps check `pg_up` for both `postgres-*` jobs after the
 first deploy and, where it is `0` with `role "monitoring" does not exist`, create the role in that
-cluster. `\password` keeps the value out of shell history and the server log; it must equal
+cluster. The services' owner roles need no such step: the databases' init scripts create them from
+`basetool.env` (REQ-DATA-050); `monitoring` stays a hand-made role because nothing but the exporters
+uses it. `\password` keeps the value out of shell history and the server log; it must equal
 `PG_EXPORTER_BACKEND_PASSWORD` / `PG_EXPORTER_KEYCLOAK_PASSWORD` in `basetool.env`:
 
 ```bash

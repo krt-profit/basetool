@@ -6710,10 +6710,16 @@ dry run by default, with a rollback file, never deleting.
   realms carry it in place of the `amr` mapper.
 - **The realm role `Admin` is the OTP marker only** ([ADR-0355](../adr/0355-roles-are-held-in-the-basetool-database.md)
   *Amendment 3*). The Basetool authorises from `user_roles` and never reads it; the realm keeps the
-  role, the provisioner never deletes it and lists a realm without it as a manual step, and its
-  assignments are kept in step with the Basetool's `Admin` by hand
-  ([`deployment.md` → *Roles in the Basetool*](../deployment.md#roles-in-the-basetool-keeping-admin-in-step-with-keycloak)).
-  An account holding the Basetool's `Admin` without the realm role is not asked for a second factor.
+  role, and the provisioner never deletes it and lists a realm without it as a manual step.
+- **The Basetool keeps the marker in step with its own `Admin`** (ADR-0355 *Amendment 5*).
+  `KeycloakAdminOtpMarker` maps the realm role to a member after every committed role change that
+  leaves them holding `Admin` and removes it otherwise, and after every roster sync it compares the
+  role's holders with the Basetool's `Admin` holders and repairs both directions, the bootstrap grant
+  included. It writes through `backend-service`'s `manage-users` role and only while the Keycloak
+  sync is enabled. A failed write is logged and counted in
+  `basetool_admin_otp_marker_writes_total{outcome="failure"}`, a mismatch the sync could not repair
+  is `basetool_admin_otp_marker_drift`, and `AdminOtpMarkerOutOfStep` alerts on either; the next
+  sync, or *Jetzt synchronisieren*, retries.
 - **The Basetool grants Admin only with an attested second factor
   ([ADR-0427](../adr/0427-admin-rights-require-a-second-factor-the-identity-provider-attests-in-the-token.md)).**
   The stored `Admin` confers `ROLE_ADMIN` and the permissions only it grants only when the access
@@ -6803,6 +6809,11 @@ dry run by default, with a rollback file, never deleting.
   whose backend grants Admin only to an access token naming `otp` in `amr`: an owner-gated
   provisioner run and step 11 run per host
   ([`deployment.md` → *Admin OTP in the access token*](../deployment.md#admin-otp-in-the-access-token-amr)).
+- [x] A committed role change maps the realm role `Admin` to a member who holds the Basetool's
+  `Admin` and removes it from one who does not; the roster sync maps it to every missing admin and
+  removes it from every other holder; a failed Keycloak call is counted, never thrown, and a
+  disabled sync writes nothing (`KeycloakAdminOtpMarkerTest`, `KeycloakServiceTest`,
+  `UserSyncServiceTest`, `admin_otp_marker_test.yml`).
 - [ ] A login that comes in through Discord is gated: **not testable in the repository** (the test
   realm has no real Discord provider, only a disabled stand-in the bind is exercised on); the owner checks it at the production run
   ([`OWNER_STEPS_2026-10.md`](../archive/OWNER_STEPS_2026-10.md) § 7).
@@ -6828,18 +6839,21 @@ dry run by default, with a rollback file, never deleting.
 **Enforced by:** `scripts/harden-keycloak-realm.py --selftest`,
 `scripts/harden-keycloak-realm.integration.py` (needs Docker; run before changing the script),
 `scripts/provision-keycloak-realm.test.sh`, `scripts/build-sandbox-realm.py --selftest` and
-`--check`, `CustomJwtGrantedAuthoritiesConverterTest`, `BootstrapAdminLoginIntegrationTest`,
+`--check`, `KeycloakAdminOtpMarkerTest`, `admin_otp_marker_test.yml`,
+`CustomJwtGrantedAuthoritiesConverterTest`, `BootstrapAdminLoginIntegrationTest`,
 `UserProfileControllerTest`, `MeControllerTest`, `DatabaseBankActorsTest`, `BankCallerTest`,
 `AuthHelperServiceTest`, `AdminStepUpNoticeRenderTest`, `DashboardRenderMvcTest`,
 `CapabilityFlagsAdviceTest`, `KeycloakAuthorizationRequestCustomizerTest`,
 `RoleResyncOnLoginSuccessHandlerTest` · **Code:** `scripts/harden-keycloak-realm.py`,
 `scripts/keycloak/session-windows.json`, `scripts/keycloak/hardening_probe.py`,
 `scripts/provision-keycloak-realm.py` (`AMR_MAPPER`, `HARDCODED_OTP_AMR_MAPPER`),
-`scripts/build-sandbox-realm.py`, `CustomJwtGrantedAuthoritiesConverter`, `Roles`,
-`UserDtoRedaction`, `UserProfileController`, `MeController`, `BankActors`, `BankCaller`,
-`KeycloakAuthorizationRequestCustomizer`, `RoleResyncOnLoginSuccessHandler`,
-`CapabilityFlagsAdvice`, `kernel/fragments/admin-step-up.html` · **Related:** REQ-SEC-052,
-REQ-SEC-053, REQ-SEC-088, REQ-OPS-033, REQ-OPS-050, ADR-0159, ADR-0202, ADR-0427,
+`scripts/build-sandbox-realm.py`, `identity/internal/KeycloakAdminOtpMarker`,
+`KeycloakService#grantRealmRole` / `#revokeRealmRole` / `#realmRoleHolders`,
+`CustomJwtGrantedAuthoritiesConverter`, `Roles`, `UserDtoRedaction`, `UserProfileController`,
+`MeController`, `BankActors`, `BankCaller`, `KeycloakAuthorizationRequestCustomizer`,
+`RoleResyncOnLoginSuccessHandler`, `CapabilityFlagsAdvice`, `kernel/fragments/admin-step-up.html` ·
+**Related:** REQ-SEC-052, REQ-SEC-053, REQ-SEC-088, REQ-OPS-033, REQ-OPS-050, ADR-0159, ADR-0202,
+ADR-0427,
 [`OWNER_STEPS_2026-10.md`](../archive/OWNER_STEPS_2026-10.md)
 
 ---

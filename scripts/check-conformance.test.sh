@@ -285,6 +285,19 @@ case "$cmd" in
       *)              echo "-NOAUTH Authentication required." ;;
     esac
     ;;
+  *"exec db-backend sh -c"*"pg_stat_activity"*)
+    echo "basetool_backend|false"
+    ;;
+  *"exec db-keycloak sh -c"*"pg_stat_activity"*)
+    case "$scenario" in
+      db-login-superuser) printf 'keycloak_admin|true\n' ;;
+      db-login-no-session) : ;;
+      db-login-absent)
+        echo 'Error: no container with name or ID "db-keycloak" found: no such container' >&2
+        exit 125 ;;
+      *) printf 'basetool_keycloak|false\n' ;;
+    esac
+    ;;
   *"podman inspect acme"*)
     case "$scenario" in
       no-acme) echo "" ;;
@@ -721,6 +734,8 @@ STUB_SCENARIO=rootless-podman assert_status "containers-unprivileged passes thro
 assert_status "redis-requires-auth passes" redis-requires-auth pass "NOAUTH" -- "${STUB_ARGS[@]}"
 assert_status "redis-default-user-off passes" redis-default-user-off pass "default off" -- "${STUB_ARGS[@]}"
 assert_status "redis-session-isolated passes" redis-session-isolated pass "redis-session-exporter" -- "${STUB_ARGS[@]}"
+assert_status "database-logins-unprivileged passes" database-logins-unprivileged pass \
+  "backend as basetool_backend; keycloak as basetool_keycloak" -- "${STUB_ARGS[@]}"
 assert_status "scrape-targets-up passes" scrape-targets-up pass "targets up" -- "${STUB_ARGS[@]}"
 assert_status "container-metrics passes" container-metrics pass "populated" -- "${STUB_ARGS[@]}"
 assert_status "log-streams passes" log-streams pass "ingesting" -- "${STUB_ARGS[@]}"
@@ -808,6 +823,17 @@ STUB_SCENARIO=session-net-intruder assert_status \
 STUB_SCENARIO=session-net-empty assert_status \
   "redis-session-isolated fails rather than passes when the filter sees nothing" \
   redis-session-isolated fail "says nothing" -- "${STUB_ARGS[@]}"
+
+STUB_SCENARIO=db-login-superuser assert_status \
+  "database-logins-unprivileged fails when keycloak logs in as a superuser" \
+  database-logins-unprivileged fail "keycloak logs in to db-keycloak as the superuser keycloak_admin" \
+  -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=db-login-no-session assert_status \
+  "database-logins-unprivileged fails rather than passes when no JDBC session is there to read" \
+  database-logins-unprivileged fail "says nothing about the role keycloak logs in as" -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=db-login-absent assert_status \
+  "database-logins-unprivileged fails when the database container is not there" \
+  database-logins-unprivileged fail "no such container" -- "${STUB_ARGS[@]}"
 
 STUB_SCENARIO=target-down assert_status \
   "scrape-targets-up fails on up=0" scrape-targets-up fail "up=0" -- "${STUB_ARGS[@]}"

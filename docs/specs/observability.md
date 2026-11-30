@@ -1008,8 +1008,9 @@ the second line of defence and produce the same `?***`, so a line passes them un
   `log_line_prefix='%m [%p] %q%u@%d/%a '` (2026-07-29) so **every** line is self-attributing:
   terse strips the `HINT`, and Postgres' default `%m [%p] ` prefix identifies no sender, which
   left a bare `ERROR: column "…" does not exist at character N` indistinguishable between the
-  application, `postgres_exporter` and an interactive `podman exec … psql` forensics session —
-  they all authenticate as the same `POSTGRES_USER` role. `%a` (`application_name`) is the
+  application, `postgres_exporter` and an interactive `podman exec … psql` forensics session.
+  `%u` tells the service's owner role (REQ-DATA-050), `monitoring` and the superuser apart;
+  `%a` (`application_name`) is the
   discriminator: `psql` for an ad-hoc session, `PostgreSQL JDBC Driver` for the backend's Hikari
   pool, `postgres_exporter` for the scraper. `%q` suppresses the session fields for
   non-session processes so startup/checkpointer lines stay clean. The prefix adds **no row
@@ -1697,6 +1698,11 @@ nothing, so the alert stays silent on a host without one.
   left-hand side reads a lazily-registered gauge needs this companion; one that reads a counter
   does not.
 
+- `basetool_database_login_superuser` gauge (untagged, `DatabaseLoginSuperuserMetric`): `1` while the
+  backend's database login is a PostgreSQL superuser, `0` while it is the owner role REQ-DATA-050
+  asks for. Read once at startup, like `basetool_tracing_enabled`, because the login is fixed for the
+  process; a failed read fails the startup instead of publishing a guess. It backs
+  `DatabaseLoginSuperuser` (warning, 5 minutes at `1`), covered by `database_login_superuser_test`.
 - `basetool_sync_events_total{source,event_type}` counter at the three `SyncReportService`
   `log*Event` write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
   bounded enums — never the external asset name/uuid/detail).
@@ -1884,6 +1890,13 @@ nothing, so the alert stays silent on a host without one.
   it. The roster sync grants nothing, because it writes no role. Untagged because the callsign would be unbounded and PII (REQ-OBS-004);
   who it was is in the ROLE audit trail. Backs `AdminAccountAutoActivated` (any occurrence in
   24 h, warning; added 2026-09-17).
+- `basetool_admin_otp_marker_writes_total{action,outcome}` counter (`KeycloakAdminOtpMarker`,
+  `action` `grant` / `revoke` / `read`, `outcome` `success` / `failure`) counts every Keycloak call
+  that keeps the realm role `Admin`, the admin-OTP marker, in step with the Basetool's `Admin`
+  holders (REQ-SEC-082); `basetool_admin_otp_marker_drift` gauge holds the mismatches the last roster
+  sync could not repair. Both back `AdminOtpMarkerOutOfStep` (a failed write within 26 h or a
+  remaining mismatch, for 30 minutes, warning), because an admin without the marker is not asked
+  for a second factor.
 - `basetool_user_role_changes_total{role,action}` counter (`RoleChangeRecorder`, `role` bounded by the
   four assignable roles, `action` `assigned` / `withdrawn`) counts every role written in the Basetool,
   the bootstrap grant and the KRT Member an approval grants included (REQ-SEC-088); who and whom is in the ROLE audit trail. A panel on
@@ -2277,6 +2290,12 @@ nothing, so the alert stays silent on a host without one.
   `PurchasingSettlementOverdue` fires when a settlement has been overdue for 3 days (covered by a
   promtool test); the `PURCHASING` audit domain is excluded from `AuditDomainSilenceAnomaly` like
   `SUPPLY`, and the operations dashboard gains the purchasing panels.
+- `basetool_blueprint_import_fuzzy_budget_exhausted_total` counter, no labels — blueprint import
+  previews (an upload or the exchange's blueprint draft) in which more entries needed the fuzzy
+  search than the per-import budget allows, so the later ones were left unmatched for the member to
+  pick by hand (REQ-INV-014). Registered at zero and shown per hour on the operations dashboard. No
+  alert: the input is a member's own file, not a fault; a sustained rate points at crafted uploads
+  or at clients whose names the catalogue no longer knows.
 - The `CATALOGUE` audit domain (ADR-0346) is excluded from `AuditDomainSilenceAnomaly` as well;
   its admin mutations are rare, and a sync outage is reported by the sync monitoring instead
   (`audit_domain_silence_alerts_13_silent_catalogue_is_exempt_test.yml`).

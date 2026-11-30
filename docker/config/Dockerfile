@@ -5,6 +5,7 @@ COPY docker-compose.monitoring.yml /config/docker-compose.monitoring.yml
 COPY docker/maintenance /config/docker/maintenance
 COPY docker/edge /config/docker/edge
 COPY docker/acme /config/docker/acme
+COPY docker/postgres /config/docker/postgres
 COPY keycloak-theme /config/keycloak-theme
 COPY monitoring /config/monitoring
 COPY quadlet /config/quadlet

@@ -314,7 +314,8 @@ the three calls, the one absence, the timers and the ordering drop-in.
                  │                 ├── basetool-backend / frontend / ingest   (images)
                  │                 ├── basetool-config                        (config bundle: compose,
                  │                 │                                           Quadlet units, monitoring,
-                 │                 │                                           Keycloak theme)
+                 │                 │                                           Keycloak theme, database
+                 │                 │                                           init scripts)
                  │                 └── basetool-keycloak-spi                  (provider JAR)
                  │                        │
                  │   promote.yml  ────────┤  moves :stable to a chosen digest (production)
