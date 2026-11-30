@@ -43,7 +43,7 @@
         <h2 th:text="#{impressum.copyright}">Urheberrecht und Lizenzen</h2>
         <p>
             <span th:text="#{impressum.copyright.code}">Der Quellcode des Profit Basetools ist freie Software unter der GNU General Public License, Version 3 (GPL-3.0-only).</span>
-            <a href="https://github.com/krt-profit/basetool" target="_blank" rel="noopener noreferrer"
+            <a href="https://github.com/krt-profit/basetool" target="_blank" rel="noopener noreferrer" sec:authorize="isAuthenticated()"
                data-testid="impressum-source-link" th:text="#{impressum.copyright.source_link}">Quellcode auf GitHub</a>
         </p>
         <p>

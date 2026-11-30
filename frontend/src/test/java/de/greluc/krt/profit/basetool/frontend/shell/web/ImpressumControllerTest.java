@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.shell.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -47,6 +49,9 @@ class ImpressumControllerTest {
   @MockitoBean
   private org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
       clientRegistrationRepository;
+
+  @MockitoBean
+  private de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient backendApiClient;
 
   @BeforeEach
   void setup() {
@@ -82,8 +87,8 @@ class ImpressumControllerTest {
 
   /**
    * The Impressum names the operator with the country, cites both disclosure statutes, carries the
-   * DSA contact point with its languages and the fields of a notice, and links the source code and
-   * the licence page (REQ-UI-040).
+   * DSA contact point with its languages and the fields of a notice, and links the licence page; a
+   * signed-out visitor gets no link to the source (REQ-UI-040, ADR-0424).
    *
    * @throws Exception if the request fails
    */
@@ -107,12 +112,28 @@ class ImpressumControllerTest {
         .andExpect(content().string(containsString("warum der Inhalt rechtswidrig ist")))
         .andExpect(content().string(containsString("der meldenden Person")))
         .andExpect(content().string(containsString("nach bestem Wissen")))
-        .andExpect(content().string(containsString("https://github.com/krt-profit/basetool")))
+        .andExpect(content().string(not(containsString("https://github.com/krt-profit/basetool"))))
         .andExpect(content().string(containsString("GPL-3.0-only")))
         .andExpect(
             content()
                 .string(matchesPattern("(?s).*data-testid=\"impressum-licenses-link\"[^>]*>.*")))
         .andExpect(content().string(containsString("href=\"/licenses\"")));
+  }
+
+  /**
+   * A signed-in caller's Impressum links the source code beside the licence statement (REQ-UI-040).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  void linksTheSourceForASignedInCaller() throws Exception {
+    mockMvc
+        .perform(
+            get("/impressum")
+                .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-testid=\"impressum-source-link\"")))
+        .andExpect(content().string(containsString("https://github.com/krt-profit/basetool")));
   }
 
   /**

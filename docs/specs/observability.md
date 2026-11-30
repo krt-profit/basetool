@@ -1029,7 +1029,12 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   `ROLE_ATTRIBUTE_STRICT`. Keycloak is Grafana's **only** sign-in: the username/password form
   (`GF_AUTH_DISABLE_LOGIN_FORM`) and HTTP basic auth (`GF_AUTH_BASIC_ENABLED`) are off, and
   `GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN` sends `/login` straight to Keycloak; service accounts keep
-  their bearer tokens. The provisioner creates the role; it is assigned by hand to the few
+  their bearer tokens. Before that sign-in Grafana discloses nothing (ADR-0424): its own metric
+  endpoint is off (`GF_METRICS_ENABLED=false`; no job scrapes it), `/api/health` omits version and
+  commit (`GF_AUTH_ANONYMOUS_HIDE_VERSION=true`), and the edge answers `/metrics`, `/api/health`
+  and `/swagger` with `404` (`40-grafana.conf.template`, asserted by REQ-OBS-012's deny probes).
+  The container health check reads `/api/health` on `localhost` and is unaffected. The provisioner
+  creates the role; it is assigned by hand to the few
   Grafana admins and is independent of the Basetool's own roles. No other monitoring component
   (Prometheus, Alertmanager, Loki, Tempo, exporters) has a public route. Inside the host, two ports
   are published on **loopback only** so the host-native Alloy can reach them (`loki` on
@@ -3097,6 +3102,12 @@ target". The count is a usage trend, so no alert reads it.
 
 ### REQ-OBS-012 — Edge posture assertions (deny / redirect / HSTS probes)
 
+> **Amended 2026-11-30 (ADR-0424).** `blackbox-edge-deny` and the external workflow's deny step
+> also assert `404` on Grafana's `/metrics`, `/api/health` and `/swagger`. The workflow's admin step
+> covers the `master` realm beside `/auth/admin`, and a new step requires exactly one
+> `Strict-Transport-Security` header on each host. The new targets are red from this merge until
+> the promotion that ships the edge and Grafana configuration.
+
 > **Amended 2026-10-17 (ADR-0268, #2672).** The API vhost is gone, so the assertions that named it
 > are replaced by one that asserts it is **not there**. Removed: the `blackbox-hsts-auth` job and its
 > `http_2xx_or_401_hsts` module, the `blackbox-dns-api-a` / `-aaaa` jobs and their modules, the API
@@ -3134,7 +3145,8 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
 - **`/actuator` edge deny** — the `blackbox-edge-deny` job probes **both** `/actuator/prometheus`
   **and** `/actuator/health` on the two public app hosts (`profit-base.online`,
   `ingest.profit-base.online`), plus Keycloak's `/auth/health` and
-  `/auth/metrics` management surface on the app origin, with the `http_deny_404` module: probe
+  `/auth/metrics` management surface on the app origin and Grafana's login-free `/metrics`,
+  `/api/health` and `/swagger` on its host (ADR-0424), with the `http_deny_404` module: probe
   success means the edge answers exactly 404 (the live deny). The whole `/actuator` prefix is denied
   (`location /actuator { return 404; }` in the vhost templates), so neither the metrics surface nor
   the health/liveness/readiness/build-info surface is internet-reachable — Prometheus reaches metrics
@@ -3180,9 +3192,13 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
 - **HSTS** — the `blackbox-hsts` job asserts `Strict-Transport-Security` on the **first**
   response of `https://profit-base.online` (app-side HSTS, security-audit finding H-9);
   `EdgeHstsHeaderMissing` (warning, `job="blackbox-hsts"`). The grafana and ingest vhosts are not
-  HSTS-asserted.
+  HSTS-asserted internally. The external workflow requires **exactly one** header on the app, a
+  Keycloak path, the gateway and Grafana: the edge sends its own and drops an upstream's
+  (REQ-SEC-064), and a browser honours only the first of two.
 - **Keycloak `/admin` allow-list** — asserted **externally** by the daily
-  `.github/workflows/edge-deny-probe.yml` run. The internal blackbox exporter cannot carry this
+  `.github/workflows/edge-deny-probe.yml` run, for `/auth/admin/` and for the `master` realm's
+  discovery document, account console and admin login, which share the allow-list
+  (`include/admin-allow.conf`, ADR-0424). The internal blackbox exporter cannot carry this
   signal: its probes never arrive from a public address — under Docker they were SNAT'd to the
   bridge gateways, under rootless Podman they reach the edge through `host-gateway` and the
   host-level front end — and the allow-list in `10-frontend.conf.template` names the
@@ -3299,8 +3315,9 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
 - [ ] `EdgeForceSslRedirectBroken` fires when port 80 of a public vhost stops redirecting to
   `https://`; `EdgeHstsHeaderMissing` fires when the frontend's first response drops the header.
 - [ ] The scheduled `edge-deny-probe` workflow fails when
-  `https://profit-base.online/auth/admin/` answers 2xx/3xx from a GitHub runner or the
-  `/actuator` paths stop answering 404 externally.
+  `https://profit-base.online/auth/admin/` or a `master` realm path answers 2xx/3xx from a GitHub
+  runner, when the `/actuator` paths or Grafana's `/metrics`, `/api/health` and `/swagger` stop
+  answering 404 externally, or when a host answers with other than one HSTS header.
 - [ ] `PublicApiHostResolvesAgain` fires when `api.profit-base.online` carries an address record
   again while the apex still resolves, and stays silent while public DNS itself is failing
   (`public_api_host_resolves_again_test.yml`); `DnsResolutionFailed` does not also fire for it.

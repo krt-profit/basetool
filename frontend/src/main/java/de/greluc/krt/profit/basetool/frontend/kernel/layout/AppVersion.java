@@ -26,8 +26,8 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.info.BuildProperties;
 
 /**
- * Resolves the version of the running frontend: the layout shows it, and every answer carries it,
- * so an open page notices that a release replaced the version it was rendered with (REQ-FE-042).
+ * Resolves the version of the running frontend, which the layout shows to a signed-in caller; the
+ * answers carry the build's opaque {@link AppBuildId} instead (REQ-FE-042).
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AppVersion {

@@ -20,13 +20,13 @@
             <th:block th:each="entry : ${navigation.legal().links().?[external()]}">
                 <th:block th:replace="~{kernel/fragments/nav-entries :: link(${entry}, null, null, null, false)}" />
             </th:block>
-            <a class="krt-footer-github"
+            <a class="krt-footer-github" sec:authorize="isAuthenticated()"
                href="https://github.com/krt-profit/basetool"
                target="_blank" rel="noopener noreferrer"
                th:title="#{footer.github.title}" th:aria-label="#{footer.github.title}">
                 <svg class="krt-icon" aria-hidden="true" focusable="false"><use href="#krt-icon-github"/></svg>
             </a>
-            <div class="krt-footer-version"
+            <div class="krt-footer-version" sec:authorize="isAuthenticated()"
                  th:title="#{app.version.tooltip}"
                  th:text="#{app.version.display(${appVersion})}">v0.0.1</div>
         </div>

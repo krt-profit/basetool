@@ -2020,8 +2020,10 @@ casually. `edge-certs` and `edge-acme-state` exist only in `basetool`'s volume s
 
 The console, `https://profit-base.online/auth/admin`, is on the public vhost but locked to the host
 itself: `location ^~ /auth/admin` in `docker/edge/conf.d/10-frontend.conf.template` allows only
-the container-bridge gateways and — rendered by `render-and-run.sh` whenever the listeners speak
-PROXY protocol — `127.0.0.1` and `::1`, then `deny all`. Behind haproxy, a connection that
+the container-bridge gateways (`docker/edge/include/admin-allow.conf`) and — rendered by
+`render-and-run.sh` whenever the listeners speak PROXY protocol — `127.0.0.1` and `::1`, then
+`deny all`. `location ^~ /auth/realms/master` includes the same list, because the console signs in
+through the `master` realm and nothing else uses it (ADR-0424). Behind haproxy, a connection that
 originates on the host arrives as loopback, and loopback can only be produced by a process already
 on the host. `EDGE_ADMIN_ALLOW` can add literal addresses, never a prefix.
 
@@ -2043,7 +2045,7 @@ A `127.0.0.1 profit-base.online` hosts entry works too, and sends the entire web
 tunnel while it is in place. A **403** means the allow-list and the arrival address disagree — read
 the edge log for `access forbidden by rule, client: …`. The console still requires Keycloak's own
 admin login; the lock-down keeps the login form off the internet. `edge-deny-probe.yml` checks
-daily that it answers 403/404 from outside.
+daily that the console and the `master` realm answer 403/404 from outside.
 
 ---
 

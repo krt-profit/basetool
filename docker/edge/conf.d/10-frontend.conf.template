@@ -13,16 +13,19 @@ server {
   include /etc/nginx/edge/include/hardening.conf;
   include /etc/nginx/edge/include/limits.conf;
   include /etc/nginx/edge/include/maintenance.conf;
+  include /etc/nginx/edge/include/error-pages.conf;
 
   location /actuator { return 404; }
 
-  location ^~ /auth/admin {
-    allow 172.28.15.1;
-    allow fd00:28:15::1;
-    allow 172.28.3.1;
-    allow 172.28.4.1;
-    allow 172.28.7.1;${EDGE_ADMIN_ALLOW_EXTRA}
-    deny all;
+  location ^~ /auth/admin {${EDGE_ADMIN_ALLOW_EXTRA}
+    include /etc/nginx/edge/include/admin-allow.conf;
+
+    include /etc/nginx/edge/include/upstream-keycloak.conf;
+  }
+
+  # The master realm serves only the admin console's login; no application uses it.
+  location ^~ /auth/realms/master {${EDGE_ADMIN_ALLOW_EXTRA}
+    include /etc/nginx/edge/include/admin-allow.conf;
 
     include /etc/nginx/edge/include/upstream-keycloak.conf;
   }

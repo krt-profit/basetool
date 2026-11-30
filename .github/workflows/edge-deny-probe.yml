@@ -13,22 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Keycloak /admin must not be reachable from the internet
+      - name: The Keycloak admin surface must not be reachable from the internet
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 10 \
-            https://profit-base.online/auth/admin/ || true)
-          echo "GET /admin/ -> HTTP ${code:-000}"
-          case "$code" in
-            2*|3*)
-              echo "::error::Keycloak Admin Console answered ${code} from the internet — the /auth/admin allow-list is broken (docs/deployment.md → Keycloak Admin Console via SSH tunnel)."
-              exit 1
-              ;;
-            *)
-              echo "Locked down (deny or connection closed)."
-              ;;
-          esac
+          fail=0
+          while read -r url; do
+            case "$url" in ''|\#*) continue ;; esac
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 10 "$url" || true)
+            echo "GET $url -> HTTP ${code:-000}"
+            case "$code" in
+              2*|3*)
+                echo "::error::$url answered ${code} from the internet — the Keycloak admin allow-list (include/admin-allow.conf, used by /auth/admin and /auth/realms/master) is broken (docs/deployment.md → Keycloak Admin Console via SSH tunnel)."
+                fail=1
+                ;;
+            esac
+          done <<'TARGETS'
+          https://profit-base.online/auth/admin/
+          https://profit-base.online/auth/realms/master
+          https://profit-base.online/auth/realms/master/.well-known/openid-configuration
+          https://profit-base.online/auth/realms/master/account
+          https://profit-base.online/auth/realms/master/protocol/openid-connect/auth?client_id=security-admin-console&response_type=code&code_challenge_method=S256&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&redirect_uri=https%3A%2F%2Fprofit-base.online%2Fauth%2Fadmin%2Fmaster%2Fconsole%2F
+          TARGETS
+          exit $fail
 
-      - name: Actuator edge deny must answer 404 from the internet
+      - name: Edge denies must answer 404 from the internet
         run: |
           fail=0
           while read -r url; do
@@ -36,7 +43,7 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 10 "$url" || true)
             echo "GET $url -> HTTP ${code:-000}"
             if [ "$code" != "404" ]; then
-              echo "::error::$url answered ${code:-000} instead of 404 — the /actuator edge deny drifted (ADR-0072 compensating control), or the edge is unreachable from this runner."
+              echo "::error::$url answered ${code:-000} instead of 404 — an edge deny drifted (the /actuator one is the ADR-0072 compensating control; the Grafana ones keep its metrics, version and API reference private), or the edge is unreachable from this runner."
               fail=1
             fi
           done <<'TARGETS'
@@ -44,6 +51,29 @@ jobs:
           https://profit-base.online/actuator/health
           https://ingest.profit-base.online/actuator/prometheus
           https://ingest.profit-base.online/actuator/health
+          https://grafana.profit-base.online/metrics
+          https://grafana.profit-base.online/api/health
+          https://grafana.profit-base.online/swagger
+          TARGETS
+          exit $fail
+
+      - name: Every answer carries exactly one HSTS header
+        run: |
+          fail=0
+          while read -r url; do
+            case "$url" in ''|\#*) continue ;; esac
+            headers=$(curl -s -o /dev/null -D - --max-time 20 --retry 2 --retry-delay 10 "$url" || true)
+            count=$(printf '%s\n' "$headers" | grep -ci '^strict-transport-security:' || true)
+            echo "GET $url -> ${count} Strict-Transport-Security header(s)"
+            if [ "$count" != "1" ]; then
+              echo "::error::$url answered with ${count} Strict-Transport-Security headers instead of one — the edge's proxy_hide_header (include/proxy-common.conf) or its own HSTS drifted, or the edge is unreachable from this runner."
+              fail=1
+            fi
+          done <<'TARGETS'
+          https://profit-base.online/
+          https://profit-base.online/auth/realms/basetool/.well-known/openid-configuration
+          https://ingest.profit-base.online/exchange/v1
+          https://grafana.profit-base.online/login
           TARGETS
           exit $fail
 

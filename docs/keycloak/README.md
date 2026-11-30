@@ -365,8 +365,71 @@ after a long pause may need step 2 again.
 be used for minutes, not to sit in the realm holding `manage-realm`. Re-create it the next time a
 script needs a session.
 
+## Runbook — rotating the realm keys
+
+Keycloak's generated keys carry a self-signed certificate whose subject is the realm's name **at
+the time the key was generated**. The realm's two RSA keys (`RS256` for signatures, `RSA-OAEP` for
+encryption) were generated before the realm took its current name and still publish
+`CN=iri` in the public JWKS (`/auth/realms/basetool/protocol/openid-connect/certs`). Rotating them
+replaces that name with `basetool`. The HMAC and AES keys carry no certificate and stay.
+
+A rotation adds keys and retires the old ones in a second step, so no token stops verifying:
+
+1. With a kcadm session as above (steps 1–2), read the realm's internal id and the current key
+   providers:
+
+   ```bash
+   REALM_ID=$(eval "$KCADM get realms/basetool --fields id" | sed -n 's/.*"id" : "\(.*\)".*/\1/p')
+   eval "$KCADM get components -r basetool -q type=org.keycloak.keys.KeyProvider --fields id,name,providerId,config.priority,config.active"
+   ```
+
+2. Add one signing and one encryption provider, each with a priority above every existing one
+   (the highest active key signs):
+
+   ```bash
+   eval "$KCADM create components -r basetool -s name=rsa-basetool -s providerId=rsa-generated \
+       -s providerType=org.keycloak.keys.KeyProvider -s parentId=$REALM_ID \
+       -s 'config.priority=[\"200\"]' -s 'config.keySize=[\"2048\"]'"
+   eval "$KCADM create components -r basetool -s name=rsa-enc-basetool -s providerId=rsa-enc-generated \
+       -s providerType=org.keycloak.keys.KeyProvider -s parentId=$REALM_ID \
+       -s 'config.priority=[\"200\"]' -s 'config.keySize=[\"2048\"]' -s 'config.algorithm=[\"RSA-OAEP\"]'"
+   ```
+
+   New tokens are signed with the new key at once. The backend and the gateway fetch an unknown
+   `kid` from the JWKS on their own; refresh tokens are signed with the HMAC key and keep working.
+
+3. Set the two old providers **passive** (`config.active=["false"]`, still enabled), so they verify
+   but sign nothing:
+
+   ```bash
+   eval "$KCADM update components/<old-rsa-id> -r basetool -s 'config.active=[\"false\"]'"
+   eval "$KCADM update components/<old-rsa-enc-id> -r basetool -s 'config.active=[\"false\"]'"
+   ```
+
+4. After one access-token lifespan (300 s) no live token is signed with an old key. Wait a day
+   anyway, then delete the two old providers (`delete components/<id> -r basetool`).
+
+5. Check from outside that every certificate in the JWKS names the realm:
+
+   ```bash
+   curl -s https://profit-base.online/auth/realms/basetool/protocol/openid-connect/certs \
+     | python3 -c 'import json,sys,base64,subprocess
+   for k in json.load(sys.stdin)["keys"]:
+       if "x5c" in k:
+           der = base64.b64decode(k["x5c"][0])
+           out = subprocess.run(["openssl","x509","-inform","DER","-noout","-subject"],input=der,capture_output=True).stdout
+           print(k["alg"], out.decode().strip())'
+   ```
+
+   Every line must read `subject=CN=basetool`.
+
+Each command in steps 2–4 writes the production realm, so it runs only with the owner's yes for
+that step (`docs/agents/production-host-access.md`).
+
 ## Open findings (hardening, tracked separately)
 
+- **The realm's RSA keys publish `CN=iri`** in the public JWKS, the realm's former name. Rotate
+  them with the runbook above.
 - **`fullScopeAllowed: true` on `basetool-frontend`** would grant the member's realm roles into the
   web client's tokens; the client withholds the `roles` scope, and the only application role left
   in the realm is `Admin`, the admin-OTP marker the Basetool never reads (ADR-0355 *Amendment 3*). Deliberately not a hardening step: narrowing it belongs to ADR-0001's

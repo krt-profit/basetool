@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.layout;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,9 +39,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.thymeleaf.ITemplateEngine;
@@ -49,7 +52,9 @@ import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
 /**
  * The footer's test-system marker (REQ-UI-029): absent on a real page with the production default,
- * and present in the shared footer fragment whenever the {@code testSystem} flag is on.
+ * and present in the shared footer fragment whenever the {@code testSystem} flag is on; and the
+ * footer's member links (the forum threads, the handbook, the repository and the version), which a
+ * signed-out visitor does not get.
  */
 @SpringBootTest
 class TestSystemFooterMarkerMvcTest {
@@ -61,18 +66,24 @@ class TestSystemFooterMarkerMvcTest {
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
+  @MockitoBean
+  private de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient backendApiClient;
+
   /**
    * Renders the public Impressum with the configured default and returns its footer markup.
    *
    * @param language the language selected in the locale cookie
+   * @param signedIn whether the request comes from a signed-in member
    * @return the markup from the opening {@code <footer} to its closing tag
    * @throws Exception if the request fails
    */
-  private String impressumFooter(String language) throws Exception {
+  private String impressumFooter(String language, boolean signedIn) throws Exception {
     MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    MockHttpServletRequestBuilder request =
+        get("/impressum").cookie(new Cookie("KRT_LOCALE", language));
     String html =
         mockMvc
-            .perform(get("/impressum").cookie(new Cookie("KRT_LOCALE", language)))
+            .perform(signedIn ? asMember(request) : request)
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -106,7 +117,7 @@ class TestSystemFooterMarkerMvcTest {
 
   @Test
   void productionShowsNoMarker() throws Exception {
-    assertThat(impressumFooter("de"))
+    assertThat(impressumFooter("de", false))
         .startsWith("<footer class=\"krt-footer\">")
         .doesNotContain("krt-footer--test-system")
         .doesNotContain("krt-footer-instance")
@@ -115,9 +126,9 @@ class TestSystemFooterMarkerMvcTest {
 
   @ParameterizedTest
   @CsvSource({"de, Forumdiskussion", "en, Forum discussion"})
-  void thePublicFooterLinksToBothForumThreads(String language, String discussionLabel)
+  void aSignedInFooterLinksToBothForumThreads(String language, String discussionLabel)
       throws Exception {
-    assertThat(impressumFooter(language))
+    assertThat(impressumFooter(language, true))
         .containsSubsequence(
             "class=\"krt-footer-meta\"",
             "href=\"https://das-kartell.org/forum/thread/9468-profit-basetool-changelog/\"",
@@ -126,6 +137,34 @@ class TestSystemFooterMarkerMvcTest {
             "href=\"https://das-kartell.org/forum/thread/9469-profit-basetool-diskussion-und-sammelthread/\"",
             "target=\"_blank\" rel=\"noopener noreferrer\" data-entry-key=\"legal.discussion\"",
             ">" + discussionLabel + "</a>");
+  }
+
+  @Test
+  void aSignedOutFooterNamesNoForumThreadHandbookRepositoryOrVersion() throws Exception {
+    assertThat(impressumFooter("de", false))
+        .doesNotContain("data-entry-key=\"legal.changelog\"")
+        .doesNotContain("data-entry-key=\"legal.discussion\"")
+        .doesNotContain("data-entry-key=\"legal.handbook\"")
+        .doesNotContain("krt-footer-github")
+        .doesNotContain("krt-footer-version");
+  }
+
+  @Test
+  void aSignedInFooterNamesTheHandbookRepositoryAndVersion() throws Exception {
+    assertThat(impressumFooter("de", true))
+        .contains("data-entry-key=\"legal.handbook\"")
+        .contains("class=\"krt-footer-github\"")
+        .contains("class=\"krt-footer-version\"");
+  }
+
+  /**
+   * Signs the request in as an administrator, who passes every gate the footer has.
+   *
+   * @param request the request to sign in
+   * @return the same request with an OIDC login
+   */
+  private static MockHttpServletRequestBuilder asMember(MockHttpServletRequestBuilder request) {
+    return request.with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")));
   }
 
   @Test

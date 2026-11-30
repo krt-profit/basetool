@@ -13,6 +13,7 @@ server {
   include /etc/nginx/edge/include/hardening.conf;
   include /etc/nginx/edge/include/limits.conf;
   include /etc/nginx/edge/include/maintenance.conf;
+  include /etc/nginx/edge/include/error-pages.conf;
 
   client_max_body_size 2m;
 

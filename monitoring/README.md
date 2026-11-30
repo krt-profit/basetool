@@ -477,8 +477,9 @@ would need a listen address and `--cluster.peer` on both.
 
 **One edge assertion runs outside this stack**: the daily
 [`edge-deny-probe`](../.github/workflows/edge-deny-probe.yml) GitHub Action asserts from a genuinely
-external vantage point that the Keycloak Admin Console (`/auth/admin/`) is not reachable from the
-internet and that the `/actuator` denies answer 404 (REQ-OBS-012). The internal blackbox exporter
+external vantage point that the Keycloak Admin Console (`/auth/admin/`) and the `master` realm are
+not reachable from the internet, that the `/actuator` and Grafana denies answer 404, and that each
+host sends exactly one HSTS header (REQ-OBS-012). The internal blackbox exporter
 cannot carry that signal — its traffic never arrives from a public address, and the admin allow-list
 names exactly the container-network gateways. A failing run notifies via GitHub's workflow-failure
 e-mail, not Alertmanager.
