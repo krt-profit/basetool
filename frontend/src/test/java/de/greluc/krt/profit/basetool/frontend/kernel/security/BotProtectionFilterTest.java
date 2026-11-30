@@ -24,6 +24,7 @@ import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import java.nio.charset.StandardCharsets;
 import org.apache.tomcat.util.buf.MessageBytes;
@@ -35,6 +36,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.util.WebUtils;
 
 class BotProtectionFilterTest {
 
@@ -113,7 +115,9 @@ class BotProtectionFilterTest {
         "/swagger-ui/index.html",
         "/api-docs",
         "/debug",
-        "/trace"
+        "/trace",
+        "/error",
+        "/error/404"
       })
   void doFilterInternal_shouldReturn404_whenBotPathDetected(String botUri) throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", botUri);
@@ -123,8 +127,33 @@ class BotProtectionFilterTest {
     filter.doFilterInternal(request, response, filterChain);
 
     assertEquals(404, response.getStatus(), "Bot path should return 404. URI=" + botUri);
+    assertEmptyAnswer(response);
     verify(filterChain, never()).doFilter(request, response);
     assertEquals(1.0, botCount(MetricNames.BOT_RULE_PATH_PREFIX));
+  }
+
+  @Test
+  void theContainersErrorDispatchToErrorPassesTheFilter() throws Exception {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+    request.setDispatcherType(DispatcherType.ERROR);
+    request.setAttribute(WebUtils.ERROR_REQUEST_URI_ATTRIBUTE, "/missions");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    filter.doFilter(request, response, filterChain);
+
+    verify(filterChain, times(1)).doFilter(request, response);
+    assertEquals(0.0, botCount(MetricNames.BOT_RULE_PATH_PREFIX));
+  }
+
+  /**
+   * Asserts a refusal that renders no error document: an empty body set without {@code sendError},
+   * whose error dispatch would answer with the framework's default error JSON or page.
+   *
+   * @param response the refused response
+   */
+  private static void assertEmptyAnswer(MockHttpServletResponse response) {
+    assertEquals(0, response.getContentAsByteArray().length, "a refusal has no body");
+    assertFalse(response.isCommitted(), "sendError commits the response and dispatches to /error");
   }
 
   @ParameterizedTest
@@ -189,6 +218,7 @@ class BotProtectionFilterTest {
     filter.doFilterInternal(request, response, filterChain);
 
     assertEquals(404, response.getStatus(), "Bot file extension should return 404. URI=" + botUri);
+    assertEmptyAnswer(response);
     verify(filterChain, never()).doFilter(request, response);
     assertEquals(
         1.0,
@@ -237,6 +267,7 @@ class BotProtectionFilterTest {
 
     assertEquals(
         405, response.getStatus(), "Disallowed HTTP method should return 405. Method=" + method);
+    assertEmptyAnswer(response);
     verify(filterChain, never()).doFilter(request, response);
     assertEquals(1.0, botCount(MetricNames.BOT_RULE_METHOD));
   }
@@ -254,7 +285,6 @@ class BotProtectionFilterTest {
         "/inventory",
         "/profile",
         "/settings",
-        "/error",
         "/css/main.css",
         "/js/app.js",
         "/images/logo.png",

@@ -120,6 +120,7 @@ public class NavigationAdvice {
     addIf(flags, Boolean.TRUE.equals(purchasingEnabled), NavigationFlag.PURCHASING);
     addIf(flags, "de".equals(locale.getLanguage()), NavigationFlag.LANGUAGE_DE);
     addIf(flags, "en".equals(locale.getLanguage()), NavigationFlag.LANGUAGE_EN);
+    addIf(flags, authHelper.isAuthenticated(), NavigationFlag.SIGNED_IN);
     boolean rightsKnown = capabilities != null && capabilities != CapabilitiesResponse.NONE;
     return new NavigationAccess(roles(authentication), flags, rightsKnown);
   }

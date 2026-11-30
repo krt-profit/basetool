@@ -80,7 +80,10 @@ public enum NavigationFlag {
   LANGUAGE_DE,
 
   /** The page is rendered in English. */
-  LANGUAGE_EN;
+  LANGUAGE_EN,
+
+  /** The caller is signed in; a signed-out visitor sees none of the entries that require it. */
+  SIGNED_IN;
 
   /**
    * Whether the right behind this flag is still held in some context when the set of per-request
@@ -111,7 +114,8 @@ public enum NavigationFlag {
           SUPPLY,
           PURCHASING,
           LANGUAGE_DE,
-          LANGUAGE_EN ->
+          LANGUAGE_EN,
+          SIGNED_IN ->
           true;
     };
   }

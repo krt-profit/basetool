@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.shell.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -38,7 +40,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * The „Open-Source-Lizenzen“ page (REQ-UI-021): public like the other legal pages (REQ-SEC-052),
- * rendered from the build-time report, and linked from the footer beside the terms.
+ * rendered from the build-time report, and linked from the footer beside the terms; the source link
+ * and the version are for a signed-in caller only (ADR-0424).
  */
 @SpringBootTest
 class OssLicensesControllerTest {
@@ -50,6 +53,9 @@ class OssLicensesControllerTest {
   @MockitoBean
   private org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
       clientRegistrationRepository;
+
+  @MockitoBean
+  private de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient backendApiClient;
 
   @BeforeEach
   void setup() {
@@ -63,6 +69,43 @@ class OssLicensesControllerTest {
         .andExpect(status().isOk())
         .andExpect(view().name("shell/licenses"))
         .andExpect(model().attribute("ossAvailable", true));
+  }
+
+  @Test
+  void aSignedOutVisitorGetsNeitherTheSourceLinkNorTheVersion() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/licenses").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .doesNotContain("data-testid=\"licenses-source-link\"")
+        .doesNotContain("https://github.com/krt-profit/basetool\"")
+        .containsPattern(
+            "class=\"oss-meta\">\\s*\\d+ Komponenten\\s+\\S+\\s+\\d+ Lizenzen\\s*</p>");
+  }
+
+  @Test
+  void aSignedInCallerGetsTheSourceLinkAndTheVersion() throws Exception {
+    String html =
+        mockMvc
+            .perform(
+                get("/licenses")
+                    .locale(Locale.GERMAN)
+                    .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"licenses-source-link\"")
+        .containsPattern(
+            "class=\"oss-meta\">\\s*\\d+ Komponenten\\s+\\S+\\s+\\d+"
+                + " Lizenzen\\s+\\S+\\s+v[^<\\s]+\\s*</p>");
   }
 
   @Test

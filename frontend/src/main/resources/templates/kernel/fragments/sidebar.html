@@ -106,7 +106,7 @@
                 <th:block th:each="entry : ${navigation.legal().links()}">
                     <th:block th:replace="~{kernel/fragments/nav-entries :: link(${entry}, null, null, null, false)}" />
                 </th:block>
-                <span class="nav-legal-version" th:text="#{app.version.display(${appVersion})}">v0.0.1</span>
+                <span class="nav-legal-version" sec:authorize="isAuthenticated()" th:text="#{app.version.display(${appVersion})}">v0.0.1</span>
                 <th:block th:each="entry : ${navigation.fanKit().links()}">
                     <th:block th:replace="~{kernel/fragments/nav-entries :: link(${entry}, null, null, null, false)}" />
                 </th:block>
