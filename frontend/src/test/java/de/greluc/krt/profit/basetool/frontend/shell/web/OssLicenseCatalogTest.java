@@ -23,9 +23,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.shell.model.OssComponent;
 import de.greluc.krt.profit.basetool.frontend.shell.model.OssLicense;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
@@ -78,7 +82,28 @@ class OssLicenseCatalogTest {
     assertThat(springCore.modules()).contains("backend", "frontend", "ingest");
     assertThat(find(components, "org.flywaydb:flyway-core").modules()).containsExactly("backend");
     assertThat(find(components, "Lato").modules())
-        .containsExactly("backend", "frontend", "keycloak-theme");
+        .containsExactly("backend", "frontend", "keycloak-theme", "maintenance");
+    assertThat(find(components, "Keycloak").modules()).containsExactly("sandbox-keycloak");
+  }
+
+  @Test
+  @DisplayName("every module chip the page renders has a label in both bundles")
+  void everyModuleChipHasALabel() throws IOException {
+    Set<String> modules =
+        components().stream().flatMap(c -> c.modules().stream()).collect(Collectors.toSet());
+
+    assertThat(modules).isNotEmpty();
+    for (String bundle : List.of("messages_de.properties", "messages_en.properties")) {
+      Properties labels = new Properties();
+      try (InputStream in = new ClassPathResource(bundle).getInputStream()) {
+        labels.load(in);
+      }
+      for (String module : modules) {
+        assertThat(labels.getProperty("licenses.module." + module))
+            .as(bundle + ": " + module)
+            .isNotBlank();
+      }
+    }
   }
 
   @Test

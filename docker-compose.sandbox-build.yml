@@ -7,7 +7,7 @@ services:
         org.opencontainers.image.title: basetool-sandbox-keycloak
         org.opencontainers.image.description: Keycloak with the Basetool provider, theme and the sandbox realm; test values only
         org.opencontainers.image.source: https://github.com/krt-profit/basetool
-        org.opencontainers.image.licenses: GPL-3.0-only
+        org.opencontainers.image.licenses: Apache-2.0 AND GPL-3.0-only
     image: ghcr.io/krt-profit/basetool-sandbox-keycloak:local
 
   backend-base:

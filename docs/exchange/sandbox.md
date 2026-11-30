@@ -211,6 +211,7 @@ changed but keeps the old data.
 | Token | `http://host.docker.internal:18080/auth/realms/basetool/protocol/openid-connect/token` |
 | Gateway | `https://localhost:11262/exchange/v1` |
 | Web frontend | `https://localhost:18081` — German by default; `https://localhost:18081/?lang=en` switches it to English |
+| Open-source licences | `https://localhost:18081/licenses` — every third-party component in the sandbox images and its licence |
 | *Connected applications* | `https://localhost:18081/connected-apps` |
 | Client registry (admin) | `https://localhost:18081/admin/exchange-clients` |
 | Keycloak admin console | `http://host.docker.internal:18080/auth/admin/` — `admin` / `sandbox-keycloak-admin-pw-do-not-use-in-prod` |
