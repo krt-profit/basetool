@@ -157,10 +157,6 @@ class PersonalDataExportColumnCoverageTest {
               "The id of the booking acted on; bankBookingsAsCounterparty exports the bookings"
                   + " that name the member."),
           Map.entry("bank_booking_request.authorisation_id", INTERNAL_LINK),
-          Map.entry(
-              "ship.loaner_granting_types",
-              "The reconciler's stored copy of a loaner's granting types, which hangarLoaners"
-                  + " exports as granted_by by name (REQ-HANGAR-036, REQ-XCH-058)."),
           Map.entry("bank_booking_request.counterparty_handle", SNAPSHOT_OF_EITHER),
           Map.entry("bank_booking_request.counterparty_org_unit_id", UNIT_ID),
           Map.entry("bank_booking_request.decider_handle", SNAPSHOT_OF_EITHER),

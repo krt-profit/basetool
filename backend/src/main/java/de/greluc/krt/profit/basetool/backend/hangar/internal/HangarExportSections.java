@@ -75,14 +75,19 @@ public class HangarExportSections implements PersonalDataExportSection {
                     + " location, fitted mark and unit as the member set them.",
                 """
                 SELECT t.name AS loaner_type, l.name AS location, s.fitted, o.name AS org_unit,
-                       (SELECT string_agg(gt.name, ', ' ORDER BY gt.name)
-                          FROM ship_type gt
-                         WHERE gt.id = ANY (s.loaner_granting_types)) AS granted_by,
-                       s.created_at, s.updated_at
+                       gb.granted_by, s.created_at, s.updated_at
                 FROM ship s
                   LEFT JOIN ship_type t ON t.id = s.ship_type_id
                   LEFT JOIN location l ON l.id = s.location_id
                   LEFT JOIN org_unit o ON o.id = s.owning_org_unit_id
+                  LEFT JOIN (
+                    SELECT g.id AS loaner_id,
+                           string_agg(gt.name, ', ' ORDER BY gt.name) AS granted_by
+                    FROM ship g
+                      JOIN ship_type gt ON gt.id = ANY (g.loaner_granting_types)
+                    WHERE g.owner_id = :userId AND g.origin = 'LOANER'
+                    GROUP BY g.id
+                  ) gb ON gb.loaner_id = s.id
                 WHERE s.owner_id = :userId AND s.origin = 'LOANER' ORDER BY s.created_at
                 """)
             .processedAs(

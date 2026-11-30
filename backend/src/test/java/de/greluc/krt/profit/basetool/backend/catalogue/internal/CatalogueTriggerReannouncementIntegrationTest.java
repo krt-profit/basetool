@@ -160,10 +160,14 @@ class CatalogueTriggerReannouncementIntegrationTest {
     return ConceptShips.typeStatus(shipTypeRepository.findById(type.getId()).orElseThrow());
   }
 
-  /** Removes every kept revision and text, which the matrix tests own between them. */
+  /**
+   * Removes every kept revision, text and RSI report row, which the matrix tests own between them;
+   * keeping a revision reports its rows to the RSI sync report.
+   */
   private void wipeMatrix() {
     jdbc.update("DELETE FROM loaner_matrix_text");
     jdbc.update("DELETE FROM loaner_matrix_revision");
+    jdbc.update("DELETE FROM external_sync_report WHERE source_system = 'RSI'");
   }
 
   private User user() {
