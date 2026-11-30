@@ -12,8 +12,9 @@ is loaded by the Keycloak image the stack pins (REQ-OPS-040).
 * **Rule A.** ``gradle/libs.versions.toml`` names ``keycloak`` as ``X.Y.Z``.
 * **Rule B.** Each runtime pin file (compose, Quadlet unit, sandbox Dockerfile) holds a
   ``quay.io/keycloak/keycloak:<tag>`` reference.
-* **Rule C.** Every such reference in a tracked file outside the documentation agrees with the
-  catalog: a ``X.Y`` tag in major and minor, a ``X.Y.Z`` tag exactly; any other tag is refused.
+* **Rule C.** Every such reference in a tracked file outside the documentation and the licence
+  notice list agrees with the catalog: a ``X.Y`` tag in major and minor, a ``X.Y.Z`` tag exactly;
+  any other tag is refused.
 * **Rule D.** All references carry the same tag and the same digest, so every pin runs one build.
 
 Usage::
@@ -44,11 +45,20 @@ IMAGE = re.compile(
 SELF = "scripts/check-keycloak-version.py"
 EXEMPT_PREFIXES = ("docs/", "CHANGELOG")
 EXEMPT_SUFFIXES = (".md", ".test.sh")
+LICENCE_NOTICE_LIST = "frontend/oss-bundled-components.json"
 
 
 def is_exempt(name: str) -> bool:
-    """Whether a tracked file only talks about the image instead of pinning it."""
-    return name == SELF or name.startswith(EXEMPT_PREFIXES) or name.endswith(EXEMPT_SUFFIXES)
+    """Whether a tracked file only talks about the image instead of pinning it.
+
+    The licence notice list names the image by its tag; ``OssBundledComponentsTest`` holds that tag
+    to the sandbox Dockerfile's ``FROM`` (REQ-UI-021).
+    """
+    return (
+        name in (SELF, LICENCE_NOTICE_LIST)
+        or name.startswith(EXEMPT_PREFIXES)
+        or name.endswith(EXEMPT_SUFFIXES)
+    )
 
 
 def catalog_version(root: pathlib.Path) -> tuple[str | None, list[str]]:
@@ -177,6 +187,10 @@ def selftest() -> int:
         ),
         "documentation is exempt": (
             {"docs/keycloak/README.md": "Keycloak 26.7 (`quay.io/keycloak/keycloak:26.7`)\n"},
+            0,
+        ),
+        "the licence notice list is exempt": (
+            {LICENCE_NOTICE_LIST: '{"version": "26.7 (quay.io/keycloak/keycloak:26.7)"}\n'},
             0,
         ),
     }

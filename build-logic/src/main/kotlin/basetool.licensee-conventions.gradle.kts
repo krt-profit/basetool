@@ -1,5 +1,6 @@
 import app.cash.licensee.UnusedAction
 import de.greluc.krt.profit.basetool.conventions.OssLicensePolicy
+import de.greluc.krt.profit.basetool.conventions.ShippedLicenseReport
 
 plugins {
   id("basetool.java-conventions")
@@ -20,21 +21,27 @@ licensee {
   unusedAction(UnusedAction.IGNORE)
 }
 
-val licenseeReport = tasks.named<app.cash.licensee.LicenseeTask>("licensee")
+val licenseeTask = tasks.named<app.cash.licensee.LicenseeTask>("licensee")
 
-val exportLicenseeReport =
-  tasks.register<Copy>("exportLicenseeReport") {
-    val reportName = "${project.name}.json"
-    description = "Copies this module's Licensee report under the module's own name."
-    from(licenseeReport.flatMap { it.jsonOutput })
-    into(layout.buildDirectory.dir("licensee-export"))
-    rename { reportName }
+val shippedLicenseReport =
+  tasks.register<ShippedLicenseReport>("shippedLicenseReport") {
+    description = "Narrows this module's Licensee report to the libraries its deliverable packs."
+    licenseeReport.set(licenseeTask.flatMap { it.jsonOutput })
+    module.set(project.name)
+    report.set(layout.buildDirectory.file("oss-license-report/${project.name}.json"))
+    packedFrom(configurations.named("runtimeClasspath"), emptySet())
   }
+
+pluginManager.withPlugin("org.springframework.boot") {
+  shippedLicenseReport.configure {
+    packedFrom(
+      configurations.named("productionRuntimeClasspath"),
+      ShippedLicenseReport.BOOT_UNPACKED_JAR_TYPES,
+    )
+  }
+}
 
 configurations.consumable("ossLicenseReportElements") {
-  val reportName = "${project.name}.json"
   attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named("oss-license-report")) }
-  outgoing.artifact(exportLicenseeReport.map { it.destinationDir.resolve(reportName) }) {
-    builtBy(exportLicenseeReport)
-  }
+  outgoing.artifact(shippedLicenseReport.flatMap { it.report })
 }
