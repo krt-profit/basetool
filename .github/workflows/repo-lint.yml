@@ -352,6 +352,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/check-cosign-identity.py
 
+      - name: promote-digest-pinning / Self-test the pinning checker
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-promote-digest-pinning.test.sh
+
+      - name: promote-digest-pinning / Check the promotion resolves the version once
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-promote-digest-pinning.py
+
       - name: ansible-lint / Install ansible-core, ansible-lint and the pinned collections
         if: ${{ !cancelled() }}
         run: |
