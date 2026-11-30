@@ -1250,8 +1250,9 @@ The listed crossings:
   twice, and a row whose count differs from its list each fail the build.
 - [x] Each rule is proven able to fail: a table created, a cross-module trigger attached, a change-feed
   column and the change-feed table renamed — each inside a rolled-back transaction — and a planted
-  repository and SQL caller are all reported. Selection floors: 117 tables, 19 triggers, 30 native
-  statements.
+  repository and SQL caller are all reported. The selection floors, the fewest tables, triggers and
+  native statements a sweep must see, are `TableOwnershipTest`'s `TABLE_FLOOR`, `TRIGGER_FLOOR` and
+  `NATIVE_STATEMENT_FLOOR`.
 
 **Enforced by:** `TableOwnershipTest`, `TableOwnershipSpecTableTest`,
 `TriggerColumnResolutionTest` · **Code:**
