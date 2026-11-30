@@ -27,7 +27,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerPairsService;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
@@ -38,13 +37,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRep
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
-import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
@@ -91,9 +86,6 @@ class ExchangeLoanerMatrixControllerTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private LoanerPairsService pairsService;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private UserRepository userRepository;
-  @Autowired private RoleRepository roleRepository;
   @Autowired private ExchangeClientRepository clientRepository;
   @Autowired private ExchangeSettingsRepository settingsRepository;
   @Autowired private MeterRegistry meterRegistry;
@@ -102,6 +94,7 @@ class ExchangeLoanerMatrixControllerTest {
 
   private MockMvc mockMvc;
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private UUID member;
   private String client;
 
@@ -113,7 +106,8 @@ class ExchangeLoanerMatrixControllerTest {
             .addFilters(context.getBean(FilterChainProxy.class))
             .build();
     matrix = LoanerMatrixFixture.reset(context);
-    member = member().getId();
+    seed = HangarFixtures.of(context).withTag(TAG);
+    member = seed.member("member").getId();
     client = "vk-" + UUID.randomUUID().toString().substring(0, 8);
     ExchangeClient registered = new ExchangeClient();
     registered.setClientId(client);
@@ -131,23 +125,24 @@ class ExchangeLoanerMatrixControllerTest {
   @Test
   void itemsAreTheEffectivePairsAndPossibleLoanersEveryResolvedPairOfTheAppliedRevision()
       throws Exception {
-    ShipType kraken = shipType("Kraken", false);
-    ShipType hullE = shipType("Hull E", false);
-    ShipType mustang = shipType("Mustang", true);
-    ShipType polaris = shipType("Polaris", true);
-    ShipType mole = shipType("Mole", true);
-    ShipType arrow = shipType("Arrow", true);
-    ShipType cutter = shipType("Cutter", true);
-    ShipType carrack = shipType("Carrack", true);
-    matrix.keep(
-        new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull E", "Arrow"}, {"Mustang", "Cutter"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull E", hullE);
-    matrix.mapShip("Mustang", mustang);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Arrow", arrow);
-    matrix.mapLoaner("Cutter", cutter);
+    ShipType kraken = seed.shipType("Kraken", false);
+    ShipType hullE = seed.shipType("Hull E", false);
+    ShipType mustang = seed.shipType("Mustang", true);
+    ShipType polaris = seed.shipType("Polaris", true);
+    ShipType mole = seed.shipType("Mole", true);
+    ShipType arrow = seed.shipType("Arrow", true);
+    ShipType cutter = seed.shipType("Cutter", true);
+    ShipType carrack = seed.shipType("Carrack", true);
+    matrix.apply(
+        new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull E", "Arrow"}, {"Mustang", "Cutter"}},
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull E", List.of(hullE),
+            "Mustang", List.of(mustang),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Arrow", List.of(arrow),
+            "Cutter", List.of(cutter)));
     override(kraken, mole, "DO_NOT_GRANT");
     override(kraken, carrack, "GRANT");
     jdbc.update("UPDATE ship_type SET p4k_deleted_at = now() WHERE id = ?", arrow.getId());
@@ -197,17 +192,19 @@ class ExchangeLoanerMatrixControllerTest {
 
   @Test
   void bothLevelsAreSortedByNameIgnoringCase() throws Exception {
-    ShipType kraken = shipType("Kraken", false);
-    ShipType hull = shipType("hull e", false);
-    ShipType gamma = shipType("Gamma", true);
-    ShipType beta = shipType("beta", true);
-    ShipType alpha = shipType("Alpha", true);
-    matrix.keep(new String[][] {{"Kraken", "Gamma, beta, Alpha"}, {"Hull", "Gamma"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull", hull);
-    matrix.mapLoaner("Gamma", gamma);
-    matrix.mapLoaner("beta", beta);
-    matrix.mapLoaner("Alpha", alpha);
+    ShipType kraken = seed.shipType("Kraken", false);
+    ShipType hull = seed.shipType("hull e", false);
+    ShipType gamma = seed.shipType("Gamma", true);
+    ShipType beta = seed.shipType("beta", true);
+    ShipType alpha = seed.shipType("Alpha", true);
+    matrix.apply(
+        new String[][] {{"Kraken", "Gamma, beta, Alpha"}, {"Hull", "Gamma"}},
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull", List.of(hull),
+            "Gamma", List.of(gamma),
+            "beta", List.of(beta),
+            "Alpha", List.of(alpha)));
 
     String body = answer();
 
@@ -225,11 +222,11 @@ class ExchangeLoanerMatrixControllerTest {
   @Test
   void aNameLongerThanTheContractAllowsIsCutToIt() throws Exception {
     int filler = STORED_NAME - TAG.length() - 1;
-    ShipType granting = shipType("K".repeat(filler), false);
-    ShipType loaner = shipType("P".repeat(filler), true);
-    matrix.keep(new String[][] {{"Long", "Polaris"}});
-    matrix.mapShip("Long", granting);
-    matrix.mapLoaner("Polaris", loaner);
+    ShipType granting = seed.shipType("K".repeat(filler), false);
+    ShipType loaner = seed.shipType("P".repeat(filler), true);
+    matrix.apply(
+        new String[][] {{"Long", "Polaris"}},
+        Map.of("Long", List.of(granting), "Polaris", List.of(loaner)));
 
     String body = answer();
 
@@ -338,35 +335,5 @@ class ExchangeLoanerMatrixControllerTest {
         ship.getId(),
         loaner.getId(),
         setting);
-  }
-
-  /**
-   * Seeds a ship type named after the test.
-   *
-   * @param name the name after the test's tag
-   * @param withGuid whether it holds a P4K GUID, a flight-ready game type; without one, a type the
-   *     matrix lists as granting is a concept ship
-   * @return the type
-   */
-  private @NotNull ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  /**
-   * Seeds the member the client acts for.
-   *
-   * @return the saved member
-   */
-  private @NotNull User member() {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername("matrix-member-" + UUID.randomUUID());
-    user.setApprovalStatus(ApprovalStatus.ACTIVE);
-    user.setInKeycloak(true);
-    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
-    return userRepository.saveAndFlush(user);
   }
 }

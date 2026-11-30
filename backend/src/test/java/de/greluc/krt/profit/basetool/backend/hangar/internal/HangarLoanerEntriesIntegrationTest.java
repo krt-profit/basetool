@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedMembership;
+import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSpecialCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -40,25 +42,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationMoved;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -107,10 +102,6 @@ class HangarLoanerEntriesIntegrationTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private ShipRelocation shipRelocation;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
-  @Autowired private RoleRepository roleRepository;
   @Autowired private OrgUnitMembershipRepository membershipRepository;
   @Autowired private SpecialCommandRepository specialCommandRepository;
   @Autowired private LocationRepository locationRepository;
@@ -122,6 +113,7 @@ class HangarLoanerEntriesIntegrationTest {
   private final JsonMapper json = JsonMapper.builder().build();
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType hullD;
   private ShipType hullE;
@@ -140,34 +132,37 @@ class HangarLoanerEntriesIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    kraken = shipType("Kraken", false);
-    hullD = shipType("Hull D", false);
-    hullE = shipType("Hull E", false);
-    mustang = shipType("Mustang", true);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    hullC = shipType("Hull C", true);
-    arrow = shipType("Arrow", true);
-    ada = member("ada");
-    bob = member("bob");
-    admin = member("admin");
-    adasCommand = command("Ada SK", "ASK");
-    foreignCommand = command("Foreign SK", "FSK");
-    membership(ada, adasCommand.getId());
-    membership(bob, foreignCommand.getId());
-    ship(ada, hullD, "Hull D of Ada");
-    ship(ada, hullE, "Hull E of Ada");
-    ship(ada, kraken, "Kraken of Ada");
-    ownHullC = ship(ada, hullC, "Own Hull C");
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(FIRST);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull D, E", hullD, hullE);
-    matrix.mapShip("Mustang", mustang);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Hull C", hullC);
-    matrix.mapLoaner("Arrow", arrow);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    hullD = seed.shipType("Hull D", false);
+    hullE = seed.shipType("Hull E", false);
+    mustang = seed.shipType("Mustang", true);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    hullC = seed.shipType("Hull C", true);
+    arrow = seed.shipType("Arrow", true);
+    ada = seed.member("ada");
+    bob = seed.member("bob");
+    admin = seed.member("admin");
+    adasCommand = persistedSpecialCommand(specialCommandRepository, TAG + " Ada SK", "ASK");
+    foreignCommand = persistedSpecialCommand(specialCommandRepository, TAG + " Foreign SK", "FSK");
+    persistedMembership(membershipRepository, ada, adasCommand.getId());
+    persistedMembership(membershipRepository, bob, foreignCommand.getId());
+    seed.ship(ada, hullD, ship -> ship.setName("Hull D of Ada"));
+    seed.ship(ada, hullE, ship -> ship.setName("Hull E of Ada"));
+    seed.ship(ada, kraken, ship -> ship.setName("Kraken of Ada"));
+    ownHullC = seed.ship(ada, hullC, ship -> ship.setName("Own Hull C"));
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            FIRST,
+            Map.of(
+                "Kraken", List.of(kraken),
+                "Hull D, E", List.of(hullD, hullE),
+                "Mustang", List.of(mustang),
+                "Polaris", List.of(polaris),
+                "Mole", List.of(mole),
+                "Hull C", List.of(hullC),
+                "Arrow", List.of(arrow)));
     events.clear();
   }
 
@@ -527,46 +522,6 @@ class HangarLoanerEntriesIntegrationTest {
     return jwt()
         .jwt(builder -> builder.subject(admin.getId().toString()))
         .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
-  }
-
-  private User member(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name);
-    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private SpecialCommand command(@NotNull String name, @NotNull String shorthand) {
-    SpecialCommand command = new SpecialCommand();
-    command.setName(TAG + " " + name);
-    command.setShorthand(shorthand);
-    return specialCommandRepository.saveAndFlush(command);
-  }
-
-  private void membership(@NotNull User user, @NotNull UUID orgUnitId) {
-    OrgUnitMembership membership = new OrgUnitMembership();
-    membership.setId(new OrgUnitMembershipId(user.getId(), orgUnitId));
-    membership.setUser(user);
-    membership.setJoinedAt(Instant.now());
-    membershipRepository.saveAndFlush(membership);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type, @NotNull String name) {
-    Ship ship = new Ship();
-    ship.setName(name);
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 
   private Location location(boolean home) {

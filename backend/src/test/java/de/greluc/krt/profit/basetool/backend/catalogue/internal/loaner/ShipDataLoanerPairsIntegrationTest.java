@@ -33,8 +33,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.hamcrest.Matchers;
 import org.jetbrains.annotations.NotNull;
@@ -84,19 +86,22 @@ class ShipDataLoanerPairsIntegrationTest {
   void setUp() {
     jdbc.update("DELETE FROM loaner_pair_override");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    kraken = shipType("Kraken", false, false);
-    hullE = shipType("Hull E", false, false);
-    polaris = shipType("Polaris", true, true);
-    mole = shipType("Mole", true, false);
-    arrow = shipType("Arrow", true, false);
-    carrack = shipType("Carrack", true, false);
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(ARTICLE);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull E", hullE);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Arrow", arrow);
+    HangarFixtures seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    hullE = seed.shipType("Hull E", false);
+    polaris = seed.shipType("Polaris", true, type -> type.setHidden(true));
+    mole = seed.shipType("Mole", true);
+    arrow = seed.shipType("Arrow", true);
+    carrack = seed.shipType("Carrack", true);
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            ARTICLE,
+            Map.of(
+                "Kraken", List.of(kraken),
+                "Hull E", List.of(hullE),
+                "Polaris", List.of(polaris),
+                "Mole", List.of(mole),
+                "Arrow", List.of(arrow)));
     override(kraken, mole, LoanerPairSetting.DO_NOT_GRANT);
     override(kraken, carrack, LoanerPairSetting.GRANT);
     forceConcept(arrow);
@@ -181,13 +186,5 @@ class ShipDataLoanerPairsIntegrationTest {
         type.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
     entityManager.flush();
     entityManager.clear();
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid, boolean hidden) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    type.setHidden(hidden);
-    return shipTypeRepository.saveAndFlush(type);
   }
 }

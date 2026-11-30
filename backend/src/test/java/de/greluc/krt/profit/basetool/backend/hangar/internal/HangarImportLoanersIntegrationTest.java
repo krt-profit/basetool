@@ -26,22 +26,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -84,15 +84,13 @@ class HangarImportLoanersIntegrationTest {
   @Autowired private WebApplicationContext context;
   @Autowired private LoanerMatrixTextRepository texts;
   @Autowired private HangarService hangarService;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
 
   private MockMvc mockMvc;
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType mustang;
   private ShipType polaris;
@@ -103,17 +101,18 @@ class HangarImportLoanersIntegrationTest {
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     matrix = LoanerMatrixFixture.reset(context);
-    kraken = shipType("Kraken", false);
-    mustang = shipType("Mustang", true);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    arrow = shipType("Arrow", true);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    mustang = seed.shipType("Mustang", true);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    arrow = seed.shipType("Arrow", true);
   }
 
   @Test
   void aFleetviewUploadSetsAsideOneEntryPerPossibleLoanerType_whateverTheGrantRuleSays()
       throws Exception {
-    User ada = user("ada");
+    User ada = seed.user("ada");
     applyMatrix();
     events.clear();
 
@@ -146,7 +145,7 @@ class HangarImportLoanersIntegrationTest {
   @Test
   void theChoiceImportsAPossibleLoanerAsAnOwnShip_andIgnoresEverythingOutsideTheRun()
       throws Exception {
-    User ada = user("ada");
+    User ada = seed.user("ada");
     applyMatrix();
     byte[] file = fleetview("Kraken", "Polaris", "Mustang", "Arrow");
     upload(ada, file, null);
@@ -178,7 +177,7 @@ class HangarImportLoanersIntegrationTest {
 
   @Test
   void anInvalidChoicePartIsABadRequest() throws Exception {
-    User ada = user("ada");
+    User ada = seed.user("ada");
     byte[] file = fleetview("Mustang");
 
     mockMvc
@@ -192,12 +191,12 @@ class HangarImportLoanersIntegrationTest {
   @Test
   void aFleetviewUploadListsTheImportLockedShipsWithoutAPledgeIdItLeavesUnexplained()
       throws Exception {
-    User ada = user("ada");
-    ship(ada, kraken, true, null);
-    Ship former = ship(ada, polaris, true, null);
-    ship(ada, polaris, false, null);
-    ship(ada, polaris, true, "4711");
-    ship(ada, mustang, true, null);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken, imported(true, null));
+    Ship former = seed.ship(ada, polaris, imported(true, null));
+    seed.ship(ada, polaris, imported(false, null));
+    seed.ship(ada, polaris, imported(true, "4711"));
+    seed.ship(ada, mustang, imported(true, null));
     applyMatrix();
     events.clear();
 
@@ -218,8 +217,8 @@ class HangarImportLoanersIntegrationTest {
 
   @Test
   void anyFormatListsTheImportLockedShipsOfALoanerTypeItsReconcileAdded() throws Exception {
-    User ada = user("ada");
-    Ship former = ship(ada, polaris, true, null);
+    User ada = seed.user("ada");
+    Ship former = seed.ship(ada, polaris, imported(true, null));
     applyMatrix();
     events.clear();
 
@@ -238,9 +237,9 @@ class HangarImportLoanersIntegrationTest {
 
   @Test
   void aMembersOwnAddOfAConceptShipTellsThemOfThePossibleFormerLoanersOnce() {
-    User ada = user("ada");
-    ship(ada, polaris, true, null);
-    ship(ada, mole, false, null);
+    User ada = seed.user("ada");
+    seed.ship(ada, polaris, imported(true, null));
+    seed.ship(ada, mole, imported(false, null));
     applyMatrix();
     events.clear();
 
@@ -260,10 +259,10 @@ class HangarImportLoanersIntegrationTest {
 
   @Test
   void theFirstRevisionTellsAMemberOfThePossibleFormerLoaners_besideTheCatalogueNotice() {
-    User ada = user("ada");
-    ship(ada, kraken, true, null);
-    ship(ada, polaris, true, null);
-    ship(ada, mole, true, null);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken, imported(true, null));
+    seed.ship(ada, polaris, imported(true, null));
+    seed.ship(ada, mole, imported(true, null));
     events.clear();
 
     applyMatrix();
@@ -278,8 +277,8 @@ class HangarImportLoanersIntegrationTest {
 
   @Test
   void aReconcileThatAddsNoLoanerOfACandidatesTypeTellsNothing() {
-    User ada = user("ada");
-    ship(ada, arrow, true, null);
+    User ada = seed.user("ada");
+    seed.ship(ada, arrow, imported(true, null));
     applyMatrix();
     events.clear();
 
@@ -293,12 +292,30 @@ class HangarImportLoanersIntegrationTest {
 
   /** Keeps the matrix revision and resolves every text of it, so it applies. */
   private void applyMatrix() {
-    matrix.keep(MATRIX);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Mustang", mustang);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Arrow", arrow);
+    matrix.apply(
+        MATRIX,
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Mustang", List.of(mustang),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Arrow", List.of(arrow)));
+  }
+
+  /**
+   * Gives a seeded own ship no name, the insurance {@code "0"}, an import lock and a pledge id.
+   *
+   * @param importLocked whether an import locked it to Pledge
+   * @param pledgeId its pledge id, or {@code null}
+   * @return the details the fixture sets on the ship
+   */
+  private static Consumer<Ship> imported(boolean importLocked, @Nullable String pledgeId) {
+    return ship -> {
+      ship.setName(null);
+      ship.setInsurance("0");
+      ship.setOriginLocked(importLocked);
+      ship.setPledgeId(pledgeId);
+    };
   }
 
   private JsonNode upload(@NotNull User member, byte[] file, @Nullable String choices)
@@ -374,43 +391,5 @@ class HangarImportLoanersIntegrationTest {
 
   private List<NoticeEvent> notices(@NotNull NotificationEventType type) {
     return events.stream(NoticeEvent.class).filter(event -> event.eventType() == type).toList();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String ship, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(name(ship));
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  /**
-   * Stores an own ship of a member.
-   *
-   * @param owner the member
-   * @param type its type
-   * @param importLocked whether an import locked it to Pledge
-   * @param pledgeId its pledge id, or {@code null}
-   * @return the saved ship
-   */
-  private Ship ship(
-      @NotNull User owner,
-      @NotNull ShipType type,
-      boolean importLocked,
-      @Nullable String pledgeId) {
-    Ship ship = new Ship();
-    ship.setShipType(type);
-    ship.setInsurance("0");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    ship.setOriginLocked(importLocked);
-    ship.setPledgeId(pledgeId);
-    return shipRepository.saveAndFlush(ship);
   }
 }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture.pair;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -29,15 +30,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerPair;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
@@ -85,8 +82,6 @@ class LoanerPairOverridesIntegrationTest {
   @Autowired private LoanerPairOverrideShipTypeReferences mergeReferences;
   @Autowired private LoanerGrants grants;
   @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private List<PersonalDataExportSection> exportSections;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private NamedParameterJdbcTemplate namedJdbc;
@@ -94,6 +89,7 @@ class LoanerPairOverridesIntegrationTest {
 
   private MockMvc mockMvc;
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private User admin;
   private ShipType kraken;
   private ShipType hullE;
@@ -107,20 +103,21 @@ class LoanerPairOverridesIntegrationTest {
     jdbc.update("DELETE FROM loaner_pair_override");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     matrix = LoanerMatrixFixture.reset(context);
-    admin = user("pairs-admin");
-    kraken = shipType("Kraken", false);
-    hullE = shipType("Hull E", false);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    arrow = shipType("Arrow", true);
-    carrack = shipType("Carrack", true);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    admin = seed.user("pairs-admin");
+    kraken = seed.shipType("Kraken", false);
+    hullE = seed.shipType("Hull E", false);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    arrow = seed.shipType("Arrow", true);
+    carrack = seed.shipType("Carrack", true);
   }
 
   @Test
   void theEffectivePairsAreTheArticlesWithoutDoNotGrantPlusGrant_andTheMembersFollowAtOnce()
       throws Exception {
-    User ada = user("pairs-ada");
-    ship(ada, kraken);
+    User ada = seed.user("pairs-ada");
+    seed.ship(ada, kraken);
     applyFirst();
     assertThat(loanerTypes(ada)).containsExactlyInAnyOrder(polaris.getId(), mole.getId());
 
@@ -321,7 +318,7 @@ class LoanerPairOverridesIntegrationTest {
 
   @Test
   void theTabListsEveryConceptShip_andTheTypesAnOverrideNamesAsGranting() throws Exception {
-    ShipType javelin = shipType("Javelin", true);
+    ShipType javelin = seed.shipType("Javelin", true);
     applyFirst();
     forceConcept(javelin);
     set(kraken, carrack, "GRANT", null).andExpect(status().isOk());
@@ -345,8 +342,8 @@ class LoanerPairOverridesIntegrationTest {
 
   @Test
   void aMergeMovesTheRetiredTypesOverrides_andTheSurvivorsStateWinsOnASharedPair() {
-    ShipType krakenTwin = shipType("Kraken twin", false);
-    ShipType retaliator = shipType("Retaliator", true);
+    ShipType krakenTwin = seed.shipType("Kraken twin", false);
+    ShipType retaliator = seed.shipType("Retaliator", true);
     override(krakenTwin, carrack, LoanerPairSetting.GRANT);
     override(kraken, carrack, LoanerPairSetting.DO_NOT_GRANT);
     override(krakenTwin, arrow, LoanerPairSetting.GRANT);
@@ -371,12 +368,14 @@ class LoanerPairOverridesIntegrationTest {
 
   /** Keeps the first revision and resolves every text of it, so it applies. */
   private void applyFirst() {
-    matrix.keep(FIRST);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull E", hullE);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Arrow", arrow);
+    matrix.apply(
+        FIRST,
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull E", List.of(hullE),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Arrow", List.of(arrow)));
   }
 
   private ResultActions set(
@@ -507,10 +506,6 @@ class LoanerPairOverridesIntegrationTest {
         TAG + "%");
   }
 
-  private static LoanerPair pair(@NotNull ShipType ship, @NotNull ShipType loaner) {
-    return new LoanerPair(ship.getId(), loaner.getId());
-  }
-
   /**
    * Reads each row of one side of the diff box as its ship text with the overrides named beside it.
    *
@@ -537,29 +532,5 @@ class LoanerPairOverridesIntegrationTest {
   private static String named(
       @NotNull ShipType ship, @NotNull ShipType loaner, @NotNull LoanerPairSetting setting) {
     return ship.getId() + ">" + loaner.getId() + ":" + setting;
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 }

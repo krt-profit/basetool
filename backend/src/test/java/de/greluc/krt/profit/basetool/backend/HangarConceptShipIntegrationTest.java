@@ -31,19 +31,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginRequestDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,13 +71,12 @@ class HangarConceptShipIntegrationTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private ShipRepository shipRepository;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private AuditEventRepository auditEventRepository;
 
   private final JsonMapper objectMapper = JsonMapper.builder().build();
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
   private User owner;
   private ShipType listed;
   private ShipType concept;
@@ -90,28 +86,13 @@ class HangarConceptShipIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    owner = new User();
-    owner.setId(UUID.randomUUID());
-    owner.setUsername("concept-hold-owner");
-    owner = userRepository.saveAndFlush(owner);
-    listed = shipType("Listed", UUID.randomUUID(), false, false);
-    concept = shipType("Kraken", null, false, true);
-    hiddenConcept = shipType("Odin", null, true, true);
-    notInGame = shipType("Twin", null, false, false);
-  }
-
-  private ShipType shipType(String name, @Nullable UUID p4kUuid, boolean hidden, boolean marked) {
-    ShipType shipType = new ShipType();
-    shipType.setName(PREFIX + name);
-    shipType.setP4kUuid(p4kUuid);
-    shipType.setHidden(hidden);
-    ShipType saved = shipTypeRepository.saveAndFlush(shipType);
-    if (!marked) {
-      return saved;
-    }
-    shipTypeRepository.changeConceptOverrideIfVersionMatches(
-        saved.getId(), ConceptOverride.CONCEPT_SHIP, 0L);
-    return shipTypeRepository.findById(saved.getId()).orElseThrow();
+    seed = HangarFixtures.of(context);
+    owner = seed.user("concept-hold-owner");
+    listed = seed.shipType(PREFIX + "Listed", true);
+    concept = seed.markConcept(seed.shipType(PREFIX + "Kraken", false));
+    hiddenConcept =
+        seed.markConcept(seed.shipType(PREFIX + "Odin", false, type -> type.setHidden(true)));
+    notInGame = seed.shipType(PREFIX + "Twin", false);
   }
 
   @Test
@@ -146,10 +127,7 @@ class HangarConceptShipIntegrationTest {
 
   @Test
   void anAdminAddsAConceptShipToAMembersHangar() throws Exception {
-    User admin = new User();
-    admin.setId(UUID.randomUUID());
-    admin.setUsername("concept-hold-admin");
-    userRepository.saveAndFlush(admin);
+    User admin = seed.user("concept-hold-admin");
 
     mockMvc
         .perform(
@@ -311,14 +289,14 @@ class HangarConceptShipIntegrationTest {
 
   private @NotNull Ship ownedShip(
       @NotNull ShipType shipType, @NotNull ShipOrigin origin, boolean fitted) {
-    Ship ship = new Ship();
-    ship.setName("Concept hold ship");
-    ship.setShipType(shipType);
-    ship.setOwner(owner);
-    ship.setInsurance("LTI");
-    ship.setOrigin(origin);
-    ship.setFitted(fitted);
-    return shipRepository.saveAndFlush(ship);
+    return seed.ship(
+        owner,
+        shipType,
+        ship -> {
+          ship.setName("Concept hold ship");
+          ship.setOrigin(origin);
+          ship.setFitted(fitted);
+        });
   }
 
   private @NotNull ResultActions create(

@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedMembership;
+import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSpecialCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -30,24 +32,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -88,10 +82,6 @@ class HangarLoanerVisibilityIntegrationTest {
   private static final String TAG = "Hide" + UUID.randomUUID().toString().substring(0, 8);
 
   @Autowired private WebApplicationContext context;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
-  @Autowired private RoleRepository roleRepository;
   @Autowired private OrgUnitMembershipRepository membershipRepository;
   @Autowired private SpecialCommandRepository specialCommandRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -101,6 +91,7 @@ class HangarLoanerVisibilityIntegrationTest {
   private final JsonMapper json = JsonMapper.builder().build();
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType polaris;
   private ShipType mole;
@@ -114,22 +105,24 @@ class HangarLoanerVisibilityIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    kraken = shipType("Kraken", false);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    ShipType arrow = shipType("Arrow", true);
-    ada = member("ada");
-    bob = member("bob");
-    admin = member("admin");
-    command = command();
-    membership(ada, command.getId());
-    krakenShip = ship(ada, kraken);
-    arrowShip = ship(ada, arrow);
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    ShipType arrow = seed.shipType("Arrow", true);
+    ada = seed.member("ada");
+    bob = seed.member("bob");
+    admin = seed.member("admin");
+    command = persistedSpecialCommand(specialCommandRepository, TAG + " SK", "HSK");
+    persistedMembership(membershipRepository, ada, command.getId());
+    krakenShip =
+        seed.ship(ada, kraken, ship -> ship.setName(kraken.getName() + " of " + ada.getUsername()));
+    arrowShip =
+        seed.ship(ada, arrow, ship -> ship.setName(arrow.getName() + " of " + ada.getUsername()));
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            new String[][] {{"Kraken", "Polaris, Mole"}},
+            Map.of("Kraken", List.of(kraken), "Polaris", List.of(polaris), "Mole", List.of(mole)));
     jdbc.update(
         "UPDATE ship SET owning_org_unit_id = ? WHERE owner_id = ?", command.getId(), ada.getId());
     entityManager.clear();
@@ -288,10 +281,7 @@ class HangarLoanerVisibilityIntegrationTest {
 
   @Test
   void theAccountErasureRemovesTheMarks() {
-    User carl = new User();
-    carl.setId(UUID.randomUUID());
-    carl.setUsername(TAG + "-carl");
-    userRepository.saveAndFlush(carl);
+    User carl = seed.user("carl");
     jdbc.update(
         "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?, now())",
         carl.getId(),
@@ -422,45 +412,5 @@ class HangarLoanerVisibilityIntegrationTest {
     return jwt()
         .jwt(builder -> builder.subject(admin.getId().toString()))
         .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
-  }
-
-  private User member(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name);
-    user.addRole(roleRepository.findByCode(Roles.KRT_MEMBER).orElseThrow());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private SpecialCommand command() {
-    SpecialCommand special = new SpecialCommand();
-    special.setName(TAG + " SK");
-    special.setShorthand("HSK");
-    return specialCommandRepository.saveAndFlush(special);
-  }
-
-  private void membership(@NotNull User user, @NotNull UUID orgUnitId) {
-    OrgUnitMembership membership = new OrgUnitMembership();
-    membership.setId(new OrgUnitMembershipId(user.getId(), orgUnitId));
-    membership.setUser(user);
-    membership.setJoinedAt(Instant.now());
-    membershipRepository.saveAndFlush(membership);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName(type.getName() + " of " + owner.getUsername());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 }

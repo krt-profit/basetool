@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerImpactDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixOverviewService;
@@ -39,7 +38,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
@@ -47,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitReposit
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -95,9 +94,7 @@ class LoanerReconcileIntegrationTest {
   @Autowired private HangarExportSections exportSections;
   @Autowired private LoanerRowRepository loanerRows;
   @Autowired private LoanerExchangeRepository loanerFeedRows;
-  @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private CityRepository cityRepository;
   @Autowired private MissionRepository missionRepository;
@@ -109,6 +106,7 @@ class LoanerReconcileIntegrationTest {
   @Autowired private ApplicationEvents events;
 
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType hullD;
   private ShipType hullE;
@@ -121,22 +119,23 @@ class LoanerReconcileIntegrationTest {
   @BeforeEach
   void setUp() {
     matrix = LoanerMatrixFixture.reset(context);
-    kraken = shipType("Kraken", false);
-    hullD = shipType("Hull D", false);
-    hullE = shipType("Hull E", false);
-    mustang = shipType("Mustang", true);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    hullC = shipType("Hull C", true);
-    arrow = shipType("Arrow", true);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    hullD = seed.shipType("Hull D", false);
+    hullE = seed.shipType("Hull E", false);
+    mustang = seed.shipType("Mustang", true);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    hullC = seed.shipType("Hull C", true);
+    arrow = seed.shipType("Arrow", true);
   }
 
   @Test
   void theFirstRevisionGivesOneLoanerOfEachTypeBesideAnOwnShip_andTellsTheMemberOnce() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    ship(ada, kraken);
-    Ship ownPolaris = ship(ada, polaris);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, kraken);
+    Ship ownPolaris = seed.ship(ada, polaris);
     Location home = location();
     homeLocation(ada, home);
     double before = changes("revision", "added");
@@ -189,9 +188,9 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void aHiddenConceptTypeKeepsGranting_andALoanerNeverGrantsALoaner() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    User bob = user("bob");
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    User bob = seed.user("bob");
     loanerRows.insertLoaner(
         UUID.randomUUID(), bob.getId(), kraken.getId(), null, null, "{}", Instant.now());
     jdbc.update("UPDATE ship_type SET hidden = TRUE WHERE id = ?", kraken.getId());
@@ -210,7 +209,7 @@ class LoanerReconcileIntegrationTest {
   void theMembersOwnWritesBringTheirLoanersInLine_withoutACatalogueNotice() {
     applyFirst();
     events.clear();
-    User carol = user("carol");
+    User carol = seed.user("carol");
 
     Ship hull = hangarService.addShip(carol.getId(), request(hullD, null));
 
@@ -241,8 +240,8 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void aLoanerTakesOnlyTheWritesItTakes() {
-    User ada = user("ada");
-    ship(ada, kraken);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
     applyFirst();
     Ship loaner = loaner(ada, polaris);
     long version = Objects.requireNonNull(loaner.getVersion());
@@ -291,8 +290,8 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void aLoanerThatEndsLeavesItsMissionUnitWithTheCauseLoanerEnded_andTheMemberIsTold() {
-    User ada = user("ada");
-    ship(ada, kraken);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
     applyFirst();
     Ship loaner = loaner(ada, polaris);
     Mission planned = mission("PLANNED");
@@ -330,10 +329,10 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void theDryRunOfAWaitingRevisionEqualsWhatApplyingItDoes() {
-    User ada = user("ada");
-    ship(ada, hullD);
-    User bob = user("bob");
-    ship(bob, kraken);
+    User ada = seed.user("ada");
+    seed.ship(ada, hullD);
+    User bob = seed.user("bob");
+    seed.ship(bob, kraken);
     applyFirst();
     Ship adasHullC = loaner(ada, hullC);
     unit(mission("PLANNED"), adasHullC);
@@ -367,8 +366,8 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void theExchangeShipReadsAndTheMassChangeDenominatorNeverSeeALoaner() {
-    User ada = user("ada");
-    Ship own = ship(ada, kraken);
+    User ada = seed.user("ada");
+    Ship own = seed.ship(ada, kraken);
     applyFirst();
     Ship loaner = loaner(ada, polaris);
 
@@ -393,8 +392,8 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void theExportCarriesTheLoanersWithTheirGrantingTypes_apartFromTheOwnShips() {
-    User ada = user("ada");
-    ship(ada, kraken);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
     applyFirst();
     entityManager.flush();
     Map<String, String> statements =
@@ -419,9 +418,9 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void aNewLoanerKeepsItsGrantingTypes_andEntersTheLoanerFeedOnce() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    ship(ada, hullD);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, hullD);
 
     applyFirst();
 
@@ -437,9 +436,9 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void aShipWriteThatChangesALoanersGrantingTypesBringsOnlyThatLoanerIntoTheFeed() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    Ship firstHull = ship(ada, hullD);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    Ship firstHull = seed.ship(ada, hullD);
     applyFirst();
     UUID hullCLoaner = loaner(ada, hullC).getId();
     int before = loanerFeed(ada).size();
@@ -475,10 +474,10 @@ class LoanerReconcileIntegrationTest {
 
   @Test
   void aMappingEditThatChangesTheGrantingTypesBringsTheLoanersIntoTheFeed() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    ship(ada, hullD);
-    ship(ada, hullE);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, hullD);
+    seed.ship(ada, hullE);
     applyFirst();
     assertThat(grantingTypes(ada, hullC)).containsExactlyInAnyOrder(hullD.getId(), hullE.getId());
     int before = loanerFeed(ada).size();
@@ -493,14 +492,16 @@ class LoanerReconcileIntegrationTest {
 
   /** Keeps the first revision and resolves every text of it, the Arrow last, so it applies. */
   private void applyFirst() {
-    matrix.keep(FIRST);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull D, E", hullD, hullE);
-    matrix.mapShip("Mustang", mustang);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Hull C", hullC);
-    matrix.mapLoaner("Arrow", arrow);
+    matrix.apply(
+        FIRST,
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull D, E", List.of(hullD, hullE),
+            "Mustang", List.of(mustang),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Hull C", List.of(hullC),
+            "Arrow", List.of(arrow)));
   }
 
   private List<UUID> loanerTypes(@NotNull User member) {
@@ -588,30 +589,6 @@ class LoanerReconcileIntegrationTest {
   private static ShipRequestDto retype(@NotNull Ship ship, @NotNull ShipType type) {
     return new ShipRequestDto(
         null, type.getId(), "LTI", null, false, ship.getVersion(), null, ShipOrigin.PLEDGE);
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 
   private Location location() {

@@ -28,17 +28,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,15 +78,13 @@ class LoanerMatrixRollbackIntegrationTest {
   @Autowired private WebApplicationContext context;
   @Autowired private LoanerMatrixRevisions revisions;
   @Autowired private LoanerMatrixOverviewService overviews;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
 
   private MockMvc mockMvc;
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private User admin;
   private ShipType kraken;
   private ShipType hullE;
@@ -102,18 +97,19 @@ class LoanerMatrixRollbackIntegrationTest {
     jdbc.update("DELETE FROM loaner_pair_override");
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     matrix = LoanerMatrixFixture.reset(context);
-    admin = user("rollback-admin");
-    kraken = shipType("Kraken", false);
-    hullE = shipType("Hull E", false);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    arrow = shipType("Arrow", true);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    admin = seed.user("rollback-admin");
+    kraken = seed.shipType("Kraken", false);
+    hullE = seed.shipType("Hull E", false);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    arrow = seed.shipType("Arrow", true);
   }
 
   @Test
   void aRollbackPutsAnEarlierRevisionInForce_withTheCountsItsConfirmationShowed() throws Exception {
-    User ada = user("rollback-ada");
-    ship(ada, kraken);
+    User ada = seed.user("rollback-ada");
+    seed.ship(ada, kraken);
     UUID first = applyFirst();
     UUID second = matrix.keep(SECOND);
     assertThat(loanerTypes(ada)).containsExactly(polaris.getId());
@@ -191,8 +187,8 @@ class LoanerMatrixRollbackIntegrationTest {
   @Test
   void aRollbackSetsAsideTheRevisionThatWaits_soAnUnchangedReadKeepsTheRollbackInForce()
       throws Exception {
-    User ada = user("rollback-waiting-ada");
-    ship(ada, kraken);
+    User ada = seed.user("rollback-waiting-ada");
+    seed.ship(ada, kraken);
     UUID first = applyFirst();
     matrix.keep(SECOND);
     UUID waiting = matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull E", "Mole"}});
@@ -217,13 +213,14 @@ class LoanerMatrixRollbackIntegrationTest {
   }
 
   private UUID applyFirst() {
-    UUID first = matrix.keep(FIRST);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull E", hullE);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Arrow", arrow);
-    return first;
+    return matrix.apply(
+        FIRST,
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull E", List.of(hullE),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Arrow", List.of(arrow)));
   }
 
   private ResultActions perform(@NotNull MockHttpServletRequestBuilder request) throws Exception {
@@ -265,29 +262,5 @@ class LoanerMatrixRollbackIntegrationTest {
 
   private List<NoticeEvent> notices(@NotNull NotificationEventType type) {
     return events.stream(NoticeEvent.class).filter(event -> event.eventType() == type).toList();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 }

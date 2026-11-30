@@ -24,14 +24,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCounts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -42,6 +41,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,13 +58,13 @@ class ShipRepositoryUnitOverviewTest {
 
   private static final String TAG = "UnitOverview" + UUID.randomUUID().toString().substring(0, 8);
 
+  @Autowired private ApplicationContext context;
   @Autowired private ShipRepository shipRepository;
-  @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ManufacturerRepository manufacturerRepository;
   @Autowired private SquadronRepository squadronRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private JdbcTemplate jdbc;
 
+  private HangarFixtures seed;
   private User owner;
   private OrgUnit alpha;
   private OrgUnit bravo;
@@ -74,15 +74,13 @@ class ShipRepositoryUnitOverviewTest {
 
   @BeforeEach
   void setUp() {
-    owner = new User();
-    owner.setId(UUID.randomUUID());
-    owner.setUsername("overview-" + UUID.randomUUID());
-    owner = userRepository.save(owner);
+    seed = HangarFixtures.of(context);
+    owner = seed.user("overview");
     alpha = persistedSquadron(squadronRepository, TAG + "-A", null);
     bravo = persistedSquadron(squadronRepository, TAG + "-B", null);
     Manufacturer anvil = manufacturer(TAG + " Anvil");
     Manufacturer drake = manufacturer(TAG + " Drake");
-    arrow = shipType(TAG + " Arrow", anvil);
+    arrow = seed.shipType(TAG + " Arrow", true, type -> type.setManufacturer(anvil));
     kraken = conceptShipType(TAG + " Kraken", drake);
     odin = conceptShipType(TAG + " Odin", anvil);
   }
@@ -109,7 +107,7 @@ class ShipRepositoryUnitOverviewTest {
   void aLoanerCountsAsAShipOfItsTypeInItsOwnUnit_andTheRowNamesHowManyAreLoaners() {
     ship(arrow, alpha, false);
     loaner(owner, arrow, alpha, true);
-    loaner(otherOwner(), arrow, bravo, true);
+    loaner(seed.user("overview"), arrow, bravo, true);
 
     Page<ShipTypeCounts> rows = typeRows(false, alpha.getId(), Set.of(), TAG);
 
@@ -239,53 +237,42 @@ class ShipRepositoryUnitOverviewTest {
     return manufacturerRepository.save(manufacturer);
   }
 
-  private ShipType shipType(@NotNull String name, @NotNull Manufacturer manufacturer) {
-    ShipType type = new ShipType();
-    type.setName(name);
-    type.setManufacturer(manufacturer);
-    type.setP4kUuid(UUID.randomUUID());
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
   /**
    * Saves a ship type an administrator marked a concept ship; the mapping never writes the
    * override, so the column is set in place.
    */
   private ShipType conceptShipType(@NotNull String name, @NotNull Manufacturer manufacturer) {
-    ShipType type = shipType(name, manufacturer);
+    ShipType type = seed.shipType(name, true, unsaved -> unsaved.setManufacturer(manufacturer));
     jdbc.update(
         "UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?", type.getId());
     return type;
   }
 
+  /** Saves an own ship of the test's owner, of unknown origin and named with the test's tag. */
   private void ship(@NotNull ShipType type, @Nullable OrgUnit unit, boolean fitted) {
-    Ship ship = new Ship();
-    ship.setName(TAG + " " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setFitted(fitted);
-    ship.setOwner(owner);
-    ship.setOwningOrgUnit(unit);
-    shipRepository.save(ship);
+    seed.ship(
+        owner,
+        type,
+        ship -> {
+          ship.setName(TAG + " " + UUID.randomUUID());
+          ship.setOrigin(ShipOrigin.UNKNOWN);
+          ship.setFitted(fitted);
+          ship.setOwningOrgUnit(unit);
+        });
   }
 
   /** Saves a loaner row the reconciler keeps: no name, no insurance, the origin {@code LOANER}. */
   private void loaner(
       @NotNull User member, @NotNull ShipType type, @Nullable OrgUnit unit, boolean fitted) {
-    Ship loaner = new Ship();
-    loaner.setShipType(type);
-    loaner.setInsurance(null);
-    loaner.setOrigin(ShipOrigin.LOANER);
-    loaner.setFitted(fitted);
-    loaner.setOwner(member);
-    loaner.setOwningOrgUnit(unit);
-    shipRepository.save(loaner);
-  }
-
-  private User otherOwner() {
-    User other = new User();
-    other.setId(UUID.randomUUID());
-    other.setUsername("overview-" + UUID.randomUUID());
-    return userRepository.save(other);
+    seed.ship(
+        member,
+        type,
+        loaner -> {
+          loaner.setName(null);
+          loaner.setInsurance(null);
+          loaner.setOrigin(ShipOrigin.LOANER);
+          loaner.setFitted(fitted);
+          loaner.setOwningOrgUnit(unit);
+        });
   }
 }

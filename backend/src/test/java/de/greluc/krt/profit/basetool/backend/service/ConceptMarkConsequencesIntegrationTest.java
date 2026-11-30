@@ -26,22 +26,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,9 +80,6 @@ class ConceptMarkConsequencesIntegrationTest {
   private static final String JAVELIN = TAG + " Javelin";
 
   @Autowired private WebApplicationContext context;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionUnitRepository missionUnitRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -91,6 +87,7 @@ class ConceptMarkConsequencesIntegrationTest {
   @Autowired private ApplicationEvents events;
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
   private ShipType javelin;
   private ShipType cutlass;
   private User admin;
@@ -100,21 +97,22 @@ class ConceptMarkConsequencesIntegrationTest {
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    admin = user("concept-admin");
-    ada = user("concept-ada");
-    bob = user("concept-bob");
-    javelin = shipType(JAVELIN);
-    cutlass = shipType(TAG + " Cutlass");
+    seed = HangarFixtures.of(context);
+    admin = seed.user("concept-admin");
+    ada = seed.user("concept-ada");
+    bob = seed.user("concept-bob");
+    javelin = seed.shipType(JAVELIN, true);
+    cutlass = seed.shipType(TAG + " Cutlass", true);
   }
 
   @Test
   void aConceptMarkSetsTheTypesShipsToPledge_clearsTheirFittedMarks_andRecordsEachShip()
       throws Exception {
-    Ship inGame = ship(ada, javelin, ShipOrigin.IN_GAME, true);
-    Ship unknown = ship(ada, javelin, ShipOrigin.UNKNOWN, false);
-    Ship pledgedFitted = ship(bob, javelin, ShipOrigin.PLEDGE, true);
-    Ship pledged = ship(bob, javelin, ShipOrigin.PLEDGE, false);
-    Ship otherType = ship(ada, cutlass, ShipOrigin.IN_GAME, true);
+    Ship inGame = seed.ship(ada, javelin, held(ShipOrigin.IN_GAME, true));
+    Ship unknown = seed.ship(ada, javelin, held(ShipOrigin.UNKNOWN, false));
+    Ship pledgedFitted = seed.ship(bob, javelin, held(ShipOrigin.PLEDGE, true));
+    Ship pledged = seed.ship(bob, javelin, held(ShipOrigin.PLEDGE, false));
+    Ship otherType = seed.ship(ada, cutlass, held(ShipOrigin.IN_GAME, true));
     long inGameVersion = version(inGame);
 
     mark("CONCEPT_SHIP", 0);
@@ -156,9 +154,9 @@ class ConceptMarkConsequencesIntegrationTest {
   @Test
   void aConceptMarkReleasesTheTypesShipsFromUnfinishedMissions_whileFinishedOnesKeepThem()
       throws Exception {
-    Ship planned = ship(ada, javelin, ShipOrigin.IN_GAME, false);
-    Ship active = ship(ada, javelin, ShipOrigin.PLEDGE, false);
-    Ship history = ship(bob, javelin, ShipOrigin.PLEDGE, false);
+    Ship planned = seed.ship(ada, javelin, held(ShipOrigin.IN_GAME, false));
+    Ship active = seed.ship(ada, javelin, held(ShipOrigin.PLEDGE, false));
+    Ship history = seed.ship(bob, javelin, held(ShipOrigin.PLEDGE, false));
     Mission open = mission("PLANNED");
     Mission running = mission("ACTIVE");
     Mission done = mission("COMPLETED");
@@ -204,11 +202,11 @@ class ConceptMarkConsequencesIntegrationTest {
 
   @Test
   void aConceptMarkTellsEachMemberWhoseHangarHoldsTheTypeOnce() throws Exception {
-    ship(ada, javelin, ShipOrigin.IN_GAME, true);
-    ship(ada, javelin, ShipOrigin.PLEDGE, false);
-    ship(bob, javelin, ShipOrigin.UNKNOWN, false);
-    User carol = user("concept-carol");
-    ship(carol, cutlass, ShipOrigin.IN_GAME, true);
+    seed.ship(ada, javelin, held(ShipOrigin.IN_GAME, true));
+    seed.ship(ada, javelin, held(ShipOrigin.PLEDGE, false));
+    seed.ship(bob, javelin, held(ShipOrigin.UNKNOWN, false));
+    User carol = seed.user("concept-carol");
+    seed.ship(carol, cutlass, held(ShipOrigin.IN_GAME, true));
 
     mark("CONCEPT_SHIP", 0);
 
@@ -228,7 +226,7 @@ class ConceptMarkConsequencesIntegrationTest {
 
   @Test
   void aTypeThatBecomesFlightReadyLosesOnlyItsMark_andItsHoldersAreTold() throws Exception {
-    Ship held = ship(ada, javelin, ShipOrigin.IN_GAME, true);
+    Ship held = seed.ship(ada, javelin, held(ShipOrigin.IN_GAME, true));
     Mission open = mission("PLANNED");
     mark("CONCEPT_SHIP", 0);
     UUID later = unit(open, "Echo", null, null);
@@ -295,53 +293,6 @@ class ConceptMarkConsequencesIntegrationTest {
   }
 
   /**
-   * Saves a member.
-   *
-   * @param name the username prefix
-   * @return the saved member
-   */
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  /**
-   * Saves a ship type the game files list.
-   *
-   * @param name its name
-   * @return the saved type
-   */
-  private ShipType shipType(@NotNull String name) {
-    ShipType type = new ShipType();
-    type.setName(name);
-    type.setP4kUuid(UUID.randomUUID());
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  /**
-   * Saves a ship of a member.
-   *
-   * @param owner the member who owns it
-   * @param type the ship's type
-   * @param origin the stored origin
-   * @param fitted whether it is marked fitted
-   * @return the saved ship
-   */
-  private Ship ship(
-      @NotNull User owner, @NotNull ShipType type, @NotNull ShipOrigin origin, boolean fitted) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(origin);
-    ship.setFitted(fitted);
-    return shipRepository.saveAndFlush(ship);
-  }
-
-  /**
    * Saves a mission in a status.
    *
    * @param status the mission's status code
@@ -380,6 +331,20 @@ class ConceptMarkConsequencesIntegrationTest {
 
   private ShipOrigin origin(@NotNull Ship ship) {
     return ShipOrigin.valueOf(column(ship, "origin", String.class));
+  }
+
+  /**
+   * Gives a seeded ship its origin and whether it is fitted.
+   *
+   * @param origin the ship's origin
+   * @param fitted whether the ship is fitted
+   * @return the details the fixture sets on the ship
+   */
+  private static Consumer<Ship> held(@NotNull ShipOrigin origin, boolean fitted) {
+    return ship -> {
+      ship.setOrigin(origin);
+      ship.setFitted(fitted);
+    };
   }
 
   private boolean fitted(@NotNull Ship ship) {

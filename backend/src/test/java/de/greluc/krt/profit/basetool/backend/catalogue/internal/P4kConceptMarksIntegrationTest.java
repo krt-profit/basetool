@@ -27,13 +27,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.HashMap;
@@ -67,26 +64,26 @@ class P4kConceptMarksIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
   @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
 
+  private HangarFixtures seed;
   private ShipType hullD;
   private ShipType hullC;
   private User ada;
 
   @BeforeEach
   void setUp() {
-    hullD = shipType("Hull D", false);
-    hullC = shipType("Hull C", true);
-    ada = user();
-    ship(ada, hullD);
-    LoanerMatrixFixture matrix = LoanerMatrixFixture.reset(context);
-    matrix.keep(new String[][] {{"Hull D", "Hull C"}});
-    matrix.mapShip("Hull D", hullD);
-    matrix.mapLoaner("Hull C", hullC);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    hullD = seed.shipType("Hull D", false);
+    hullC = seed.shipType("Hull C", true);
+    ada = seed.user("ada");
+    seed.ship(ada, hullD);
+    LoanerMatrixFixture.reset(context)
+        .apply(
+            new String[][] {{"Hull D", "Hull C"}},
+            Map.of("Hull D", List.of(hullD), "Hull C", List.of(hullC)));
     events.clear();
   }
 
@@ -153,7 +150,7 @@ class P4kConceptMarksIntegrationTest {
   @Test
   void anApplyNotesOnlyTheTypesWhoseMarkItsGuidsMoved_andChangesNoLoanerItself() {
     P4kConceptMarks.GuidHolders before = conceptMarks.holders();
-    ShipType created = shipType("Hull Z", true);
+    ShipType created = seed.shipType("Hull Z", true);
     UUID run = UUID.randomUUID();
 
     jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
@@ -224,29 +221,5 @@ class P4kConceptMarksIntegrationTest {
     return events.stream(NoticeEvent.class)
         .filter(event -> event.eventType() == NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE)
         .toList();
-  }
-
-  private User user() {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-ada-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private void ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    shipRepository.saveAndFlush(ship);
   }
 }

@@ -28,20 +28,19 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerChangeCounts;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -77,8 +76,6 @@ class ShipTypeMergeLoanersIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private ShipTypeMergeService merges;
   @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionUnitRepository missionUnitRepository;
   @Autowired private MeterRegistry meterRegistry;
@@ -87,6 +84,7 @@ class ShipTypeMergeLoanersIntegrationTest {
   @Autowired private ApplicationEvents events;
 
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType hullD;
   private ShipType polaris;
@@ -95,20 +93,21 @@ class ShipTypeMergeLoanersIntegrationTest {
   @BeforeEach
   void setUp() {
     matrix = LoanerMatrixFixture.reset(context);
-    kraken = shipType("Kraken", false);
-    hullD = shipType("Hull D", false);
-    polaris = shipType("Polaris", true);
-    polarisGs = shipType("Polaris GS", true);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    hullD = seed.shipType("Hull D", false);
+    polaris = seed.shipType("Polaris", true);
+    polarisGs = seed.shipType("Polaris GS", true);
   }
 
   @Test
   void aMemberHoldingLoanersOfBothTypesKeepsTheSurvivors_andTheCarriedOneGoesWithTheGapNotice() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    ship(ada, hullD);
-    User dave = user("dave");
-    ship(dave, kraken);
-    ship(dave, hullD);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, hullD);
+    User dave = seed.user("dave");
+    seed.ship(dave, kraken);
+    seed.ship(dave, hullD);
     applyMatrix();
     UUID adasSurvivorLoaner = loanerId(ada, polarisGs);
     UUID unit = unit(mission("PLANNED"), loanerId(ada, polaris), polaris);
@@ -145,7 +144,7 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   @Test
   void theMergeTakesTheLoanerGrantsLockExclusivelyBeforeItMovesAShip() {
-    ship(user("frank"), polaris);
+    seed.ship(seed.user("frank"), polaris);
     assertThat(advisoryLockModes()).as("nothing took it before the merge").isEmpty();
 
     mergePolaris();
@@ -155,10 +154,10 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   @Test
   void aLoanerOnlyTheMergedTypeGrantedMovesOntoTheSurvivorWithItsStateAndAssignment() {
-    User bob = user("bob");
-    ship(bob, kraken);
-    User erin = user("erin");
-    ship(erin, kraken);
+    User bob = seed.user("bob");
+    seed.ship(bob, kraken);
+    User erin = seed.user("erin");
+    seed.ship(erin, kraken);
     applyMatrix();
     UUID bobsLoaner = loanerId(bob, polaris);
     jdbc.update("UPDATE ship SET fitted = TRUE WHERE id = ?", bobsLoaner);
@@ -199,11 +198,11 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   @Test
   void aMergedGrantingTypeGivesItsMatrixMarkToTheSurvivor_whoseShipsGainTheirLoaners() {
-    ShipType krakenTwin = shipType("Kraken Privateer", false);
-    User ada = user("ada");
-    ship(ada, kraken);
-    User carol = user("carol");
-    ship(carol, krakenTwin);
+    ShipType krakenTwin = seed.shipType("Kraken Privateer", false);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    User carol = seed.user("carol");
+    seed.ship(carol, krakenTwin);
     applyMatrix();
     UUID adasLoaner = loanerId(ada, polaris);
     assertThat(loanerIds(carol)).isEmpty();
@@ -255,14 +254,14 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   @Test
   void theHideMarksMoveOntoTheSurvivorByTheRuleOfTheLoaners() {
-    User ada = user("ada");
-    ship(ada, kraken);
-    ship(ada, hullD);
-    User bob = user("bob");
-    ship(bob, kraken);
-    User erin = user("erin");
-    ship(erin, kraken);
-    User frank = user("frank");
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    seed.ship(ada, hullD);
+    User bob = seed.user("bob");
+    seed.ship(bob, kraken);
+    User erin = seed.user("erin");
+    seed.ship(erin, kraken);
+    User frank = seed.user("frank");
     applyMatrix();
     hide(ada, polaris);
     hide(bob, polarisGs);
@@ -281,11 +280,13 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   /** Keeps a revision of two concept rows and resolves every text of it, so it applies. */
   private void applyMatrix() {
-    matrix.keep(new String[][] {{"Kraken", "Polaris"}, {"Hull D", "Polaris GS"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull D", hullD);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Polaris GS", polarisGs);
+    matrix.apply(
+        new String[][] {{"Kraken", "Polaris"}, {"Hull D", "Polaris GS"}},
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull D", List.of(hullD),
+            "Polaris", List.of(polaris),
+            "Polaris GS", List.of(polarisGs)));
   }
 
   /** Merges the Polaris into the row of its {@code _GS} record, as a P4K import does. */
@@ -373,30 +374,6 @@ class ShipTypeMergeLoanersIntegrationTest {
 
   private List<NoticeEvent> notices(@NotNull NotificationEventType type) {
     return events.stream(NoticeEvent.class).filter(event -> event.eventType() == type).toList();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private void ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    shipRepository.saveAndFlush(ship);
   }
 
   private Mission mission(@NotNull String status) {

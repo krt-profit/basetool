@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.RANKED_OUTSIDE_KEYCLOAK;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -26,11 +27,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
@@ -38,10 +36,12 @@ import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitReposit
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -77,9 +77,6 @@ class LoanerAccountMergeIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private UserAccountMergeService mergeService;
   @Autowired private LoanerRowRepository loanerRows;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionUnitRepository missionUnitRepository;
   @Autowired private MeterRegistry meterRegistry;
@@ -90,6 +87,7 @@ class LoanerAccountMergeIntegrationTest {
   @MockitoBean private KeycloakService keycloakService;
 
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType hullD;
   private ShipType polaris;
@@ -102,20 +100,21 @@ class LoanerAccountMergeIntegrationTest {
   @BeforeEach
   void setUp() {
     matrix = LoanerMatrixFixture.reset(context);
-    kraken = shipType("Kraken", false);
-    hullD = shipType("Hull D", false);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    arrow = shipType("Arrow", true);
-    source = user("source");
-    target = user("target");
-    admin = user("admin");
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    hullD = seed.shipType("Hull D", false);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    arrow = seed.shipType("Arrow", true);
+    source = seed.user("source", RANKED_OUTSIDE_KEYCLOAK);
+    target = seed.user("target", RANKED_OUTSIDE_KEYCLOAK);
+    admin = seed.user("admin", RANKED_OUTSIDE_KEYCLOAK);
   }
 
   @Test
   void theSourcesLoanersFollow_theTargetsOwnStays_andTheTargetIsReconciledAfterwards() {
-    ship(source, kraken);
-    ship(target, hullD);
+    seed.ship(source, kraken);
+    seed.ship(target, hullD);
     applyMatrix();
     UUID targetsPolaris = loanerId(target, polaris);
     UUID sourcesPolaris = loanerId(source, polaris);
@@ -158,9 +157,9 @@ class LoanerAccountMergeIntegrationTest {
 
   @Test
   void theDroppedLoanersGapNoticeGoesToTheTarget_whereTheSourceWasTheUnitsResponsible() {
-    User other = user("other");
-    ship(source, kraken);
-    ship(target, hullD);
+    User other = seed.user("other", RANKED_OUTSIDE_KEYCLOAK);
+    seed.ship(source, kraken);
+    seed.ship(target, hullD);
     applyMatrix();
     UUID sourcesPolaris = loanerId(source, polaris);
     unit(mission("PLANNED"), sourcesPolaris, polaris, source);
@@ -177,8 +176,8 @@ class LoanerAccountMergeIntegrationTest {
 
   @Test
   void anUnassignedDuplicateGoesWithoutANotice_andAnUnassignedLoanerMovesAsItIs() {
-    ship(source, kraken);
-    ship(target, hullD);
+    seed.ship(source, kraken);
+    seed.ship(target, hullD);
     applyMatrix();
     UUID targetsPolaris = loanerId(target, polaris);
     UUID sourcesMole = loanerId(source, mole);
@@ -198,8 +197,8 @@ class LoanerAccountMergeIntegrationTest {
 
   @Test
   void theLoanerFeedEndsTheSourcesLoaners_andAnnouncesTheMovedOneAndTheRegrantedOneToTheTarget() {
-    ship(source, kraken);
-    ship(target, hullD);
+    seed.ship(source, kraken);
+    seed.ship(target, hullD);
     applyMatrix();
     UUID targetsPolaris = loanerId(target, polaris);
     UUID sourcesPolaris = loanerId(source, polaris);
@@ -235,8 +234,8 @@ class LoanerAccountMergeIntegrationTest {
 
   @Test
   void aSourceWithoutLoanersReportsItsShipsAlone_afterTheMergeTookBothAccountsLoanerLocks() {
-    ship(source, kraken);
-    ship(source, hullD);
+    seed.ship(source, kraken);
+    seed.ship(source, hullD);
     entityManager.flush();
     assertThat(advisoryLocks(ShipTypeRepository.LOANER_GRANTS_LOCK_SPACE, 0)).isEmpty();
 
@@ -251,15 +250,17 @@ class LoanerAccountMergeIntegrationTest {
 
   @Test
   void theHideMarksFollowTheLoaners_andTheMarksOfTypesNeitherHoldsAreUnited() {
-    ShipType buccaneer = shipType("Buccaneer", true);
-    ship(source, kraken);
-    ship(target, hullD);
-    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole, Buccaneer"}, {"Hull D", "Polaris"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull D", hullD);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Buccaneer", buccaneer);
+    ShipType buccaneer = seed.shipType("Buccaneer", true);
+    seed.ship(source, kraken);
+    seed.ship(target, hullD);
+    matrix.apply(
+        new String[][] {{"Kraken", "Polaris, Mole, Buccaneer"}, {"Hull D", "Polaris"}},
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull D", List.of(hullD),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Buccaneer", List.of(buccaneer)));
     hide(source, polaris);
     hide(source, buccaneer);
     hide(source, arrow);
@@ -276,11 +277,13 @@ class LoanerAccountMergeIntegrationTest {
 
   /** Keeps a revision of two concept rows and resolves every text of it, so it applies. */
   private void applyMatrix() {
-    matrix.keep(new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull D", "Polaris"}});
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull D", hullD);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
+    matrix.apply(
+        new String[][] {{"Kraken", "Polaris, Mole"}, {"Hull D", "Polaris"}},
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull D", List.of(hullD),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole)));
   }
 
   private void merge() {
@@ -370,32 +373,6 @@ class LoanerAccountMergeIntegrationTest {
 
   private List<NoticeEvent> notices(@NotNull NotificationEventType type) {
     return events.stream(NoticeEvent.class).filter(event -> event.eventType() == type).toList();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    user.setRank(1);
-    user.setInKeycloak(false);
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private void ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    shipRepository.saveAndFlush(ship);
   }
 
   private Mission mission(@NotNull String status) {

@@ -32,11 +32,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMat
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixTextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerTextMappings;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.Objects;
 import java.util.UUID;
@@ -47,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -63,6 +62,7 @@ class CatalogueTriggerReannouncementIntegrationTest {
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
+  @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
   @Autowired private LoanerMatrixParser parser;
   @Autowired private LoanerMatrixRevisions revisions;
@@ -70,13 +70,12 @@ class CatalogueTriggerReannouncementIntegrationTest {
   @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerMatrixApplications applications;
   @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
 
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private ShipType hullD;
   private ShipType hullE;
   private ShipType hullC;
@@ -88,11 +87,12 @@ class CatalogueTriggerReannouncementIntegrationTest {
     wipeMatrix();
     matrix =
         new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
-    hullD = shipType("Hull D", false);
-    hullE = shipType("Hull E", false);
-    hullC = shipType("Hull C", true);
-    ada = user();
-    adasHull = ship(ada, hullD);
+    seed = HangarFixtures.of(context).withTag(TAG).withCommitted(committed);
+    hullD = seed.shipType("Hull D", false);
+    hullE = seed.shipType("Hull E", false);
+    hullC = seed.shipType("Hull C", true);
+    ada = seed.user("ada");
+    adasHull = seed.ship(ada, hullD);
   }
 
   @AfterEach
@@ -168,31 +168,5 @@ class CatalogueTriggerReannouncementIntegrationTest {
     jdbc.update("DELETE FROM loaner_matrix_text");
     jdbc.update("DELETE FROM loaner_matrix_revision");
     jdbc.update("DELETE FROM external_sync_report WHERE source_system = 'RSI'");
-  }
-
-  private User user() {
-    User user = new User();
-    user.setId(committed.user(UUID.randomUUID()));
-    user.setUsername(TAG + "-ada-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    ShipType saved = shipTypeRepository.saveAndFlush(type);
-    committed.shipType(saved.getId());
-    return saved;
-  }
-
-  private Ship ship(@NotNull User owner, @NotNull ShipType type) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    return shipRepository.saveAndFlush(ship);
   }
 }

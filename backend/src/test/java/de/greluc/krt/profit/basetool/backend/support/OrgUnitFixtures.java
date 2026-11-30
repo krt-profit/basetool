@@ -21,15 +21,25 @@ package de.greluc.krt.profit.basetool.backend.support;
 
 import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures.persistedProfitArea;
 
+import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import java.time.Instant;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Builds the Staffeln unit tests hand around and persists the ones integration tests use. */
+/**
+ * Builds the Staffeln unit tests hand around and persists the org units and memberships integration
+ * tests use.
+ */
 public final class OrgUnitFixtures {
 
   private OrgUnitFixtures() {}
@@ -127,5 +137,44 @@ public final class OrgUnitFixtures {
       @NotNull String name,
       @NotNull String shorthand) {
     return persistedSquadron(squadrons, name, shorthand, persistedProfitArea(orgUnits));
+  }
+
+  /**
+   * Saves and flushes a Sonderkommando without a parent.
+   *
+   * @param specialCommands the repository the Sonderkommando is saved through
+   * @param name the name
+   * @param shorthand the shorthand, unique among the org units of the database
+   * @return the persisted Sonderkommando
+   */
+  @NotNull
+  public static SpecialCommand persistedSpecialCommand(
+      @NotNull SpecialCommandRepository specialCommands,
+      @NotNull String name,
+      @NotNull String shorthand) {
+    SpecialCommand unit = new SpecialCommand();
+    unit.setName(name);
+    unit.setShorthand(shorthand);
+    return specialCommands.saveAndFlush(unit);
+  }
+
+  /**
+   * Saves and flushes an account's plain membership of an org unit, joined now.
+   *
+   * @param memberships the repository the membership is saved through
+   * @param user the saved account
+   * @param orgUnitId the org unit's id
+   * @return the persisted membership
+   */
+  @NotNull
+  public static OrgUnitMembership persistedMembership(
+      @NotNull OrgUnitMembershipRepository memberships,
+      @NotNull User user,
+      @NotNull UUID orgUnitId) {
+    OrgUnitMembership membership = new OrgUnitMembership();
+    membership.setId(new OrgUnitMembershipId(user.getId(), orgUnitId));
+    membership.setUser(user);
+    membership.setJoinedAt(Instant.now());
+    return memberships.saveAndFlush(membership);
   }
 }

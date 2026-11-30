@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.ownedBy;
 import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSquadron;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -27,20 +28,17 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
-import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,9 +73,6 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   };
 
   @Autowired private ApplicationContext context;
-  @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
@@ -85,6 +80,7 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private LoanerMatrixFixture matrix;
+  private HangarFixtures seed;
   private ShipType kraken;
   private ShipType hullD;
   private ShipType hullE;
@@ -103,26 +99,27 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   @BeforeEach
   void setUp() {
     matrix = LoanerMatrixFixture.reset(context);
-    kraken = shipType("Kraken", false);
-    hullD = shipType("Hull D", false);
-    hullE = shipType("Hull E", false);
-    mustang = shipType("Mustang", true);
-    polaris = shipType("Polaris", true);
-    mole = shipType("Mole", true);
-    hullC = shipType("Hull C", true);
-    arrow = shipType("Arrow", true);
-    odin = shipType("Odin", false);
+    seed = HangarFixtures.of(context).withTag(TAG);
+    kraken = seed.shipType("Kraken", false);
+    hullD = seed.shipType("Hull D", false);
+    hullE = seed.shipType("Hull E", false);
+    mustang = seed.shipType("Mustang", true);
+    polaris = seed.shipType("Polaris", true);
+    mole = seed.shipType("Mole", true);
+    hullC = seed.shipType("Hull C", true);
+    arrow = seed.shipType("Arrow", true);
+    odin = seed.shipType("Odin", false);
     jdbc.update(
         "UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?", odin.getId());
     krakenUnit = persistedSquadron(squadronRepository, TAG + "-K", null);
     hullUnit = persistedSquadron(squadronRepository, TAG + "-H", null);
     odinUnit = persistedSquadron(squadronRepository, TAG + "-O", null);
     arrowUnit = persistedSquadron(squadronRepository, TAG + "-A", null);
-    ship(user("ada"), kraken, krakenUnit);
-    bob = user("bob");
-    ship(bob, hullD, hullUnit);
-    ship(user("carol"), odin, odinUnit);
-    ship(user("dave"), arrow, arrowUnit);
+    seed.ship(seed.user("ada"), kraken, ownedBy(krakenUnit));
+    bob = seed.user("bob");
+    seed.ship(bob, hullD, ownedBy(hullUnit));
+    seed.ship(seed.user("carol"), odin, ownedBy(odinUnit));
+    seed.ship(seed.user("dave"), arrow, ownedBy(arrowUnit));
   }
 
   @Test
@@ -163,8 +160,8 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   @Test
   void aMappingThatChangesWhatAHeldConceptShipGrantsRefreshesItsUnitBeyondItsLoaners() {
     OrgUnit pairUnit = persistedSquadron(squadronRepository, TAG + "-P", null);
-    User frank = user("frank");
-    ship(frank, hullE, pairUnit);
+    User frank = seed.user("frank");
+    seed.ship(frank, hullE, ownedBy(pairUnit));
     applyMatrix();
     entityManager.flush();
     jdbc.update(
@@ -196,9 +193,9 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
 
   @Test
   void aTriggerThatOnlyChangesWhichTypesGrantAKeptLoanerRefreshesTheMembersHangar() {
-    User erin = user("erin");
-    ship(erin, kraken, krakenUnit);
-    ship(erin, hullE, hullUnit);
+    User erin = seed.user("erin");
+    seed.ship(erin, kraken, ownedBy(krakenUnit));
+    seed.ship(erin, hullE, ownedBy(hullUnit));
     applyMatrix();
     entityManager.flush();
     entityManager.clear();
@@ -213,14 +210,16 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
 
   /** Keeps the revision and resolves every text of it, so it applies. */
   private void applyMatrix() {
-    matrix.keep(MATRIX);
-    matrix.mapShip("Kraken", kraken);
-    matrix.mapShip("Hull D, E", hullD, hullE);
-    matrix.mapShip("Mustang", mustang);
-    matrix.mapLoaner("Polaris", polaris);
-    matrix.mapLoaner("Mole", mole);
-    matrix.mapLoaner("Hull C", hullC);
-    matrix.mapLoaner("Arrow", arrow);
+    matrix.apply(
+        MATRIX,
+        Map.of(
+            "Kraken", List.of(kraken),
+            "Hull D, E", List.of(hullD, hullE),
+            "Mustang", List.of(mustang),
+            "Polaris", List.of(polaris),
+            "Mole", List.of(mole),
+            "Hull C", List.of(hullC),
+            "Arrow", List.of(arrow)));
   }
 
   /**
@@ -237,30 +236,5 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
 
   private static String room(@NotNull OrgUnit unit) {
     return "hangar-unit:" + unit.getId();
-  }
-
-  private User user(@NotNull String name) {
-    User user = new User();
-    user.setId(UUID.randomUUID());
-    user.setUsername(TAG + "-" + name + "-" + UUID.randomUUID());
-    return userRepository.saveAndFlush(user);
-  }
-
-  private ShipType shipType(@NotNull String name, boolean withGuid) {
-    ShipType type = new ShipType();
-    type.setName(TAG + " " + name);
-    type.setP4kUuid(withGuid ? UUID.randomUUID() : null);
-    return shipTypeRepository.saveAndFlush(type);
-  }
-
-  private void ship(@NotNull User owner, @NotNull ShipType type, @NotNull OrgUnit unit) {
-    Ship ship = new Ship();
-    ship.setName("Private name " + UUID.randomUUID());
-    ship.setShipType(type);
-    ship.setInsurance("LTI");
-    ship.setOwner(owner);
-    ship.setOrigin(ShipOrigin.PLEDGE);
-    ship.setOwningOrgUnit(unit);
-    shipRepository.saveAndFlush(ship);
   }
 }
