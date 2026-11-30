@@ -1,7 +1,7 @@
 # ADR-0295 — A hangar import matches ships by pledge and keeps pledge data private
 
 - **Status:** Accepted — the production status of decisions 1, 3, 4 and 5 is **amended by
-  [ADR-0419](0419-a-concept-ship-may-be-held-but-never-flown.md)**: the import no longer reads it,
+  [ADR-0420](0420-a-concept-ship-may-be-held-but-never-flown.md)**: the import no longer reads it,
   `V463` drops the column, and a ship is flight ready or not by its type alone
 - **Date:** 2026-10-20
 - **Deciders:** @greluc

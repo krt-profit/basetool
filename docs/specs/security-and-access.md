@@ -3820,7 +3820,7 @@ target already carries kept. `USER_MERGED` counts them under
 `hangar_loaner_hidden.owner_id`.
 
 **Enforced by:** `LoanerAccountMergeIntegrationTest`, `UserAccountMergeEndStateTest`,
-`UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0420
+`UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0421
 
 ### REQ-SEC-047 — A client is told its authorisation, never left to derive it
 

@@ -27,7 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The two advisory lock levels of the loaners (REQ-HANGAR-036, ADR-0420), taken before any ship
+ * The two advisory lock levels of the loaners (REQ-HANGAR-036, ADR-0421), taken before any ship
  * row: the global loaner-grants lock in shared mode, which a catalogue trigger holds exclusively,
  * then the per-member loaner locks. A write that can change a member's loaners takes both at its
  * start and waits; an edit of a loaner's location, fitted mark or unit takes neither.

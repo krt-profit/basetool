@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
-> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md), [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md), [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 # Unit hangar overview (Org-Einheitsübersicht) — pagination, scope & server-side filter
 

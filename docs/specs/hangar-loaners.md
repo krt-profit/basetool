@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
-> **Owner area:** HANGAR · **Related ADRs:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md), [ADR-0419](../adr/0419-a-concept-ship-may-be-held-but-never-flown.md), [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)
+> **Owner area:** HANGAR · **Related ADRs:** [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md), [ADR-0420](../adr/0420-a-concept-ship-may-be-held-but-never-flown.md), [ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md)
 
 # Loaners — the member side
 
@@ -41,7 +41,7 @@ whose ship type is a concept ship and whose loaner type is a flight-ready game t
 
 **Enforced by:** `LoanerReconcileIntegrationTest` · **Code:** `hangar/internal/LoanerPlanner`,
 `catalogue/internal/loaner/LoanerGrantRule`, `catalogue/internal/loaner/AppliedLoanerMatrix` ·
-**ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+**ADR:** [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-035 — A loaner is a ship row only the system writes into existence
 
@@ -84,7 +84,7 @@ never changes (REQ-HANGAR-017).
 `hangar/api/ShipOrigin`, `hangar/api/ShipDto`, `hangar/internal/ShipOriginRules`,
 `hangar/internal/LoanerWriteRules`, `hangar/api/LoanerWriteRefusedException`,
 `hangar/api/ShipRepository`, `V465__loaner_ship_rows.sql` · **ADR:**
-[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+[ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-036 — The reconciler keeps the loaners equal to the grant rule at every trigger
 
@@ -198,7 +198,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `hangar/internal/LoanerRepairTask`, `hangar/internal/LoanerMetrics`,
 `catalogue/api/LoanerGrantsObserver`, `catalogue/internal/CatalogueTriggerEffects`,
 `catalogue/internal/P4kConceptMarks` · **ADR:**
-[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+[ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners
 
@@ -220,7 +220,7 @@ rollback shows the same dry run against the revision it puts in force again (REQ
 **Code:** `catalogue/api/LoanerImpactPreview`, `hangar/internal/HangarLoanerPreview`,
 `catalogue/internal/loaner/LoanerMatrixOverviewService`,
 `frontend/.../templates/catalogue/fragments/loaner-revisions.html` · **ADR:**
-[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+[ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-041 — A merge carries the loaners over, and a duplicate goes
 
@@ -276,7 +276,7 @@ follow the merges by the same rule (REQ-HANGAR-044).
 `hangar/internal/LoanerHoldings`, `catalogue/internal/ShipTypeMergeService`,
 `catalogue/internal/loaner/LoanerMatrixApplications`,
 `catalogue/internal/loaner/LoanerMatrixMarks` · **ADR:**
-[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+[ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-042 — A loaner shows in „Meine Schiffe" and the admin member hangar
 
@@ -354,7 +354,7 @@ as an entry of its own, in one server-side page with the member's ships.
 `hangar/web/HangarLoanerController`, `hangar/api/ShipRepository#findByOwnerIdFiltered`,
 `frontend/.../hangar/web/HangarLoanerProxyController`,
 `frontend/.../templates/hangar/fragments/loaner.html`, `frontend/.../js/hangar/loaner-dialog.js` ·
-**ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+**ADR:** [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-044 — A hidden loaner counts nowhere and is offered nowhere
 
@@ -465,4 +465,4 @@ member and loaner type.
 `hangar/internal/HangarExportSections`, `hangar/web/HangarLoanerController`,
 `mission/internal/MissionStructureService`, `V468__loaner_hide_marks.sql`,
 `frontend/.../js/hangar/loaner-visibility.js`, `frontend/.../templates/hangar/fragments/loaner.html`
-· **ADR:** [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+· **ADR:** [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)

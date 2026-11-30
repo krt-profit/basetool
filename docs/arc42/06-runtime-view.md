@@ -460,7 +460,7 @@ hangar checks its ship writes, and a write the lock forbids answers `409 RELOCAT
    „Loaner-Matrix“ refresh their tab „Revisionen“ from the `catalogue-admin` room.
 
 Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
-[ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md).
+[ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md).
 
 ## 6.17 A ship type becomes a concept ship
 
@@ -503,7 +503,7 @@ the unit-ship picker leaves the participants' concept ships out (REQ-P4K-080).
 Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
 [REQ-XCH-017](../specs/external-exchange.md),
 [REQ-HANGAR-006 and -030](../specs/hangar-notifications.md),
-[ADR-0419](../adr/0419-a-concept-ship-may-be-held-but-never-flown.md).
+[ADR-0420](../adr/0420-a-concept-ship-may-be-held-but-never-flown.md).
 
 ## 6.18 A loaner matrix revision applies
 
@@ -538,7 +538,7 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
 Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-matrix.md),
 [REQ-P4K-081](../specs/p4k-catalogue.md),
 [REQ-ADMIN-001](../specs/admin-catalog-completeness.md),
-[ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md).
+[ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md).
 
 ## 6.19 The loaners follow a trigger
 
@@ -587,4 +587,4 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
 Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
 [REQ-HANGAR-015 and -019](../specs/personal-hangar-overview.md),
 [REQ-HANGAR-043](../specs/hangar-notifications.md),
-[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md).
+[ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md).

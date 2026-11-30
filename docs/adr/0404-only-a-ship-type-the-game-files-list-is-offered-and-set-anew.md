@@ -1,6 +1,6 @@
 # ADR-0404 — Only a ship type the game files list is offered and set anew
 
-- **Status:** Accepted — **amended by [ADR-0419](0419-a-concept-ship-may-be-held-but-never-flown.md)**:
+- **Status:** Accepted — **amended by [ADR-0420](0420-a-concept-ship-may-be-held-but-never-flown.md)**:
   a concept ship is offered by no picker even with a P4K GUID, and a member may hold one that is
   not hidden (holdable means offered or a concept ship)
 - **Date:** 2026-11-22

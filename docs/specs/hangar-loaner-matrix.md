@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
-> **Owner area:** HANGAR · **Related ADRs:** [ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)
+> **Owner area:** HANGAR · **Related ADRs:** [ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md)
 
 # Loaner matrix — the catalogue side
 
@@ -10,7 +10,7 @@ official statement of who gets which loaner is the RSI Knowledge Base article "L
 Matrix" (article 360003093114). The Basetool reads that article and keeps every revision of it,
 with every row as the article writes it, so that administrators can confirm what its texts mean
 and the hangar can show members their loaners
-([ADR-0418](../adr/0418-the-rsi-loaner-article-is-the-only-loaner-source.md)).
+([ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md)).
 
 This spec is the catalogue side of the loaners: the source, the read, the revisions, the texts
 with their confirmed mappings, applying a revision with the matrix's share of the concept mark and
