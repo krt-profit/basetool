@@ -139,4 +139,15 @@ public record ShipTypeDto(
   public boolean conceptShip() {
     return typeStatus == ShipTypeStatus.CONCEPT_SHIP;
   }
+
+  /**
+   * Whether a mission or template write refuses the type as a new choice, so the pickers do not
+   * offer it (REQ-P4K-080, REQ-P4K-081).
+   *
+   * @return {@code true} when an admin hid it, the game files do not list it, the P4K retired it or
+   *     it is a concept ship
+   */
+  public boolean refusedByMissions() {
+    return hidden || notInGame || noLongerInGame || conceptShip();
+  }
 }

@@ -32,6 +32,7 @@ import {
 } from '/js/mission/mission-template-draft.js';
 import { hasPart, TEMPLATE_PARTS, timeOfDay } from '/js/mission/mission-template-parts.js';
 
+/** @import { SourceTemplate } from '/js/mission/mission-template-source.js' */
 /** @typedef {ApiDto<'MissionTemplateDto'>} MissionTemplate */
 /** @typedef {ApiDto<'CreateMissionTemplateRequest'>} TemplateDraft */
 /** @typedef {typeof TEMPLATE_PARTS[number]} TemplatePart */
@@ -302,7 +303,8 @@ export function createMissionTemplateEditor(panel) {
      * Starts an editor in create or edit mode with exactly the parts the template sets.
      *
      * @param {string} ownerId the active scope for a blank template
-     * @param {MissionTemplate | TemplateDraft | null} template the initial content, or null for blank
+     * @param {MissionTemplate | SourceTemplate | null} template the initial content, a saved
+     *     template or the start of a new one, or null for blank
      */
     function open(ownerId, template) {
         form.reset();
