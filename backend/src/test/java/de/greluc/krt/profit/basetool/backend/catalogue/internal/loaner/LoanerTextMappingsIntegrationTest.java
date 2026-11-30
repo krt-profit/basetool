@@ -85,7 +85,8 @@ class LoanerTextMappingsIntegrationTest {
     assertThat(confirmed.version()).isGreaterThan(0);
     assertThat(audit("CATALOGUE_LOANER_TEXT_CONFIRMED", text.getId()))
         .containsEntry("subject_label", PREFIX + "Nautilus")
-        .containsEntry("details", "kind=SHIP to=" + sortedIds(nautilus, solstice) + NO_LOANER_CHANGE);
+        .containsEntry(
+            "details", "kind=SHIP to=" + sortedIds(nautilus, solstice) + NO_LOANER_CHANGE);
   }
 
   @Test

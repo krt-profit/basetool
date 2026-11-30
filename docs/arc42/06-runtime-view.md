@@ -467,8 +467,9 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
 1. **The trigger.** An administrator sets the override „Konzeptschiff" on `/ship-data`;
    `ShipTypeConceptOverrideService` changes it under its own counter and, because the type's mark
    moved, hands the type to `ConceptMarkRecorder` in the same transaction. An applied loaner matrix
-   revision and a mapping edit of the applied one hand every type they moved the same way (6.18);
-   later the p4kx dataset and a merge.
+   revision, a mapping edit of the applied one and a P4K import or review attach that gives or takes
+   a type's GUID (`cause=P4K`) hand every type they moved the same way (6.18); later the p4kx
+   dataset and a merge.
 2. **The hangar follows.** The recorder calls every `catalogue.api.ShipTypeStatusObserver` once
    with all of the trigger's moved types. The hangar's `HangarConceptMarks` locks each type's ships, sets those stored `IN_GAME` or `UNKNOWN`
    to `PLEDGE`, clears their fitted marks, records `HANGAR_SHIP_UPDATED cause=CONCEPT_MARK` per
@@ -481,10 +482,13 @@ Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
    notice to the mission leadership and the unit's responsible member.
 4. **The record.** `ConceptMarkRecorder` writes `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with
    the counts of ships set to `PLEDGE` and fitted marks cleared.
-5. **After the commit.** Each member holding a moved type gets one `HANGAR_CHANGED_BY_CATALOGUE`
-   per trigger, naming all of their moved types, the actor excluded; their hangar rooms, the unit hangar rooms, the touched missions' `mission:{id}`
+5. **The loaners follow.** The trigger then calls `catalogue.api.LoanerGrantsObserver` (6.19) and
+   records the loaner totals it returns on its own audit event.
+6. **After the commit.** Each member holding a moved type or whose loaners changed gets one
+   `HANGAR_CHANGED_BY_CATALOGUE` per trigger from `HangarCatalogueLoaners`, naming all of their
+   moved types and loaners, the actor excluded; their hangar rooms, the unit hangar rooms, the touched missions' `mission:{id}`
    rooms and the catalogue room refresh in place. A type that becomes flight ready again runs steps
-   1, 4 and 5 and the exchange's re-announcement of step 2 only: the mark goes, no ship changes.
+   1, 4, 5 and 6 and the exchange's re-announcement of step 2 only: the mark goes, no ship changes.
 
 One ship takes the same mission path when a hangar write retypes it to a concept type:
 `HangarService#updateShip`, shared by „Meine Schiffe", the admin member hangar and the Exchange's
@@ -526,3 +530,26 @@ Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
 Authority: [REQ-HANGAR-031…033](../specs/hangar-loaner-matrix.md),
 [REQ-P4K-081](../specs/p4k-catalogue.md),
 [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md).
+
+## 6.19 The loaners follow a trigger
+
+1. **The locks.** A catalogue trigger (concept mark, override, revision apply, mapping edit, P4K
+   import) holds the global loaner-grants lock exclusively. Every write that can change a member's
+   loaners (a hangar write, the hangar import, an Exchange ship change set, the account deletion)
+   takes it shared at its start, then the members' loaner locks in ascending key order, then the
+   ship rows (REQ-HANGAR-036,
+   [backend-concurrency](../agents/backend-concurrency.md)).
+2. **The plan.** `LoanerHoldings` reads the members' own ships and loaner rows, asks
+   `catalogue.api.LoanerGrants` what the own types grant (`LoanerPlanner`), and plans the loaners to
+   add and to end; it never reads a loaner as granting another.
+3. **The apply.** A new loaner is inserted at the member's home location, with the unit their own
+   ships of the granting type share, and an insert that meets the partial unique index does
+   nothing. An ended loaner goes through `HangarShipRemoval` with `LOANER_ENDED`, so its planned
+   and active mission units let go with the gap notice (6.17, step 3).
+4. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED` with the trigger and the
+   counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
+   hangar room refreshes after the commit. A catalogue trigger gets the totals back through
+   `LoanerGrantsObserver` (6.17, step 5).
+
+Authority: [REQ-HANGAR-034…037](../specs/hangar-loaners.md),
+[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md).

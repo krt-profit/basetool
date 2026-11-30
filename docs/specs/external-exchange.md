@@ -1368,6 +1368,9 @@ applies.
 - [x] A retype of an assigned ship to a concept type releases it from the units of unfinished
   missions and counts them in `detachedFromMissions`; a `dryRun` reports 0 and writes nothing.
   *`ExchangeShipWriteControllerTest`.*
+- [x] A `link`, an `upsert` with `shipId` and a `remove` naming a loaner are `rejected /
+  IS_LOANER` and leave it as it is; the guard's denominator counts no loaner; the ship feed and its
+  change log carry none. *`ExchangeShipWriteControllerTest`, `LoanerReconcileIntegrationTest`.*
 - [x] The mass-change guard's denominator counts the member's concept ships, and an upsert
   renaming a ship to a concept type counts as a removal. *`ExchangeShipWriteControllerTest`.*
 - [x] The undo restores a ship with its current or a holdable type; one restored with a concept
@@ -1444,12 +1447,18 @@ change set refuses exactly the types `catalog/resolve` answers `holdable: false`
   planned and active missions with the gap notice (REQ-HANGAR-006, `HangarService#updateShip`
   returns how many it released), and `detachedFromMissions` counts them beside the units the
   removals detached; a `dryRun` reports 0.
-- *Mass-change guard.* The denominator counts the member's own ships, concept ships included. The
-  rule for an upsert changing both name and type is unchanged, also to or from a concept type.
+- *Mass-change guard.* The denominator counts the member's own ships, concept ships included,
+  loaners excluded (`ShipRepository#countOwnedBy`). The rule for an upsert changing both name and
+  type is unchanged, also to or from a concept type.
+- *Loaners.* A loaner (REQ-HANGAR-035) is no ship of the member: the ship feed, its change log and
+  its snapshot never carry one, and a `link`, an `upsert` with `shipId` or a `remove` naming a
+  loaner's id is `rejected / IS_LOANER`; no ship op locks (`lockOwnedById`), changes or counts a
+  `LOANER` row. A change set's creates, retypes and removals change the member's loaners once,
+  after the batch (REQ-HANGAR-036); so does its undo.
 - *Undo.* The undo restores a ship with its current or a holdable type. A ship restored with a
   concept type reads `PLEDGE`, whatever its journaled origin held, and counts as restored.
 
-Additive in `v1` (REQ-XCH-026): two per-op reasons, and `rejected / SHIP_TYPE_NOT_HOLDABLE` in
+Additive in `v1` (REQ-XCH-026): three per-op reasons, and `rejected / SHIP_TYPE_NOT_HOLDABLE` in
 place of `unmatched / UNMATCHED` for a type no member may hold, recorded in the Exchange changelog.
 A client never sends the loaners it reads from the RSI hangar as ships: the server cannot tell a
 pushed loaner from a bought ship, so each would become an own ship of the member.

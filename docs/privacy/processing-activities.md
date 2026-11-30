@@ -51,8 +51,9 @@ requires it and duplicating it into further files spreads personal data for no g
 ### A2 — Squadron operations
 
 - **Purpose:** plan and settle missions, operations, warehouse stock, job orders, refinery orders,
-  the hangar and the personal inventory; run the material exchange; keep the organisation chart;
-  publish announcements.
+  the hangar, with the loaners the system keeps from a member's own ships and the applied loaner
+  matrix (REQ-HANGAR-034), and the personal inventory; run the material exchange; keep the
+  organisation chart; publish announcements.
 - **Data:** everything a member creates or that is attributed to them, including **free-text fields**
   (notes, comments, booking reasons, mission descriptions) which may contain personal data about
   others if a member enters it there.

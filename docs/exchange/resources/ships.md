@@ -131,7 +131,10 @@ concept type is never fitted; `fitted: true` changes nothing for it.
 
 **Loaners are not ships.** Never send the loaners you read from the RSI hangar as ships. The
 server cannot tell a loaner from a ship the member bought, so an `upsert` creating one adds an own
-ship to the member's hangar.
+ship to the member's hangar. The Basetool keeps the member's loaners itself, from the ships the
+member holds; they are never in this feed, and an op naming one of their ids is `rejected` with
+`IS_LOANER`. A batch that creates, retypes or removes a ship can change the member's loaners; the
+mass-change guard counts only the member's own ships.
 
 **Org unit.** `orgUnit` works differently: leaving it out never changes the ship's unit. Send it to
 choose one: the `id` of one of the units [`GET /exchange/v1/me/org-units`](org-units.md) lists, or
@@ -161,6 +164,7 @@ batch may update or remove a ship only once. How an op that is not applied is re
 | `upsert` changing the unit without `orgUnitVersion`, or with one the ship no longer has | `rejected` | `ORG_UNIT_VERSION_CONFLICT` |
 | `upsert` sending `IN_GAME` or `UNKNOWN` for a ship of a concept type: a create, an update, or a change to such a type | `rejected` | `ORIGIN_SET_BY_TYPE` |
 | `upsert` sending another `origin` than `PLEDGE` for a ship locked to `PLEDGE`, when no concept type sets it | `rejected` | `ORIGIN_LOCKED` |
+| `link`, `upsert` with `shipId` or `remove` naming one of the member's loaners | `rejected` | `IS_LOANER` |
 
 On `VERSION_CONFLICT`, pull the feed, merge, and send the op again under a new `Idempotency-Key`; an
 id already linked means the ship exists — update it by its `shipId`. On `LINK_TARGET_TAKEN`, pull and

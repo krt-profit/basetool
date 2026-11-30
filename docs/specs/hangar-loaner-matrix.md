@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 > **Owner area:** HANGAR · **Related ADRs:** [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)
 
 # Loaner matrix — the catalogue side
@@ -15,7 +15,7 @@ and the hangar can show members their loaners
 This spec is the catalogue side of the loaners: the source, the read, the revisions, the texts
 with their confirmed mappings, applying a revision with the matrix's share of the concept mark and
 the reads the hangar builds on, and the page „Loaner-Matrix". The pair overrides and the rollback
-join it with their slices; the member side gets a spec of its own.
+join it with their slices; the member side is [`hangar-loaners.md`](hangar-loaners.md).
 
 ## Requirements
 
@@ -255,13 +255,22 @@ force. Before the first application no revision is in force and nothing is grant
   mark in line with the revision (REQ-HANGAR-032) and records
   `CATALOGUE_LOANER_REVISION_APPLIED`: subject the revision, labelled by its "Last Updated" stamp,
   details `mode`, `rows`, the `added` and `dropped` row counts against the revision before and the
-  `previous` revision in force (REQ-AUDIT-001). It supersedes the waiting notice
+  `previous` revision in force, then the loaner totals `members`, `loanersAdded` and
+  `loanersRemoved` of the reconcile the apply runs (REQ-AUDIT-001, REQ-HANGAR-036); a mapping
+  write's `CATALOGUE_LOANER_TEXT_*` event carries the totals of its own. It supersedes the waiting notice
   (REQ-HANGAR-033) and announces `loaner-revisions` and `loaner-texts` in the `CATALOGUE_ADMIN`
   room; a moved mark also announces the global catalogue room.
 - **Serialised.** Keeping a revision, every mapping write, applying past the threshold and the
   concept-ship override take the global loaner-grants advisory lock exclusively at their start
   (`ShipTypeRepository#lockLoanerGrants`), so no two of them judge the matrix on a stale read and
-  two administrators confirming the last two texts at once apply the revision exactly once.
+  two administrators confirming the last two texts at once apply the revision exactly once. The
+  members' hangar writes take the same lock in shared mode, so they wait for a trigger and never
+  reconcile against a matrix it is changing (REQ-HANGAR-036).
+- **The members follow.** A revision applied and a mapping write each end with the trigger handed
+  to the `LoanerGrantsObserver`s once (`CatalogueTriggerEffects`), after the status observers:
+  the hangar brings every affected member's loaners in line (REQ-HANGAR-036). A mapping write
+  whose last open text lets the pending revision apply is two triggers in one transaction, the
+  mapping and the revision.
 
 ### REQ-HANGAR-032 — The applied revision marks concept ships and grants loaners
 
@@ -296,7 +305,8 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
 
 - **Its frame** on the tab „Revisionen", first, in a warning frame: „Wartende Revision" with its
   stamp, read time and row count; the diff box „Neu" / „Entfällt" with the rows it adds and the
-  rows of the revision in force it drops, as the article writes them; the hint that it applies
+  rows of the revision in force it drops, as the article writes them, and the line „Wirkung", the
+  dry run of applying it now (REQ-HANGAR-037); the hint that it applies
   automatically once every text is resolved, or that it waits for a release past the threshold,
   and which revision holds until then; past the threshold, „Diese Revision anwenden". Then the
   open texts (REQ-HANGAR-029) and the revision in force: „Angewendete Revision" with its stamp,

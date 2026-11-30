@@ -257,7 +257,8 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO ship (id, version, created_at, updated_at, ship_type_id, location_id,"
               + " fitted, owner_id, owning_org_unit_id, owning_org_unit_version, origin,"
-              + " origin_locked) VALUES (?, 0, now(), now(), ?, ?, FALSE, ?, ?, 0, 'LOANER', FALSE)",
+              + " origin_locked) VALUES (?, 0, now(), now(), ?, ?, FALSE, ?, ?, 0, 'LOANER',"
+              + " FALSE)",
           UUID.randomUUID(),
           loanerType.getId(),
           location.getId(),

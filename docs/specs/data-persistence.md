@@ -1252,6 +1252,14 @@ The listed crossings:
   repository and SQL caller are all reported. Selection floors: 117 tables, 19 triggers, 30 native
   statements.
 
+**Loaner rows in `ship`** (V464, REQ-HANGAR-035). `ck_ship_origin` admits `PLEDGE`, `IN_GAME`,
+`UNKNOWN` and `LOANER`; `ck_ship_loaner_fields` keeps a `LOANER` row without name, insurance,
+pledge data or origin lock; the partial unique index `uq_ship_loaner_per_owner_and_type` on
+`(owner_id, ship_type_id) WHERE origin = 'LOANER'` holds one loaner of each type per member. The
+change-feed functions V464 replaces (`exchange_ship_changed`, `exchange_record_ship_type_ships`,
+`exchange_record_location_entries`, `exchange_org_unit_changed`) leave `LOANER` rows out of the
+ship resource, so the exchange's ship feed never names a loaner (REQ-XCH-017).
+
 **Enforced by:** `TableOwnershipTest`, `TriggerColumnResolutionTest` · **Code:**
 `architecture/table-ownership.txt`, `SchemaCatalog`, `SqlReferences` (test sources)
 
