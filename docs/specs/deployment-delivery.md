@@ -74,8 +74,11 @@ existing, already-validated digest to `:stable`. The app images, the `basetool-c
 and the `basetool-keycloak-spi` provider-JAR bundle are promoted **in lock-step**, so the compose
 file, the Keycloak provider JAR and the image versions the host applies always match each other.
 
-A promotion passes four gates before it flips `:stable`. Gate (1) is the **vulnerability** gate —
-Trivy scans the three app images at the digest the requested tag resolves to, on both architectures,
+A promotion passes four gates before it flips `:stable`, all of them on **one list of digests**: the
+`resolve` job turns the requested tag into the five manifest digests once, and no later job reads
+the tag again, so a tag moved during the run cannot change what is scanned, approved, verified and
+re-tagged. Gate (1) is the **vulnerability** gate —
+Trivy scans the three app images at those digests, on both architectures,
 and a fixed HIGH/CRITICAL finding fails the run before a reviewer is ever asked
 ([REQ-OPS-024](#req-ops-024--a-promotion-is-gated-on-the-promoted-digests-vulnerability-scan)).
 Gate (2) is the **human-approval** gate — a dedicated
@@ -119,6 +122,10 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
   run creates exactly one deployment record (no phantom "Inactive" badge on the repo home page).
 - [ ] The `promote` job cosign-verifies the resolved digest against the release-images identity
   before re-tagging; an image not signed by our own release pipeline cannot be promoted.
+- [ ] Only the `resolve` job reads the version tag. `scan`, `host-scripts`, `verify`,
+  `same-revision`, `promote` and `sync-testing` take each digest from its `digests` output
+  (`retag-verified-digest` with `source-digest`); `scripts/check-promote-digest-pinning.py` fails
+  `repo-lint.yml` otherwise.
 - [ ] A `scan` job runs ahead of `approve` and fails the run on a fixed HIGH/CRITICAL finding in any
   of the three app images, on either architecture, unless `allow_vulnerable` was set (REQ-OPS-024).
 - [ ] A run dispatched from any ref other than `refs/heads/main` fails in `validate-inputs`, before
@@ -126,7 +133,7 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
 - [ ] No job in `promote.yml` or `promote-testing.yml` holds `id-token: write`; permissions are
   declared per job, and only the re-tagging jobs hold `packages: write`.
 
-**Enforced by:** `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`environment`, cosign gate) · **Runbook:** `docs/deployment.md` → *Promoting to production*
+**Enforced by:** `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`resolve`, `environment`, cosign gate) · `scripts/check-promote-digest-pinning.py` · **Runbook:** `docs/deployment.md` → *Promoting to production*
 
 > Non-production environments are fed by their own channel and their own tag — see
 > [REQ-OPS-022](#req-ops-022--non-production-environments-are-fed-by-their-own-promotion-channel).
@@ -1969,7 +1976,9 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 `promote.yml` scans the digest it is about to promote and **fails on a fixed HIGH/CRITICAL
 finding** in any of the three app images, on either architecture, before the human-approval gate is
-reached. The scan uses settings **identical** to the advisory scan in `release-images.yml`
+reached. "The digest it is about to promote" is literal: the scan legs read their digest from the
+`resolve` job's output, the same value `verify` checks and `promote` re-tags, never from the tag
+(ADR-0155 Amendment 1). The scan uses settings **identical** to the advisory scan in `release-images.yml`
 (`severity: HIGH,CRITICAL`, `ignore-unfixed: true`), so the Security tab and the gate can never
 disagree about what counts.
 
@@ -2017,9 +2026,9 @@ that is not production — gating it would make the bypass routine and wear it o
 
 - [ ] The three app images' runtime stages carry `apk upgrade --no-cache`, because pinning a
   current base digest is measurably not enough to pass this gate.
-- [ ] The `scan` job runs on `needs: validate-inputs` and `approve` runs on `needs: [validate-inputs, scan]`,
-  so a reviewer is only asked about an image that passed — or about one whose bypass the approval
-  step states.
+- [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
+  `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
+  listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
   to both.
 - [ ] `TRIVY_PLATFORM` is pinned to the matrix platform on both legs — the pushed artifact is an OCI
@@ -2032,7 +2041,8 @@ that is not production — gating it would make the bypass routine and wear it o
   approval record and a bypass note in the step summary.
 - [ ] `promote-testing.yml` is unchanged and remains ungated.
 
-**Enforced by:** `.github/workflows/promote.yml` (`scan`) · `.github/workflows/release-images.yml`
+**Enforced by:** `.github/workflows/promote.yml` (`resolve`, `scan`) ·
+`scripts/check-promote-digest-pinning.py` · `.github/workflows/release-images.yml`
 (the advisory twin, whose settings this gate mirrors) · **Runbook:** `docs/deployment.md` →
 *Promoting to production* · **Decision:** ADR-0155
 
@@ -2895,7 +2905,8 @@ record.
 
 **Acceptance**
 
-- [ ] `promote.yml` re-tags nothing before every artifact verified and all five share one revision.
+- [ ] `promote.yml` re-tags nothing before every artifact verified and all five share one revision,
+  and verifies, compares and re-tags the digests its `resolve` job published, not the tag.
 - [ ] `deploy.sh` neither pulls nor applies when the target images' revision labels differ or one
   is missing, and leaves no `failed.digests` record.
 - [ ] Differing labels inside the grace exit 0 without a deploy-failure stamp; past the grace, and

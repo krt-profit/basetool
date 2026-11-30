@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.notification.api;
 
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +63,8 @@ public class NotificationParamsCodec {
     try {
       return objectMapper.writeValueAsString(params);
     } catch (JacksonException e) {
-      log.warn("Failed to serialize notification params; storing none — {}", e.getMessage());
+      log.warn(
+          "Failed to serialize notification params; storing none ({})", ParseFailures.describe(e));
       return null;
     }
   }
@@ -82,7 +84,8 @@ public class NotificationParamsCodec {
       return objectMapper.readValue(json, MAP_TYPE);
     } catch (JacksonException e) {
       log.warn(
-          "Failed to parse notification params JSON; returning empty map — {}", e.getMessage());
+          "Failed to parse notification params JSON; returning empty map ({})",
+          ParseFailures.describe(e));
       return Map.of();
     }
   }

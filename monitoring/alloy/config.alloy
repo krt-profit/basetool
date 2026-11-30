@@ -125,7 +125,7 @@ local.file_match "host_auth" {
 
 loki.source.file "host_auth" {
 	targets    = local.file_match.host_auth.targets
-	forward_to = [loki.write.default.receiver]
+	forward_to = [loki.process.host_credential_mask.receiver]
 }
 
 local.file_match "host_auditd" {
@@ -134,7 +134,18 @@ local.file_match "host_auditd" {
 
 loki.source.file "host_auditd" {
 	targets    = local.file_match.host_auditd.targets
+	forward_to = [loki.process.host_credential_mask.receiver]
+}
+
+// sudo's COMMAND= and auditd's EXECVE record carry a command line verbatim, so a
+// NAME=value argument holding a credential is masked before it is stored.
+loki.process "host_credential_mask" {
 	forward_to = [loki.write.default.receiver]
+
+	stage.replace {
+		expression = "(?i)[a-z0-9_]*(?:password|passwd|secret|token)[a-z0-9_]*=(\\S+)"
+		replace    = "***"
+	}
 }
 
 local.file_match "host_fail2ban" {

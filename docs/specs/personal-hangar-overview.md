@@ -421,9 +421,13 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   `version`, and never matches an `IN_GAME` ship. *`HangarImportServiceTest`
   (`importShips_createdShipsArePledgedAndLocked`, `…_matchedShipOfUnknownOrigin_…`,
   `…_neverMatchesAShipBoughtInGame`), `HangarShipOriginIntegrationTest`.*
+- [x] An upload that is not JSON, or holds a record of the wrong shape, is refused as unparseable
+  (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
+  *`FleetExportParserTest`.*
 
 **Enforced by:** `HangarImportServiceTest` (`importShips_hangarExtension*`),
-`HangarExtensionCsvParserTest`, `HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
+`HangarExtensionCsvParserTest`, `FleetExportParserTest`,
+`HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
 `ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
 **Code:** `FleetExportParser`, `HangarExtensionCsvParser`, `HangarImportService#importShips`,
 `ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`, `ShipProductionStatus`,

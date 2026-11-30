@@ -28,7 +28,8 @@ import java.util.UUID;
  * Data transfer record carrying Mission List payload.
  *
  * <p>{@code signedUp} is an answer about the caller: {@code true} iff the calling member holds a
- * participant row on the mission.
+ * participant row on the mission. {@code operation} names the operation the mission belongs to by
+ * its id and name only (REQ-MISSION-034).
  */
 public record MissionListDto(
     UUID id,
@@ -42,7 +43,8 @@ public record MissionListDto(
     Instant plannedEndTime,
     Instant actualEndTime,
     Boolean isInternal,
-    @Schema(ref = "#/components/schemas/OperationDto") MissionOperationDto operation,
+    @Schema(ref = "#/components/schemas/OperationReferenceDto")
+        MissionOperationReferenceDto operation,
     SquadronReferenceDto owningSquadron,
     String meetingPoint,
     long registeredCount,

@@ -36,8 +36,9 @@ import org.jetbrains.annotations.Nullable;
  * own counters ({@code coreVersion}, {@code scheduleVersion}, {@code flagsVersion}, {@code
  * partyLeadVersion}, {@code owningOrgUnitVersion}, {@code ownershipVersion}), so edits of disjoint
  * sections do not conflict. {@code partyLeadUser} and {@code partyLeadGuestName} are mutually
- * exclusive; {@code owningSquadron} may be {@code null}. Finance, refinery and inventory data are
- * not embedded and load through their own endpoints.
+ * exclusive; {@code owningSquadron} may be {@code null}. {@code operation} names the operation the
+ * mission belongs to by its id and name only (REQ-MISSION-034). Finance, refinery and inventory
+ * data are not embedded and load through their own endpoints.
  */
 public record MissionDto(
     UUID id,
@@ -54,7 +55,8 @@ public record MissionDto(
     @Nullable Set<MissionParticipantDto> participants,
     @Nullable List<MissionUnitDto> assignedUnits,
     List<MissionFrequencyDto> frequencies,
-    @Schema(ref = "#/components/schemas/OperationDto") @Nullable MissionOperationDto operation,
+    @Schema(ref = "#/components/schemas/OperationReferenceDto") @Nullable
+        MissionOperationReferenceDto operation,
     @Nullable UserReferenceDto owner,
     @Nullable Set<UserReferenceDto> managers,
     Boolean canEdit,
