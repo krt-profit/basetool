@@ -339,6 +339,43 @@ class HangarPagePatternRenderTest {
   /** The own-ships tab renders head, tabs, toolbar, chips, status and the readiness counter. */
   @Test
   @WithMockUser
+  void rendersTheImportDialogWithTheExportSettings_andTheLoanerPartsOfTheResult() throws Exception {
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.of(ship("Iron Mule", "LTI", true)), 1L));
+    when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef())).thenReturn(page(List.of(), 1L));
+
+    String html = render("/hangar");
+
+    String start =
+        html.substring(
+            html.indexOf("id=\"import-start-modal\""), html.indexOf("id=\"import-result-modal\""));
+    assertThat(start)
+        .contains("data-testid=\"hangar-import-help\"")
+        .contains(">Exporteinstellungen<")
+        .contains("„Apply: Saved CCU Chains“ ausschalten")
+        .contains("„Loaner: Ausblenden“")
+        .contains("CCU Game führt Loaner wie eigene Schiffe auf.")
+        .containsPattern("id=\"import-choose-file\" class=\"btn btn--cta\"");
+    assertThat(html)
+        .containsPattern("id=\"import-res-possible-loaners-row\" hidden")
+        .contains("Mögliche Loaner (nicht importiert)")
+        .containsPattern(
+            "id=\"import-loaners-added\"[^>]*data-testid=\"hangar-import-loaners-added\" hidden")
+        .contains("data-template=\"Neue Loaner durch diesen Import: {0}\"")
+        .contains(
+            "id=\"import-possible-loaners-section\" data-testid=\"hangar-import-possible-loaners\""
+                + " hidden")
+        .contains("data-granted-by=\"Laut Matrix Loaner für {0}\"")
+        .contains(">Als Loaner überspringen<")
+        .contains(">Als eigenes Schiff importieren<")
+        .contains(
+            "id=\"import-former-loaners-section\" data-testid=\"hangar-import-former-loaners\""
+                + " hidden")
+        .contains(">Im Hangar, vermutlich frühere Loaner<");
+  }
+
+  @Test
+  @WithMockUser
   void rendersTheOwnShipsTab() throws Exception {
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
         .thenReturn(

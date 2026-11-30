@@ -546,18 +546,36 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    modalDeleteBtn.addEventListener('click', () => {
+    /**
+     * What a confirmed delete does beside refreshing the list: closing the ship dialog, or what the
+     * import result dialog asked for when it opened the confirmation.
+     *
+     * @type {(() => void) | null}
+     */
+    let afterDelete = null;
+
+    /**
+     * Opens the delete confirmation for one ship.
+     *
+     * @param {string | null} action the ship's delete URL
+     * @param {(() => void) | null} onDeleted what to do once it is deleted, null to close the ship
+     *     dialog
+     */
+    function openDeleteConfirm(action, onDeleted) {
         if (!deleteForm) return;
-        assignFormAction(
-            deleteForm,
-            safeSameOriginUrl(modalDeleteBtn.getAttribute('data-action'), deleteForm.action),
-        );
+        assignFormAction(deleteForm, safeSameOriginUrl(action, deleteForm.action));
+        afterDelete = onDeleted;
         krtModal.open(deleteModal);
+    }
+
+    modalDeleteBtn.addEventListener('click', () => {
+        openDeleteConfirm(modalDeleteBtn.getAttribute('data-action'), null);
     });
 
     if (deleteModal) {
         closeDeleteBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
+                afterDelete = null;
                 krtModal.close(deleteModal);
             });
         });
@@ -579,7 +597,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     conflict: hangarConflict,
                     onSuccess() {
                         if (deleteModal) krtModal.close(deleteModal);
-                        closeSavedModal();
+                        const deleted = afterDelete;
+                        afterDelete = null;
+                        if (deleted) {
+                            deleted();
+                        } else {
+                            closeSavedModal();
+                        }
                         afterHangarWrite();
                     },
                 })
@@ -594,7 +618,9 @@ document.addEventListener('DOMContentLoaded', () => {
         openModal();
     }
 
-    initHangarImport(afterHangarWrite);
+    initHangarImport(afterHangarWrite, (shipId, onDeleted) => {
+        openDeleteConfirm(`/hangar/${encodeURIComponent(shipId)}/delete`, onDeleted);
+    });
 
     (function () {
         const deleteAllBtn = /** @type {HTMLButtonElement | null} */ (

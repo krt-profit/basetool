@@ -75,6 +75,20 @@ enum LoanerTrigger {
   }
 
   /**
+   * Whether a reconcile of this trigger sends {@code HANGAR_POSSIBLE_FORMER_LOANERS} to a member
+   * who newly holds a loaner of a type they own import-locked ships of (REQ-HANGAR-043). The import
+   * lists them in its own result dialog instead (REQ-HANGAR-015), and the erasure adds none.
+   *
+   * @return {@code false} for {@link #IMPORT} and {@link #ERASURE}
+   */
+  boolean hintsFormerLoaners() {
+    return switch (this) {
+      case SHIP_WRITE, EXCHANGE, CONCEPT_MARK, REVISION, MAPPING, OVERRIDE, REPAIR -> true;
+      case IMPORT, ERASURE -> false;
+    };
+  }
+
+  /**
    * Returns the metric label of the trigger.
    *
    * @return the constant's name in lower case

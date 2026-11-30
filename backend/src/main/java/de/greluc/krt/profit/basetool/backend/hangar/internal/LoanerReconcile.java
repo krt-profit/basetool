@@ -58,6 +58,19 @@ record LoanerReconcile(@NotNull @Unmodifiable Map<UUID, MemberChange> byMember) 
   }
 
   /**
+   * Lists the loaner types one member newly holds.
+   *
+   * @param member the member
+   * @return the types, none when the reconcile did not change the member
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> addedFor(@NotNull UUID member) {
+    MemberChange change = byMember.get(member);
+    return change == null ? Set.of() : change.added();
+  }
+
+  /**
    * What a reconcile changed on one member's loaners.
    *
    * @param added the loaner types the member newly holds

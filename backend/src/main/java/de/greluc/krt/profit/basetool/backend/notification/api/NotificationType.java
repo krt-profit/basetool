@@ -407,6 +407,13 @@ public enum NotificationType {
   HANGAR_CHANGED_BY_CATALOGUE,
 
   /**
+   * The recipient newly holds loaners of types they own import-locked ships of without a pledge id,
+   * probably loaners an earlier import created as ships (REQ-HANGAR-043), rendered with the type
+   * names {@code loanerTypes}.
+   */
+  HANGAR_POSSIBLE_FORMER_LOANERS,
+
+  /**
    * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
    * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
    */
@@ -635,6 +642,7 @@ public enum NotificationType {
           HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
           HANGAR_CHANGED_BY_CATALOGUE,
+          HANGAR_POSSIBLE_FORMER_LOANERS,
           LOANER_MATRIX_REVISION_WAITING,
           BLUEPRINT_CHANGED_BY_ADMIN,
           BLUEPRINT_PURGED_BY_ADMIN,

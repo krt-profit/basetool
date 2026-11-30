@@ -116,6 +116,26 @@ and excludes the actor of the trigger (REQ-HANGAR-006); the notice links to `/ha
 muted. A member's own write, an Exchange write and an administrator's write of a member's hangar
 send no such notice: the member's own page, the change set's result and REQ-HANGAR-008 tell them.
 
+### REQ-HANGAR-043 — A new loaner of a type the member owns import-locked ships of tells the member
+
+An earlier hangar import may have created a member's loaner as an own ship, from a CCU Game
+Fleetview entry. When a reconcile (REQ-HANGAR-036) gives a member loaner types of which they own a
+*possible former loaner* — an own ship an import locked to `PLEDGE` that carries no pledge id
+(REQ-HANGAR-015) — `LoanerHoldings` publishes one `HANGAR_POSSIBLE_FORMER_LOANERS` per member and
+reconcile, naming every such newly held loaner type in `loanerTypes` (type names only, in name
+order). Every reconcile trigger sends it except the member's own hangar import, whose result dialog
+lists the candidates instead („Im Hangar, vermutlich frühere Loaner", REQ-HANGAR-015), and the
+account erasure, which adds no loaner: the first revision applied and every later one, a mapping
+edit, a concept mark or override, a concept ship added or retyped by the member or an
+administrator, an Exchange write and the daily repair run (`LoanerTrigger#hintsFormerLoaners`).
+Nothing marks a member as told, so a loaner type held anew later tells them again; nothing is
+deleted automatically. On a catalogue trigger it arrives beside `HANGAR_CHANGED_BY_CATALOGUE`
+(REQ-HANGAR-030). The default rule (`V467`) notifies that member (`EVENT_RECIPIENT`) and does not
+exclude the actor, since it also follows the member's own add of a concept ship; the notice links
+to `/hangar` and can be muted. Ships an Exchange client created are never candidates, since no
+import locked them; such a client offers their removal itself, based on `GET
+/exchange/v1/me/loaners`.
+
 **Acceptance**
 
 - [x] Each event reaches the member its seeded rule names and never the actor.
@@ -142,6 +162,10 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
   member for example, tells that member once, naming both.
 - [x] A trigger that changes a member's loaners names the loaners added and removed in the same
   notice; a loaner that ends releases its units with the cause `LOANER_ENDED`.
+- [x] A member's own add of a concept ship, and the first revision applied beside the catalogue
+  notice, tell the member once of the possible former loaners of the loaner types they newly
+  hold; a type without one is not named, a reconcile adding no such type tells nothing, and the
+  import tells nothing. *`HangarImportLoanersIntegrationTest`.*
 - [x] A member who muted `HANGAR_SHIP_REMOVED_FROM_UNIT` hears nothing of any cause.
 - [x] Every rule of the gap notice's event, the seeded one and an admin's own, matches
   `HANGAR_SHIP_LEFT_MISSION`.
@@ -158,17 +182,19 @@ send no such notice: the member's own page, the change set's result and REQ-HANG
 `HangarRetypeToConceptShipIntegrationTest`, `HangarTypeStatusLiveSyncTest`,
 `ExchangeShipWriteControllerTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
+`HangarImportLoanersIntegrationTest`, `PossibleFormerLoanersNoticeWordingTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,
 `hangar/internal/HangarShipRemoval`, `hangar/internal/HangarConceptMarks`,
-`hangar/internal/HangarCatalogueLoaners`,
-`hangar/internal/HangarService`, `hangar/internal/HangarUserErasure`, `blueprint/internal/PersonalBlueprintService`,
+`hangar/internal/HangarCatalogueLoaners`, `hangar/internal/FormerLoaners`,
+`hangar/internal/LoanerHoldings`, `hangar/internal/HangarService`, `hangar/internal/HangarUserErasure`, `blueprint/internal/PersonalBlueprintService`,
 `hangar/api/ShipRepository#countFittedByOwnerScoped`,
 `blueprint/api/PersonalBlueprintRepository#countRemovableByOwner`,
 `V280__seed_hangar_and_blueprint_notification_rules.sql`,
 `V291__seed_admin_ship_org_unit_notification_rule.sql`,
 `V456__rename_ship_left_mission_rule.sql`,
-`V461__seed_catalogue_hangar_change_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
-#3707, #3710
+`V461__seed_catalogue_hangar_change_notification_rule.sql`,
+`V467__seed_possible_former_loaners_notification_rule.sql` · **Issues:** #2414, #2601, #3260, #3703,
+#3707, #3710, #3723

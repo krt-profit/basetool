@@ -21,12 +21,17 @@ package de.greluc.krt.profit.basetool.frontend.hangar.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * The member's choices for the ambiguous names of a hangar import, relayed with a repeated import
- * of the same file (REQ-HANGAR-019).
+ * The member's choices of a hangar import, relayed with a repeated import of the same file: a ship
+ * for each ambiguous name (REQ-HANGAR-019) and the possible loaners to import as own ships
+ * (REQ-HANGAR-015).
  *
  * @param choices one ship type per ambiguous upload name
+ * @param importAsOwned the possible loaner types whose set-aside entry the member imports as an own
+ *     ship, or {@code null} for none
  */
 @DtoMirror
-public record HangarImportChoicesDto(List<HangarImportChoiceDto> choices) {}
+public record HangarImportChoicesDto(
+    List<HangarImportChoiceDto> choices, List<UUID> importAsOwned) {}

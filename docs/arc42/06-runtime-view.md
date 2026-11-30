@@ -549,12 +549,22 @@ Authority: [REQ-HANGAR-031…033](../specs/hangar-loaner-matrix.md),
 4. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED` with the trigger and the
    counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
    hangar room refreshes after the commit. A catalogue trigger gets the totals back through
-   `LoanerGrantsObserver` (6.17, step 5).
+   `LoanerGrantsObserver` (6.17, step 5). A member who newly holds loaner types of which they own
+   ships an import locked without a pledge id gets one `HANGAR_POSSIBLE_FORMER_LOANERS` from
+   `FormerLoaners`, on every trigger but the hangar import.
 5. **The daily repair.** The scheduled job `loaner_reconcile` (`LoanerRepairRun`) runs the same
    plan and apply for every member who holds a loaner or a granting ship, one member per
    transaction under the member-side locks of step 1, with the trigger `REPAIR` and the system as
    actor. What it changes is a drift no trigger reconciled: `basetool_loaner_repairs_total` counts
    it and `LoanerDriftRepaired` fires.
+6. **The hangar import.** A CCU Game Fleetview upload first sets aside one entry of each possible
+   loaner type the file lists (`ImportLoaners`, through `catalogue.api.PossibleLoanerTypes`
+   restricted to the file's types), matches and creates the rest, reconciles the member with the
+   trigger `IMPORT` and returns the possible loaners, the loaners added and the possible former
+   loaners the upload left unexplained; a second run with the member's choices imports a chosen
+   possible loaner as an own ship.
 
 Authority: [REQ-HANGAR-034…037](../specs/hangar-loaners.md),
+[REQ-HANGAR-015 and -019](../specs/personal-hangar-overview.md),
+[REQ-HANGAR-043](../specs/hangar-notifications.md),
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md).
