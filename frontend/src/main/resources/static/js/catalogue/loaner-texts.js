@@ -22,7 +22,11 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-marks.js';
-import { chosenShipTypeIds, enhanceLoanerTypePickers } from '/js/catalogue/loaner-type-picker.js';
+import {
+    chosenShipTypeIds,
+    enhanceLoanerTypePickers,
+    restoreLoanerPickerDrafts,
+} from '/js/catalogue/loaner-type-picker.js';
 import { formatLoanerMessage } from '/js/catalogue/loaner-matrix-format.js';
 
 /** The texts' write routes, below which each text's mapping and ignore lie. */
@@ -175,8 +179,9 @@ function updateSelection() {
 }
 
 /**
- * Brings a re-rendered tab back to where the administrator was: the open editors, the selection,
- * the filter and the comboboxes of the open texts.
+ * Brings a re-rendered tab back to where the administrator was: the open editors with the chips
+ * their pickers held unsaved, the unsaved chips of the open texts, the selection, the filter and
+ * the comboboxes of the open texts.
  *
  * @param {ParentNode} root the re-rendered part of the page
  */
@@ -190,6 +195,7 @@ function restore(root) {
             setEditing(row, true);
         }
     });
+    restoreLoanerPickerDrafts(root);
     const present = new Set(
         Array.from(document.querySelectorAll('[data-loaner-open-texts] [data-loaner-text]')).map(
             (row) => /** @type {HTMLElement} */ (row).dataset.textId || '',
@@ -205,21 +211,24 @@ function restore(root) {
 /**
  * Wires the texts of the page „Loaner-Matrix" (REQ-HANGAR-028, REQ-HANGAR-029): the open texts'
  * selection and their confirmation in one step or one at a time, setting a text to ignore, the
- * inline edit of the tab „Texte" and its filter. Every write re-renders both tabs in place and
- * tells the other open pages.
+ * inline edit of the tab „Texte" and its filter. Every write re-renders both tabs in place, keeps
+ * every other open editor with its unsaved chips and tells the other open pages.
  *
  * @param {KrtPageSections} sections the page's section seam
  */
 export function initLoanerTexts(sections) {
     /**
-     * Sends one write and names its effect in a toast.
+     * Sends one write; once it succeeded, the texts it settles leave the open editors and the
+     * selection, both tabs re-render in place and a toast names its effect. A failed write leaves
+     * the editors, their chips and the selection as they are.
      *
      * @param {HTMLElement} button the control that started it
      * @param {string} url the relay's route
      * @param {unknown} payload the request body
      * @param {string} message the success toast
+     * @param {string[]} settled the ids of the texts the write settles
      */
-    function send(button, url, payload, message) {
+    function send(button, url, payload, message, settled) {
         sections.write({
             method: 'POST',
             url,
@@ -228,8 +237,12 @@ export function initLoanerTexts(sections) {
             toast: false,
             errorMessage: LOANER_MATRIX_MSG.writeError,
             conflict: LOANER_MATRIX_CONFLICT,
-            refresh: REFRESH,
-            onSuccess() {
+            async onSuccess() {
+                settled.forEach((id) => {
+                    editing.delete(id);
+                    selected.delete(id);
+                });
+                await sections.refresh(REFRESH);
                 showFrontendSuccessToast(message);
             },
         });
@@ -251,12 +264,13 @@ export function initLoanerTexts(sections) {
             showFrontendErrorToast(LOANER_MATRIX_MSG.pickFirst);
             return;
         }
-        editing.delete(row.dataset.textId || '');
+        const id = row.dataset.textId || '';
         send(
             button,
-            `${TEXTS_URL}/${encodeURIComponent(row.dataset.textId || '')}/mapping`,
+            `${TEXTS_URL}/${encodeURIComponent(id)}/mapping`,
             { version: versionOf(row), shipTypeIds },
             formatLoanerMessage(message, row.dataset.text || ''),
+            [id],
         );
     }
 
@@ -277,13 +291,12 @@ export function initLoanerTexts(sections) {
             return;
         }
         const id = row.dataset.textId || '';
-        selected.delete(id);
-        editing.delete(id);
         send(
             button,
             `${TEXTS_URL}/${encodeURIComponent(id)}/ignore`,
             { version: versionOf(row) },
             formatLoanerMessage(LOANER_MATRIX_MSG.textIgnored, row.dataset.text || ''),
+            [id],
         );
     });
 
@@ -321,12 +334,12 @@ export function initLoanerTexts(sections) {
             showFrontendErrorToast(LOANER_MATRIX_MSG.pickFirst);
             return;
         }
-        selected.clear();
         send(
             button,
             `${TEXTS_URL}/confirm`,
             { texts },
             formatLoanerMessage(LOANER_MATRIX_MSG.textsConfirmed, texts.length),
+            texts.map((text) => text.id),
         );
     });
 
