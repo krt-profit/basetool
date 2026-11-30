@@ -30,7 +30,7 @@ null while the page has no entity id), the page-URL getter, the late-bound i18n 
 receives), and optionally a `receiver` (`coalesceMs`, `busyTest`, `pill`, `events`, `expand`). The module
 owns the whole choreography and returns `{write, refresh, notify, receiver, sections, allowedKeys}`.
 A signed-in caller's head renders one `meta[name="krt-live-sync-sections"]` per `LiveSyncTopicClass` carrying its `allowedSections` (`liveSyncSectionKeys`, `LiveSyncSectionKeysTest`); a signed-out visitor's head
-renders none, since no page of theirs is live (ADR-0423). `create` reads the meta of
+renders none, since no page of theirs is live (ADR-0424). `create` reads the meta of
 `topicClass` and logs and drops a wired key the server did not render, so the relay whitelist is the
 only list of allowed keys (ADR-0289 amendment, #2762):
 
@@ -3444,7 +3444,7 @@ itself (issue #3736, option 2).
   (`AppBuildId`) — on every answer as `X-Basetool-Build` (`AppBuildHeaderFilter`: pages, fragments,
   JSON and static files alike). A layout page names the build it was rendered with in
   `<meta name="krt-app-build">`. Neither names the version, which the layout shows to a signed-in
-  caller only (REQ-UI-026, ADR-0423); the build time makes the identifier unguessable from the
+  caller only (REQ-UI-026, ADR-0424); the build time makes the identifier unguessable from the
   public release list.
 - **The check.** Every answer `krtFetch` reads or writes, and the answer of the maintenance probe
   (REQ-FE-040), goes past `servesAnotherVersion` (`krt-app-version.js`): an answer whose build

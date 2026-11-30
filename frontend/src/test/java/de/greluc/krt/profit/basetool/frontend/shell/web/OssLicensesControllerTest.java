@@ -41,7 +41,7 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * The „Open-Source-Lizenzen“ page (REQ-UI-021): public like the other legal pages (REQ-SEC-052),
  * rendered from the build-time report, and linked from the footer beside the terms; the source link
- * and the version are for a signed-in caller only (ADR-0423).
+ * and the version are for a signed-in caller only (ADR-0424).
  */
 @SpringBootTest
 class OssLicensesControllerTest {

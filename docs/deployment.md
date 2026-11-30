@@ -2016,7 +2016,7 @@ itself: `location ^~ /auth/admin` in `docker/edge/conf.d/10-frontend.conf.templa
 the container-bridge gateways (`docker/edge/include/admin-allow.conf`) and — rendered by
 `render-and-run.sh` whenever the listeners speak PROXY protocol — `127.0.0.1` and `::1`, then
 `deny all`. `location ^~ /auth/realms/master` includes the same list, because the console signs in
-through the `master` realm and nothing else uses it (ADR-0423). Behind haproxy, a connection that
+through the `master` realm and nothing else uses it (ADR-0424). Behind haproxy, a connection that
 originates on the host arrives as loopback, and loopback can only be produced by a process already
 on the host. `EDGE_ADMIN_ALLOW` can add literal addresses, never a prefix.
 

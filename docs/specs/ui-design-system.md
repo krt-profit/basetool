@@ -1528,7 +1528,7 @@ this requirement is the user-facing one. The discontinued Android app had the sa
   erscheint sie unter jeder davon."), the project's own licence, and a meta line
   `N Komponenten · M Lizenzen`. A signed-in caller also gets the link to the source beside the
   licence and `· v<version>` at the end of the meta line; a signed-out visitor gets neither
-  (ADR-0423, ordered by the owner). Then one folding section per licence, sorted
+  (ADR-0424, ordered by the owner). Then one folding section per licence, sorted
   by licence name: the name, `N Komponenten · SPDX: <id>`, a „Lizenztext" link, and one row per
   component — coordinate (linked to its source repository where the POM names one), version, and a
   muted chip per shipped module. A closing line names the generator. On a phone the section's count
@@ -1568,7 +1568,7 @@ family purposes. The page therefore carries the full § 5 disclosure.
   fast channel beside email that § 5 Abs. 1 Nr. 2 DDG asks for (EuGH C-298/07); the single point of
   contact under Art. 11 and 12 DSA with its languages (German, English); how to report illegal
   content, with the four elements of Art. 16 Abs. 2 DSA; copyright and licences — the code under
-  GPL-3.0-only, with a link to its source for a signed-in caller only (ADR-0423, ordered by the
+  GPL-3.0-only, with a link to its source for a signed-in caller only (ADR-0424, ordered by the
   owner), the licence page (REQ-UI-021), the DAS KARTELL name and
   logo outside the GPL, Star Citizen content with Cloud Imperium as the Fan Kit band below the card
   states (REQ-UI-018).
@@ -1792,7 +1792,7 @@ order) · `ScLinksPageControllerMvcTest`
 > REQ-UI-032 and the phone tab bar — replaces the *List* zone, the group list, the 769 px drawer
 > threshold and the „No data, nothing mutates" bullet of the text above.
 
-> [!note] Amended 2026-11-30 (ADR-0423) — the member links leave the signed-out footer
+> [!note] Amended 2026-11-30 (ADR-0424) — the member links leave the signed-out footer
 > The handbook, the forum changelog, the forum discussion, the repository icon and the version show
 > to a signed-in caller only; they were visible without a sign-in before. Ordered by the owner.
 

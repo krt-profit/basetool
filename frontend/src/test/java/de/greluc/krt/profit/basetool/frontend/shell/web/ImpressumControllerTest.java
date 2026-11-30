@@ -88,7 +88,7 @@ class ImpressumControllerTest {
   /**
    * The Impressum names the operator with the country, cites both disclosure statutes, carries the
    * DSA contact point with its languages and the fields of a notice, and links the licence page; a
-   * signed-out visitor gets no link to the source (REQ-UI-040, ADR-0423).
+   * signed-out visitor gets no link to the source (REQ-UI-040, ADR-0424).
    *
    * @throws Exception if the request fails
    */

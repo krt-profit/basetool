@@ -1029,7 +1029,7 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   `ROLE_ATTRIBUTE_STRICT`. Keycloak is Grafana's **only** sign-in: the username/password form
   (`GF_AUTH_DISABLE_LOGIN_FORM`) and HTTP basic auth (`GF_AUTH_BASIC_ENABLED`) are off, and
   `GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN` sends `/login` straight to Keycloak; service accounts keep
-  their bearer tokens. Before that sign-in Grafana discloses nothing (ADR-0423): its own metric
+  their bearer tokens. Before that sign-in Grafana discloses nothing (ADR-0424): its own metric
   endpoint is off (`GF_METRICS_ENABLED=false`; no job scrapes it), `/api/health` omits version and
   commit (`GF_AUTH_ANONYMOUS_HIDE_VERSION=true`), and the edge answers `/metrics`, `/api/health`
   and `/swagger` with `404` (`40-grafana.conf.template`, asserted by REQ-OBS-012's deny probes).
@@ -3070,7 +3070,7 @@ target". The count is a usage trend, so no alert reads it.
 
 ### REQ-OBS-012 — Edge posture assertions (deny / redirect / HSTS probes)
 
-> **Amended 2026-11-30 (ADR-0423).** `blackbox-edge-deny` and the external workflow's deny step
+> **Amended 2026-11-30 (ADR-0424).** `blackbox-edge-deny` and the external workflow's deny step
 > also assert `404` on Grafana's `/metrics`, `/api/health` and `/swagger`. The workflow's admin step
 > covers the `master` realm beside `/auth/admin`, and a new step requires exactly one
 > `Strict-Transport-Security` header on each host. The new targets are red from this merge until
@@ -3114,7 +3114,7 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
   **and** `/actuator/health` on the two public app hosts (`profit-base.online`,
   `ingest.profit-base.online`), plus Keycloak's `/auth/health` and
   `/auth/metrics` management surface on the app origin and Grafana's login-free `/metrics`,
-  `/api/health` and `/swagger` on its host (ADR-0423), with the `http_deny_404` module: probe
+  `/api/health` and `/swagger` on its host (ADR-0424), with the `http_deny_404` module: probe
   success means the edge answers exactly 404 (the live deny). The whole `/actuator` prefix is denied
   (`location /actuator { return 404; }` in the vhost templates), so neither the metrics surface nor
   the health/liveness/readiness/build-info surface is internet-reachable — Prometheus reaches metrics
@@ -3166,7 +3166,7 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
 - **Keycloak `/admin` allow-list** — asserted **externally** by the daily
   `.github/workflows/edge-deny-probe.yml` run, for `/auth/admin/` and for the `master` realm's
   discovery document, account console and admin login, which share the allow-list
-  (`include/admin-allow.conf`, ADR-0423). The internal blackbox exporter cannot carry this
+  (`include/admin-allow.conf`, ADR-0424). The internal blackbox exporter cannot carry this
   signal: its probes never arrive from a public address — under Docker they were SNAT'd to the
   bridge gateways, under rootless Podman they reach the edge through `host-gateway` and the
   host-level front end — and the allow-list in `10-frontend.conf.template` names the

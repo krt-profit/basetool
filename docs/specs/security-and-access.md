@@ -670,7 +670,7 @@ parameter parser refuses — see REQ-OBS-001 for why that reject must not use `s
 
 Every refusal of the filter (400, 404, 405) is an empty body set without `sendError`, so no error
 dispatch renders Spring Boot's default error document and the answer names no framework
-(ADR-0423). `/error` is one of the scanner paths: the container's error dispatch reaches it past the
+(ADR-0424). `/error` is one of the scanner paths: the container's error dispatch reaches it past the
 filter, which skips error dispatches, so only a direct request for it is refused.
 
 ### REQ-SEC-010 — AJAX CSRF token refresh endpoint
@@ -4510,7 +4510,7 @@ session gate redirects a member away from it.
 >   to `/auth/admin` and kept the same bridge-gateway allow-list with its closing `deny all`, which
 >   the nightly external deny probe asserts from a GitHub runner — the only vantage point that can,
 >   since an internal probe shares the network position the rule tests. The `master` realm, whose
->   only client is the console, sits behind the same list (`include/admin-allow.conf`, ADR-0423): its
+>   only client is the console, sits behind the same list (`include/admin-allow.conf`, ADR-0424): its
 >   admin login form and token endpoint are not an internet-facing password check.
 > - **Keycloak now receives this application's session cookie** (`SESSION`, renamed
 >   `__Host-SESSION` on 2026-09-22 — REQ-SEC-025), because a cookie scoped to `/` is
@@ -6033,7 +6033,7 @@ set is shaped by what the module serves.
 - **Edge** — every public vhost adds `Strict-Transport-Security: max-age=63072000;
   includeSubDomains; preload` with `always` (`$hsts_header` in `docker/edge/conf.d/00-maps.conf`),
   so an error page the edge produces itself carries it too, the maintenance page included. It
-  drops an upstream's own header (`proxy_hide_header` in `include/proxy-common.conf`, ADR-0423), so
+  drops an upstream's own header (`proxy_hide_header` in `include/proxy-common.conf`, ADR-0424), so
   an answer through the edge carries exactly one: the modules' and Keycloak's values reach a
   browser only on a request that bypasses the edge, and a browser honours only the first of two.
   The edge answers its own `403`, `404`, `405`, `413` and `429` with one line of plain text instead

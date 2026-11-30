@@ -1,4 +1,4 @@
-# ADR-0423 — The public surface names only what its operation needs
+# ADR-0424 — The public surface names only what its operation needs
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
