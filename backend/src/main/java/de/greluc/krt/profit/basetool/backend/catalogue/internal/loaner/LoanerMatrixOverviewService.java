@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerImpact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerImpactPreview;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunDto;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Reads the tab „Revisionen" of the page „Loaner-Matrix" and its banner (REQ-HANGAR-026,
- * REQ-HANGAR-029, REQ-HANGAR-033).
+ * REQ-HANGAR-029, REQ-HANGAR-033); the waiting revision's line „Wirkung" is the dry run of applying
+ * it, computed on every read (REQ-HANGAR-037).
  */
 @Service
 @RequiredArgsConstructor
@@ -52,6 +57,9 @@ public class LoanerMatrixOverviewService {
   private final LoanerMatrixProperties properties;
   private final LoanerMatrixTextReads texts;
   private final LoanerMatrixStates states;
+  private final ShipTypeRepository shipTypes;
+  private final LoanerImpactPreview impactPreview;
+  private final Clock clock = Clock.systemUTC();
 
   /**
    * Reads the last read, the next scheduled one, the waiting revision with its diff, the revision
@@ -93,18 +101,24 @@ public class LoanerMatrixOverviewService {
   }
 
   /**
-   * Builds the waiting revision's frame.
+   * Builds the waiting revision's frame with the dry run of applying it under the current mappings
+   * and overrides; nothing is stored or written.
    *
    * @param state the matrix as it stands
    * @return the frame, or {@code null} when none waits
    */
-  private static @Nullable LoanerMatrixPendingDto pending(@NotNull LoanerMatrixState state) {
+  private @Nullable LoanerMatrixPendingDto pending(@NotNull LoanerMatrixState state) {
     LoanerMatrixWaitingDto waiting = state.waiting();
     LoanerMatrixState.Pending pending = state.pending();
     if (waiting == null || pending == null) {
       return null;
     }
-    return new LoanerMatrixPendingDto(waiting, pending.diff().added(), pending.diff().dropped());
+    LoanerImpact impact = impactPreview.preview(LoanerGrantRule.of(pending.matrix(), shipTypes));
+    return new LoanerMatrixPendingDto(
+        waiting,
+        pending.diff().added(),
+        pending.diff().dropped(),
+        LoanerImpactDto.of(impact, clock.instant()));
   }
 
   /**

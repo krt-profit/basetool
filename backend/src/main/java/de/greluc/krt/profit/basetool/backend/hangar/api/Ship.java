@@ -35,7 +35,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -75,10 +75,10 @@ public class Ship extends AbstractEntity<UUID> {
   @ToString.Exclude
   private ShipType shipType;
 
-  @NotBlank(message = "{validation.insurance.required}")
   @Pattern(
       regexp = "^(0|([1-9]|[1-9][0-9]|1[0-1][0-9]|120)|LTI)$",
       message = "{validation.insurance.pattern}")
+  @Nullable
   private String insurance;
 
   @ManyToOne(fetch = FetchType.LAZY)
@@ -178,5 +178,26 @@ public class Ship extends AbstractEntity<UUID> {
    */
   public ShipOrigin effectiveOrigin() {
     return ShipOrigin.effective(origin, originLocked);
+  }
+
+  /**
+   * Whether the row is a loaner the system keeps from the member's ships, which no member writes
+   * into existence, retypes or deletes (REQ-HANGAR-035).
+   *
+   * @return {@code true} for the origin {@link ShipOrigin#LOANER}
+   */
+  public boolean isLoaner() {
+    return origin == ShipOrigin.LOANER;
+  }
+
+  /**
+   * Whether the stored insurance fits the row, checked by Bean Validation on every write: a loaner
+   * has none, every other ship a non-blank one.
+   *
+   * @return {@code true} when a loaner has no insurance or another ship a non-blank one
+   */
+  @AssertTrue(message = "{validation.insurance.required}")
+  public boolean isInsuranceFitting() {
+    return isLoaner() ? insurance == null : insurance != null && !insurance.isBlank();
   }
 }

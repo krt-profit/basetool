@@ -61,10 +61,11 @@ public interface ShipTypeRepository
   int LOANER_GRANTS_LOCK_SPACE = 0x4C4F414E;
 
   /**
-   * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031): every
-   * catalogue trigger that changes what grants loaners or which types are concept ships takes it at
-   * its start, so keeping a revision, a text's mapping, applying a revision and a concept-ship
-   * override run one after another, each on the state the one before committed.
+   * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031,
+   * REQ-HANGAR-036): every catalogue trigger that changes what grants loaners or which types are
+   * concept ships takes it at its start, so keeping a revision, a text's mapping, applying a
+   * revision, a concept-ship override and a P4K import run one after another, each on the state the
+   * one before committed, and no member-side reconcile reads a matrix or a mark that is changing.
    *
    * @return always {@code 1}
    */
@@ -72,6 +73,19 @@ public interface ShipTypeRepository
       value = "SELECT 1 FROM pg_advisory_xact_lock(" + LOANER_GRANTS_LOCK_SPACE + ", 0)",
       nativeQuery = true)
   int lockLoanerGrants();
+
+  /**
+   * Takes the global loaner-grants lock in shared mode for the transaction (REQ-HANGAR-036): every
+   * hangar write that can change a member's loaners takes it at its start and waits while a
+   * catalogue trigger holds it, so it reads the ship types and the matrix as that trigger commits
+   * them; such writes do not wait for each other.
+   *
+   * @return always {@code 1}
+   */
+  @Query(
+      value = "SELECT 1 FROM pg_advisory_xact_lock_shared(" + LOANER_GRANTS_LOCK_SPACE + ", 0)",
+      nativeQuery = true)
+  int shareLoanerGrants();
 
   /** Derived Spring-Data query - returns entities matching {@code NameIgnoreCase}. */
   Optional<ShipType> findByNameIgnoreCase(String name);
@@ -126,6 +140,15 @@ public interface ShipTypeRepository
    */
   @Query("SELECT s.id FROM ShipType s WHERE s.loanerMatrixGrants = true")
   List<UUID> findIdsWithLoanerMatrixGrants();
+
+  /**
+   * Lists the ship types holding a P4K GUID, which a P4K write notes before and after it moves
+   * GUIDs (REQ-P4K-081, REQ-HANGAR-036).
+   *
+   * @return the ids of every ship type whose {@code p4k_uuid} is set
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.p4kUuid IS NOT NULL")
+  List<UUID> findIdsWithP4kUuid();
 
   /**
    * Sets or clears the loaner matrix's share of the concept mark on ship types, leaving the row

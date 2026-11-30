@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerApplicationDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerImpactDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixAppliedDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixPendingDto;
@@ -141,6 +142,9 @@ class AdminLoanerMatrixPageControllerMvcTest {
         .contains("Entf\u00e4llt")
         .contains("Hull D, E")
         .contains("Hull C, Arrow")
+        .contains("data-testid=\"loaner-pending-impact\"")
+        .contains("Stand jetzt: 2 Mitglieder, +1 Loaner,")
+        .contains("3 Loaner, davon 1 einer Einsatzeinheit zugeteilt.")
         .contains("data-testid=\"loaner-revision-apply\"")
         .contains("data-revision-id=\"" + WAITING_ID + "\"")
         .contains("data-dropped=\"2\"")
@@ -337,7 +341,8 @@ class AdminLoanerMatrixPageControllerMvcTest {
             List.of(),
             List.of(
                 new LoanerMatrixRowText("Hull D, E", List.of("Hull C", "Arrow"), false),
-                new LoanerMatrixRowText("Mustang", List.of("Arrow"), false))),
+                new LoanerMatrixRowText("Mustang", List.of("Arrow"), false)),
+            new LoanerImpactDto(2, 1, 3, 1, READ)),
         new LoanerMatrixAppliedDto(inForce, application),
         2,
         List.of(

@@ -32,7 +32,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The rules a create and an edit apply to a ship's origin (REQ-HANGAR-017): a ship of a concept
  * type is always {@code PLEDGE}, without the import lock, so its origin is editable again once the
- * type is flight ready (ADR-0418).
+ * type is flight ready (ADR-0418). {@code LOANER} is the system's alone: no write sets it, and a
+ * loaner never leaves it (REQ-HANGAR-035).
  */
 final class ShipOriginRules {
 
@@ -44,9 +45,11 @@ final class ShipOriginRules {
    * @param shipType the ship's type
    * @param requested the create's origin, or {@code null} when it names none
    * @return {@code PLEDGE} for a concept type, else the requested origin or {@code UNKNOWN}
-   * @throws BadRequestException when a concept type's ship names another origin than {@code PLEDGE}
+   * @throws BadRequestException when the create names {@code LOANER}, or a concept type's ship
+   *     another origin than {@code PLEDGE}
    */
   static @NotNull ShipOrigin forCreate(@NotNull ShipType shipType, @Nullable ShipOrigin requested) {
+    refuseLoaner(requested);
     if (ConceptShips.isConceptShip(shipType)) {
       return requirePledge(requested);
     }
@@ -75,12 +78,19 @@ final class ShipOriginRules {
    * @param ship the ship to change
    * @param shipType the type the ship has after the edit
    * @param requested the edit's origin, or {@code null} to keep it
-   * @return {@code true} when the stored origin changed
-   * @throws BadRequestException when a concept type's ship or a locked ship names another origin
-   *     than {@code PLEDGE}
+   * @return {@code true} when the stored origin changed; never for a loaner
+   * @throws BadRequestException when the edit names {@code LOANER}, names any origin for a loaner,
+   *     or a concept type's ship or a locked ship names another origin than {@code PLEDGE}
    */
   static boolean apply(
       @NotNull Ship ship, @NotNull ShipType shipType, @Nullable ShipOrigin requested) {
+    refuseLoaner(requested);
+    if (ship.isLoaner()) {
+      if (requested != null) {
+        throw new BadRequestException("A loaner keeps its origin");
+      }
+      return false;
+    }
     ShipOrigin target = ConceptShips.isConceptShip(shipType) ? requirePledge(requested) : requested;
     if (target == null || target == ship.effectiveOrigin()) {
       return false;
@@ -104,5 +114,17 @@ final class ShipOriginRules {
       throw new BadRequestException("A concept ship is always pledged");
     }
     return ShipOrigin.PLEDGE;
+  }
+
+  /**
+   * Refuses a write that names {@code LOANER}, which only the reconciler sets.
+   *
+   * @param requested the requested origin, or {@code null} when none is named
+   * @throws BadRequestException when it is {@code LOANER}
+   */
+  private static void refuseLoaner(@Nullable ShipOrigin requested) {
+    if (requested == ShipOrigin.LOANER) {
+      throw new BadRequestException("Only the system keeps loaners");
+    }
   }
 }

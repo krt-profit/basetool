@@ -68,9 +68,6 @@ public class ExchangeShipWriteService
   private static final String CLIENT_CHANNEL = "client";
   private static final String LTI = "LTI";
 
-  /** The ship an id points at while an earlier op of the batch still creates it. */
-  private static final UUID PENDING = new UUID(0, 0);
-
   /** The reason of a ship the member does not own or the server does not know. */
   static final String UNMATCHED_REASON = ExchangeReasons.UNMATCHED;
 
@@ -97,6 +94,12 @@ public class ExchangeShipWriteService
    * {@link ExchangeShipTypeResolution#ORIGIN_SET_BY_TYPE} is decided before it.
    */
   static final String ORIGIN_LOCKED = "ORIGIN_LOCKED";
+
+  /**
+   * The refusal of a {@code link}, an {@code upsert} with {@code shipId} or a {@code remove} that
+   * names one of the member's loaners, which no ship op locks, changes or counts (REQ-XCH-017).
+   */
+  static final String IS_LOANER = "IS_LOANER";
 
   private final ExchangeLocationResolver locationResolver;
   private final ShipRepository shipRepository;
@@ -208,6 +211,11 @@ public class ExchangeShipWriteService
       }
 
       @Override
+      public void complete() {
+        shipCommands.settleLoaners(caller.member());
+      }
+
+      @Override
       public @NotNull Effects effects() {
         return new Effects(null, null, detached);
       }
@@ -220,7 +228,9 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Decides every op in order, locking each ship it touches, as if the earlier ops had run.
+   * Decides every op in order, locking each ship it touches, as if the earlier ops had run. The
+   * member's loaner locks come first, before any ship type is resolved or ship locked
+   * (REQ-HANGAR-036).
    *
    * @param caller the caller
    * @param changeSet the changes
@@ -230,9 +240,10 @@ public class ExchangeShipWriteService
   @Override
   public @NotNull List<Planned<Change>> plan(
       @NotNull ExchangeCaller caller, @NotNull ExchangeShipChangeSet changeSet) {
+    shipCommands.lockLoaners(caller.member());
     List<ExchangeShipChangeSet.Op> ops = changeSet.ops();
     Map<Integer, ExchangeShipTypeResolution.Match> types = resolveTypes(ops);
-    Links links = new Links(caller);
+    ExchangeShipLinkPlan links = new ExchangeShipLinkPlan(linkRepository, caller);
     Set<UUID> touched = new HashSet<>();
     Set<UUID> memberships =
         ops.stream().anyMatch(op -> op.orgUnit() != null)
@@ -267,12 +278,15 @@ public class ExchangeShipWriteService
   private @NotNull Planned<Change> planLink(
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeShipChangeSet.Op op,
-      @NotNull Links links,
+      @NotNull ExchangeShipLinkPlan links,
       @NotNull Set<UUID> touched) {
     String externalId = require(op.externalId(), "externalId");
-    Optional<Ship> ship = ownShip(caller, require(op.shipId(), "shipId"), touched);
+    String rawId = require(op.shipId(), "shipId");
+    Optional<Ship> ship = ownShip(caller, rawId, touched);
     if (ship.isEmpty()) {
-      return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+      return isLoaner(caller, parse(rawId))
+          ? ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER)
+          : ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
     }
     UUID shipId = ship.get().getId();
     String linked = links.externalOf(shipId);
@@ -301,7 +315,7 @@ public class ExchangeShipWriteService
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeShipChangeSet.Op op,
       @NotNull ExchangeShipTypeResolution.Match type,
-      @NotNull Links links,
+      @NotNull ExchangeShipLinkPlan links,
       @NotNull Set<UUID> touched,
       @NotNull Set<UUID> memberships) {
     String externalId = require(op.externalId(), "externalId");
@@ -348,6 +362,9 @@ public class ExchangeShipWriteService
     UUID shipId = parse(op.shipId());
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
+      if (isLoaner(caller, shipId)) {
+        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+      }
       return shipId != null && shipRepository.existsById(shipId)
           ? ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON)
           : planReturn(
@@ -434,7 +451,7 @@ public class ExchangeShipWriteService
       @NotNull ExchangeShipTypeResolution.Match type,
       @NotNull String insurance,
       @Nullable UUID locationId,
-      @NotNull Links links,
+      @NotNull ExchangeShipLinkPlan links,
       @NotNull Set<UUID> memberships) {
     Optional<ExchangeChange> tombstone =
         shipId == null
@@ -496,6 +513,9 @@ public class ExchangeShipWriteService
     UUID shipId = parse(rawId);
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
+      if (isLoaner(caller, shipId)) {
+        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+      }
       boolean known =
           shipId != null
               && !shipRepository.existsById(shipId)
@@ -692,8 +712,19 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Locks a ship only when it is the member's, so another member's ship named in a batch stays
-   * unlocked.
+   * Whether an id names one of the member's loaners; nothing is locked.
+   *
+   * @param caller the caller
+   * @param shipId the id, or {@code null} when the client's id is none
+   * @return {@code true} when the member holds a loaner of that id
+   */
+  private boolean isLoaner(@NotNull ExchangeCaller caller, @Nullable UUID shipId) {
+    return shipId != null && shipRepository.isLoanerOf(shipId, caller.member());
+  }
+
+  /**
+   * Locks a ship only when it is the member's own, so another member's ship and a loaner named in a
+   * batch stay unlocked.
    *
    * @param caller the caller
    * @param shipId the ship's id, or {@code null} when the client's id is none
@@ -814,96 +845,6 @@ public class ExchangeShipWriteService
     }
     UUID orgUnitId = unit.orgUnitId();
     return unit.valid() && (orgUnitId == null || memberships.contains(orgUnitId));
-  }
-
-  /** The installation's links as the planned ops leave them. */
-  private final class Links {
-
-    /** The caller. */
-    private final ExchangeCaller caller;
-
-    /** The ship each id points at after the earlier ops, {@code null} for an id they freed. */
-    private final Map<String, UUID> shipByExternal = new HashMap<>();
-
-    /** The id each ship is linked to after the earlier ops, {@code null} for a ship they freed. */
-    private final Map<UUID, String> externalByShip = new HashMap<>();
-
-    /** The ids an earlier op creates a ship for. */
-    private final Set<String> claimed = new HashSet<>();
-
-    /**
-     * Starts from the stored links.
-     *
-     * @param caller the caller
-     */
-    private Links(@NotNull ExchangeCaller caller) {
-      this.caller = caller;
-    }
-
-    /**
-     * Returns the ship an id points at.
-     *
-     * @param externalId the installation's id
-     * @return the ship, or {@code null} when the id is free
-     */
-    private @Nullable UUID shipOf(@NotNull String externalId) {
-      if (claimed.contains(externalId)) {
-        return PENDING;
-      }
-      if (shipByExternal.containsKey(externalId)) {
-        return shipByExternal.get(externalId);
-      }
-      return linkRepository
-          .findByUserIdAndClientIdAndInstallationKeyAndExternalId(
-              caller.member(), caller.clientId(), caller.installationKey(), externalId)
-          .map(ExchangeShipLink::getShipId)
-          .orElse(null);
-    }
-
-    /**
-     * Returns the id a ship is linked to.
-     *
-     * @param shipId the ship
-     * @return the id, or {@code null} when the ship is not linked
-     */
-    private @Nullable String externalOf(@NotNull UUID shipId) {
-      if (externalByShip.containsKey(shipId)) {
-        return externalByShip.get(shipId);
-      }
-      return linkRepository
-          .findByUserIdAndClientIdAndInstallationKeyAndShipId(
-              caller.member(), caller.clientId(), caller.installationKey(), shipId)
-          .map(ExchangeShipLink::getExternalId)
-          .orElse(null);
-    }
-
-    /**
-     * Records a link an earlier op makes, freeing what it replaces.
-     *
-     * @param externalId the installation's id
-     * @param shipId the ship
-     */
-    private void link(@NotNull String externalId, @NotNull UUID shipId) {
-      UUID previousShip = shipOf(externalId);
-      if (previousShip != null) {
-        externalByShip.put(previousShip, null);
-      }
-      String previousId = externalOf(shipId);
-      if (previousId != null) {
-        shipByExternal.put(previousId, null);
-      }
-      shipByExternal.put(externalId, shipId);
-      externalByShip.put(shipId, externalId);
-    }
-
-    /**
-     * Records an id an earlier op creates a ship for.
-     *
-     * @param externalId the installation's id
-     */
-    private void claim(@NotNull String externalId) {
-      claimed.add(externalId);
-    }
   }
 
   /** One change a planned op writes. */

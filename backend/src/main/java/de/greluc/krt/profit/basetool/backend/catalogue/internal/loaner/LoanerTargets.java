@@ -41,8 +41,20 @@ public final class LoanerTargets {
    * @return {@code true} for a flight-ready game type
    */
   public static boolean qualifies(@NotNull ShipType shipType) {
+    return qualifiesUnder(shipType, shipType.isLoanerMatrixGrants());
+  }
+
+  /**
+   * Whether a ship type may be lent if a loaner matrix revision other than the applied one gave its
+   * share of the concept mark, as the dry run of a pending revision reads it (REQ-HANGAR-037).
+   *
+   * @param shipType the ship type
+   * @param matrixGrants whether that revision lists the type as granting loaners
+   * @return {@code true} for a flight-ready game type under that revision
+   */
+  static boolean qualifiesUnder(@NotNull ShipType shipType, boolean matrixGrants) {
     return shipType.getP4kUuid() != null
         && !shipType.isP4kRetired()
-        && !ConceptShips.isConceptShip(shipType);
+        && !ConceptShips.isConceptShipUnder(shipType, matrixGrants);
   }
 }

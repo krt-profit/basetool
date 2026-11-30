@@ -29,18 +29,24 @@ public enum ShipLeaveCause {
   DELETED,
 
   /** The ship's type became a concept ship, which missions do not fly; the ship stays held. */
-  NOT_FLIGHT_READY;
+  NOT_FLIGHT_READY,
+
+  /**
+   * The member no longer holds the loaner: its last granting ship went, or the catalogue stopped
+   * granting it (REQ-HANGAR-036); its row is deleted.
+   */
+  LOANER_ENDED;
 
   /**
    * Whether the units of a {@code COMPLETED} or {@code CANCELLED} mission let go of the ship too. A
-   * deleted ship leaves every unit; a ship that stays held stays in the finished missions, which
-   * are history.
+   * deleted ship and an ended loaner leave every unit; a ship that stays held stays in the finished
+   * missions, which are history.
    *
    * @return {@code true} when every unit lets go of the ship
    */
   public boolean leavesFinishedMissions() {
     return switch (this) {
-      case DELETED -> true;
+      case DELETED, LOANER_ENDED -> true;
       case NOT_FLIGHT_READY -> false;
     };
   }

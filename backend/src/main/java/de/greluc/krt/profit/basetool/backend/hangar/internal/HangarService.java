@@ -79,7 +79,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Update and delete require the caller to own the ship. Deleting a ship first detaches it from
  * mission units, which keep their name. Every mutation writes one {@code HANGAR} audit event, and
- * each detached mission unit a {@code MISSION_UNIT_UPDATED} event (REQ-AUDIT-001).
+ * each detached mission unit a {@code MISSION_UNIT_UPDATED} event (REQ-AUDIT-001). A create, a
+ * retype and a delete take the member's loaner locks at their start and bring the member's loaners
+ * in line at their end (REQ-HANGAR-036); a write a loaner does not take is refused ({@link
+ * LoanerWriteRules}).
  */
 @Slf4j
 @Service
@@ -102,6 +105,7 @@ public class HangarService {
   private final HangarUnitLiveSync unitLiveSync;
   private final HangarAdminNotifier adminNotifier;
   private final HangarRelocationGuard relocationGuard;
+  private final MemberLoaners memberLoaners;
 
   /**
    * Adds a ship to a user's hangar, stamping the owning org unit from the user's stampable unit (an
@@ -122,11 +126,16 @@ public class HangarService {
   @Transactional
   public Ship addShip(@NotNull UUID userId, @NotNull ShipRequestDto dto) {
     ShipOriginRules.requireChoice(dto.origin());
+    memberLoaners.lock(userId);
     User user = Entities.require(userRepository.findPlainById(userId), "User not found");
-    return create(
-        user,
-        dto,
-        orgUnitStampingService.resolveOrgUnitForPickerOutputNullable(user, dto.owningOrgUnitId()));
+    Ship ship =
+        create(
+            user,
+            dto,
+            orgUnitStampingService.resolveOrgUnitForPickerOutputNullable(
+                user, dto.owningOrgUnitId()));
+    memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
+    return ship;
   }
 
   /**
@@ -134,6 +143,8 @@ public class HangarService {
    * stamped with the member's only stampable unit (an active direct membership while the member
    * holds {@code KRT Member}), or none when the member has none or several; otherwise as {@link
    * #addShip(UUID, ShipRequestDto)}, except that a ship without an origin stores {@code UNKNOWN}.
+   * The caller holds the member's loaner locks and settles the loaners after its batch
+   * (REQ-HANGAR-036).
    *
    * @param userId owning user's id
    * @param dto ship payload (name, type, insurance, fitted, location); its org unit is ignored
@@ -149,7 +160,8 @@ public class HangarService {
 
   /**
    * Adds a ship a connected application creates for the member in the org unit it names
-   * (REQ-XCH-017); otherwise as {@link #addShipForClient(UUID, ShipRequestDto)}.
+   * (REQ-XCH-017); otherwise as {@link #addShipForClient(UUID, ShipRequestDto)}, the loaners
+   * included.
    *
    * @param userId owning user's id
    * @param dto ship payload (name, type, insurance, fitted, location); its org unit is ignored
@@ -307,14 +319,69 @@ public class HangarService {
    *     payload names another origin than {@code PLEDGE} for a locked ship or a concept type's ship
    * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException when
    *     the ship type changes to one a member may not hold (REQ-P4K-080)
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.LoanerWriteRefusedException when the
+   *     ship is a loaner and the payload names a name, an insurance, another type or an origin
    */
   @Transactional
   public @NotNull ShipUpdate updateShip(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
     Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
+    if (ship.isLoaner()) {
+      return editShip(userId, ship, dto);
+    }
+    memberLoaners.lock(userId);
+    UUID typeBefore = shipTypeIdOf(ship);
+    ShipUpdate update = editShip(userId, ship, dto);
+    if (!Objects.equals(typeBefore, shipTypeIdOf(update.ship()))) {
+      memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
+    }
+    return update;
+  }
 
+  /**
+   * Reads a ship's type id without initialising a lazy reference.
+   *
+   * @param ship the ship
+   * @return its type's id, or {@code null} when it has none
+   */
+  private static @Nullable UUID shipTypeIdOf(@NotNull Ship ship) {
+    return ship.getShipType() == null ? null : ship.getShipType().getId();
+  }
+
+  /**
+   * Updates a ship as {@link #updateShip} does, for a batch of writes whose caller took the
+   * member's loaner locks and settles the loaners once after the batch (REQ-HANGAR-036).
+   *
+   * @param userId calling user's id
+   * @param shipId ship primary key
+   * @param dto update payload
+   * @return the persisted ship and how many mission units released it
+   */
+  @Transactional
+  @NotNull
+  ShipUpdate updateShipForBatch(
+      @NotNull UUID userId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
+    return editShip(
+        userId, Entities.require(shipRepository.findById(shipId), "Ship not found"), dto);
+  }
+
+  /**
+   * Applies an update to a loaded ship: checks version, owner, relocation lock and the loaner rule,
+   * then writes the fields and releases the ship from unfinished missions when it is retyped to a
+   * concept type. The write is flushed before the release, so a concurrent assignment that locked
+   * the ship is waited for and then released.
+   *
+   * @param userId calling user's id
+   * @param ship the ship
+   * @param dto update payload
+   * @return the persisted ship and how many mission units released it
+   */
+  private @NotNull ShipUpdate editShip(
+      @NotNull UUID userId, @NotNull Ship ship, @NotNull ShipRequestDto dto) {
+    UUID shipId = ship.getId();
     OptimisticLock.checkOptionalClient(ship.getVersion(), dto.version(), Ship.class, shipId);
     ShipOwnership.requireOwner(ship, userId);
+    LoanerWriteRules.requireWritable(ship, dto);
     relocationGuard.requireWritable(List.of(shipId));
 
     ShipType shipType =
@@ -361,7 +428,7 @@ public class HangarService {
       ship.setLocation(null);
     }
 
-    Ship saved = shipRepository.save(ship);
+    Ship saved = leavesMissions ? shipRepository.saveAndFlush(ship) : shipRepository.save(ship);
     if (!changed.isEmpty()) {
       auditRecorder.record(
           AuditEventType.HANGAR_SHIP_UPDATED,
@@ -621,21 +688,64 @@ public class HangarService {
   }
 
   /**
-   * Deletes a ship owned by {@code userId} after detaching it from any mission units.
+   * Deletes a ship owned by {@code userId} after detaching it from any mission units; the member's
+   * loaners follow (REQ-HANGAR-036).
    *
    * @param userId calling user's id
    * @param shipId ship primary key
    * @return how many mission units the ship was detached from
    * @throws NotFoundException when the ship does not exist
    * @throws AccessDeniedException when the calling user is not the owner
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.LoanerWriteRefusedException when the
+   *     ship is a loaner
    */
   @Transactional
   public int deleteShip(@NotNull UUID userId, @NotNull UUID shipId) {
+    Ship ship = requireDeletable(userId, shipId);
+    memberLoaners.lock(userId);
+    int detached = removeShip(userId, ship);
+    memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
+    return detached;
+  }
+
+  /**
+   * Deletes a ship as {@link #deleteShip} does, for a batch of writes whose caller took the
+   * member's loaner locks and settles the loaners once after the batch (REQ-HANGAR-036).
+   *
+   * @param userId calling user's id
+   * @param shipId ship primary key
+   * @return how many mission units the ship was detached from
+   */
+  @Transactional
+  int deleteShipForBatch(@NotNull UUID userId, @NotNull UUID shipId) {
+    return removeShip(userId, requireDeletable(userId, shipId));
+  }
+
+  /**
+   * Loads a ship a delete names and checks that the caller may delete it.
+   *
+   * @param userId calling user's id
+   * @param shipId ship primary key
+   * @return the ship
+   */
+  private @NotNull Ship requireDeletable(@NotNull UUID userId, @NotNull UUID shipId) {
     Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
     ShipOwnership.requireOwner(ship, userId);
-    relocationGuard.requireWritable(List.of(shipId));
+    LoanerWriteRules.requireDeletable(ship);
+    return ship;
+  }
 
-    int detached = shipRemoval.remove(List.of(ship));
+  /**
+   * Deletes a checked ship under the relocation lock and records it.
+   *
+   * @param userId calling user's id
+   * @param ship the ship
+   * @return how many mission units the ship was detached from
+   */
+  private int removeShip(@NotNull UUID userId, @NotNull Ship ship) {
+    UUID shipId = ship.getId();
+    relocationGuard.requireWritable(List.of(shipId));
+    int detached = shipRemoval.remove(List.of(ship), ShipLeaveCause.DELETED);
     auditRecorder.record(
         AuditEventType.HANGAR_SHIP_DELETED,
         shipId,
@@ -646,27 +756,30 @@ public class HangarService {
   }
 
   /**
-   * Removes every ship owned by a user — used when an admin deletes the user account so no orphan
-   * ship rows remain. Same unit-detach-then-delete sequence as {@link #deleteShip}.
+   * Removes every ship a member owns („Hangar leeren"), with the unit-detach-then-delete sequence
+   * of {@link #deleteShip}; the member's loaners leave with their granting ships (REQ-HANGAR-036).
    *
    * @param userId owning user's id
    */
   @Transactional
   public void deleteAllShipsForUser(@NotNull UUID userId) {
-    List<Ship> ships = shipRepository.findByOwnerId(userId);
+    memberLoaners.lock(userId);
+    List<Ship> ships =
+        shipRepository.findByOwnerId(userId).stream().filter(ship -> !ship.isLoaner()).toList();
     if (ships.isEmpty()) {
       log.debug("deleteAllShipsForUser: no ships found for user {}", userId);
-      return;
+    } else {
+      log.info("deleteAllShipsForUser: unlinking {} ships for user {}", ships.size(), userId);
+      int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+      auditRecorder.record(
+          AuditEventType.HANGAR_EMPTIED,
+          null,
+          null,
+          userId,
+          AuditDetails.of("ships", ships.size()).with("detachedUnits", detached));
+      log.info("deleteAllShipsForUser: deleted {} ships for user {}", ships.size(), userId);
     }
-    log.info("deleteAllShipsForUser: unlinking {} ships for user {}", ships.size(), userId);
-    int detached = shipRemoval.remove(ships);
-    auditRecorder.record(
-        AuditEventType.HANGAR_EMPTIED,
-        null,
-        null,
-        userId,
-        AuditDetails.of("ships", ships.size()).with("detachedUnits", detached));
-    log.info("deleteAllShipsForUser: deleted {} ships for user {}", ships.size(), userId);
+    memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
   }
 
   /**
@@ -769,12 +882,14 @@ public class HangarService {
   @Transactional
   public Ship addShipByAdmin(@NotNull UUID memberId, @NotNull ShipRequestDto dto) {
     ShipOriginRules.requireChoice(dto.origin());
+    memberLoaners.lock(memberId);
     User member = Entities.require(userRepository.findPlainById(memberId), "User not found");
     Ship ship =
         create(
             member,
             dto,
             orgUnitStampingService.resolveOrgUnitForAdminOnBehalf(member, dto.owningOrgUnitId()));
+    memberLoaners.settle(memberId, LoanerTrigger.SHIP_WRITE);
     adminNotifier.shipChanged(memberId, HangarChangeCode.ADDED, ship);
     return ship;
   }

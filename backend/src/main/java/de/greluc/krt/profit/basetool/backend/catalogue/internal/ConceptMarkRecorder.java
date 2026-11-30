@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -58,10 +59,13 @@ public class ConceptMarkRecorder {
    *
    * @param cause the trigger that moved them
    * @param moved the ship types whose mark moved, each at most once, as they stand after the move
+   * @return the status changes handed to the observers, in the order of {@code moved}; empty when
+   *     nothing moved
    */
-  public void record(@NotNull ConceptMarkCause cause, @NotNull List<MovedMark> moved) {
+  public @NotNull @Unmodifiable List<ShipTypeStatusChange> record(
+      @NotNull ConceptMarkCause cause, @NotNull List<MovedMark> moved) {
     if (moved.isEmpty()) {
-      return;
+      return List.of();
     }
     List<ShipTypeStatusChange> changes =
         moved.stream()
@@ -92,6 +96,7 @@ public class ConceptMarkRecorder {
               .with("shipsSetToPledge", ships.shipsSetToPledge())
               .with("fittedCleared", ships.fittedCleared()));
     }
+    return changes;
   }
 
   /**

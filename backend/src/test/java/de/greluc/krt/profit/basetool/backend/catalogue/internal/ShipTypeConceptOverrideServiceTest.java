@@ -21,9 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures.withOverride;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -32,6 +34,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantsObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -67,6 +72,7 @@ class ShipTypeConceptOverrideServiceTest {
   @Mock private LiveSyncPublisher liveSyncPublisher;
   @Mock private ShipTypeStatusObserver hangarObserver;
   @Mock private ShipTypeStatusObserver missionObserver;
+  @Mock private LoanerGrantsObserver loanerObserver;
 
   private ShipTypeConceptOverrideService service;
 
@@ -77,8 +83,13 @@ class ShipTypeConceptOverrideServiceTest {
             shipTypeRepository,
             shipTypeMapper,
             auditRecorder,
-            new ConceptMarkRecorder(List.of(hangarObserver, missionObserver), auditRecorder),
+            new CatalogueTriggerEffects(
+                new ConceptMarkRecorder(List.of(hangarObserver, missionObserver), auditRecorder),
+                List.of(loanerObserver)),
             liveSyncPublisher);
+    lenient()
+        .when(loanerObserver.loanerGrantsChanged(any(), any()))
+        .thenReturn(LoanerGrantOutcome.NONE);
   }
 
   @Test
@@ -109,6 +120,34 @@ class ShipTypeConceptOverrideServiceTest {
   }
 
   @Test
+  void aMarkTheOverrideMovesReconcilesTheLoaners_andTheOverrideEventCarriesTheTotals() {
+    stored(ConceptOverride.AUTOMATIC, ConceptOverride.CONCEPT_SHIP);
+    when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
+            ID, ConceptOverride.CONCEPT_SHIP, 0L))
+        .thenReturn(1);
+    List<ShipTypeStatusChange> marked =
+        changes(ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
+    when(hangarObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
+    when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
+    when(loanerObserver.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, marked))
+        .thenReturn(new LoanerGrantOutcome(3, 4, 1));
+
+    service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
+
+    verify(auditRecorder)
+        .record(
+            eq(AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED),
+            eq(ID),
+            eq("Javelin"),
+            isNull(),
+            argThat(details ->
+                details != null
+                    && ("from=AUTOMATIC to=CONCEPT_SHIP members=3 loanersAdded=4"
+                            + " loanersRemoved=1")
+                        .contentEquals(details)));
+  }
+
+  @Test
   void aMarkTheOverrideLiftsTellsEveryStatusObserver() {
     stored(ConceptOverride.CONCEPT_SHIP, ConceptOverride.AUTOMATIC);
     when(shipTypeRepository.changeConceptOverrideIfVersionMatches(
@@ -134,7 +173,7 @@ class ShipTypeConceptOverrideServiceTest {
 
     service.change(ID, ConceptOverride.FLIGHT_READY, 0L);
 
-    verifyNoInteractions(hangarObserver, missionObserver);
+    verifyNoInteractions(hangarObserver, missionObserver, loanerObserver);
   }
 
   @Test

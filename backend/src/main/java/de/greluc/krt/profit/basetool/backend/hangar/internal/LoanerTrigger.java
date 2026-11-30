@@ -1,0 +1,83 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.hangar.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
+import java.util.Locale;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * What made the reconciler bring a member's loaners in line (REQ-HANGAR-036): the {@code trigger}
+ * detail of {@code HANGAR_LOANERS_RECONCILED} and, in lower case, the bounded {@code trigger} label
+ * of {@code basetool_loaner_changes_total}.
+ */
+enum LoanerTrigger {
+
+  /**
+   * A web write of the member's ships: „Meine Schiffe", the admin member hangar, „Hangar leeren".
+   */
+  SHIP_WRITE,
+
+  /** The member's hangar import. */
+  IMPORT,
+
+  /** An Exchange ship change set or the undo of one. */
+  EXCHANGE,
+
+  /** The P4K catalogue moved a ship type's concept mark. */
+  CONCEPT_MARK,
+
+  /** A loaner matrix revision came into force. */
+  REVISION,
+
+  /** An administrator's mapping of a loaner matrix text. */
+  MAPPING,
+
+  /** An administrator's concept-ship override. */
+  OVERRIDE,
+
+  /** The account erasure, which deletes the member's ships and loaners with them. */
+  ERASURE;
+
+  /**
+   * Returns the reconcile trigger a catalogue trigger is.
+   *
+   * @param trigger the catalogue trigger
+   * @return the matching constant
+   */
+  static @NotNull LoanerTrigger of(@NotNull LoanerGrantTrigger trigger) {
+    return switch (trigger) {
+      case CONCEPT_MARK -> CONCEPT_MARK;
+      case OVERRIDE -> OVERRIDE;
+      case REVISION -> REVISION;
+      case MAPPING -> MAPPING;
+    };
+  }
+
+  /**
+   * Returns the metric label of the trigger.
+   *
+   * @return the constant's name in lower case
+   */
+  @NotNull
+  String tag() {
+    return name().toLowerCase(Locale.ROOT);
+  }
+}

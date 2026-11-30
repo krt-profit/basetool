@@ -173,9 +173,11 @@ class HangarNoticeIntegrationTest {
   @Test
   void aCatalogueChangeOfAHangarReachesItsOwnerButNeverTheActor() {
     creationService.createFromEvent(
-        HangarNotices.hangarChangedByCatalogue(OWNER, List.of("Javelin"), List.of(), ACTING));
+        HangarNotices.hangarChangedByCatalogue(
+            OWNER, List.of("Javelin"), List.of(), List.of("Idris-P"), List.of(), ACTING));
     creationService.createFromEvent(
-        HangarNotices.hangarChangedByCatalogue(ACTOR, List.of(), List.of("Javelin"), ACTING));
+        HangarNotices.hangarChangedByCatalogue(
+            ACTOR, List.of(), List.of("Javelin"), List.of(), List.of(), ACTING));
 
     assertThat(inbox(OWNER)).containsExactly(NotificationType.HANGAR_CHANGED_BY_CATALOGUE);
     assertThat(inbox(ACTOR)).as("the member who set the mark hears nothing").isEmpty();

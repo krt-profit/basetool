@@ -69,12 +69,13 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Per ship type, each entry is matched to one ship already in the hangar — first by pledge id,
  * then to a ship without a pledge id (preferring the same insurance) — and only the entries left
- * over create ships. A ship bought in-game is never matched. A matched ship takes the entry's
- * pledge data; existing ships are never deleted (REQ-HANGAR-015). Every created or matched ship is
- * locked to the origin {@code PLEDGE}, outside its version (REQ-HANGAR-017). Only a ship type a
- * member may hold creates ships, a concept ship that is not hidden included; one the member's
- * hangar already holds is matched but adds none (REQ-P4K-080). Unmatched names and the entries no
- * ship could be created for are reported in {@code skippedShips}.
+ * over create ships. A ship bought in-game and a loaner are never matched, and the member's loaners
+ * follow the import at its end (REQ-HANGAR-036). A matched ship takes the entry's pledge data;
+ * existing ships are never deleted (REQ-HANGAR-015). Every created or matched ship is locked to the
+ * origin {@code PLEDGE}, outside its version (REQ-HANGAR-017). Only a ship type a member may hold
+ * creates ships, a concept ship that is not hidden included; one the member's hangar already holds
+ * is matched but adds none (REQ-P4K-080). Unmatched names and the entries no ship could be created
+ * for are reported in {@code skippedShips}.
  */
 @Service
 @RequiredArgsConstructor
@@ -89,6 +90,7 @@ public class HangarImportService {
   private final OrgUnitStampingService orgUnitStampingService;
   private final AuditRecorder auditRecorder;
   private final HangarUnitLiveSync unitLiveSync;
+  private final MemberLoaners memberLoaners;
 
   /**
    * Parses an uploaded ship export, updates the hangar ships it matches and creates the ships it
@@ -114,12 +116,13 @@ public class HangarImportService {
 
     List<FleetExportParser.FleetImportEntry> entries = FleetExportParser.parse(objectMapper, file);
 
+    memberLoaners.lock(userId);
     User user = Entities.require(userRepository.findPlainById(userId), "User not found");
 
     Map<UUID, List<Ship>> hangarByTypeId = new HashMap<>();
     if (!entries.isEmpty()) {
       for (Ship ship : shipRepository.lockAllOwnedByOrderById(userId)) {
-        if (ship.effectiveOrigin() == ShipOrigin.IN_GAME) {
+        if (ship.isLoaner() || ship.effectiveOrigin() == ShipOrigin.IN_GAME) {
           continue;
         }
         hangarByTypeId
@@ -196,6 +199,7 @@ public class HangarImportService {
               .with("unmatched", skippedShips.size())
               .with("ambiguous", ambiguousShips.size()));
       unitLiveSync.shipsChanged(new ArrayList<>(tally.affectedUnits));
+      memberLoaners.settle(userId, LoanerTrigger.IMPORT);
     }
 
     return new FleetviewImportResponseDto(

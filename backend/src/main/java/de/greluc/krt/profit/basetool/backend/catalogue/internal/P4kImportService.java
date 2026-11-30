@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
@@ -80,6 +81,7 @@ public class P4kImportService {
   private final P4kSweeper sweeper;
   private final P4kProductKeyReview productKeyReview;
   private final P4kConceptOverrideCheck conceptOverrideCheck;
+  private final P4kConceptMarks conceptMarks;
   private final P4kImportRunRepository runRepository;
   private final P4kImportRecorder recorder;
   private final P4kReviewCaseRepository reviewCaseRepository;
@@ -139,7 +141,10 @@ public class P4kImportService {
   /**
    * Applies an import in one transaction: refuses an older Build, records the run, reconciles every
    * kind, stamps the matched rows with the run, sweeps the complete kinds, moves the personal
-   * blueprints onto the produced-item GUIDs (REQ-P4K-029) and stores the change report.
+   * blueprints onto the produced-item GUIDs (REQ-P4K-029) and stores the change report. A GUID that
+   * arrives on or leaves a ship type the loaner matrix marks moves its concept mark, and the
+   * members' loaners follow, a catalogue trigger of its own ({@link P4kConceptMarks},
+   * REQ-HANGAR-036).
    *
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
@@ -154,6 +159,7 @@ public class P4kImportService {
     P4kCatalogue catalogue = read(payload);
     P4kBuild build = requireBuild(catalogue.head());
     long changeNumber = refuseOlderBuild(build);
+    final P4kConceptMarks.GuidHolders guids = conceptMarks.before();
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(newRun(catalogue.head(), build, changeNumber, request, now));
@@ -173,14 +179,16 @@ public class P4kImportService {
     P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
     overridden.forEach(kind -> auditOverride(run, context.getReport().sweepResult(kind)));
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
+    LoanerGrantOutcome loaners = conceptMarks.settle(guids);
     auditRecorder.record(
         AuditEventType.CATALOGUE_P4K_APPLIED,
         run.getId(),
         run.getBuildVersion(),
         null,
-        auditDetails(run, result)
-            .with("adminCategoriesRetired", context.getAdminCategoriesRetired())
-            .with("shipBaseRepairs", reconciled.shipBaseRepairs()));
+        loaners.addTo(
+            auditDetails(run, result)
+                .with("adminCategoriesRetired", context.getAdminCategoriesRetired())
+                .with("shipBaseRepairs", reconciled.shipBaseRepairs())));
     syncReportService.pruneRuns(SyncSourceSystem.P4K);
     revision.changed();
     log.info("P4K import applied (run {}): {}", run.getId(), summary(result, context.getReport()));

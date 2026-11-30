@@ -24,17 +24,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The waiting revision's frame on the tab „Revisionen" (REQ-HANGAR-033): the banner's facts and the
- * diff box „Neu" / „Entfällt" against the revision in force.
+ * The waiting revision's frame on the tab „Revisionen" (REQ-HANGAR-033): the banner's facts, the
+ * diff box „Neu" / „Entfällt" against the revision in force and the line „Wirkung", the dry run of
+ * applying it now (REQ-HANGAR-037).
  *
  * @param waiting the waiting revision and why it waits
  * @param added the rows it adds, as the article writes them
  * @param dropped the rows of the revision in force it drops
+ * @param impact what applying it would do to the members' loaners now
  */
 public record LoanerMatrixPendingDto(
     @NotNull LoanerMatrixWaitingDto waiting,
     @NotNull @Unmodifiable List<LoanerMatrixRowText> added,
-    @NotNull @Unmodifiable List<LoanerMatrixRowText> dropped) {
+    @NotNull @Unmodifiable List<LoanerMatrixRowText> dropped,
+    @NotNull LoanerImpactDto impact) {
 
   /**
    * Copies the rows so the frame stays immutable.
@@ -42,6 +45,7 @@ public record LoanerMatrixPendingDto(
    * @param waiting the waiting revision and why it waits
    * @param added the rows it adds
    * @param dropped the rows it drops
+   * @param impact what applying it would do to the members' loaners now
    */
   public LoanerMatrixPendingDto {
     added = List.copyOf(added);

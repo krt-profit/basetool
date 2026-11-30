@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerImpactPreview;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncAggregate;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunStatus;
@@ -49,6 +51,8 @@ class LoanerMatrixOverviewServiceTest {
   @Mock private LoanerMatrixTextReads texts;
   @Mock private LoanerMatrixApplicationRepository applications;
   @Mock private LoanerMatrixStates states;
+  @Mock private ShipTypeRepository shipTypes;
+  @Mock private LoanerImpactPreview impactPreview;
 
   @Test
   void theOverviewNamesTheLastReadTheNextScheduledOneAndTheRevisions() {
@@ -112,7 +116,15 @@ class LoanerMatrixOverviewServiceTest {
 
   private LoanerMatrixOverviewService service(LoanerMatrixSchedule schedule, boolean enabled) {
     return new LoanerMatrixOverviewService(
-        revisions, applications, attempts, schedule, properties(enabled), texts, states);
+        revisions,
+        applications,
+        attempts,
+        schedule,
+        properties(enabled),
+        texts,
+        states,
+        shipTypes,
+        impactPreview);
   }
 
   private static LoanerMatrixSchedule schedule(boolean enabled) {

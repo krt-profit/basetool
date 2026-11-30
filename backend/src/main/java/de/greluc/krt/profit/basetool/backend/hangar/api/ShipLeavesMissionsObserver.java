@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
+import java.util.Collection;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -55,4 +56,13 @@ public interface ShipLeavesMissionsObserver {
    * @return the number of references released
    */
   int beforeOwnerShipsDelete(@NotNull UUID ownerId);
+
+  /**
+   * Counts the given ships a mission unit carries, for a preview of what their leaving would
+   * release (REQ-HANGAR-037); it reads and changes nothing.
+   *
+   * @param shipIds the ships asked about
+   * @return how many of them at least one mission unit carries
+   */
+  int countAssigned(@NotNull Collection<UUID> shipIds);
 }

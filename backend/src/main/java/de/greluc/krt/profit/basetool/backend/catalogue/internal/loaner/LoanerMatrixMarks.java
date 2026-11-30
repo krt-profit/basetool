@@ -23,8 +23,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueTriggerEffects;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkCause;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkRecorder.MovedMark;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
 import java.util.ArrayList;
@@ -42,16 +42,15 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps the matrix's share of the concept mark equal to the revision in force (REQ-HANGAR-032,
  * REQ-P4K-081): every ship type a confirmed ship text of a row with loaners maps to carries {@code
- * loaner_matrix_grants}, every other one does not. Each type whose concept mark moves with it is
- * handed to the status observers in one call as {@link ConceptMarkCause#MATRIX}, under the actor of
- * the trigger, inside its transaction.
+ * loaner_matrix_grants}, every other one does not. The types whose concept mark moves with it go
+ * back to the trigger, which hands them on as {@link ConceptMarkCause#MATRIX} through {@link
+ * CatalogueTriggerEffects}, under its actor, inside its transaction.
  */
 @Component
 @RequiredArgsConstructor
 class LoanerMatrixMarks {
 
   private final ShipTypeRepository shipTypes;
-  private final ConceptMarkRecorder conceptMarkRecorder;
   private final P4kCatalogueChange catalogueChange;
 
   /**
@@ -59,9 +58,10 @@ class LoanerMatrixMarks {
    * loaner-grants lock.
    *
    * @param inForce the revision in force through the current mappings
-   * @return whether any type's matrix mark changed
+   * @return the ship types whose concept mark moved, in name order; empty when none did
    */
-  boolean refresh(@NotNull ResolvedLoanerMatrix inForce) {
+  @NotNull
+  List<MovedMark> refresh(@NotNull ResolvedLoanerMatrix inForce) {
     Set<UUID> wanted = inForce.grantingTypes();
     Set<UUID> stored = Set.copyOf(shipTypes.findIdsWithLoanerMatrixGrants());
     Set<UUID> marked = new HashSet<>(wanted);
@@ -69,7 +69,7 @@ class LoanerMatrixMarks {
     Set<UUID> cleared = new HashSet<>(stored);
     cleared.removeAll(wanted);
     if (marked.isEmpty() && cleared.isEmpty()) {
-      return false;
+      return List.of();
     }
     Set<UUID> touched = new HashSet<>(marked);
     touched.addAll(cleared);
@@ -92,8 +92,7 @@ class LoanerMatrixMarks {
     }
     moved.sort(
         Comparator.comparing(mark -> mark.shipType().getName(), String.CASE_INSENSITIVE_ORDER));
-    conceptMarkRecorder.record(ConceptMarkCause.MATRIX, moved);
     catalogueChange.announce();
-    return true;
+    return moved;
   }
 }

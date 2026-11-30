@@ -22,8 +22,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantTrigger;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueTriggerEffects;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkCause;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.time.Clock;
@@ -40,9 +44,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Applies kept revisions of the loaner matrix (REQ-HANGAR-031…033). A revision applies as a whole,
  * automatically and as the system, once every text of it is resolved and it drops at most half of
  * the rows of the revision in force; one that drops more waits for an administrator. Until then the
- * revision in force stays. Applying moves the matrix's concept marks, records {@code
- * CATALOGUE_LOANER_REVISION_APPLIED} and supersedes the waiting notice; a revision that starts
- * waiting tells the administrators.
+ * revision in force stays. Applying moves the matrix's concept marks, brings the members' loaners
+ * in line (REQ-HANGAR-036), records {@code CATALOGUE_LOANER_REVISION_APPLIED} with the loaner
+ * totals and supersedes the waiting notice; a revision that starts waiting tells the
+ * administrators.
  *
  * <p>Every caller holds the loaner-grants lock ({@link ShipTypeRepository#lockLoanerGrants()}), so
  * no two triggers judge the matrix on a stale read.
@@ -54,6 +59,7 @@ public class LoanerMatrixApplications {
   private final ShipTypeRepository shipTypes;
   private final LoanerMatrixStates states;
   private final LoanerMatrixMarks marks;
+  private final CatalogueTriggerEffects triggerEffects;
   private final LoanerMatrixApplicationRepository applications;
   private final AuditRecorder auditRecorder;
   private final ApplicationEventPublisher eventPublisher;
@@ -92,17 +98,30 @@ public class LoanerMatrixApplications {
 
   /**
    * Follows a change of the texts' mappings: the revision in force is read through them at once, so
-   * the matrix's concept marks follow under the writer as actor; then the pending revision applies
-   * when its last open text was resolved, or tells the administrators when it starts waiting for
-   * them past the threshold.
+   * the matrix's concept marks and the members' loaners follow under the writer as actor, a {@link
+   * LoanerGrantTrigger#MAPPING} trigger (REQ-HANGAR-036). The caller then calls {@link
+   * #settleAfterMappings(LoanerWaitingReason)}.
+   *
+   * @return what the mapping did to the members' loaners, for the mapping's own audit event
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull LoanerGrantOutcome mappingsChanged() {
+    return triggerEffects.settle(
+        LoanerGrantTrigger.MAPPING,
+        ConceptMarkCause.MATRIX,
+        marks.refresh(states.current().appliedMatrix()));
+  }
+
+  /**
+   * Settles the pending revision after a change of the texts' mappings: it applies when its last
+   * open text was resolved, or tells the administrators when it starts waiting for them past the
+   * threshold.
    *
    * @param before why the pending revision waited before the change, or {@code null}
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void mappingsChanged(@Nullable LoanerWaitingReason before) {
-    LoanerMatrixState state = states.current();
-    marks.refresh(state.appliedMatrix());
-    settle(state, false, before);
+  public void settleAfterMappings(@Nullable LoanerWaitingReason before) {
+    settle(states.current(), false, before);
   }
 
   /**
@@ -168,7 +187,9 @@ public class LoanerMatrixApplications {
       @NotNull LoanerApplyMode mode) {
     LoanerMatrixRevision revision = pending.revision();
     applications.saveAndFlush(LoanerMatrixApplication.of(revision.getId(), clock.instant(), mode));
-    marks.refresh(pending.matrix());
+    LoanerGrantOutcome loaners =
+        triggerEffects.settle(
+            LoanerGrantTrigger.REVISION, ConceptMarkCause.MATRIX, marks.refresh(pending.matrix()));
     AuditDetails details =
         AuditDetails.of("mode", mode.name())
             .with("rows", revision.getRowCount())
@@ -183,7 +204,7 @@ public class LoanerMatrixApplications {
         revision.getId(),
         revision.getStamp(),
         null,
-        details);
+        loaners.addTo(details));
     eventPublisher.publishEvent(LoanerMatrixNotices.applied(actorSub()));
     liveSync.loanerMatrixChanged();
   }

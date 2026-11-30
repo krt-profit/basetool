@@ -44,10 +44,11 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>The ships are locked in ascending id order and checked before the first write, so an unknown
  * or foreign ship refuses the whole selection. Ships that already read as the target, ships an
- * import locked to {@code PLEDGE} and, for {@code IN_GAME}, ships of a concept type, which are
- * always {@code PLEDGE}, are skipped. The origin is part of each ship's version, so a single edit
- * opened before the action 409s. One summary event is recorded when anything changed; it names
- * counts only, never the origin (REQ-HANGAR-004).
+ * import locked to {@code PLEDGE}, loaners, which have no origin to choose (REQ-HANGAR-035), and,
+ * for {@code IN_GAME}, ships of a concept type, which are always {@code PLEDGE}, are skipped. The
+ * origin is part of each ship's version, so a single edit opened before the action 409s. One
+ * summary event is recorded when anything changed; it names counts only, never the origin
+ * (REQ-HANGAR-004).
  */
 @Service
 @RequiredArgsConstructor
@@ -118,7 +119,8 @@ public class HangarShipOriginService {
             userId,
             shipIds,
             ship ->
-                !ship.isOriginLocked()
+                !ship.isLoaner()
+                    && !ship.isOriginLocked()
                     && ship.getOrigin() != target
                     && (target == ShipOrigin.PLEDGE
                         || !ConceptShips.isConceptShip(ship.getShipType())));

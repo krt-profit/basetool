@@ -1,0 +1,171 @@
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
+> **Owner area:** HANGAR · **Related ADRs:** [ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md), [ADR-0418](../adr/0418-a-concept-ship-may-be-held-but-never-flown.md), [ADR-0417](../adr/0417-the-rsi-loaner-article-is-the-only-loaner-source.md)
+
+# Loaners — the member side
+
+## Context & goal
+
+RSI lends the holder of a ship that is not flight ready the ships its loaner matrix names. The
+catalogue side ([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md)) reads the matrix, keeps its
+revisions, resolves its texts and applies a revision as a whole; it offers the narrow read
+`LoanerGrants` (REQ-HANGAR-032). This spec is the member side: which loaners a member holds, the
+rows the system keeps for them, the reconciler that keeps the rows equal to the grant rule at every
+trigger, and the dry run of a pending revision. The surfaces that show and use loaners („Meine
+Schiffe", the unit overview, the missions, the import, the Exchange's loaner routes) join this
+spec with their slices; until then a loaner row reads as a ship of its type with the origin
+`LOANER`.
+
+## Requirements
+
+### REQ-HANGAR-034 — A member holds a loaner of each type their concept ships grant, once
+
+A member holds a loaner of type L when at least one of their own ships has a type that is a concept
+ship (REQ-P4K-081) and whose row in the applied matrix revision grants L under the current
+mappings: `LoanerGrants#grantedBy`, the pairs whose ship type is a concept ship and whose loaner
+type is a flight-ready game type (`LoanerTargets`, REQ-HANGAR-032). Nothing is held before the first
+applied revision.
+
+- **No stacking.** At most one loaner of each type, however many of the member's ships grant it.
+- **Beside an own ship.** An own ship of type L does not suppress the loaner; both are held.
+- **No chains.** Only a member's own ship grants; a loaner never grants.
+- **Hiding and order decide nothing.** A ship of a hidden concept type keeps granting; the position
+  of a loaner in its row and RSI's game-package requirement play no part.
+
+**Acceptance**
+
+- [x] Two ships of one granting type give one loaner of each type their row grants.
+- [x] An own ship of a loaner's type stays beside the loaner.
+- [x] A loaner row of a granting type grants nothing and ends; a hidden concept type grants.
+
+**Enforced by:** `LoanerReconcileIntegrationTest` · **Code:** `hangar/internal/LoanerPlanner`,
+`catalogue/internal/loaner/LoanerGrantRule`, `catalogue/internal/loaner/AppliedLoanerMatrix` ·
+**ADR:** [ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+
+### REQ-HANGAR-035 — A loaner is a ship row only the system writes into existence
+
+A held loaner is a row of `ship` with `origin = LOANER`, a value only the reconciler sets and that
+never changes (REQ-HANGAR-017).
+
+- **Columns.** Its type, location, fitted mark, `version`, owner and org unit with its own counter
+  (ADR-0258) are the ship's columns; name, insurance, the pledge columns and the origin lock stay
+  empty (`ck_ship_loaner_fields`). `ck_ship_origin` admits `LOANER`, and the partial unique index
+  `uq_ship_loaner_per_owner_and_type` on `(owner_id, ship_type_id) WHERE origin = 'LOANER'` backs
+  one loaner of each type per member.
+- **Origin.** `ShipOrigin#isChoice` excludes `LOANER`; `ShipOriginRules` refuses a write that sets
+  it or leaves it.
+- **Write guard.** `LoanerWriteRules`, beside `ShipOriginRules`, refuses with `400
+  HANGAR_LOANER_WRITE_REFUSED` every write a loaner does not take: a name, an insurance, another
+  type, an origin, and its deletion („Meine Schiffe", the admin member hangar and every caller of
+  `ShipCommands`). The pledge data are written only by the hangar import, which never matches a
+  loaner. Its location, fitted mark and unit stay writable under the ship's rules.
+- **Bulk origin marks** (REQ-HANGAR-018) skip loaners and count them as skipped.
+- **Kept away where loaners are not shown.** The Exchange's ship feed never carries a loaner:
+  `trg_ship_exchange_change`, the re-announcements of a ship type's ships, of a unit's ships and of
+  a location's ships skip `LOANER` rows, and `ShipRepository#EXCHANGE_SHIPS` excludes them. A ship
+  change set naming a loaner's id is `rejected / IS_LOANER`, and `lockOwnedById` and the
+  mass-change guard's denominator (`countOwnedBy`) never see one (REQ-XCH-017). The hangar import
+  never matches a loaner (REQ-HANGAR-015).
+
+**Acceptance**
+
+- [x] A new loaner has no name, insurance, pledge data or origin lock and is not fitted.
+- [x] A name, an insurance, another type or an origin on a loaner, and its deletion, answer `400
+  HANGAR_LOANER_WRITE_REFUSED`; its fitted mark stays writable.
+- [x] The Exchange's ship reads, the change log and the guard's denominator see no loaner.
+
+**Enforced by:** `LoanerReconcileIntegrationTest`, `ExchangeShipWriteControllerTest`,
+`ErrorModelShapeTest` · **Code:** `hangar/api/ShipOrigin`, `hangar/internal/ShipOriginRules`,
+`hangar/internal/LoanerWriteRules`, `hangar/api/LoanerWriteRefusedException`,
+`hangar/api/ShipRepository`, `V464__loaner_ship_rows.sql` · **ADR:**
+[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+
+### REQ-HANGAR-036 — The reconciler keeps the loaners equal to the grant rule at every trigger
+
+`LoanerHoldings`, internal to `hangar`, computes the held set of a set of members (`LoanerPlanner`)
+and applies the difference to their loaner rows, synchronously in the transaction of the trigger.
+
+- **A new loaner** is inserted with `INSERT … ON CONFLICT DO NOTHING` against the unique index at
+  the member's „Meine Home Location" (REQ-PATCH-033), else without a location, and not fitted. Its
+  unit is the one all its granting ships share (none when none of them has one); if they differ,
+  the member's only stampable unit; else none (REQ-ORG-004).
+- **A loaner no longer held** is deleted through `HangarShipRemoval`, which releases its mission
+  units with the gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`. A loaner that returns
+  starts afresh.
+- **Member triggers**, each reconciling the member it writes: a create, retype or delete in „Meine
+  Schiffe" and the admin member hangar and „Hangar leeren" (`SHIP_WRITE`), the hangar import
+  (`IMPORT`), an Exchange ship change set and its undo (`EXCHANGE`, once per batch). The account
+  erasure deletes the member's loaners with the ships (`ERASURE`, counted, no reconcile).
+- **Catalogue triggers**, each reconciling every member who holds a loaner or a ship of a type that
+  grants one: a concept mark moved by the P4K import or by a P4K review attaching a GUID
+  (`CONCEPT_MARK`), a concept-ship override (`OVERRIDE`), a revision applied (`REVISION`) and a
+  mapping edit (`MAPPING`). The catalogue announces each trigger once at its end through the
+  `@ObserverSpi` `LoanerGrantsObserver`, after its `ShipTypeStatusObserver`s
+  (`CatalogueTriggerEffects`).
+- **Locks.** Two advisory levels come before any ship row: the global loaner-grants lock (`LOAN`),
+  taken exclusively by every catalogue trigger and in shared mode by every member-side write above,
+  then the per-member loaner locks (`LNRM`), in ascending key order, the member's id hashed into
+  the key. A member-side write takes both at its start and waits, so a ship added or retyped while
+  a concept mark is set reads the mark as the trigger commits it; the account erasure takes them
+  before the account rows (`PreparedUserErasureParticipant`). An edit of a loaner's location,
+  fitted mark or unit takes neither. A catalogue trigger takes no member lock; the P4K import takes
+  the global lock at its end, after its GUID writes, and reads the marks fresh.
+- **Audit.** One `HANGAR_LOANERS_RECONCILED` per member and reconcile that changed something,
+  target the member, no subject, details `trigger`, `added` and `removed` (ship-type ids) and
+  `detachedUnits`; the actor is whoever started the trigger, `system` for an automatic revision.
+  The causing catalogue event (`CATALOGUE_P4K_APPLIED`, `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`,
+  `CATALOGUE_LOANER_REVISION_APPLIED`, the `CATALOGUE_LOANER_TEXT_*` events of a mapping write)
+  carries the totals `members`, `loanersAdded` and `loanersRemoved`; every text of one confirmation
+  by selection carries the totals of its one reconcile.
+- **Notice.** Each member a catalogue trigger touched hears once, with `HANGAR_CHANGED_BY_CATALOGUE`
+  naming the loaners added and removed beside the types now concept ships or flight ready
+  (REQ-HANGAR-030). The first applied revision tells every member holding concept ships their new
+  loaners. A member's own write, an Exchange write and an administrator's write send no such
+  notice.
+- **Monitoring.** `basetool_loaner_changes_total{trigger,change}` counts every loaner added or
+  removed; the alert `LoanerMassRemoval` fires when catalogue triggers remove more than 20 loaners
+  within an hour (REQ-OBS-011).
+- **Live update.** Every member whose loaners changed gets a refresh of `hangar:{member}` after the
+  commit, and the units of the added loaners a refresh of their overviews (REQ-FE-001).
+
+**Acceptance**
+
+- [x] The first revision gives a member's loaners at the home location, tells the member once and
+  records the reconcile and the revision's totals.
+- [x] A member's create, retype and „Hangar leeren" bring the loaners in line without a catalogue
+  notice; the summary counts the own ships only.
+- [x] A mapping edit that ends an assigned loaner releases its unit with `LOANER_ENDED` and tells
+  the member.
+- [x] A P4K GUID arriving on a matrix-marked type ends its loaners with the cause `P4K`; one leaving
+  brings them back.
+- [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock.
+
+**Enforced by:** `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
+`LoanerLocksIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
+`ShipTypeConceptOverrideServiceTest`, `HangarChangedByCatalogueNoticeWordingTest`,
+`ShipLeftMissionNoticeWordingTest`, `tests/loaner_mass_removal_test.yml` · **Code:**
+`hangar/internal/LoanerHoldings`, `hangar/internal/LoanerPlanner`, `hangar/internal/LoanerLocks`,
+`hangar/internal/MemberLoaners`, `hangar/internal/HangarCatalogueLoaners`,
+`hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
+`catalogue/internal/CatalogueTriggerEffects`, `catalogue/internal/P4kConceptMarks` · **ADR:**
+[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)
+
+### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners
+
+The waiting revision's frame on the tab „Revisionen" of „Loaner-Matrix" (REQ-HANGAR-033) gains the
+line „Wirkung": the reconciler's computation evaluated against the candidate revision under the
+current mappings and concept-ship overrides (`LoanerImpactPreview`), compared with the current
+loaners. It shows the members touched, the loaners added and removed, and how many of the removed
+ones a mission unit carries. It is computed whenever the tab is read, stores and writes nothing,
+and is labelled with the time it was computed; the audit details of the apply carry the actual
+counts.
+
+**Acceptance**
+
+- [x] The dry run of a waiting revision equals the totals its apply records.
+- [x] The dry run writes nothing.
+
+**Enforced by:** `LoanerReconcileIntegrationTest`, `AdminLoanerMatrixPageControllerMvcTest` ·
+**Code:** `catalogue/api/LoanerImpactPreview`, `hangar/internal/HangarLoanerPreview`,
+`catalogue/internal/loaner/LoanerMatrixOverviewService`,
+`frontend/.../templates/catalogue/fragments/loaner-revisions.html` · **ADR:**
+[ADR-0419](../adr/0419-loaners-are-system-managed-ship-rows.md)

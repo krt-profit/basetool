@@ -1,0 +1,173 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.hangar.internal;
+
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/**
+ * The reads and writes of the loaner reconciler on the {@code ship} table (REQ-HANGAR-035,
+ * REQ-HANGAR-036): the members' own ships as the grant rule reads them, their loaner rows, the
+ * insert of a new loaner against the unique index, and the per-member loaner lock.
+ */
+interface LoanerRowRepository extends Repository<Ship, UUID> {
+
+  /** The advisory-lock space of the per-member loaner locks, {@code LNRM} in ASCII. */
+  int MEMBER_LOANERS_LOCK_SPACE = 0x4C4E524D;
+
+  /** The JPQL path of the loaner origin. */
+  String LOANER = " de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER ";
+
+  /**
+   * Takes one per-member loaner lock exclusively for the transaction; the key is the member's id
+   * hashed, so two members may share a lock, which only makes them wait for each other.
+   *
+   * @param key the member's lock key
+   * @return always {@code 1}
+   */
+  @Query(
+      value = "SELECT 1 FROM pg_advisory_xact_lock(" + MEMBER_LOANERS_LOCK_SPACE + ", :key)",
+      nativeQuery = true)
+  int lockMemberLoaners(@Param("key") int key);
+
+  /**
+   * Lists the members' own ships as the grant rule reads them: owner, type and unit.
+   *
+   * @param owners the members, not empty
+   * @return one row per ship that is no loaner
+   */
+  @Query(
+      "SELECT new"
+          + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$HeldShip("
+          + "s.owner.id, s.shipType.id, o.id) FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.owner.id IN :owners AND"
+          + ShipRepository.NOT_LOANER)
+  List<HeldShip> findHeldShips(@Param("owners") Collection<UUID> owners);
+
+  /**
+   * Lists the members' loaner rows.
+   *
+   * @param owners the members, not empty
+   * @return one row per loaner
+   */
+  @Query(
+      "SELECT new"
+          + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$LoanerRow("
+          + "s.id, s.owner.id, s.shipType.id) FROM Ship s"
+          + " WHERE s.owner.id IN :owners AND s.origin ="
+          + LOANER)
+  List<LoanerRow> findLoanerRows(@Param("owners") Collection<UUID> owners);
+
+  /**
+   * Lists every ship type a member holds a ship of that is no loaner.
+   *
+   * @return the distinct ship type ids
+   */
+  @Query("SELECT DISTINCT s.shipType.id FROM Ship s WHERE" + ShipRepository.NOT_LOANER)
+  List<UUID> findHeldShipTypeIds();
+
+  /**
+   * Lists the members who hold a ship of one of the given types that is no loaner.
+   *
+   * @param shipTypeIds the ship types, not empty
+   * @return the distinct member ids
+   */
+  @Query(
+      "SELECT DISTINCT s.owner.id FROM Ship s WHERE s.shipType.id IN :shipTypeIds AND"
+          + ShipRepository.NOT_LOANER)
+  List<UUID> findOwnersOfShipTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
+  /**
+   * Lists the members who hold at least one loaner.
+   *
+   * @return the distinct member ids
+   */
+  @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE s.origin =" + LOANER)
+  List<UUID> findLoanerOwners();
+
+  /**
+   * Counts one member's loaners.
+   *
+   * @param owner the member
+   * @return how many loaners the member holds
+   */
+  @Query("SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner AND s.origin =" + LOANER)
+  long countLoanersOf(@Param("owner") UUID owner);
+
+  /**
+   * Inserts a new loaner, not fitted, with no name, insurance or pledge data, unless the member
+   * already holds one of the type ({@code uq_ship_loaner_per_owner_and_type}).
+   *
+   * @param id the new row's id
+   * @param owner the member
+   * @param shipTypeId the loaner type
+   * @param locationId the member's home location, or {@code null}
+   * @param orgUnitId the preset org unit, or {@code null} for none
+   * @param now the insert's time
+   * @return {@code 1} when inserted, {@code 0} when the member already held one
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          INSERT INTO ship (id, version, created_at, updated_at, ship_type_id, location_id, fitted,
+                            owner_id, owning_org_unit_id, owning_org_unit_version, origin,
+                            origin_locked)
+          VALUES (:id, 0, :now, :now, :shipTypeId, CAST(:locationId AS uuid), FALSE, :owner,
+                  CAST(:orgUnitId AS uuid), 0, 'LOANER', FALSE)
+          ON CONFLICT (owner_id, ship_type_id) WHERE origin = 'LOANER' DO NOTHING
+          """,
+      nativeQuery = true)
+  int insertLoaner(
+      @Param("id") UUID id,
+      @Param("owner") UUID owner,
+      @Param("shipTypeId") UUID shipTypeId,
+      @Param("locationId") @Nullable UUID locationId,
+      @Param("orgUnitId") @Nullable UUID orgUnitId,
+      @Param("now") Instant now);
+
+  /**
+   * One ship of a member as the grant rule reads it.
+   *
+   * @param ownerId the member
+   * @param shipTypeId the ship's type
+   * @param orgUnitId the ship's org unit, or {@code null} for none
+   */
+  record HeldShip(@NotNull UUID ownerId, @NotNull UUID shipTypeId, @Nullable UUID orgUnitId) {}
+
+  /**
+   * One loaner row of a member.
+   *
+   * @param shipId the row's id
+   * @param ownerId the member
+   * @param shipTypeId the loaner type
+   */
+  record LoanerRow(@NotNull UUID shipId, @NotNull UUID ownerId, @NotNull UUID shipTypeId) {}
+}

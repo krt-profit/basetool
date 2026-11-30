@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerTextMappingRefusedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -29,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLi
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -102,9 +104,9 @@ public class LoanerTextMappings {
           case CONFIRMED -> AuditEventType.CATALOGUE_LOANER_TEXT_REMAPPED;
           case IGNORED -> AuditEventType.CATALOGUE_LOANER_TEXT_UNIGNORED;
         };
-    record(event, text, previous, mapped);
+    record(event, text, previous, mapped, applications.mappingsChanged());
     LoanerMatrixTextDto written = view.toDto(text);
-    applications.mappingsChanged(waiting);
+    applications.settleAfterMappings(waiting);
     liveSync.loanerMatrixChanged();
     return written;
   }
@@ -132,9 +134,14 @@ public class LoanerTextMappings {
     final LoanerWaitingReason waiting = applications.waitingReason();
     text.ignore();
     texts.flush();
-    record(AuditEventType.CATALOGUE_LOANER_TEXT_IGNORED, text, previous, Set.of());
+    record(
+        AuditEventType.CATALOGUE_LOANER_TEXT_IGNORED,
+        text,
+        previous,
+        Set.of(),
+        applications.mappingsChanged());
     LoanerMatrixTextDto written = view.toDto(text);
-    applications.mappingsChanged(waiting);
+    applications.settleAfterMappings(waiting);
     liveSync.loanerMatrixChanged();
     return written;
   }
@@ -158,6 +165,7 @@ public class LoanerTextMappings {
         texts.findByIdIn(choices.stream().map(LoanerTextChoice::id).toList()).stream()
             .collect(Collectors.toMap(LoanerMatrixText::getId, Function.identity()));
     LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
+    Map<LoanerMatrixText, Set<UUID>> confirmed = new LinkedHashMap<>();
     for (LoanerTextChoice choice : choices) {
       LoanerMatrixText text =
           Entities.require(Optional.ofNullable(byId.get(choice.id())), "Loaner text not found");
@@ -173,10 +181,13 @@ public class LoanerTextMappings {
       }
       Set<UUID> mapped = validated(text.getKind(), choice.shipTypeIds(), view);
       text.confirm(mapped);
-      record(AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped);
+      confirmed.put(text, mapped);
     }
     texts.flush();
-    applications.mappingsChanged(waiting);
+    LoanerGrantOutcome loaners = applications.mappingsChanged();
+    confirmed.forEach((text, mapped) ->
+        record(AuditEventType.CATALOGUE_LOANER_TEXT_CONFIRMED, text, Set.of(), mapped, loaners));
+    applications.settleAfterMappings(waiting);
     liveSync.loanerMatrixChanged();
     return choices.size();
   }
@@ -210,19 +221,22 @@ public class LoanerTextMappings {
   }
 
   /**
-   * Records an administrator's act on a text; the label is the article's text, the details the kind
-   * and the ship types before and after.
+   * Records an administrator's act on a text; the label is the article's text, the details the
+   * kind, the ship types before and after, and the loaner totals of the write's one reconcile,
+   * which every text of a confirmation by selection carries alike.
    *
    * @param event the act
    * @param text the text after the act
    * @param previous the ship types it mapped to before
    * @param mapped the ship types it maps to after
+   * @param loaners what the write did to the members' loaners
    */
   private void record(
       @NotNull AuditEventType event,
       @NotNull LoanerMatrixText text,
       @NotNull Set<UUID> previous,
-      @NotNull Set<UUID> mapped) {
+      @NotNull Set<UUID> mapped,
+      @NotNull LoanerGrantOutcome loaners) {
     AuditDetails details = AuditDetails.of("kind", text.getKind().name());
     if (!previous.isEmpty()) {
       details.with("from", ids(previous));
@@ -230,7 +244,7 @@ public class LoanerTextMappings {
     if (!mapped.isEmpty()) {
       details.with("to", ids(mapped));
     }
-    auditRecorder.record(event, text.getId(), text.getText(), null, details);
+    auditRecorder.record(event, text.getId(), text.getText(), null, loaners.addTo(details));
   }
 
   /**

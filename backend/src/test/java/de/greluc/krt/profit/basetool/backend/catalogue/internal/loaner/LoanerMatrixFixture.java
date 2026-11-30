@@ -1,0 +1,134 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import jakarta.persistence.EntityManager;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Keeps loaner matrix revisions and resolves their texts for tests of other packages, through the
+ * catalogue's own services, as a read and an administrator's mapping do.
+ *
+ * @param parser the article parser
+ * @param revisions the revision keeper
+ * @param texts the texts
+ * @param mappings the mapping writes
+ * @param applications the revision applications
+ * @param entityManager the test's entity manager
+ */
+public record LoanerMatrixFixture(
+    @NotNull LoanerMatrixParser parser,
+    @NotNull LoanerMatrixRevisions revisions,
+    @NotNull LoanerMatrixTextRepository texts,
+    @NotNull LoanerTextMappings mappings,
+    @NotNull LoanerMatrixApplications applications,
+    @NotNull EntityManager entityManager) {
+
+  /**
+   * Keeps a revision read now; one whose texts are all resolved applies at once.
+   *
+   * @param rows the table's rows, each a ship text and its loaner cell
+   * @return the kept revision's id
+   */
+  public @NotNull UUID keep(@NotNull String[][] rows) {
+    String body =
+        "<p><strong>Last Updated: </strong>"
+            + Arrays.stream(rows).map(row -> row[0]).collect(Collectors.joining(" "))
+            + "</p><table><thead><tr><th>YOUR SHIP</th><th>OUR LOANER(S)</th></tr></thead><tbody>"
+            + Arrays.stream(rows)
+                .map(row -> "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>")
+                .collect(Collectors.joining())
+            + "</tbody></table>";
+    LoanerMatrixParse.Parsed parsed = (LoanerMatrixParse.Parsed) parser.parse(body);
+    UUID run = UUID.randomUUID();
+    Instant now = Instant.now();
+    revisions.keep(
+        new LoanerArticleResponse.Fetched("W/\"" + run + "\"", now, body), parsed, now, run);
+    entityManager.flush();
+    entityManager.clear();
+    return (UUID)
+        entityManager
+            .createNativeQuery(
+                "SELECT id FROM loaner_matrix_revision ORDER BY first_read_at DESC LIMIT 1")
+            .getSingleResult();
+  }
+
+  /**
+   * Maps a ship text to ship types.
+   *
+   * @param text the text
+   * @param types the ship types
+   */
+  public void mapShip(@NotNull String text, @NotNull ShipType... types) {
+    map(LoanerTextKind.SHIP, text, types);
+  }
+
+  /**
+   * Maps a loaner text to ship types.
+   *
+   * @param text the text
+   * @param types the ship types
+   */
+  public void mapLoaner(@NotNull String text, @NotNull ShipType... types) {
+    map(LoanerTextKind.LOANER, text, types);
+  }
+
+  /**
+   * Sets a loaner text to ignore.
+   *
+   * @param text the text
+   */
+  public void ignoreLoaner(@NotNull String text) {
+    LoanerMatrixText stored = text(LoanerTextKind.LOANER, text);
+    mappings.ignore(stored.getId(), stored.getVersion());
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  /**
+   * Applies a revision that waits past the half-rows threshold.
+   *
+   * @param revisionId the revision
+   */
+  public void applyPastThreshold(@NotNull UUID revisionId) {
+    applications.applyPastThreshold(revisionId);
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  private void map(@NotNull LoanerTextKind kind, @NotNull String text, ShipType... types) {
+    LoanerMatrixText stored = text(kind, text);
+    mappings.map(
+        stored.getId(), stored.getVersion(), Arrays.stream(types).map(ShipType::getId).toList());
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  private @NotNull LoanerMatrixText text(@NotNull LoanerTextKind kind, @NotNull String text) {
+    List<LoanerMatrixText> found = texts.findByKindAndTextIn(kind, List.of(text));
+    return found.getFirst();
+  }
+}

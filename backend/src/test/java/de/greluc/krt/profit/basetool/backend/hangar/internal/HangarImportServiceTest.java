@@ -86,6 +86,7 @@ class HangarImportServiceTest {
   @Mock private OrgUnitStampingService orgUnitStampingService;
   @Mock private AuditService auditService;
   @Mock private HangarUnitLiveSync unitLiveSync;
+  @Mock private MemberLoaners memberLoaners;
 
   private HangarImportService hangarImportService;
 
@@ -101,7 +102,8 @@ class HangarImportServiceTest {
             objectMapper,
             orgUnitStampingService,
             auditService,
-            unitLiveSync);
+            unitLiveSync,
+            memberLoaners);
     de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron stubSquadron =
         squadron(UUID.randomUUID());
     org.mockito.Mockito.lenient()
