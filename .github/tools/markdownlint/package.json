@@ -3,10 +3,9 @@
   "private": true,
   "description": "Pinned markdownlint-cli for the exchange-docs workflow, installed with npm ci from the lockfile.",
   "devDependencies": {
-    "markdownlint-cli": "0.50.0"
+    "markdownlint-cli": "0.50.1"
   },
   "overrides": {
-    "katex": "0.19.1",
-    "minimatch": "11.0.9"
+    "katex": "0.19.1"
   }
 }

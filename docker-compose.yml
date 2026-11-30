@@ -5,7 +5,7 @@ x-logging: &default-logging
     max-file: "5"
 
 x-db-backend: &db-backend-template
-  image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+  image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
   restart: unless-stopped
   logging: *default-logging
   security_opt:
@@ -52,7 +52,7 @@ x-db-backend: &db-backend-template
     - /var/lib/basetool/db-backend:/var/lib/postgresql/data
 
 x-db-keycloak: &db-keycloak-template
-  image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+  image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
   restart: unless-stopped
   logging: *default-logging
   security_opt:
@@ -250,7 +250,7 @@ x-backend: &backend-template
     - ${BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/internal-truststore.p12:ro
 
 x-redis: &redis-template
-  image: redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+  image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
   command: redis-server --save "60 1" --appendonly yes --appendfsync everysec --maxmemory 768mb --maxmemory-policy noeviction --notify-keyspace-events Egx --loglevel notice --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
   restart: unless-stopped
   logging: *default-logging
@@ -755,7 +755,7 @@ services:
 
   edge:
     profiles: ["prod"]
-    image: nginx/nginx-unprivileged:1.31.9-alpine@sha256:60214a103e6f38e953ff957f34b1f2e97a9db801ab2df3821da955d0fe6cadd6
+    image: nginx/nginx-unprivileged:1.31.10-alpine@sha256:86628f2c9eaa5e84e3b98d25e26563c4a4f9b0ead9cf5656da4731d86e0621de
     container_name: edge
     restart: unless-stopped
     logging: *default-logging
@@ -810,7 +810,7 @@ services:
 
   acme:
     profiles: ["prod"]
-    image: goacme/lego:v5.6.0@sha256:6f1583fc026a455ea46a7a5858c576105bb69c2e2de69db391cab7f14750350c
+    image: goacme/lego:v5.8.1@sha256:accb133902c2ae89f28a7e953458f0291a1a09e87538b071174be5d43411d50b
     container_name: acme
     restart: unless-stopped
     logging: *default-logging
@@ -819,6 +819,8 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:-}
       ACME_HOSTS: ${ACME_HOSTS:-}
+      # Without it lego merges the stored certificate's names into the -d list on renewal.
+      LEGO_FORCE_CERT_DOMAINS: "true"
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]

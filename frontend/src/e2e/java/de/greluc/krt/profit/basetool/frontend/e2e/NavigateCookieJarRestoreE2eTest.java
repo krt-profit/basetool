@@ -51,6 +51,13 @@ class NavigateCookieJarRestoreE2eTest {
   /** A page only a signed-in member reaches; a signed-out request is redirected away from it. */
   private static final String MEMBER_PAGE = "/missions";
 
+  /**
+   * A page without scripts, where the tab waits while the jar is wiped. An app page left open would
+   * meet the lost session with a {@code 401} and {@code X-Reauthenticate} on its own requests and
+   * navigate itself to Keycloak, racing the test's navigations and writing cookies of its own.
+   */
+  private static final String PARKED_PAGE = "about:blank";
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -75,6 +82,8 @@ class NavigateCookieJarRestoreE2eTest {
   /**
    * Wipes the jar of a signed-in context and shows the member page is lost, then wipes it again,
    * restores the snapshot and shows the member page is reached with the session the server kept.
+   *
+   * <p>The page waits on {@link #PARKED_PAGE} from the snapshot until the restored jar is in place.
    */
   @Test
   void aRestoredCookieJarKeepsTheSession() {
@@ -86,6 +95,7 @@ class NavigateCookieJarRestoreE2eTest {
         E2eSupport.login(page, baseUrl, USERNAME, PASSWORD);
         E2eSupport.navigate(page, baseUrl + MEMBER_PAGE);
         assertEquals(MEMBER_PAGE, path(page), "the signed-in context reaches the member page");
+        page.navigate(PARKED_PAGE);
         List<Cookie> jar = context.cookies();
         assertTrue(!jar.isEmpty(), "the signed-in context holds cookies");
 
