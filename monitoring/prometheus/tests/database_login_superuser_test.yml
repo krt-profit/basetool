@@ -1,0 +1,63 @@
+rule_files:
+  - ../alerts/apps.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: loud - the backend logs in as a superuser for five minutes
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_superuser{application="basetool-backend",instance="backend:11271",job="basetool-backend"}'
+        values: "1+0x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: DatabaseLoginSuperuser
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DatabaseLoginSuperuser
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: basetool-backend
+            exp_annotations:
+              summary: "The backend logs in to its database as a PostgreSQL superuser"
+              description: "The backend's database login carries the superuser attribute (REQ-DATA-050), so a compromised backend could create roles, read the cluster's other databases and run COPY ... TO PROGRAM inside db-backend. Either BACKEND_DB_USER in /etc/basetool/basetool.env names the bootstrap superuser of POSTGRES_USER, which is the documented rollback, or the owner role was given SUPERUSER. Point BACKEND_DB_USER at the owner role, run scripts/db-owner-migration.sql in report mode and redeploy (docs/deployment.md, Service database logins). The gauge is read once at startup, so the alert clears only after the backend restarts."
+
+  - name: silent - the backend logs in as its owner role
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_superuser{application="basetool-backend",instance="backend:11271",job="basetool-backend"}'
+        values: "0+0x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DatabaseLoginSuperuser
+        exp_alerts: []
+
+  - name: loud, then silent - a restart onto the owner role clears it
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_superuser{application="basetool-backend",instance="backend:11271",job="basetool-backend"}'
+        values: "1+0x9 0+0x10"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: DatabaseLoginSuperuser
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: basetool-backend
+            exp_annotations:
+              summary: "The backend logs in to its database as a PostgreSQL superuser"
+              description: "The backend's database login carries the superuser attribute (REQ-DATA-050), so a compromised backend could create roles, read the cluster's other databases and run COPY ... TO PROGRAM inside db-backend. Either BACKEND_DB_USER in /etc/basetool/basetool.env names the bootstrap superuser of POSTGRES_USER, which is the documented rollback, or the owner role was given SUPERUSER. Point BACKEND_DB_USER at the owner role, run scripts/db-owner-migration.sql in report mode and redeploy (docs/deployment.md, Service database logins). The gauge is read once at startup, so the alert clears only after the backend restarts."
+      - eval_time: 15m
+        alertname: DatabaseLoginSuperuser
+        exp_alerts: []
+
+  - name: silent - no backend series at all
+    interval: 1m
+    input_series:
+      - series: 'basetool_tracing_enabled{application="basetool-backend"}'
+        values: "1+0x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DatabaseLoginSuperuser
+        exp_alerts: []
