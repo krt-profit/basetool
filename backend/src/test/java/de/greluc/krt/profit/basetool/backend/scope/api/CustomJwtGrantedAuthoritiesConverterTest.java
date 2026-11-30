@@ -36,9 +36,11 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.IngestGatewayPropertie
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientDirectory;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
+import de.greluc.krt.profit.basetool.backend.identity.api.DisabledAccountException;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationService;
+import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.UserRolesChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
@@ -362,6 +364,39 @@ class CustomJwtGrantedAuthoritiesConverterTest {
     converter.convert(jwt);
 
     verify(userReconciliationService, times(1)).syncUser(any(Jwt.class));
+  }
+
+  /**
+   * A departure evicts the cached authorities, so a still-valid token of an account the roster sync
+   * just saw disabled reaches the reconciliation again and is refused (REQ-SEC-088).
+   */
+  @Test
+  void convert_afterTheMemberDeparted_reachesTheReconciliationAgainAndIsRefused() {
+    Jwt jwt = token("session-1", "basetool-frontend", 1_700_000_000L);
+    when(userReconciliationService.syncUser(jwt))
+        .thenReturn(krtMember())
+        .thenThrow(new DisabledAccountException());
+    when(orgUnitMembershipRepository.findAllOnActiveOrgUnitsByIdUserId(USER_ID))
+        .thenReturn(List.of());
+
+    converter.convert(jwt);
+    converter.onMemberDeparted(
+        new MemberDepartedEvent(USER_ID, MemberDepartedEvent.REASON_DISABLED));
+
+    assertThrows(DisabledAccountException.class, () -> converter.convert(jwt));
+    verify(userReconciliationService, times(2)).syncUser(jwt);
+  }
+
+  /** A refused disabled account caches nothing: each of its requests is refused afresh. */
+  @Test
+  void convert_disabledAccount_isRefusedOnEveryRequestAndNothingIsCached() {
+    Jwt jwt = token("session-1", "basetool-frontend", 1_700_000_000L);
+    when(userReconciliationService.syncUser(jwt)).thenThrow(new DisabledAccountException());
+
+    assertThrows(DisabledAccountException.class, () -> converter.convert(jwt));
+    assertThrows(DisabledAccountException.class, () -> converter.convert(jwt));
+
+    verify(userReconciliationService, times(2)).syncUser(jwt);
   }
 
   /** A new login is a new Keycloak session and therefore a miss, whatever the claims say. */

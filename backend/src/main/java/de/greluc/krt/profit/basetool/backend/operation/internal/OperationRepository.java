@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.operation.internal;
 
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -70,19 +70,18 @@ public interface OperationRepository extends JpaRepository<Operation, UUID> {
   Instant findOldestCreatedAtByStatus(@Param("status") OperationStatus status);
 
   /**
-   * Projects the given operations into the summaries the mission module embeds, with the owning org
-   * unit's reference, in one statement.
+   * Projects the given operations into the references a mission shows, their id and name only, in
+   * one statement (REQ-MISSION-034).
    *
    * @param ids the operations
-   * @return the summaries of the operations that exist, in no particular order
+   * @return the references of the operations that exist, in no particular order
    */
   @Query(
       """
-      SELECT new de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationSummary(
-      o.id, o.name, o.description, CAST(o.status AS string), ou.id, ou.name, ou.shorthand, o.version,
-      o.createdAt, o.updatedAt) FROM Operation o LEFT JOIN o.owningOrgUnit ou WHERE o.id IN :ids
+      SELECT new de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto(
+      o.id, o.name) FROM Operation o WHERE o.id IN :ids
       """)
-  List<MissionOperationSummary> findSummaries(@Param("ids") Collection<UUID> ids);
+  List<MissionOperationReferenceDto> findMissionReferences(@Param("ids") Collection<UUID> ids);
 
   /**
    * Pre-fetches the missions of an operation, their participants, and the participants' user

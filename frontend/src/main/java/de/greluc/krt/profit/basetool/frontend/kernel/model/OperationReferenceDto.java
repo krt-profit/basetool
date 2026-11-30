@@ -19,13 +19,15 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.model;
 
-import de.greluc.krt.profit.basetool.frontend.operation.model.OperationDto;
 import java.util.UUID;
 
 /**
- * Frontend mirror of the backend's {@code OperationReferenceDto}. Slim id + name shape used by the
- * mission-detail page's operation-picker dropdown to avoid pulling the full {@link OperationDto}
- * payload for every option.
+ * Frontend mirror of the backend's {@code OperationReferenceDto}: an operation's id and name, as
+ * the mission-detail page's operation picker lists it and as a mission names the operation it
+ * belongs to.
+ *
+ * @param id the operation
+ * @param name the operation's name
  */
 @DtoMirror
 public record OperationReferenceDto(UUID id, String name) {}

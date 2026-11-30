@@ -20,15 +20,16 @@
 package de.greluc.krt.profit.basetool.frontend.mission.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.OperationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
-import de.greluc.krt.profit.basetool.frontend.operation.model.OperationDto;
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * Data transfer record carrying Mission List payload.
  *
- * <p>{@code signedUp} is {@code true} iff the calling member is signed up for the mission.
+ * <p>{@code signedUp} is {@code true} iff the calling member is signed up for the mission. {@code
+ * operation} carries only the id and name of the operation the mission belongs to.
  */
 @DtoMirror
 public record MissionListDto(
@@ -43,7 +44,7 @@ public record MissionListDto(
     Instant plannedEndTime,
     Instant actualEndTime,
     Boolean isInternal,
-    OperationDto operation,
+    OperationReferenceDto operation,
     SquadronReferenceDto owningSquadron,
     String meetingPoint,
     long registeredCount,

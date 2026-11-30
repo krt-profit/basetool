@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
+import de.greluc.krt.profit.basetool.technical.ObservationPrivacy;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadRegistry;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -420,7 +421,7 @@ public class ExchangeRelay {
         | ServiceAccountTokenProvider.ServiceAccountTokenException e) {
       log.warn(
           "Exchange relay to {} could not reach the backend: {}",
-          backendPath,
+          ObservationPrivacy.scrub(backendPath),
           e.getClass().getSimpleName());
       count(OUTCOME_FAILED, context.clientId());
       return Result.failed();
@@ -541,7 +542,7 @@ public class ExchangeRelay {
    * #countContractBroken} once it has checked the answer's contract.
    *
    * @param raw the answer
-   * @param backendPath the backend path, for the log
+   * @param backendPath the backend path, logged without its query and with its ids collapsed
    * @param client the admitted request's registry client id, the counter's {@code client_id}
    * @return the result
    */
@@ -567,7 +568,7 @@ public class ExchangeRelay {
     }
     log.warn(
         "Exchange relay to {} failed: status={} usableBody={}",
-        backendPath,
+        ObservationPrivacy.scrub(backendPath),
         raw.status(),
         node != null);
     if (raw.status() == HttpStatus.UNAUTHORIZED.value()

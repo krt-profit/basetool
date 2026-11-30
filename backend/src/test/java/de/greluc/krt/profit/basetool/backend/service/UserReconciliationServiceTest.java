@@ -39,6 +39,7 @@ import static org.springframework.test.util.ReflectionTestUtils.setField;
 import de.greluc.krt.profit.basetool.backend.identity.api.AccountLinkReservation;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalRoleGrant;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
+import de.greluc.krt.profit.basetool.backend.identity.api.DisabledAccountException;
 import de.greluc.krt.profit.basetool.backend.identity.api.ErasedAccountException;
 import de.greluc.krt.profit.basetool.backend.identity.api.ErasedAccountRegister;
 import de.greluc.krt.profit.basetool.backend.identity.api.IdentityMetricNames;
@@ -191,6 +192,24 @@ class UserReconciliationServiceTest {
     assertTrue(existing.isEnabledInKeycloak());
   }
 
+  /**
+   * The roster sync is the authoritative release: an account Keycloak reports as enabled again has
+   * its lock lifted (REQ-SEC-088).
+   */
+  @Test
+  void theRosterSyncLiftsTheLockOnceKeycloakReportsTheAccountEnabled() {
+    User existing = new User();
+    existing.setId(USER_ID);
+    existing.setEnabledInKeycloak(false);
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(existing));
+
+    userReconciliationService.syncUser(
+        new KeycloakUserDto(USER_ID, "alice", "alice@example.com", true, null));
+
+    assertTrue(existing.isEnabledInKeycloak());
+    verify(userRepository).save(existing);
+  }
+
   /** The roster sync leaves the stored roles as they are. */
   @Test
   void theRosterSyncKeepsTheStoredRoles() {
@@ -251,6 +270,54 @@ class UserReconciliationServiceTest {
       verify(userRepository, never()).save(any(User.class));
       verify(memberCreatedObserver, never()).afterMemberCreated(any());
       verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    /**
+     * A token of an account the roster sync recorded as disabled is refused, and it neither lifts
+     * the lock nor activates or grants anything, even for an admin (REQ-SEC-088).
+     */
+    @Test
+    void refusesTheTokenOfADisabledAccount_andLeavesTheLockInPlace() {
+      Jwt jwt =
+          newJwt(
+              USER_ID.toString(),
+              Map.of("preferred_username", "alice", "email", "alice@example.com"));
+      User disabledAdmin = newUser(USER_ID, "alice");
+      disabledAdmin.setEmail("alice@example.com");
+      disabledAdmin.setApprovalStatus(ApprovalStatus.PENDING);
+      disabledAdmin.setRoles(new HashSet<>(Set.of(codeRole("ADMIN", "Admin"))));
+      disabledAdmin.setEnabledInKeycloak(false);
+      when(userRepository.findById(USER_ID)).thenReturn(Optional.of(disabledAdmin));
+
+      assertThrows(DisabledAccountException.class, () -> userReconciliationService.syncUser(jwt));
+
+      assertFalse(disabledAdmin.isEnabledInKeycloak(), "only the roster sync lifts the lock");
+      assertEquals(
+          ApprovalStatus.PENDING,
+          disabledAdmin.getApprovalStatus(),
+          "a disabled admin is not auto-activated");
+      verify(userRepository, never()).save(any(User.class));
+      verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    /**
+     * A disabled bootstrap subject earns no Admin from its token while no other admin is active
+     * (REQ-SEC-088).
+     */
+    @Test
+    void aDisabledBootstrapSubjectEarnsNoAdminFromItsToken() {
+      Jwt jwt = newJwt(USER_ID.toString(), Map.of("preferred_username", "alice"));
+      User disabled = newUser(USER_ID, "alice");
+      disabled.setEnabledInKeycloak(false);
+      bootstrapSubjects.add(USER_ID);
+      when(userRepository.findById(USER_ID)).thenReturn(Optional.of(disabled));
+
+      assertThrows(DisabledAccountException.class, () -> userReconciliationService.syncUser(jwt));
+
+      assertTrue(disabled.getRoles().isEmpty(), "the bootstrap grant must not run");
+      verify(roleRepository, times(1)).lockByCode(any());
+      verify(userRepository, never()).countOtherActiveHolders(any(), any());
+      verify(userRepository, never()).save(any(User.class));
     }
 
     /**

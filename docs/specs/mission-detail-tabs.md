@@ -585,10 +585,13 @@ their expenses (REQ-SEC-042 holds the same for a refinery order's mission link).
   set. The operation detail hides the new-mission action while payout inputs are frozen and
   refreshes it after payout changes. If a create-form preset is unavailable, the form returns 409
   and keeps the unavailable value selected until the member explicitly picks another option.
-- **Everyone who sees the mission sees its operation.** The detail DTO and the list row embed the
-  linked operation whatever the caller may read of it, resolved for the whole page in one statement
-  (REQ-DATA-003). By owner decision the operation's name is part of the mission and cross-unit by
-  design (REQ-ORG-032); the operation's own page, finances and payouts keep their read gates.
+- **Everyone who sees the mission sees its operation's name.** The detail DTO, the list row and
+  every write response name the linked operation by its id and name only (`operation`, schema
+  `OperationReferenceDto`), the same for every caller, admins included, whatever the caller may read
+  of the operation; the reference is resolved for the whole page in one statement (REQ-DATA-003). By
+  owner decision the operation's name is part of the mission and cross-unit by design
+  (REQ-ORG-032). The operation's description, status, owner, timestamps, version, finances and
+  payouts stay behind the operation's own read gates.
 
 **Acceptance**
 
@@ -602,14 +605,18 @@ their expenses (REQ-SEC-042 holds the same for a refinery order's mission link).
 - [x] The operation picker excludes operations that cannot accept a new link.
 - [x] The edit mode keeps the mission's current operation selected, with its name, when the caller
   may not link to it, and lists a linkable current operation once.
+- [x] A member of another unit who reads a public mission but may not open its operation gets the
+  operation's id and name and no other key of it in the detail and the list row; an admin gets the
+  same two keys.
 
 **Enforced by:** `MissionServiceOperationLinkTest`, `OperationSummaryReaderTest`,
 `OperationPayoutStatusConcurrencyTest`,
 `OperationScopeParityTest`, `OperationModuleContractTest`, `MissionOperationReadNoNPlusOneTest`,
+`MissionOperationReferenceHttpTest`, `MissionEmbeddedOperationWireShapeTest`,
 `MissionDetailPatternRenderTest` · **Code:** `MissionService#requireLinkableOperation`,
-`OperationSummaryReader`, `OperationAccessPolicy`, `OperationService#findAllReference`,
-`MissionPageController` · **Related:** REQ-ORG-003, REQ-ORG-009, REQ-ORG-027, REQ-ORG-032,
-REQ-MISSION-004, REQ-MISSION-011, REQ-SEC-042
+`OperationSummaryReader`, `MissionOperationReferenceDto`, `OperationAccessPolicy`,
+`OperationService#findAllReference`, `MissionPageController` · **Related:** REQ-ORG-003,
+REQ-ORG-009, REQ-ORG-027, REQ-ORG-032, REQ-MISSION-004, REQ-MISSION-011, REQ-SEC-042
 
 ### REQ-MISSION-019 — Mission goals (Ziele) as classified, ordered children
 
