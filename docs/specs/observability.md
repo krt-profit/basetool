@@ -97,14 +97,26 @@ indistinguishable from a real incident (issue #1203). Genuine transport failures
 reset) that *open* the breaker still log at `WARN` — those are the signal that the backend is down.
 
 The backend's `GlobalExceptionHandler` logs every mapped 4xx at `WARN` — method, URI, status, stable
-`code`, `correlationId` — **except a `401 UNAUTHENTICATED`, which logs at `DEBUG`.** A 401 is the
+`code`, `correlationId` — **except a `401 UNAUTHENTICATED` and a routine answer, which log at
+`DEBUG`.** A 401 is the
 expected, non-actionable default for any unauthenticated caller, and the app has no anonymous root
 handler, so the internal-TLS health probe (`blackbox-internal-tls`) alone — it GETs each app root
 every 30 s purely to read the cert-expiry — would emit ~2 WARN lines/minute (≈2 880/day) of pure
 probe noise, with bots, scanners and pre-login navigation adding more. The
 `basetool_http_error_total{code="UNAUTHENTICATED"}` counter is minted at the handler independent of
-log level, so the signal survives for the dashboard/alerts; every other 4xx — including `403
-ACCESS_DENIED`, the security-relevant "authenticated but not allowed" case — stays at `WARN`.
+log level, so the signal survives for the dashboard/alerts.
+
+**A routine answer logs at `DEBUG` too.** It is a refusal that a client polling within its contract
+gets on every pass, declared by its exception through `AppException.routineAnswer()`. The one routine
+answer is the exchange's `403 NOT_BANK_STAFF`: a staff-queue client asks `GET
+/exchange/v1/bank/queue` on every sync for a member who is no bank staff, and the
+[error registry](../exchange/errors.md) tells it to keep asking, because a grant or a request to
+approve can come at any time. At a five-minute sync that is 288 `WARN` lines a day per member with
+the queue switched on. `basetool_exchange_bank_refused_total{reason="not_bank_staff"}` (REQ-OBS-024)
+counts every one of them. An exception may declare a routine answer only for a refusal its module
+counts on a meter of its own. Every other 4xx — including `403 ACCESS_DENIED`, the security-relevant
+"authenticated but not allowed" case — stays at `WARN`. **Enforced by:** `GlobalExceptionHandlerTest`
+(the 401), `DomainRefusalLogLineTest` and `DomainProblemContractTest` (the routine answer).
 
 **A client that closes an SSE stream is not an error, and gets no response at all.** Both long-lived
 endpoints — `/api/v1/live-sync/stream` and `/api/v1/notifications/stream` — hand the container a
@@ -932,7 +944,12 @@ timeout, a buffered body, a rate-limit refusal — quotes the full request.
   & warnings*: the edge's nginx error-log lines in `app="edge"`, anchored on the error log's own
   `YYYY/MM/DD HH:MM:SS [level]` prefix so an access-log line that merely contains "error" is not
   counted, split by severity. Verified against production Loki before the change (~1.1k `[error]`
-  and ~1.2k `[warn]` lines in 24 h).
+  and ~1.2k `[warn]` lines in 24 h). **`AcmeRenewalFailing`** (warning) reads `app="acme"`: it
+  counts the loop's own `acme: run/renew failed` line, written once per failed pass, and fires on
+  the second in 26 hours. `scripts/check-loki-rule-signatures.py` holds it to that verbatim
+  production line and keeps it silent on lego's own `ERROR` line, which would count every failed
+  pass twice. Its filter once named a wording the loop no longer wrote and never fired while every
+  renewal failed — the gap the signature check closes.
 - **PostgreSQL container logs** — ingested with `log_error_verbosity=terse` so `DETAIL`
   lines cannot leak row data. Both instances additionally run
   `log_line_prefix='%m [%p] %q%u@%d/%a '` (2026-07-29) so **every** line is self-attributing:
@@ -1489,11 +1506,11 @@ nothing, so the alert stays silent on a host without one.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the eighteen
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the twenty
   wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `loaner_matrix_sync`,
-  `business_metrics`,
+  `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
@@ -1516,7 +1533,7 @@ nothing, so the alert stays silent on a host without one.
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
-  `job_order_exchange_window`, > 26 h),
+  `job_order_exchange_window` / `loaner_reconcile`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2810,10 +2827,15 @@ Two frontend meters were added by the 2026-08 logging audit:
   but `ClientErrorSpike` counts it only when the page's own code caused it: the recording rules
   `basetool:client_error_own_code:increase1h` / `:increase24h` take every other `kind` from
   `basetool_client_error_total` and `csp_violation` from
-  `basetool_client_csp_violation_total{code_origin=~"self|inline"}`. Extension and browser-translation
-  code (`code_origin` `extension` or `other`) injects stylesheets and Trusted Types policies on every
-  busy hour (196 `style-src-elem` reports in three days of 2026-11, none from our code), so counting
-  it fired the alert on traffic alone; it stays visible on panel 85. Since 2026-10-04 it
+  `basetool_client_csp_violation_total{code_origin="self"}`. Every violation of our own code — an
+  inline script, style or style attribute in a template or inserted by one of our scripts — names
+  our document or script as its source file and is therefore `self` (Chrome and Firefox). Extension
+  and browser-translation code (`code_origin` `extension` or `other`) and code that names no source
+  file at all (`inline`: a stylesheet or Trusted Types policy a browser extension or browser feature
+  injects into the page) produce stylesheet and policy violations on every busy hour (196
+  `style-src-elem` reports in three days of 2026-11, none from our code), so counting them fires the
+  alert on traffic alone, or on a single member's browser; they stay visible on panel 85. Since
+  2026-10-04 it
   also carries the **Trusted Types** violations of the report-only policy (ADR-0239): `message` is
   `require-trusted-types-for` followed by the sink the browser names (`Element innerHTML`, never the
   sample's markup), or `trusted-types` followed by the policy name the CSP does not list (at most 40
@@ -2840,7 +2862,7 @@ Two frontend meters were added by the 2026-08 logging audit:
   Panel 85 on dashboard `07` plots it per hour beside panel 43. `require-trusted-types-for` and
   `trusted-types` are the report-only Trusted Types policy, `script-src-*` / `style-src-*` /
   `img-src` / `connect-src` the enforced one. No alert of its own: `ClientErrorSpike` fires on
-  its `self` and `inline` series and its text points here.
+  its `self` series and its text points here.
 
 The auth surfaces (#1041 item 18) add `basetool_login_total{outcome,reason}` (`SecurityConfig`'s
 OAuth2 success/failure handlers: `outcome` = `success` / `failure`; on failure `reason` =
@@ -3409,6 +3431,18 @@ therefore alerts on:
   self-disabled the way `PrometheusConfigStale` was. The fix is `BASETOOL_MONITORING_ENABLED=true` in the
   host `basetool.env`, which `deploy.sh` reads for this one key since 2026-08 (the unit declares no
   `EnvironmentFile=`); an `Environment=` drop-in on `basetool-deploy.service` still works and wins.
+- **An Alertmanager config nobody re-rendered.** `alertmanager.yml` carries the SMTP and webhook
+  secrets, so it is rendered by hand and no reconcile can apply it; a merged template change stays
+  inert until an operator renders it again. In November 2026 the running file predated both
+  `group_by: ['alertname']` and the 720 h e-mail cadence: one expiring certificate mailed each of
+  nine blackbox jobs every `1h + 5m`, 336 mails in two days. `deploy.sh`'s monitoring reconcile
+  therefore exports `basetool_alertmanager_template_info{template_sha256}` — the sha256 of the
+  template the deployed release carries — and the render recipe (`monitoring/README.md`), once the
+  restart succeeded, writes `basetool_alertmanager_config_rendered_info{template_sha256}` for the
+  template it rendered, both node_exporter textfile gauges. `AlertmanagerConfigNotRendered`
+  (warning) fires when the first has no partner with the same hash for an hour: a template the
+  running file was not rendered from, or a render that was never stamped. Without the deployer's
+  series (reconcile gated off) it stays silent; `MonitoringReconcileDisabled` covers that state.
 - **The deployer's own heartbeat** (since 2026-09-22). Every other deploy alert reads an outcome a
   tick wrote; none could see ticks that stopped happening. `DeployHeartbeatStale` (warning) fires
   when `basetool_deploy_last_stack_healthy_timestamp` — stamped by every tick that finds the stack at
@@ -3680,7 +3714,10 @@ therefore alerts on:
   `deploy.sh`'s reconcile: a merged template change reaches the running process only when an operator
   re-renders the file and restarts `alertmanager.service` (verify `AlertmanagerConfigReloadFailed == 0`
   afterwards). The 2026-09-10 mails spaced exactly `4h + 5m` apart were this gap — the 720 h cadence
-  below had been in git for weeks and not in the process. Since 2026-09-22 CI renders the template
+  below had been in git for weeks and not in the process — and so was the November 2026 storm of one
+  mail per blackbox job every `1h + 5m`. The gap stays, because the secrets keep the render manual,
+  but it is no longer silent: `AlertmanagerConfigNotRendered` (REQ-OBS-014, above) fires an hour
+  after the running file and the deployed template part. Since 2026-09-22 CI renders the template
   the same way (plain `envsubst`, dummy values) and runs `amtool check-config` over the result, and
   it fails when the template gains a placeholder the documented render does not set — which the
   host render would fill with an empty string. The same check runs `promtool check config` over
@@ -3689,19 +3726,30 @@ therefore alerts on:
   `loki -verify-config` over `loki-config.yml`, each in the digest-pinned image
   `docker-compose.monitoring.yml` names (`scripts/check-monitoring-configs.sh`, audit item
   OPS-CI-01); its self-test breaks each file once and must see the matching check fail.
-- **Notification cadence — one mail per event.** Alertmanager has no acknowledged state, so a
-  still-firing alert is re-notified every `repeat_interval` indefinitely. At the original 4 h
-  (warnings) / 1 h (criticals) that is six respectively twenty-four identical mails a day for as long
-  as the condition holds, and an alert that tests a *state* rather than an event never clears on its
-  own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over several days in
-  August 2026. Since 2026-08-16 e-mail repeats at **720 h (30 d)** for both severities, so an event is
-  one mail plus, via `send_resolved: true`, one resolved mail; the hourly reminder for an open
-  critical lives on the **Discord** route instead, where repetition is free. Muting an alert before it
+- **Notification cadence — e-mail only, one reminder a day for a critical.** Alertmanager has no
+  acknowledged state, so a still-firing alert is re-notified every `repeat_interval` indefinitely. At
+  the original 4 h (warnings) / 1 h (criticals) that is six respectively twenty-four identical mails a
+  day for as long as the condition holds, and an alert that tests a *state* rather than an event
+  never clears on its own — `AuditDomainSilenceAnomaly` on the `ROLE` domain demonstrated it over
+  several days in August 2026. A **warning** therefore repeats at **720 h (30 d)**: one mail, plus via
+  `send_resolved: true` one resolved mail. A **critical** repeats by mail **once every 24 h** while it
+  stays open, all its targets in one mail (owner decision 2026-11-29). E-mail is the **only** alert
+  channel — the Discord receiver is removed by the same decision — so an SMTP failure also silences
+  `AlertmanagerNotificationsFailing`; the `Watchdog` heartbeat to healthchecks.io still proves the
+  plane is alive. Muting an alert before it
   resolves is what a time-boxed **Silence** is for, not a shorter `repeat_interval`. The cadence is
   bounded from below by Alertmanager's `--data.retention` — the notification log that remembers
   “already sent”, default 120 h — so the service definition pins `--data.retention=744h`
   (`docker-compose.monitoring.yml`, carried into `alertmanager.container`'s `Exec=`); raising
   one without the other silently degrades the cadence back to the retention window.
+- **One Alertmanager, its HA cluster off.** The plane runs a single Alertmanager, so its gossip
+  cluster has no peer to talk to. The same service definition passes an empty
+  `--cluster.listen-address=`, which turns high-availability mode off: no listener on `:9094`, no
+  wait for gossip to settle, no broadcast queue. With clustering on, the lone instance queued
+  broadcasts nobody received until the queue overflowed and logged
+  `dropping messages because too many are queued` (`component=cluster`) at WARN — the only WARN
+  lines of `mon-alertmanager`. No rule, dashboard or test reads an `alertmanager_cluster_*` series.
+  A second instance would need a listen address and `--cluster.peer` back on both.
 
 **A rule whose metric has no series is a dead alert, and the build says so.** The failure mode this
 requirement exists for has a quieter form than a broken reload: a rule that is syntactically fine,
@@ -3753,6 +3801,8 @@ and bulkhead meters, which had no series at all until then; `Resilience4jMetrics
 groups, incl. `MonitoringReconcileDisabled`) · `monitoring/prometheus/alerts/infrastructure.yml`
 (container guards, incl. `ContainerPidsHigh` + the `changes()`-based `ContainerRestartLoop`) ·
 `monitoring/alertmanager/alertmanager.yml.tmpl` (route grouping + the five root-cause `inhibit_rules`) ·
+`docker-compose.monitoring.yml` → `quadlet/systemd/alertmanager.container` (`--data.retention=744h`,
+`--cluster.listen-address=`; drift fails `generate-quadlet.py --check`) ·
 `monitoring/prometheus/tests/` (`promtool test rules` units, incl. `monitoring_reconcile_disabled_test.yml`,
 `containerrestartloop_changes_test.yml` and `container_start_time_never_started_test.yml`) ·
 `scripts/check-loki-rules.sh` (every Loki rule file parses and every LogQL expression is valid — a group the ruler skips alerts on nothing) ·
@@ -3768,8 +3818,10 @@ read-back and the exporter restart) · `scripts/check-conformance.py` + `.test.s
 `monitoring/prometheus/prometheus.yml` (the `blackbox-exporter` self-metrics scrape job) ·
 `scripts/deploy.sh` + `scripts/lib/container-runtime.sh` (`reconcile_monitoring_reload(s)`
 self-healing restart + the
-`basetool_monitoring_config_applied_timestamp` and `basetool_monitoring_reconcile_disabled` textfile
-metrics) · `scripts/deploy.test.sh` (config-apply / self-heal / reconcile-disabled self-tests) ·
+`basetool_monitoring_config_applied_timestamp`, `basetool_monitoring_reconcile_disabled` and
+`basetool_alertmanager_template_info` textfile metrics; `scripts/lib/deploy-observability.sh`) ·
+`scripts/deploy.test.sh` (config-apply / self-heal / reconcile-disabled / template-hash self-tests) ·
+`monitoring/prometheus/tests/alertmanager_config_not_rendered_test.yml` ·
 `monitoring/grafana/dashboards/13-meta-monitoring.json` (log-pipeline panels) · `monitoring/README.md`
 (alert-response runbook).
 
@@ -4427,13 +4479,27 @@ alerts never carry `source="P4K"`.
 - **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`,
   REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or removes
   (`change="removed"`); `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
-  `concept_mark`, `revision`, `mapping`, `override`, `erasure`; the merges and the daily repair run
-  join with their slices), and every series is registered at zero at start. `LoanerMassRemoval`
-  (`warning`) fires when catalogue triggers (`concept_mark`, `override`, `revision`, `mapping`,
-  `merge`) remove more than 20 loaners within an hour, for 5 minutes; the members' own writes,
-  Exchange writes and erasures do not count. Panel 21 of the row „Loaner" shows the changes per
-  hour by trigger. **Enforced by:** `LoanerReconcileIntegrationTest`,
+  `concept_mark`, `revision`, `mapping`, `override`, `erasure`, `ship_type_merge`, `account_merge`,
+  `repair` — a merge counts the duplicates it drops and the reconcile after it, REQ-HANGAR-041; the
+  daily repair run counts as `repair`), and every series is registered at zero at start.
+  `LoanerMassRemoval` (`warning`) fires when catalogue triggers (`concept_mark`, `override`,
+  `revision`, `mapping`, `ship_type_merge`) remove more than 20 loaners within an hour, for 5
+  minutes; the members' own writes, Exchange writes, account merges and erasures do not count.
+  Panel 21 of the row „Loaner" shows the changes per hour by trigger. **Enforced by:**
+  `LoanerReconcileIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
+  `LoanerAccountMergeIntegrationTest`,
   `tests/loaner_mass_removal_test.yml`.
+- **Loaner repairs.** The daily repair run is the `ScheduledJob` `loaner_reconcile`
+  (`LoanerRepairTask`, REQ-HANGAR-036): executions, duration, last success, the enabled gauge, and
+  items counting the members it checked. It joins `ScheduledJobStale` (more than 26 h).
+  `basetool_loaner_repairs_total{change}` (`LoanerMetrics`) counts the loaners it added
+  (`change="added"`) and removed (`change="removed"`) once each member's repair is committed; both
+  series are registered at zero at start, and the same changes count in
+  `basetool_loaner_changes_total{trigger="repair"}`. `LoanerDriftRepaired` (`warning`) fires as soon
+  as `sum by (change)` of its increase within 24 h is above 0: every trigger reconciles in its own
+  transaction, so any repair is a defect. Panel 22 of the row „Loaner" shows the repairs of the last
+  24 hours. **Enforced by:** `LoanerRepairRunIntegrationTest`, `LoanerRepairRunTest`,
+  `LoanerRepairTaskTest`, `tests/loaner_drift_repaired_test.yml`, `tests/scheduled_job_stale_loaner_reconcile_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first

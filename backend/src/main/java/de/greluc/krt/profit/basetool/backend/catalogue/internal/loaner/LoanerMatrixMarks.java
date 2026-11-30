@@ -22,17 +22,15 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueTriggerEffects;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkCause;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkRecorder.MovedMark;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
+import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -52,10 +50,13 @@ class LoanerMatrixMarks {
 
   private final ShipTypeRepository shipTypes;
   private final P4kCatalogueChange catalogueChange;
+  private final EntityManager entityManager;
 
   /**
    * Brings the stored marks in line with a reading of the revision in force. The caller holds the
-   * loaner-grants lock.
+   * loaner-grants lock. It re-reads only the rows it changed and leaves the rest of the persistence
+   * context managed, so a trigger in the middle of a longer write, a ship-type merge inside a P4K
+   * import, keeps its own rows.
    *
    * @param inForce the revision in force through the current mappings
    * @return the ship types whose concept mark moved, in name order; empty when none did
@@ -73,10 +74,10 @@ class LoanerMatrixMarks {
     }
     Set<UUID> touched = new HashSet<>(marked);
     touched.addAll(cleared);
-    Map<UUID, ShipTypeStatus> before = new HashMap<>();
-    shipTypes
-        .findAllById(touched)
-        .forEach(shipType -> before.put(shipType.getId(), ConceptShips.typeStatus(shipType)));
+    List<MovedMark> before =
+        shipTypes.findAllById(touched).stream()
+            .map(shipType -> new MovedMark(shipType, ConceptShips.typeStatus(shipType)))
+            .toList();
     if (!marked.isEmpty()) {
       shipTypes.changeLoanerMatrixGrants(marked, true);
     }
@@ -84,10 +85,11 @@ class LoanerMatrixMarks {
       shipTypes.changeLoanerMatrixGrants(cleared, false);
     }
     List<MovedMark> moved = new ArrayList<>();
-    for (ShipType shipType : shipTypes.findAllById(touched)) {
-      ShipTypeStatus from = before.get(shipType.getId());
-      if (from != null && ConceptShips.isConceptShip(shipType) != from.isConceptShip()) {
-        moved.add(new MovedMark(shipType, from));
+    for (MovedMark candidate : before) {
+      ShipType shipType = candidate.shipType();
+      entityManager.refresh(shipType);
+      if (ConceptShips.isConceptShip(shipType) != candidate.from().isConceptShip()) {
+        moved.add(candidate);
       }
     }
     moved.sort(

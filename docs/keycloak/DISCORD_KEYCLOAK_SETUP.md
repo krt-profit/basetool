@@ -248,6 +248,8 @@ ambiguity (5xx / timeout / malformed / rate-limited), distinct from a clean 404 
 - A Discord account **in** das-kartell **with** KRT-Mitglied → federation completes, lands the user
   PENDING (admin approval required, T1.3), and writes `discord_user_id`.
 - A Discord account **not** in the guild, or **without** KRT-Mitglied → login denied, no session.
+  The gate records the expected membership denial at INFO. Refresh the displayed page immediately:
+  it should show the same localized HTTP 403. After granting the role, start a new Discord login.
 - If the optional nickname capture (§3d) is configured, the admin approval queue shows the user's
   das-kartell server nickname; otherwise that column stays blank (the login is unaffected either way).
 - Keycloak/SPI logs contain **no** Discord ids, tokens or profile payloads.

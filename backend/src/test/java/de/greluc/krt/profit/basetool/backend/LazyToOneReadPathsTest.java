@@ -101,6 +101,10 @@ import org.springframework.web.context.WebApplicationContext;
  *   <li>Its statement count does not grow between a small and a large seed.
  * </ul>
  *
+ * <p>The squadron-wide missions, refinery-order and inventory lists are narrowed to the measured
+ * seed's own rows, so rows other tests leave in the shared database cannot change what a page
+ * holds.
+ *
  * <p>Seeding and clean-up commit through a {@link TransactionTemplate}; {@link #cleanUp()} removes
  * all seeded data.
  */
@@ -226,14 +230,17 @@ class LazyToOneReadPathsTest {
   private Map<String, Long> measureAll(Seed seed) throws Exception {
     Map<String, Function<Seed, String>> endpoints = new LinkedHashMap<>();
     endpoints.put("GET /missions/{id}", s -> "/api/v1/missions/" + s.missionId);
-    endpoints.put("GET /missions", s -> "/api/v1/missions?page=0&size=50");
-    endpoints.put("GET /refinery-orders/all", s -> "/api/v1/refinery-orders/all?page=0&size=50");
+    endpoints.put("GET /missions", s -> "/api/v1/missions?page=0&size=50&q=" + s.tag);
+    endpoints.put(
+        "GET /refinery-orders/all", s -> "/api/v1/refinery-orders/all?page=0&size=50&q=" + s.tag);
     endpoints.put(
         "GET /refinery-orders/{id}", s -> "/api/v1/refinery-orders/" + s.orderIds.getFirst());
     endpoints.put("GET /refinery-orders/my-orders", s -> "/api/v1/refinery-orders/my-orders");
     endpoints.put("GET /hangar/my-ships", s -> "/api/v1/hangar/my-ships");
     endpoints.put("GET /inventory/my-inventory", s -> "/api/v1/inventory/my-inventory");
-    endpoints.put("GET /inventory/all", s -> "/api/v1/inventory/all?page=0&size=50");
+    endpoints.put(
+        "GET /inventory/all",
+        s -> "/api/v1/inventory/all?page=0&size=50&locationIds=" + s.locationId);
     endpoints.put("GET /materials", s -> "/api/v1/materials?page=0&size=200");
     endpoints.put("GET /materials/{id}", s -> "/api/v1/materials/" + s.rawMaterialIds.getFirst());
     endpoints.put("GET /ship-types", s -> "/api/v1/ship-types?page=0&size=200");
@@ -298,8 +305,9 @@ class LazyToOneReadPathsTest {
   private Seed seed(int rows) {
     Seed seed = new Seed();
     seeds.add(seed);
+    String tag = UUID.randomUUID().toString().substring(0, 8);
+    seed.tag = tag;
     transactionTemplate.executeWithoutResult(status -> {
-      String tag = UUID.randomUUID().toString().substring(0, 8);
       User admin = newUser("lazy-admin-" + tag, seed);
       seed.adminId = admin.getId();
 
@@ -427,6 +435,10 @@ class LazyToOneReadPathsTest {
 
   /** The ids one {@link #seed(int)} call created, and how to remove them again. */
   private final class Seed {
+
+    /** The fragment every seeded name carries, the search term of the squadron-wide lists. */
+    private String tag;
+
     private UUID adminId;
     private UUID cityId;
     private UUID locationId;

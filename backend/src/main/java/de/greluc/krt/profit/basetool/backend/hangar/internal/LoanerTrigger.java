@@ -54,7 +54,16 @@ enum LoanerTrigger {
   OVERRIDE,
 
   /** The account erasure, which deletes the member's ships and loaners with them. */
-  ERASURE;
+  ERASURE,
+
+  /** A merge of two ship types of one game ship (REQ-DATA-042). */
+  SHIP_TYPE_MERGE,
+
+  /** An administrator's merge of two accounts of one member (REQ-SEC-046). */
+  ACCOUNT_MERGE,
+
+  /** The daily repair run, which reconciles every member as a safety net. */
+  REPAIR;
 
   /**
    * Returns the reconcile trigger a catalogue trigger is.
@@ -68,6 +77,7 @@ enum LoanerTrigger {
       case OVERRIDE -> OVERRIDE;
       case REVISION -> REVISION;
       case MAPPING -> MAPPING;
+      case SHIP_TYPE_MERGE -> SHIP_TYPE_MERGE;
     };
   }
 

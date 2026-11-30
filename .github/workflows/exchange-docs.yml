@@ -75,8 +75,8 @@ jobs:
 
       - name: reference / Add the pinned Redoc bundle
         env:
-          REDOC_VERSION: 3.1.0
-          REDOC_INTEGRITY: sha512-hYsN0ABpoDAPE2+A+mNvs6DDTzhPlJaIeJK2jCFgvxtiXHpWzBXqNBWWKUNq/VLBMZGnyT4qiQnODVWEX031uQ==
+          REDOC_VERSION: 3.2.0
+          REDOC_INTEGRITY: sha512-RWN9p/BdulGe+Khbo4HrfOC7cZWtLjwBCgeO0O2TNeN7/NljlQ/mPfc0mbANLybHELR8yL9FVlUCbBOs+0CJQg==
         run: |
           set -euo pipefail
           mkdir -p build/redoc

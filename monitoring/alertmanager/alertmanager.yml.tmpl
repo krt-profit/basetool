@@ -22,19 +22,9 @@ route:
       continue: false
     - matchers:
         - severity = "critical"
-      receiver: 'discord'
-      group_wait: 0s
-      repeat_interval: 1h
-      continue: true
-    - matchers:
-        - alertname = "AlertmanagerNotificationsFailing"
-      receiver: 'discord'
-      repeat_interval: 1h
-      continue: false
-    - matchers:
-        - severity = "critical"
       receiver: 'email'
       group_wait: 0s
+      repeat_interval: 24h
       continue: false
 
 receivers:
@@ -47,11 +37,6 @@ receivers:
     webhook_configs:
       - url: '${HEARTBEAT_URL}'
         send_resolved: false
-
-  - name: 'discord'
-    discord_configs:
-      - webhook_url: '${DISCORD_WEBHOOK_URL}'
-        send_resolved: true
 
 inhibit_rules:
 

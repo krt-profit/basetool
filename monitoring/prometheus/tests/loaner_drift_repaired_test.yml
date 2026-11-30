@@ -1,0 +1,72 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - the repair run added a missing loaner
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_repairs_total{change="added"}'
+        values: "0x10 1x60"
+      - series: 'basetool_loaner_repairs_total{change="removed"}'
+        values: "0x70"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LoanerDriftRepaired
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              change: added
+            exp_annotations:
+              summary: "Loaner drift repaired (added)"
+              description: "The daily loaner repair run (loaner_reconcile) found members whose loaners did not match their ships under the applied loaner matrix within the last 24 hours and repaired them (added loaners). Every trigger reconciles in its own transaction, so a difference is a defect: a write path that changes a member's ships without reconciling, or a reconcile that failed. Filter the audit log by HANGAR_LOANERS_RECONCILED with trigger=REPAIR for the members and types, then find the write that preceded it on those members."
+
+  - name: fires - the repair run removed a loaner no ship grants
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_repairs_total{change="added"}'
+        values: "0x70"
+      - series: 'basetool_loaner_repairs_total{change="removed"}'
+        values: "0x10 3x60"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LoanerDriftRepaired
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              change: removed
+            exp_annotations:
+              summary: "Loaner drift repaired (removed)"
+              description: "The daily loaner repair run (loaner_reconcile) found members whose loaners did not match their ships under the applied loaner matrix within the last 24 hours and repaired them (removed loaners). Every trigger reconciles in its own transaction, so a difference is a defect: a write path that changes a member's ships without reconciling, or a reconcile that failed. Filter the audit log by HANGAR_LOANERS_RECONCILED with trigger=REPAIR for the members and types, then find the write that preceded it on those members."
+
+  - name: silent - a run that repaired nothing
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_repairs_total{change="added"}'
+        values: "0x70"
+      - series: 'basetool_loaner_repairs_total{change="removed"}'
+        values: "0x70"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LoanerDriftRepaired
+        exp_alerts: []
+
+  - name: resolves - a repair more than a day ago
+    interval: 10m
+    input_series:
+      - series: 'basetool_loaner_repairs_total{change="added"}'
+        values: "0x6 2x300"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: LoanerDriftRepaired
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              change: added
+            exp_annotations:
+              summary: "Loaner drift repaired (added)"
+              description: "The daily loaner repair run (loaner_reconcile) found members whose loaners did not match their ships under the applied loaner matrix within the last 24 hours and repaired them (added loaners). Every trigger reconciles in its own transaction, so a difference is a defect: a write path that changes a member's ships without reconciling, or a reconcile that failed. Filter the audit log by HANGAR_LOANERS_RECONCILED with trigger=REPAIR for the members and types, then find the write that preceded it on those members."
+      - eval_time: 26h
+        alertname: LoanerDriftRepaired
+        exp_alerts: []

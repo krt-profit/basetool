@@ -107,6 +107,17 @@ groups:
           summary: "Alertmanager config reload failed"
           description: "Alertmanager is running the LAST-GOOD config because the most recent reload failed — routing/receiver changes are NOT active and alerts may be misrouted. Check the rendered alertmanager.yml with `amtool check-config`."
 
+      - alert: AlertmanagerConfigNotRendered
+        expr: |
+          basetool_alertmanager_template_info
+            unless on (template_sha256) basetool_alertmanager_config_rendered_info
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager is not running the config template the release carries"
+          description: "The running alertmanager.yml was not rendered from the deployed template (sha256 {{ $labels.template_sha256 }}), or its render was never stamped. Grouping, repeat intervals, routes and inhibitions from git are not live — a stale file can mail every job separately every hour. Re-render it per monitoring/README.md → Re-rendering the Alertmanager config; the recipe's last step writes /var/lib/basetool/textfile/alertmanager-rendered.prom with the hash it rendered from."
+
       - alert: NodeTextfileScrapeError
         expr: node_textfile_scrape_error == 1
         for: 10m

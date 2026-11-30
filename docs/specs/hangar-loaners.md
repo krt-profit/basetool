@@ -10,10 +10,11 @@ catalogue side ([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md)) reads the 
 revisions, resolves its texts and applies a revision as a whole; it offers the narrow read
 `LoanerGrants` (REQ-HANGAR-032). This spec is the member side: which loaners a member holds, the
 rows the system keeps for them, the reconciler that keeps the rows equal to the grant rule at every
-trigger, the dry run of a pending revision, and the loaner entry of „Meine Schiffe" and the admin
-member hangar (REQ-HANGAR-042). The other surfaces that show and use loaners (the unit overview,
-the missions, the import, the Exchange's loaner routes) join this spec with their slices; until
-then a loaner row reads there as a ship of its type with the origin `LOANER`.
+trigger, the dry run of a pending revision, the loaners through the account and
+ship-type merges, and the loaner entry of „Meine Schiffe" and the admin member hangar
+(REQ-HANGAR-042). The other surfaces that show and use loaners (the unit overview, the
+missions, the import, the Exchange's loaner routes) join this spec with their slices;
+until then a loaner row reads there as a ship of its type with the origin `LOANER`.
 
 ## Requirements
 
@@ -97,23 +98,39 @@ and applies the difference to their loaner rows, synchronously in the transactio
   erasure deletes the member's loaners with the ships (`ERASURE`, counted, no reconcile).
 - **Catalogue triggers**, each reconciling every member who holds a loaner or a ship of a type that
   grants one: a concept mark moved by the P4K import or by a P4K review attaching a GUID
-  (`CONCEPT_MARK`), a concept-ship override (`OVERRIDE`), a revision applied (`REVISION`) and a
-  mapping edit (`MAPPING`). The catalogue announces each trigger once at its end through the
-  `@ObserverSpi` `LoanerGrantsObserver`, after its `ShipTypeStatusObserver`s
-  (`CatalogueTriggerEffects`).
+  (`CONCEPT_MARK`), a concept-ship override (`OVERRIDE`), a revision applied (`REVISION`), a
+  mapping edit (`MAPPING`) and a ship-type merge (`SHIP_TYPE_MERGE`, REQ-HANGAR-041). The catalogue
+  announces each trigger once at its end through the `@ObserverSpi` `LoanerGrantsObserver`, after
+  its `ShipTypeStatusObserver`s (`CatalogueTriggerEffects`).
+- **The account merge** reconciles the surviving account once the ships moved (`ACCOUNT_MERGE`,
+  REQ-HANGAR-041).
+- **The daily repair run** (`REPAIR`), a safety net: the scheduled job `loaner_reconcile`
+  (`LoanerRepairTask`, daily at 03:30 UTC, `app.hangar.loaner-reconcile.cron`, switched off with
+  `app.hangar.loaner-reconcile.enabled=false`) reconciles every member who holds a loaner or a ship
+  of a type that grants one; no other member's loaners can differ from the grant rule. It takes
+  them member by member, each in a transaction of its own under the member-side locks below, so
+  it never holds the loaner-grants lock for longer than one member. Any loaner it adds or removes
+  is a difference no trigger reconciled, hence a defect: it is repaired, audited as the system
+  actor with `trigger=REPAIR`, counted and alerted (REQ-OBS-011). A removed assigned loaner leaves
+  its unit with `LOANER_ENDED` as every removal does; the member gets no catalogue notice. A member
+  whose repair fails is skipped and logged, and the run fails after the others.
 - **Locks.** Two advisory levels come before any ship row: the global loaner-grants lock (`LOAN`),
   taken exclusively by every catalogue trigger and in shared mode by every member-side write above,
   then the per-member loaner locks (`LNRM`), in ascending key order, the member's id hashed into
   the key. A member-side write takes both at its start and waits, so a ship added or retyped while
-  a concept mark is set reads the mark as the trigger commits it; the account erasure takes them
-  before the account rows (`PreparedUserErasureParticipant`). An edit of a loaner's location,
-  fitted mark or unit takes neither. A catalogue trigger takes no member lock; the P4K import takes
-  the global lock at its end, after its GUID writes, and reads the marks fresh.
+  a concept mark is set reads the mark as the trigger commits it; the account erasure and the
+  account merge take them before the account rows (`PreparedUserErasureParticipant`,
+  `PreparedUserReassignmentParticipant`). An edit of a loaner's location, fitted mark or unit takes
+  neither. A catalogue trigger takes no member lock; the P4K import takes the global lock at its
+  end, after its GUID writes, and reads the marks fresh, unless a ship-type merge of the run took it
+  earlier (REQ-HANGAR-041).
 - **Audit.** One `HANGAR_LOANERS_RECONCILED` per member and reconcile that changed something,
   target the member, no subject, details `trigger`, `added` and `removed` (ship-type ids) and
-  `detachedUnits`; the actor is whoever started the trigger, `system` for an automatic revision.
+  `detachedUnits`; the actor is whoever started the trigger, `system` for an automatic revision
+  and for the repair run.
   The causing catalogue event (`CATALOGUE_P4K_APPLIED`, `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`,
-  `CATALOGUE_LOANER_REVISION_APPLIED`, the `CATALOGUE_LOANER_TEXT_*` events of a mapping write)
+  `CATALOGUE_LOANER_REVISION_APPLIED`, the `CATALOGUE_LOANER_TEXT_*` events of a mapping write,
+  `CATALOGUE_SHIP_TYPE_MERGED`)
   carries the totals `members`, `loanersAdded` and `loanersRemoved`; every text of one confirmation
   by selection carries the totals of its one reconcile.
 - **Notice.** Each member a catalogue trigger touched hears once, with `HANGAR_CHANGED_BY_CATALOGUE`
@@ -123,7 +140,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   notice.
 - **Monitoring.** `basetool_loaner_changes_total{trigger,change}` counts every loaner added or
   removed; the alert `LoanerMassRemoval` fires when catalogue triggers remove more than 20 loaners
-  within an hour (REQ-OBS-011).
+  within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
+  `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
 - **Live update.** Every member whose loaners changed gets a refresh of `hangar:{member}` after the
   commit, and the units of the added loaners a refresh of their overviews (REQ-FE-001).
 
@@ -138,15 +156,27 @@ and applies the difference to their loaner rows, synchronously in the transactio
 - [x] A P4K GUID arriving on a matrix-marked type ends its loaners with the cause `P4K`; one leaving
   brings them back.
 - [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock.
+- [x] The repair run gives a drifted member a missing loaner and ends a stray one, releasing its
+  unit with `LOANER_ENDED`, as the system actor with `trigger=REPAIR`, counted as repairs and as
+  changes of the trigger `repair`, without a catalogue notice.
+- [x] The repair run writes, counts and notifies nothing for a member whose loaners match.
+- [x] A member whose repair fails is skipped; the others are repaired and counted, then the run
+  fails.
+- [x] The run records as `loaner_reconcile` with the members it checked as items and publishes its
+  enabled gauge; `ScheduledJobStale` and `LoanerDriftRepaired` fire and stay silent as stated.
 
-**Enforced by:** `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
+**Enforced by:** `LoanerReconcileIntegrationTest`, `LoanerRepairRunIntegrationTest`,
+`LoanerRepairRunTest`, `LoanerRepairTaskTest`, `P4kConceptMarksIntegrationTest`,
 `LoanerLocksIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `ShipTypeConceptOverrideServiceTest`, `HangarChangedByCatalogueNoticeWordingTest`,
-`ShipLeftMissionNoticeWordingTest`, `tests/loaner_mass_removal_test.yml` · **Code:**
-`hangar/internal/LoanerHoldings`, `hangar/internal/LoanerPlanner`, `hangar/internal/LoanerLocks`,
-`hangar/internal/MemberLoaners`, `hangar/internal/HangarCatalogueLoaners`,
-`hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
-`catalogue/internal/CatalogueTriggerEffects`, `catalogue/internal/P4kConceptMarks` · **ADR:**
+`ShipLeftMissionNoticeWordingTest`, `tests/loaner_mass_removal_test.yml`,
+`tests/loaner_drift_repaired_test.yml`, `tests/scheduled_job_stale_loaner_reconcile_test.yml` ·
+**Code:** `hangar/internal/LoanerHoldings`, `hangar/internal/LoanerPlanner`,
+`hangar/internal/LoanerLocks`, `hangar/internal/MemberLoaners`,
+`hangar/internal/HangarCatalogueLoaners`, `hangar/internal/LoanerRepairRun`,
+`hangar/internal/LoanerRepairTask`, `hangar/internal/LoanerMetrics`,
+`catalogue/api/LoanerGrantsObserver`, `catalogue/internal/CatalogueTriggerEffects`,
+`catalogue/internal/P4kConceptMarks` · **ADR:**
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners
@@ -168,6 +198,62 @@ counts.
 **Code:** `catalogue/api/LoanerImpactPreview`, `hangar/internal/HangarLoanerPreview`,
 `catalogue/internal/loaner/LoanerMatrixOverviewService`,
 `frontend/.../templates/catalogue/fragments/loaner-revisions.html` · **ADR:**
+[ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
+
+### REQ-HANGAR-041 — A merge carries the loaners over, and a duplicate goes
+
+The account merge (REQ-SEC-046) and the ship-type merge (REQ-DATA-042) carry a loaner over with
+its location, fitted mark, unit and mission assignment. Where a merge would leave one member two
+loaners of one type, which the partial unique index refuses, the loaner the member already holds
+stays and the one the merge moves goes, before any row moves: it leaves its mission units with the
+gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`, and is recorded and counted as every
+loaner the reconciler removes (`LoanerMerges`, `LoanerHoldings#dropDuplicates`). The hide marks
+follow the merges with the slice that brings them.
+
+- **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
+  takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the
+  account rows. Before the ships move it drops the source's loaners of the types the target holds;
+  the source's other loaners move with its ships. The target is reconciled afterwards
+  (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source
+  account, whose row it was, with `trigger=ACCOUNT_MERGE`; `USER_MERGED` counts the own ships moved
+  under `ship.owner_id` and the loaners moved and dropped under `ship.owner_id.loaners` and
+  `ship.owner_id.loaners.dropped`.
+- **Ship-type merge.** The merge is a catalogue trigger: `ShipTypeMergeService` takes the
+  loaner-grants lock exclusively before it locks a ship-type row, so a P4K import that merges twins
+  holds it from its first merge on. `HangarShipTypeReferences` drops the merged type's loaners whose
+  member already holds one of the survivor and moves the rest onto the survivor, each in
+  `HANGAR_SHIP_CATALOGUE_REASSIGNED` with `loaner=true`; a dropped one is in
+  `HANGAR_LOANERS_RECONCILED` with `trigger=SHIP_TYPE_MERGE` and the merged type in `removed`.
+  Once every module moved its references, the revision in force is read through the moved mappings
+  (`LoanerMatrixApplications#shipTypesMerged`): the survivor takes the merged type's share of the
+  concept mark (`loaner_matrix_grants`, REQ-HANGAR-032), a mark that moves is recorded with the
+  cause `MATRIX` and moves the survivor's ships as REQ-P4K-081 does, and every affected member is
+  reconciled (`SHIP_TYPE_MERGE`) and told once (REQ-HANGAR-030). `CATALOGUE_SHIP_TYPE_MERGED`
+  carries the totals `members`, `loanersAdded` and `loanersRemoved` of that reconcile.
+- **Monitoring.** Both count in `basetool_loaner_changes_total` (`ship_type_merge`,
+  `account_merge`); `LoanerMassRemoval` counts the ship-type merge among the catalogue triggers and
+  leaves the account merge out (REQ-OBS-011).
+
+**Acceptance**
+
+- [x] An account merge moves a loaner only the source held with its state and assignment, keeps the
+  target's of a type both held and drops the source's, with the gap notice when it was assigned;
+  the target is reconciled afterwards.
+- [x] `USER_MERGED` counts the loaners moved and dropped, and the dropped one is in
+  `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`.
+- [x] A ship-type merge moves a loaner of the merged type onto the survivor with its state and
+  assignment, and drops it where the member holds one of the survivor, with the gap notice when it
+  was assigned.
+- [x] A merged granting type hands its matrix mark to the survivor, whose holders then hold its
+  loaners.
+- [x] Both merges take the loaner locks before any ship row.
+
+**Enforced by:** `LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
+`tests/loaner_mass_removal_test.yml` · **Code:** `hangar/internal/LoanerMerges`,
+`hangar/internal/HangarUserReassignment`, `hangar/internal/HangarShipTypeReferences`,
+`hangar/internal/LoanerHoldings`, `catalogue/internal/ShipTypeMergeService`,
+`catalogue/internal/loaner/LoanerMatrixApplications`,
+`catalogue/internal/loaner/LoanerMatrixMarks` · **ADR:**
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-042 — A loaner shows in „Meine Schiffe" and the admin member hangar

@@ -27,10 +27,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Reacts to a catalogue trigger that may have changed which loaners the members' ships grant,
  * inside the trigger's transaction and after its {@link ShipTypeStatusObserver}s (REQ-HANGAR-036):
- * a concept mark moved by the P4K import or an override, a revision applied, a mapping edit. Each
- * trigger calls every observer once, holding the loaner-grants lock exclusively ({@link
- * ShipTypeRepository#lockLoanerGrants()}). Implemented by the hangar, which keeps the loaners;
- * every implementation joins the caller's transaction ({@code MANDATORY}).
+ * a concept mark moved by the P4K import or an override, a revision applied, a mapping edit, a
+ * ship-type merge (REQ-HANGAR-041). Each trigger calls every observer once, holding the
+ * loaner-grants lock exclusively ({@link ShipTypeRepository#lockLoanerGrants()}). Implemented by
+ * the hangar, which keeps the loaners; every implementation joins the caller's transaction ({@code
+ * MANDATORY}).
  */
 @ObserverSpi
 public interface LoanerGrantsObserver {
