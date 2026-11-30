@@ -206,15 +206,20 @@ the bytes are UTF-8 without a byte order mark.
 - [x] The file reads `Deal,Monat,…\r\n` followed by one CRLF-terminated record per deal.
 - [x] A field with a comma, quote, CR/LF round-trips through RFC 4180 quoting.
 - [x] Backend and frontend send `text/csv` with `charset=UTF-8` and `header=present`.
+- [x] The file stays lossless — a formula-like cell keeps its text, with no added apostrophe or tab
+  — and the page that offers it shows, at the download, the hint to import it as text
+  (REQ-PUR-023).
 
 **Enforced by:** `PurchasingReportServiceTest`, `PurchasingReportControllerTest`,
-`PurchasingProxyControllerTest` · **Code:** `purchasing/internal/PurchasingReportService`,
-`purchasing/web/PurchasingReportController`, `frontend/purchasing/web/PurchasingProxyController`
+`PurchasingProxyControllerTest`, `PurchasingTemplateRenderTest` · **Code:**
+`purchasing/internal/PurchasingReportService`, `purchasing/web/PurchasingReportController`,
+`frontend/purchasing/web/PurchasingProxyController`,
+`frontend/templates/purchasing/fragments/purchasing-csv-download.html`
 
 ## Out of scope
 
 - **Spreadsheet behaviour.** RFC 4180 does not define how a spreadsheet opens a file; REQ-PUR-023
-  names the supported import workflow.
+  names the supported import workflow, and the hint at the download points members to it.
 - **Exchange documents** (`/exchange/v1/openapi.json`, `/exchange/v1/schemas/*`) are served inline,
   not downloaded, and follow REQ-XCH-011.
 
