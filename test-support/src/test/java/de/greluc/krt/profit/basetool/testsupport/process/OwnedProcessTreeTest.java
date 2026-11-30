@@ -179,9 +179,10 @@ class OwnedProcessTreeTest {
    * @return the handle, registered for cleanup after the test
    * @throws IOException if the PID file cannot be read
    * @throws InterruptedException if the wait is interrupted
+   * @throws NumberFormatException if the PID file does not hold a {@code long}
    */
   private @NotNull ProcessHandle awaitPid(@NotNull Path pidDir, int depth)
-      throws IOException, InterruptedException {
+      throws IOException, InterruptedException, NumberFormatException {
     Path pidFile = pidDir.resolve("pid-" + depth);
     long deadline = System.nanoTime() + STARTUP.toNanos();
     while (!Files.exists(pidFile)) {

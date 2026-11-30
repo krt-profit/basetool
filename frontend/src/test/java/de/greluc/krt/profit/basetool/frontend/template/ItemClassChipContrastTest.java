@@ -140,8 +140,9 @@ class ItemClassChipContrastTest {
    *
    * @param hex the colour
    * @return its red, green and blue channels in 0..255
+   * @throws NumberFormatException when the text after {@code #} is not a hexadecimal {@code int}
    */
-  private static double[] rgb(String hex) {
+  private static double[] rgb(String hex) throws NumberFormatException {
     int v = Integer.parseInt(hex.substring(1), 16);
     return new double[] {(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff};
   }

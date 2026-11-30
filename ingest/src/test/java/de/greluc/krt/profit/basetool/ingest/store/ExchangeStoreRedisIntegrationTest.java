@@ -484,7 +484,7 @@ class ExchangeStoreRedisIntegrationTest {
         .isEqualTo(
             template.opsForZSet().range(ExchangeBudget.memberScope("a", "m1"), 0, -1).stream()
                 .filter(entry -> entry.startsWith(ExchangeIdempotency.PREFIX))
-                .mapToLong(entry -> Long.parseLong(entry.substring(entry.lastIndexOf('|') + 1)))
+                .mapToLong(ExchangeStoreRedisIntegrationTest::chargeOf)
                 .sum());
     assertThat(template.opsForZSet().range(ExchangeBudget.memberScope("a", "m1"), 0, -1))
         .hasSize(20);
@@ -768,10 +768,22 @@ class ExchangeStoreRedisIntegrationTest {
    *
    * @param scope the budget set
    * @return the bytes it counts, zero when it holds nothing
+   * @throws NumberFormatException when the stored total is not a {@code long}
    */
-  private long total(@NotNull String scope) {
+  private long total(@NotNull String scope) throws NumberFormatException {
     String value = template.opsForValue().get(ExchangeBudget.sum(scope));
     return value == null ? 0L : Long.parseLong(value);
+  }
+
+  /**
+   * Returns the bytes one budget entry is charged with.
+   *
+   * @param entry {@code <key>|<charge>}
+   * @return the charge
+   * @throws NumberFormatException when the charge is not a {@code long}
+   */
+  private static long chargeOf(@NotNull String entry) throws NumberFormatException {
+    return Long.parseLong(entry.substring(entry.lastIndexOf('|') + 1));
   }
 
   /**
