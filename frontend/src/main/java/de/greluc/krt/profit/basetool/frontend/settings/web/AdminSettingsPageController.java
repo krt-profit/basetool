@@ -101,13 +101,17 @@ public class AdminSettingsPageController {
         SectionFallback.load(
             log,
             "age-yellow-days",
-            () -> readSetting(SystemSetting.JOB_ORDER_AGE_YELLOW_DAYS, Integer::parseInt),
+            () ->
+                readSetting(
+                    SystemSetting.JOB_ORDER_AGE_YELLOW_DAYS, AdminSettingsPageController::days),
             new LoadedSetting<>(30, 0L));
     LoadedSetting<Integer> red =
         SectionFallback.load(
             log,
             "age-red-days",
-            () -> readSetting(SystemSetting.JOB_ORDER_AGE_RED_DAYS, Integer::parseInt),
+            () ->
+                readSetting(
+                    SystemSetting.JOB_ORDER_AGE_RED_DAYS, AdminSettingsPageController::days),
             new LoadedSetting<>(90, 0L));
     LoadedSetting<String> rounding =
         SectionFallback.load(
@@ -153,13 +157,27 @@ public class AdminSettingsPageController {
   }
 
   /**
+   * Converts a stored age threshold into the days the form shows.
+   *
+   * @param stored the stored value, e.g. {@code 30}
+   * @return the threshold in days
+   * @throws NumberFormatException when the stored value is not an {@code int}; the section then
+   *     shows its default
+   */
+  private static int days(String stored) throws NumberFormatException {
+    return Integer.parseInt(stored);
+  }
+
+  /**
    * Converts the stored transfer-fee fraction into the percentage the form shows.
    *
    * @param fraction the stored fraction, e.g. {@code 0.005}
    * @return the percentage without trailing zeros and with a non-negative scale, e.g. {@code 0.5}
+   * @throws NumberFormatException when the stored value is not a decimal number; the section then
+   *     shows its default
    */
   @NotNull
-  private static BigDecimal toPercent(@NotNull String fraction) {
+  private static BigDecimal toPercent(@NotNull String fraction) throws NumberFormatException {
     BigDecimal percent = new BigDecimal(fraction).multiply(ONE_HUNDRED).stripTrailingZeros();
     return percent.scale() < 0 ? percent.setScale(0, RoundingMode.UNNECESSARY) : percent;
   }

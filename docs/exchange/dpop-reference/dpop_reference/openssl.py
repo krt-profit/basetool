@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import functools
 import glob
 import importlib.util
 import os
@@ -26,9 +27,6 @@ _OPENSSL_3 = 0x30000000
 _EVP_PKEY_EC = 408
 _BIO_CTRL_INFO = 3
 _P256_GROUPS = {b"prime256v1", b"P-256", b"secp256r1"}
-
-_lib: ctypes.CDLL | None = None
-_load_error: str | None = None
 
 
 def _candidates() -> list[str]:
@@ -101,11 +99,15 @@ def libcrypto() -> ctypes.CDLL:
     Raises:
         DpopKeyError: if no OpenSSL 3 libcrypto can be loaded.
     """
-    global _lib, _load_error
-    if _lib is not None:
-        return _lib
-    if _load_error is not None:
-        raise DpopKeyError(_load_error)
+    loaded = _load()
+    if isinstance(loaded, str):
+        raise DpopKeyError(loaded)
+    return loaded
+
+
+@functools.cache
+def _load() -> ctypes.CDLL | str:
+    """Loads the first OpenSSL 3 libcrypto of the candidates, or returns why none could be."""
     problems = []
     for candidate in _candidates():
         try:
@@ -117,10 +119,8 @@ def libcrypto() -> ctypes.CDLL:
         if lib.OpenSSL_version_num() < _OPENSSL_3:
             problems.append(f"{candidate}: older than OpenSSL 3")
             continue
-        _lib = lib
         return lib
-    _load_error = "no OpenSSL 3 libcrypto found" + (f" ({'; '.join(problems)})" if problems else "")
-    raise DpopKeyError(_load_error)
+    return "no OpenSSL 3 libcrypto found" + (f" ({'; '.join(problems)})" if problems else "")
 
 
 def _fail(what: str) -> DpopKeyError:

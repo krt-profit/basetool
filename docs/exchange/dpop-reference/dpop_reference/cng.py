@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import ctypes
+import functools
 import hashlib
 import struct
 import sys
@@ -30,19 +31,16 @@ _OK = 0
 _BAD_SIGNATURE = 0x80090006
 _MISSING_KEY = {0x80090016, 0x8009000D}
 
-_lib: ctypes.WinDLL | None = None
 _platform_available: bool | None = None
 
 
+@functools.cache
 def _ncrypt() -> ctypes.WinDLL:
     """Loads ``ncrypt.dll`` once and declares the functions used here.
 
     Raises:
         DpopKeyError: if this is not Windows or the library cannot be loaded.
     """
-    global _lib
-    if _lib is not None:
-        return _lib
     if sys.platform != "win32":
         raise DpopKeyError("Windows CNG is available on Windows only")
     try:
@@ -69,7 +67,6 @@ def _ncrypt() -> ctypes.WinDLL:
         function = getattr(lib, name)
         function.restype = status
         function.argtypes = argtypes
-    _lib = lib
     return lib
 
 

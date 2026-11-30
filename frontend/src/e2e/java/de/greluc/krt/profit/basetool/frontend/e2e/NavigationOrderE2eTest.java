@@ -170,12 +170,12 @@ class NavigationOrderE2eTest {
         expected);
   }
 
-  private static int orderVersion(Page page) {
+  private static int orderVersion(Page page) throws NumberFormatException {
     return Integer.parseInt(
         page.locator("[data-favourites-state]").getAttribute("data-order-member-version"));
   }
 
-  private static int favouritesVersion(Page page) {
+  private static int favouritesVersion(Page page) throws NumberFormatException {
     return Integer.parseInt(page.locator("[data-favourites-state]").getAttribute("data-version"));
   }
 

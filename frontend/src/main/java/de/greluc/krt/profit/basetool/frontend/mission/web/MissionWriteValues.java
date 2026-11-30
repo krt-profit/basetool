@@ -107,7 +107,7 @@ final class MissionWriteValues {
    * @throws NumberFormatException when the value is neither a number nor numeric text
    */
   @NotNull
-  static Long versionOrZero(@Nullable Object raw) {
+  static Long versionOrZero(@Nullable Object raw) throws NumberFormatException {
     if (raw == null) {
       return 0L;
     }

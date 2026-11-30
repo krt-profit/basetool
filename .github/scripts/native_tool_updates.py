@@ -669,6 +669,15 @@ def _check_proposal(failures: list[str]) -> None:
         failures.append("body: the security release is not marked")
 
 
+def _refuses(call: Callable[[], object]) -> bool:
+    """Return whether ``call`` raises ``UpdateError``."""
+    try:
+        call()
+    except UpdateError:
+        return True
+    return False
+
+
 def _check_selection(failures: list[str]) -> None:
     """Check the cooldown, the downgrade guard and the refusal of a release without digests."""
     old = Release("1.2.0", date(2026, 11, 1), "u")
@@ -699,18 +708,12 @@ def _check_selection(failures: list[str]) -> None:
             "ruff-x86_64-pc-windows-msvc.zip": "",
         },
     )
-    try:
-        release_checksums(TOOLS[0], lambda url: b"", undigested)
+    if not _refuses(lambda: release_checksums(TOOLS[0], lambda url: b"", undigested)):
         failures.append("an asset without a digest was accepted")
-    except UpdateError:
-        pass
 
     metadata = _fixture_metadata()
-    try:
-        with_component(metadata, TOOLS[0], "0.17.4", "0.18.0", {})
+    if not _refuses(lambda: with_component(metadata, TOOLS[0], "0.17.4", "0.18.0", {})):
         failures.append("a component at another version than the catalog's was replaced")
-    except UpdateError:
-        pass
 
 
 def _check_repository(failures: list[str]) -> None:

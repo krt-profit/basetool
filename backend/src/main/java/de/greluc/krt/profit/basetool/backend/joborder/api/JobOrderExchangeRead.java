@@ -36,23 +36,38 @@ import org.jetbrains.annotations.Unmodifiable;
  * the member's part of the read. Lists are held in a canonical order, so two reads of one state are
  * equal.
  *
- * @param id the order's id, the key of the read
- * @param number the display number, a display field only
- * @param kind the order's kind
- * @param status the lifecycle status
- * @param priority the queue position, {@code null} while the order is terminal
- * @param createdAt when the order was created
- * @param requestingUnitId the requesting org unit
- * @param responsibleUnitId the responsible org unit
- * @param supportingUnitIds the actively supporting org units, ascending
- * @param comment the author's comment, or {@code null}
- * @param contact the author's contact handle on MATERIAL and ITEM orders, always {@code null} on
- *     aUEC orders
- * @param responsibilityInvalid whether the responsible unit lost its valid Profit responsibility
- *     (REQ-ORDERS-055)
- * @param versions the section versions a client write echoes
- * @param assigneeIds the members holding an assignee entry, ascending
- * @param progress the progress of the order's kind
+ * <dl>
+ *   <dt>{@code id}
+ *   <dd>the order's id, the key of the read
+ *   <dt>{@code number}
+ *   <dd>the display number, a display field only
+ *   <dt>{@code kind}
+ *   <dd>the order's kind
+ *   <dt>{@code status}
+ *   <dd>the lifecycle status
+ *   <dt>{@code priority}
+ *   <dd>the queue position, {@code null} while the order is terminal
+ *   <dt>{@code createdAt}
+ *   <dd>when the order was created
+ *   <dt>{@code requestingUnitId}
+ *   <dd>the requesting org unit
+ *   <dt>{@code responsibleUnitId}
+ *   <dd>the responsible org unit
+ *   <dt>{@code supportingUnitIds}
+ *   <dd>the actively supporting org units, ascending
+ *   <dt>{@code comment}
+ *   <dd>the author's comment, or {@code null}
+ *   <dt>{@code contact}
+ *   <dd>the author's contact handle on MATERIAL and ITEM orders, always {@code null} on aUEC orders
+ *   <dt>{@code responsibilityInvalid}
+ *   <dd>whether the responsible unit lost its valid Profit responsibility (REQ-ORDERS-055)
+ *   <dt>{@code versions}
+ *   <dd>the section versions a client write echoes
+ *   <dt>{@code assigneeIds}
+ *   <dd>the members holding an assignee entry, ascending
+ *   <dt>{@code progress}
+ *   <dd>the progress of the order's kind
+ * </dl>
  */
 @Builder(toBuilder = true)
 public record JobOrderExchangeRead(

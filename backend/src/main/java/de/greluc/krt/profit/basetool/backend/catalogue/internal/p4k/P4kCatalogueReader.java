@@ -122,7 +122,7 @@ public class P4kCatalogueReader {
     try (JsonParser parser = openObject(in)) {
       HeadBuilder head = new HeadBuilder();
       HeldBudget budget = new HeldBudget(heldLimitBytes);
-      Map<P4kKind, List<? extends P4kRecord>> kinds = new EnumMap<>(P4kKind.class);
+      Map<P4kKind, List<P4kRecord>> kinds = new EnumMap<>(P4kKind.class);
       List<P4kShipStoreSlug> storeSlugs = List.of();
       List<P4kPaintDto> paints = List.of();
       List<P4kResourceTypeDto> resourceTypes = List.of();
@@ -280,15 +280,15 @@ public class P4kCatalogueReader {
    * budget.
    *
    * @param parser the parser on the array's first token
-   * @param type the element type
+   * @param type the type each element binds to
    * @param budget the budget of the held fields
-   * @param <T> the element type
+   * @param <T> the element type of the returned list
    * @return the elements; empty for {@code null}
    * @throws P4kContentTooLargeException when the held fields pass the budget
    */
   @NotNull
   private <T> List<T> readArray(
-      @NotNull JsonParser parser, @NotNull Class<T> type, @NotNull HeldBudget budget) {
+      @NotNull JsonParser parser, @NotNull Class<? extends T> type, @NotNull HeldBudget budget) {
     List<T> out = new ArrayList<>();
     budget.open(parser);
     if (parser.currentToken() != JsonToken.START_ARRAY) {
@@ -359,10 +359,8 @@ public class P4kCatalogueReader {
    */
   @NotNull
   private static <T extends P4kRecord> List<T> listOf(
-      @NotNull Map<P4kKind, List<? extends P4kRecord>> kinds,
-      @NotNull P4kKind kind,
-      @NotNull Class<T> type) {
-    List<? extends P4kRecord> records = kinds.getOrDefault(kind, List.of());
+      @NotNull Map<P4kKind, List<P4kRecord>> kinds, @NotNull P4kKind kind, @NotNull Class<T> type) {
+    List<P4kRecord> records = kinds.getOrDefault(kind, List.of());
     return records.stream().map(type::cast).toList();
   }
 

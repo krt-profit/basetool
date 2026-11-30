@@ -166,7 +166,6 @@ public class RefineryOrderPageController {
    * @param locale the request locale the SCU figures are formatted in
    * @param model model populated with the rows, the page envelope, page sizes, pagination base URL,
    *     the segment counters and the filter state
-   * @param principal authenticated OIDC user, for the viewer id and the logistician flag
    * @return the {@code refinery-orders-index} view name, or its {@code refineryOrdersResults}
    *     fragment selector
    */
@@ -182,8 +181,7 @@ public class RefineryOrderPageController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String fragment,
       Locale locale,
-      Model model,
-      @AuthenticationPrincipal OidcUser principal) {
+      Model model) {
     final List<String> exactStatuses = view == null ? exactStatusFilter(status) : null;
     final String segment = resolveView(view, status);
     final String query = q == null || q.isBlank() ? null : q.strip();

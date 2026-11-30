@@ -320,11 +320,8 @@ class GlobalExceptionHandlerTest {
   void handleValidationExceptions_returns400WithFieldErrors() throws NoSuchMethodException {
     BindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "target");
     bindingResult.addError(new FieldError("target", "name", "must not be blank"));
-    MethodParameter parameter =
-        new MethodParameter(
-            GlobalExceptionHandlerTest.class.getDeclaredMethod("dummy", String.class), 0);
     MethodArgumentNotValidException ex =
-        new MethodArgumentNotValidException(parameter, bindingResult);
+        new MethodArgumentNotValidException(anyMethodParameter(), bindingResult);
 
     ResponseEntity<ProblemDetail> resp = handler.handleValidationExceptions(ex, request);
 
@@ -339,8 +336,16 @@ class GlobalExceptionHandlerTest {
     assertEquals("name", fieldErrors.get(0).get("field"));
   }
 
-  @SuppressWarnings("unused")
-  private void dummy(String s) {}
+  /**
+   * Returns a method parameter to carry a {@link MethodArgumentNotValidException}; the handler
+   * reads only the exception's binding result, so any parameter serves.
+   *
+   * @return the first parameter of {@link String#valueOf(Object)}
+   * @throws NoSuchMethodException never, the method is part of the JDK
+   */
+  private static MethodParameter anyMethodParameter() throws NoSuchMethodException {
+    return new MethodParameter(String.class.getMethod("valueOf", Object.class), 0);
+  }
 
   @Test
   void handleValidationExceptions_logsWarn_withMethodUriAndFieldErrors_butWithoutRejectedValue()
@@ -355,11 +360,8 @@ class GlobalExceptionHandlerTest {
             new String[] {"NotBlank"},
             null,
             "must not be blank"));
-    MethodParameter parameter =
-        new MethodParameter(
-            GlobalExceptionHandlerTest.class.getDeclaredMethod("dummy", String.class), 0);
     MethodArgumentNotValidException ex =
-        new MethodArgumentNotValidException(parameter, bindingResult);
+        new MethodArgumentNotValidException(anyMethodParameter(), bindingResult);
 
     when(request.getMethod()).thenReturn("POST");
     when(request.getRequestURI()).thenReturn("/api/v1/orders/abc/handovers");

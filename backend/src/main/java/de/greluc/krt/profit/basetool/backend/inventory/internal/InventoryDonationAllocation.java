@@ -71,6 +71,7 @@ public class InventoryDonationAllocation extends AbstractEntity<UUID> implements
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
 
+  @Getter(onMethod_ = @__(@Override))
   @ManyToOne(optional = false, fetch = FetchType.LAZY)
   @JoinColumn(name = "inventory_item_id", nullable = false)
   @ToString.Exclude

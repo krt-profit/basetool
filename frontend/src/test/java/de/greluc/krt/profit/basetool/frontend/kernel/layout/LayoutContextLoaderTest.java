@@ -41,7 +41,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.method.HandlerMethod;
@@ -217,8 +216,6 @@ class LayoutContextLoaderTest {
         switch (method) {
           case "jsonReadingAFlag" ->
               new HandlerMethod(new Handlers(), Handlers.class.getMethod(method, boolean.class));
-          case "view" ->
-              new HandlerMethod(new Handlers(), Handlers.class.getMethod(method, Model.class));
           default -> new HandlerMethod(new Handlers(), Handlers.class.getMethod(method));
         };
     MockHttpServletRequest request = new MockHttpServletRequest();
@@ -260,10 +257,9 @@ class LayoutContextLoaderTest {
     /**
      * A view handler.
      *
-     * @param model the model
      * @return a view name
      */
-    public String view(Model model) {
+    public String view() {
       return "dashboard/index";
     }
 
