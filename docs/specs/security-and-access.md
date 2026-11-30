@@ -834,7 +834,9 @@ before MVC. They share the login handoff: HTML navigation receives the context-r
 redirect, AJAX/JSON/fetch receives `401` with `X-Reauthenticate` and the mirrored JSON contract, and
 SSE receives one `reauth` event. A failed refresh writes no successful-sync timestamp. Authentication,
 logout, legal/error and other gate-exempt paths remain reachable; WebSocket upgrades retain their
-separate subscription authorization and reconnect policy.
+separate subscription authorization and reconnect policy. An upgrade that went through without a
+usable token captures no authorities, member id or token, so its socket joins authentication-only
+live-sync rooms alone (REQ-FE-015).
 
 The frontend's login and consent navigation both use the strict shared same-origin path validator.
 Scheme-relative, slash/backslash and whitespace targets are rejected; invalid login targets use the
