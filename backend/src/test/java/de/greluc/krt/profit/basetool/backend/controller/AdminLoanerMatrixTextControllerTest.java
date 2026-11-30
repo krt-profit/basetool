@@ -27,9 +27,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.AdminLoanerMatrixTextController;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,18 +52,20 @@ import org.springframework.web.context.WebApplicationContext;
 class AdminLoanerMatrixTextControllerTest {
 
   private static final String BASE = "/api/v1/catalog/admin/loaner-matrix";
-  private static final String PREFIX = "Text controller test ";
+  private static final String TAG = "Text controller test";
+  private static final String PREFIX = TAG + " ";
 
   @Autowired private WebApplicationContext context;
-  @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
+  private HangarFixtures seed;
 
   @BeforeEach
   void setUp() {
     clean();
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    seed = HangarFixtures.of(context).withTag(TAG);
   }
 
   @AfterEach
@@ -110,7 +111,7 @@ class AdminLoanerMatrixTextControllerTest {
   @Test
   void anAdminMapsATextAndAStaleCounterIsAConflict() throws Exception {
     UUID text = text("LOANER", "Polaris");
-    UUID polaris = shipType("Polaris", UUID.randomUUID());
+    UUID polaris = seed.shipType("Polaris", true).getId();
 
     mockMvc
         .perform(
@@ -138,7 +139,7 @@ class AdminLoanerMatrixTextControllerTest {
   @Test
   void aLoanerTextMappedToATypeTheGameFilesDoNotListIsRefused() throws Exception {
     UUID text = text("LOANER", "Odin");
-    UUID odin = shipType("Odin", null);
+    UUID odin = seed.shipType("Odin", false).getId();
 
     mockMvc
         .perform(
@@ -174,13 +175,6 @@ class AdminLoanerMatrixTextControllerTest {
         kind,
         PREFIX + text);
     return id;
-  }
-
-  private UUID shipType(String name, UUID p4kUuid) {
-    ShipType shipType = new ShipType();
-    shipType.setName(PREFIX + name);
-    shipType.setP4kUuid(p4kUuid);
-    return shipTypeRepository.saveAndFlush(shipType).getId();
   }
 
   private void clean() {
