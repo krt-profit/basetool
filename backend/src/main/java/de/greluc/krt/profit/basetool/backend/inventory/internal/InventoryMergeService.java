@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockMergeCutoff;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockOfferLookup;
@@ -143,7 +143,7 @@ public class InventoryMergeService {
     inventoryItemRepository.saveAndFlush(row);
 
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_MERGED,
+        InventoryAuditEventType.INVENTORY_ITEM_MERGED,
         row.getId(),
         InventoryAuditLabels.label(row),
         row.getUser().getId(),

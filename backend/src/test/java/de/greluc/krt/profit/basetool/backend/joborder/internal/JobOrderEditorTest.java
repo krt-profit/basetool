@@ -33,8 +33,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderDto;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderReadCheck;
@@ -109,7 +109,9 @@ class JobOrderEditorTest {
     return o -> {
       mutations.incrementAndGet();
       return JobOrderEdit.audited(
-              o, AuditEventType.JOB_ORDER_STATUS_CHANGED, AuditDetails.of("to", "IN_PROGRESS"))
+              o,
+              JobOrderAuditEventType.JOB_ORDER_STATUS_CHANGED,
+              AuditDetails.of("to", "IN_PROGRESS"))
           .notifying(List.of(firstNotice, secondNotice));
     };
   }
@@ -132,7 +134,7 @@ class JobOrderEditorTest {
     sequence
         .verify(auditRecorder)
         .record(
-            eq(AuditEventType.JOB_ORDER_STATUS_CHANGED),
+            eq(JobOrderAuditEventType.JOB_ORDER_STATUS_CHANGED),
             eq(id),
             eq("#42"),
             isNull(),
@@ -266,7 +268,7 @@ class JobOrderEditorTest {
     assertThat(mutations).hasValue(1);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.JOB_ORDER_STATUS_CHANGED),
+            eq(JobOrderAuditEventType.JOB_ORDER_STATUS_CHANGED),
             eq(id),
             eq("#42"),
             isNull(),
@@ -348,7 +350,7 @@ class JobOrderEditorTest {
     assertThat(mutations).hasValue(1);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.JOB_ORDER_STATUS_CHANGED),
+            eq(JobOrderAuditEventType.JOB_ORDER_STATUS_CHANGED),
             eq(id),
             eq("#42"),
             isNull(),
@@ -382,9 +384,9 @@ class JobOrderEditorTest {
             id,
             JobOrderGate.EDIT,
             5L,
-            o -> JobOrderEdit.audited(refetched, AuditEventType.JOB_ORDER_UPDATED, null));
+            o -> JobOrderEdit.audited(refetched, JobOrderAuditEventType.JOB_ORDER_UPDATED, null));
 
     assertThat(result).isSameAs(projected);
-    verify(auditRecorder).record(AuditEventType.JOB_ORDER_UPDATED, id, "#42", null, null);
+    verify(auditRecorder).record(JobOrderAuditEventType.JOB_ORDER_UPDATED, id, "#42", null, null);
   }
 }

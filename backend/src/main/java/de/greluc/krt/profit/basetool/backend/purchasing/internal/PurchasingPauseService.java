@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
@@ -152,7 +152,7 @@ public class PurchasingPauseService {
       setting.setPausedAt(Instant.now());
       settingRepository.saveAndFlush(setting);
       auditRecorder.record(
-          AuditEventType.PURCHASING_PAUSED,
+          PurchasingAuditEventType.PURCHASING_PAUSED,
           PurchasingNotices.GLOBAL_PAUSE_ID,
           "Purchasing",
           null,
@@ -179,7 +179,7 @@ public class PurchasingPauseService {
     pause.setPausedAt(Instant.now());
     unitPauseRepository.saveAndFlush(pause);
     auditRecorder.record(
-        AuditEventType.PURCHASING_PAUSED,
+        PurchasingAuditEventType.PURCHASING_PAUSED,
         unit.getId(),
         unit.getName(),
         null,
@@ -220,7 +220,7 @@ public class PurchasingPauseService {
       setting.setPausedAt(null);
       settingRepository.saveAndFlush(setting);
       auditRecorder.record(
-          AuditEventType.PURCHASING_RESUMED,
+          PurchasingAuditEventType.PURCHASING_RESUMED,
           PurchasingNotices.GLOBAL_PAUSE_ID,
           "Purchasing",
           null,
@@ -239,7 +239,7 @@ public class PurchasingPauseService {
           unitPauseRepository.flush();
         });
     auditRecorder.record(
-        AuditEventType.PURCHASING_RESUMED,
+        PurchasingAuditEventType.PURCHASING_RESUMED,
         unit.getId(),
         unit.getName(),
         null,

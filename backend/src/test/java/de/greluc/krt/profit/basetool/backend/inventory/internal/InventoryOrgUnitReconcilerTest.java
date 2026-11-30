@@ -30,8 +30,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OrderLinkedStockWriteObserver;
@@ -157,7 +157,12 @@ class InventoryOrgUnitReconcilerTest {
     reconciler.onUserGainedFirstOrgUnit(userId, org);
 
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_ORG_RESTAMPED), isNull(), isNull(), eq(userId), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ORG_RESTAMPED),
+            isNull(),
+            isNull(),
+            eq(userId),
+            any());
   }
 
   @Test
@@ -169,7 +174,12 @@ class InventoryOrgUnitReconcilerTest {
     reconciler.onUserLostLastOrgUnit(userId);
 
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_ORG_RESTAMPED), isNull(), isNull(), eq(userId), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ORG_RESTAMPED),
+            isNull(),
+            isNull(),
+            eq(userId),
+            any());
   }
 
   @Test

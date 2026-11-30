@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class P4kImportAuditTest {
             null,
             null,
             null,
-            AuditEventType.CATALOGUE_P4K_APPLIED,
+            CatalogueAuditEventType.CATALOGUE_P4K_APPLIED,
             null,
             PageRequest.of(0, 50))
         .getContent();

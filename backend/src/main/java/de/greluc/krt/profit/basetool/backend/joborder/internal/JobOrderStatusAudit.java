@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderActor;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
@@ -50,18 +50,18 @@ final class JobOrderStatusAudit {
     if (status == JobOrderStatus.COMPLETED && previous != JobOrderStatus.COMPLETED) {
       return JobOrderEdit.audited(
           order,
-          AuditEventType.JOB_ORDER_COMPLETED,
+          JobOrderAuditEventType.JOB_ORDER_COMPLETED,
           AuditDetails.of("from", previous).with("autoCompleted", "false"));
     }
     if (status == JobOrderStatus.CANCELLED && actor.viaClient()) {
       return JobOrderEdit.audited(
           order,
-          AuditEventType.JOB_ORDER_CANCELLED_VIA_CLIENT,
+          JobOrderAuditEventType.JOB_ORDER_CANCELLED_VIA_CLIENT,
           AuditDetails.of("previousStatus", previous));
     }
     return JobOrderEdit.audited(
         order,
-        AuditEventType.JOB_ORDER_STATUS_CHANGED,
+        JobOrderAuditEventType.JOB_ORDER_STATUS_CHANGED,
         AuditDetails.of("from", previous).with("to", status));
   }
 }

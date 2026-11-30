@@ -315,6 +315,15 @@ not happened.
   release rollback to 1.11.0 or older now needs step 4 undone first, and any rollback to a release
   from before keycloak's managed truststore mount runs the Discord precheck without a truststore,
   so that guard fails open without an outage to notice it by until the release is back.
+- **The services log in as their database superusers until the owner-role rollout.** Backend and
+  Keycloak logged in as the bootstrap superuser of their cluster, so a compromised service could
+  create roles, read the other databases and run `COPY … TO PROGRAM` in the database container.
+  REQ-DATA-050 / ADR-0428 ship non-superuser owner roles; each existing host needs the one-time
+  hand-over before the release applies
+  ([`deployment.md` → *Service database logins*](../deployment.md#service-database-logins)). Left
+  behind on purpose: the owner role is also the backend's runtime login, so it can still change or
+  drop its own schema; a DML-only runtime role with a separate migration step is the decided next
+  step.
 
 ## 11.7a Accepted risks of the exchange API
 

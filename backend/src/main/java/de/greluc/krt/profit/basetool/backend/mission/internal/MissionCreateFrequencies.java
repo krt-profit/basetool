@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionFrequency;
@@ -80,7 +80,7 @@ class MissionCreateFrequencies {
       mission.addFrequency(frequency);
       MissionFrequency saved = missionFrequencies.save(frequency);
       auditRecorder.record(
-          AuditEventType.MISSION_FREQUENCY_CHANGED,
+          MissionAuditEventType.MISSION_FREQUENCY_CHANGED,
           mission.getId(),
           mission.getName(),
           null,

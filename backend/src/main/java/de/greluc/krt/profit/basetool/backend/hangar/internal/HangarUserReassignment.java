@@ -21,9 +21,6 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerMerges.AccountLoaners;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
@@ -67,7 +64,7 @@ public class HangarUserReassignment extends OwnedRowsReassignment
   private final LoanerMerges loanerMerges;
   private final ShipRepository shipRepository;
   private final HangarUnitLiveSync unitLiveSync;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
 
   /**
    * Declares the module's columns.
@@ -76,19 +73,19 @@ public class HangarUserReassignment extends OwnedRowsReassignment
    * @param loanerMerges the loaners through the merge
    * @param shipRepository reads the units of the ships that move
    * @param unitLiveSync announces the unit overviews
-   * @param liveSync announces the accounts' own hangars
+   * @param ownLiveSync announces the accounts' own hangars
    */
   public HangarUserReassignment(
       @NotNull OwnedRowsMover mover,
       @NotNull LoanerMerges loanerMerges,
       @NotNull ShipRepository shipRepository,
       @NotNull HangarUnitLiveSync unitLiveSync,
-      @NotNull LiveSyncPublisher liveSync) {
+      @NotNull HangarOwnLiveSync ownLiveSync) {
     super(mover, POSITION, List.of(SHIPS, HIDE_MARKS), List.of());
     this.loanerMerges = loanerMerges;
     this.shipRepository = shipRepository;
     this.unitLiveSync = unitLiveSync;
-    this.liveSync = liveSync;
+    this.ownLiveSync = ownLiveSync;
   }
 
   @Override
@@ -115,7 +112,9 @@ public class HangarUserReassignment extends OwnedRowsReassignment
     loanerMerges.afterAccountMove(target);
     int rows = rowsOf(repointed, SHIPS);
     if (rows > 0) {
-      announce(List.of(source, target), movingUnits);
+      ownLiveSync.shipsChanged(source);
+      ownLiveSync.shipsChanged(target);
+      unitLiveSync.unitsChanged(movingUnits);
     }
     List<Moved> moved = new ArrayList<>(3);
     int ships = rows - loaners.moved();
@@ -129,22 +128,6 @@ public class HangarUserReassignment extends OwnedRowsReassignment
         .filter(entry -> entry.column().equals(HIDE_MARKS.qualified()))
         .forEach(moved::add);
     return List.copyOf(moved);
-  }
-
-  /**
-   * Announces the section {@code ships} after the commit to the members' own hangars, to the
-   * overview of each given unit and to the all-units room.
-   *
-   * @param members the accounts whose hangars changed
-   * @param units the units holding a moved ship
-   */
-  private void announce(@NotNull List<UUID> members, @NotNull List<UUID> units) {
-    for (UUID member : members) {
-      liveSync.publishAfterCommit(
-          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member),
-          List.of(HangarUnitLiveSync.SHIPS));
-    }
-    unitLiveSync.unitsChanged(units);
   }
 
   /**

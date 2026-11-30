@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import java.util.List;
 import java.util.Optional;
@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Keeps a brand from being listed twice when UEX names it differently from the P4K row
  * (REQ-DATA-045): a UEX company resolves to the row its name names, and a twin an earlier sync
  * created is merged into that row through {@link ManufacturerReviewMerge}, each merge in its own
- * transaction and audited as {@link AuditEventType#CATALOGUE_MANUFACTURER_MERGED}.
+ * transaction and audited as {@link CatalogueAuditEventType#CATALOGUE_MANUFACTURER_MERGED}.
  */
 @Slf4j
 @Service
@@ -117,7 +117,7 @@ public class ManufacturerUexTwinService {
     ManufacturerReviewMerge.MovedReferences moved =
         merge.mergeWithinTransaction(survivor.get(), retired.get(), null);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MANUFACTURER_MERGED,
+        CatalogueAuditEventType.CATALOGUE_MANUFACTURER_MERGED,
         twin.survivorId(),
         survivor.get().getName(),
         null,

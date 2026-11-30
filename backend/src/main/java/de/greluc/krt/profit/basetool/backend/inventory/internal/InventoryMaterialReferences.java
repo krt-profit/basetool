@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueReconciliationBusyException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockLot;
@@ -78,7 +78,7 @@ public class InventoryMaterialReferences implements MaterialReferenceParticipant
     int changed =
         MaterialReferenceParticipant.recordMoved(
             auditRecorder,
-            AuditEventType.INVENTORY_ITEM_CATALOGUE_REASSIGNED,
+            InventoryAuditEventType.INVENTORY_ITEM_CATALOGUE_REASSIGNED,
             reassignments.stock(retiredId, survivorId),
             retiredId,
             survivorId,
@@ -157,7 +157,7 @@ public class InventoryMaterialReferences implements MaterialReferenceParticipant
         details.with("minimumTo", current.getMinimum()).with("targetTo", current.getTargetAmount());
       }
       auditRecorder.record(
-          AuditEventType.MIN_STOCK_LEVEL_CATALOGUE_REASSIGNED, id, null, null, details);
+          InventoryAuditEventType.MIN_STOCK_LEVEL_CATALOGUE_REASSIGNED, id, null, null, details);
     }
     return floors.size();
   }

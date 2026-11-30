@@ -28,7 +28,7 @@ import static org.mockito.Mockito.reset;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.ExternalServiceException;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
@@ -335,8 +335,9 @@ class ExchangeRegistryMirrorIntegrationTest {
     assertThat(mirrored().isOn(ExchangeSwitch.BANK)).isFalse();
     assertThat(
             auditEventRepository.findAll().stream()
-                .filter(
-                    event -> event.getEventType() == AuditEventType.BANK_EXCHANGE_SWITCH_CHANGED)
+                .filter(event ->
+                    event.getEventType()
+                        == ConnectedAppsAuditEventType.BANK_EXCHANGE_SWITCH_CHANGED)
                 .count())
         .isEqualTo(2);
   }
@@ -443,7 +444,8 @@ class ExchangeRegistryMirrorIntegrationTest {
     assertThat(
             auditEventRepository.findAll().stream()
                 .filter(event ->
-                    event.getEventType() == AuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED)
+                    event.getEventType()
+                        == ConnectedAppsAuditEventType.JOB_ORDER_EXCHANGE_SWITCH_CHANGED)
                 .count())
         .isEqualTo(4);
   }

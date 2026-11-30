@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDeletionObserver;
@@ -111,7 +111,7 @@ class MaterialP4kOverrideServiceTest {
     assertThat(borase.isRefinedMaterialManual()).isFalse();
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET),
+            eq(CatalogueAuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET),
             eq(ID),
             eq("Borase"),
             isNull(),
@@ -131,7 +131,12 @@ class MaterialP4kOverrideServiceTest {
 
     assertThat(manual.isResourceGroupManual()).isFalse();
     verify(auditRecorder, never())
-        .record(eq(AuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET), any(), any(), any(), any());
+        .record(
+            eq(CatalogueAuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   @Test
@@ -148,7 +153,12 @@ class MaterialP4kOverrideServiceTest {
     assertThat(borase.isResourceGroupManual()).isFalse();
     assertThat(borase.isRefinedMaterialManual()).isTrue();
     verify(auditRecorder, never())
-        .record(eq(AuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET), any(), any(), any(), any());
+        .record(
+            eq(CatalogueAuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   @Test
@@ -164,7 +174,7 @@ class MaterialP4kOverrideServiceTest {
     assertThat(released.isResourceGroupManual()).isFalse();
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED),
+            eq(CatalogueAuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED),
             eq(ID),
             eq("Borase"),
             isNull(),

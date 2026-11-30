@@ -36,8 +36,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
@@ -870,7 +870,12 @@ class InventoryItemServiceBookOutTest {
       verify(inventoryItemRepository, never()).saveAndFlush(any());
 
       verify(auditService)
-          .record(eq(AuditEventType.INVENTORY_ITEM_SOLD), eq(ITEM_ID), any(), eq(OWNER_ID), any());
+          .record(
+              eq(InventoryAuditEventType.INVENTORY_ITEM_SOLD),
+              eq(ITEM_ID),
+              any(),
+              eq(OWNER_ID),
+              any());
     }
 
     @Test
@@ -1100,7 +1105,11 @@ class InventoryItemServiceBookOutTest {
       verify(inventoryItemRepository).delete(item);
       verify(auditService)
           .record(
-              eq(AuditEventType.INVENTORY_ITEM_CONSUMED), eq(ITEM_ID), any(), eq(OWNER_ID), any());
+              eq(InventoryAuditEventType.INVENTORY_ITEM_CONSUMED),
+              eq(ITEM_ID),
+              any(),
+              eq(OWNER_ID),
+              any());
     }
 
     @Test
@@ -1130,7 +1139,12 @@ class InventoryItemServiceBookOutTest {
           false);
 
       verify(auditService)
-          .record(eq(AuditEventType.INVENTORY_ITEM_SOLD), eq(ITEM_ID), any(), eq(OWNER_ID), any());
+          .record(
+              eq(InventoryAuditEventType.INVENTORY_ITEM_SOLD),
+              eq(ITEM_ID),
+              any(),
+              eq(OWNER_ID),
+              any());
     }
 
     @Test
@@ -1153,7 +1167,7 @@ class InventoryItemServiceBookOutTest {
 
       verify(auditService)
           .record(
-              eq(AuditEventType.INVENTORY_ITEM_TRANSFERRED),
+              eq(InventoryAuditEventType.INVENTORY_ITEM_TRANSFERRED),
               eq(ITEM_ID),
               any(),
               eq(targetUserId),

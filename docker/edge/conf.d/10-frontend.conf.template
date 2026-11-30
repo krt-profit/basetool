@@ -15,6 +15,10 @@ server {
   include /etc/nginx/edge/include/maintenance.conf;
   include /etc/nginx/edge/include/error-pages.conf;
 
+  # Tomcat's own form-post limit; the upload locations below admit their relay's cap plus the
+  # multipart framing (REQ-SEC-092).
+  client_max_body_size 2m;
+
   location /actuator { return 404; }
 
   location ^~ /auth/admin {${EDGE_ADMIN_ALLOW_EXTRA}
@@ -44,11 +48,7 @@ server {
     limit_req        zone=krt_static_perip burst=600 nodelay;
     limit_req_status 429;
 
-    include /etc/nginx/edge/include/proxy.conf;
-    include /etc/nginx/edge/include/upstream-tls.conf;
-    proxy_ssl_name                frontend;
-    set $upstream_host frontend;
-    proxy_pass https://$upstream_host:18081$request_uri;
+    include /etc/nginx/edge/include/upstream-frontend.conf;
   }
 
   location = /auth {
@@ -59,11 +59,43 @@ server {
     include /etc/nginx/edge/include/upstream-keycloak.conf;
   }
 
+  # The P4K catalogue import: a 64,000,000-byte file (P4kUploadGate) under the frontend's 72 MB
+  # multipart limit, streamed to the frontend instead of buffered in the edge's tmpfs.
+  location = /admin/p4k-import/jobs {
+    client_max_body_size    65m;
+    proxy_request_buffering off;
+
+    include /etc/nginx/edge/include/upstream-frontend.conf;
+  }
+
+  # The 8 MiB file relays: the ship import and both blueprint imports, whose apply sends back the
+  # resolution list of a previewed export.
+  location = /hangar/import/ships {
+    client_max_body_size 9m;
+
+    include /etc/nginx/edge/include/upstream-frontend.conf;
+  }
+
+  location ~ ^/personal-inventory/blueprints/import/(?:preview|apply)$ {
+    client_max_body_size 9m;
+
+    include /etc/nginx/edge/include/upstream-frontend.conf;
+  }
+
+  location ~ ^/admin/personal-blueprints/[^/]+/import/(?:preview|apply)$ {
+    client_max_body_size 9m;
+
+    include /etc/nginx/edge/include/upstream-frontend.conf;
+  }
+
+  # The 2 MiB refinery extract, the form post and its XHR twin.
+  location = /refinery-orders/import {
+    client_max_body_size 3m;
+
+    include /etc/nginx/edge/include/upstream-frontend.conf;
+  }
+
   location / {
-    include /etc/nginx/edge/include/proxy.conf;
-    include /etc/nginx/edge/include/upstream-tls.conf;
-    proxy_ssl_name                frontend;
-    set $upstream_host frontend;
-    proxy_pass https://$upstream_host:18081$request_uri;
+    include /etc/nginx/edge/include/upstream-frontend.conf;
   }
 }

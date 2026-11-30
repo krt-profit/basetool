@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
@@ -117,7 +117,7 @@ class ShipTypeConceptOverrideServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED),
+            eq(CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED),
             eq(ID),
             eq("Javelin"),
             isNull(),
@@ -145,7 +145,7 @@ class ShipTypeConceptOverrideServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED),
+            eq(CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED),
             eq(ID),
             eq("Javelin"),
             isNull(),

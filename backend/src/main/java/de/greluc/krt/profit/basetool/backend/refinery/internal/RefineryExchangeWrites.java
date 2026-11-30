@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -151,7 +151,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     }
     RefineryOrder saved = refineryOrderRepository.save(order);
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_CREATED,
+        RefineryAuditEventType.REFINERY_ORDER_CREATED,
         saved.getId(),
         RefineryOrders.label(saved),
         owner,
@@ -194,7 +194,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     }
     RefineryOrderEdits.clearReadyNoticeIfDue(eventPublisher, order, runTimeChanged);
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_UPDATED,
+        RefineryAuditEventType.REFINERY_ORDER_UPDATED,
         order.getId(),
         RefineryOrders.label(order),
         owner,
@@ -212,7 +212,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     order.getProvenance().recordClientChange(clientId, Instant.now());
     eventPublisher.publishEvent(RefineryNotices.readyCleared(order.getId()));
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_CANCELED,
+        RefineryAuditEventType.REFINERY_ORDER_CANCELED,
         order.getId(),
         RefineryOrders.label(order),
         owner,
@@ -241,7 +241,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     RefineryOrderSection.GAME_DATA.advance(order);
     eventPublisher.publishEvent(RefineryNotices.readyCleared(order.getId()));
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_UPDATED,
+        RefineryAuditEventType.REFINERY_ORDER_UPDATED,
         order.getId(),
         RefineryOrders.label(order),
         owner,
@@ -263,7 +263,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     }
     final RefineryExchangeOrigin origin = originOf(order);
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_DELETED,
+        RefineryAuditEventType.REFINERY_ORDER_DELETED,
         order.getId(),
         RefineryOrders.label(order),
         owner,
@@ -324,7 +324,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     }
     RefineryOrder saved = requireOwn(owner, restore.id());
     auditRecorder.record(
-        AuditEventType.REFINERY_ORDER_RESTORED,
+        RefineryAuditEventType.REFINERY_ORDER_RESTORED,
         saved.getId(),
         RefineryOrders.label(saved),
         owner,

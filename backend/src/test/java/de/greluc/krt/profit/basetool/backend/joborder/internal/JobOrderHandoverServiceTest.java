@@ -24,8 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -191,7 +192,11 @@ class JobOrderHandoverServiceTest {
     assertEquals("HanSolo", saved.getValue().getRecipientHandle());
     verify(auditService)
         .record(
-            eq(AuditEventType.JOB_ORDER_HANDOVER_CREATED), eq(orderId), any(), eq(GIVER_ID), any());
+            eq(JobOrderAuditEventType.JOB_ORDER_HANDOVER_CREATED),
+            eq(orderId),
+            any(),
+            eq(GIVER_ID),
+            any());
   }
 
   /**
@@ -872,11 +877,11 @@ class JobOrderHandoverServiceTest {
     service.createHandover(orderId, createDto);
 
     verify(auditService, times(2))
-        .record(eq(AuditEventType.INVENTORY_HANDED_OVER), any(), any(), any(), any());
+        .record(eq(InventoryAuditEventType.INVENTORY_HANDED_OVER), any(), any(), any(), any());
     ArgumentCaptor<CharSequence> detailsCaptor = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.JOB_ORDER_HANDOVER_CREATED),
+            eq(JobOrderAuditEventType.JOB_ORDER_HANDOVER_CREATED),
             eq(orderId),
             any(),
             any(),
@@ -908,11 +913,11 @@ class JobOrderHandoverServiceTest {
     service.createHandover(orderId, createDto);
 
     verify(auditService, times(1))
-        .record(eq(AuditEventType.INVENTORY_HANDED_OVER), any(), any(), any(), any());
+        .record(eq(InventoryAuditEventType.INVENTORY_HANDED_OVER), any(), any(), any(), any());
     ArgumentCaptor<CharSequence> detailsCaptor = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.JOB_ORDER_HANDOVER_CREATED),
+            eq(JobOrderAuditEventType.JOB_ORDER_HANDOVER_CREATED),
             eq(orderId),
             any(),
             any(),
@@ -953,7 +958,7 @@ class JobOrderHandoverServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_HANDED_OVER),
+            eq(InventoryAuditEventType.INVENTORY_HANDED_OVER),
             eq(inventoryId),
             any(),
             any(),
@@ -993,7 +998,7 @@ class JobOrderHandoverServiceTest {
         .findAllForJobOrderAllocationRelease(org.mockito.ArgumentMatchers.anyCollection());
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_HANDED_OVER),
+            eq(InventoryAuditEventType.INVENTORY_HANDED_OVER),
             eq(inventoryId),
             any(),
             any(),

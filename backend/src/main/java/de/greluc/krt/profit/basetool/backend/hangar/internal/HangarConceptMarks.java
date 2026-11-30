@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
@@ -107,7 +107,7 @@ public class HangarConceptMarks implements ShipTypeStatusObserver {
       }
       if (!changed.isEmpty()) {
         auditRecorder.record(
-            AuditEventType.HANGAR_SHIP_UPDATED,
+            HangarAuditEventType.HANGAR_SHIP_UPDATED,
             ship.getId(),
             ship.getShipType().getName(),
             ship.getOwner().getId(),

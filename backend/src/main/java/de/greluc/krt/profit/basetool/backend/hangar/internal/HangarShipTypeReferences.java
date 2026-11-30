@@ -20,16 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
@@ -56,7 +53,7 @@ public class HangarShipTypeReferences
   private final EntityManager entityManager;
   private final ShipRepository shipRepository;
   private final AuditRecorder auditRecorder;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
   private final HangarUnitLiveSync unitLiveSync;
   private final LoanerMerges loanerMerges;
 
@@ -103,17 +100,14 @@ public class HangarShipTypeReferences
       AuditDetails details =
           AuditDetails.of("retiredShipType", retiredId).with("survivorShipType", survivorId);
       auditRecorder.record(
-          AuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
+          HangarAuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
           ship.getId(),
           survivor.getName(),
           owner,
           ship.isLoaner() ? details.with("loaner", true) : details);
     }
     entityManager.flush();
-    owners.forEach(owner ->
-        liveSync.publishAfterCommit(
-            LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
-            List.of(HangarUnitLiveSync.SHIPS)));
+    owners.forEach(ownLiveSync::shipsChanged);
     unitLiveSync.shipsChanged(units);
     return ships.size() + marks;
   }

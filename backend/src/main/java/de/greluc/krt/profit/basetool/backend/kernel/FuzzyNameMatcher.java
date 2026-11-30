@@ -36,7 +36,10 @@ import org.springframework.stereotype.Component;
  * key to a normalized query.
  *
  * <p>A candidate's score is the larger of the Levenshtein ratio and the token-set Jaccard
- * similarity of the two keys; the caller normalizes both.
+ * similarity of the two keys; the caller normalizes both. The quadratic edit distance is computed
+ * only where it can decide the outcome: its ratio never exceeds the ratio of the shorter to the
+ * longer key, so a candidate whose length bound is below the threshold or no higher than its
+ * Jaccard score is ranked by the Jaccard score alone, with the same result.
  */
 @Component
 public class FuzzyNameMatcher {
@@ -82,7 +85,7 @@ public class FuzzyNameMatcher {
       if (key == null || key.isEmpty()) {
         continue;
       }
-      double value = score(normalizedQuery, queryTokens, key);
+      double value = score(normalizedQuery, queryTokens, key, threshold);
       if (value >= threshold) {
         scored.add(new Scored<>(candidate, round(value)));
       }
@@ -105,21 +108,47 @@ public class FuzzyNameMatcher {
   public record Scored<T>(@NotNull T candidate, double score) {}
 
   /**
-   * Computes the larger of the Levenshtein ratio and the token-set Jaccard similarity.
+   * Computes the larger of the Levenshtein ratio and the token-set Jaccard similarity, skipping the
+   * edit distance where its length ceiling shows it cannot change the outcome.
    *
    * @param query the normalized query key
    * @param queryTokens the pre-split token set of the query
    * @param candidateKey the normalized candidate key
-   * @return the similarity score in {@code [0.0, 1.0]}
+   * @param threshold the minimum score the caller keeps
+   * @return the similarity score in {@code [0.0, 1.0]} whenever it reaches {@code threshold}; below
+   *     it, a value that is below it as well
    */
   private double score(
-      @NotNull String query, @NotNull Set<String> queryTokens, @NotNull String candidateKey) {
+      @NotNull String query,
+      @NotNull Set<String> queryTokens,
+      @NotNull String candidateKey,
+      double threshold) {
     if (candidateKey.isEmpty()) {
       return 0.0;
     }
-    double lev = levenshteinRatio(query, candidateKey);
     double jaccard = jaccard(queryTokens, tokenize(candidateKey));
-    return Math.max(lev, jaccard);
+    double ceiling = levenshteinCeiling(query.length(), candidateKey.length());
+    if (ceiling <= jaccard || ceiling < threshold) {
+      return jaccard;
+    }
+    return Math.max(levenshteinRatio(query, candidateKey), jaccard);
+  }
+
+  /**
+   * Upper bound of the Levenshtein ratio of two strings of the given lengths: the edit distance is
+   * at least the length difference. Written in the same floating-point form as the ratio, so the
+   * bound also holds for the computed values.
+   *
+   * @param lengthA length of the first string
+   * @param lengthB length of the second string
+   * @return {@code 1 - |lengthA - lengthB| / max(lengthA, lengthB)}; 1.0 for two empty strings
+   */
+  private static double levenshteinCeiling(int lengthA, int lengthB) {
+    int maxLen = Math.max(lengthA, lengthB);
+    if (maxLen == 0) {
+      return 1.0;
+    }
+    return 1.0 - (double) (maxLen - Math.min(lengthA, lengthB)) / maxLen;
   }
 
   /**

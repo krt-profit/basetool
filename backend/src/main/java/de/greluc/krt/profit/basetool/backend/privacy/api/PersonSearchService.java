@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.privacy.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonMentionSource.Target;
 import jakarta.persistence.EntityManager;
@@ -159,7 +159,7 @@ public class PersonSearchService {
   @Transactional
   public void recordSearch(@NotNull String term, @NotNull PersonSearchResult result) {
     auditRecorder.record(
-        AuditEventType.PERSON_SEARCH_PERFORMED,
+        RoleAuditEventType.PERSON_SEARCH_PERFORMED,
         null,
         null,
         null,

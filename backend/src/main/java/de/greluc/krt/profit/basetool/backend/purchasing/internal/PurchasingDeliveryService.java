@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
@@ -129,7 +129,7 @@ public class PurchasingDeliveryService {
       dealRepository.saveAndFlush(deal);
     }
     auditRecorder.record(
-        AuditEventType.DEAL_DELIVERY_RECORDED,
+        PurchasingAuditEventType.DEAL_DELIVERY_RECORDED,
         dealId,
         PurchasingDealService.label(deal),
         null,
@@ -220,8 +220,8 @@ public class PurchasingDeliveryService {
     deliveryRepository.saveAndFlush(delivery);
     auditRecorder.record(
         outcome == DeliveryStatus.REJECTED
-            ? AuditEventType.DEAL_DELIVERY_REJECTED
-            : AuditEventType.DEAL_DELIVERY_ACCEPTED,
+            ? PurchasingAuditEventType.DEAL_DELIVERY_REJECTED
+            : PurchasingAuditEventType.DEAL_DELIVERY_ACCEPTED,
         dealId,
         PurchasingDealService.label(deal),
         null,
@@ -291,7 +291,9 @@ public class PurchasingDeliveryService {
     deal.setOverdueNotifiedAt(null);
     dealRepository.saveAndFlush(deal);
     auditRecorder.record(
-        failed ? AuditEventType.DEAL_FAILED : AuditEventType.DEAL_DELIVERY_CLOSED,
+        failed
+            ? PurchasingAuditEventType.DEAL_FAILED
+            : PurchasingAuditEventType.DEAL_DELIVERY_CLOSED,
         deal.getId(),
         PurchasingDealService.label(deal),
         null,

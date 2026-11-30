@@ -846,22 +846,30 @@ controller-local `@ExceptionHandler` is bypassed.
   localized 413 (JSON `UPLOAD_TOO_LARGE` for XHR, the error page otherwise), not a 500.
 
 **The file relays cap below the multipart limit (APPSEC-03, 2026-09-22).** The multipart limit is
-64,000,000 bytes, the P4K import's `UPLOAD_LIMIT` (REQ-P4K-002), and the edge proxy admits 2000 MB — so a relay that reads
-`file.getBytes()` before checking anything lets any member park 64 MB in the frontend heap per request,
-before the backend parser ever sees the upload and refuses it at its own cap. Every file relay
-therefore compares `MultipartFile#getSize()` against the backend parser's cap **before reading a
-byte**: the ship import (`HangarImportProxyController.MAX_IMPORT_BYTES`, 8 MiB — also published to the
-page as `data-max-bytes`, so `hangar.js` refuses an oversized file before uploading it), the blueprint
-import (`PersonalBlueprintImportProxyController.MAX_EXPORT_BYTES`, 8 MiB) and the refinery extract
+64,000,000 bytes, the P4K import's `UPLOAD_LIMIT` (REQ-P4K-002), and only the P4K import's own edge
+location admits that much (65m; every other frontend location 2m, the file relays 9m and 3m,
+REQ-SEC-092) — so a relay that reads `file.getBytes()` before checking anything would let a member
+park up to its edge limit in the frontend heap per request, before the backend parser ever sees the
+upload and refuses it at its own cap. Every file relay therefore compares `MultipartFile#getSize()`
+against the backend parser's cap **before reading a byte**: the ship import
+(`HangarImportProxyController.MAX_IMPORT_BYTES`, 8 MiB — also published to the page as
+`data-max-bytes`, so `hangar.js` refuses an oversized file before uploading it), both blueprint
+imports — the member's own and the admin's on a member's behalf — through one
+`BlueprintExportUploadGate` (`MAX_EXPORT_BYTES`, 8 MiB), and the refinery extract
 (`RefineryImportProxyController.MAX_EXTRACT_BYTES`, 2 MiB). A refused upload is a `413` JSON body
 (`code: UPLOAD_TOO_LARGE`, the localized text in `message` and `detail`), never a `500`. The ship
 import additionally streams an accepted file to the backend from the container's part storage
-instead of copying it into a `byte[]`.
+instead of copying it into a `byte[]`. A body above the edge location's limit never reaches the
+frontend and gets the edge's plain-text `413`; each relay's edge limit leaves a margin above its cap,
+so an upload just over the cap still gets the localized refusal.
 
 **Enforced by:** `GlobalExceptionHandlerTest` (the JSON + HTML branches of
 `handleMaxUploadSizeExceeded`), `HangarImportProxyControllerTest` (8 MiB + 1 refused with no backend
 request, exactly 8 MiB forwarded whole), `RelayedBackendStatusMvcTest` (the blueprint cap answers
-`413`) · **Config:** `frontend application.yml` `server.tomcat.max-part-count` · **Code:**
+`413`), `PersonalBlueprintImportProxyControllerTest` and `AdminPersonalBlueprintsControllerTest`
+(an empty and an oversized upload refused unread; the admin relay forwards exactly 8 MiB), `scripts/check-edge-nginx.sh`
+(each edge limit from both sides) · **Config:** `frontend application.yml`
+`server.tomcat.max-part-count`, `docker/edge/conf.d/10-frontend.conf.template` · **Code:**
 `GlobalExceptionHandler.handleMaxUploadSizeExceeded`, the three relay caps
 
 ### REQ-FE-010 — Live multi-user mission updates over the presence WebSocket

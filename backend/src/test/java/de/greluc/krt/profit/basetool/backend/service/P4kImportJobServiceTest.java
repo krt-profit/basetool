@@ -33,8 +33,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
@@ -155,7 +155,7 @@ class P4kImportJobServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_P4K_PREVIEW_ENQUEUED),
+            eq(CatalogueAuditEventType.CATALOGUE_P4K_PREVIEW_ENQUEUED),
             eq(job.getId()),
             eq("4.3.2-LIVE.9876543"),
             isNull(),

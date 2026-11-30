@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.IdentityMetricNames;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
@@ -129,7 +130,7 @@ class UserRoleControllerIntegrationTest {
 
     change(asAdmin(admin), member, Roles.BANK_EMPLOYEE, true, 0L).andExpect(status().isOk());
 
-    AuditEvent event = onlyEvent(AuditEventType.USER_ROLE_ASSIGNED);
+    AuditEvent event = onlyEvent(RoleAuditEventType.USER_ROLE_ASSIGNED);
     assertThat(event.getActorUserId()).isEqualTo(admin.getId());
     assertThat(event.getSubjectId()).isEqualTo(member.getId());
     assertThat(event.getDetails()).contains("role=" + Roles.BANK_EMPLOYEE);
@@ -155,7 +156,7 @@ class UserRoleControllerIntegrationTest {
         .andExpect(jsonPath("$.version").value(2))
         .andExpect(jsonPath("$.roles.length()").value(1));
 
-    assertThat(onlyEvent(AuditEventType.USER_ROLE_WITHDRAWN).getDetails())
+    assertThat(onlyEvent(RoleAuditEventType.USER_ROLE_WITHDRAWN).getDetails())
         .contains("role=" + Roles.BANK_EMPLOYEE);
   }
 

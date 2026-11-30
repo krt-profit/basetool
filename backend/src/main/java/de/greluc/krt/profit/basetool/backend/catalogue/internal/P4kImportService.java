@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
@@ -181,7 +181,7 @@ public class P4kImportService {
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
     LoanerGrantOutcome loaners = conceptMarks.settle(guids);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_P4K_APPLIED,
+        CatalogueAuditEventType.CATALOGUE_P4K_APPLIED,
         run.getId(),
         run.getBuildVersion(),
         null,
@@ -442,7 +442,7 @@ public class P4kImportService {
   private void auditOverride(@NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep) {
     double share = sweep.known() == 0 ? 0 : 100.0 * sweep.toStamp() / sweep.known();
     auditRecorder.record(
-        AuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
+        CatalogueAuditEventType.CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
         run.getId(),
         sweep.kind().name(),
         null,

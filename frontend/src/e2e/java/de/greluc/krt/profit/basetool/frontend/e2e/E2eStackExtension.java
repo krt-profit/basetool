@@ -740,9 +740,13 @@ public final class E2eStackExtension implements BeforeAllCallback {
     env.put("POSTGRES_DB", "krt_basetool_e2e");
     env.put("POSTGRES_USER", "basetool_e2e");
     env.put("POSTGRES_PASSWORD", "basetool-e2e-pw-do-not-use-in-prod");
+    env.put("BACKEND_DB_USER", "basetool_backend_e2e");
+    env.put("BACKEND_DB_PASSWORD", "basetool-e2e-owner-pw-do-not-use-in-prod");
     env.put("KC_POSTGRES_DB", "keycloak_e2e");
     env.put("KC_POSTGRES_USER", "keycloak_e2e");
     env.put("KC_POSTGRES_PASSWORD", "keycloak-e2e-pw-do-not-use-in-prod");
+    env.put("KEYCLOAK_DB_USER", "basetool_keycloak_e2e");
+    env.put("KEYCLOAK_DB_PASSWORD", "keycloak-e2e-owner-pw-do-not-use-in-prod");
     env.put("KC_BOOTSTRAP_ADMIN_USERNAME", KEYCLOAK_ADMIN_USER);
     env.put("KC_BOOTSTRAP_ADMIN_PASSWORD", KEYCLOAK_ADMIN_PASSWORD);
     env.put("KEYCLOAK_ADMIN_CLIENT_SECRET", "e2e-client-secret-do-not-use-in-prod");

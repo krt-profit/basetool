@@ -33,8 +33,8 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductService;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -305,7 +305,7 @@ class MaterialRequestServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.captor();
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_REQUEST_CREATED),
+            eq(MarketAuditEventType.MARKET_REQUEST_CREATED),
             any(),
             eq("Agricium"),
             eq(ownerId),
@@ -342,7 +342,7 @@ class MaterialRequestServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.captor();
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_REQUEST_CREATED),
+            eq(MarketAuditEventType.MARKET_REQUEST_CREATED),
             any(),
             eq("Venture Helmet"),
             eq(ownerId),
@@ -400,7 +400,7 @@ class MaterialRequestServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.captor();
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_REQUEST_CREATED),
+            eq(MarketAuditEventType.MARKET_REQUEST_CREATED),
             any(),
             eq("Scourge Railgun"),
             eq(ownerId),
@@ -509,7 +509,7 @@ class MaterialRequestServiceTest {
     assertThat(request.getStatus()).isEqualTo(MaterialExchangeRequestStatus.DEACTIVATED);
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_REQUEST_DEACTIVATED),
+            eq(MarketAuditEventType.MARKET_REQUEST_DEACTIVATED),
             eq(requestId),
             eq("Agricium"),
             eq(ownerId),
@@ -549,7 +549,7 @@ class MaterialRequestServiceTest {
 
     verify(requestRepository, never()).saveAndFlush(any());
     verify(auditService, never())
-        .record(eq(AuditEventType.MARKET_REQUEST_DEACTIVATED), any(), any(), any(), any());
+        .record(eq(MarketAuditEventType.MARKET_REQUEST_DEACTIVATED), any(), any(), any(), any());
     verify(eventPublisher, never()).publishEvent(any(Object.class));
   }
 
@@ -642,7 +642,7 @@ class MaterialRequestServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_REQUEST_INTEREST_WITHDRAWN),
+            eq(MarketAuditEventType.MARKET_REQUEST_INTEREST_WITHDRAWN),
             eq(requestId),
             eq("Agricium"),
             eq(ownerId),
@@ -660,7 +660,8 @@ class MaterialRequestServiceTest {
     service.withdrawFulfillment(requestId);
 
     verify(auditService, never())
-        .record(eq(AuditEventType.MARKET_REQUEST_INTEREST_WITHDRAWN), any(), any(), any(), any());
+        .record(
+            eq(MarketAuditEventType.MARKET_REQUEST_INTEREST_WITHDRAWN), any(), any(), any(), any());
   }
 
   /** The tab counts return the board total and the caller's own active-request count. */

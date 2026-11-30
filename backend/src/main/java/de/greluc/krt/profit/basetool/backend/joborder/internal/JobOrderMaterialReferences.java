@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -113,7 +113,7 @@ public class JobOrderMaterialReferences implements MaterialReferenceParticipant 
   private int record(List<UUID> rows, UUID retiredId, UUID survivorId, String subject) {
     return MaterialReferenceParticipant.recordMoved(
         auditRecorder,
-        AuditEventType.JOB_ORDER_ITEM_CATALOGUE_REASSIGNED,
+        JobOrderAuditEventType.JOB_ORDER_ITEM_CATALOGUE_REASSIGNED,
         rows,
         retiredId,
         survivorId,

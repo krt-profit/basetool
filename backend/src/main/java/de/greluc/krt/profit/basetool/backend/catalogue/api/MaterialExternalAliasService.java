@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditChangedFields;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -130,7 +130,7 @@ public class MaterialExternalAliasService {
     alias.setCreatedBy(currentPrincipalNameOrSystem());
     MaterialExternalAlias saved = repository.save(alias);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_ALIAS_CREATED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_ALIAS_CREATED,
         saved.getId(),
         saved.getExternalName(),
         null,
@@ -179,7 +179,7 @@ public class MaterialExternalAliasService {
     MaterialExternalAlias saved = repository.saveAndFlush(alias);
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.CATALOGUE_MATERIAL_ALIAS_UPDATED,
+          CatalogueAuditEventType.CATALOGUE_MATERIAL_ALIAS_UPDATED,
           id,
           saved.getExternalName(),
           null,
@@ -201,7 +201,7 @@ public class MaterialExternalAliasService {
     MaterialExternalAlias alias = findById(id);
     repository.delete(alias);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_ALIAS_DELETED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_ALIAS_DELETED,
         id,
         alias.getExternalName(),
         null,

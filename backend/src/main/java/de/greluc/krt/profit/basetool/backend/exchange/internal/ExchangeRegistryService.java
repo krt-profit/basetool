@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeNotices;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -184,7 +184,7 @@ public class ExchangeRegistryService {
     ExchangeClient saved = clientRepository.saveAndFlush(client);
     mirrorSync.mirrorChange(before, mirrorSync.load());
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CLIENT_CREATED,
+        ConnectedAppsAuditEventType.EXCHANGE_CLIENT_CREATED,
         saved.getId(),
         saved.getClientId(),
         null,
@@ -238,7 +238,7 @@ public class ExchangeRegistryService {
     removed.removeAll(newCapabilities);
     announceUpdate(saved, oldMinClientVersion, removed);
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CLIENT_UPDATED,
+        ConnectedAppsAuditEventType.EXCHANGE_CLIENT_UPDATED,
         saved.getId(),
         saved.getClientId(),
         null,
@@ -389,8 +389,8 @@ public class ExchangeRegistryService {
     boolean suspended = status == ExchangeClientStatus.SUSPENDED;
     auditRecorder.record(
         suspended
-            ? AuditEventType.EXCHANGE_CLIENT_SUSPENDED
-            : AuditEventType.EXCHANGE_CLIENT_ACTIVATED,
+            ? ConnectedAppsAuditEventType.EXCHANGE_CLIENT_SUSPENDED
+            : ConnectedAppsAuditEventType.EXCHANGE_CLIENT_ACTIVATED,
         saved.getId(),
         saved.getClientId(),
         null,

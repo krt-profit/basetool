@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderAuditLabel;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderParticipation;
@@ -196,7 +196,7 @@ class JobOrderMoneyCommitments {
       details = details.with("operationId", operationId);
     }
     audit.record(
-        AuditEventType.JOB_ORDER_MONEY_COMMITMENT_CHANGED,
+        JobOrderAuditEventType.JOB_ORDER_MONEY_COMMITMENT_CHANGED,
         order.getId(),
         JobOrderAuditLabel.of(order),
         null,

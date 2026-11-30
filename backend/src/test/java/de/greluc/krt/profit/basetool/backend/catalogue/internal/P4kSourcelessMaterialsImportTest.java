@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -85,7 +85,7 @@ class P4kSourcelessMaterialsImportTest {
     assertThat(offered(boron)).isFalse();
     assertThat(
             auditRecorder.recordedSince(
-                AuditEventType.CATALOGUE_MATERIAL_SOURCELESS_VISIBILITY_CHANGED,
+                CatalogueAuditEventType.CATALOGUE_MATERIAL_SOURCELESS_VISIBILITY_CHANGED,
                 boron.getId(),
                 before))
         .isTrue();

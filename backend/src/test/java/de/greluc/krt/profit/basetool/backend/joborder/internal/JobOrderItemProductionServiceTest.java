@@ -34,8 +34,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
@@ -258,11 +259,21 @@ class JobOrderItemProductionServiceTest {
     verify(inventoryItemRepository).save(inventoryItem);
     verify(inventoryItemRepository, never()).delete(any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
+        .record(eq(JobOrderAuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION), any(), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION),
+            any(),
+            any(),
+            any(),
+            any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.INVENTORY_RECEIVED_FROM_PRODUCTION), any(), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_RECEIVED_FROM_PRODUCTION),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   @Test
@@ -534,9 +545,14 @@ class JobOrderItemProductionServiceTest {
     verify(offerRatchet).beforeDelete(List.of(inventoryId), StockChangeReason.PRODUCTION);
     verify(offerRatchet, never()).lower(any(), anyDouble(), any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION), any(), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION),
+            any(),
+            any(),
+            any(),
+            any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
+        .record(eq(JobOrderAuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
   }
 
   @Test
@@ -551,9 +567,14 @@ class JobOrderItemProductionServiceTest {
     verify(inventoryItemRepository, never()).lockById(any());
     verify(inventoryItemRepository, never()).delete(any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
+        .record(eq(JobOrderAuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
     verify(auditService, never())
-        .record(eq(AuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION), any(), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   @Test
@@ -572,9 +593,14 @@ class JobOrderItemProductionServiceTest {
     verify(inventoryItemRepository, never()).save(inventoryItem);
     verify(inventoryItemRepository, never()).delete(any());
     verify(auditService, times(1))
-        .record(eq(AuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
+        .record(eq(JobOrderAuditEventType.JOB_ORDER_PRODUCTION_BOOKED), any(), any(), any(), any());
     verify(auditService, never())
-        .record(eq(AuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION), any(), any(), any(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_CONSUMED_BY_PRODUCTION),
+            any(),
+            any(),
+            any(),
+            any());
   }
 
   /**
@@ -666,7 +692,7 @@ class JobOrderItemProductionServiceTest {
         org.mockito.ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.INVENTORY_RECEIVED_FROM_PRODUCTION),
+            eq(InventoryAuditEventType.INVENTORY_RECEIVED_FROM_PRODUCTION),
             any(),
             any(),
             eq(ownerId),

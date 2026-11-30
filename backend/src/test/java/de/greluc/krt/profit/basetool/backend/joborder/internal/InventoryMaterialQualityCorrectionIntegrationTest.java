@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
@@ -627,8 +628,8 @@ class InventoryMaterialQualityCorrectionIntegrationTest extends MaterialContribu
     var receipt = before.provisions().getFirst();
     var firstCollection = materialCollection(fixture.orderId(), source);
     var secondCollection = materialCollection(secondOrder, source);
-    var auditBefore = inventoryEvents(source, AuditEventType.INVENTORY_QUALITY_CORRECTED);
-    var mergesBefore = inventoryEvents(source, AuditEventType.INVENTORY_ITEM_MERGED);
+    var auditBefore = inventoryEvents(source, InventoryAuditEventType.INVENTORY_QUALITY_CORRECTED);
+    var mergesBefore = inventoryEvents(source, InventoryAuditEventType.INVENTORY_ITEM_MERGED);
     assertThat(auditBefore).isEmpty();
     assertThat(mergesBefore).isEmpty();
     var correction =
@@ -653,9 +654,9 @@ class InventoryMaterialQualityCorrectionIntegrationTest extends MaterialContribu
     assertThat(contributionHistory(fixture.orderId(), original.id())).isEqualTo(before);
     assertThat(materialCollection(fixture.orderId(), source)).isEqualTo(firstCollection);
     assertThat(materialCollection(secondOrder, source)).isEqualTo(secondCollection);
-    assertThat(inventoryEvents(source, AuditEventType.INVENTORY_QUALITY_CORRECTED))
+    assertThat(inventoryEvents(source, InventoryAuditEventType.INVENTORY_QUALITY_CORRECTED))
         .isEqualTo(auditBefore);
-    assertThat(inventoryEvents(source, AuditEventType.INVENTORY_ITEM_MERGED))
+    assertThat(inventoryEvents(source, InventoryAuditEventType.INVENTORY_ITEM_MERGED))
         .isEqualTo(mergesBefore);
 
     correction
@@ -737,7 +738,8 @@ class InventoryMaterialQualityCorrectionIntegrationTest extends MaterialContribu
     assertThat(correctedReceipt.factChanges()).hasSize(2);
     assertThat(correctedReceipt.factChanges().getFirst())
         .isEqualTo(receipt.factChanges().getFirst());
-    var qualityEvents = inventoryEvents(source, AuditEventType.INVENTORY_QUALITY_CORRECTED);
+    var qualityEvents =
+        inventoryEvents(source, InventoryAuditEventType.INVENTORY_QUALITY_CORRECTED);
     assertThat(qualityEvents)
         .singleElement()
         .satisfies(event -> {
@@ -751,7 +753,7 @@ class InventoryMaterialQualityCorrectionIntegrationTest extends MaterialContribu
                   "amount=2.0",
                   "correctedRow=" + corrected.id());
         });
-    var mergeEvents = inventoryEvents(source, AuditEventType.INVENTORY_ITEM_MERGED);
+    var mergeEvents = inventoryEvents(source, InventoryAuditEventType.INVENTORY_ITEM_MERGED);
     assertThat(mergeEvents)
         .singleElement()
         .satisfies(event -> {
@@ -786,9 +788,9 @@ class InventoryMaterialQualityCorrectionIntegrationTest extends MaterialContribu
     assertThat(historicalReceipt.factChanges()).hasSize(3);
     assertThat(historicalReceipt.factChanges().subList(0, correctedReceipt.factChanges().size()))
         .isEqualTo(correctedReceipt.factChanges());
-    assertThat(inventoryEvents(source, AuditEventType.INVENTORY_QUALITY_CORRECTED))
+    assertThat(inventoryEvents(source, InventoryAuditEventType.INVENTORY_QUALITY_CORRECTED))
         .isEqualTo(qualityEvents);
-    assertThat(inventoryEvents(source, AuditEventType.INVENTORY_ITEM_MERGED))
+    assertThat(inventoryEvents(source, InventoryAuditEventType.INVENTORY_ITEM_MERGED))
         .isEqualTo(mergeEvents);
   }
 

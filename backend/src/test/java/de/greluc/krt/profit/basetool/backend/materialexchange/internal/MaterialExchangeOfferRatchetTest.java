@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeReason;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeOfferRepository.OfferStock;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
@@ -77,7 +78,7 @@ class MaterialExchangeOfferRatchetTest {
     int lowered = ratchet.lower(ROW, 30.0, StockChangeReason.CHECKOUT);
 
     assertThat(lowered).isEqualTo(1);
-    assertThat(details(AuditEventType.MARKET_OFFER_REDUCED, offer.getId(), "Laranite"))
+    assertThat(details(MarketAuditEventType.MARKET_OFFER_REDUCED, offer.getId(), "Laranite"))
         .isEqualTo("kind=MATERIAL from=80.0 to=30.0 reason=checkout");
     verify(offerRepository).clampOfferedAmountToStock(ROW, 30.0);
     verify(offerRepository).clampItemQuantityToStock(ROW, 30);
@@ -92,7 +93,7 @@ class MaterialExchangeOfferRatchetTest {
     int lowered = ratchet.lower(ROW, 2.0, StockChangeReason.HANDOVER);
 
     assertThat(lowered).isEqualTo(1);
-    assertThat(details(AuditEventType.MARKET_OFFER_REDUCED, offer.getId(), "Arden-SL Helmet"))
+    assertThat(details(MarketAuditEventType.MARKET_OFFER_REDUCED, offer.getId(), "Arden-SL Helmet"))
         .isEqualTo("kind=ITEM from=5 to=2 reason=handover");
     verify(offerRepository).clampItemQuantityToStock(ROW, 2);
   }
@@ -130,9 +131,10 @@ class MaterialExchangeOfferRatchetTest {
     int removed = ratchet.beforeDelete(List.of(ROW), StockChangeReason.REBOOK);
 
     assertThat(removed).isEqualTo(2);
-    assertThat(details(AuditEventType.MARKET_OFFER_REMOVED, first.getId(), "Laranite"))
+    assertThat(details(MarketAuditEventType.MARKET_OFFER_REMOVED, first.getId(), "Laranite"))
         .isEqualTo("kind=MATERIAL reason=rebook");
-    assertThat(details(AuditEventType.MARKET_OFFER_REMOVED, second.getId(), "Arden-SL Helmet"))
+    assertThat(
+            details(MarketAuditEventType.MARKET_OFFER_REMOVED, second.getId(), "Arden-SL Helmet"))
         .isEqualTo("kind=ITEM reason=rebook");
   }
 
@@ -185,7 +187,7 @@ class MaterialExchangeOfferRatchetTest {
     int removed = ratchet.beforeDelete(List.of(ROW), StockChangeReason.WIPE);
 
     assertThat(removed).isEqualTo(1);
-    assertThat(details(AuditEventType.MARKET_OFFER_REMOVED, offer.getId(), "Quantainium"))
+    assertThat(details(MarketAuditEventType.MARKET_OFFER_REMOVED, offer.getId(), "Quantainium"))
         .isEqualTo("kind=MATERIAL reason=wipe");
   }
 
@@ -197,7 +199,7 @@ class MaterialExchangeOfferRatchetTest {
     int removed = ratchet.removeOffersOnRowsOf(OWNER);
 
     assertThat(removed).isEqualTo(1);
-    assertThat(details(AuditEventType.MARKET_OFFER_REMOVED, offer.getId(), "Quantainium"))
+    assertThat(details(MarketAuditEventType.MARKET_OFFER_REMOVED, offer.getId(), "Quantainium"))
         .isEqualTo("kind=MATERIAL reason=user-deletion");
   }
 

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -489,7 +489,7 @@ public class InventoryItemService {
 
     InventoryItem saved = inventoryItemRepository.save(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_CREATED,
+        InventoryAuditEventType.INVENTORY_ITEM_CREATED,
         item.getId(),
         InventoryAuditLabels.label(item),
         item.getUser().getId(),
@@ -612,7 +612,7 @@ public class InventoryItemService {
         item.addJobOrderAllocation(slice);
         provisionRecorder.record(item, dto.targetId(), dto.provision(), amount);
         recordAllocation(
-            AuditEventType.INVENTORY_ALLOCATION_ADDED,
+            InventoryAuditEventType.INVENTORY_ALLOCATION_ADDED,
             item,
             dto.field(),
             "#" + jobOrderDisplayIdOf(dto.targetId()),
@@ -634,7 +634,11 @@ public class InventoryItemService {
         slice.setAmount(amount);
         item.addMissionAllocation(slice);
         recordAllocation(
-            AuditEventType.INVENTORY_ALLOCATION_ADDED, item, dto.field(), mission.name(), amount);
+            InventoryAuditEventType.INVENTORY_ALLOCATION_ADDED,
+            item,
+            dto.field(),
+            mission.name(),
+            amount);
       }
       case null -> throw new NullPointerException("allocation dimension");
     }
@@ -698,7 +702,7 @@ public class InventoryItemService {
         provisionRecorder.record(
             item, dto.targetId(), dto.provision(), Math.max(0.0, amount - previousAmount));
         recordAllocation(
-            AuditEventType.INVENTORY_ALLOCATION_CHANGED,
+            InventoryAuditEventType.INVENTORY_ALLOCATION_CHANGED,
             item,
             dto.field(),
             "#" + jobOrderDisplayIdOf(slice.getJobOrderId()),
@@ -716,7 +720,7 @@ public class InventoryItemService {
         provisionRecorder.record(
             item, dto.targetId(), dto.provision(), Math.max(0.0, amount - previousAmount));
         recordAllocation(
-            AuditEventType.INVENTORY_ALLOCATION_CHANGED,
+            InventoryAuditEventType.INVENTORY_ALLOCATION_CHANGED,
             item,
             dto.field(),
             Objects.requireNonNull(earmarkTargets.mission(slice.getMissionId())).name(),
@@ -777,7 +781,8 @@ public class InventoryItemService {
         JobOrderEarmark target = earmarkTargets.jobOrder(slice.getJobOrderId());
         String ref = target != null ? "#" + target.displayId() : "-";
         item.removeJobOrderAllocation(slice);
-        recordAllocation(AuditEventType.INVENTORY_ALLOCATION_REMOVED, item, dto.field(), ref, null);
+        recordAllocation(
+            InventoryAuditEventType.INVENTORY_ALLOCATION_REMOVED, item, dto.field(), ref, null);
       }
       case MISSION -> {
         InventoryMissionAllocation slice = findMissionSlice(item, dto.targetId());
@@ -787,7 +792,8 @@ public class InventoryItemService {
         MissionEarmark target = earmarkTargets.mission(slice.getMissionId());
         String ref = target != null ? target.name() : "-";
         item.removeMissionAllocation(slice);
-        recordAllocation(AuditEventType.INVENTORY_ALLOCATION_REMOVED, item, dto.field(), ref, null);
+        recordAllocation(
+            InventoryAuditEventType.INVENTORY_ALLOCATION_REMOVED, item, dto.field(), ref, null);
       }
       case null -> throw new NullPointerException("allocation dimension");
     }
@@ -985,7 +991,7 @@ public class InventoryItemService {
    * @param amount the slice amount, or {@code null} for a removal
    */
   private void recordAllocation(
-      AuditEventType type,
+      InventoryAuditEventType type,
       InventoryItem item,
       InventoryAllocationDimension field,
       @Nullable String ref,
@@ -1131,7 +1137,7 @@ public class InventoryItemService {
 
     InventoryItem saved = inventoryItemRepository.saveAndFlush(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_NOTE_UPDATED,
+        InventoryAuditEventType.INVENTORY_ITEM_NOTE_UPDATED,
         item.getId(),
         InventoryAuditLabels.label(item),
         item.getUser().getId(),

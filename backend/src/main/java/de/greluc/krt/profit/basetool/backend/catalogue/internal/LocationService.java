@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditChangedFields;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
@@ -202,7 +202,7 @@ public class LocationService {
     UUID objectId = requirePlaceableNode(location.getStarmapObjectId());
     Location saved = locationRepository.save(location);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_STORAGE_PLACE_CREATED,
+        CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_CREATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -267,7 +267,7 @@ public class LocationService {
             .compare("homeLocation", location.getHomeLocation(), locationDto.homeLocation());
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.CATALOGUE_LOCATION_UPDATED,
+          CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED,
           id,
           locationDto.name(),
           null,
@@ -301,7 +301,7 @@ public class LocationService {
     Location location = requireLocation(id);
     locationRepository.delete(location);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
   }
 
   /**

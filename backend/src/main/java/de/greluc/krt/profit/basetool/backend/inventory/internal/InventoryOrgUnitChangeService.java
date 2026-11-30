@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -98,7 +98,7 @@ public class InventoryOrgUnitChangeService {
     orderWrites.assertRow(item);
     InventoryItem saved = inventoryItemRepository.saveAndFlush(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ORG_UNIT_CHANGED,
+        InventoryAuditEventType.INVENTORY_ORG_UNIT_CHANGED,
         saved.getId(),
         InventoryAuditLabels.label(saved),
         callerId,
@@ -157,7 +157,7 @@ public class InventoryOrgUnitChangeService {
     int skipped = rows.size() - changed;
     if (changed > 0) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_BULK_ORG_UNIT_CHANGED,
+          InventoryAuditEventType.INVENTORY_BULK_ORG_UNIT_CHANGED,
           null,
           null,
           callerId,

@@ -35,8 +35,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductService;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -579,7 +579,7 @@ class MaterialExchangeServiceTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.captor();
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_OFFER_RELEASED),
+            eq(MarketAuditEventType.MARKET_OFFER_RELEASED),
             any(),
             eq("Scourge Railgun"),
             eq(ownerId),
@@ -672,7 +672,7 @@ class MaterialExchangeServiceTest {
     ArgumentCaptor<AuditDetails> detailsCaptor = ArgumentCaptor.captor();
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_OFFER_RELEASED),
+            eq(MarketAuditEventType.MARKET_OFFER_RELEASED),
             any(),
             eq("Venture Helmet"),
             eq(ownerId),
@@ -719,7 +719,7 @@ class MaterialExchangeServiceTest {
     ArgumentCaptor<AuditDetails> detailsCaptor = ArgumentCaptor.captor();
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_OFFER_RELEASED),
+            eq(MarketAuditEventType.MARKET_OFFER_RELEASED),
             eq(offerId),
             any(),
             eq(ownerId),
@@ -761,7 +761,11 @@ class MaterialExchangeServiceTest {
 
     verify(auditService)
         .record(
-            eq(AuditEventType.MARKET_INTEREST_WITHDRAWN), eq(offerId), any(), eq(ownerId), any());
+            eq(MarketAuditEventType.MARKET_INTEREST_WITHDRAWN),
+            eq(offerId),
+            any(),
+            eq(ownerId),
+            any());
   }
 
   /**
@@ -1017,7 +1021,8 @@ class MaterialExchangeServiceTest {
     assertThat(saved.getItemName()).isEqualTo("Scourge Railgun");
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.captor();
     verify(auditService)
-        .record(eq(AuditEventType.MARKET_OFFER_RELEASED), any(), any(), any(), details.capture());
+        .record(
+            eq(MarketAuditEventType.MARKET_OFFER_RELEASED), any(), any(), any(), details.capture());
     assertThat(details.getValue().toString())
         .contains("gameItem=" + gameItem.getId())
         .doesNotContain("product=");

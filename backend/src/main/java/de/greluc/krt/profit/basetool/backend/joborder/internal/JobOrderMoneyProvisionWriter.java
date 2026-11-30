@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import java.math.BigDecimal;
@@ -85,7 +85,8 @@ class JobOrderMoneyProvisionWriter {
       details = details.with("attemptId", terms.attemptId());
     }
     return new Posted(
-        operation, JobOrderEdit.audited(order, AuditEventType.JOB_ORDER_MONEY_PROVIDED, details));
+        operation,
+        JobOrderEdit.audited(order, JobOrderAuditEventType.JOB_ORDER_MONEY_PROVIDED, details));
   }
 
   /** Effective provision and its synchronous audit. */

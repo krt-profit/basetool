@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -204,7 +204,7 @@ public class HangarLoanerVisibility {
       details = details.with("detachedUnits", detached);
     }
     auditRecorder.record(
-        AuditEventType.HANGAR_LOANER_VISIBILITY_CHANGED,
+        HangarAuditEventType.HANGAR_LOANER_VISIBILITY_CHANGED,
         loaner.getShipType().getId(),
         loaner.getShipType().getName(),
         userId,
@@ -244,7 +244,7 @@ public class HangarLoanerVisibility {
       details = details.with("detachedUnits", detached);
     }
     auditRecorder.record(
-        AuditEventType.HANGAR_LOANERS_BULK_VISIBILITY_CHANGED, null, null, userId, details);
+        HangarAuditEventType.HANGAR_LOANERS_BULK_VISIBILITY_CHANGED, null, null, userId, details);
     return new BulkChange(changing, new LoanerBulkVisibilityResultDto(changing.size(), skipped));
   }
 

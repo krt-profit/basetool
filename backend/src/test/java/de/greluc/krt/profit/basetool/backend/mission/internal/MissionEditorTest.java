@@ -35,8 +35,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionFinanceEntryRepository;
@@ -96,7 +96,8 @@ class MissionEditorTest {
   private Function<Mission, MissionEdit> stepAdded() {
     return m -> {
       mutations.incrementAndGet();
-      return MissionEdit.audited(AuditEventType.MISSION_STEP_ADDED, AuditDetails.of("count", 1));
+      return MissionEdit.audited(
+          MissionAuditEventType.MISSION_STEP_ADDED, AuditDetails.of("count", 1));
     };
   }
 
@@ -119,7 +120,7 @@ class MissionEditorTest {
     order
         .verify(auditRecorder)
         .record(
-            eq(AuditEventType.MISSION_STEP_ADDED),
+            eq(MissionAuditEventType.MISSION_STEP_ADDED),
             eq(missionId),
             eq("Op Nightfall"),
             isNull(),
@@ -216,7 +217,7 @@ class MissionEditorTest {
     verify(missionRepository, never()).save(any());
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.MISSION_STEP_ADDED),
+            eq(MissionAuditEventType.MISSION_STEP_ADDED),
             eq(missionId),
             eq("Op Nightfall"),
             isNull(),

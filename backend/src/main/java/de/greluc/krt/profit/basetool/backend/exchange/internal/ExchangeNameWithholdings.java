@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -88,8 +88,8 @@ public class ExchangeNameWithholdings {
   }
 
   /**
-   * Sets a member's choice and records {@link AuditEventType#EXCHANGE_NAME_WITHHOLDING_CHANGED}
-   * when the value changed.
+   * Sets a member's choice and records {@link
+   * ConnectedAppsAuditEventType#EXCHANGE_NAME_WITHHOLDING_CHANGED} when the value changed.
    *
    * @param userId the member; never {@code null}
    * @param withholdName the new choice
@@ -121,7 +121,7 @@ public class ExchangeNameWithholdings {
     ExchangeNameWithholding saved = repository.saveAndFlush(row);
     if (changed) {
       auditRecorder.record(
-          AuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED,
+          ConnectedAppsAuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED,
           null,
           null,
           userId,

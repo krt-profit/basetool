@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
@@ -137,7 +137,7 @@ class JobOrderMoneyAccountAdjustments {
             .with("amount", terms.amount())
             .with("fee", BigDecimal.ZERO)
             .with("provision", BigDecimal.ZERO);
-    var audit = JobOrderEdit.audited(order, AuditEventType.JOB_ORDER_MONEY_MOVED, details);
+    var audit = JobOrderEdit.audited(order, JobOrderAuditEventType.JOB_ORDER_MONEY_MOVED, details);
     return new JobOrderEditor.MoneyEdit<>(Optional.of(queries.projectOutcome(fact)), audit);
   }
 

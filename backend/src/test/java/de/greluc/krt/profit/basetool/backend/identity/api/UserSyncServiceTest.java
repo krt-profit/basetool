@@ -61,6 +61,8 @@ class UserSyncServiceTest {
 
   @Mock private UserSyncFollowUp userSyncFollowUp;
 
+  @Mock private AdminOtpMarker adminOtpMarker;
+
   /** A real registry: a mock cannot record a counter, and the failure assertions read one back. */
   private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -70,7 +72,11 @@ class UserSyncServiceTest {
   void setUp() {
     userSyncService =
         new UserSyncService(
-            keycloakService, userReconciliationService, userSyncFollowUp, meterRegistry);
+            keycloakService,
+            userReconciliationService,
+            userSyncFollowUp,
+            adminOtpMarker,
+            meterRegistry);
   }
 
   @Test
@@ -86,6 +92,7 @@ class UserSyncServiceTest {
     verify(userReconciliationService).syncUser(user2);
     verify(userReconciliationService).markMissingUsers(anySet());
     verify(userSyncFollowUp).reconcileAll();
+    verify(adminOtpMarker).reconcileAll();
   }
 
   @Test
@@ -99,6 +106,7 @@ class UserSyncServiceTest {
     verify(userReconciliationService, never()).syncUser(any(KeycloakUserDto.class));
     verify(userReconciliationService, never()).markMissingUsers(anySet());
     verifyNoInteractions(userSyncFollowUp);
+    verifyNoInteractions(adminOtpMarker);
   }
 
   @Test

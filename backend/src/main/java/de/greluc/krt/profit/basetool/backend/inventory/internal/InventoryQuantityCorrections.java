@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryQualityCorrectionOptionDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryQuantityCorrectionOptionDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryRowVersionDto;
@@ -152,7 +152,7 @@ public class InventoryQuantityCorrections implements StockQuantityCorrections {
       LotRows.lowerExactQuantity(
           rows, stockChanges, row, after, remaining, StockChangeReason.CORRECTION);
       audit.record(
-          AuditEventType.INVENTORY_QUANTITY_CORRECTED,
+          InventoryAuditEventType.INVENTORY_QUANTITY_CORRECTED,
           row.getId(),
           InventoryAuditLabels.label(row),
           null,
@@ -223,7 +223,7 @@ public class InventoryQuantityCorrections implements StockQuantityCorrections {
     orderWrites.assertRow(row);
     rows.saveAndFlush(row);
     audit.record(
-        AuditEventType.INVENTORY_QUANTITY_CORRECTED,
+        InventoryAuditEventType.INVENTORY_QUANTITY_CORRECTED,
         row.getId(),
         InventoryAuditLabels.label(row),
         null,

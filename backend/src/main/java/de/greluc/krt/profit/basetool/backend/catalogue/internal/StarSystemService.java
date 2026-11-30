@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditChangedFields;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarSystemDto;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -100,7 +100,11 @@ public class StarSystemService {
     }
     StarSystem saved = starSystemRepository.save(starSystem);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_STAR_SYSTEM_CREATED, saved.getId(), saved.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_STAR_SYSTEM_CREATED,
+        saved.getId(),
+        saved.getName(),
+        null,
+        null);
     return saved;
   }
 
@@ -131,7 +135,7 @@ public class StarSystemService {
     starSystem.setDescription(starSystemDetails.getDescription());
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.CATALOGUE_STAR_SYSTEM_UPDATED,
+          CatalogueAuditEventType.CATALOGUE_STAR_SYSTEM_UPDATED,
           id,
           starSystem.getName(),
           null,
@@ -152,6 +156,10 @@ public class StarSystemService {
     StarSystem starSystem = requireStarSystem(id);
     starSystemRepository.delete(starSystem);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_STAR_SYSTEM_DELETED, id, starSystem.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_STAR_SYSTEM_DELETED,
+        id,
+        starSystem.getName(),
+        null,
+        null);
   }
 }

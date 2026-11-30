@@ -27,10 +27,10 @@ fixture() {
 }
 
 run_checker() {
-  local root="$1"
+  local root="$1" grafana="${2:-0}"
   set +e
   LAST_OUTPUT="$(MONITORING_DIR="${root}/monitoring" COMPOSE_FILE="${root}/docker-compose.monitoring.yml" \
-    bash "$CHECKER" 2>&1)"
+    CHECK_GRAFANA_PLUGINS="${grafana}" bash "$CHECKER" 2>&1)"
   LAST_STATUS=$?
   set -e
 }
@@ -120,6 +120,19 @@ root="$(fixture)"
 sed -i 's|\(image: grafana/loki:[^@]*\)@sha256:[0-9a-f]*|\1|' "${root}/docker-compose.monitoring.yml"
 run_checker "$root"
 expect_only_failure "loki: -verify-config" "a tag-only image pin is refused"
+rm -rf "$root"
+
+root="$(fixture)"
+printf '{"prometheus": {"minimum": "999.0.0", "reason": "self-test"}}\n' \
+  >"${root}/monitoring/grafana/plugin-minimums.json"
+run_checker "$root" 1
+expect_only_failure "grafana: bundled data source plugins meet their minimum versions" \
+  "a bundled data source below its minimum version fails"
+if [[ "$LAST_OUTPUT" == *"below the required 999.0.0"* ]]; then
+  record 1 "the report names the plugin version and the minimum"
+else
+  record 0 "the report names the plugin version and the minimum"
+fi
 rm -rf "$root"
 
 set +e
