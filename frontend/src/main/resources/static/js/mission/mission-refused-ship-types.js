@@ -79,13 +79,14 @@ export function indexRefusedShipTypes(shipTypes) {
 }
 
 /**
- * Turns a template's unit plan into create-draft rows (REQ-MISSION-037). A unit of a type missions
- * refuse enters without the type, keeping its name, note, flag and frequency, and carries the hint
- * naming the type; the mission create refuses such a type.
+ * Turns a unit plan into create-draft rows (REQ-MISSION-036, REQ-MISSION-037). A unit of a type
+ * missions refuse enters without the type, keeping its name, note, flag and frequency, and carries
+ * the hint naming the type; a mission or template create refuses such a type.
  *
- * @param {MissionTemplate} template the previewed template
+ * @param {Pick<MissionTemplate, 'units' | 'refusedShipTypes'>} template the units and the types
+ *     among theirs that missions refuse
  * @param {string} hint the localized hint, `{0}` standing for the type's name
- * @returns {DraftUnit[]} the draft rows in template order
+ * @returns {DraftUnit[]} the draft rows in unit order
  */
 export function draftUnits(template, hint) {
     const refused = indexRefusedShipTypes(template.refusedShipTypes);

@@ -39,6 +39,7 @@ import com.microsoft.playwright.options.BoundingBox;
 import com.microsoft.playwright.options.SelectOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -608,6 +609,94 @@ class MissionTemplateEditorE2eTest {
   }
 
   /**
+   * Starts a template from a mission whose units name a hidden type and a concept ship: both units
+   * enter the editor without a type, each with the hint naming it, and the save creates the
+   * template (REQ-MISSION-036).
+   */
+  @Test
+  void saveAsTemplateTakesAUnitOfATypeMissionsRefuseWithoutTheType() {
+    assumeTrue(STACK.managesStack(), "Requires the isolated test stack");
+    var seeder = new BackendSeeder();
+    seeder.ensureIridiumMembership(USERNAME, PASSWORD);
+    String iridium = "00000000-0000-0000-0000-000000000001";
+    String suffix = UUID.randomUUID().toString();
+    String templateName = "E2E refused source " + suffix;
+    String hiddenName = "E2E hidden ship " + suffix;
+    String conceptName = "E2E concept ship " + suffix;
+    String hidden = seeder.seedListedShipType(hiddenName);
+    String concept = seeder.seedListedShipType(conceptName);
+    String missionId =
+        seeder.seedEntity(
+            USERNAME,
+            PASSWORD,
+            "/api/v1/missions",
+            """
+            {"name":"E2E refused source mission %s","status":"PLANNED","isInternal":false,
+             "owningOrgUnitId":"%s","plannedStartTime":"%s",
+             "units":[{"name":"Hauler","shipTypeId":"%s","note":"Cargo","highValueUnit":true,
+                       "frequency":131.5},
+                      {"name":"Outpost","shipTypeId":"%s"}]}
+            """
+                .formatted(
+                    suffix, iridium, Instant.now().plus(Duration.ofDays(7)), hidden, concept));
+    seeder.hideShipType(hidden);
+    seeder.forceConceptShip(concept);
+
+    try (Playwright playwright = Playwright.create();
+        Browser browser = E2eSupport.launchBrowser(playwright, STACK.managesStack())) {
+      var auth = E2eSupport.authenticatedStorageState(browser, STACK.baseUrl(), USERNAME, PASSWORD);
+      var options =
+          new Browser.NewContextOptions().setIgnoreHTTPSErrors(true).setStorageStatePath(auth);
+      try (BrowserContext context = browser.newContext(options)) {
+        Page page = context.newPage();
+        try {
+          E2eSupport.navigate(page, STACK.baseUrl() + "/missions/" + missionId);
+          page.getByTestId("mission-save-as-template").click();
+          Locator editor = page.locator("#mission-template-editor");
+          Locator units = editor.locator("[data-template-rows='units'] li");
+          String hint = editor.getAttribute("data-unit-type-refused");
+          assertThat(units).hasCount(2);
+          int haulerIndex =
+              "Hauler".equals(units.nth(0).locator("[name='name']").inputValue()) ? 0 : 1;
+          Locator hauler = units.nth(haulerIndex);
+          Locator outpost = units.nth(1 - haulerIndex);
+          assertThat(outpost.locator("[name='name']")).hasValue("Outpost");
+          assertThat(hauler.locator("[name='shipTypeId']")).hasValue("");
+          assertThat(hauler.getByTestId("mission-template-unit-type-refused"))
+              .hasText(hint.replace("{0}", hiddenName));
+          assertThat(hauler.locator("[name='note']")).hasValue("Cargo");
+          assertThat(hauler.locator("[name='highValueUnit']")).isChecked();
+          assertThat(hauler.locator("[name='frequency']")).hasValue(Pattern.compile("^131[.,]5"));
+          assertThat(outpost.locator("[name='shipTypeId']")).hasValue("");
+          assertThat(outpost.getByTestId("mission-template-unit-type-refused"))
+              .hasText(hint.replace("{0}", conceptName));
+          assertThat(editor.getByTestId("template-unit-ship-type-chip")).hasCount(2);
+          assertThat(editor.getByTestId("template-unit-ship-type-chip").nth(0)).isHidden();
+          assertThat(editor.getByTestId("template-unit-ship-type-chip").nth(1)).isHidden();
+
+          editor.locator("#mission-template-owner").selectOption(iridium);
+          editor.locator("#mission-template-name").fill(templateName);
+          editor.getByTestId("mission-template-save").click();
+          assertThat(editor).isHidden();
+
+          JsonObject saved = readTemplateNamed(seeder, iridium, templateName);
+          Set<String> names = new HashSet<>();
+          for (var slot : saved.getAsJsonArray("units")) {
+            var type = slot.getAsJsonObject().get("shipTypeId");
+            assertTrue(type == null || type.isJsonNull(), () -> "typeless unit, got " + slot);
+            names.add(slot.getAsJsonObject().get("name").getAsString());
+          }
+          assertEquals(Set.of("Hauler", "Outpost"), names);
+          assertEquals(0, saved.getAsJsonArray("refusedShipTypes").size());
+        } catch (RuntimeException | AssertionError failure) {
+          E2eSupport.dump(page, "mission-template-from-mission-refused-types");
+          throw failure;
+        }
+      }
+    }
+  }
+
+  /**
    * Checks section placement and the desktop objective row with the current draft still open.
    *
    * @param page the template editor page
@@ -718,7 +807,19 @@ class MissionTemplateEditorE2eTest {
   private static JsonObject readSavedTemplate(BackendSeeder seeder, String destination) {
     var list = readTemplates(seeder, destination);
     assertEquals(1, list.size());
-    String id = list.get(0).getAsJsonObject().get("id").getAsString();
+    return readTemplate(seeder, list.get(0).getAsJsonObject().get("id").getAsString());
+  }
+
+  private static JsonObject readTemplateNamed(BackendSeeder seeder, String owner, String name) {
+    for (var summary : readTemplates(seeder, owner)) {
+      if (name.equals(summary.getAsJsonObject().get("name").getAsString())) {
+        return readTemplate(seeder, summary.getAsJsonObject().get("id").getAsString());
+      }
+    }
+    throw new AssertionError("No template " + name + " in " + owner);
+  }
+
+  private static JsonObject readTemplate(BackendSeeder seeder, String id) {
     return JsonParser.parseString(
             seeder.getBody(USERNAME, PASSWORD, "/api/v1/mission-templates/" + id))
         .getAsJsonObject();

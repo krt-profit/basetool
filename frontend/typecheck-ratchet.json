@@ -272,6 +272,7 @@
       "mission/mission-template-draft.js",
       "mission/mission-template-editor.js",
       "mission/mission-template-parts.js",
+      "mission/mission-template-source.js",
       "mission/mission-templates.js",
       "mission/missions.js"
     ],
