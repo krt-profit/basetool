@@ -2625,7 +2625,8 @@ there.
   empty. A realm in shape produces no write at all.
 - **Additive.** An object only the target realm has is reported and left alone. The exceptions are
   owner decisions, each named in the script — the retired Android client (below), the
-  retirements of 2026-09-22 (below), every client-level protocol mapper on `basetool-sc-extractor` and on a
+  retirements of 2026-09-22 (below), the frontend's wildcard callback (below, ADR-0202 amendment
+  11), every client-level protocol mapper on `basetool-sc-extractor` and on a
   third-party client (2026-09-28, ADR-0202 amendment 4), and `offline_access` on
   `basetool-frontend`, `backend-service`, `basetool-ingest-gateway` and `grafana` (2026-09-28,
   ADR-0202 amendment 5) — and the scope lists of a client the same run created.
@@ -2650,6 +2651,13 @@ there.
   its two loopback wildcard redirect URIs (`REQ-INGEST-002`); `basetool-frontend`'s
   `http://frontend:18081` redirect URI and web origin. Gone from production since the owner-approved provisioner apply of 2026-09-23;
   the testing realm keeps them until it is provisioned.
+- **`basetool-frontend` returns to its exact callback only** (owner decision, ADR-0202 amendment
+  11, `REQ-SEC-091`): its only redirect URI is `<--public-origin>/login/oauth2/code/keycloak` and its
+  only post-logout target the bare `<--public-origin>`. The former `<--public-origin>/*` is withheld
+  — a planned `- redirect URI <origin>/* withheld (the web login returns to its exact callback only,
+  ADR-0202 amendment 11)` line wherever found, never reported as “not in the production shape” —
+  and the post-logout attribute converges like every attribute. Production narrows on the owner's
+  next apply (`docs/deployment.md` → *Narrowing the web login's callbacks*).
 - **`basetool-frontend` carries `baseUrl` = `<--public-origin>/`** (2026-09-25, ADR-0202
   amendment 3, `REQ-SEC-071`) — an added field, not in the 2026-09-22 production snapshot, so that
   Keycloak's error pages for the web login link back to the app. Production carries it, equal to
@@ -2710,6 +2718,10 @@ there.
   diffs only in the lines its header lists as environment-specific.
 - [ ] `provision-keycloak-realm.test.sh` section 8: against a realm still carrying the entries
   retired on 2026-09-22, the plan removes exactly those and a second apply is empty.
+- [x] Section 26: a `basetool-frontend` with the former `<origin>/*` redirect URI and the
+  `<origin>/*##<origin>` post-logout list plans exactly the withheld wildcard and the narrowed
+  attribute, writes nothing in the dry run, is left with the exact callback and the bare origin by
+  the apply, and a second apply sends no write.
 - [x] Section 13: a passwordless policy with `requireResidentKey` = `Yes` converges to
   `not specified` and keeps its entity name, signature algorithms, user verification and passkey
   switch; the stub, like Keycloak, ignores a WebAuthn policy update without its `RpEntityName` and
