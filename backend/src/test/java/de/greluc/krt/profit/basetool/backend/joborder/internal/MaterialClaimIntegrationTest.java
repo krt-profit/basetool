@@ -953,7 +953,7 @@ class MaterialClaimIntegrationTest extends MaterialContributionTestSupport {
   @Test
   void getJobOrderById_skOrder_embedsClaimsAndOpenAmountOnMaterialRows() {
     Fixture f = seed();
-    var first =
+    var created =
         materialClaimService.upsertClaim(f.orderId(), claim(f.materialId(), f.squadronAId(), 6.0));
 
     JobOrderDto dto = jobOrderQueryService.getJobOrderById(f.orderId());
@@ -961,6 +961,7 @@ class MaterialClaimIntegrationTest extends MaterialContributionTestSupport {
     assertThat(dto.materials()).hasSize(1);
     assertThat(dto.materials().get(0).openAmount()).isEqualTo(4.0);
     assertThat(dto.materials().get(0).claims()).hasSize(1);
+    assertThat(dto.materials().get(0).claims().get(0).id()).isEqualTo(created.id());
     assertThat(dto.materials().get(0).claims().get(0).amount()).isEqualTo(6.0);
   }
 

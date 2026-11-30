@@ -118,7 +118,7 @@ public class JobOrderHandoverItem extends AbstractEntity<UUID> {
    * Rounds the delivered and surplus amounts to SCU scale (three decimals, {@code HALF_UP}) on
    * insert and update; a no-op for whole {@code PIECE} amounts.
    *
-   * @see ScuAmounts#roundToScuScale(Double)
+   * @see ScuAmounts#roundToScuScale(double)
    */
   @PrePersist
   @PreUpdate

@@ -152,9 +152,9 @@ public class SupplyNeed extends AbstractEntity<UUID> {
   @PrePersist
   @PreUpdate
   void roundAmounts() {
-    amount = amount == null ? null : ScuAmounts.roundToScuScale(amount);
-    fulfilledAmount = ScuAmounts.roundToScuScale(fulfilledAmount);
-    purchasedAmount = ScuAmounts.roundToScuScale(purchasedAmount);
+    amount = ScuAmounts.roundNullableToScuScale(amount);
+    fulfilledAmount = ScuAmounts.roundNullableToScuScale(fulfilledAmount);
+    purchasedAmount = ScuAmounts.roundNullableToScuScale(purchasedAmount);
   }
 
   /**

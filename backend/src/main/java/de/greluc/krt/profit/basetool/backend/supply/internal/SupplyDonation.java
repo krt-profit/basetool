@@ -142,7 +142,7 @@ public class SupplyDonation extends AbstractEntity<UUID> {
   @PrePersist
   @PreUpdate
   void roundAmounts() {
-    pledgedAmount = pledgedAmount == null ? null : ScuAmounts.roundToScuScale(pledgedAmount);
-    receivedAmount = receivedAmount == null ? null : ScuAmounts.roundToScuScale(receivedAmount);
+    pledgedAmount = ScuAmounts.roundNullableToScuScale(pledgedAmount);
+    receivedAmount = ScuAmounts.roundNullableToScuScale(receivedAmount);
   }
 }
