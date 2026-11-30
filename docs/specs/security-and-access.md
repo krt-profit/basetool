@@ -3819,7 +3819,9 @@ against the source. Since the unit responsibilities move only at position 90
 (`MissionUserReassignment`), a unit the source is responsible for addresses that notice to the
 target. The target's loaners are reconciled once the ships moved. `USER_MERGED`
 reports the own ships under `ship.owner_id` and the loaners moved and dropped under
-`ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
+`ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`. After the commit both accounts' own
+hangars and the overviews of the units holding a moved ship refresh in place (REQ-HANGAR-041 names
+the rooms).
 
 The loaner hide marks (REQ-HANGAR-044) follow the loaners by the same rule: before they move
 under `hangar_loaner_hidden.owner_id`, the source's mark on a type the target holds a loaner
@@ -3828,8 +3830,9 @@ source's loaner is shown; the marks of types neither holds a loaner of are unite
 target already carries kept. `USER_MERGED` counts them under
 `hangar_loaner_hidden.owner_id`.
 
-**Enforced by:** `LoanerAccountMergeIntegrationTest`, `UserAccountMergeEndStateTest`,
-`UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035, REQ-HANGAR-036, ADR-0421
+**Enforced by:** `LoanerAccountMergeIntegrationTest`, `AccountMergeHangarLiveSyncIntegrationTest`,
+`UserAccountMergeEndStateTest`, `UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035,
+REQ-HANGAR-036, ADR-0421
 
 ### REQ-SEC-047 — A client is told its authorisation, never left to derive it
 

@@ -19,7 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerMerges.AccountLoaners;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
@@ -39,7 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
  * target's loaners in line afterwards. The hide marks follow by the same rule (REQ-HANGAR-044):
  * aligned first, then moved with the marks the target already carries kept. The merge's audit row
  * counts the own ships under {@code ship.owner_id}, the loaners moved and dropped under {@code
- * ship.owner_id.loaners} and the hide marks under {@code hangar_loaner_hidden.owner_id}.
+ * ship.owner_id.loaners} and the hide marks under {@code hangar_loaner_hidden.owner_id}. Once ships
+ * moved, both accounts' own hangars and the overviews of the units holding a moved ship hear it
+ * after the commit (REQ-HANGAR-013).
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -59,16 +65,30 @@ public class HangarUserReassignment extends OwnedRowsReassignment
   private static final String LOANERS = SHIPS.qualified() + ".loaners";
 
   private final LoanerMerges loanerMerges;
+  private final ShipRepository shipRepository;
+  private final HangarUnitLiveSync unitLiveSync;
+  private final LiveSyncPublisher liveSync;
 
   /**
    * Declares the module's columns.
    *
    * @param mover the engine that runs the statements
    * @param loanerMerges the loaners through the merge
+   * @param shipRepository reads the units of the ships that move
+   * @param unitLiveSync announces the unit overviews
+   * @param liveSync announces the accounts' own hangars
    */
-  public HangarUserReassignment(@NotNull OwnedRowsMover mover, @NotNull LoanerMerges loanerMerges) {
+  public HangarUserReassignment(
+      @NotNull OwnedRowsMover mover,
+      @NotNull LoanerMerges loanerMerges,
+      @NotNull ShipRepository shipRepository,
+      @NotNull HangarUnitLiveSync unitLiveSync,
+      @NotNull LiveSyncPublisher liveSync) {
     super(mover, POSITION, List.of(SHIPS, HIDE_MARKS), List.of());
     this.loanerMerges = loanerMerges;
+    this.shipRepository = shipRepository;
+    this.unitLiveSync = unitLiveSync;
+    this.liveSync = liveSync;
   }
 
   @Override
@@ -78,7 +98,9 @@ public class HangarUserReassignment extends OwnedRowsReassignment
 
   /**
    * Moves the source's ships, loaners and hide marks onto the target, the source's loaners of a
-   * type the target holds dropped first, then reconciles the target.
+   * type the target holds dropped first, then reconciles the target. When ships moved, both
+   * accounts' own hangars and the overviews of the units the moved ships belong to are announced
+   * after the commit.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -88,10 +110,15 @@ public class HangarUserReassignment extends OwnedRowsReassignment
   @Override
   public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
     AccountLoaners loaners = loanerMerges.beforeAccountMove(source, target);
+    List<UUID> movingUnits = shipRepository.findOrgUnitIdsByOwnerId(source);
     List<Moved> repointed = super.reassign(source, target);
     loanerMerges.afterAccountMove(target);
+    int rows = rowsOf(repointed, SHIPS);
+    if (rows > 0) {
+      announce(List.of(source, target), movingUnits);
+    }
     List<Moved> moved = new ArrayList<>(3);
-    int ships = rowsOf(repointed, SHIPS) - loaners.moved();
+    int ships = rows - loaners.moved();
     if (ships > 0) {
       moved.add(new Moved(SHIPS.qualified(), ships));
     }
@@ -102,6 +129,22 @@ public class HangarUserReassignment extends OwnedRowsReassignment
         .filter(entry -> entry.column().equals(HIDE_MARKS.qualified()))
         .forEach(moved::add);
     return List.copyOf(moved);
+  }
+
+  /**
+   * Announces the section {@code ships} after the commit to the members' own hangars, to the
+   * overview of each given unit and to the all-units room.
+   *
+   * @param members the accounts whose hangars changed
+   * @param units the units holding a moved ship
+   */
+  private void announce(@NotNull List<UUID> members, @NotNull List<UUID> units) {
+    for (UUID member : members) {
+      liveSync.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member),
+          List.of(HangarUnitLiveSync.SHIPS));
+    }
+    unitLiveSync.unitsChanged(units);
   }
 
   /**

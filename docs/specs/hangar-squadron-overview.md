@@ -198,7 +198,8 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   the home location and every unit change (owner, admin, single, bulk) announce to the room of each
   unit the change touched — a move to both the old and the new unit — and once per transaction to
   `hangar-units`. A ship without a unit announces only to `hangar-units`. A member's account deletion
-  announces the units their ships belonged to. A concept ship added, retyped or removed announces as
+  announces the units their ships belonged to; an account merge announces the units of the ships it
+  moves to the target, whose overviews then name the target as owner (REQ-HANGAR-041). A concept ship added, retyped or removed announces as
   every ship write does. A loaner is a ship row: the reconciler announces the unit of every loaner
   it adds and of every loaner it ends (REQ-HANGAR-036), whichever trigger reconciled, a member's
   write or a catalogue trigger, and a loaner's own unit, fitted or location change announces as a
