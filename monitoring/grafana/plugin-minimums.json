@@ -1,0 +1,6 @@
+{
+  "prometheus": {
+    "minimum": "13.2.6",
+    "reason": "CVE-2026-106472 is fixed in the standalone Prometheus data source 13.2.6"
+  }
+}
