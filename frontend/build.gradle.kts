@@ -1288,6 +1288,24 @@ val testLoanerPairsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
   }
 
+val testHiddenLoanersJs =
+  registerNodeScriptTest(
+    "testHiddenLoanersJs",
+    "Regression tests for the loaner types a held loaner change set hides: one entry per type with its count, in name order.",
+    "scripts/connected-apps-hidden-loaners.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-hidden-loaners.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testOwnerPickerJs =
   registerNodeScriptTest(
     "testOwnerPickerJs",
@@ -1488,6 +1506,7 @@ tasks.named("check").configure {
     testShipTypePickerJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
+    testHiddenLoanersJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,

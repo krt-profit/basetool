@@ -36,5 +36,6 @@
 - **Datenaustausch: Loaner.** Verbundene Anwendungen lesen den Status jedes Schiffstyps, deine
   Loaner und die Loaner-Matrix und ändern Standort, Ausrüstung, Einheit und Ausblenden deiner
   Loaner; jede Änderung lässt sich unter „Verbundene Anwendungen“ zurücknehmen. Bestehende
-  Freigaben decken das ab.
+  Freigaben decken das ab. Will eine Anwendung viele Loaner auf einmal ausblenden, zeigt die
+  Bestätigung, welche Loaner-Typen es trifft.
 - **Datenauskunft.** Die Datenauskunft führt deine Loaner in einem eigenen Abschnitt.

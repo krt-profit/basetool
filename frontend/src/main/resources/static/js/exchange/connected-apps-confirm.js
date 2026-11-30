@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { hiddenLoanerTypes } from '/js/exchange/connected-apps-hidden-loaners.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 
@@ -129,6 +130,30 @@ function initConnectedAppsConfirm() {
         return true;
     }
 
+    /**
+     * Lists the loaner types the previewed change set hides, one data chip per type with its
+     * count after the line's label, and hides the line when it hides none.
+     * @param {ApiDto<'ShipTypeNameDto'>[] | undefined} hiddenLoaners
+     */
+    function renderHiddenLoaners(hiddenLoaners) {
+        const line = document.getElementById('cac-hidden');
+        if (!line) {
+            return;
+        }
+        const chips = hiddenLoanerTypes(hiddenLoaners).map((type) => {
+            const chip = document.createElement('span');
+            chip.className = 'chip chip--data';
+            chip.dataset.testid = 'cac-hidden-type';
+            const name = document.createElement('strong');
+            name.textContent = type.name;
+            chip.append(name, `: ${type.count}`);
+            return chip;
+        });
+        line.querySelectorAll('.chip').forEach((chip) => chip.remove());
+        line.append(...chips);
+        line.hidden = chips.length === 0;
+    }
+
     /** Loads the preview; every failure leaves the loading state for a closing or retryable one. */
     function load() {
         show('cac-loading');
@@ -151,6 +176,7 @@ function initConnectedAppsConfirm() {
                         result.notApplied,
                     ]);
                 }
+                renderHiddenLoaners(result.hiddenLoaners);
                 show('cac-preview');
             },
         });

@@ -80,6 +80,7 @@
     "exchange": [
       "exchange/admin-exchange-clients.js",
       "exchange/connected-apps-confirm.js",
+      "exchange/connected-apps-hidden-loaners.js",
       "exchange/connected-apps.js"
     ],
     "hangar": [
