@@ -422,7 +422,7 @@ class HangarPageControllerMvcTest {
     ShipTypeDto shipType =
         new ShipTypeDto(
             UUID.randomUUID(), "Cutlass Black", manufacturer, null, new BigDecimal("0"), false);
-    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, List.of());
+    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, 0L, List.of());
     PageResponse<SquadronShipOverviewDto> page =
         new PageResponse<>(List.of(overview), 0, 50, 12, 1, List.of());
 
@@ -459,7 +459,7 @@ class HangarPageControllerMvcTest {
   void viewSquadron_FragmentResults_RendersOnlyTheTreeFragment() throws Exception {
     ShipTypeDto shipType =
         new ShipTypeDto(UUID.randomUUID(), "Cutlass Black", null, null, new BigDecimal("0"), false);
-    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, List.of());
+    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, 0L, List.of());
     PageResponse<SquadronShipOverviewDto> page =
         new PageResponse<>(List.of(overview), 0, 50, 1, 1, List.of());
     when(backendApiClient.get(eq("/api/v1/hangar/squadron-overview?page=0&size=50"), anyTypeRef()))

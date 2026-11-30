@@ -137,7 +137,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
   `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
 - **Live update.** Every member whose loaners changed gets a refresh of `hangar:{member}` after the
-  commit, and the units of the added loaners a refresh of their overviews (REQ-FE-001).
+  commit, and the units of the added and the ended loaners a refresh of their overviews, with
+  `hangar-units` once per transaction (REQ-FE-001, REQ-HANGAR-013).
 
 **Acceptance**
 

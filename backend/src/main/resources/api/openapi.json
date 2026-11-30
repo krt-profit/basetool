@@ -110601,6 +110601,12 @@
               "$ref" : "#/components/schemas/SquadronShipDetailDto"
             }
           },
+          "grants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ShipTypeDto"
+            }
+          },
           "shipType" : {
             "$ref" : "#/components/schemas/ShipTypeDto"
           }
@@ -110652,6 +110658,9 @@
           "fitted" : {
             "type" : "boolean"
           },
+          "loaner" : {
+            "type" : "boolean"
+          },
           "locationName" : {
             "type" : "string"
           },
@@ -110677,6 +110686,10 @@
             }
           },
           "fittedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "loanerCount" : {
             "type" : "integer",
             "format" : "int64"
           },

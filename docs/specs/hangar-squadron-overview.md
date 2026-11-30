@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
-> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md)
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
+> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md), [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 # Unit hangar overview (Org-Einheitsübersicht) — pagination, scope & server-side filter
 
@@ -67,8 +67,14 @@ writes; the overview does not tell them apart.
 - [x] A concept ship type ([REQ-P4K-081](p4k-catalogue.md)) is no tree row: its ships count in no
   row, no „n von m", no readiness bar and not in `totalElements`, so neither the tab count nor the
   quick-access search (which reads this page) counts them.
+- [x] A loaner ([REQ-HANGAR-035](hangar-loaners.md)) counts as a ship of its type in its own org
+  unit: in the type row's count and in „n von m", fitted when its fitted mark is set, so an own
+  Arrow and an Arrow loaner make 2× Arrow, and the tab count and the quick-access search follow the
+  same aggregate. The type row's sub line adds „davon n Loaner" beside the manufacturer.
+- [x] An owner row of a loaner carries the chip „Loaner" and never names the type that grants it.
 - [x] Below the tree and its pagination the box „Nicht flugbereit" lists the held concept ships (see
-  below); everyone who sees the tab sees it, and it is not paged.
+  below); everyone who sees the tab sees it, and it is not paged. Each of its rows names the loaners
+  its type grants, „gewährt …".
 - [ ] The scope rules and the role-shaped owner drill-down of
   [`org-unit-tenancy.md`](org-unit-tenancy.md) are unaffected: filtered and paginated
   results pass through the same `ScopePredicate` as before.
@@ -76,7 +82,8 @@ writes; the overview does not tell them apart.
 **Enforced by:** `HangarIntegrationTest`, `HangarControllerTest`, `HangarUnitOverviewServiceTest`,
 `ShipRepositoryUnitOverviewTest`, `HangarPageControllerMvcTest`, `HangarPagePatternRenderTest` ·
 **Code:** `HangarController`, `HangarUnitOverviewService`, `ShipRepository#countShipsByType`,
-`ShipRepository#countConceptShipsByType`, `catalogue.api.ConceptShipJpql`, `HangarPageController`,
+`ShipRepository#countConceptShipsByType`, `catalogue.api.ConceptShipJpql`,
+`catalogue.api.LoanerGrants`, `HangarPageController`,
 `frontend/src/main/resources/templates/hangar/hangar.html` · **Issues:** —
 
 The overview is the tab „Org-Einheit <Kürzel>" of `hangar/hangar.html`: `/hangar/squadron` renders
@@ -84,15 +91,27 @@ The overview is the tab „Org-Einheit <Kürzel>" of `hangar/hangar.html`: `/han
 chevron and the tab bar are the only disclosure and navigation (no „Details" disclosure, no
 „Zurück zum Hangar" link).
 
+**Loaners in the type rows.** A loaner is a ship of its type ([`hangar-loaners.md`](hangar-loaners.md)),
+held beside an own ship of that type, so the type rows count it without a query of their own:
+`ShipRepository#countShipsByType` stays one aggregate and adds the column `loanerCount`, which the
+sub line shows as „davon n Loaner" (`loanerCount` in `SquadronShipOverviewDto`, absent at zero).
+An owner row marks a loaner with the chip „Loaner" (`loaner` in `SquadronShipDetailDto`). The type
+that grants a loaner is a pledge: no read of this page names it, and it leaves the hangar API only
+for the own hangar and the admin member hangar.
+
 **The box „Nicht flugbereit".** A concept ship is held but never flown, so it counts in no sum and
 no readiness of the overview. Its ships show in a section of their own inside `squadronResults`,
 below the type table and its pagination: the heading „Nicht flugbereit" with a count badge (the
 number of concept ships in the box), the hint „Konzeptschiffe: nicht flugbereit, nicht in den
-Summen, nicht zuteilbar." and one row per concept type with name, type chip, manufacturer and count,
-and „zählt nicht zur Einsatzbereitschaft" in place of the readiness bar. The rows come from a second
+Summen, nicht zuteilbar." and one row per concept type with name, type chip, manufacturer, „gewährt
+…" and count, and „zählt nicht zur Einsatzbereitschaft" in place of the readiness bar. „gewährt …"
+names, in name order, the loaners the type grants under the applied loaner matrix
+(`LoanerGrants#grantedBy`, REQ-HANGAR-034), from the catalogue alone: what the members hold plays no
+part, and a type granting none shows no „gewährt". The rows come from a second
 aggregate in one query, `GET /api/v1/hangar/squadron-concept-ships` (`HANGAR_READ` /
 `HANGAR_WRITE` / admin, optional `search`), under the scope and the search of the type rows and
-ordered by type name; the box is not paged, because the number of concept types bounds it. With
+ordered by type name, with the grants of the listed types read once (`grants` in
+`SquadronConceptShipDto`); the box is not paged, because the number of concept types bounds it. With
 officer reach (`canSeeHangarOwnerDetails`) a row's chevron opens its owner rows as for ships, each
 with „kein Einsatzstatus" in place of the readiness. Without a concept ship in scope the box does not
 render, and a unit that holds only concept ships shows the box and no empty state. A failed read of
@@ -130,6 +149,10 @@ stampable unit — a direct membership on an active unit, while the member holds
 2026-09-27), and a ship without a unit is counted only by the OL widening and an admin until the
 member assigns one. It then enters these scopes like a ship created in the web.
 
+A loaner enters these scopes through its **own** org unit, never its granting ship's: the reconciler
+presets it (REQ-HANGAR-036), and the member and an administrator change it like a ship's. A loaner
+whose granting ship sits in another unit therefore counts only in the loaner's unit.
+
 **Acceptance**
 
 - [ ] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
@@ -144,6 +167,7 @@ member assigns one. It then enters these scopes like a ship created in the web.
 - [x] The box „Nicht flugbereit" follows the same scope (pin, cascade, OL widening) and the same
   officer-reach drill-down as the type rows; who holds which concept ship leaves the hangar API only
   through its owner rows.
+- [x] A loaner counts in the scope of its own unit; its owner row never names its granting type.
 
 **Enforced by:** `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`), `HangarUnitOverviewServiceTest`,
 `ShipRepositoryUnitOverviewTest`, `AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` ·
@@ -173,13 +197,22 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   unit the change touched — a move to both the old and the new unit — and once per transaction to
   `hangar-units`. A ship without a unit announces only to `hangar-units`. A member's account deletion
   announces the units their ships belonged to. A concept ship added, retyped or removed announces as
-  every ship write does.
+  every ship write does. A loaner is a ship row: the reconciler announces the unit of every loaner
+  it adds and of every loaner it ends (REQ-HANGAR-036), whichever trigger reconciled, a member's
+  write or a catalogue trigger, and a loaner's own unit, fitted or location change announces as a
+  ship's does.
 - **Catalogue triggers.** A ship type's status changing by a catalogue trigger (a concept mark set
   or lifted, REQ-P4K-081) moves its ships between the type rows and the box „Nicht flugbereit". The
   trigger hands the change to every `catalogue.api.ShipTypeStatusObserver` inside its transaction;
   the hangar's `HangarTypeStatusLiveSync` announces to the room of each unit that holds a ship of the
   type and once to `hangar-units`, and a type no ship holds announces nothing. The tab also listens
-  to the global `catalogue` room, which such a change announces too.
+  to the global `catalogue` room, which such a change announces too. Every catalogue trigger that
+  may change what concept ships grant (a concept mark, an override, a revision applied, a mapping,
+  a ship-type merge) hands itself to every `catalogue.api.LoanerGrantsObserver`; besides the
+  reconciler, the hangar's
+  `HangarLoanerGrantsLiveSync` announces to the room of each unit that holds a concept ship, whose
+  box names those grants, and once to `hangar-units`, and nothing while no member holds a concept
+  ship.
 - **Receiver.** The tab re-pulls `#squadron-results`, the type rows and the box, with its current
   page, size and search, coalesced over 1.5 s like the own hangar.
 
@@ -194,13 +227,18 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
 - [x] The all-units view holds one subscription and still refreshes.
 - [x] A type's concept mark set or lifted by the override refreshes the open overview of every unit
   holding a ship of the type, and the all-units view, in place.
+- [x] A catalogue trigger refreshes the open overview of every unit a loaner came into or left, of
+  every unit holding a concept ship, and the all-units view, in place; a unit it leaves alone hears
+  nothing.
 
 **Enforced by:** `HangarUnitLiveSyncTest`, `HangarTypeStatusLiveSyncTest`,
+`HangarLoanerGrantsLiveSyncTest`, `LoanerUnitOverviewLiveSyncIntegrationTest`,
 `ShipTypeConceptOverrideServiceTest`, `HangarServiceTest`, `HangarUserErasureTest`,
 `LiveSyncSubscriptionAuthorizerTest` (frontend),
 `LiveSyncSectionMapParityTest`, `LiveSyncTopicRegistryParityTest`, `ExchangeShipWriteControllerTest`,
 `HangarPageControllerMvcTest`, `AuthorizationMatrixTest` · **Code:** `HangarUnitLiveSync`,
-`HangarTypeStatusLiveSync`, `catalogue.api.ShipTypeStatusObserver`,
+`HangarTypeStatusLiveSync`, `HangarLoanerGrantsLiveSync`, `LoanerHoldings`,
+`catalogue.api.ShipTypeStatusObserver`, `catalogue.api.LoanerGrantsObserver`,
 `HangarAccessPolicy#canSeeUnitHangar`,
 `HangarController#unitOverviewAccess`, both `LiveSyncTopicClass` registries,
 `HangarPageController#unitLiveSyncTopic`, `hangar/hangar-squadron.js` · **Issues:** #2606 (epic

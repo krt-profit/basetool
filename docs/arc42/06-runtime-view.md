@@ -548,8 +548,11 @@ Authority: [REQ-HANGAR-031…033](../specs/hangar-loaner-matrix.md),
    and active mission units let go with the gap notice (6.17, step 3).
 4. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED` with the trigger and the
    counts, `basetool_loaner_changes_total{trigger,change}` counts every change, and the member's
-   hangar room refreshes after the commit. A catalogue trigger gets the totals back through
-   `LoanerGrantsObserver` (6.17, step 5).
+   hangar room refreshes after the commit, as do the unit hangar rooms of the added and the ended
+   loaners. A catalogue trigger gets the totals back through `LoanerGrantsObserver` (6.17, step 5),
+   whose second hangar implementation, `HangarLoanerGrantsLiveSync`, refreshes the unit hangar
+   room of every unit holding a concept ship, whose box „Nicht flugbereit" names what it grants
+   (REQ-HANGAR-013).
 5. **The daily repair.** The scheduled job `loaner_reconcile` (`LoanerRepairRun`) runs the same
    plan and apply for every member who holds a loaner or a granting ship, one member per
    transaction under the member-side locks of step 1, with the trigger `REPAIR` and the system as
