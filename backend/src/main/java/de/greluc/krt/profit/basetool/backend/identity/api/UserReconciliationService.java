@@ -81,9 +81,15 @@ public class UserReconciliationService {
    * counted as a collision (ADR-0142). A bootstrap subject may earn Admin through {@link
    * LoginRoleGrant}; an Admin among the stored roles activates a pending registration.
    *
+   * <p>A token never lifts a lock: an account the roster sync recorded as disabled in Keycloak is
+   * refused before anything is written or granted, and only {@link #syncUser(KeycloakUserDto)}
+   * seeing it enabled again clears the flag (REQ-SEC-088).
+   *
    * @param jwt validated JWT from the resource server
    * @return the managed (created or updated) user, whose stored roles authorise the request
    * @throws ErasedAccountException when the subject belongs to a deleted account (REQ-DATA-048)
+   * @throws DisabledAccountException when the roster sync recorded the account as disabled in
+   *     Keycloak
    */
   @Transactional
   @NotNull
@@ -122,12 +128,14 @@ public class UserReconciliationService {
           return u;
         });
 
-    boolean changed = false;
-
     if (!user.isEnabledInKeycloak()) {
-      user.setEnabledInKeycloak(true);
-      changed = true;
+      log.warn(
+          "Refused a token of account {}, which the roster sync recorded as disabled in Keycloak",
+          finalUserId);
+      throw new DisabledAccountException();
     }
+
+    boolean changed = false;
 
     if (!Objects.equals(user.getUsername(), username)) {
       user.setUsername(username);
