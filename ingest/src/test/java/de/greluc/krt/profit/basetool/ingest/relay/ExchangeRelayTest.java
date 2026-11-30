@@ -31,6 +31,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
@@ -38,7 +40,9 @@ import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistry;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
+import de.greluc.krt.profit.basetool.ingest.support.LogCapture;
 import de.greluc.krt.profit.basetool.ingest.support.TestLoggingProperties;
+import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadConfig;
 import io.github.resilience4j.bulkhead.BulkheadRegistry;
@@ -63,6 +67,19 @@ class ExchangeRelayTest {
 
   private static final String RESULT =
       "{\"dryRun\":false,\"applied\":1,\"unchanged\":0,\"notApplied\":0,\"results\":[]}";
+
+  private static final String LOG_MARKER = "SECRETMARKER06";
+
+  private static final String ACCOUNT_ID = "5f1d2c3b-0000-4000-8000-0000000000b2";
+
+  private static final String QUERIED_PATH =
+      "/api/v1/exchange/bank/accounts/"
+          + ACCOUNT_ID
+          + "/changes?cursor="
+          + LOG_MARKER
+          + "&limit=50";
+
+  private static final String SCRUBBED_PATH = "/api/v1/exchange/bank/accounts/{id}/changes";
 
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private final JsonMapper mapper = JsonMapper.builder().build();
@@ -418,6 +435,97 @@ class ExchangeRelayTest {
 
     assertThat(result.code()).isEqualTo("BACKEND_RELAY_FAILED");
     assertThat(count("failed")).isEqualTo(1.0d);
+  }
+
+  @Test
+  void aRelayedAnswerLogsNoLineAndNoQueryValue() {
+    backend
+        .expect(requestTo("https://backend" + QUERIED_PATH))
+        .andRespond(withSuccess("{\"items\":[]}", MediaType.APPLICATION_JSON));
+
+    List<ILoggingEvent> events =
+        LogCapture.capture(
+            ExchangeRelay.class,
+            Level.DEBUG,
+            () ->
+                assertThat(
+                        relay.forward(HttpMethod.GET, QUERIED_PATH, null, context(), null).isOk())
+                    .isTrue());
+
+    backend.verify();
+    assertThat(events).isEmpty();
+  }
+
+  @Test
+  void anUnreadableAnswerIsLoggedWithThePathWithoutItsQueryOrIds() {
+    backend
+        .expect(requestTo("https://backend" + QUERIED_PATH))
+        .andRespond(withSuccess("not json " + LOG_MARKER, MediaType.APPLICATION_JSON));
+
+    List<ILoggingEvent> events =
+        LogCapture.capture(
+            ExchangeRelay.class,
+            Level.DEBUG,
+            () -> relay.forward(HttpMethod.GET, QUERIED_PATH, null, context(), null));
+
+    backend.verify();
+    assertThat(events)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getLevel()).isEqualTo(Level.WARN);
+          assertThat(event.getFormattedMessage())
+              .isEqualTo(
+                  "Exchange relay to " + SCRUBBED_PATH + " failed: status=200 usableBody=false");
+        });
+    assertThat(LogLines.rendered(events)).doesNotContain(LOG_MARKER).doesNotContain(ACCOUNT_ID);
+  }
+
+  @Test
+  void aBackendErrorIsLoggedWithThePathWithoutItsQueryOrIds() {
+    backend
+        .expect(requestTo("https://backend" + QUERIED_PATH))
+        .andRespond(
+            withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body("{\"code\":\"INTERNAL_ERROR\",\"detail\":\"" + LOG_MARKER + "\"}"));
+
+    List<ILoggingEvent> events =
+        LogCapture.capture(
+            ExchangeRelay.class,
+            Level.DEBUG,
+            () -> relay.forward(HttpMethod.GET, QUERIED_PATH, null, context(), null));
+
+    backend.verify();
+    assertThat(events)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getFormattedMessage())
+                .isEqualTo(
+                    "Exchange relay to " + SCRUBBED_PATH + " failed: status=500 usableBody=true"));
+    assertThat(LogLines.rendered(events)).doesNotContain(LOG_MARKER).doesNotContain(ACCOUNT_ID);
+  }
+
+  @Test
+  void anUnreachableBackendIsLoggedWithThePathWithoutItsQueryOrIds() {
+    backend
+        .expect(requestTo("https://backend" + QUERIED_PATH))
+        .andRespond(request -> {
+          throw new IOException("connection refused for " + request.getURI());
+        });
+
+    List<ILoggingEvent> events =
+        LogCapture.capture(
+            ExchangeRelay.class,
+            Level.DEBUG,
+            () -> relay.forward(HttpMethod.GET, QUERIED_PATH, null, context(), null));
+
+    assertThat(events)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getFormattedMessage())
+                .startsWith(
+                    "Exchange relay to " + SCRUBBED_PATH + " could not reach the backend: "));
+    assertThat(LogLines.rendered(events)).doesNotContain(LOG_MARKER).doesNotContain(ACCOUNT_ID);
   }
 
   @Test

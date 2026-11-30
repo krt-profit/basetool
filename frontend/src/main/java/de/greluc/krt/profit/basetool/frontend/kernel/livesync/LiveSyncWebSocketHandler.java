@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
 import de.greluc.krt.profit.basetool.logging.LogSafe;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -355,7 +356,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
     try {
       node = objectMapper.readTree(message.getPayload());
     } catch (JacksonException e) {
-      log.debug("Discarding malformed live-sync message", e);
+      log.debug("Discarding malformed live-sync message ({})", ParseFailures.describe(e));
       return;
     }
     String type = textValue(node, "type");

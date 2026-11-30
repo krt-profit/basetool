@@ -117,8 +117,8 @@ Every upload is at most 8 MiB: the frontend proxy (`PersonalBlueprintImportProxy
 
 **Every refusal tells the member why, in their language** (owner decision 2026-09-28). Each
 refusal of the preview carries a localised `detail` from `error.personalBlueprint.*` (backend:
-empty, too large, not JSON, no blueprint list, too many entries, a broken envelope, another
-`formatVersion` major) or `personalInventory.blueprints.import.error.*` (the frontend proxy's own
+empty, too large, not JSON or an entry of the wrong shape, no blueprint list, too many entries, a
+broken envelope, another `formatVersion` major) or `personalInventory.blueprints.import.error.*` (the frontend proxy's own
 empty and too-large checks). Both proxies — the member's `/personal-inventory/blueprints/import/*`
 and the admin's `/admin/personal-blueprints/{sub}/import/*` — relay a backend refusal of the
 preview and of the apply as `application/problem+json` with its status, `code`, `detail` and
@@ -188,6 +188,9 @@ entry level (`BlueprintExportEntryDto`):
   refusals to messages, and both proxies relay them as `problem+json` or answer their own checks
   with one (`ExchangeDraftControllerTest`, `PersonalBlueprintImportProxyControllerTest`,
   `AdminPersonalBlueprintsControllerTest`, `RelayedBackendStatusMvcTest`).
+- [x] An upload that is not JSON, or holds an entry of the wrong shape, is refused as unreadable
+  (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
+  *`BlueprintExportParserTest`.*
 
 **Enforced by:** `BlueprintImportServiceTest` (`preview_acceptsBareArrayForm`,
 `preview_acceptsFullScmdbWatcherDocumentShape`, `preview_acceptsBpExtractorReceivedAtFormat`,
@@ -195,7 +198,7 @@ entry level (`BlueprintExportEntryDto`):
 `preview_acceptsBpExtractorWithNullAdditionalSourceFolders`, `preview_acceptsScmdbNetNameAlias`,
 `preview_acceptsFullScmdbNetProfileExportIgnoringMissions`, `preview_skipsNotCompletedScmdbNetEntries`,
 `preview_acceptsBareArrayOfScmdbNetEntries`), `ExchangeDraftControllerTest`
-(`theWebImportReadsTheEnvelopeAndStillTheOldExport`) · **Code:** `BlueprintExportFileDto`,
+(`theWebImportReadsTheEnvelopeAndStillTheOldExport`), `BlueprintExportParserTest` · **Code:** `BlueprintExportFileDto`,
 `BlueprintExportEntryDto`, `BlueprintExportParser#parse` (called from `BlueprintImportService`),
 `BlueprintUploadPreviewService` (the envelope) ·
 **Issues:**

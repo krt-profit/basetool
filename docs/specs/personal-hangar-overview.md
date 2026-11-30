@@ -517,9 +517,13 @@ rule, and the import never matches or writes one.
   *`HangarImportLoanersIntegrationTest`.*
 - [x] The import dialog shows the help block, and the result dialog renders the figure, the line
   and the two sections. *`HangarPagePatternRenderTest`.*
+- [x] An upload that is not JSON, or holds a record of the wrong shape, is refused as unparseable
+  (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
+  *`FleetExportParserTest`.*
 
 **Enforced by:** `HangarImportServiceTest` (`importShips_hangarExtension*`),
-`HangarExtensionCsvParserTest`, `HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
+`HangarExtensionCsvParserTest`, `FleetExportParserTest`,
+`HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
 `HangarImportLoanersIntegrationTest`, `PossibleLoanerEntriesTest`,
 `ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
 **Code:** `FleetExportParser`, `FleetExportFormat`, `HangarExtensionCsvParser`,

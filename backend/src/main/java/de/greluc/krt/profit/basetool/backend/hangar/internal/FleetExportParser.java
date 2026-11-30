@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatcher;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -131,7 +132,7 @@ public final class FleetExportParser {
     try {
       bytes = file.getBytes();
     } catch (IOException e) {
-      log.debug("Hangar import: failed to read the upload", e);
+      log.debug("Hangar import: the upload could not be read ({})", ParseFailures.describe(e));
       throw new BadRequestException("The uploaded file could not be read.");
     }
     String text = stripBom(new String(bytes, StandardCharsets.UTF_8));
@@ -147,9 +148,7 @@ public final class FleetExportParser {
     try {
       root = objectMapper.readTree(text);
     } catch (JacksonException e) {
-      log.debug("Hangar import: failed to parse JSON", e);
-      throw new BadRequestException(
-          "The uploaded file could not be parsed as a valid ship-list JSON.");
+      throw unparseable(e);
     }
 
     if (root != null && root.isObject() && isStarjumpFleetviewer(root)) {
@@ -177,7 +176,7 @@ public final class FleetExportParser {
 
     if (probe.has("matrix")) {
       List<HangarExtensionShipDto> raw =
-          objectMapper.convertValue(root, new TypeReference<List<HangarExtensionShipDto>>() {});
+          bind(objectMapper, root, new TypeReference<List<HangarExtensionShipDto>>() {});
       return FleetExport.of(
           FleetExportFormat.HANGAR_EXTENSION_JSON,
           raw.stream()
@@ -187,21 +186,21 @@ public final class FleetExportParser {
     }
     if (probe.has("pledge_id") || probe.has("ship_code")) {
       List<ShiplistEntryDto> raw =
-          objectMapper.convertValue(root, new TypeReference<List<ShiplistEntryDto>>() {});
+          bind(objectMapper, root, new TypeReference<List<ShiplistEntryDto>>() {});
       return FleetExport.of(
           FleetExportFormat.HANGARXPLOR_SHIPLIST,
           raw.stream().map(FleetExportParser::mapShiplistEntry).filter(Objects::nonNull).toList());
     }
     if (probe.has("shipname") || probe.has("type")) {
       List<FleetviewEntryDto> raw =
-          objectMapper.convertValue(root, new TypeReference<List<FleetviewEntryDto>>() {});
+          bind(objectMapper, root, new TypeReference<List<FleetviewEntryDto>>() {});
       return FleetExport.of(
           FleetExportFormat.CCU_GAME_FLEETVIEW,
           raw.stream().map(FleetExportParser::mapFleetviewEntry).filter(Objects::nonNull).toList());
     }
     if (probe.has("shipCode") || probe.has("manufacturerCode")) {
       List<FleetyardsEntryDto> raw =
-          objectMapper.convertValue(root, new TypeReference<List<FleetyardsEntryDto>>() {});
+          bind(objectMapper, root, new TypeReference<List<FleetyardsEntryDto>>() {});
       return FleetExport.of(
           FleetExportFormat.FLEETYARDS,
           raw.stream()
@@ -212,6 +211,39 @@ public final class FleetExportParser {
     throw new BadRequestException(
         "Unknown ship-list format. Expected CCU Game Fleetview, HangarXPLOR Shiplist, Fleetyards or"
             + " Hangar Extension JSON.");
+  }
+
+  /**
+   * Binds the parsed upload to a format's records, refusing a record of the wrong shape as an
+   * unparseable upload.
+   *
+   * @param objectMapper the caller's configured JSON mapper
+   * @param root the parsed upload
+   * @param type the format's record type
+   * @param <T> the bound type
+   * @return the bound records
+   * @throws BadRequestException if a record does not bind to {@code type}
+   */
+  private static <T> T bind(
+      @NotNull ObjectMapper objectMapper, @NotNull JsonNode root, @NotNull TypeReference<T> type) {
+    try {
+      return objectMapper.convertValue(root, type);
+    } catch (JacksonException e) {
+      throw unparseable(e);
+    }
+  }
+
+  /**
+   * Logs an upload that does not parse or bind by class, position and property path, and returns
+   * the refusal the caller throws (REQ-OBS-004).
+   *
+   * @param failure the parse or bind failure
+   * @return the refusal naming the upload as no valid ship-list JSON
+   */
+  private static @NotNull BadRequestException unparseable(@NotNull JacksonException failure) {
+    log.debug("Hangar import: unparseable upload ({})", ParseFailures.describe(failure));
+    return new BadRequestException(
+        "The uploaded file could not be parsed as a valid ship-list JSON.");
   }
 
   /**
@@ -311,7 +343,8 @@ public final class FleetExportParser {
    */
   private static @NotNull List<FleetImportEntry> parseStarjumpEntries(
       @NotNull ObjectMapper objectMapper, @NotNull JsonNode root) {
-    StarjumpFleetviewerDto dto = objectMapper.convertValue(root, StarjumpFleetviewerDto.class);
+    StarjumpFleetviewerDto dto =
+        bind(objectMapper, root, new TypeReference<StarjumpFleetviewerDto>() {});
     if (dto == null || dto.canvasItems() == null) {
       return List.of();
     }
