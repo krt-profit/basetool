@@ -94,12 +94,13 @@ run_reset "$TESTING" --wipe-testing-database
 stop="$(line_of 'stop frontend.service')"
 drop="$(line_of 'dropdb')"
 create="$(line_of 'createdb')"
+init="$(line_of '/docker-entrypoint-initdb.d/')"
 start="$(line_of 'start backend.service')"
-if [[ "$(cat "${WORK}/rc")" == "0" && -n "$stop" && -n "$drop" && -n "$create" && -n "$start" ]] \
-  && ((stop < drop && drop < create && create < start)); then
-  ok "the writers stop, the database is dropped and recreated, then the writers start"
+if [[ "$(cat "${WORK}/rc")" == "0" && -n "$stop" && -n "$drop" && -n "$create" && -n "$init" && -n "$start" ]] \
+  && ((stop < drop && drop < create && create < init && init < start)); then
+  ok "the writers stop, the database is dropped, recreated and handed to the owner role, then the writers start"
 else
-  bad "the writers stop, the database is dropped and recreated, then the writers start"
+  bad "the writers stop, the database is dropped, recreated and handed to the owner role, then the writers start"
   sed 's/^/        /' "$LOG"
 fi
 if grep -q 'stop ingest.service' "$LOG" && grep -q 'stop backend.service' "$LOG" \
@@ -127,6 +128,14 @@ if [[ "$(cat "${WORK}/rc")" != "0" ]] && ! grep -q 'start backend.service' "$LOG
   ok "a failed create leaves the writers stopped"
 else
   bad "a failed create leaves the writers stopped"
+fi
+
+STUB_FAIL=/docker-entrypoint-initdb.d/ run_reset "$TESTING" --wipe-testing-database
+if [[ "$(cat "${WORK}/rc")" != "0" ]] && grep -q 'createdb' "$LOG" \
+  && ! grep -q 'start backend.service' "$LOG"; then
+  ok "a failed hand-over to the owner role leaves the writers stopped"
+else
+  bad "a failed hand-over to the owner role leaves the writers stopped"
 fi
 
 printf '\n%d passed, %d failed\n' "$PASSED" "$FAILED"

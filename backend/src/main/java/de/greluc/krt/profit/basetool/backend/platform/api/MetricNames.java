@@ -340,5 +340,13 @@ public final class MetricNames {
    */
   public static final String TRACING_ENABLED = "basetool.tracing.enabled";
 
+  /**
+   * Gauge {@code basetool_database_login_superuser} — {@code 1} while the backend's database login
+   * is a PostgreSQL superuser, {@code 0} while it is not (REQ-DATA-050).
+   *
+   * <p>Read once at startup. Untagged (REQ-OBS-011).
+   */
+  public static final String DATABASE_LOGIN_SUPERUSER = "basetool.database.login.superuser";
+
   private MetricNames() {}
 }

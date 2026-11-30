@@ -2,9 +2,12 @@ services:
   db-backend-dev:
     volumes: !override
       - basetool-e2e-db-backend:/var/lib/postgresql/data
+      - ./docker/postgres/initdb/10-service-owner.sql:/docker-entrypoint-initdb.d/10-service-owner.sql:ro
+      - ./docker/postgres/initdb/20-backend-extensions.sql:/docker-entrypoint-initdb.d/20-backend-extensions.sql:ro
   db-keycloak-dev:
     volumes: !override
       - basetool-e2e-db-keycloak:/var/lib/postgresql/data
+      - ./docker/postgres/initdb/10-service-owner.sql:/docker-entrypoint-initdb.d/10-service-owner.sql:ro
   redis-session-dev:
     command: redis-server --save "" --appendonly no --notify-keyspace-events Egx --aclfile /etc/redis/users.acl
     volumes: !override

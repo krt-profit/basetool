@@ -108,3 +108,23 @@ and `docs/deployment.md` → *Roles in the Basetool* keeps only the lasting rule
 item 3. The cutover procedure stays readable in the archived
 [`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](../archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md) and in
 [`deployment.md` at `v1.26.7`](https://github.com/krt-profit/basetool/blob/v1.26.7/docs/deployment.md#roles-in-the-basetool-the-switch-and-its-rollback).
+
+## Amendment 5 — the Basetool keeps the admin-OTP marker in step itself
+
+- **Deciders:** @greluc (security analysis 2026-11-30, finding 01, option C)
+
+*Amendment 3*, item 3 left the realm role `Admin` to be mapped and unmapped by hand whenever the
+Basetool's `Admin` changed, and the bootstrap grant never mapped it. An admin whose realm role was
+forgotten signed in without a second factor, and nothing noticed.
+
+1. **The backend maps the marker.** After every committed role change it maps the realm role
+   `Admin` to the member if they hold the Basetool's `Admin` and removes it otherwise; after every
+   roster sync it reconciles the role's holders with the Basetool's `Admin` holders in both
+   directions. The writes use the `manage-users` role `backend-service` already holds.
+2. **The Basetool stays the only authority.** It still never reads the realm role; the marker only
+   tells Keycloak whom to ask for an OTP. A manual mapping in the console is undone by the next sync.
+3. **A failure is visible.** Failed writes and mismatches the sync could not repair are metered and
+   raise `AdminOtpMarkerOutOfStep` (REQ-SEC-082, REQ-OBS-011).
+
+The backend's own check that an admin's token proves the second factor is a separate decision
+(REQ-SEC-082); this amendment only makes sure Keycloak asks for it.

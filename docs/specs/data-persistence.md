@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-05.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 > **Owner area:** DB/DATA · **Migration conventions:** [`db/migration/README.md`](../../backend/src/main/resources/db/migration/README.md)
 
 # Data & persistence
@@ -1125,6 +1125,10 @@ environment. And the migration **catches its own failure and downgrades it to a 
 `CREATE EXTENSION` needs superuser and the contrib library, and a diagnostic must never be the
 reason the backend refuses to start. The extension alone collects nothing — `shared_preload_libraries`
 must name it, which the `command:` / `Exec=` line does, taking effect on the next server restart.
+Since the backend logs in as a non-superuser owner role (REQ-DATA-050), `V240` running as that role
+finds the extension present where the superuser created it — on a cluster initialised by
+`docker/postgres/initdb/20-backend-extensions.sql`, or where the superuser ran `V240` before the
+hand-over — and warns elsewhere, as designed.
 
 **Acceptance**
 
@@ -1179,10 +1183,11 @@ owner is the module whose aggregate the table stores; foreign keys between modul
 integrity, not coupling. A **trigger** or a **native statement** (a repository's
 `@Query(nativeQuery = true)` or `@NativeQuery`, an entity's `@Formula`) names another module's table
 only through a reviewed crossing listed with its reason in `TableOwnershipTest`, and SQL that no
-repository declares runs only in the four listed classes: the three GDPR registries'
+repository declares runs only in the classes listed there: the three GDPR registries'
 executors (`DataExportService`, `PersonSearchService` and the merge's `OwnedRowsMover`, which runs
-the tables the modules' `UserReassignmentParticipant`s declare) and
-`ChangeSourceTransactionManager`. The mission, participant and finance guards read the
+the tables the modules' `UserReassignmentParticipant`s declare), `ChangeSourceTransactionManager`,
+`StarmapPlaceRows` and the startup read of the database login (`DatabaseLoginSuperuserMetric`,
+REQ-DATA-050). The mission, participant and finance guards read the
 operation's paid-out marks. The refinery guard follows the linked mission to those marks.
 These crossings protect the same settlement across every writer (REQ-MISSION-034, ADR-0375).
 
@@ -2329,3 +2334,58 @@ registers no module, so a dependency that joins or leaves the backend cannot cha
 **Enforced by:** the tests above · **Code:** `JsonColumnFormatConfig`,
 `V455__json_column_instants_as_iso_strings.sql` ·
 **Decision:** [ADR-0417](../adr/0417-the-json-columns-are-mapped-by-one-explicit-jackson-3-mapper.md)
+
+### REQ-DATA-050 — each service logs in to its database as a non-superuser owner role
+
+The backend and Keycloak each log in to their own PostgreSQL instance as a role of their own —
+`BACKEND_DB_USER` on `db-backend`, `KEYCLOAK_DB_USER` on `db-keycloak` — with `NOSUPERUSER
+NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN`. That role **owns** the service's database,
+its `public` schema and every object in it, so Flyway (in the backend) and Liquibase (in Keycloak)
+migrate as it and reach nothing outside that database. The bootstrap superuser of `POSTGRES_USER` /
+`KC_POSTGRES_USER` serves administration only: the container's initialisation, `pg_dump`, a restore,
+a major upgrade and the exporters' `monitoring` role.
+
+- **Required.** `BACKEND_DB_USER`, `BACKEND_DB_PASSWORD`, `KEYCLOAK_DB_USER` and
+  `KEYCLOAK_DB_PASSWORD` are required in every stack. On a host, an unset one makes the `env.d`
+  render refuse, and `deploy.sh` stops nothing and keeps the running release.
+- **A fresh or recreated database** is handed to the role by `docker/postgres/initdb/`, which both
+  database units and every compose stack mount read-only into `/docker-entrypoint-initdb.d`:
+  `10-service-owner.sql` creates the role from `DB_OWNER_USER` / `DB_OWNER_PASSWORD`, sets its
+  password without printing it and with `pg_stat_statements.track_utility` off, and makes it the
+  owner of the database and `public`; `20-backend-extensions.sql` creates `pg_trgm`, `btree_gist`
+  and `pg_stat_statements` as the superuser in `db-backend`. Both are idempotent; the restore, the
+  testing reset and the major upgrade run them again after a `createdb`.
+- **An existing database** is handed over once by `scripts/db-owner-migration.sql`, run as the
+  superuser: `mode=report` (read-only) lists every object of a non-system schema that the role does
+  not own, `mode=apply` creates a missing role, removes any of the five attributes, and transfers
+  in one transaction everything a superuser owns. Extension members stay with the extension's owner;
+  objects of another role are listed as `foreign` and never moved; a second apply changes nothing.
+  A restore with `pg_restore --no-owner` as the superuser runs it afterwards.
+- **Visible.** The backend publishes `basetool_database_login_superuser` (1 while its login is a
+  superuser, read once at startup, REQ-OBS-011), and `DatabaseLoginSuperuser` (warning, 5 min)
+  fires while it is 1. The conformance check `database-logins-unprivileged` reads the role of every
+  JDBC session in both database containers and fails on a superuser.
+
+**Acceptance**
+
+- [x] On a cluster initialised by the shipped init scripts, the owner role runs every Flyway
+  migration, owns the database, `public` and every object, is no superuser, and is refused
+  `CREATE ROLE`, `CREATE DATABASE`, `COPY … TO PROGRAM` and `ALTER SYSTEM`; its password reaches
+  no statement statistics (`DatabaseOwnerRoleIntegrationTest`).
+- [x] On a cluster migrated by the superuser, the migration script reports every pending object,
+  transfers them, reports none afterwards and changes nothing on a second run; Flyway then
+  validates and migrates as the owner role (`DatabaseOwnerRoleIntegrationTest`).
+- [x] The gauge reports 0 for the owner role and 1 for a superuser (`DatabaseOwnerRoleIntegrationTest`,
+  `DatabaseLoginSuperuserMetricTest`); `DatabaseLoginSuperuser` fires after 5 minutes at 1 and
+  clears after a restart onto the owner role (`database_login_superuser_test`).
+- [x] An unset required variable refuses the deploy before any unit stops
+  (`deploy.test.sh`); the testing reset hands the new database to the owner role before the
+  writers start (`testing-reset.test.sh`); the conformance check fails on a superuser login, on a
+  missing session and on a missing container (`check-conformance.test.sh`).
+
+**Enforced by:** the tests above · **Code:** `docker/postgres/initdb/`, `scripts/db-owner-migration.sql`,
+`DatabaseLoginSuperuserMetric`, `docker-compose.yml` (`x-db-owner-init`), `quadlet/systemd/db-*.container`,
+`scripts/testing-reset.sh`, `scripts/check-conformance.py` ·
+**Runbooks:** [`deployment.md` → *Service database logins*](../deployment.md#service-database-logins),
+[`backup.md`](../backup.md), [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) ·
+**Decision:** [ADR-0428](../adr/0428-each-service-logs-in-to-its-database-as-a-non-superuser-owner-role.md)

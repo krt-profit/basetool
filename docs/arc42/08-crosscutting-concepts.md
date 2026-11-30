@@ -178,6 +178,11 @@ what it maps deliberately, and a cache holds the mapped record, never the entity
 backend builds in code (`JsonColumnFormatConfig`), not by whichever mapper Hibernate finds on the
 class path; instants are stored as ISO-8601 strings (`REQ-DATA-049`, ADR-0417).
 
+The backend and Keycloak log in to their databases as non-superuser owner roles that own their
+schema, so Flyway and Liquibase migrate inside one database and a compromised service cannot create
+roles or run programs in the database container; the bootstrap superuser only administers, and a
+superuser login is alerted on (`REQ-DATA-050`, ADR-0428).
+
 Authority: [`data-persistence.md`](../specs/data-persistence.md) (`REQ-DATA-*`),
 [`db/migration/README.md`](../../backend/src/main/resources/db/migration/README.md).
 
