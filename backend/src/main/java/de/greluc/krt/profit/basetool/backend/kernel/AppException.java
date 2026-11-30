@@ -211,6 +211,18 @@ public abstract sealed class AppException extends RuntimeException
   }
 
   /**
+   * Whether this refusal is the routine answer a correctly behaving client gets on every poll,
+   * which the dispatch handler logs at DEBUG instead of WARN. A subtype answers {@code true} only
+   * for a refusal its module counts on a meter of its own; {@code false} unless a subtype overrides
+   * it.
+   *
+   * @return {@code true} for a routine answer
+   */
+  public boolean routineAnswer() {
+    return false;
+  }
+
+  /**
    * Additional structured fields for the dispatch handler's WARN log line; {@code null} unless a
    * subtype overrides it.
    *

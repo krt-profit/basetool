@@ -95,10 +95,9 @@ Listed so the question does not get re-opened every review:
   from them; no personal data is sent.
 - **The container registry and the CI provider** (GitHub Container Registry, GitHub Actions) —
   receive source and build artifacts, not personal data from the production database.
-- **Alert delivery** — Alertmanager sends alerts by e-mail through an SMTP relay, to a Discord
-  webhook, and a heartbeat to an external dead-man's-switch service
-  (`monitoring/alertmanager/alertmanager.yml.tmpl`). Alert labels and annotations carry no personal
-  data (REQ-OBS-006/-007), so none of the three receives any.
+- **Alert delivery** — Alertmanager sends alerts by e-mail through an SMTP relay and a heartbeat to
+  an external dead-man's-switch service (`monitoring/alertmanager/alertmanager.yml.tmpl`). Alert
+  labels and annotations carry no personal data (REQ-OBS-006/-007), so neither receives any.
 - **The certificate authority and the signature transparency log** — the ACME client and `cosign`
   exchange certificates and signatures, never member data.
 - **The monitoring stack** (Prometheus, Loki, Tempo, Grafana, Alertmanager) — self-hosted alongside

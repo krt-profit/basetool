@@ -2302,3 +2302,42 @@ Art. 17 GDPR, to make the erasure stick (ADR-0416).
 `ErasureRegisterTask`, `ErasureReapplication`, `ErasureRegisterProperties`,
 `IdentityBusinessGauges`, frontend `DeletedMemberSessions`, `PrincipalSessionTerminator` ·
 **Decision:** [ADR-0416](../adr/0416-an-erasure-register-keeps-account-deletions-in-force.md)
+
+### REQ-DATA-049 — every JSON column is mapped by one explicit Jackson 3 mapper
+
+Every entity attribute mapped with `@JdbcTypeCode(SqlTypes.JSON)` is written and read by the one
+Jackson 3 `JsonMapper` that `JsonColumnFormatConfig` (platform module) builds and hands to Hibernate
+as `hibernate.type.json_format_mapper`. Hibernate detects nothing on the class path and the mapper
+registers no module, so a dependency that joins or leaves the backend cannot change what is stored
+(ADR-0417). An attribute typed `String` passes through as it is.
+
+- **The stored form.** An `Instant` is an ISO-8601 UTC string exactly as `Instant.toString()` prints
+  it — `"2026-11-30T10:15:30.123456789Z"`, the fraction in groups of three digits, none for a whole
+  second. An enum is its name, never its `toString()`.
+- **Reading.** An `Instant` stored as decimal epoch seconds — the form of the Jackson 2 mapper, nine
+  fraction digits — reads as the same instant to the nanosecond. An explicit `null` for a primitive
+  reads as its default; a property the target type does not declare is refused unless the type
+  declares `@JsonIgnoreProperties(ignoreUnknown = true)`.
+- **One form per column.** V455 rewrote every numeric instant the Jackson 2 mapper had stored —
+  `game_item.wiki_metadata` (`sourceUpdatedAt`, `uexPriceEvidence[].updatedAt`),
+  `material_claim.changes[].recordedAt` and `material_provision_credit.fact_history[].recordedAt` —
+  into that string, and left every other value as it was.
+- **No Jackson 2 for persistence.** The backend's build declares no Jackson 2 module; Jackson 2
+  may still arrive transitively and has no effect on the JSON columns.
+
+**Acceptance**
+
+- [x] The mapper writes a contribution change with its instant as an ISO string, prints the
+  fraction in groups of three, reads decimal epoch seconds and a fact change Jackson 2 stored, keeps
+  an enum by name whatever its `toString()`, reads an explicit `null` primitive as its default,
+  refuses an undeclared property and registers no module (`JsonColumnFormatConfigTest`).
+- [x] Hibernate uses a Jackson 3 mapper, stores a game item's instants as ISO strings and reads a
+  row stored in the Jackson 2 form (`JsonColumnFormatIntegrationTest`).
+- [x] V455 rewrites the top-level and listed instants of the Wiki evidence and the recorded instants
+  of claim changes and provision facts in order, leaves strings, `null`s and absent keys alone,
+  drops its helper functions and changes nothing on a second run
+  (`V455JsonColumnInstantsMigrationTest`).
+
+**Enforced by:** the tests above · **Code:** `JsonColumnFormatConfig`,
+`V455__json_column_instants_as_iso_strings.sql` ·
+**Decision:** [ADR-0417](../adr/0417-the-json-columns-are-mapped-by-one-explicit-jackson-3-mapper.md)

@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.keycloak.spi.gate;
 
 import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordGuildNicknameReader;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriBuilder;
+import java.net.URI;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.jbosslog.JBossLog;
@@ -34,10 +36,15 @@ import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticato
 import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext;
 import org.keycloak.broker.oidc.AbstractOAuth2IdentityProvider;
 import org.keycloak.broker.provider.BrokeredIdentityContext;
+import org.keycloak.forms.login.MessageType;
+import org.keycloak.forms.login.freemarker.DetachedInfoStateChecker;
+import org.keycloak.forms.login.freemarker.DetachedInfoStateCookie;
 import org.keycloak.models.AuthenticatorConfigModel;
+import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.services.Urls;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
 /**
@@ -168,21 +175,37 @@ public class DiscordGuildRoleGateAuthenticator implements Authenticator {
   }
 
   /**
-   * Ends the first-broker-login with the given error page and drops the brokered Discord context
-   * from the authentication session, so the next Discord login in the same browser starts a fresh
-   * first-broker-login instead of resuming this denied one.
+   * Clears the broker context and sends the browser to Keycloak's refreshable denial page.
    *
-   * @param context the authentication flow context
-   * @param messageKey the login-theme message key of the error page
+   * @param context the current first-broker-login execution
+   * @param messageKey the localized reason shown on the forbidden page
    */
   private void deny(@NotNull AuthenticationFlowContext context, @NotNull String messageKey) {
-    Response challenge =
-        context.form().setError(messageKey).createErrorPage(Response.Status.FORBIDDEN);
     AuthenticationSessionModel authSession = context.getAuthenticationSession();
-    if (authSession != null) {
-      authSession.removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
+    if (authSession == null) {
+      context.failure(
+          AuthenticationFlowError.ACCESS_DENIED,
+          context.form().setError(messageKey).createErrorPage(Response.Status.FORBIDDEN));
+      return;
     }
-    context.failure(AuthenticationFlowError.ACCESS_DENIED, challenge);
+
+    authSession.removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
+    RealmModel realm = context.getRealm();
+    ClientModel client = authSession.getClient();
+    DetachedInfoStateCookie notice =
+        new DetachedInfoStateChecker(context.getSession(), realm)
+            .generateAndSetCookie(
+                messageKey,
+                MessageType.ERROR.name(),
+                Response.Status.FORBIDDEN.getStatusCode(),
+                client == null ? null : client.getId(),
+                null);
+    URI location =
+        UriBuilder.fromUri(
+                Urls.loginActionsDetachedInfo(context.getUriInfo().getBaseUri(), realm.getName()))
+            .queryParam(DetachedInfoStateChecker.STATE_CHECKER_PARAM, notice.getRenderedUrlState())
+            .build();
+    context.failure(AuthenticationFlowError.ACCESS_DENIED, Response.seeOther(location).build());
   }
 
   private @NotNull Map<String, String> config(@NotNull AuthenticationFlowContext context) {

@@ -169,7 +169,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `hangar/internal/LoanerLocks`, `hangar/internal/MemberLoaners`,
 `hangar/internal/HangarCatalogueLoaners`, `hangar/internal/LoanerRepairRun`,
 `hangar/internal/LoanerRepairTask`, `hangar/internal/LoanerMetrics`,
-`catalogue/api/LoanerGrantsObserver`, `catalogue/internal/CatalogueTriggerEffects`, `catalogue/internal/P4kConceptMarks` · **ADR:**
+`catalogue/api/LoanerGrantsObserver`, `catalogue/internal/CatalogueTriggerEffects`,
+`catalogue/internal/P4kConceptMarks` · **ADR:**
 [ADR-0420](../adr/0420-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners

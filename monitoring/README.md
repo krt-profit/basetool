@@ -179,7 +179,7 @@ component:
 | `grafana/dashboards/**` | automatically | Grafana file-provisioning |
 | `loki/rules/**` | automatically | the Loki ruler polls its rule directory |
 | a unit definition (image, limit, env) | automatically | `deploy.sh` installs changed units, renders `env.d`, restarts what changed |
-| `alertmanager/alertmanager.yml.tmpl` | **never on its own** | re-render by hand, then restart `alertmanager.service` |
+| `alertmanager/alertmanager.yml.tmpl` | **never on its own** | re-render by hand, then restart `alertmanager.service`; `AlertmanagerConfigNotRendered` fires until the render is stamped |
 | `loki/loki-config.yml`, `tempo/tempo.yaml` | on the next restart | restart the unit by hand |
 
 `deploy.sh` diffs each reconciled subtree against a persisted snapshot of what the process was last
@@ -395,7 +395,7 @@ section above.
 | **SessionTypeOutsideAllowList** | A session value names a class outside `SessionTypeAllowList` (the frontend WARN names it once per lifetime). `mode=report`: nothing broke, but enforcing would drop it — add a legitimate class to the list and keep reporting until this stays silent. `mode=enforce`: the attribute was refused, correct for a foreign class and a defect for a legitimate one (REQ-SEC-067). |
 | **RedisFanoutUnsubscribed** | A cross-instance pub/sub container (`fanout="notifications"` on the backend, `fanout="livesync"` on the frontend) has not been listening for 10 minutes; the service stays healthy while cross-instance delivery is dead. Check the `redis-shared` unit and the service's `net-redis-*` network. |
 | **CsrfRejectionSpike** | CSRF rejections >0.1/s for 15m — likely a CSRF-wiring regression. Check recent security/template changes. |
-| **ClientErrorSpike** | The browser error beacon reports one `kind` at >20/h and >3x its 24h average; a `csp_violation` counts only with `code_origin` `self` or `inline` (our own code), so extension and browser-translation code never wakes anyone. Check the last frontend deploy; raise `ClientErrorReportController` to DEBUG for the message and script URL (for `csp_violation` read `basetool_client_csp_violation_total` by `directive` and `code_origin` first, dashboard `07` panel 85 — `code_origin="extension"` is a browser extension, not our code; the DEBUG line then adds the blocked origin; a Trusted Types sink shows as `require-trusted-types-for Element innerHTML`, an unlisted policy as `trusted-types <name>`, ADR-0239). |
+| **ClientErrorSpike** | The browser error beacon reports one `kind` at >20/h and >3x its 24h average; a `csp_violation` counts only with `code_origin` `self` (our own code, which always names its source file), so extension, browser-translation and injected code without a source file (`inline`) never wakes anyone. Check the last frontend deploy; raise `ClientErrorReportController` to DEBUG for the message and script URL (for `csp_violation` read `basetool_client_csp_violation_total` by `directive` and `code_origin` first, dashboard `07` panel 85 — `code_origin="extension"` is a browser extension, not our code; the DEBUG line then adds the blocked origin; a Trusted Types sink shows as `require-trusted-types-for Element innerHTML`, an unlisted policy as `trusted-types <name>`, ADR-0239). |
 | **DiscordPrecheckUnauthorizedSpike / DiscordPrecheckDisabledOnProd** | The Discord precheck is answering 401 at an elevated rate (secret guessing), or 503 with a blank secret (config drift — the SPI then fails open). |
 | **RateLimitRejectionRatioHigh** | More than 1% of rate-limit evaluations on one module/bucket are rejected. Check the source and whether the limit needs tuning. |
 | **KeycloakLoginErrorSpike / KeycloakErrorRateHigh / KeycloakEventMetricsAbsent** | Failed logins jumped, Keycloak is logging ERRORs (check the fail-open Discord SPI path first), or the event counter is missing while Keycloak serves token traffic (check `KC_METRICS_ENABLED=true` in `basetool.env` — the generated template defaults it to off). For the spike, `sum by (error) (rate(keycloak_user_events_total{event=~"login\|identity_provider_login", error!=""}[5m]))` names the cause: `invalid_user_credentials` points at password guessing, `cookie_not_found` at abandoned Discord logins (REQ-SEC-071). Keycloak has no `*_error` event names; a failure carries the base event name and a non-empty `error` label. |
@@ -413,7 +413,7 @@ section above.
 | **EdgeHstsHeaderMissing** | The first response lost its `Strict-Transport-Security` header. Check the app security config and the edge for a header-stripping change. |
 | **EdgeMembersOnlyRedirectBroken** | **CRITICAL.** `/missions`, `/operations` or `/orders` stopped redirecting an anonymous browser navigation to the login — member data may be public. Check the edge cache/`location` rules and the frontend's security chain. |
 | **EdgePublicSurfaceNot200** | A page that must stay public no longer answers 200 (REQ-SEC-052). |
-| **AcmeRenewalFailing** | The `acme` unit logged more than one failed renewal in 26h. Read `{app="acme"}`; the edge keeps serving the old certificate until it expires, and `CertificateExpiringSoon` is the backstop. |
+| **AcmeRenewalFailing** | The `acme` unit logged more than one failed renewal in 26h (its `acme: run/renew failed` line; `scripts/check-loki-rule-signatures.py` pins that wording). Read lego's `ERROR` line in `{app="acme"}`; `no valid A records found` for a name means it must leave `ACME_HOSTS`. The edge keeps serving the old certificate until it expires, and `CertificateExpiringSoon` is the backstop. |
 | **DeployRolledBack / DeployFailed** | A promoted release did not ship. Read why in Loki: `{app="ops-deploy"} \|~ "rolling back\|SECURITY: cosign\|health check failed\|FATAL"`, then widen to `{app="ops-deploy"}`. **Not** `journalctl -u basetool-deploy.service`: the unit appends its output to `/var/log/basetool/deploy.log`. Determine the cause before re-promoting. |
 | **DeployHealthRestartFailing** | The deployed release could not be restored: a container runs the target image but is unhealthy and the targeted restart will not stick, or (since 2026-09-25) a re-apply of the deployed release — a drift re-apply after a missing container or a wrong image, or (since 2026-09-26) an operator's `deploy.sh --reapply` — did not bring it up; it is retried after 300 s, doubling to 1 h. A runtime fault, deliberately not a rollback: the rollback anchors still name the release before it. `{app="ops-deploy"} \|~ "health drift\|re-appl\|did not come up"` names the service(s). |
 | **DeployHeartbeatStale** | No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those. |
@@ -427,8 +427,9 @@ section above.
 | **EdgeConfigNotLoaded** | The edge configuration or a certificate changed and `deploy.sh` could not load it: nginx refused the rendered configuration (the edge keeps serving the one it has loaded), or the fallback recreate failed. `{app="ops-deploy"} \|~ "edge:"` quotes nginx. Fix the configuration in the repository and promote it; do not recreate the edge by hand while nginx refuses it — a new edge would not start (REQ-OPS-061). |
 | **ContainerCleanupStaleOrMissing** | The weekly cleanup job is overdue. `{app="ops-cleanup"}` over 10d shows the last run; an empty stream means the timer never fired. |
 | **PrometheusTsdbApproachingCap** | Prometheus TSDB nearing the 40GB / 180d cap. Verify retention and disk; investigate label cardinality if growth is abnormal. |
-| **AlertmanagerNotificationsFailing** | Alertmanager cannot deliver. Check its log (`{app="mon-alertmanager"}`) and the receiver config; this alert itself routes to Discord because e-mail may be what is broken. |
+| **AlertmanagerNotificationsFailing** | Alertmanager cannot deliver. Check its log (`{app="mon-alertmanager"}`) and the receiver config. E-mail is the only alert channel, so when SMTP is what is broken this alert cannot reach you either; it then shows only in Grafana and in the Alertmanager UI, while the `Watchdog` heartbeat still proves the plane itself is alive. |
 | **PrometheusConfigReloadFailed / AlertmanagerConfigReloadFailed / AlloyConfigReloadFailed / BlackboxConfigReloadFailed** | A config load failed and the component runs the last-good config. Run the matching lint (Local validation below) and re-deploy. **`alloy validate` exits 0 even when it fails** (1.19.2, measured 2026-09-20) — read its output, not `$?`. |
+| **AlertmanagerConfigNotRendered** | The running `alertmanager.yml` was not rendered from the template the deployed release carries, or the render was never stamped: `basetool_alertmanager_template_info` (written by `deploy.sh`) and `basetool_alertmanager_config_rendered_info` (written by the render recipe) name different hashes, or the second is missing. Routing, grouping and repeat intervals from git are not live. Re-render per *Re-rendering the Alertmanager config* below; the recipe's last step writes the stamp. |
 | **PrometheusConfigStale** | The on-disk Prometheus config is newer than the last successful load, and `deploy.sh`'s self-heal is not converging. Check that `basetool-deploy.timer` runs and `BASETOOL_MONITORING_ENABLED=true`, then `${SYSTEMCTL} restart prometheus.service`. |
 | **MonitoringReconcileDisabled** | The monitoring units run but `BASETOOL_MONITORING_ENABLED` is not `true`, so config changes never reach them and `PrometheusConfigStale` cannot catch it. Set `BASETOOL_MONITORING_ENABLED=true` in `/etc/basetool/basetool.env` — `deploy.sh` reads that one key from it — or in an `Environment=` drop-in on `basetool-deploy.service`, which wins. To retire monitoring on a host instead, stop and disable the ten units so the gauge stops being written. |
 | **PrometheusRuleEvaluationFailures / LokiRuleEvaluationFailures** | A rule fails to evaluate, so its alerts cannot fire. Check the named group for a bad expression. |
@@ -452,15 +453,27 @@ and a `TargetDown` suppresses every `instance`-scoped warning derived from that 
 Notifications are grouped by `alertname` only. If an expected warning is missing during an incident,
 check whether its root-cause critical is firing.
 
-**Notification cadence — one mail per event.** Alertmanager has no "acknowledged" state, so a
-still-firing alert is re-sent every `repeat_interval` forever. Since 2026-08-16 e-mail repeats at
-**720h (30d)** for both severities: one mail when it starts and, with `send_resolved: true`, one when
-it clears. The hourly nudge for an open critical is on **Discord**. To mute an alert before it
-resolves, create a time-boxed **Silence** in the Alertmanager UI; do not shorten `repeat_interval`.
+**Notification cadence — e-mail only.** Alertmanager has no "acknowledged" state, so a
+still-firing alert is re-sent every `repeat_interval` forever. A **warning** is one mail when it
+starts and, with `send_resolved: true`, one when it clears (`repeat_interval: 720h`). A **critical**
+is mailed at once and repeated **once every 24h** while it stays open, every affected target in the
+same mail. E-mail is the only channel; the `Watchdog` heartbeat goes to healthchecks.io. To mute an
+alert before it resolves, create a time-boxed **Silence** in the Alertmanager UI; do not shorten
+`repeat_interval`.
 `repeat_interval` is bounded from below by `--data.retention` (default 120h), which the unit pins at
 `744h` — raise both or neither. And a merged change to the routing only takes effect after the
 template is re-rendered (below): on 2026-09-10 mails arrived exactly `4h + 5m` apart because the
-running process still held the retired `4h`.
+running process still held the retired `4h`, and in November 2026 one expiring certificate sent a
+mail per blackbox job every `1h + 5m` from a file rendered before `group_by` and the 720h cadence
+existed. `AlertmanagerConfigNotRendered` now says so: `deploy.sh` exports the deployed template's
+sha256, the render recipe stamps the one it rendered from, and the alert fires an hour after they
+differ.
+
+**One instance, no HA cluster.** The unit starts Alertmanager with an empty
+`--cluster.listen-address=`, which turns its gossip cluster off. A single instance has no peer; with
+clustering on it queued broadcasts nobody received and logged
+`dropping messages because too many are queued` (`component=cluster`). Running a second instance
+would need a listen address and `--cluster.peer` on both.
 
 **One edge assertion runs outside this stack**: the daily
 [`edge-deny-probe`](../.github/workflows/edge-deny-probe.yml) GitHub Action asserts from a genuinely
@@ -609,7 +622,7 @@ prometheus-web.yml, alertmanager.yml}`, owner `own 65534`, mode 600.
   [`docs/backup.md`](../docs/backup.md) step 4. The restored values match the restored `basetool.env` by
   construction — do not mint new ones next to a restored `basetool.env`.
 - **Without a usable backup:** mint them. `alertmanager.yml` cannot be minted — it carries the SMTP
-  credential, the healthchecks.io ping URL and the Discord webhook — so re-render it (next section).
+  credential and the healthchecks.io ping URL — so re-render it (next section).
   `scrape_password` is the password the three `basetool-*` scrape jobs send to the management ports
   (ADR-0265).
 
@@ -707,27 +720,37 @@ healthchecks.io must go green within minutes (the `Watchdog` heartbeat).
 
 ### Re-rendering the Alertmanager config
 
-Needed after any change to `alertmanager/alertmanager.yml.tmpl` and after rotating an SMTP
-credential, the healthchecks.io ping URL or the Discord webhook. Nothing does it automatically.
-The template's placeholders are `SMTP_SMARTHOST`, `SMTP_FROM`, `SMTP_AUTH_USERNAME`,
-`SMTP_AUTH_PASSWORD`, `ALERT_EMAIL_TO`, `HEARTBEAT_URL` and `DISCORD_WEBHOOK_URL` (the Discord
-channel is required — the render must not leave it empty). Export them in a root shell without
-echoing them (e.g. `read -rs SMTP_AUTH_PASSWORD; export SMTP_AUTH_PASSWORD`), then:
+Needed after any change to `alertmanager/alertmanager.yml.tmpl` — `AlertmanagerConfigNotRendered`
+says when — and after rotating an SMTP credential or the healthchecks.io ping URL. Nothing does it
+automatically. The template's placeholders are `SMTP_SMARTHOST`, `SMTP_FROM`, `SMTP_AUTH_USERNAME`,
+`SMTP_AUTH_PASSWORD`, `ALERT_EMAIL_TO` and `HEARTBEAT_URL`; none may render empty. Export them in a
+root shell without echoing them (e.g. `read -rs SMTP_AUTH_PASSWORD; export SMTP_AUTH_PASSWORD`),
+then:
 
 ```bash
-envsubst < /opt/basetool/monitoring/alertmanager/alertmanager.yml.tmpl > /etc/basetool/monitoring/secrets/alertmanager.yml.new
+TEMPLATE=/opt/basetool/monitoring/alertmanager/alertmanager.yml.tmpl
+TEMPLATE_SHA256="$(sha256sum < "${TEMPLATE}" | cut -d' ' -f1)"
+envsubst < "${TEMPLATE}" > /etc/basetool/monitoring/secrets/alertmanager.yml.new
 grep -n '\${' /etc/basetool/monitoring/secrets/alertmanager.yml.new | grep -v '^[0-9]*:[[:space:]]*#'   # expect no output: nothing left unrendered
 chown "$(own 65534):$(own 65534)" /etc/basetool/monitoring/secrets/alertmanager.yml.new
 chmod 600 /etc/basetool/monitoring/secrets/alertmanager.yml.new
 ${PODMAN} run --rm -v /etc/basetool/monitoring/secrets/alertmanager.yml.new:/cfg.yml:ro \
-  --entrypoint amtool quay.io/prometheus/alertmanager:v0.35.0 check-config /cfg.yml
+  --entrypoint amtool quay.io/prometheus/alertmanager:v0.35.1 check-config /cfg.yml
 mv /etc/basetool/monitoring/secrets/alertmanager.yml.new /etc/basetool/monitoring/secrets/alertmanager.yml
 restorecon -F /etc/basetool/monitoring/secrets/alertmanager.yml
-${SYSTEMCTL} restart alertmanager.service       # a single-file mount: restart, never reload
-unset SMTP_SMARTHOST SMTP_FROM SMTP_AUTH_USERNAME SMTP_AUTH_PASSWORD ALERT_EMAIL_TO HEARTBEAT_URL DISCORD_WEBHOOK_URL
+${SYSTEMCTL} restart alertmanager.service \
+  && printf '# HELP basetool_alertmanager_config_rendered_info The sha256 of the Alertmanager config template the running alertmanager.yml was rendered from.\n# TYPE basetool_alertmanager_config_rendered_info gauge\nbasetool_alertmanager_config_rendered_info{template_sha256="%s"} 1\n' \
+    "${TEMPLATE_SHA256}" > /var/lib/basetool/textfile/.alertmanager-rendered.prom.new \
+  && chmod 644 /var/lib/basetool/textfile/.alertmanager-rendered.prom.new \
+  && mv -f /var/lib/basetool/textfile/.alertmanager-rendered.prom.new /var/lib/basetool/textfile/alertmanager-rendered.prom \
+  && restorecon -F /var/lib/basetool/textfile/alertmanager-rendered.prom
+unset SMTP_SMARTHOST SMTP_FROM SMTP_AUTH_USERNAME SMTP_AUTH_PASSWORD ALERT_EMAIL_TO HEARTBEAT_URL TEMPLATE TEMPLATE_SHA256
 ```
 
-Do not ship a file `amtool` rejects — a bad config means alerts silently do not route. Confirm
+Do not ship a file `amtool` rejects — a bad config means alerts silently do not route. The file is a
+single-file mount, so Alertmanager is restarted, never reloaded. The stamp is written only after
+the restart succeeded, with the hash of the template that was rendered;
+`AlertmanagerConfigNotRendered` resolves once Prometheus has scraped it. Confirm
 `AlertmanagerConfigReloadFailed` stays at 0 afterwards.
 
 ### Rotating the monitoring secrets
@@ -1060,7 +1083,7 @@ docker run --rm --entrypoint promtool \
 scripts/check-loki-rules.sh
 
 # Alertmanager — check a RENDERED alertmanager.yml, not the .tmpl, from the directory holding it.
-docker run --rm --entrypoint amtool -v "$PWD:/cfg" quay.io/prometheus/alertmanager:v0.35.0 \
+docker run --rm --entrypoint amtool -v "$PWD:/cfg" quay.io/prometheus/alertmanager:v0.35.1 \
   check-config /cfg/alertmanager.yml
 
 # Blackbox — no `check-config` subcommand, so start it on the config and assert it logs

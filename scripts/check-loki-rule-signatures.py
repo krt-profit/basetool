@@ -2,10 +2,10 @@
 """Assert that the Loki alerts keyed on a fixed log wording still match that wording.
 
 Each alert in :data:`SIGNATURES` lists log lines it must fire on and must stay silent on
-(REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, and Keycloak lines
-recorded verbatim from production. The line filters are applied in pipeline order, with Python's
-``re`` standing in for RE2. After a Temurin bump or a change of the logging code, re-record the
-lines rather than editing them to fit the filter.
+(REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, and Keycloak and acme
+lines recorded verbatim from production. The line filters are applied in pipeline order, with
+Python's ``re`` standing in for RE2. After a Temurin or lego bump or a change of the logging code,
+re-record the lines rather than editing them to fit the filter.
 
 Usage:
     check-loki-rule-signatures.py            # check the committed rules
@@ -81,6 +81,25 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
                 "[de.greluc.krt.profit.basetool.keycloak.spi.gate.BackendTrustSupport] (build-7) Failed to load "
                 "the backend truststore; the Discord account-existence precheck will fail open until it is "
                 "fixed.: java.nio.file.NoSuchFileException: /run/secrets/backend-truststore.p12"
+            ),
+        ],
+    ),
+    "AcmeRenewalFailing": (
+        [
+            "acme: run/renew failed, will retry on the next pass",
+        ],
+        [
+            (
+                '2026-11-29T08:35:19.525909930Z ERROR Error error="renew certificate: could not obtain the '
+                'certificate for \\"profit-base.online\\": resolver: one or more domains had a problem: '
+                "[api.profit-base.online: invalid authorization: acme: error: 400 :: "
+                "urn:ietf:params:acme:error:dns :: no valid A records found for api.profit-base.online; "
+                'no valid AAAA records found for api.profit-base.online]"'
+            ),
+            "acme: migrate failed, will retry on the next pass",
+            (
+                "2026-11-29T08:31:44.016781520Z INFO  Trying renewal. cert-name=profit-base.online "
+                "time-remaining=12d7h25m59s983230228ns"
             ),
         ],
     ),
