@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerTextMappingRefusedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -48,9 +50,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 class LoanerTextMappingsIntegrationTest {
 
-  private static final String PREFIX = "Mappings test ";
+  private static final String TAG = "Mappings test";
+  private static final String PREFIX = TAG + " ";
   private static final String NO_LOANER_CHANGE = " members=0 loanersAdded=0 loanersRemoved=0";
 
+  @Autowired private ApplicationContext context;
   @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerMatrixTextReads reads;
   @Autowired private LoanerMatrixTextRepository textRepository;
@@ -59,9 +63,12 @@ class LoanerTextMappingsIntegrationTest {
   @Autowired private TransactionTemplate transactionTemplate;
   @Autowired private JdbcTemplate jdbc;
 
+  private HangarFixtures seed;
+
   @BeforeEach
   void setUp() {
     clean();
+    seed = HangarFixtures.of(context).withTag(TAG);
   }
 
   @AfterEach
@@ -71,8 +78,8 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void aShipTextMapsToAnyShipTypesAndItsConfirmationIsRecorded() {
-    ShipType nautilus = shipType("Nautilus", null);
-    ShipType solstice = shipType("Nautilus Solstice Edition", null);
+    ShipType nautilus = seed.shipType("Nautilus", false);
+    ShipType solstice = seed.shipType("Nautilus Solstice Edition", false);
     LoanerMatrixText text = text(LoanerTextKind.SHIP, "Nautilus");
 
     LoanerMatrixTextDto confirmed =
@@ -92,14 +99,14 @@ class LoanerTextMappingsIntegrationTest {
   @Test
   void aLoanerTextMapsOnlyToAFlightReadyGameType_hiddenOrNot() {
     LoanerMatrixText text = text(LoanerTextKind.LOANER, "Polaris");
-    ShipType notInGame = shipType("Polaris without GUID", null);
-    ShipType retired = shipType("Polaris retired", UUID.randomUUID());
+    ShipType notInGame = seed.shipType("Polaris without GUID", false);
+    ShipType retired = seed.shipType("Polaris retired", true);
     jdbc.update("UPDATE ship_type SET p4k_deleted_at = now() WHERE id = ?", retired.getId());
-    ShipType concept = shipType("Polaris concept", UUID.randomUUID());
+    ShipType concept = seed.shipType("Polaris concept", true);
     transactionTemplate.executeWithoutResult(_ ->
         shipTypeRepository.changeConceptOverrideIfVersionMatches(
             concept.getId(), ConceptOverride.CONCEPT_SHIP, 0));
-    ShipType hidden = shipType("Polaris hidden", UUID.randomUUID());
+    ShipType hidden = seed.shipType("Polaris hidden", true);
     jdbc.update("UPDATE ship_type SET hidden = TRUE WHERE id = ?", hidden.getId());
 
     for (ShipType refused : List.of(notInGame, retired, concept)) {
@@ -116,8 +123,8 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void thePickerOffersEveryTypeForAShipTextAndOnlyFlightReadyGameTypesForALoanerText() {
-    ShipType flightReady = shipType("Picker flight ready", UUID.randomUUID());
-    ShipType notInGame = shipType("Picker not in game", null);
+    ShipType flightReady = seed.shipType("Picker flight ready", true);
+    ShipType notInGame = seed.shipType("Picker not in game", false);
 
     assertThat(reads.shipTypeOptions(LoanerTextKind.SHIP, "mappings TEST picker"))
         .containsExactly(
@@ -129,7 +136,7 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void aMappedLoanerTypeThatStopsQualifyingRestsAndTheMappingStays() {
-    ShipType polaris = shipType("Polaris", UUID.randomUUID());
+    ShipType polaris = seed.shipType("Polaris", true);
     LoanerMatrixText text = text(LoanerTextKind.LOANER, "Polaris");
     mappings.map(text.getId(), 0, List.of(polaris.getId()));
 
@@ -148,8 +155,8 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void remappingIgnoringAndMappingAnIgnoredTextEachRecordTheirOwnAct() {
-    ShipType first = shipType("Hull D", null);
-    ShipType second = shipType("Hull E", null);
+    ShipType first = seed.shipType("Hull D", false);
+    ShipType second = seed.shipType("Hull E", false);
     LoanerMatrixText text = text(LoanerTextKind.SHIP, "Hull D, E");
     LoanerMatrixTextDto confirmed = mappings.map(text.getId(), 0, List.of(first.getId()));
 
@@ -179,7 +186,7 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void aStaleCounterIsRefusedOnTheSameTextOnly() {
-    ShipType shipType = shipType("Kraken", null);
+    ShipType shipType = seed.shipType("Kraken", false);
     LoanerMatrixText kraken = text(LoanerTextKind.SHIP, "Kraken");
     LoanerMatrixText odin = text(LoanerTextKind.SHIP, "Odin");
     mappings.map(kraken.getId(), 0, List.of(shipType.getId()));
@@ -191,8 +198,8 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void theSelectedOpenTextsAreConfirmedInOneStepEachWithItsOwnAct() {
-    ShipType polaris = shipType("Polaris", UUID.randomUUID());
-    ShipType carrack = shipType("Carrack", UUID.randomUUID());
+    ShipType polaris = seed.shipType("Polaris", true);
+    ShipType carrack = seed.shipType("Carrack", true);
     LoanerMatrixText first = text(LoanerTextKind.LOANER, PREFIX + "Polaris");
     LoanerMatrixText second = text(LoanerTextKind.LOANER, PREFIX + "Carrack");
     assertThat(find(reads.texts(), first.getId()).proposal())
@@ -215,7 +222,7 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void aGroupedTextOrOneWithoutAProposalIsFlaggedAndRefusedInASelection_andNothingIsTaken() {
-    ShipType polaris = shipType("Polaris", UUID.randomUUID());
+    ShipType polaris = seed.shipType("Polaris", true);
     LoanerMatrixText plain = text(LoanerTextKind.LOANER, PREFIX + "Polaris");
     LoanerMatrixText grouped = text(LoanerTextKind.LOANER, PREFIX + "Polaris + Carrack");
     LoanerMatrixText unknown = text(LoanerTextKind.LOANER, PREFIX + "Unknown Zzyzx");
@@ -242,8 +249,8 @@ class LoanerTextMappingsIntegrationTest {
 
   @Test
   void aShipTypeMergeMovesTheMappingsOntoTheSurvivorAndAMappedTypeIsReferenced() {
-    ShipType retired = shipType("Merge retired", null);
-    ShipType survivor = shipType("Merge survivor", null);
+    ShipType retired = seed.shipType("Merge retired", false);
+    ShipType survivor = seed.shipType("Merge survivor", false);
     LoanerMatrixText onlyRetired = text(LoanerTextKind.SHIP, "Merge one");
     LoanerMatrixText both = text(LoanerTextKind.SHIP, "Merge both");
     mappings.map(onlyRetired.getId(), 0, List.of(retired.getId()));
@@ -269,13 +276,6 @@ class LoanerTextMappingsIntegrationTest {
   private LoanerMatrixText text(LoanerTextKind kind, String text) {
     return textRepository.saveAndFlush(
         LoanerMatrixText.open(kind, text.startsWith(PREFIX) ? text : PREFIX + text));
-  }
-
-  private ShipType shipType(String name, UUID p4kUuid) {
-    ShipType shipType = new ShipType();
-    shipType.setName(PREFIX + name);
-    shipType.setP4kUuid(p4kUuid);
-    return shipTypeRepository.saveAndFlush(shipType);
   }
 
   private static LoanerMatrixTextDto find(LoanerMatrixTextsDto texts, UUID id) {

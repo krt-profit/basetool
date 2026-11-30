@@ -30,7 +30,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRunRepository;
@@ -39,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncSourceSystem;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -57,6 +57,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -92,7 +93,7 @@ class LoanerMatrixReaderIntegrationTest {
   @Autowired private LoanerMatrixTextReads textReads;
   @Autowired private LoanerTextMappings mappings;
   @Autowired private LoanerMatrixOverviewService overviews;
-  @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private ApplicationContext context;
 
   private MockRestServiceServer server;
   private LoanerMatrixReader reader;
@@ -272,7 +273,7 @@ class LoanerMatrixReaderIntegrationTest {
   void aConfirmedMappingHoldsForALaterRevisionAndOnlyItsNewTextsWait() throws IOException {
     expectArticle(null, FIRST_ETAG, "2026-11-12T17:18:59Z", recordedBody());
     reader.read();
-    ShipType nautilus = shipType("Reader test Nautilus");
+    ShipType nautilus = HangarFixtures.of(context).shipType("Reader test Nautilus", true);
     LoanerMatrixTextDto shipText = text(LoanerTextKind.SHIP, "Nautilus");
     mappings.map(shipText.id(), shipText.version(), List.of(nautilus.getId()));
     server.reset();
@@ -411,13 +412,6 @@ class LoanerMatrixReaderIntegrationTest {
         .filter(candidate -> candidate.kind() == kind && candidate.text().equals(text))
         .findFirst()
         .orElseThrow();
-  }
-
-  private ShipType shipType(String name) {
-    ShipType shipType = new ShipType();
-    shipType.setName(name);
-    shipType.setP4kUuid(UUID.randomUUID());
-    return shipTypeRepository.saveAndFlush(shipType);
   }
 
   private void clean() {
