@@ -10,12 +10,3 @@ COMMENT ON COLUMN ship_type.concept_override IS
     'The administrator''s concept-ship override (REQ-P4K-081): AUTOMATIC lets the sources decide, CONCEPT_SHIP and FLIGHT_READY force the mark.';
 COMMENT ON COLUMN ship_type.concept_override_version IS
     'Optimistic counter of concept_override, bumped only by an override change.';
-
--- REQ-P4K-081: a P4K run reports every concept-ship override that contradicts the sources.
-ALTER TABLE p4k_import_change DROP CONSTRAINT chk_p4k_import_change_type;
-ALTER TABLE p4k_import_change
-    ADD CONSTRAINT chk_p4k_import_change_type
-        CHECK (change_type IN ('ADDED', 'UNMATCHED', 'COVERED', 'MERGED', 'REVIEW',
-                               'IDENTITY_MISMATCH', 'UNKNOWN_VALUE', 'CHANGED', 'VANISHED',
-                               'REAPPEARED', 'SWEEP_SKIPPED', 'LOADOUT_ISSUES',
-                               'CONCEPT_OVERRIDE_CONTRADICTED'));

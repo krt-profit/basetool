@@ -179,6 +179,51 @@ class DatabaseIndexMigrationTest {
         "job_order_money_operation",
         "idx_order_operation_account_holding",
         "(order_id, account_holding_id)");
+    assertLoanerIndexes(jdbc);
+  }
+
+  /**
+   * Pins the indexes of the loaner matrix and the loaner rows (REQ-HANGAR-021…044): the reads of
+   * the newest revision and application, the foreign-key indexes, and the partial unique index the
+   * reconciler's {@code ON CONFLICT} insert relies on.
+   *
+   * @param jdbc the template bound to the live Postgres test schema
+   */
+  private static void assertLoanerIndexes(JdbcTemplate jdbc) {
+    assertIndexDefContains(
+        jdbc,
+        "loaner_matrix_revision",
+        "idx_loaner_matrix_revision_first_read",
+        "(first_read_at desc)");
+    assertIndexDefContains(
+        jdbc,
+        "loaner_matrix_text_ship_type",
+        "idx_loaner_matrix_text_ship_type_ship_type",
+        "(ship_type_id)");
+    assertIndexDefContains(
+        jdbc,
+        "loaner_matrix_application",
+        "idx_loaner_matrix_application_applied",
+        "(applied_at desc)");
+    assertIndexDefContains(
+        jdbc,
+        "loaner_matrix_application",
+        "idx_loaner_matrix_application_revision",
+        "(revision_id)");
+    assertIndexDefContains(
+        jdbc,
+        "ship",
+        "uq_ship_loaner_per_owner_and_type",
+        "create unique index",
+        "(owner_id, ship_type_id)",
+        "where ((origin)::text = 'loaner'::text)");
+    assertIndexDefContains(
+        jdbc,
+        "loaner_pair_override",
+        "idx_loaner_pair_override_loaner_type",
+        "(loaner_type_id)");
+    assertIndexDefContains(
+        jdbc, "hangar_loaner_hidden", "idx_hangar_loaner_hidden_ship_type", "(ship_type_id)");
   }
 
   private static void assertIndexExists(JdbcTemplate jdbc, String table, String indexName) {

@@ -1,6 +1,6 @@
 -- REQ-HANGAR-035: a loaner is a ship row the system keeps, with origin LOANER and nothing a
 -- member writes beyond its location, fitted mark and unit.
-ALTER TABLE ship DROP CONSTRAINT ck_ship_origin;
+ALTER TABLE ship DROP CONSTRAINT IF EXISTS ck_ship_origin;
 
 ALTER TABLE ship ADD CONSTRAINT ck_ship_origin
     CHECK (origin IN ('PLEDGE', 'IN_GAME', 'UNKNOWN', 'LOANER'));

@@ -138,13 +138,13 @@ groups:
           description: "The latest {{ $labels.source }} {{ $labels.aggregate }} attempt is {{ $labels.status }}. The sync-report page records actual start/end, source build, row counters and cleanup refusal even when no anomaly event was emitted. Absence-based cleanup is refused when its source census or required writes are incomplete. Check that attempt before retrying; a later complete attempt clears this state."
 
       - alert: CatalogueAttemptRunningTooLong
-        expr: (basetool_catalogue_attempt_active{aggregate="CATALOGUE"} == 1) and on (source, aggregate) (time() - basetool_catalogue_attempt_started_timestamp_seconds{aggregate="CATALOGUE"} > 7200)
+        expr: (basetool_catalogue_attempt_active{aggregate=~"CATALOGUE|LOANER_MATRIX"} == 1) and on (source, aggregate) (time() - basetool_catalogue_attempt_started_timestamp_seconds{aggregate=~"CATALOGUE|LOANER_MATRIX"} > 7200)
         for: 10m
         labels:
           severity: warning
         annotations:
-          summary: "Catalogue sync still running after two hours ({{ $labels.source }})"
-          description: "The {{ $labels.source }} source sweep has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
+          summary: "Catalogue sync still running after two hours ({{ $labels.source }} / {{ $labels.aggregate }})"
+          description: "The {{ $labels.source }} {{ $labels.aggregate }} attempt (CATALOGUE: a source sweep; LOANER_MATRIX: the RSI loaner article read) has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
 
       - alert: KeycloakSyncFetchFailing
         expr: sum(increase(basetool_keycloak_sync_fetch_failures_total[6h])) > 0

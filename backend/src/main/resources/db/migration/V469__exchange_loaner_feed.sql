@@ -1,5 +1,5 @@
 -- REQ-XCH-058: the member's loaners have a change feed of their own, LOANER, beside SHIP.
-ALTER TABLE exchange_change DROP CONSTRAINT ck_exchange_change_resource;
+ALTER TABLE exchange_change DROP CONSTRAINT IF EXISTS ck_exchange_change_resource;
 
 ALTER TABLE exchange_change
     ADD CONSTRAINT ck_exchange_change_resource
