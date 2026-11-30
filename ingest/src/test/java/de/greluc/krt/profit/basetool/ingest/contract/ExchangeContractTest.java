@@ -74,6 +74,7 @@ class ExchangeContractTest {
           "/exchange/v1/me/account-check",
           "/exchange/v1/catalog/resolve",
           "/exchange/v1/catalog/locations",
+          "/exchange/v1/loaner-matrix",
           "/exchange/v1/me/blueprints",
           "/exchange/v1/me/blueprints/changes",
           "/exchange/v1/me/stock",

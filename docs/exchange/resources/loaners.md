@@ -4,7 +4,9 @@ A loaner is a ship RSI lends a member while a ship they pledged cannot be flown 
 keeps the member's loaners itself, from the ships the member holds and the loaner matrix: a member
 holds a loaner of a type when one of their own ships of a concept type grants it, at most one of
 each type, however many ships grant it. Reading needs `exchange.hangar.read`. A loaner is never a
-ship of [the ship feed](ships.md) and never something to push as one.
+ship of [the ship feed](ships.md) and never something to push as one. The
+[loaner matrix](#the-loaner-matrix--get-exchangev1loaner-matrix) tells which loaners each ship type
+grants.
 
 ## A loaner
 
@@ -71,6 +73,59 @@ the member bought, so an `upsert` would add an own ship to the member's hangar, 
 naming a `loanerId` as a `shipId` is `rejected` with `IS_LOANER`. Match the loaners of the RSI
 hangar against this feed by their type instead. See the
 [sync guide](../sync-guide.md#ships-loaners-are-not-ships).
+
+## The loaner matrix — `GET /exchange/v1/loaner-matrix`
+
+The loaner matrix the Basetool applies, the same for every member and free of member data. Reading
+needs `exchange.hangar.read`. The answer holds two lists of the same shape:
+
+- **`items`** — the pairs the Basetool grants: exactly the loaners a member sees for each ship type
+  in the Basetool's ship catalogue, after its administrators' corrections. Show them as the loaners
+  a type grants, also for types the member holds no ship of. Hidden types are in it.
+- **`possibleLoaners`** — every pair the RSI loaner article lists, resolved to the Basetool's ship
+  types, as CCU Game's Fleetview export reads it: rows of flight-ready ships are in it, the
+  administrators' corrections are not applied.
+  Use it only to recognise loaner entries in a third-party export before you write ships; see the
+  [sync guide](../sync-guide.md#ships-loaner-entries-in-third-party-exports).
+
+The loaners the member holds come only from
+[`GET /exchange/v1/me/loaners`](#reading-the-loaners--get-exchangev1meloaners). Never derive them
+from either list.
+
+| Field | Meaning |
+| --- | --- |
+| `shipType` | `{bt, name}` of the granting ship type. |
+| `loaners` | `[{bt, name}]`: the loaner types it grants, or in `possibleLoaners` the ones the article lists for it; at least one. |
+
+Both lists hold only types with at least one pair. They are sorted by the granting type's name, and
+each `loaners` list by name, ignoring case. There is no paging; the schema caps each list at 1000
+entries. Both lists are empty until the Basetool applies its first matrix revision. No entry carries
+a source, a date or a type status: look a type's status up with [`catalog/resolve`](catalog.md).
+
+```json
+{
+  "items": [
+    {
+      "shipType": {"bt": "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d", "name": "Kraken"},
+      "loaners": [{"bt": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "name": "Polaris"}]
+    }
+  ],
+  "possibleLoaners": [
+    {
+      "shipType": {"bt": "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d", "name": "Kraken"},
+      "loaners": [{"bt": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "name": "Polaris"}]
+    },
+    {
+      "shipType": {"bt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f", "name": "Mantis"},
+      "loaners": [{"bt": "6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a", "name": "Guardian QI"}]
+    }
+  ]
+}
+```
+
+**Read it once per session.** The matrix changes rarely: when RSI updates its article, and when the
+Basetool's administrators correct a pair. It carries no `ETag` and no date; read it once per session
+and keep it for that session. Every read counts against the per-minute rate limits.
 
 ## Errors
 

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerPair;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRefDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipDto;
 import java.io.IOException;
 import java.util.List;
@@ -37,11 +38,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The loaner family of the sandbox seed against the migrated schema (REQ-XCH-029, REQ-XCH-058): the
- * applied revision grants Sandbox Loaner Fighter through Sandbox Concept Cruiser and nothing
- * through the flight-ready Sandbox Hauler, and {@code sandbox-member} holds the loaner in the
- * loaner feed, granted by the concept type and never in the ship feed, as the scenario of the
- * sandbox page says. The seed runs in the test's transaction and is rolled back afterwards.
+ * The loaner family of the sandbox seed against the migrated schema (REQ-XCH-029, REQ-XCH-058,
+ * REQ-XCH-059): the applied revision grants Sandbox Loaner Fighter through Sandbox Concept Cruiser
+ * and nothing through the flight-ready Sandbox Hauler, whose row the loaner matrix lists as a
+ * possible loaner only, and {@code sandbox-member} holds the loaner in the loaner feed, granted by
+ * the concept type and never in the ship feed, as the scenarios of the sandbox page say. The seed
+ * runs in the test's transaction and is rolled back afterwards.
  */
 @SpringBootTest
 @Transactional
@@ -59,6 +61,7 @@ class SandboxSeedLoanerTest {
   @Autowired private LoanerGrants grants;
   @Autowired private ExchangeLoanerFeedService loanerFeed;
   @Autowired private ExchangeShipFeedService shipFeed;
+  @Autowired private ExchangeLoanerMatrixService loanerMatrix;
 
   @BeforeEach
   void applySeed() throws IOException {
@@ -93,6 +96,38 @@ class SandboxSeedLoanerTest {
     assertThat(shipFeed.page(CALLER, null, 50).items())
         .extracting(ExchangeShipDto::shipId)
         .doesNotContain(LOANER);
+  }
+
+  @Test
+  void theMatrixGrantsThroughTheConceptTypeAndListsTheHaulerRowAsAPossibleLoanerOnly() {
+    ExchangeLoanerMatrixDto matrix = loanerMatrix.matrix(CALLER);
+
+    assertThat(matrix.items())
+        .singleElement()
+        .satisfies(entry -> {
+          assertThat(entry.shipType().name()).isEqualTo("Sandbox Concept Cruiser");
+          assertThat(entry.loaners())
+              .extracting(ExchangeItemRefDto::name)
+              .containsExactly("Sandbox Loaner Fighter");
+        });
+    assertThat(matrix.possibleLoaners())
+        .extracting(entry -> entry.shipType().name())
+        .containsExactly("Sandbox Concept Cruiser", "Sandbox Hauler");
+    assertThat(matrix.possibleLoaners())
+        .allSatisfy(entry ->
+            assertThat(entry.loaners())
+                .extracting(ExchangeItemRefDto::bt)
+                .containsExactly(LOANER_TYPE.toString()));
+  }
+
+  @Test
+  void withTheConceptMarkLiftedTheMatrixGrantsNothingAndKeepsItsPossibleLoaners() {
+    jdbc.update("UPDATE ship_type SET concept_override = 'AUTOMATIC' WHERE id = ?", CONCEPT_TYPE);
+
+    ExchangeLoanerMatrixDto matrix = loanerMatrix.matrix(CALLER);
+
+    assertThat(matrix.items()).isEmpty();
+    assertThat(matrix.possibleLoaners()).hasSize(2);
   }
 
   @Test

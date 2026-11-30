@@ -31,7 +31,10 @@ public enum HangarExchangeReadRoute {
   SHIPS("ships"),
 
   /** The snapshot and the change feed of the member's loaners (REQ-XCH-058). */
-  LOANERS("loaners");
+  LOANERS("loaners"),
+
+  /** The loaner matrix, the same for every member (REQ-XCH-059). */
+  LOANER_MATRIX("loaner_matrix");
 
   /** The metric label value. */
   @Getter @NotNull private final String tag;

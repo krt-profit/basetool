@@ -21,10 +21,13 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.ExchangeLocationGuid;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRefDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUnitDto;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -36,15 +39,34 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * The location and org unit of a hangar entry as the ship and loaner feeds name them (REQ-XCH-017,
- * REQ-XCH-018, REQ-XCH-058): the location with its UEX place and starmap GUID, the unit with its
- * id, name, shorthand and kind.
+ * The ship types, location and org unit of a hangar entry as the ship and loaner feeds and the
+ * loaner matrix name them (REQ-XCH-017, REQ-XCH-018, REQ-XCH-058, REQ-XCH-059): a ship type with
+ * its id and cut name, the location with its UEX place and starmap GUID, the unit with its id,
+ * name, shorthand and kind.
  */
 @Component
 @RequiredArgsConstructor
 class ExchangeHangarRefs {
 
+  /** Orders ship type references by name, ignoring case, then by id. */
+  static final Comparator<ExchangeItemRefDto> BY_NAME =
+      Comparator.comparing(
+              (ExchangeItemRefDto ref) -> Objects.requireNonNull(ref.name()),
+              String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(ExchangeItemRefDto::bt);
+
   private final LocationRepository locationRepository;
+
+  /**
+   * Names a ship type.
+   *
+   * @param shipType the ship type
+   * @return its id as {@code bt} and its name cut to the published length
+   */
+  static @NotNull ExchangeItemRefDto shipType(@NotNull ShipType shipType) {
+    return new ExchangeItemRefDto(
+        shipType.getId().toString(), ExchangeNames.cut(shipType.getName()));
+  }
 
   /**
    * Reads the starmap GUIDs of the given locations in one query.
