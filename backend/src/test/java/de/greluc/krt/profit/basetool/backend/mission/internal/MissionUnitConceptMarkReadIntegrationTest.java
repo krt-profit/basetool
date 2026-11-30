@@ -28,17 +28,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,8 +74,6 @@ class MissionUnitConceptMarkReadIntegrationTest {
   @Autowired private WebApplicationContext context;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private ShipTypeRepository shipTypeRepository;
-  @Autowired private ShipRepository shipRepository;
-  @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private MissionRepository missionRepository;
   @Autowired private MissionParticipantService missionParticipantService;
@@ -90,10 +85,7 @@ class MissionUnitConceptMarkReadIntegrationTest {
 
   @BeforeTransaction
   void commitFlightReadyShipType() {
-    ShipType type = new ShipType();
-    type.setName(TAG + " Javelin");
-    type.setP4kUuid(UUID.randomUUID());
-    shipTypeId = shipTypeRepository.saveAndFlush(type).getId();
+    shipTypeId = HangarFixtures.of(context).withTag(TAG).shipType("Javelin", true).getId();
   }
 
   @AfterTransaction
@@ -103,18 +95,9 @@ class MissionUnitConceptMarkReadIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    owner = new User();
-    owner.setId(UUID.randomUUID());
-    owner.setUsername(TAG + "-owner");
-    owner = userRepository.saveAndFlush(owner);
-
-    Ship held = new Ship();
-    held.setName("Private name " + UUID.randomUUID());
-    held.setShipType(shipTypeRepository.findById(shipTypeId).orElseThrow());
-    held.setInsurance("LTI");
-    held.setOwner(owner);
-    held.setOrigin(ShipOrigin.PLEDGE);
-    ship = shipRepository.saveAndFlush(held);
+    HangarFixtures seed = HangarFixtures.of(context).withTag(TAG);
+    owner = seed.user("owner");
+    ship = seed.ship(owner, shipTypeRepository.findById(shipTypeId).orElseThrow());
 
     Mission mission = new Mission();
     mission.setOwningOrgUnit(squadronRepository.findById(Squadron.IRIDIUM_ID).orElseThrow());
