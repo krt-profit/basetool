@@ -209,6 +209,14 @@ class ArchitectureRuleFailureTest {
     assertReports(ArchitectureTest.toOneAssociationsAreDeclaredLazyRule(), WEB, "parent");
     assertReports(ArchitectureTest.toManyAssociationsAreNeverFetchedEagerlyRule(), WEB, "peers");
     assertReports(
+        ArchitectureTest.associationsAreNeverTypedToAnOrgUnitSubclassRule(),
+        WEB,
+        "executingStaffel targets Squadron");
+    assertReports(
+        ArchitectureTest.associationsAreNeverTypedToAnOrgUnitSubclassRule(),
+        WEB,
+        "commands targets SpecialCommand");
+    assertReports(
         ArchitectureTest.noSquadronIdJoinColumnRule(
             ArchitectureTest.nonInterfaces(ArchitectureTest.MODEL_CODE), Set.of()),
         WEB,

@@ -38,10 +38,9 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipQueryService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +50,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.Hibernate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -157,9 +155,7 @@ public class JobOrderHandoverService {
           orgUnitMembershipQueryService
               .findExecutingStaffelForOrder(current.getId(), responsibleOrgUnitId)
               .flatMap(orgUnitRepository::findById)
-              .map(ou -> Hibernate.unproxy(ou, OrgUnit.class))
-              .filter(Squadron.class::isInstance)
-              .map(Squadron.class::cast)
+              .filter(unit -> unit.getKind() == OrgUnitKind.SQUADRON)
               .ifPresent(handover::setExecutingSquadron);
         });
 

@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.api;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -99,12 +99,14 @@ public class JobOrderHandover extends AbstractEntity<UUID> {
   private User executingUser;
 
   /**
-   * Audit field: snapshot of the executing user's squadron at handover time, so later squadron
-   * changes do not rewrite the audit trail; {@code null} when the user had no squadron.
+   * Audit field: snapshot of the executing user's Staffel at handover time, so later squadron
+   * changes do not rewrite the audit trail; {@code null} when the user had no squadron. Typed to
+   * the {@link OrgUnit} root so resolving it never narrows a base proxy of the same row
+   * (REQ-DATA-013); the stamping writes only a unit of kind {@code SQUADRON}.
    */
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "executing_squadron_id")
-  private Squadron executingSquadron;
+  private OrgUnit executingSquadron;
 
   @OneToMany(
       mappedBy = "jobOrderHandover",
