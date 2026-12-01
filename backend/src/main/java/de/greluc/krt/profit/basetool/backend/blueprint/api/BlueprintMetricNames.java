@@ -33,5 +33,8 @@ public final class BlueprintMetricNames {
   public static final String IMPORT_FUZZY_BUDGET_EXHAUSTED =
       "basetool.blueprint.import.fuzzy.budget.exhausted";
 
+  /** Gauge counting blueprint name proposals awaiting a catalogue decision (REQ-OBS-011). */
+  public static final String ALIAS_REVIEWS_PENDING = "basetool.blueprint.alias.reviews.pending";
+
   private BlueprintMetricNames() {}
 }

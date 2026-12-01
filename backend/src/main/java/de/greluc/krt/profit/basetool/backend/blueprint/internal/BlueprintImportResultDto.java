@@ -24,7 +24,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
  * {@link #added} or {@link #alreadyOwned}.
  *
  * @param added number of new {@code personal_blueprint} rows created
- * @param aliasesLearned number of new {@code blueprint_external_alias} rows persisted
+ * @param aliasesLearned number of personal aliases created or retargeted
  * @param skipped number of resolutions skipped (blank choice or unresolvable product key)
  * @param alreadyOwned number of resolutions whose product the caller already owned
  * @param acquiredAtUpdated number of already-owned rows whose acquisition time was moved earlier

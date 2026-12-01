@@ -33,7 +33,7 @@ import java.time.Instant;
  * @param note optional free-form note (max 2000 chars)
  */
 public record BlueprintImportResolutionDto(
-    @NotBlank String externalName,
+    @NotBlank @Size(max = 255) String externalName,
     String productKey,
     Instant acquiredAt,
     @Size(max = 2000) String note) {}

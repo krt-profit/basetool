@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprin
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintUpdateRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -239,6 +240,7 @@ public class AdminPersonalBlueprintController {
    *
    * @param userId target user's {@code app_user.id}
    * @param request the per-name resolutions
+   * @param submitterId authenticated administrator making the choices
    * @return a summary of added / learned / skipped / already-owned counts
    */
   @PostMapping("/{userId}/import/apply")
@@ -250,8 +252,11 @@ public class AdminPersonalBlueprintController {
   })
   @Transactional
   public BlueprintImportResultDto applyImportForUser(
-      @PathVariable UUID userId, @NotNull @Valid @RequestBody BlueprintImportApplyRequest request) {
-    BlueprintImportResultDto result = importService.applyImport(userId, request.resolutions());
+      @PathVariable UUID userId,
+      @NotNull @Valid @RequestBody BlueprintImportApplyRequest request,
+      @CurrentUserId UUID submitterId) {
+    BlueprintImportResultDto result =
+        importService.applyImport(userId, submitterId, request.resolutions());
     service.announceImportByAdmin(userId, result);
     return result;
   }

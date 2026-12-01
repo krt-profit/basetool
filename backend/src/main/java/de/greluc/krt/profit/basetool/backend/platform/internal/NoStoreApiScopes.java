@@ -56,6 +56,7 @@ public final class NoStoreApiScopes {
           "/api/v1/announcements/current/admin",
           "/api/v1/audit/**",
           "/api/v1/bank/**",
+          "/api/v1/blueprint-alias-reviews/**",
           "/api/v1/blueprints/admin/**",
           "/api/v1/blueprints/me/**",
           "/api/v1/catalog/admin/**",

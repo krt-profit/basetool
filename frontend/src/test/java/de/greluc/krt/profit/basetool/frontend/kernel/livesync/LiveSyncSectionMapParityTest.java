@@ -482,8 +482,14 @@ class LiveSyncSectionMapParityTest {
   void adminCatalogueSeamMaps_coverTheCatalogueAdminTopicWhitelist() throws IOException {
     Set<String> jsKeys = new LinkedHashSet<>();
     for (String page :
-        List.of("starmap.js", "shops.js", "admin-items.js", "p4k-report.js", "loaner-matrix.js")) {
-      String path = "/static/js/catalogue/" + page;
+        List.of(
+            "catalogue/starmap.js",
+            "catalogue/shops.js",
+            "catalogue/admin-items.js",
+            "catalogue/p4k-report.js",
+            "catalogue/loaner-matrix.js",
+            "blueprint/admin-alias-reviews.js")) {
+      String path = "/static/js/" + page;
       assertThat(readResource(path))
           .contains("topicClass: 'CATALOGUE_ADMIN'", "topic: 'catalogue-admin'");
       jsKeys.addAll(seamMapKeys(path, "sections"));

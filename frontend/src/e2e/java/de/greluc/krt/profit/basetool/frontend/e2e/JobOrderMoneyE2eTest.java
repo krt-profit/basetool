@@ -167,6 +167,7 @@ class JobOrderMoneyE2eTest {
 
         page.getByTestId("order-money-provide").click();
         Locator amount = page.getByTestId("order-money-amount");
+        assertThat(amount).isVisible();
         amount.pressSequentially(AMOUNT);
         assertEquals(GROUPED_AMOUNT, shownAmount(amount));
         amount.press("Home");
@@ -181,6 +182,16 @@ class JobOrderMoneyE2eTest {
         page.getByTestId("order-money-bank-free").check();
         page.getByTestId("order-money-save").click();
         assertThat(page.getByTestId("order-money-unknown")).isVisible();
+
+        assertEquals(
+            false,
+            page.evaluate(
+                """
+                amount => [localStorage, sessionStorage].some(storage =>
+                  Object.keys(storage).some(key => key.startsWith('krt:order-provision:')
+                    || storage.getItem(key)?.includes(amount)))
+                """,
+                AMOUNT));
 
         JsonObject terms = submitted.get();
         assertNotNull(terms);

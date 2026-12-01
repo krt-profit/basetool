@@ -28,20 +28,33 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.ParsedEntry;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintAliasDecision;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintAliasDecisionRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintAliasReviewRow;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintAliasReviews;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintImportApplyRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintImportResolutionDto;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintImportService;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintUploadPreviewService;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormalizer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -62,6 +75,8 @@ class BlueprintModuleContractTest {
 
   private static final String OWN = "/api/v1/personal-blueprints";
 
+  private static final String REVIEWS = "/api/v1/blueprint-alias-reviews";
+
   private static final String MEMBER = "ROLE_KRT_MEMBER";
 
   @Autowired private WebApplicationContext context;
@@ -70,6 +85,9 @@ class BlueprintModuleContractTest {
   @Autowired private BlueprintNameNormalizer normalizer;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private BlueprintImportService imports;
+  @Autowired private BlueprintUploadPreviewService uploadPreview;
+  @Autowired private BlueprintAliasReviews reviews;
   @Autowired private EntityManager entityManager;
 
   private MockMvc mockMvc;
@@ -85,12 +103,17 @@ class BlueprintModuleContractTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     owner = user("bp-owner");
     other = user("bp-other");
+    productKey = product("Rifle");
+  }
+
+  private String product(String kind) {
     Blueprint blueprint = new Blueprint();
     blueprint.setScwikiUuid(UUID.randomUUID());
     blueprint.setScwikiKey("bp_" + UUID.randomUUID());
-    blueprint.setOutputName("Contract Rifle " + UUID.randomUUID().toString().substring(0, 8));
+    blueprint.setOutputName(
+        "Contract " + kind + " " + UUID.randomUUID().toString().substring(0, 8));
     blueprint.setIsAvailableByDefault(false);
-    productKey = normalizer.normalize(blueprintRepository.saveAndFlush(blueprint).getOutputName());
+    return normalizer.normalize(blueprintRepository.saveAndFlush(blueprint).getOutputName());
   }
 
   @Test
@@ -121,6 +144,180 @@ class BlueprintModuleContractTest {
     for (String path : List.of(OWN + "/overview", OWN + "/overview/owners?productKey=x")) {
       mockMvc.perform(get(path).with(as(other))).andExpect(status().isForbidden());
     }
+  }
+
+  @Test
+  void proposalsStayPersonalUntilAnAdministratorPublishesThem() throws Exception {
+    String name = "Uncatalogued " + UUID.randomUUID();
+    User third = user("bp-third");
+    apply(owner, name, productKey);
+    assertThat(resolvedFor(owner, name)).isEqualTo(productKey);
+    assertThat(resolvedFor(other, name)).isNull();
+    assertThat(imports.resolveNames(List.of(name)).getFirst().product()).isNull();
+    apply(other, name.toUpperCase(Locale.ROOT), productKey);
+    apply(other, name, productKey);
+
+    BlueprintAliasReviewRow proposal = proposal(owner, name);
+    assertThat(proposal.proposerHandle()).isEqualTo(owner.getUsername());
+    assertThat(proposal.memberCount()).isEqualTo(2);
+    mockMvc.perform(get(REVIEWS).with(as(other))).andExpect(status().isForbidden());
+    mockMvc
+        .perform(decision(proposal, "APPROVE", null).with(as(other)))
+        .andExpect(status().isForbidden());
+    assertThat(resolvedFor(third, name)).isNull();
+
+    mockMvc
+        .perform(decision(proposal, "APPROVE", null).with(asAdmin()))
+        .andExpect(status().isNoContent());
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(resolvedFor(third, name)).isEqualTo(productKey);
+    assertThat(imports.resolveNames(List.of(name)).getFirst().product().productKey())
+        .isEqualTo(productKey);
+    assertThat(events(proposal.id())).containsExactly("BLUEPRINT_ALIAS_APPROVED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM blueprint_external_alias WHERE lower(external_name) ="
+                    + " lower(?) AND review_status = 'PENDING'",
+                Integer.class,
+                name))
+        .isZero();
+  }
+
+  @Test
+  void delegatedChoicesIdentifyTheActualSubmitterAndFollowOnlyTheOwnersImports() throws Exception {
+    String name = "Uncatalogued " + UUID.randomUUID();
+    apply(other, name, productKey);
+    String newKey = product("Replacement");
+    var replacement = new BlueprintImportResolutionDto(name, newKey, null, null);
+    mockMvc
+        .perform(
+            post(OWN + "/admin/" + other.getId() + "/import/apply")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    objectMapper.writeValueAsString(
+                        new BlueprintImportApplyRequest(List.of(replacement))))
+                .with(asAdmin()))
+        .andExpect(status().isOk());
+    entityManager.flush();
+    entityManager.clear();
+    BlueprintAliasReviewRow row = proposal(owner, name);
+    assertThat(row.proposerHandle()).isEqualTo(owner.getUsername());
+    assertThat(row.memberCount()).isOne();
+    assertThat(resolvedFor(other, name)).isEqualTo(newKey);
+    assertThat(resolvedFor(owner, name)).isNull();
+  }
+
+  @Test
+  void decliningAPublicMappingKeepsTheMemberChoice() throws Exception {
+    String name = "Uncatalogued " + UUID.randomUUID();
+    apply(owner, name, productKey);
+    BlueprintAliasReviewRow proposal = proposal(owner, name);
+    mockMvc
+        .perform(decision(proposal, "REJECT", null).with(asAdmin()))
+        .andExpect(status().isNoContent());
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(resolvedFor(owner, name)).isEqualTo(productKey);
+    assertThat(resolvedFor(other, name)).isNull();
+    assertThat(events(proposal.id())).containsExactly("BLUEPRINT_ALIAS_REJECTED");
+    assertThat(
+            imports
+                .applyImport(
+                    owner.getId(),
+                    List.of(new BlueprintImportResolutionDto(name, productKey, null, null)))
+                .aliasesLearned())
+        .isZero();
+  }
+
+  @Test
+  void retargetingGlobalNamesChecksVersionsAndPreservesCompetingMemberChoices() throws Exception {
+    String name = "Uncatalogued " + UUID.randomUUID();
+    String secondKey = product("Second");
+    User third = user("bp-third");
+    apply(owner, name, productKey);
+    apply(other, name, secondKey);
+    BlueprintAliasReviewRow initial = proposal(owner, name);
+    BlueprintAliasReviewRow competing = proposal(other, name);
+
+    mockMvc
+        .perform(decision(initial, "RETARGET", secondKey).with(asAdmin()))
+        .andExpect(status().isNoContent());
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(resolvedFor(owner, name)).isEqualTo(productKey);
+    assertThat(resolvedFor(third, name)).isEqualTo(secondKey);
+    MockMultipartFile envelope =
+        new MockMultipartFile(
+            "file",
+            "blueprints.json",
+            "application/json",
+            ("""
+            {"format":"basetool.blueprints","formatVersion":"1.0","items":[{"ref":{"name":"%s"}}]}
+            """)
+                .formatted(name)
+                .getBytes(StandardCharsets.UTF_8));
+    assertThat(uploadPreview.preview(owner.getId(), envelope).entries().getFirst().productKey())
+        .isEqualTo(productKey);
+    assertThat(uploadPreview.preview(third.getId(), envelope).entries().getFirst().productKey())
+        .isEqualTo(secondKey);
+    assertThat(events(initial.id())).containsExactly("BLUEPRINT_ALIAS_RETARGETED");
+    mockMvc
+        .perform(decision(competing, "APPROVE", null).with(asAdmin()))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void verifiedCatalogueNamesWinEvenWhenTheApplyPayloadDisagrees() {
+    String wrongTarget = product("Second");
+    apply(owner, productKey, wrongTarget);
+    assertThat(resolvedFor(owner, productKey)).isEqualTo(productKey);
+    assertThat(resolvedFor(other, productKey)).isEqualTo(productKey);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM blueprint_external_alias WHERE lower(external_name) ="
+                    + " lower(?)",
+                Integer.class,
+                productKey))
+        .isZero();
+  }
+
+  private BlueprintAliasReviewRow proposal(User member, String name) {
+    return reviews.pending(PageRequest.of(0, 1000)).stream()
+        .filter(row ->
+            member.getId().equals(row.proposerId()) && row.externalName().equalsIgnoreCase(name))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private String resolvedFor(User member, String name) {
+    return imports
+        .previewEntries(member.getId(), List.of(new ParsedEntry(name, null, null)))
+        .entries()
+        .getFirst()
+        .productKey();
+  }
+
+  private void apply(User member, String name, String key) {
+    imports.applyImport(
+        member.getId(), List.of(new BlueprintImportResolutionDto(name, key, null, null)));
+    entityManager.flush();
+  }
+
+  private MockHttpServletRequestBuilder decision(
+      BlueprintAliasReviewRow proposal, String action, String target) {
+    return post(REVIEWS + "/" + proposal.id() + "/decision")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            objectMapper.writeValueAsString(
+                new BlueprintAliasDecisionRequest(
+                    proposal.version(), BlueprintAliasDecision.valueOf(action), target)));
+  }
+
+  private RequestPostProcessor asAdmin() {
+    return jwt()
+        .jwt(builder -> builder.subject(owner.getId().toString()))
+        .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
   }
 
   private UUID add() throws Exception {
