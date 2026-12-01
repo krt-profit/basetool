@@ -1373,7 +1373,7 @@ val testShipDataConceptJs =
 val testShipDataLiveSyncJs =
   registerNodeScriptTest(
     "testShipDataLiveSyncJs",
-    "Regression tests for the catalogue room on /ship-data: a catalogue frame re-renders the ship-type list and the manufacturer table, a loaners frame the list alone, and a frame waits while the table holds the focus.",
+    "Regression tests for the catalogue room on /ship-data: a catalogue frame re-renders the ship-type list and the manufacturer table, a loaners frame the list alone, a frame waits while the table holds the focus, and an own visibility toggle re-renders its list or table so the frame does not wait.",
     "scripts/ship-data-live-sync.test.mjs",
     "npmSetup",
   ) {

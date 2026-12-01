@@ -101,8 +101,7 @@
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
                                 <form th:action="@{/ship-data/ship-types/{id}/visibility(id=${st.id})}" method="post"
-                                      class="js-visibility-toggle m-0"
-                                      th:data-label-show="#{info.show}" th:data-label-hide="#{info.hide}">
+                                      class="js-visibility-toggle m-0">
                                     <input type="hidden" name="hidden" th:value="${!st.hidden}">
                                     <button type="submit" class="btn btn-ghost btn-xs" th:text="${st.hidden} ? #{info.show} : #{info.hide}">Ausblenden</button>
                                 </form>
@@ -187,8 +186,7 @@
                             <td th:attr="data-label=#{ship.manufacturer.description}" th:text="${m.description}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
                                 <form th:action="@{/ship-data/manufacturers/{id}/visibility(id=${m.id})}" method="post"
-                                      class="js-visibility-toggle m-0"
-                                      th:data-label-show="#{info.show}" th:data-label-hide="#{info.hide}">
+                                      class="js-visibility-toggle m-0">
                                     <input type="hidden" name="hidden" th:value="${!m.hidden}">
                                     <button type="submit" class="btn btn-ghost btn-xs" th:text="${m.hidden} ? #{info.show} : #{info.hide}">Ausblenden</button>
                                 </form>
