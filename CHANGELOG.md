@@ -2,6 +2,259 @@
 
 ## [Unreleased]
 
+## [v1.27.4](https://github.com/krt-profit/basetool/releases/tag/v1.27.4) - 2026-12-01
+
+### Added
+
+- **Loaner-Matrix.** Das Basetool liest den RSI-Artikel „Loaner Ship Matrix“ einmal pro Woche und
+  hebt jede Fassung auf. Auf der neuen Seite „Loaner-Matrix“ unter Stammdaten ordnen Admins jeden
+  Text des Artikels Schiffstypen zu; eine Revision gilt als Ganzes, sobald alle ihre Texte geklärt
+  sind, und zeigt vorher, wie viele Mitglieder Loaner bekämen oder verlören.
+
+- **Loaner-Matrix: Paare und frühere Revisionen.** Admins schalten einzelne Paare zu oder ab und
+  können eine frühere Revision wieder in Kraft setzen. Streicht eine Revision mehr als die Hälfte
+  der Zeilen, wartet sie auf einen Admin, der davon per Hinweis und Benachrichtigung erfährt. Eine
+  wartende Revision nennt neben jeder neuen und entfallenden Zeile die Paar-Einstellungen, die sie
+  überflüssig macht.
+
+- **Konzeptschiffe.** Jeder Schiffstyp zeigt seinen Status: „Konzeptschiff“ für ein Schiff, das RSI
+  als nicht flugbereit führt, oder „Nicht im Spiel“. Admins legen in den Schiffsdaten je Typ fest,
+  ob die Quellen entscheiden oder ob er ein Konzeptschiff oder flugbereit ist.
+
+- **Hangar: Konzeptschiffe.** „Meine Schiffe“, der Hangar eines Mitglieds in der Administration und
+  der Import nehmen Konzeptschiffe auf; sie sind immer gepledged und zählen in keiner
+  Einsatzbereitschaft mit. Die Org-Einheit führt sie in einem eigenen Kasten „Nicht flugbereit“.
+
+- **Hangar: Loaner.** Zu deinen Konzeptschiffen führt „Meine Schiffe“ die Loaner, die RSI laut
+  Loaner-Matrix dafür verleiht, je Typ einmal, mit dem Chip „Loaner“ und dem Filter
+  „Alle · Schiffe · Loaner“. Standort, Ausrüstung und Einheit stellst du selbst ein; ein Loaner
+  endet, sobald keines deiner Schiffe ihn mehr gewährt.
+
+- **Loaner ausblenden.** Einen Loaner, den du nicht nutzt, blendest du aus; er zählt dann nirgends
+  mehr mit und wird keinem Einsatz angeboten, auch wenn er geht und wiederkommt. Admins können
+  Loaner im Hangar eines Mitglieds ebenso bearbeiten und ausblenden; das Mitglied wird
+  benachrichtigt.
+
+- **Loaner in Org-Einheit, Schiffsdaten und Einsätzen.** Ein Loaner zählt in der Org-Einheit als
+  Schiff seines Typs („davon n Loaner“), die Schiffsdaten zeigen in der Spalte „Loaner“, was jeder
+  Typ gewährt, und einer Einheit kannst du den Loaner eines Teilnehmers zuteilen. Eine Einheit ohne
+  Schiff zeigt „nur Typ“ und behält Typ und Namen, wenn ihr Loaner endet.
+
+- **Benachrichtigung: Hangar vom Schiffskatalog geändert.** Du erfährst einmal je Änderung, welche
+  deiner Schiffstypen als Konzeptschiff oder flugbereit gelten und welche Loaner du bekommst oder
+  verlierst; die Benachrichtigung lässt sich stummschalten.
+
+- **Hangar-Import: Loaner.** Ein CCU-Game-Export führt Loaner wie eigene Schiffe; der Import fragt
+  je möglichem Loaner, ob er ihn überspringen oder als eigenes Schiff importieren soll. Schiffe, die
+  ein früherer Import aus Loanern angelegt hat, nennt er zum Löschen, und bekommst du später Loaner
+  eines solchen Typs, erfährst du es per Benachrichtigung. Wer mit CCU Game importiert hat, sollte
+  einmal neu importieren.
+
+- **Datenaustausch: Loaner.** Verbundene Anwendungen lesen den Status jedes Schiffstyps, deine
+  Loaner und die Loaner-Matrix und ändern Standort, Ausrüstung, Einheit und Ausblenden deiner
+  Loaner; jede Änderung lässt sich unter „Verbundene Anwendungen“ zurücknehmen. Bestehende
+  Freigaben decken das ab. Will eine Anwendung viele Loaner auf einmal ausblenden, zeigt die
+  Bestätigung, welche Loaner-Typen es trifft.
+
+- **Datenauskunft.** Die Datenauskunft führt deine Loaner in einem eigenen Abschnitt.
+
+- **Hangar während einer Katalog-Aktualisierung.** Ändert gerade eine Katalog-Aktualisierung die
+  Loaner, wartet eine Schiffsänderung höchstens kurz und meldet sonst „Der Katalog wird gerade
+  aktualisiert …“, ohne etwas zu speichern; ein P4K-Import hält den Hangar nicht mehr auf.
+  Verbundene Anwendungen erhalten dafür den Fehler `HANGAR_LOANERS_BUSY`.
+
+- **Hangar des Mitglieds.** Die Admin-Ansicht `/admin/members/{id}/hangar` hat jetzt die Suche nach
+  Schiffstyp oder Hersteller aus „Meine Schiffe“; sie filtert die Liste samt Zählern ohne Neuladen
+  und bleibt beim Blättern erhalten. „Filter zurücksetzen“ leert die Filter ebenfalls ohne Neuladen.
+
+### Changed
+
+- **Betrieb.** Die Freigabe nach `stable` vergleicht vorab die Host-Skripte der neuen Version mit
+  denen der laufenden. Ändert sich eines, hält sie vor der Freigabe an, bis bestätigt ist, dass die
+  Skripte auf beiden Servern installiert sind. So bleibt ein Update nicht mehr unbemerkt am Server
+  hängen.
+
+- **Einsätze: Konzeptschiffe.** Ein Konzeptschiff kommt in keinen Einsatz, keine Einsatzvorlage und
+  keinen Profitrechner, auch wenn die Spieldateien es kennen, etwa die Javelin. Wird ein Typ zum
+  Konzeptschiff oder stellst du ein Schiff darauf um, fällt es aus geplanten und laufenden
+  Einsätzen, und die Einsatzleitung erfährt die Lücke.
+
+- **Benachrichtigungsregeln.** Das Ereignis „Gelöschtes Schiff fällt aus einem Einsatz“ heißt
+  „Zugeteiltes Schiff fällt aus einem Einsatz“ und nennt den Grund; bestehende Regeln und
+  Stummschaltungen gelten weiter.
+
+- **Datenaustausch: Konzeptschiffe.** Verbundene Anwendungen können Schiffe eines Konzepttyps
+  anlegen; eine andere Herkunft als Pledge oder einen Typ, den kein Mitglied halten darf, lehnt der
+  Abgleich nur für dieses Schiff ab. Schiff-Änderungen melden, wie viele Loaner dazukamen oder
+  wegfielen.
+
+- **Blueprint-Import.** Manuelle Namenszuordnungen gelten zunächst nur für das jeweilige Mitglied. Die Katalogverwaltung sieht, wer eine Zuordnung vorgeschlagen hat und wie viele Mitglieder sie verwenden, und kann sie für alle freigeben.
+
+- **Aufträge.** Die Detailseite eines Item-Auftrags fragt die Blueprint-Besitzer nur noch ab, wenn
+  du sie sehen darfst. Für alle anderen entsteht dabei kein abgewiesener Zugriff mehr im Protokoll.
+
+- **Schnellzugriff.** Blueprints sucht der Schnellzugriff nur noch, wenn du die Blueprint-Übersicht
+  öffnen darfst; das Präfix `blueprint:` erscheint auch nur dann.
+
+- **Betrieb.** Routinemeldungen loggen leiser: der abgewiesene `POST` eines anonymen Scanners an das
+  Ingest-Gateway und die täglich gleichen UUID-Abweichungen des UEX-Item-Syncs stehen auf DEBUG, der
+  Sync meldet die Anzahl einmal pro Lauf als WARN.
+
+### Removed
+
+- **Hangar: kein Produktionsstatus je Schiff.** Der Import der Hangar-Extension-JSON liest den
+  Status eines Schiffs nicht mehr, und die Hangar-Listen zeigen ihn nicht mehr. Ob ein Schiff
+  flugbereit ist, zeigt allein sein Schiffstyp, etwa „Konzeptschiff“.
+
+### Fixed
+
+- **Monitoring.** `AcmeRenewalFailing` löst sich auf, sobald eine Zertifikatserneuerung wieder
+  gelingt. Bisher meldete der Alarm nach einer erfolgreichen Erneuerung noch bis zu 26 Stunden
+  weiter Fehler, weil er nur die gescheiterten Läufe zählte.
+
+- **Deployment.** Ändert ein Release das Skript des ACME-Clients, startet das Deployment den
+  Container `acme` neu, damit die neue Fassung sofort läuft. Bisher lief die alte Schleife weiter,
+  bis `acme` aus einem anderen Grund neu startete.
+
+- **Open-Source-Lizenzen.** Die Seite nennt jetzt auch Keycloak, das OpenJDK und die Red-Hat-Basis
+  des öffentlichen Sandbox-Keycloak-Images sowie alle Lizenzen der Alpine-Pakete. Die Wartungsseite
+  steht bei Lato als weiterer Einsatzort.
+
+- **Open-Source-Lizenzen.** Die Seite listet nur noch Bibliotheken, die tatsächlich in den Images
+  stecken. Entwicklungswerkzeuge und leere Starter-Pakete von Spring Boot fallen weg.
+
+- **Einsatzvorlagen.** Ein Einsatz aus einer Vorlage scheitert nicht mehr an einer Einheit, deren
+  Schiffstyp Einsätze nicht mehr nehmen: Die Einheit kommt ohne Typ ins Formular, mit dem Hinweis
+  „Typ nicht wählbar“, und der Vorlagen-Editor zeigt den Typ mit Namen und Chip.
+
+- **Blueprint- und Hangar-Import.** Eine Datei mit einem Eintrag im falschen Format wird jetzt als
+  nicht lesbar abgelehnt statt mit einem allgemeinen Serverfehler.
+
+- **Hangar.** Führt ein Admin zwei Konten zusammen, aktualisieren sich offene Seiten „Meine
+  Schiffe“, der Admin-Hangar beider Konten und die Einheitenübersichten der übertragenen Schiffe
+  ohne Neuladen.
+
+- **Einsatzvorlagen.** „Als Vorlage speichern“ scheitert nicht mehr an einer Einheit, deren
+  Schiffstyp Einsätze nicht mehr nehmen: Die Einheit kommt ohne Typ in den Editor, mit dem Hinweis
+  „Typ nicht wählbar“ und dem Namen des Typs.
+
+- **Item-Verwaltung.** Blendet ein anderer Admin ein Item als nicht erhältlich aus oder bietet es
+  wieder an, lädt eine offene Item-Liste die Änderung sofort nach.
+
+- **Schiffsdaten.** Blendet ein Admin einen Schiffstyp oder Hersteller aus oder wieder ein, zeigen
+  die Auswahllisten in Hangar, Missionen und Vorlagen die Änderung sofort statt erst nach bis zu
+  sechs Stunden, und offene Hangar-Seiten laden neu.
+
+- **Verbundene Anwendungen.** Scheitert ein Schreibvorgang einer Anwendung daran, dass gerade ein
+  anderer dieselben Einträge hält, etwa dieselben Raffinerieaufträge, oder an der Umzugssperre eines
+  Patchwechsels, kommt ihre Wiederholung jetzt wirklich beim Basetool an. Bisher bekam die
+  Anwendung eine Stunde lang dieselbe Ablehnung zurück.
+
+- **Schiffsdaten.** Blendet ein Admin einen Schiffstyp oder Hersteller aus oder wieder ein, zeigen
+  offene Schiffsdaten-Seiten die Änderung in der Schiffstyp-Liste und der Herstellertabelle ohne
+  Neuladen; eine Suche in der Herstellertabelle bleibt erhalten.
+
+- **Einsatzvorlagen.** Auch ein nach dem Neuladen wiederhergestellter Entwurf zeigt bei einer
+  Einheit ohne wählbaren Schiffstyp den Hinweis „Typ nicht wählbar“, im Vorlagen-Editor wie beim
+  Anlegen eines Einsatzes.
+
+- **Item-Verwaltung.** Fügt ein P4K-Import Items hinzu, ändert oder mustert er welche aus, lädt eine
+  offene Item-Liste die Änderung sofort nach.
+
+- **Schiffsdaten.** Blendet ein Admin einen Schiffstyp oder Hersteller aus oder ein, zeigt seine
+  eigene Seite die Liste bzw. die Herstellertabelle sofort neu, statt die Änderung hinter
+  „Updates verfügbar" zurückzuhalten.
+
+- **Item-Verwaltung.** Blendet ein Admin unter „Zu prüfen“ des P4K-Imports ein Item aus, lädt eine
+  offene Item-Liste die Änderung sofort nach.
+
+- **Aufträge.** Eine Prioritätsänderung schreibt keine Hibernate-Warnung „Narrowing proxy to class
+  …Squadron“ mehr ins Backend-Log: Die ausführende Staffel einer Übergabe ist als Org-Einheit
+  gemappt, sodass dieselbe Einheit innerhalb einer Anfrage nur noch ein Objekt ist.
+
+### Security
+
+- **Öffentliche Seiten.** Wer nicht angemeldet ist, sieht keine Versionsnummer mehr und keine Links
+  zu Handbuch, Forum-Changelog, Forumdiskussion und GitHub. Nach der Anmeldung ist alles wie gewohnt
+  da.
+
+- **Betrieb.** Das Admin-Login von Keycloak ist aus dem Internet nicht mehr erreichbar, und Grafana
+  gibt vor der Anmeldung weder Messwerte noch seine Version heraus. Server-Antworten verraten weniger
+  über die eingesetzte Software.
+
+- **Betrieb.** Die Restic-Beispiele im Backup-Handbuch lesen die Zugangsdatei jetzt erst im
+  Restic-Prozess. Das Repository-Passwort steht damit nicht mehr in der Befehlszeile, die `sudo`
+  und auditd protokollieren. Zusätzlich maskiert das Monitoring Passwort-, Secret- und
+  Token-Zuweisungen in den Host-Auth- und Audit-Logs, bevor sie in Loki landen.
+
+- **Betrieb.** Die Freigabe nach `stable` löst die fünf Images einer Version jetzt einmal zu festen
+  Digests auf. Scan, Freigabe, Signaturprüfung und Umtaggen arbeiten nur noch mit dieser Liste. Ein
+  während der Freigabe verschobener Tag kann so kein ungeprüftes Image mehr nach `stable` bringen.
+
+- **Konten.** Ein in Keycloak deaktiviertes Konto bleibt im Basetool gesperrt, sobald der
+  Benutzerabgleich die Sperre gesehen hat. Ein noch gültiges älteres Login hebt sie nicht mehr auf,
+  und zwischengespeicherte Rechte verfallen sofort. Nach einer Wiederfreischaltung in Keycloak
+  stellt „Jetzt synchronisieren“ den Zugang direkt wieder her.
+
+- **Einsätze.** Ein Einsatz liefert von seiner Operation nur noch Namen und ID. Beschreibung,
+  Status, Eigentümer und Zeitstempel der Operation sieht nur, wer die Operation selbst öffnen darf;
+  bisher kamen sie mit Einsatzliste und Einsatzdetails auch bei Mitgliedern anderer Einheiten an.
+
+- **Live-Aktualisierung.** Geschützte Live-Räume, etwa Bankverwaltung, Mitglieder oder
+  Admin-Übersicht, nimmt eine Verbindung nur noch mit gültigem, befristetem Login auf. Ein Logout oder
+  das Ende der Sitzung schließt offene Live-Verbindungen sofort. Entzogene Rollen greifen damit
+  spätestens nach fünf Minuten auch in offenen Tabs.
+
+- **Protokolle.** Importe, Formulare und die Exchange-Schnittstelle schreiben deine Eingaben nicht
+  mehr in die Server-Protokolle. Bei einer unlesbaren Datei steht dort nur noch, an welcher Stelle
+  sie nicht lesbar war, nie ihr Inhalt.
+
+- **Admins.** Das Basetool pflegt die Keycloak-Rolle, die bei der Anmeldung einen zweiten Faktor
+  verlangt, jetzt selbst: Wer im Basetool Admin wird oder es nicht mehr ist, bekommt sie automatisch
+  zugewiesen oder entzogen, und der tägliche Abgleich korrigiert Abweichungen. Bisher musste das von
+  Hand geschehen, und ein vergessener Eintrag ließ einen Admin ohne zweiten Faktor herein.
+
+- **Discord-Anmeldung.** Die Mitgliedschaftsprüfung schickt das Discord-Token nur noch an
+  `https://discord.com`, und auch die Profilabfrage liest höchstens 64 KiB, Fehlerantworten
+  eingeschlossen.
+
+- **Proxy-Protokolle ohne Suchbegriffe.** Fehlermeldungen des Proxys schreiben Suchbegriffe,
+  Übergabe-IDs und Anmeldecodes aus der Adresse nicht mehr mit, sondern nur noch `?***`.
+
+- **Uploads nur so groß wie nötig.** Der Proxy nimmt pro Bereich nur noch so große Anfragen an, wie
+  dort gebraucht werden: 65 MB für den P4K-Import, 9 MB für Schiffs- und Blueprint-Importe, 3 MB
+  für den Raffinerie-Import, sonst 2 MB. Auch der Blueprint-Import im Admin-Bereich lehnt Dateien
+  über 8 MB ab.
+
+- **Anmeldung nur über die eigene Adresse.** Weitergeleitete Adress- und Portangaben kommen nur noch
+  vom Proxy selbst; nach Anmeldung und Abmeldung führt Keycloak nur noch zur genauen
+  Rücksprungadresse der Web-App zurück.
+
+- **Ankaufbericht.** Neben dem CSV-Download steht ein Hinweis: Importiere die Datei in der
+  Tabellenkalkulation über den Importdialog als Text, statt sie direkt zu öffnen, sonst können
+  einzelne Werte als Formel gelesen werden. Die Datei selbst bleibt unverändert.
+
+- **Blueprint-Import.** Eine Datei mit einem Namen über 255 Zeichen wird mit einer Meldung
+  abgelehnt. Bei sehr vielen unbekannten Namen sucht der Import nur für die ersten 500 nach
+  Vorschlägen; die übrigen erscheinen unter „Nicht zugeordnet" und lassen sich dort von Hand
+  zuordnen.
+
+- **Administration nur mit zweitem Faktor.** Administrationsrechte gelten nur noch nach einer
+  Anmeldung mit Einmalcode. Wer sich ohne ihn angemeldet hat, behält seine übrigen Rechte und sieht
+  einen Hinweis mit „Mit zweitem Faktor anmelden“.
+
+- **Datenbank-Logins.** Backend und Keycloak melden sich an ihrer Datenbank nicht mehr als
+  Superuser an, sondern mit einer eigenen Rolle ohne Sonderrechte, der nur ihre eigene Datenbank
+  gehört. Ein kompromittierter Dienst kann damit keine Rollen anlegen, keine fremden Datenbanken
+  lesen und keine Programme im Datenbank-Container starten.
+
+- **Backend-Datenbanklogin ohne Schemarechte.** Das laufende Backend meldet sich mit einer eigenen
+  Rolle an, die nur Daten lesen und schreiben darf und keine Tabelle besitzt; die
+  Datenbankmigrationen laufen vor jedem Start des Backends in einem eigenen, kurzen Schritt mit der
+  Eigentümerrolle. Ein kompromittiertes Backend kann damit keine Tabellen mehr ändern oder löschen.
+
+- **Geldaufträge.** Nach einem Verbindungsabbruch kannst du einen abgesendeten Geldvorgang in derselben Anmeldung bis zu eine Stunde lang wieder aufnehmen. Betrag und Empfänger bleiben dabei auf dem Server.
+
 ## [v1.27.3](https://github.com/krt-profit/basetool/releases/tag/v1.27.3) - 2026-11-30
 
 ### Added
