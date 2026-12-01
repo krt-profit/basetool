@@ -277,7 +277,7 @@ Rules:
     writer: the ship type's status replaces the per-ship status, and keeping both is the
     disagreement ADR-0420 rejects. Before that deploy the owner reads the concept-ship override
     candidates from the column in a `READ ONLY` session
-    ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../../../../../../docs/RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
+    ([`RELEASE_1.27.4_PRODUCTION_RUNBOOK.md`](../../../../../../docs/RELEASE_1.27.4_PRODUCTION_RUNBOOK.md)).
     A rollback to a version that maps the column meets a missing column; the forward fix is a
     migration that re-adds it nullable with its check, and a member's next Hangar Extension JSON
     import on that version fills it again.

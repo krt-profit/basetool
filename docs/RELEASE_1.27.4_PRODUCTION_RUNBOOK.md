@@ -1,10 +1,10 @@
-# Release 1.28.0 — production rollout runbook
+# Release 1.27.4 — production rollout runbook
 
 > **Doc type:** Operator runbook for **one** release, the release that drops the per-ship production
 > status of the hangar import (REQ-HANGAR-015, ADR-0420 decision 6, `V463`). It holds two steps:
 > the read-only query of the concept-ship override candidates, and the deploy.
 >
-> The version number assumes *Release · Prepare* runs with `1.28.0`; rename the file and its links
+> The version number assumes *Release · Prepare* runs with `1.27.4`; rename the file and its links
 > if it does not. **Historical once the release is live**: move it to `docs/archive/` then, with a
 > row in [`archive/README.md`](archive/README.md), and let [`deployment.md`](deployment.md) stay
 > the living truth.
