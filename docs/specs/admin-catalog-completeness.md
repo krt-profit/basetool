@@ -68,10 +68,11 @@ administrator sees every pair the tab „Paare" lists (REQ-HANGAR-040), each chi
 types no longer meet the grant rule); the page head carries the action „Loaner-Matrix". The page
 reads the pairs once per render of the list, never per row
 (`GET /api/v1/ship-types/loaner-pairs`, `isAuthenticated()`, shaped by the caller's role in the
-backend). Every catalogue trigger that can change what grants what (an applied revision or
-rollback, a mapping write, a pair or concept-ship override, a ship-type merge) announces `loaners`
-in the global catalogue room after its commit, on which every open `/ship-data` page re-renders the
-list in place (REQ-FE-010).
+backend). A catalogue trigger announces `loaners` in the global catalogue room after its commit
+when it can have changed the column, on which every open `/ship-data` page re-renders the list in
+place (REQ-FE-010): an applied revision or rollback, a mapping write, a pair override and a
+ship-type merge always, a concept-ship override and a P4K write when a grant or a ship type's
+name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040).
 
 **Acceptance**
 
@@ -86,8 +87,9 @@ list in place (REQ-FE-010).
 - [x] `/ship-data` shows every member the column „Loaner" in both directions, hidden types
   included, and administrators the mark of each pair and the head action „Loaner-Matrix"; a member
   reads no mark and no article text, and the list reads the pairs once.
-- [x] Every catalogue trigger announces `loaners` in the global catalogue room, and `/ship-data`
-  re-renders its list on it.
+- [x] Every catalogue trigger that can change the column announces `loaners` in the global
+  catalogue room, and `/ship-data` re-renders its list on it; a P4K import's settlement that
+  changed no grant and no ship type's name, P4K GUID or retirement announces nothing.
 
 **Enforced by:** `CatalogPagesTest`, `AdminMaterialsPageControllerTest`,
 `AdminLocationsPageControllerTest`, `AdminMissionDataPageControllerTest`,
@@ -95,9 +97,10 @@ list in place (REQ-FE-010).
 Spezialkommando), `AdminSpecialCommandsPageControllerTest`,
 `AdminUexPageControllerTest`, `ShipDataPageControllerTest`, `ShipDataLoanerColumnMvcTest`,
 `ShipDataLoanerPairsIntegrationTest`, `ShipTypeConceptOverrideServiceTest`,
+`CatalogueTriggerEffectsTest`, `P4kLoanerSettlementIntegrationTest`,
 `LiveSyncSectionMapParityTest` · **Code:** `frontend support.CatalogPages` + the seven admin page
-controllers, `catalogue.model.ShipDataLoaners`, the backend `LoanerPairsService#shipDataPairs`
-and `CatalogueLoanersLiveSync` · **Issues:** —
+controllers, `catalogue.model.ShipDataLoaners`, the backend `LoanerPairsService#shipDataPairs`,
+`CatalogueLoanersLiveSync`, `CatalogueTriggerEffects` and `LoanerCatalogueSnapshot` · **Issues:** —
 
 ### REQ-ADMIN-002 — Truncation is loud, and counts are truthful
 

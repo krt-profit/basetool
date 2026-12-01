@@ -116,6 +116,7 @@ class ShipTypeConceptOverrideServiceTest {
     when(hangarObserver.typeStatusesChanged(marked))
         .thenReturn(Map.of(ID, new ConceptMarkShipCounts(2, 1)));
     when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
+    when(grantsLock.compareWithStart()).thenReturn(new LoanerCatalogueChange(Set.of(ID), true));
 
     service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
 
@@ -142,7 +143,7 @@ class ShipTypeConceptOverrideServiceTest {
         changes(ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
     when(hangarObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
     when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
-    when(grantsLock.regranted()).thenReturn(Set.of(ID));
+    when(grantsLock.compareWithStart()).thenReturn(new LoanerCatalogueChange(Set.of(ID), true));
     when(loanerObserver.loanerGrantsChanged(LoanerGrantTrigger.OVERRIDE, marked, Set.of(ID)))
         .thenReturn(new LoanerGrantOutcome(3, 4, 1, 0));
 
@@ -171,6 +172,7 @@ class ShipTypeConceptOverrideServiceTest {
         changes(ShipTypeStatus.CONCEPT_SHIP, ShipTypeStatus.FLIGHT_READY);
     when(hangarObserver.typeStatusesChanged(lifted)).thenReturn(Map.of());
     when(missionObserver.typeStatusesChanged(lifted)).thenReturn(Map.of());
+    when(grantsLock.compareWithStart()).thenReturn(new LoanerCatalogueChange(Set.of(ID), true));
 
     service.change(ID, ConceptOverride.AUTOMATIC, 1L);
 
@@ -188,6 +190,7 @@ class ShipTypeConceptOverrideServiceTest {
         changes(ShipTypeStatus.FLIGHT_READY, ShipTypeStatus.CONCEPT_SHIP);
     when(hangarObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
     when(missionObserver.typeStatusesChanged(marked)).thenReturn(Map.of());
+    when(grantsLock.compareWithStart()).thenReturn(new LoanerCatalogueChange(Set.of(ID), true));
 
     service.change(ID, ConceptOverride.CONCEPT_SHIP, 0L);
 

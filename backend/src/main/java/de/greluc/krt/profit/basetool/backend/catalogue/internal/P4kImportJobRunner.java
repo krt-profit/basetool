@@ -177,7 +177,8 @@ public class P4kImportJobRunner {
    * Applies the catalogue under the {@link SyncCoordinator} lock, so an APPLY never runs beside a
    * Wiki or UEX sync and its duplicate merges, then settles the concept marks and loaners the
    * committed APPLY left, still under that lock ({@link P4kLoanerSettlement}), against the
-   * concept-ship grants read right before the APPLY. A failed settlement does not fail the APPLY.
+   * catalogue's loaner snapshot read right before the APPLY. A failed settlement does not fail the
+   * APPLY.
    *
    * @param bytes the payload
    * @param request the APPLY parameters
@@ -192,7 +193,7 @@ public class P4kImportJobRunner {
         syncCoordinator.runExclusively(
             APPLY_LOCK_LABEL,
             () -> {
-              ConceptShipGrants before = loanerSettlement.beforeApply();
+              LoanerCatalogueSnapshot before = loanerSettlement.beforeApply();
               P4kImportResultDto result = timedApply(bytes, request);
               applied.set(result);
               P4kImportResultDto.Build build = result.build();

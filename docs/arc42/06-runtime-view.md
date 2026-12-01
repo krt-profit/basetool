@@ -516,7 +516,10 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
 3. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED`, and the hangar pages
    refresh after the commit. The unit overviews refresh where a held concept type's loaners
    changed: the trigger compares the concept-ship grants it started from, noted with its lock, with
-   those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2).
+   those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2). The loaner matrix pages and the column
+   „Loaner" of `/ship-data` refresh when the trigger wrote the matrix's pairs, settings or names,
+   or when the grants or a ship type's name, P4K GUID or retirement changed since its start
+   (REQ-HANGAR-040, ADR-0421 amendment 3).
 4. **The daily repair.** `loaner_reconcile` runs the same reconcile for every member who holds a
    loaner or a granting ship and counts what it repairs; a repaired member also refreshes the unit
    overviews of their concept ships, since the run cannot tell what left the loaners stale

@@ -276,8 +276,9 @@ force. Before the first application no revision is in force and nothing is grant
 - **The members follow.** A revision applied, a mapping write and a pair override each end with
   the trigger handed to the `LoanerGrantsObserver`s once (`CatalogueTriggerEffects`), after the
   status observers: the hangar brings the loaners in line of every member who owns a ship of a
-  concept type the trigger regranted (REQ-HANGAR-036), and the open matrix pages and the column „Loaner" of every open `/ship-data` page (`loaners` in
-  the global catalogue room, REQ-ADMIN-001) refresh after the commit. A mapping write whose last open text lets
+  concept type the trigger regranted (REQ-HANGAR-036), and the open matrix pages and the column
+  „Loaner" of every open `/ship-data` page (`loaners` in the global catalogue room, REQ-ADMIN-001)
+  refresh after the commit, as REQ-HANGAR-040 states. A mapping write whose last open text lets
   the pending revision apply is two triggers in one transaction, the mapping and the revision.
 
 ### REQ-HANGAR-032 — The applied revision marks concept ships and grants loaners
@@ -323,8 +324,8 @@ while it is past the half-rows threshold (REQ-HANGAR-031).
   Eintrag kann weg"), beside a dropped row each *Do not grant* whose pair the row names and the
   waiting revision can no longer name, one an open text of it may still name excepted („Greift
   danach nicht mehr · Eintrag kann weg"); the backend computes both under the current mappings and
-  overrides on every read, and every catalogue trigger announces `loaner-revisions`, so the box
-  follows a pair override in place. Then the hint that it applies automatically once every text
+  overrides on every read, and every pair override, mapping and applied revision announces
+  `loaner-revisions` (REQ-HANGAR-040), so the box follows a pair override in place. Then the hint that it applies automatically once every text
   is resolved, or that it waits for a release past the threshold, and which revision holds until
   then; past the threshold, „Diese Revision anwenden". Then the
   open texts (REQ-HANGAR-029) and the revision in force: „Angewendete Revision" with its stamp,
@@ -460,9 +461,20 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
   REQ-HANGAR-029 for a loaner text) with „Loaner gewähren", which sets the chosen pair to *Grant*.
 - **Live update.** Every write answers with a toast naming its effect — the members touched, the
   loaners added and removed and the mission units told of a gap — and refreshes the tabs in place;
-  a refused or stale write re-renders the tab so it shows what holds. Every catalogue trigger
-  (REQ-HANGAR-036) announces `loaner-pairs` in the `CATALOGUE_ADMIN` room after its commit, so a
-  peer's open tab follows without a reload (REQ-FE-001…010).
+  a refused or stale write re-renders the tab so it shows what holds. A catalogue trigger
+  (REQ-HANGAR-036) that can have changed what the tabs show announces `loaner-revisions`,
+  `loaner-texts` and `loaner-pairs` in the `CATALOGUE_ADMIN` room after its commit, and `loaners`
+  in the global catalogue room for the column „Loaner" of `/ship-data` (REQ-ADMIN-001), so a peer's
+  open page follows without a reload (REQ-FE-001…010): a revision applied or rolled back, a mapping
+  write, a pair override and a ship-type merge always, since they write the pairs, settings or
+  types the pages name; a concept-ship override and a P4K write only when the catalogue's side of
+  the pages differs from the trigger's start (`CatalogueTriggerEffects`, `LoanerGrantsLock`,
+  ADR-0421 amendment 3). That side is what concept ships grant and every ship type as the pages
+  show it beside its concept mark (`LoanerCatalogueSnapshot`): its name, whether it holds a P4K
+  GUID, which its chip shows, and whether it is retired, which with the GUID decides whether a
+  pair naming it rests. A P4K import's settlement compares with the snapshot read right before the
+  import; one that cannot tell, the daily repair run's or one finding an earlier import's marks
+  pending, announces.
 
 ## Abuse cases
 
@@ -588,3 +600,7 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
   the tab „Paare" renders the granting types, the pairs with their sources, settings and flags and
   the grant picker, the history offers „Diese Revision anwenden" only where it applies, and the
   writes are relayed (`AdminLoanerMatrixPairsPageControllerMvcTest`).
+- [x] A pair override refreshes the matrix pages and the column „Loaner" whatever the grants did; a
+  P4K import's settlement refreshes them when a grant or a ship type's name, P4K GUID or retirement
+  changed since the snapshot read before the import, and not when none did
+  (`CatalogueTriggerEffectsTest`, `LoanerGrantsLockTest`, `P4kLoanerSettlementIntegrationTest`).

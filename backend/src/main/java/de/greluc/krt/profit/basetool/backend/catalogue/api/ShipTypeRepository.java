@@ -64,10 +64,11 @@ public interface ShipTypeRepository
    * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031,
    * REQ-HANGAR-036): every catalogue trigger that changes what grants loaners or which types are
    * concept ships takes it at its start, through the catalogue's {@code LoanerGrantsLock}, which
-   * also notes the concept-ship grants the trigger starts from (REQ-HANGAR-013), so keeping a
-   * revision, a text's mapping, applying a revision, a concept-ship override, a ship-type merge and
-   * the settlement of a P4K import run one after another, each on the state the one before
-   * committed, and no member-side reconcile reads a matrix or a mark that is changing.
+   * also notes what the catalogue holds for the loaners when the trigger starts (REQ-HANGAR-013,
+   * REQ-HANGAR-040), so keeping a revision, a text's mapping, applying a revision, a concept-ship
+   * override, a ship-type merge and the settlement of a P4K import run one after another, each on
+   * the state the one before committed, and no member-side reconcile reads a matrix or a mark that
+   * is changing.
    *
    * @return always {@code 1}
    */
@@ -161,6 +162,20 @@ public interface ShipTypeRepository
    */
   @Query("SELECT s.id FROM ShipType s WHERE s.p4kUuid IS NOT NULL")
   List<UUID> findIdsWithP4kUuid();
+
+  /**
+   * Lists every ship type as the loaner pages show it beside its concept mark, which a catalogue
+   * trigger notes at its start and compares at its settlement (REQ-HANGAR-040, ADR-0421 amendment
+   * 3).
+   *
+   * @return every ship type with its name, its P4K GUID's presence and whether it is retired
+   */
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.ShownShipType(s.id, s.name,"
+          + " CASE WHEN s.p4kUuid IS NULL THEN false ELSE true END,"
+          + " CASE WHEN s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL THEN false ELSE true END)"
+          + " FROM ShipType s")
+  List<ShownShipType> findShownShipTypes();
 
   /**
    * Sets or clears the loaner matrix's share of the concept mark on ship types, leaving the row

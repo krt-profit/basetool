@@ -28,7 +28,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerCatalogueSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlement;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlementFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
@@ -206,7 +206,7 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
     jdbc.update(
         "UPDATE ship SET owning_org_unit_id = NULL WHERE owner_id = ? AND origin = 'LOANER'",
         ada.getId());
-    ConceptShipGrants before = settlement.beforeApply();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
     jdbc.update("UPDATE ship_type SET p4k_deleted_at = now() WHERE id = ?", polaris.getId());
     entityManager.clear();
     P4kLoanerSettlementFixtures.failing(context).afterApply(UUID.randomUUID(), TAG, before);
