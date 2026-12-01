@@ -136,7 +136,7 @@ class PersonalInventoryItemServiceTest {
     verify(auditService)
         .record(
             eq(
-                de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType
+                de.greluc.krt.profit.basetool.backend.audit.api.PersonalInventoryAuditEventType
                     .PERSONAL_INVENTORY_CREATED),
             any(),
             any(),

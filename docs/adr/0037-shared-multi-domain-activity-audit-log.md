@@ -1,6 +1,6 @@
 # ADR-0037 — Shared multi-domain activity audit log
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by [ADR-0430](0430-the-audit-event-types-are-one-enum-per-audited-area-behind-a-sealed-interface.md) (2026-11-30: the event types are one enum per area behind the sealed interface `AuditEventType`)
 - **Date:** 2026-06-22
 - **Deciders:** @greluc
 - **Related:** spec REQ-AUDIT-001/-002/-003 ([`audit.md`](../specs/audit.md)) · REQ-BANK-012 ([`bank.md`](../specs/bank.md))

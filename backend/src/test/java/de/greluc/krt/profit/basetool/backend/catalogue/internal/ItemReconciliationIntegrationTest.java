@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -101,11 +102,10 @@ class ItemReconciliationIntegrationTest {
             UUID.randomUUID(),
             pair.retired());
     List<Reference> references = new ArrayList<>();
-    references.add(new Reference("blueprint", "output_item_id", recipe));
+    references.add(new Reference(ItemReference.BLUEPRINT, recipe));
     references.add(
         new Reference(
-            "blueprint_ingredient",
-            "game_item_id",
+            ItemReference.BLUEPRINT_INGREDIENT,
             insert(
                 "INSERT INTO blueprint_ingredient (id, blueprint_id, order_index, kind,"
                     + " game_item_id, quantity_units) VALUES (?, ?, 0, 'ITEM', ?, 2)",
@@ -113,8 +113,7 @@ class ItemReconciliationIntegrationTest {
                 pair.retired())));
     references.add(
         new Reference(
-            "personal_blueprint",
-            "output_item_id",
+            ItemReference.PERSONAL_BLUEPRINT,
             insert(
                 "INSERT INTO personal_blueprint (id, owner_user_id, product_key, product_name,"
                     + " output_item_id) VALUES (?, ?, ?, 'Source Product', ?)",
@@ -123,8 +122,7 @@ class ItemReconciliationIntegrationTest {
                 pair.retired())));
     references.add(
         new Reference(
-            "default_blueprint",
-            "output_item_id",
+            ItemReference.DEFAULT_BLUEPRINT,
             insert(
                 "INSERT INTO default_blueprint (id, product_key, product_name, output_item_id)"
                     + " VALUES (?, ?, 'Source Product', ?)",
@@ -132,8 +130,7 @@ class ItemReconciliationIntegrationTest {
                 pair.retired())));
     references.add(
         new Reference(
-            "blueprint_external_alias",
-            "output_item_id",
+            ItemReference.BLUEPRINT_ALIAS,
             insert(
                 "INSERT INTO blueprint_external_alias (id, source_system, external_name,"
                     + " product_key, product_name, output_item_id)"
@@ -150,7 +147,7 @@ class ItemReconciliationIntegrationTest {
             pair.retired(),
             location,
             unit);
-    references.add(new Reference("inventory_item", "game_item_id", stock));
+    references.add(new Reference(ItemReference.INVENTORY_ITEM, stock));
     UUID order =
         insert(
             "INSERT INTO job_order (id, priority, created_at, updated_at, version,"
@@ -160,8 +157,7 @@ class ItemReconciliationIntegrationTest {
             unit);
     references.add(
         new Reference(
-            "job_order_item",
-            "game_item_id",
+            ItemReference.JOB_ORDER_ITEM,
             insert(
                 "INSERT INTO job_order_item (id, job_order_id, game_item_id, blueprint_id, amount,"
                     + " delivered_amount, manufactured_amount, created_at, updated_at, version)"
@@ -182,11 +178,10 @@ class ItemReconciliationIntegrationTest {
                 + " priority, status) VALUES (?, ?, ?, 5, 'NORMAL', 'OPEN')",
             unit,
             pair.retired());
-    references.add(new Reference("supply_need", "game_item_id", need));
+    references.add(new Reference(ItemReference.SUPPLY_NEED, need));
     references.add(
         new Reference(
-            "supply_donation",
-            "game_item_id",
+            ItemReference.SUPPLY_DONATION,
             insert(
                 "INSERT INTO supply_donation (id, donor_user_id, receiving_org_unit_id,"
                     + " game_item_id, pledged_amount, status, source_inventory_item_id) VALUES (?,"
@@ -201,8 +196,7 @@ class ItemReconciliationIntegrationTest {
                 + " status) VALUES (?, 'ORG', 'Catalogue Test', 'OTHER', 'OTHER', 'ACTIVE')");
     references.add(
         new Reference(
-            "purchasing_deal",
-            "game_item_id",
+            ItemReference.PURCHASING_DEAL,
             insert(
                 "INSERT INTO purchasing_deal (id, need_id, raising_org_unit_id, partner_id,"
                     + " delegate_user_id, game_item_id, amount, unit_price, total, payment_model,"
@@ -215,8 +209,7 @@ class ItemReconciliationIntegrationTest {
                 pair.retired())));
     references.add(
         new Reference(
-            "material_exchange_offer",
-            "item_game_item_id",
+            ItemReference.EXCHANGE_OFFER,
             insert(
                 "INSERT INTO material_exchange_offer (id, offer_kind, owner_id, item_game_item_id,"
                     + " item_name, item_quantity, status, released_at, version, created_at,"
@@ -226,8 +219,7 @@ class ItemReconciliationIntegrationTest {
                 pair.retired())));
     references.add(
         new Reference(
-            "material_exchange_request",
-            "item_game_item_id",
+            ItemReference.EXCHANGE_REQUEST,
             insert(
                 "INSERT INTO material_exchange_request (id, request_kind, owner_id,"
                     + " item_game_item_id, item_name, item_quantity, status, posted_at, version,"
@@ -238,7 +230,7 @@ class ItemReconciliationIntegrationTest {
     UUID retiredFloor = floor(unit, pair.retired(), 8, 10);
     UUID canonicalFloor = floor(unit, pair.canonical(), 5, 20);
     UUID movedFloor = floor(unit(), pair.retired(), 2, 4);
-    references.add(new Reference("inventory_stock_level", "game_item_id", movedFloor));
+    references.add(new Reference(ItemReference.STOCK_LEVEL, movedFloor));
     UUID terminal = insert("INSERT INTO terminal (id, name) VALUES (?, 'Catalogue Test Terminal')");
     price(pair.retired(), terminal, 11, 20);
     price(pair.canonical(), terminal, 22, 10);
@@ -258,17 +250,9 @@ class ItemReconciliationIntegrationTest {
     entityManager.clear();
 
     for (Reference reference : references) {
-      assertThat(
-              jdbc.queryForObject(
-                  "SELECT " + reference.column() + " FROM " + reference.table() + " WHERE id = ?",
-                  UUID.class,
-                  reference.id()))
+      assertThat(jdbc.queryForObject(reference.kind().itemQuery, UUID.class, reference.id()))
           .isEqualTo(pair.canonical());
-      assertThat(
-              jdbc.queryForObject(
-                  "SELECT version FROM " + reference.table() + " WHERE id = ?",
-                  Long.class,
-                  reference.id()))
+      assertThat(jdbc.queryForObject(reference.kind().versionQuery, Long.class, reference.id()))
           .isEqualTo(1L);
     }
     Map<String, Object> storedStock =
@@ -796,6 +780,64 @@ class ItemReconciliationIntegrationTest {
   /** The independently seeded source identities used by a reconciliation. */
   private record Pair(UUID canonical, UUID retired, UUID gameUuid, int uexId) {}
 
-  /** A reference row whose id and version must survive a catalogue repair. */
-  private record Reference(String table, String column, UUID id) {}
+  /**
+   * A reference row whose id and version must survive a catalogue repair.
+   *
+   * @param kind the column that refers to the game item
+   * @param id the row's id
+   */
+  private record Reference(ItemReference kind, UUID id) {}
+
+  /**
+   * A column that refers to a game item, with the fixed queries reading it and its row's version by
+   * row id.
+   */
+  @RequiredArgsConstructor
+  private enum ItemReference {
+    BLUEPRINT(
+        "SELECT output_item_id FROM blueprint WHERE id = ?",
+        "SELECT version FROM blueprint WHERE id = ?"),
+    BLUEPRINT_INGREDIENT(
+        "SELECT game_item_id FROM blueprint_ingredient WHERE id = ?",
+        "SELECT version FROM blueprint_ingredient WHERE id = ?"),
+    PERSONAL_BLUEPRINT(
+        "SELECT output_item_id FROM personal_blueprint WHERE id = ?",
+        "SELECT version FROM personal_blueprint WHERE id = ?"),
+    DEFAULT_BLUEPRINT(
+        "SELECT output_item_id FROM default_blueprint WHERE id = ?",
+        "SELECT version FROM default_blueprint WHERE id = ?"),
+    BLUEPRINT_ALIAS(
+        "SELECT output_item_id FROM blueprint_external_alias WHERE id = ?",
+        "SELECT version FROM blueprint_external_alias WHERE id = ?"),
+    INVENTORY_ITEM(
+        "SELECT game_item_id FROM inventory_item WHERE id = ?",
+        "SELECT version FROM inventory_item WHERE id = ?"),
+    JOB_ORDER_ITEM(
+        "SELECT game_item_id FROM job_order_item WHERE id = ?",
+        "SELECT version FROM job_order_item WHERE id = ?"),
+    SUPPLY_NEED(
+        "SELECT game_item_id FROM supply_need WHERE id = ?",
+        "SELECT version FROM supply_need WHERE id = ?"),
+    SUPPLY_DONATION(
+        "SELECT game_item_id FROM supply_donation WHERE id = ?",
+        "SELECT version FROM supply_donation WHERE id = ?"),
+    PURCHASING_DEAL(
+        "SELECT game_item_id FROM purchasing_deal WHERE id = ?",
+        "SELECT version FROM purchasing_deal WHERE id = ?"),
+    EXCHANGE_OFFER(
+        "SELECT item_game_item_id FROM material_exchange_offer WHERE id = ?",
+        "SELECT version FROM material_exchange_offer WHERE id = ?"),
+    EXCHANGE_REQUEST(
+        "SELECT item_game_item_id FROM material_exchange_request WHERE id = ?",
+        "SELECT version FROM material_exchange_request WHERE id = ?"),
+    STOCK_LEVEL(
+        "SELECT game_item_id FROM inventory_stock_level WHERE id = ?",
+        "SELECT version FROM inventory_stock_level WHERE id = ?");
+
+    /** The query selecting the referenced game item of the row whose id it binds. */
+    private final String itemQuery;
+
+    /** The query selecting the version of the row whose id it binds. */
+    private final String versionQuery;
+  }
 }

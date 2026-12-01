@@ -143,7 +143,8 @@ class SyncRunSummaryIntegrationTest {
         .containsExactly(
             new SyncRunSummaryDto("UEX", 2, NOW.minus(Duration.ofHours(1))),
             new SyncRunSummaryDto("SCWIKI", 0, NOW.minus(Duration.ofDays(20))),
-            new SyncRunSummaryDto("P4K", 0, null));
+            new SyncRunSummaryDto("P4K", 0, null),
+            new SyncRunSummaryDto("RSI", 0, null));
     assertThat(day.getFirst().runs()).isEqualTo(1);
   }
 

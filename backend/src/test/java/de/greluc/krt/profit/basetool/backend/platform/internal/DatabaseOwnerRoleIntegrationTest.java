@@ -22,8 +22,8 @@ package de.greluc.krt.profit.basetool.backend.platform.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.InitScriptPostgres;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
-import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -42,7 +42,6 @@ import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
@@ -57,7 +56,6 @@ import org.testcontainers.utility.MountableFile;
 @Timeout(300)
 class DatabaseOwnerRoleIntegrationTest {
 
-  private static final Path INIT_SCRIPTS = Path.of("../docker/postgres/initdb");
   private static final Path MIGRATION_SCRIPT = Path.of("../scripts/db-owner-migration.sql");
   private static final String MIGRATION_SCRIPT_IN_CONTAINER = "/tmp/db-owner-migration.sql";
   private static final String OWNER = "basetool_backend";
@@ -86,20 +84,9 @@ class DatabaseOwnerRoleIntegrationTest {
 
   @Container
   private static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer(
-              DockerImageName.parse(TestImages.POSTGRES).asCompatibleSubstituteFor("postgres"))
-          .withEnv("DB_OWNER_USER", OWNER)
-          .withEnv("DB_OWNER_PASSWORD", OWNER_PASSWORD)
+      InitScriptPostgres.withOwnerRole(new InitScriptPostgres.Login(OWNER, OWNER_PASSWORD))
           .withCopyFileToContainer(
-              MountableFile.forHostPath(INIT_SCRIPTS.resolve("10-service-owner.sql")),
-              "/docker-entrypoint-initdb.d/10-service-owner.sql")
-          .withCopyFileToContainer(
-              MountableFile.forHostPath(INIT_SCRIPTS.resolve("20-backend-extensions.sql")),
-              "/docker-entrypoint-initdb.d/20-backend-extensions.sql")
-          .withCopyFileToContainer(
-              MountableFile.forHostPath(MIGRATION_SCRIPT), MIGRATION_SCRIPT_IN_CONTAINER)
-          .withCommand(
-              "postgres", "-c", "fsync=off", "-c", "shared_preload_libraries=pg_stat_statements");
+              MountableFile.forHostPath(MIGRATION_SCRIPT), MIGRATION_SCRIPT_IN_CONTAINER);
 
   @Test
   void aFreshClusterRunsEveryMigrationAsTheOwnerRoleTheInitScriptCreated() throws Exception {

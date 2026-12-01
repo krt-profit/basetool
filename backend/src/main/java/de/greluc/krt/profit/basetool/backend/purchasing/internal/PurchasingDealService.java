@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.PurposeBoundRequests;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
@@ -193,7 +193,7 @@ public class PurchasingDealService {
         request.missionId());
     PurchasingDeal saved = dealRepository.saveAndFlush(deal);
     auditRecorder.record(
-        AuditEventType.DEAL_CREATED,
+        PurchasingAuditEventType.DEAL_CREATED,
         saved.getId(),
         label(saved),
         null,
@@ -235,7 +235,7 @@ public class PurchasingDealService {
         request.missionId());
     PurchasingDeal saved = dealRepository.saveAndFlush(deal);
     auditRecorder.record(
-        AuditEventType.DEAL_UPDATED,
+        PurchasingAuditEventType.DEAL_UPDATED,
         saved.getId(),
         label(saved),
         null,
@@ -287,7 +287,7 @@ public class PurchasingDealService {
     deal.setStatus(DealStatus.CANCELLED);
     dealRepository.saveAndFlush(deal);
     auditRecorder.record(
-        AuditEventType.DEAL_CANCELLED,
+        PurchasingAuditEventType.DEAL_CANCELLED,
         deal.getId(),
         label(deal),
         null,

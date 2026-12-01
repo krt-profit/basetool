@@ -91,7 +91,7 @@ class LiftedRoleGatesTest {
   }
 
   static Stream<Method> hangarGates() {
-    return Stream.of("getSquadronOverview", "setHomeLocationForMyShips")
+    return Stream.of("getSquadronOverview", "getSquadronConceptShips", "setHomeLocationForMyShips")
         .map(name -> method(HangarController.class, name));
   }
 

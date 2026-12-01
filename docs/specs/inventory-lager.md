@@ -764,7 +764,7 @@ there is no separate income-attribution input.
   does not require is rejected (REQ-ORDERS-018).
 - [x] Adding, changing or removing an allocation on another member's entry is refused with `403`
   for a caller below Logistician and changes nothing; the owner and a Logistician pass
-  (`InventoryItemServiceAllocationTest`, `InventoryItemControllerTest`).
+  (`InventoryAllocationServiceTest`, `InventoryItemControllerTest`).
 - [ ] `delivered` toggled for one order leaves the entry's other orders unchanged; the order
   material-collection shows the amount allocated to that order.
 - [ ] A stock merge sums the folded rows' allocations per target and OR-combines job-order delivered.
@@ -811,7 +811,7 @@ ops `allocation-add`, `allocation-change` and `allocation-remove` (REQ-XCH-045),
 events; there the entry's version advances once per op, at the write, so the ops of one batch chain.
 
 **Enforced by:** `InventoryItemServiceTest`, `InventoryItemServiceBookOutTest`,
-`InventoryItemServiceAllocationTest`, `InventoryCheckoutServiceAuditTest`, `InventoryStockMergeTest`, `JobOrderHandoverServiceTest`,
+`InventoryAllocationServiceTest`, `InventoryCheckoutServiceAuditTest`, `InventoryStockMergeTest`, `JobOrderHandoverServiceTest`,
 `InventoryAllocationSoakDataTest`, `InventoryItemControllerTest`, `InventoryPageControllerMvcTest`,
 `DatabaseIndexMigrationTest`, `InventoryInputAjaxControllerTest` (single-target shorthand),
 `MissionEarmarkTargetsTest`, `InventoryEarmarkTargetCacheTest`,
@@ -822,7 +822,8 @@ deduct-from; re-picking an already-allocated order edits its slice instead of po
 `inventory/internal/InventoryAllocations`, `InventoryItemController` (allocation endpoints),
 `inventory/api/EarmarkTargets`, `mission/internal/MissionEarmarkTargets`,
 `mission/api/MissionRepository#findEarmarks`, `inventory/internal/InventoryEarmarkTargetCache`,
-`InventoryItemService#createInventoryItem` / `#writeAllocationForPool`, `InventoryCheckoutService`
+`InventoryItemService#createInventoryItem`, `InventoryAllocationService` (the check-in, web and pool
+earmark writes), `InventoryCheckoutService`
 (book-out / merge / SELL),
 `JobOrderStockReadService#getMaterialCollection`, `InventoryItemMapper`,
 `V217__add_inventory_allocation_tables.sql`, `V218__drop_inventory_scalar_associations.sql`,

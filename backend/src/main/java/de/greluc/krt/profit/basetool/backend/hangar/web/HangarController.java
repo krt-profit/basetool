@@ -19,18 +19,26 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.web;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoanerLinksDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOrgUnitRequestDto;
@@ -38,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOrgUnitResu
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginResultDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipOrgUnitRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
@@ -49,6 +58,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -80,8 +90,8 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * <p>{@code /my-ships} derives the owner from the JWT; {@code /admin/users/{userId}/ships} is
  * ADMIN-only. The class-level {@code isAuthenticated()} gate is only the floor (REQ-SEC-052); the
- * squadron overview and the home-location bulk edit carry {@link #HANGAR_ACCESS} on the method,
- * which the URL rule repeats.
+ * squadron overview, its box of concept ships and the home-location bulk edit carry {@link
+ * #HANGAR_ACCESS} on the method, which the URL rule repeats.
  */
 @RestController
 @RequestMapping("/api/v1/hangar")
@@ -90,9 +100,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class HangarController {
 
   /**
-   * Authority gate of the squadron overview and the home-location bulk edit: {@code HANGAR_READ},
-   * {@code HANGAR_WRITE} or {@code ROLE_ADMIN}, the same set as the {@code /api/v1/hangar/**} URL
-   * rule.
+   * Authority gate of the squadron overview, its box of concept ships and the home-location bulk
+   * edit: {@code HANGAR_READ}, {@code HANGAR_WRITE} or {@code ROLE_ADMIN}, the same set as the
+   * {@code /api/v1/hangar/**} URL rule.
    */
   public static final String HANGAR_ACCESS =
       "hasAnyAuthority('"
@@ -105,15 +115,21 @@ public class HangarController {
           + "')";
 
   private final HangarService hangarService;
+  private final HangarShipOrgUnitService shipOrgUnitService;
+  private final HangarFittedResetService fittedResetService;
+  private final HangarUnitOverviewService overviewService;
   private final HangarShipOriginService shipOriginService;
   private final HangarImportService hangarImportService;
   private final UserService userService;
   private final ShipMapper shipMapper;
   private final HangarAccessPolicy hangarAccessPolicy;
+  private final HangarLoanerLinks loanerLinks;
+  private final HangarLoanerVisibility loanerVisibility;
 
   /**
-   * Returns one page of the calling user's own ships in the fixed personal-hangar order, with the
-   * order and the optional search spanning the whole fleet (REQ-HANGAR-002).
+   * Returns one page of the calling user's own ships and loaners in the fixed personal-hangar
+   * order, with the order and the optional search spanning the whole fleet (REQ-HANGAR-002); each
+   * loaner and granting ship carries its relation to the other (REQ-HANGAR-042).
    *
    * @param jwt caller's JWT — its {@code sub} claim derives the owner; never read from the URL
    * @param page zero-based page index
@@ -122,6 +138,10 @@ public class HangarController {
    * @param fitted optional fitted filter; absent means fitted and unfitted ships
    * @param origin optional filter on the effective origin (REQ-HANGAR-017); absent means every
    *     origin
+   * @param kind optional filter on the kind of entry (REQ-HANGAR-042); absent means the own ships
+   *     and the loaners
+   * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
+   *     own ships and the shown loaners
    * @return one ordered, optionally filtered page of the caller's ships
    */
   @GetMapping("/my-ships")
@@ -132,12 +152,37 @@ public class HangarController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String search,
       @RequestParam(required = false) Boolean fitted,
-      @RequestParam(required = false) ShipOrigin origin) {
+      @RequestParam(required = false) ShipOrigin origin,
+      @RequestParam(required = false) ShipKind kind,
+      @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
+    UUID owner = userService.getUserIdFromJwt(jwt);
     Page<Ship> p =
-        hangarService.getMyShipsFiltered(
-            userService.getUserIdFromJwt(jwt), search, fitted, origin, pageable);
-    return PageResponse.of(p.map(shipMapper::toOwnerDto));
+        hangarService.getMyShipsFiltered(owner, search, fitted, origin, kind, visibility, pageable);
+    return hangarPage(owner, p, Set.of());
+  }
+
+  /**
+   * Projects one page of a member's hangar list: each loaner and granting ship carries its relation
+   * to the other (REQ-HANGAR-042), each loaner its hide mark (REQ-HANGAR-044), and each ship a
+   * pending relocation locks its marker (REQ-PATCH-023).
+   *
+   * @param owner the hangar's owner
+   * @param page the listed entries
+   * @param pending the ids of the listed ships a pending relocation locks
+   * @return the page of DTOs
+   */
+  private @NotNull PageResponse<ShipDto> hangarPage(
+      @NotNull UUID owner, @NotNull Page<Ship> page, @NotNull Set<UUID> pending) {
+    Map<UUID, ShipLoanerLinksDto> links = loanerLinks.of(owner, page.getContent());
+    Set<UUID> hidden = loanerVisibility.hiddenAmong(page.getContent());
+    return PageResponse.of(
+        page.map(ship ->
+            shipMapper
+                .toOwnerDto(ship)
+                .withRelocationPending(pending.contains(ship.getId()))
+                .withLoanerLinks(links.get(ship.getId()))
+                .withLoanerHidden(hidden.contains(ship.getId()))));
   }
 
   /**
@@ -177,8 +222,25 @@ public class HangarController {
         PaginationUtil.createPageRequest(
             page, size, sort, Set.of("shipType.name"), "shipType.name");
     Page<SquadronShipOverviewDto> p =
-        hangarService.getSquadronOverview(pageable, includeOwnerDetails, search);
+        overviewService.getSquadronOverview(pageable, includeOwnerDetails, search);
     return PageResponse.of(p);
+  }
+
+  /**
+   * Returns the unit overview's box „Nicht flugbereit": per concept ship type, how many held ships
+   * the caller's scope counts, under the scope and the search of the type rows and with the owner
+   * rows for officer reach (REQ-HANGAR-001, -003). Concept ships count in none of the type rows.
+   *
+   * @param search optional ship-type/manufacturer name filter; blank means no filter
+   * @return one row per concept ship type with ships in scope, in name order
+   */
+  @Operation(summary = "List the held concept ships of the unit overview per type")
+  @GetMapping("/squadron-concept-ships")
+  @PreAuthorize(HANGAR_ACCESS)
+  @Transactional(readOnly = true)
+  public List<SquadronConceptShipDto> getSquadronConceptShips(
+      @RequestParam(required = false) String search) {
+    return overviewService.getConceptShips(hangarAccessPolicy.canSeeOwnerDetails(), search);
   }
 
   /**
@@ -230,7 +292,7 @@ public class HangarController {
       @PathVariable @NotNull UUID id,
       @RequestBody @Valid @NotNull ShipRequestDto shipRequest) {
     return shipMapper.toOwnerDto(
-        hangarService.updateShip(userService.getUserIdFromJwt(jwt), id, shipRequest));
+        hangarService.updateShip(userService.getUserIdFromJwt(jwt), id, shipRequest).ship());
   }
 
   /**
@@ -261,7 +323,7 @@ public class HangarController {
       @PathVariable @NotNull UUID id,
       @RequestBody @Valid @NotNull ShipOrgUnitRequestDto request) {
     return shipMapper.toOwnerDto(
-        hangarService.changeShipOrgUnit(
+        shipOrgUnitService.changeShipOrgUnit(
             userService.getUserIdFromJwt(jwt),
             id,
             request.orgUnitId(),
@@ -295,7 +357,7 @@ public class HangarController {
   public ShipBulkOrgUnitResultDto bulkChangeMyShipsOrgUnit(
       @AuthenticationPrincipal Jwt jwt,
       @RequestBody @Valid @NotNull ShipBulkOrgUnitRequestDto request) {
-    return hangarService.bulkChangeShipOrgUnit(
+    return shipOrgUnitService.bulkChangeShipOrgUnit(
         userService.getUserIdFromJwt(jwt), request.shipIds(), request.orgUnitId());
   }
 
@@ -363,10 +425,22 @@ public class HangarController {
   }
 
   /**
-   * Admin-only: lists a target user's hangar. User id comes from the path (not the JWT) so admins
-   * can inspect any user's fleet; a ship a pending relocation locks carries {@code
-   * relocationPending} (REQ-PATCH-023).
+   * Admin-only: lists a target user's ships and loaners in the order of „Meine Schiffe"
+   * (REQ-HANGAR-002, REQ-HANGAR-011). User id comes from the path (not the JWT) so admins can
+   * inspect any user's fleet; a ship a pending relocation locks carries {@code relocationPending}
+   * (REQ-PATCH-023), each loaner and granting ship its relation to the other (REQ-HANGAR-042), and
+   * each loaner its hide mark (REQ-HANGAR-044). The search and the kind filter „Alle · Schiffe ·
+   * Loaner" narrow the list as on „Meine Schiffe", whose counts are the totals of the narrowed
+   * lists.
    *
+   * @param userId the hangar's owner
+   * @param page zero-based page index
+   * @param size page size
+   * @param search optional case-insensitive ship-type/manufacturer name filter; blank means none
+   * @param kind optional filter on the kind of entry (REQ-HANGAR-042); absent means the own ships
+   *     and the loaners
+   * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
+   *     own ships and the shown loaners
    * @return paged ship DTOs
    */
   @GetMapping("/admin/users/{userId}/ships")
@@ -376,15 +450,13 @@ public class HangarController {
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
-      @RequestParam(required = false) String sort) {
-    Pageable pageable =
-        PaginationUtil.createPageRequest(
-            page, size, sort, Set.of("name", "insurance", "fitted", "id"), "name");
-    Page<Ship> p = hangarService.getMyShips(userId, pageable);
-    Set<UUID> pending = hangarService.relocationPendingShips(p.getContent());
-    return PageResponse.of(
-        p.map(ship ->
-            shipMapper.toOwnerDto(ship).withRelocationPending(pending.contains(ship.getId()))));
+      @RequestParam(required = false) String search,
+      @RequestParam(required = false) ShipKind kind,
+      @RequestParam(required = false) LoanerVisibility visibility) {
+    Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
+    Page<Ship> p =
+        hangarService.getMyShipsFiltered(userId, search, null, null, kind, visibility, pageable);
+    return hangarPage(userId, p, hangarService.relocationPendingShips(p.getContent()));
   }
 
   /** Admin-only: adds a ship to a target user's hangar. */
@@ -437,7 +509,7 @@ public class HangarController {
       @PathVariable @NotNull UUID shipId,
       @RequestBody @Valid @NotNull ShipOrgUnitRequestDto request) {
     return shipMapper.toOwnerDto(
-        hangarService.changeShipOrgUnitByAdmin(
+        shipOrgUnitService.changeShipOrgUnitByAdmin(
             userId, shipId, request.orgUnitId(), request.owningOrgUnitVersion()));
   }
 
@@ -468,7 +540,7 @@ public class HangarController {
   public ShipBulkOrgUnitResultDto bulkChangeUserShipsOrgUnit(
       @PathVariable @NotNull UUID userId,
       @RequestBody @Valid @NotNull ShipBulkOrgUnitRequestDto request) {
-    return hangarService.bulkChangeShipOrgUnitByAdmin(
+    return shipOrgUnitService.bulkChangeShipOrgUnitByAdmin(
         userId, request.shipIds(), request.orgUnitId());
   }
 
@@ -517,9 +589,11 @@ public class HangarController {
    *
    * @param jwt caller's JWT — its {@code sub} claim becomes the new rows' owner id
    * @param file uploaded export file
-   * @param choices the member's choices for ambiguous names, sent with a repeated import of the
-   *     same file, or {@code null} on a first import (REQ-HANGAR-019)
-   * @return import summary: the counts, the unmatched names and the ambiguous names with options
+   * @param choices the member's choices for ambiguous names and possible loaners, sent with a
+   *     repeated import of the same file, or {@code null} on a first import (REQ-HANGAR-015,
+   *     REQ-HANGAR-019)
+   * @return import summary: the counts, the unmatched names, the ambiguous names with options and
+   *     the possible loaners, possible former loaners and added loaners
    */
   @PostMapping("/import/ships")
   @PreAuthorize("isAuthenticated()")
@@ -530,7 +604,9 @@ public class HangarController {
       @RequestPart(value = "choices", required = false) @Valid @Nullable
           HangarImportChoicesDto choices) {
     return hangarImportService.importShips(
-        userService.getUserIdFromJwt(jwt), file, choices == null ? List.of() : choices.choices());
+        userService.getUserIdFromJwt(jwt),
+        file,
+        choices == null ? HangarImportChoicesDto.NONE : choices);
   }
 
   /**
@@ -540,7 +616,7 @@ public class HangarController {
   @PostMapping("/ships/reset-fitted")
   @PreAuthorize("@hangarAccessPolicy.canResetFitted()")
   public void resetAllFittedStatus() {
-    hangarService.resetAllFittedStatus();
+    fittedResetService.resetAllFittedStatus();
   }
 
   /**

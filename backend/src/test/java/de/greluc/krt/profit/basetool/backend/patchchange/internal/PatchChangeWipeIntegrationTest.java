@@ -41,6 +41,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -203,14 +204,14 @@ class PatchChangeWipeIntegrationTest {
     assertThat(frames("orders_queue"))
         .as("the order queue refreshes after the commit")
         .isGreaterThan(queueFrames);
-    assertThat(exists("inventory_item", oreBefore)).isFalse();
-    assertThat(exists("inventory_item", rationBefore)).isFalse();
-    assertThat(exists("inventory_item", rifleUndated)).isFalse();
-    assertThat(exists("inventory_item", oreAfter)).isTrue();
-    assertThat(exists("inventory_item", goldBefore)).isTrue();
-    assertThat(exists("inventory_item_job_order_allocation", earmark)).isFalse();
-    assertThat(exists("job_order", order)).isTrue();
-    assertThat(exists("material_exchange_offer", offer)).isFalse();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, oreBefore)).isFalse();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, rationBefore)).isFalse();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, rifleUndated)).isFalse();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, oreAfter)).isTrue();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, goldBefore)).isTrue();
+    assertThat(exists(WipedTable.JOB_ORDER_EARMARK, earmark)).isFalse();
+    assertThat(exists(WipedTable.JOB_ORDER, order)).isTrue();
+    assertThat(exists(WipedTable.EXCHANGE_OFFER, offer)).isFalse();
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM supply_donation WHERE id = ?", String.class, pledge))
@@ -224,11 +225,11 @@ class PatchChangeWipeIntegrationTest {
     assertThat(supplyPatchLabels.labels(List.of(recorded.id())))
         .as("the donation lists name the withdrawing patch change by its label (REQ-SUP-010)")
         .containsEntry(recorded.id(), "0.1");
-    assertThat(exists("ship", inGameBefore)).isFalse();
-    assertThat(exists("ship", inGameAfter)).isTrue();
-    assertThat(exists("ship", pledgedBefore)).isTrue();
-    assertThat(exists("ship", lockedBefore)).isTrue();
-    assertThat(exists("ship", unknownBefore)).isTrue();
+    assertThat(exists(WipedTable.SHIP, inGameBefore)).isFalse();
+    assertThat(exists(WipedTable.SHIP, inGameAfter)).isTrue();
+    assertThat(exists(WipedTable.SHIP, pledgedBefore)).isTrue();
+    assertThat(exists(WipedTable.SHIP, lockedBefore)).isTrue();
+    assertThat(exists(WipedTable.SHIP, unknownBefore)).isTrue();
     assertThat(
             jdbc.queryForObject("SELECT ship_id FROM mission_unit WHERE id = ?", UUID.class, crew))
         .isNull();
@@ -283,11 +284,11 @@ class PatchChangeWipeIntegrationTest {
     trigger.trigger(
         new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, options, "0.1"));
 
-    assertThat(exists("inventory_item", rationBefore)).isFalse();
-    assertThat(exists("inventory_item", rifleBefore)).isFalse();
-    assertThat(exists("inventory_item", rationAfter)).isTrue();
-    assertThat(exists("inventory_item", oreBefore)).isTrue();
-    assertThat(exists("ship", inGameBefore)).isTrue();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, rationBefore)).isFalse();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, rifleBefore)).isFalse();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, rationAfter)).isTrue();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, oreBefore)).isTrue();
+    assertThat(exists(WipedTable.SHIP, inGameBefore)).isTrue();
   }
 
   @Test
@@ -325,8 +326,8 @@ class PatchChangeWipeIntegrationTest {
         .extracting(PatchCountDto::kind)
         .contains(PatchCount.STOCK_ROWS_WIPED)
         .doesNotContain(PatchCount.IN_GAME_SHIPS_WIPED, PatchCount.REFINERY_ORDERS_CANCELED);
-    assertThat(exists("inventory_item", goldBefore)).isTrue();
-    assertThat(exists("inventory_item", rifleBefore)).isTrue();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, goldBefore)).isTrue();
+    assertThat(exists(WipedTable.INVENTORY_ITEM, rifleBefore)).isTrue();
   }
 
   @Test
@@ -504,9 +505,8 @@ class PatchChangeWipeIntegrationTest {
     return id;
   }
 
-  private boolean exists(@NotNull String table, @NotNull UUID id) {
-    Long count =
-        jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE id = ?", Long.class, id);
+  private boolean exists(@NotNull WipedTable table, @NotNull UUID id) {
+    Long count = jdbc.queryForObject(table.countQuery, Long.class, id);
     return count != null && count > 0;
   }
 
@@ -533,5 +533,18 @@ class PatchChangeWipeIntegrationTest {
             .tag(LivesyncMetricNames.TAG_TOPIC_CLASS, topicClass)
             .counter();
     return counter == null ? 0 : counter.count();
+  }
+
+  /** A table whose rows a wipe may remove, each probed through a fixed count by id. */
+  @RequiredArgsConstructor
+  private enum WipedTable {
+    INVENTORY_ITEM("SELECT COUNT(*) FROM inventory_item WHERE id = ?"),
+    JOB_ORDER_EARMARK("SELECT COUNT(*) FROM inventory_item_job_order_allocation WHERE id = ?"),
+    JOB_ORDER("SELECT COUNT(*) FROM job_order WHERE id = ?"),
+    EXCHANGE_OFFER("SELECT COUNT(*) FROM material_exchange_offer WHERE id = ?"),
+    SHIP("SELECT COUNT(*) FROM ship WHERE id = ?");
+
+    /** The query counting the rows with the id it binds. */
+    private final String countQuery;
   }
 }

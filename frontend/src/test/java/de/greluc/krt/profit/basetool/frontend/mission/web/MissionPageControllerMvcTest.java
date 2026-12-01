@@ -2121,7 +2121,7 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto outsiderShip =
         new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
@@ -2137,7 +2137,7 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
 
     MissionDto mission =
@@ -2292,7 +2292,7 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto assignedShip =
         new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
@@ -2308,7 +2308,7 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto strayShip =
         new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
@@ -2324,7 +2324,7 @@ class MissionPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
 
     de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto assignedUnit =
@@ -2851,6 +2851,210 @@ class MissionPageControllerMvcTest {
         .andExpect(content().string(containsString("value=\"" + jobTypeId + "\" selected")))
         .andExpect(content().string(containsString("value=\"__edit\"")))
         .andExpect(content().string(containsString("chip--warning")));
+  }
+
+  /**
+   * A unit holding a concept type shows the concept chip in place of „Nicht im Spiel", a unit of a
+   * type only the game files dropped keeps „Nicht im Spiel", and both unit dialogs say that the
+   * type list offers no concept ship (REQ-P4K-080).
+   *
+   * @throws Exception if the MockMvc exchange fails
+   */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
+  void missionDetail_UnitOfAConceptType_ShowsTheConceptChipAndTheDialogsSayConceptShipsAreOut()
+      throws Exception {
+    UUID missionId = UUID.randomUUID();
+    MissionUnitDto concept =
+        unitOfType(
+            "Concept unit",
+            shipTypeOf(
+                "Javelin",
+                true,
+                de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus
+                    .CONCEPT_SHIP));
+    MissionUnitDto dropped =
+        unitOfType(
+            "Dropped unit",
+            shipTypeOf(
+                "Aurora CL",
+                true,
+                de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus.NOT_IN_GAME));
+    when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(missionId)))
+        .thenReturn(
+            missionWithUnitsAndParticipants(
+                missionId, java.util.Set.of(), List.of(concept, dropped)));
+    when(backendApiClient.getCached(any(CachedCatalog.class), anyTypeRef()))
+        .thenReturn(Collections.emptyList());
+    stubEmptyFinance(missionId);
+
+    String html =
+        mockMvc
+            .perform(get("/missions/" + missionId))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    String conceptCard = html.substring(html.indexOf("Concept unit"), html.indexOf("Dropped unit"));
+    assertThat(conceptCard)
+        .contains("data-testid=\"type-status-concept-ship\"", "Konzeptschiff")
+        .doesNotContain("Nicht im Spiel");
+    assertThat(html.substring(html.indexOf("Dropped unit")))
+        .contains("data-testid=\"type-status-not-in-game\"");
+    assertThat(html.split("data-testid=\"mission-unit-type-concept-hint\"", -1))
+        .as("the add and the edit dialog carry the hint")
+        .hasSize(3);
+  }
+
+  /**
+   * A unit flying a loaner shows the chip „Loaner" after its type and keeps its owner as the
+   * responsible member, a unit with a type and no ship shows the muted chip „nur Typ", and the ship
+   * pickers offer a loaner with the suffix „· Loaner" (REQ-MISSION-006).
+   *
+   * @throws Exception if the MockMvc exchange fails
+   */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
+  void missionDetail_LoanerUnitShowsTheLoanerChip_TypeOnlyUnitShowsNurTyp_PickerMarksTheLoaner()
+      throws Exception {
+    UUID missionId = UUID.randomUUID();
+    de.greluc.krt.profit.basetool.frontend.identity.model.UserDto kestrel =
+        new de.greluc.krt.profit.basetool.frontend.identity.model.UserDto(
+            UUID.randomUUID(),
+            "kestrel",
+            "Kestrel",
+            "Kestrel",
+            null,
+            1,
+            null,
+            java.util.Set.of("KRT_MEMBER"),
+            java.util.Set.of(),
+            null,
+            false,
+            false,
+            true,
+            null,
+            java.util.List.of(),
+            1L,
+            null,
+            false);
+    de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto participant =
+        new de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto(
+            UUID.randomUUID(),
+            kestrel,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            de.greluc.krt.profit.basetool.frontend.kernel.model.PayoutPreference.PAYOUT,
+            1L);
+    de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto polaris =
+        shipTypeOf(
+            "Polaris",
+            false,
+            de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus.FLIGHT_READY);
+    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto loaner =
+        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
+            UUID.randomUUID(),
+            null,
+            polaris,
+            null,
+            null,
+            false,
+            kestrel,
+            null,
+            0L,
+            0L,
+            null,
+            null,
+            false,
+            true);
+    MissionUnitDto carrier =
+        new MissionUnitDto(
+            UUID.randomUUID(), "Carrier", polaris, loaner, null, false, null, null, 0L, List.of());
+    MissionUnitDto escort =
+        unitOfType(
+            "Escort",
+            shipTypeOf(
+                "Arrow",
+                false,
+                de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus
+                    .FLIGHT_READY));
+    when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(missionId)))
+        .thenReturn(
+            missionWithUnitsAndParticipants(
+                missionId, java.util.Set.of(participant), List.of(carrier, escort)));
+    when(backendApiClient.get(
+            eq("/api/v1/missions/{id}/unit-ship-options"), anyTypeRef(), eq(missionId)))
+        .thenReturn(List.of(loaner));
+    when(backendApiClient.getCached(any(CachedCatalog.class), anyTypeRef()))
+        .thenReturn(Collections.emptyList());
+    stubEmptyFinance(missionId);
+
+    String html =
+        mockMvc
+            .perform(get("/missions/" + missionId))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+    String board = html.substring(html.indexOf("board-units"));
+    String carrierCard = board.substring(board.indexOf("Carrier"), board.indexOf("Escort"));
+    assertThat(carrierCard)
+        .contains("data-testid=\"mission-unit-loaner\"", ">Loaner<", "Kestrel")
+        .doesNotContain("data-testid=\"mission-unit-type-only\"");
+    assertThat(board.substring(board.indexOf("Escort")))
+        .contains("data-testid=\"mission-unit-type-only\"", ">nur Typ<")
+        .doesNotContain("data-testid=\"mission-unit-loaner\"");
+    assertThat(html.split("Polaris \\(Kestrel\\) · Loaner", -1))
+        .as("the add and the edit dialog offer the loaner with its suffix")
+        .hasSize(3);
+  }
+
+  /**
+   * Builds a unit of a ship type without a ship or crew.
+   *
+   * @param name the unit's name
+   * @param shipType the unit's type
+   * @return the unit
+   */
+  private static MissionUnitDto unitOfType(
+      String name, de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto shipType) {
+    return new MissionUnitDto(
+        UUID.randomUUID(), name, shipType, null, null, false, null, null, 0L, List.of());
+  }
+
+  /**
+   * Builds a ship type with a status.
+   *
+   * @param name its name
+   * @param notInGame whether the game files do not list it
+   * @param status its status
+   * @return the ship type
+   */
+  private static de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto shipTypeOf(
+      String name,
+      boolean notInGame,
+      de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus status) {
+    return new de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto(
+        UUID.randomUUID(),
+        name,
+        null,
+        null,
+        null,
+        false,
+        null,
+        false,
+        null,
+        false,
+        notInGame,
+        status,
+        de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto.AUTOMATIC);
   }
 
   /**

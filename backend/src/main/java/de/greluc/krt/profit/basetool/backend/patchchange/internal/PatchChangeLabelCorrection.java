@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import java.util.UUID;
@@ -77,7 +77,7 @@ public class PatchChangeLabelCorrection {
     record.correctLabel(corrected);
     repository.flush();
     auditRecorder.record(
-        AuditEventType.PATCH_CHANGE_LABEL_CORRECTED,
+        PatchChangeAuditEventType.PATCH_CHANGE_LABEL_CORRECTED,
         id,
         corrected.value(),
         null,

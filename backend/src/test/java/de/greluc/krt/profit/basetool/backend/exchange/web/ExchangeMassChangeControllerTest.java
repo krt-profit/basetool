@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -50,6 +51,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -136,6 +138,7 @@ class ExchangeMassChangeControllerTest {
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
     jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", member);
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);
+    jdbc.update("DELETE FROM hangar_loaner_hidden WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM ship WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM user_roles WHERE user_id = ?", member);
     jdbc.update("DELETE FROM app_user WHERE id = ?", member);
@@ -170,7 +173,8 @@ class ExchangeMassChangeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.clientName").value("VerseKit"))
         .andExpect(jsonPath("$.dryRun").value(true))
-        .andExpect(jsonPath("$.applied").value(6));
+        .andExpect(jsonPath("$.applied").value(6))
+        .andExpect(jsonPath("$.hiddenLoaners").doesNotExist());
     assertThat(owned()).hasSize(6);
 
     massChange("confirm", staged("blueprints", changeSet))
@@ -199,6 +203,57 @@ class ExchangeMassChangeControllerTest {
                 Integer.class,
                 member))
         .isEqualTo(1);
+  }
+
+  @Test
+  void aHeldBackBatchOfLoanerHidesIsConfirmedLikeAShipBatch() throws Exception {
+    List<String> hides = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      UUID loaner = UUID.randomUUID();
+      jdbc.update(
+          "INSERT INTO ship (id, version, ship_type_id, fitted, owner_id, origin)"
+              + " VALUES (?, 0, ?, FALSE, ?, 'LOANER')",
+          loaner,
+          shipType("Loaner " + i),
+          member);
+      hides.add("{\"op\":\"hide\",\"loanerId\":\"" + loaner + "\"}");
+    }
+    String changeSet = "{\"ops\":[" + String.join(",", hides.subList(0, 5)) + "]}";
+    mockMvc
+        .perform(clientWrite("loaners", changeSet.replace("]}", "],\"dryRun\":true}")))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(clientWrite("loaners", changeSet))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+
+    massChange("preview", staged("loaners", changeSet))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resource").value("loaners"))
+        .andExpect(jsonPath("$.applied").value(5))
+        .andExpect(jsonPath("$.hiddenLoaners.length()").value(5))
+        .andExpect(jsonPath("$.hiddenLoaners[0].name").value(startsWith("Loaner 0 ")))
+        .andExpect(jsonPath("$.hiddenLoaners[4].name").value(startsWith("Loaner 4 ")));
+    assertThat(hiddenMarks()).isZero();
+
+    massChange("confirm", staged("loaners", changeSet))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dryRun").value(false))
+        .andExpect(jsonPath("$.applied").value(5));
+    assertThat(hiddenMarks()).isEqualTo(5);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM exchange_journal WHERE user_id = ? AND resource = 'LOANER'"
+                    + " AND removal",
+                Integer.class,
+                member))
+        .isEqualTo(5);
+  }
+
+  private int hiddenMarks() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM hangar_loaner_hidden WHERE owner_id = ?", Integer.class, member));
   }
 
   @Test
@@ -415,7 +470,9 @@ class ExchangeMassChangeControllerTest {
         .with(jwt().jwt(t -> t.subject(GATEWAY).claim("azp", "test-ingest-gateway")))
         .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, member.toString())
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, client)
-        .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, "exchange.blueprints.write")
+        .header(
+            ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER,
+            "loaners".equals(resource) ? "exchange.hangar.write" : "exchange.blueprints.write")
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);
   }
 

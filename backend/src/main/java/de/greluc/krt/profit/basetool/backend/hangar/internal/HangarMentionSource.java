@@ -39,11 +39,6 @@ public class HangarMentionSource implements PersonMentionSource {
 
   @Override
   public @NotNull Set<String> exemptColumns() {
-    return Set.of(
-        "ship.insurance",
-        "ship.origin",
-        "ship.production_status",
-        "ship.pledge_id",
-        "ship.pledge_cost_currency");
+    return Set.of("ship.insurance", "ship.origin", "ship.pledge_id", "ship.pledge_cost_currency");
   }
 }

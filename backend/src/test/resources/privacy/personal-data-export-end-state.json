@@ -284,7 +284,6 @@
       "org_unit" : null,
       "origin" : "UNKNOWN",
       "origin_locked" : false,
-      "production_status" : null,
       "pledge_id" : null,
       "pledge_date" : null,
       "pledge_cost" : null,
@@ -293,6 +292,33 @@
       "giftable" : null,
       "created_at" : "<instant>",
       "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "hangarLoaners",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "SYSTEM" ],
+    "rows" : [ {
+      "loaner_type" : "Zzz Export Loaner",
+      "location" : "Zzz Export Hub",
+      "fitted" : false,
+      "org_unit" : "IRIDIUM",
+      "granted_by" : "Zzz Export Hull",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "hangarLoanerHideMarks",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "loaner_type" : "Zzz Export Loaner",
+      "hidden_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
@@ -367,6 +393,24 @@
     }, {
       "resource" : "BLUEPRINT",
       "entity_key" : "export-ZzzExportSubjectZzz",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
+      "resource" : "LOANER",
+      "entity_key" : "<uuid>",
+      "org_unit" : null,
+      "source_channel" : "system",
+      "source_client" : null,
+      "source_installation" : null,
+      "source_patch_change" : false,
+      "changed_at" : "<instant>"
+    }, {
+      "resource" : "LOANER",
+      "entity_key" : "<uuid>",
       "org_unit" : null,
       "source_channel" : "system",
       "source_client" : null,

@@ -20,9 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationMoved;
 import de.greluc.krt.profit.basetool.backend.identity.api.HomeLocationPreference;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockRelocation;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException;
@@ -163,7 +164,8 @@ public class MemberRelocations implements PatchChangeExchangeWriter {
       throw new HomeLocationChoiceRefusedException(Reason.ALREADY_CHOSEN);
     }
     int rows = stock.relocate(member, phase.liveAt(), chosen.id());
-    int shipCount = ships.relocate(member, phase.liveAt(), chosen.id());
+    ShipRelocationMoved moved = ships.relocate(member, phase.liveAt(), chosen.id());
+    int shipCount = moved.ships();
     relocations.recordMoved(phase.id(), member, rows, shipCount);
     homeLocationPreference.followRelocation(member, chosen.id());
     AuditDetails details =
@@ -172,9 +174,10 @@ public class MemberRelocations implements PatchChangeExchangeWriter {
             .with("location", chosen.name())
             .with("rows", rows)
             .with("ships", shipCount)
+            .with("loaners", moved.loaners())
             .with("chosenBy", chooser);
     auditRecorder.record(
-        AuditEventType.PATCH_CHANGE_RELOCATED,
+        PatchChangeAuditEventType.PATCH_CHANGE_RELOCATED,
         member,
         null,
         member,

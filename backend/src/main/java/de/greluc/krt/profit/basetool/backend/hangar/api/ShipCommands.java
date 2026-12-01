@@ -25,9 +25,32 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The hangar's ship writes for other modules (plan §5.3): each joins the caller's transaction and
- * records its {@code HANGAR} audit event (REQ-HANGAR-004).
+ * records its {@code HANGAR} audit event (REQ-HANGAR-004). A caller writes a member's ships in a
+ * batch: {@link #lockLoaners(UUID)} before it touches a ship, the writes, then {@link
+ * #settleLoaners(UUID)} once (REQ-HANGAR-036).
  */
 public interface ShipCommands {
+
+  /**
+   * Takes the loaner locks of the member before a batch of writes, before any ship row is read or
+   * locked: the shared loaner-grants lock, waiting a bounded time for a catalogue trigger, and the
+   * member's loaner lock, waiting for the member's other writes.
+   *
+   * @param member the member whose ships the batch writes
+   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past the
+   *     bound; the caller's transaction can only roll back
+   */
+  void lockLoaners(@NotNull UUID member);
+
+  /**
+   * Brings the member's loaners in line with their ships after a batch of writes; the caller took
+   * {@link #lockLoaners(UUID)} in the same transaction.
+   *
+   * @param member the member whose ships the batch wrote
+   * @return the loaners added and removed and the mission units the removed ones left
+   */
+  @NotNull
+  LoanerSettlement settleLoaners(@NotNull UUID member);
 
   /**
    * Adds a ship a connected application creates for the member without naming a unit (REQ-XCH-017),
@@ -86,19 +109,20 @@ public interface ShipCommands {
 
   /**
    * Updates one of the member's ships, checking the version when the payload carries one; audited
-   * as {@code HANGAR_SHIP_UPDATED} when a field changed.
+   * as {@code HANGAR_SHIP_UPDATED} when a field changed. A retype to a concept type releases the
+   * ship from the units of unfinished missions (REQ-HANGAR-006).
    *
    * @param member the owning member
    * @param shipId the ship
    * @param ship the update payload
-   * @return the persisted ship
+   * @return the persisted ship and how many mission units released it
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the ship does not
    *     exist
    * @throws org.springframework.security.access.AccessDeniedException when the member does not own
    *     the ship
    */
   @NotNull
-  Ship updateShip(@NotNull UUID member, @NotNull UUID shipId, @NotNull ShipRequestDto ship);
+  ShipUpdate updateShip(@NotNull UUID member, @NotNull UUID shipId, @NotNull ShipRequestDto ship);
 
   /**
    * Deletes one of the member's ships after detaching it from its mission units; audited as {@code

@@ -25,16 +25,23 @@ import { releaseUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-c
 import { setDraftKey } from '/js/kernel/krt-drafts.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
 import { bindShipTypePicker } from '/js/hangar/ship-type-picker.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import {
     createShipSelection,
     formatMessage,
+    loanerUnitContext,
     presetUnitSelect,
     reportBulkUnitOutcome,
 } from '/js/hangar/ship-unit-change.js';
+import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
+import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
+import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
+import { bindHangarListFilter } from '/js/hangar/hangar-list-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
+import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
 
 /** The draft key of the ship dialog while it adds a ship (REQ-FE-041). */
@@ -97,19 +104,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /**
+     * Reads a count the swapped list carries on its stats element.
+     *
+     * @param {HTMLElement} stats the stats element
+     * @param {string} name the data attribute
+     * @returns {number | null} the count, null when it could not be read
+     */
+    function statOf(stats, name) {
+        const raw = stats.getAttribute(name);
+        return raw === null || raw === '' ? null : Number(raw);
+    }
+
+    /**
      * Copies the swapped list's totals into everything outside the list that shows them: the tab
-     * count, the readiness counter, the origin hint, the home-location ship count and the enabled
+     * count, the readiness counter, which leaves concept ships and hidden loaners out, the origin
+     * hint, the kind counts, the hidden-loaner count, the home-location ship count and the enabled
      * state of the two hangar-wide menu entries.
      */
     function syncHangarStats() {
         const stats = document.getElementById('hangar-stats');
         if (!stats) return;
-        const totalRaw = stats.getAttribute('data-total');
-        const fittedRaw = stats.getAttribute('data-fitted');
-        const unknownRaw = stats.getAttribute('data-unknown-origin');
-        const total = totalRaw === null || totalRaw === '' ? null : Number(totalRaw);
-        const fitted = fittedRaw === null || fittedRaw === '' ? null : Number(fittedRaw);
-        syncOriginHint(unknownRaw === null || unknownRaw === '' ? null : Number(unknownRaw));
+        const total = statOf(stats, 'data-total');
+        const fitted = statOf(stats, 'data-fitted');
+        const readinessTotal = statOf(stats, 'data-readiness-total');
+        syncOriginHint(statOf(stats, 'data-unknown-origin'));
+        syncKindCounts(filterForm, stats);
+        syncHiddenLoanerCount(
+            document.getElementById('hangar-hidden-count'),
+            stats.getAttribute('data-hidden-loaners'),
+            hangarI18n.hiddenCountTemplate,
+        );
 
         const tabCount = document.getElementById('hangar-tab-count-mine');
         if (tabCount && total !== null) {
@@ -118,12 +142,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const summary = document.getElementById('hangar-fit-summary');
         if (summary) {
-            if (total === null || fitted === null || total === 0) {
+            if (readinessTotal === null || fitted === null || readinessTotal === 0) {
                 summary.hidden = true;
             } else {
                 summary.textContent = String(hangarI18n.fitSummaryTemplate || '')
                     .replace('{0}', String(fitted))
-                    .replace('{1}', String(total));
+                    .replace('{1}', String(readinessTotal));
                 summary.hidden = false;
             }
         }
@@ -277,9 +301,17 @@ document.addEventListener('DOMContentLoaded', () => {
     /**
      * Chooses a ship type in the picker with its manufacturer filter cleared; bound below.
      *
-     * @type {(shipTypeId: string, shipTypeName?: string) => void}
+     * @type {(shipTypeId: string, shipTypeName?: string, currentData?: Record<string, string>) =>
+     *     void}
      */
     let chooseShipType = () => {};
+
+    /**
+     * Applies the concept-ship rule for the chosen type to the dialog; bound below.
+     *
+     * @type {() => void}
+     */
+    let syncConceptShip = () => {};
 
     /**
      * Opens the ship dialog blank, at the member's home location, posting to the clicked button's
@@ -299,6 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
         shipField('ship-fitted').checked = false;
         shipField('ship-version').value = '';
         originField.reset();
+        syncConceptShip();
         modalDeleteBtn.hidden = true;
         showOwnerPicker(true);
         openModal();
@@ -317,6 +350,10 @@ document.addEventListener('DOMContentLoaded', () => {
         chooseShipType(
             btn.getAttribute('data-type') ?? '',
             btn.getAttribute('data-type-name') ?? '',
+            {
+                conceptShip: btn.getAttribute('data-concept-ship') ?? '',
+                typeStatus: btn.getAttribute('data-type-status') ?? '',
+            },
         );
         setInsurance(btn.getAttribute('data-ins'));
         shipField('ship-location').value = btn.getAttribute('data-loc') || '';
@@ -326,6 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.getAttribute('data-origin') || '',
             btn.getAttribute('data-origin-locked') === 'true',
         );
+        syncConceptShip();
         const action = /** @type {string} */ (btn.getAttribute('data-action'));
         modalDeleteBtn.setAttribute('data-action', action.replace('/update', '/delete'));
         modalDeleteBtn.hidden = false;
@@ -344,6 +382,9 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('ship-unit-select')
     );
     const unitBulkMessage = document.getElementById('ship-unit-bulk-message');
+    const unitLoanerHint = unitModal
+        ? /** @type {HTMLElement | null} */ (unitModal.querySelector('[data-loaner-unit-hint]'))
+        : null;
     let unitVersion = '';
     let unitCurrent = '';
     /** @type {string[] | null} */
@@ -362,6 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         bulkShipIds = null;
         if (unitBulkMessage) unitBulkMessage.hidden = true;
+        if (unitLoanerHint) showFormHint(unitSelect, unitLoanerHint, loanerUnitContext([btn]).hint);
         unitCurrent = btn.getAttribute('data-org-unit-id') || '';
         unitVersion = btn.getAttribute('data-org-unit-version') || '';
         presetUnitSelect(unitSelect, unitCurrent, btn.getAttribute('data-org-unit-name') || '');
@@ -370,11 +412,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     krtEvents.on('click', 'hangar-change-unit', openUnitModal);
 
+    /**
+     * Enables the selection bar's „Ausblenden" and „Einblenden" for a selection; bound below.
+     *
+     * @type {(picked: HTMLInputElement[]) => void}
+     */
+    let syncVisibilityButtons = () => {};
+
     const shipSelection = createShipSelection({
         results: '#hangar-results',
         selectAllId: 'hangar-select-all',
         bar: document.getElementById('hangar-selection-bar'),
         count: document.getElementById('hangar-selection-count'),
+        onRender(picked) {
+            syncVisibilityButtons(picked);
+        },
     });
     const selectedShips = shipSelection.selected;
     const shipChecks = shipSelection.checks;
@@ -402,12 +454,18 @@ document.addEventListener('DOMContentLoaded', () => {
             unitCurrent,
             shared ? shared.getAttribute('data-org-unit-name') || '' : '',
         );
+        const loaners = loanerUnitContext(picked);
         if (unitBulkMessage) {
-            unitBulkMessage.textContent = formatMessage(hangarI18n.bulkUnitMessage, [
-                bulkShipIds.length,
-            ]);
+            unitBulkMessage.textContent =
+                loaners.loaners > 0
+                    ? formatMessage(hangarI18n.bulkUnitMessageLoaners, [
+                          bulkShipIds.length,
+                          loaners.loaners,
+                      ])
+                    : formatMessage(hangarI18n.bulkUnitMessage, [bulkShipIds.length]);
             unitBulkMessage.hidden = false;
         }
+        if (unitLoanerHint) showFormHint(unitSelect, unitLoanerHint, loaners.hint);
         krtModal.open(unitModal);
     }
 
@@ -521,18 +579,36 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    modalDeleteBtn.addEventListener('click', () => {
+    /**
+     * What a confirmed delete does beside refreshing the list: closing the ship dialog, or what the
+     * import result dialog asked for when it opened the confirmation.
+     *
+     * @type {(() => void) | null}
+     */
+    let afterDelete = null;
+
+    /**
+     * Opens the delete confirmation for one ship.
+     *
+     * @param {string | null} action the ship's delete URL
+     * @param {(() => void) | null} onDeleted what to do once it is deleted, null to close the ship
+     *     dialog
+     */
+    function openDeleteConfirm(action, onDeleted) {
         if (!deleteForm) return;
-        assignFormAction(
-            deleteForm,
-            safeSameOriginUrl(modalDeleteBtn.getAttribute('data-action'), deleteForm.action),
-        );
+        assignFormAction(deleteForm, safeSameOriginUrl(action, deleteForm.action));
+        afterDelete = onDeleted;
         krtModal.open(deleteModal);
+    }
+
+    modalDeleteBtn.addEventListener('click', () => {
+        openDeleteConfirm(modalDeleteBtn.getAttribute('data-action'), null);
     });
 
     if (deleteModal) {
         closeDeleteBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
+                afterDelete = null;
                 krtModal.close(deleteModal);
             });
         });
@@ -554,7 +630,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     conflict: hangarConflict,
                     onSuccess() {
                         if (deleteModal) krtModal.close(deleteModal);
-                        closeSavedModal();
+                        const deleted = afterDelete;
+                        afterDelete = null;
+                        if (deleted) {
+                            deleted();
+                        } else {
+                            closeSavedModal();
+                        }
                         afterHangarWrite();
                     },
                 })
@@ -569,7 +651,45 @@ document.addEventListener('DOMContentLoaded', () => {
         openModal();
     }
 
-    initHangarImport(afterHangarWrite);
+    initHangarImport(afterHangarWrite, (shipId, onDeleted) => {
+        openDeleteConfirm(`/hangar/${encodeURIComponent(shipId)}/delete`, onDeleted);
+    });
+
+    bindLoanerDialog({
+        prefix: 'hangar',
+        trigger: 'hangar-edit-loaner',
+        texts: {
+            success: hangarI18n.loanerSuccess,
+            error: hangarI18n.loanerError,
+            conflict: hangarConflict,
+        },
+        onSaved: afterHangarWrite,
+    });
+
+    syncVisibilityButtons = bindLoanerVisibility({
+        trigger: 'hangar-loaner-visibility',
+        bulkTrigger: 'hangar-bulk-visibility',
+        bulkUrl: '/hangar/loaners/bulk-visibility',
+        texts: {
+            hideSuccess: hangarI18n.hideSuccess,
+            showSuccess: hangarI18n.showSuccess,
+            bulkHideSuccess: hangarI18n.bulkHideSuccess,
+            bulkHidePartial: hangarI18n.bulkHidePartial,
+            bulkShowSuccess: hangarI18n.bulkShowSuccess,
+            bulkShowPartial: hangarI18n.bulkShowPartial,
+            bulkNone: hangarI18n.bulkVisibilityNone,
+            error: hangarI18n.visibilityError,
+            conflict: hangarConflict,
+        },
+        picked: () => shipChecks().filter((c) => selectedShips.has(c.value)),
+        onDone(bulk) {
+            if (bulk) {
+                selectedShips.clear();
+                renderSelection();
+            }
+            afterHangarWrite();
+        },
+    });
 
     (function () {
         const deleteAllBtn = /** @type {HTMLButtonElement | null} */ (
@@ -746,98 +866,21 @@ document.addEventListener('DOMContentLoaded', () => {
         shipTypeSelect,
         document.getElementById('ship-type-mark'),
     );
+    syncConceptShip = bindConceptShipType({
+        typeSelect: shipTypeSelect,
+        hint: /** @type {HTMLElement | null} */ (form.querySelector('[data-concept-hint]')),
+        fittedRow: document.getElementById('ship-fitted-row'),
+        fitted: shipField('ship-fitted'),
+        originField,
+    });
+    syncConceptShip();
 
-    /** @type {number | null} */
-    let hangarFilterTimer = null;
-
-    function filterUrl() {
-        const params = new URLSearchParams();
-        if (filterForm) {
-            const data = new FormData(filterForm);
-            for (const [key, value] of data.entries()) {
-                if (value !== '') {
-                    params.append(key, String(value));
-                }
-            }
-        }
-        const query = params.toString();
-        return `/hangar${query ? `?${query}` : ''}`;
-    }
-
-    /**
-     * Swaps the list for the filter form's current state, or for `url` when given.
-     *
-     * @param {string | null} [url] the list URL to load instead of the form's state
-     */
-    function applyHangarFilter(url) {
-        const target = url || filterUrl();
-        if (!hangarResults) {
-            window.location.assign(target);
-            return;
-        }
-        krtFetch.swap({ url: target, container: hangarResults, history: true });
-    }
-
-    if (filterForm) {
-        filterForm.addEventListener('input', (e) => {
-            const target = /** @type {HTMLElement | null} */ (e.target);
-            if (!target || target.id !== 'hangar-ship-filter') {
-                return;
-            }
-            clearTimeout(hangarFilterTimer ?? undefined);
-            hangarFilterTimer = setTimeout(() => {
-                applyHangarFilter();
-            }, 300);
-        });
-
-        filterForm.addEventListener('change', (e) => {
-            const target = /** @type {HTMLInputElement | null} */ (e.target);
-            if (!target || (target.name !== 'fitted' && target.name !== 'origin')) {
-                return;
-            }
-            clearTimeout(hangarFilterTimer ?? undefined);
-            applyHangarFilter();
-        });
-
-        filterForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            clearTimeout(hangarFilterTimer ?? undefined);
-            applyHangarFilter();
-        });
-    }
-
-    if (hangarResults) {
-        hangarResults.addEventListener('click', (e) => {
-            const target = /** @type {Element} */ (e.target);
-            const clear = target.closest
-                ? target.closest('[data-testid="empty-state-action"]')
-                : null;
-            if (!clear || !hangarResults.contains(clear)) {
-                return;
-            }
-            e.preventDefault();
-            const input = /** @type {HTMLInputElement | null} */ (
-                document.getElementById('hangar-ship-filter')
-            );
-            if (input) {
-                input.value = '';
-            }
-            if (filterForm) {
-                /** @type {NodeListOf<HTMLInputElement>} */ (
-                    filterForm.querySelectorAll('input[name="fitted"]')
-                ).forEach((radio) => {
-                    radio.checked = radio.value === '';
-                });
-                /** @type {NodeListOf<HTMLInputElement>} */ (
-                    filterForm.querySelectorAll('input[name="origin"]')
-                ).forEach((box) => {
-                    box.checked = false;
-                });
-            }
-            clearTimeout(hangarFilterTimer ?? undefined);
-            applyHangarFilter(clear.getAttribute('href'));
-        });
-    }
+    bindHangarListFilter({
+        form: filterForm,
+        results: hangarResults,
+        searchId: 'hangar-ship-filter',
+        listPath: '/hangar',
+    });
 
     krtFetch.bindSwap({ container: '#hangar-results', history: true });
 });

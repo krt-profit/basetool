@@ -36,7 +36,8 @@ export const TEMPLATE_PARTS = /** @type {const} */ ([
 /**
  * Tells whether a template sets a part; an absent value or an empty list leaves it to the planner.
  *
- * @param {Partial<MissionTemplate>} template the saved template or an editor draft
+ * @param {Partial<Omit<MissionTemplate, 'units'>> & { units?: unknown[] }} template the saved
+ *     template or an editor draft, whose units may be draft rows
  * @param {TemplatePart} part the part to check
  * @returns {boolean} whether the template carries the part
  */

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The ship-type options of the hangar dialogs (REQ-HANGAR-017): the flight-ready types, then the concept ships with their status and the loaners they grant (REQ-HANGAR-042), each group only when it holds a type. */-->
+<th:block th:fragment="options(shipTypes, loanerGrants)"
+          th:with="flightReady=${shipTypes.?[!conceptShip()]}, concepts=${shipTypes.?[conceptShip()]}">
+    <optgroup th:unless="${#lists.isEmpty(flightReady)}" th:label="#{hangar.ship.type.group.flightReady}" data-testid="ship-type-group-flight-ready">
+        <option th:each="st : ${flightReady}" th:value="${st.id}" th:text="${st.displayName(#locale)}"
+                th:data-manufacturer-id="${st.manufacturer != null ? st.manufacturer.id : ''}"></option>
+    </optgroup>
+    <optgroup th:unless="${#lists.isEmpty(concepts)}" th:label="#{hangar.ship.type.group.concept}" data-testid="ship-type-group-concept">
+        <option th:each="st : ${concepts}" th:value="${st.id}"
+                th:with="loaners=${loanerGrants != null ? @loanerNames.line(loanerGrants.loanersOf(st.id), #locale) : null}"
+                th:text="#{hangar.ship.type.option.concept(${st.displayName(#locale)}, ${#messages.msg('catalogue.typeStatus.' + st.typeStatus.name())})}"
+                th:data-manufacturer-id="${st.manufacturer != null ? st.manufacturer.id : ''}"
+                th:data-loaners="${loaners}"
+                data-concept-ship="true" th:data-type-status="${st.typeStatus.name()}"></option>
+    </optgroup>
+</th:block>
+
+<!--/* The hint below the type picker while a concept ship is chosen; the script shows the chip of the chosen status and the loaners the type grants and ties the hint to the select by its id. */-->
+<p th:fragment="conceptHint(id)" th:id="${id}" class="form-hint form-hint--status" data-concept-hint data-testid="ship-concept-hint" hidden>
+    <span class="chip chip--warning" data-type-status-chip="CONCEPT_SHIP" th:text="#{catalogue.typeStatus.CONCEPT_SHIP}">Konzeptschiff</span>
+    <span th:text="#{hangar.ship.concept.hint}">Nicht flugbereit: z&auml;hlt nirgends mit und kann keinem Einsatz zugeteilt werden.</span>
+    <span data-concept-grants data-testid="ship-concept-grants" th:data-template="#{hangar.ship.concept.grants}" hidden></span>
+</p>
+</body>
+</html>

@@ -27,9 +27,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -66,7 +67,8 @@ class HangarPatchWipeServiceTest {
   @BeforeEach
   void setUp() {
     service =
-        new HangarPatchWipeService(shipRepository, shipRemoval, auditRecorder, liveSyncPublisher);
+        new HangarPatchWipeService(
+            shipRepository, shipRemoval, auditRecorder, new HangarOwnLiveSync(liveSyncPublisher));
   }
 
   @Test
@@ -75,15 +77,15 @@ class HangarPatchWipeServiceTest {
     owner.setId(UUID.randomUUID());
     List<Ship> ships = List.of(ship(owner), ship(owner));
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(ships);
-    when(shipRemoval.remove(ships)).thenReturn(1);
+    when(shipRemoval.remove(ships, ShipLeaveCause.DELETED)).thenReturn(1);
 
     ShipWipeCount wiped = service.wipe(LIVE_AT, PATCH_CHANGE, "4.4");
 
     assertThat(wiped).isEqualTo(new ShipWipeCount(2, 1));
-    verify(shipRemoval).remove(ships);
+    verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
+            eq(HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),
@@ -104,7 +106,7 @@ class HangarPatchWipeServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
+            eq(HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
             eq(PATCH_CHANGE),
             eq("4.4"),
             isNull(),

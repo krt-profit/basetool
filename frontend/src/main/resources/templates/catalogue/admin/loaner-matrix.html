@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent})}">
+<head>
+    <title th:text="#{admin.loanerMatrix.title} + ' - ' + ${appTitle}">Loaner-Matrix - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+<link rel="stylesheet" th:href="@{/css/pages/catalogue/admin-loaner-matrix.css}">
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.admin.group.masterdata', titleText=#{admin.loanerMatrix.title}, actions=~{::matrix-actions})}">
+        <th:block th:ref="matrix-actions">
+            <button type="button" class="btn btn-ghost" id="loaner-read-now" data-testid="loaner-read-now">
+                <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-download"/></svg>
+                <span th:text="#{admin.loanerMatrix.readNow}">Jetzt lesen</span>
+            </button>
+        </th:block>
+    </th:block>
+
+    <div th:if="${tab == 'texts'}" id="loaner-texts" data-testid="loaner-texts">
+    <th:block th:fragment="texts">
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('texts', ${texts.revisionCount}, ${texts.counts.total()}, ${texts.pairTypeCount})}"></th:block>
+    <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, false)}"></div>
+
+    <p th:unless="${textsAvailable}" class="alert alert-danger" role="alert"
+       th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
+
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: textsPanel(${texts})}"></th:block>
+    </th:block>
+    </div>
+
+    <div th:if="${tab == 'pairs'}" id="loaner-pairs" data-testid="loaner-pairs">
+    <th:block th:fragment="pairs">
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('pairs', ${pairs.revisionCount}, ${pairs.textCount}, ${#lists.size(pairs.grantingTypes)})}"></th:block>
+    <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, false)}"></div>
+
+    <p th:unless="${pairsAvailable}" class="alert alert-danger" role="alert"
+       th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
+
+    <th:block th:replace="~{catalogue/fragments/loaner-pairs :: pairsPanel(${pairs})}"></th:block>
+    </th:block>
+    </div>
+
+    <div th:if="${tab == 'revisions'}" id="loaner-revisions" data-testid="loaner-revisions">
+    <th:block th:fragment="revisions">
+    <th:block th:replace="~{catalogue/fragments/loaner-texts :: tabs('revisions', ${overview.revisionCount}, ${overview.textCount}, ${overview.pairTypeCount})}"></th:block>
+    <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, false)}"></div>
+
+    <p th:unless="${overviewAvailable}" class="alert alert-danger" role="alert"
+       th:text="#{error.admin.loanerMatrix.load}">Die Loaner-Matrix ist gerade nicht erreichbar.</p>
+
+    <div class="loaner-matrix-stack">
+        <th:block th:if="${overview.pending != null}">
+            <th:block th:replace="~{catalogue/fragments/loaner-revisions :: pendingFrame(${overview.pending})}"></th:block>
+        </th:block>
+        <th:block th:if="${!#lists.isEmpty(overview.openTexts)}">
+            <th:block th:replace="~{catalogue/fragments/loaner-texts :: openTexts(${overview.openTexts})}"></th:block>
+        </th:block>
+        <th:block th:if="${overview.applied != null}">
+            <th:block th:replace="~{catalogue/fragments/loaner-revisions :: appliedCard(${overview.applied})}"></th:block>
+        </th:block>
+
+        <section class="card loaner-matrix-card" aria-labelledby="loaner-reads-title">
+            <div class="card-head">
+                <h2 id="loaner-reads-title" class="card-title" th:text="#{admin.loanerMatrix.reads.title}">Lesevorg&auml;nge</h2>
+            </div>
+            <dl class="kv-list loaner-matrix-facts">
+                <dt th:text="#{admin.loanerMatrix.reads.last}">Letzter Lesevorgang</dt>
+                <dd data-testid="loaner-last-read">
+                    <th:block th:if="${overview.lastRead != null}">
+                        <span class="utc-time" th:text="${overview.lastRead.startedAt}">2026-11-24T06:00:00Z</span>
+                        <span class="chip" th:classappend="${overview.lastRead.status == 'FAILED'} ? 'chip--danger' : (${overview.lastRead.status == 'PARTIAL'} ? 'chip--warning' : (${overview.lastRead.status == 'RUNNING'} ? 'chip--info' : 'chip--success'))"
+                              th:text="#{${'admin.loanerMatrix.reads.status.' + overview.lastRead.status}}">Neue Revision</span>
+                    </th:block>
+                    <span th:if="${overview.lastRead == null}" class="text-muted" th:text="#{admin.loanerMatrix.reads.never}">Noch nicht gelesen</span>
+                </dd>
+                <dt th:text="#{admin.loanerMatrix.reads.next}">N&auml;chster Lesevorgang</dt>
+                <dd data-testid="loaner-next-read">
+                    <span th:if="${overview.nextReadAt != null}" class="utc-time" th:text="${overview.nextReadAt}">2026-12-01T06:00:00Z</span>
+                    <span th:if="${overview.nextReadAt == null}" class="text-muted" th:text="#{admin.loanerMatrix.reads.nextUnknown}">Nach dem Start</span>
+                </dd>
+                <dt th:text="#{admin.loanerMatrix.reads.source}">Quelle</dt>
+                <dd>
+                    <span th:text="#{admin.loanerMatrix.reads.sourceName}">RSI Help Center &middot; Loaner Ship Matrix (en-us)</span>
+                    <a class="loaner-matrix-report-link" th:href="@{/admin/sync-reports/rsi}" th:text="#{admin.loanerMatrix.reads.report}">Sync-Bericht</a>
+                </dd>
+            </dl>
+        </section>
+
+        <section class="card card--flush loaner-matrix-card" aria-labelledby="loaner-history-title">
+            <div class="card-head">
+                <h2 id="loaner-history-title" class="card-title" th:text="#{admin.loanerMatrix.history.title}">Revisionsverlauf</h2>
+            </div>
+            <div class="table-responsive" th:if="${!#lists.isEmpty(overview.revisions)}">
+                <table class="data-table data-table--stack loaner-matrix-history" data-testid="loaner-history">
+                    <thead><tr>
+                        <th th:text="#{admin.loanerMatrix.history.revision}">Revision</th>
+                        <th th:text="#{admin.loanerMatrix.history.articleUpdated}">Artikel ge&auml;ndert</th>
+                        <th class="num" th:text="#{admin.loanerMatrix.history.rows}">Zeilen</th>
+                        <th class="cell-status" th:text="#{admin.loanerMatrix.history.state}">Status</th>
+                        <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.loanerMatrix.history.action}">Aktion</span></th>
+                    </tr></thead>
+                    <tbody>
+                    <tr th:each="entry : ${overview.revisions}" th:with="revision=${entry.revision}" th:data-revision-id="${revision.id}">
+                        <td th:attr="data-label=#{admin.loanerMatrix.history.revision}">
+                            <span class="cell-title" th:text="${revision.stamp != null} ? ${revision.stamp} : #{admin.loanerMatrix.history.noStamp}">Last Updated: November 12th, 2026</span>
+                            <span class="cell-sub">
+                                <span th:text="#{admin.loanerMatrix.history.firstRead}">gelesen</span>
+                                <span class="utc-time" th:text="${revision.firstReadAt}">2026-11-13T06:00:00Z</span>
+                                <span aria-hidden="true">&middot;</span>
+                                <span th:text="#{admin.loanerMatrix.history.lastRead}">zuletzt best&auml;tigt</span>
+                                <span class="utc-time" th:text="${revision.lastReadAt}">2026-11-24T06:00:00Z</span>
+                                <th:block th:if="${entry.lastApplied != null}">
+                                    <span aria-hidden="true">&middot;</span>
+                                    <span th:text="#{admin.loanerMatrix.history.applied}">angewendet</span>
+                                    <span class="utc-time" th:text="${entry.lastApplied.appliedAt}">2026-11-13T06:00:00Z</span>
+                                    <span th:text="#{${'admin.loanerMatrix.applied.mode.' + entry.lastApplied.mode}}">automatisch</span>
+                                </th:block>
+                            </span>
+                        </td>
+                        <td th:attr="data-label=#{admin.loanerMatrix.history.articleUpdated}"><span class="utc-time" th:text="${revision.articleUpdatedAt}">2026-11-12T17:18:59Z</span></td>
+                        <td class="num" th:attr="data-label=#{admin.loanerMatrix.history.rows}" th:text="${revision.rowCount}">52</td>
+                        <td class="cell-status" th:attr="data-label=#{admin.loanerMatrix.history.state}"><th:block th:replace="~{catalogue/fragments/loaner-revisions :: state(${entry})}"></th:block></td>
+                        <td class="cell-actions"><th:block th:replace="~{catalogue/fragments/loaner-revisions :: rollbackAction(${entry})}"></th:block></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${overview.revisionCount > #lists.size(overview.revisions)}" class="cell-sub loaner-matrix-more"
+               th:text="#{admin.loanerMatrix.history.more(${#lists.size(overview.revisions)}, ${overview.revisionCount})}">Die neuesten 100 von 120 Revisionen.</p>
+            <th:block th:if="${#lists.isEmpty(overview.revisions)}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='admin.loanerMatrix.history.empty', textKey='admin.loanerMatrix.history.empty.text')}"></th:block>
+            </th:block>
+        </section>
+    </div>
+    </th:block>
+    </div>
+</main>
+<th:block th:replace="~{catalogue/fragments/loaner-revisions :: applyConfirm}"></th:block>
+<th:block th:replace="~{catalogue/fragments/loaner-revisions :: rollbackConfirm}"></th:block>
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    const LOANER_MATRIX_MSG = {
+        readNew:        /*[[#{admin.loanerMatrix.read.new}]]*/ 'Artikel gelesen: neue Revision mit {0} Zeilen.',
+        readUnchanged:  /*[[#{admin.loanerMatrix.read.unchanged}]]*/ 'Artikel gelesen: unverändert seit dem letzten Lesevorgang.',
+        readReshaped:   /*[[#{admin.loanerMatrix.read.reshaped}]]*/ 'Artikel gelesen, aber seine Tabelle hat eine andere Form. Nichts wurde übernommen.',
+        readFailed:     /*[[#{admin.loanerMatrix.read.failed}]]*/ 'Der Artikel konnte nicht gelesen werden. Nichts wurde übernommen.',
+        readBusy:       /*[[#{admin.loanerMatrix.read.busy}]]*/ 'Ein Sync oder Import läuft gerade. Lies den Artikel, sobald er fertig ist.',
+        readError:      /*[[#{error.admin.loanerMatrix.read}]]*/ 'Lesen fehlgeschlagen.',
+        refreshError:   /*[[#{error.admin.loanerMatrix.load}]]*/ 'Die Loaner-Matrix ist gerade nicht erreichbar.',
+        textConfirmed:  /*[[#{admin.loanerMatrix.saved.confirmed}]]*/ '„{0}“ bestätigt. Wirkt sofort.',
+        textRemapped:   /*[[#{admin.loanerMatrix.saved.remapped}]]*/ 'Zuordnung von „{0}“ geändert. Wirkt sofort.',
+        textIgnored:    /*[[#{admin.loanerMatrix.saved.ignored}]]*/ '„{0}“ wird ignoriert. Wirkt sofort.',
+        textsConfirmed: /*[[#{admin.loanerMatrix.saved.selected}]]*/ '{0} Zuordnungen bestätigt. Wirkt sofort.',
+        writeError:     /*[[#{error.admin.loanerMatrix.write}]]*/ 'Die Zuordnung konnte nicht gespeichert werden.',
+        pickFirst:      /*[[#{error.admin.loanerMatrix.pickFirst}]]*/ 'Wähle erst einen Schiffstyp oder ignoriere den Text.',
+        selectedCount:  /*[[#{admin.loanerMatrix.foot.selected}]]*/ '{0} von {1} ausgewählt · nichts ist vorausgewählt',
+        pickerRemove:   /*[[#{admin.loanerMatrix.picker.remove}]]*/ '{0} entfernen',
+        applyConfirm:   /*[[#{admin.loanerMatrix.apply.confirm.message}]]*/ 'Die Revision „{0}“ gilt danach für alle Mitglieder, obwohl sie {1} Zeilen der angewendeten Revision entfallen lässt.',
+        applied:        /*[[#{admin.loanerMatrix.apply.done}]]*/ 'Revision „{0}“ angewendet. Sie gilt ab sofort.',
+        applyStale:     /*[[#{admin.loanerMatrix.apply.stale}]]*/ 'Die Revision wartet nicht mehr auf eine Freigabe. Die Seite zeigt den aktuellen Stand.',
+        applyError:     /*[[#{error.admin.loanerMatrix.apply}]]*/ 'Die Revision konnte nicht angewendet werden.',
+        rollbackConfirm: /*[[#{admin.loanerMatrix.rollback.confirm.message}]]*/ 'Die Revision „{0}“ gilt danach wieder für alle Mitglieder, bis der Artikel sich ändert; die nächste neue Revision wird wie gewohnt automatisch angewendet.',
+        rollbackImpact: /*[[#{admin.loanerMatrix.impact.summary}]]*/ 'Nach dem Anwenden, Stand jetzt: {0} Mitglieder, +{1} Loaner, −{2} Loaner, davon {3} einer Einsatzeinheit zugeteilt.',
+        rollbackLoading: /*[[#{admin.loanerMatrix.rollback.loading}]]*/ 'Die Wirkung wird berechnet …',
+        rollbackDone:   /*[[#{admin.loanerMatrix.rollback.done}]]*/ 'Revision „{0}“ gilt wieder. Wirkt sofort: {1} Mitglieder, +{2} Loaner, −{3} Loaner, Lückenhinweis an {4} Einsatzeinheiten.',
+        rollbackStale:  /*[[#{admin.loanerMatrix.rollback.stale}]]*/ 'Diese Revision lässt sich nicht mehr anwenden. Die Seite zeigt den aktuellen Stand.',
+        rollbackError:  /*[[#{error.admin.loanerMatrix.rollback}]]*/ 'Die Revision konnte nicht angewendet werden.',
+        pairLabel:      /*[[#{admin.loanerMatrix.pairs.label}]]*/ '{0} → {1}',
+        pairSaved:      /*[[#{admin.loanerMatrix.pairs.saved}]]*/ '{0}: {1}. Wirkt sofort: {2} Mitglieder, +{3} Loaner, −{4} Loaner, Lückenhinweis an {5} Einsatzeinheiten.',
+        pairSettingAUTOMATIC:    /*[[#{admin.loanerMatrix.pairs.saved.AUTOMATIC}]]*/ 'automatisch',
+        pairSettingGRANT:        /*[[#{admin.loanerMatrix.pairs.saved.GRANT}]]*/ 'gewährt',
+        pairSettingDO_NOT_GRANT: /*[[#{admin.loanerMatrix.pairs.saved.DO_NOT_GRANT}]]*/ 'nicht gewährt',
+        pairCovered:    /*[[#{error.admin.loanerMatrix.pairs.covered}]]*/ 'Abgelehnt: der Artikel gewährt dieses Paar schon.',
+        pairPickFirst:  /*[[#{error.admin.loanerMatrix.pairs.pickFirst}]]*/ 'Wähle erst einen flugbereiten Schiffstyp.',
+        pairError:      /*[[#{error.admin.loanerMatrix.pairs.write}]]*/ 'Die Einstellung konnte nicht gespeichert werden.'
+    };
+    const LOANER_MATRIX_CONFLICT = {
+        title:                /*[[#{frontend.ajax.conflict.title}]]*/ 'Konflikt',
+        reloadDetailFallback: /*[[#{frontend.ajax.conflict.detail}]]*/ 'Bitte neu laden.',
+        reloadLabel:          /*[[#{frontend.ajax.conflict.reload}]]*/ 'Aktuelle Werte laden',
+        dismissLabel:         /*[[#{frontend.ajax.conflict.dismiss}]]*/ 'Schliessen',
+        reloadQuestion:       /*[[#{frontend.ajax.conflict.question}]]*/ 'Aktuelle Werte laden?'
+    };
+</script>
+<script type="module" th:src="@{/js/catalogue/loaner-matrix.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

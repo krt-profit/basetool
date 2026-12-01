@@ -364,14 +364,15 @@ public enum NotificationType {
   ORG_MEMBER_DEPARTED,
 
   /**
-   * The recipient's ship was assigned to a mission unit (REQ-HANGAR-005), rendered with {@code
-   * shipType}, {@code mission}, {@code unit} and {@code start}.
+   * The recipient's ship or loaner was assigned to a mission unit (REQ-HANGAR-005), rendered with
+   * {@code shipType}, {@code mission}, {@code unit} and {@code start}; its {@code kindCode} picks
+   * the loaner wording.
    */
   HANGAR_SHIP_ASSIGNED,
 
   /**
-   * A deleted ship falls out of a planned mission (REQ-HANGAR-006), rendered with {@code shipType},
-   * {@code mission} and {@code unit}.
+   * An assigned ship falls out of a planned mission (REQ-HANGAR-006), rendered with {@code
+   * shipType}, {@code mission} and {@code unit}; its {@code causeCode} picks the text.
    */
   HANGAR_SHIP_REMOVED_FROM_UNIT,
 
@@ -399,6 +400,31 @@ public enum NotificationType {
    */
   HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
 
+  /**
+   * An admin hid or showed several of the recipient's loaners (REQ-HANGAR-008, REQ-HANGAR-044),
+   * rendered with {@code actor}, the {@code change} word and {@code count}.
+   */
+  HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+
+  /**
+   * A catalogue trigger made ship types in the recipient's hangar concept ships or flight ready
+   * (REQ-HANGAR-030), rendered with the type names {@code conceptShips} and {@code flightReady};
+   * its {@code markCode} picks the text.
+   */
+  HANGAR_CHANGED_BY_CATALOGUE,
+
+  /**
+   * The recipient newly holds loaners of types they own import-locked ships of without a pledge id,
+   * probably loaners an earlier import created as ships (REQ-HANGAR-043), rendered with the type
+   * names {@code loanerTypes}.
+   */
+  HANGAR_POSSIBLE_FORMER_LOANERS,
+
+  /**
+   * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
+   * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
+   */
+  LOANER_MATRIX_REVISION_WAITING,
   /**
    * An admin changed the recipient's blueprints (REQ-HANGAR-008), rendered with {@code actor}, the
    * {@code change} word and {@code subject}.
@@ -622,6 +648,10 @@ public enum NotificationType {
           HANGAR_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN,
           HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
+          HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+          HANGAR_CHANGED_BY_CATALOGUE,
+          HANGAR_POSSIBLE_FORMER_LOANERS,
+          LOANER_MATRIX_REVISION_WAITING,
           BLUEPRINT_CHANGED_BY_ADMIN,
           BLUEPRINT_PURGED_BY_ADMIN,
           EXCHANGE_CLIENT_SUSPENDED,

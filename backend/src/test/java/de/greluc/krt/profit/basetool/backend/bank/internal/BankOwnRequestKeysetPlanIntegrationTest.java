@@ -42,18 +42,16 @@ class BankOwnRequestKeysetPlanIntegrationTest {
   @Test
   void aKeysetPageIsReadInIndexOrderWithoutASort() {
     jdbc.execute("SET LOCAL enable_seqscan = off");
-    String member = UUID.randomUUID().toString();
-    String after = UUID.randomUUID().toString();
+    UUID member = UUID.randomUUID();
+    UUID after = UUID.randomUUID();
 
     List<String> plan =
         jdbc.queryForList(
             "EXPLAIN SELECT id FROM bank_booking_request"
-                + " WHERE requested_by = '"
-                + member
-                + "' AND id > '"
-                + after
-                + "' ORDER BY id LIMIT 500",
-            String.class);
+                + " WHERE requested_by = ? AND id > ? ORDER BY id LIMIT 500",
+            String.class,
+            member,
+            after);
 
     assertThat(plan).noneMatch(line -> line.contains("Sort"));
     assertThat(String.join("\n", plan)).contains("idx_bank_booking_request_requested_by_id");

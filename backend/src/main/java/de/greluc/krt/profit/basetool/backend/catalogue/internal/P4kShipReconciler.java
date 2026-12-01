@@ -93,9 +93,12 @@ public class P4kShipReconciler {
       @NotNull P4kImportContext context) {
     context.indexShipBrands(P4kShipBrands.of(catalogue.manufacturers(), context));
     List<ShipType> found = shipTypeRepository.findAll();
-    Set<UUID> retired = seededRetirement.retire(found, catalogue.ships(), context);
+    P4kSeededShipRetirement.Retirement retirement = seededRetirement.plan(found, catalogue.ships());
     List<P4kShipTwins.Twin> twinRows =
-        twins.find(found, catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), retired);
+        twins.find(
+            found, catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), retirement.ids());
+    twins.lockBeforeMerging(twinRows, context);
+    Set<UUID> retired = seededRetirement.retire(retirement, found, context);
     Set<UUID> twinIds =
         twinRows.stream()
             .map(twin -> Objects.requireNonNull(twin.row().getId()))

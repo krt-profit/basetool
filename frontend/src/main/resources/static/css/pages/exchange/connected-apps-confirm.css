@@ -18,6 +18,7 @@
         gap: var(--space-3);
     }
     .cac-preview[hidden],
+    .cac-hidden[hidden],
     .cac-failed[hidden] {
         display: none;
     }

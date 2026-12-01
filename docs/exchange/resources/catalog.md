@@ -2,6 +2,9 @@
 
 Two routes that turn a client's own names for things into the Basetool's. Either is open to a token
 with any exchange scope the registry grants, `exchange.connect` included, and neither is a write.
+Which loaners a ship type grants is no catalogue route: the
+[loaner matrix](loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix) needs
+`exchange.hangar.read`.
 
 ## Resolve references — `POST /exchange/v1/catalog/resolve`
 
@@ -63,6 +66,26 @@ The answer is a [`resolve-response`](../schemas/) with one result per reference,
 Every `name` in `ref` and `candidates` holds at most 200 characters, the length `item-ref` allows;
 a longer catalogue name is cut to it. Refer to the entry again by `guid` or `bt`, not by that
 `name`.
+
+A ship type, as `ref` and as each of the `candidates`, carries two more fields, for every exchange
+scope:
+
+| Field | Meaning |
+| --- | --- |
+| `holdable` | `true` when a member may hold a ship of the type: the Basetool offers it, or it is a concept ship the Basetool does not hide. `false` for every other type, such as a hidden one, or one the game files no longer list or never listed that is no concept ship. |
+| `typeStatus` | The status of the type, the same values a ship carries in the [ship feed](ships.md#a-ship): `FLIGHT_READY`, `IN_CONCEPT`, `IN_PRODUCTION`, `CONCEPT_SHIP` or `NOT_IN_GAME`. |
+
+```json
+{"index": 0, "status": "resolved",
+ "ref": {"bt": "5a4d0000-0000-4000-8000-000000001303", "name": "Sandbox Concept Cruiser",
+         "holdable": true, "typeStatus": "CONCEPT_SHIP"}}
+```
+
+Read `typeStatus` for the Basetool's mark of any type, also of one the member holds no ship of, in
+place of UEX's `is_concept`. Resolve again from time to time: an administrator can mark a type a
+concept ship or hide it, and the next answer carries the change. A ship change set reads the same
+`holdable`: it creates a ship, or changes one to a type, only when the type is `holdable: true`,
+and refuses the others with `SHIP_TYPE_NOT_HOLDABLE` ([ships](ships.md)).
 
 `warnings[]` holds at most 50 `{pointer, code}`: `LOC_KEY_UNRESOLVED` at `/refs/<i>/locKey` for a
 reference with a `locKey` whose key fields did not resolve, and `UNKNOWN_FIELD` for a field the

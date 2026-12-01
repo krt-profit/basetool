@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-22.
-> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0258](../adr/0258-a-ships-org-unit-has-its-own-optimistic-counter.md), [ADR-0295](../adr/0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md), [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exchanged.md)
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
+> **Owner area:** HANGAR/UI · **Related ADRs:** [ADR-0258](../adr/0258-a-ships-org-unit-has-its-own-optimistic-counter.md), [ADR-0295](../adr/0295-a-hangar-import-matches-ships-by-pledge-and-keeps-pledge-data-private.md), [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exchanged.md), [ADR-0420](../adr/0420-a-concept-ship-may-be-held-but-never-flown.md)
 
 # Personal hangar overview — pagination & server-side sort/filter
 
@@ -56,11 +56,30 @@ already in the DOM:
 - The optional `origin` (`PLEDGE` / `IN_GAME` / `UNKNOWN`) narrows the page and its count to the
   ships of that effective origin (REQ-HANGAR-017); absent means every origin.
 - The optional `fitted` flag (`true` / `false`) narrows the page and its count to fitted or unfitted
-  ships; absent means both. The page offers it as the segment „Alle · Bereit · Nicht bereit" and shows
-  „n von m einsatzbereit" for the current search, read with one extra single-entry page request — the
-  fitted count when the segment stands on „Alle", the unsegmented total otherwise (for „Nicht bereit"
-  the fitted count is that total minus the listed one) — never by counting rendered rows. A value
-  other than `true` / `false` in the page's `fitted` query lists every ship instead of failing.
+  ships that count in a readiness; absent means every ship. A ship of a concept type
+  (REQ-P4K-081) counts in no readiness, so the segment „Alle · Bereit · Nicht bereit" lists it only
+  under „Alle". The page shows „n von m einsatzbereit" for the current search: n is the „Bereit"
+  count and m the sum of „Bereit" and „Nicht bereit", so concept ships stay out; the tab count is
+  the „Alle" count. Each count the listed page does not carry is read with one single-entry page
+  request, never by counting rendered rows. A value other than `true` / `false` in the page's
+  `fitted` query lists every ship instead of failing.
+- **Concept ships.** A concept ship's row carries its type chip after the title („Konzeptschiff",
+  warning; REQ-P4K-081), no production status of its own (REQ-HANGAR-015) and „–" in the status
+  cell, titled „Ein Konzeptschiff hat keinen Einsatzstatus."; a type without a P4K GUID that is no
+  concept ship keeps „Nicht im Spiel". The ship dialog's type picker offers the holdable types
+  (`/api/v1/ship-types?holdable=true`, REQ-P4K-080) in two groups, „Flugbereit" and
+  „Nicht flugbereit (immer gepledged)", each concept ship with its status as a suffix
+  („Kraken · Konzeptschiff"). With a concept type chosen the dialog shows the hint „<chip> Nicht flugbereit: zählt nirgends mit und kann keinem Einsatz zugeteilt
+  werden.", offers no fitted switch and shows the origin fixed on „Gepledged" with „Ein
+  Konzeptschiff ist immer gepledged." (REQ-HANGAR-017). The admin member hangar shows the same
+  (REQ-HANGAR-011).
+- **Loaners.** The page lists the member's loaners with the ships ([REQ-HANGAR-042](hangar-loaners.md#req-hangar-042--a-loaner-shows-in-meine-schiffe-and-the-admin-member-hangar)): a type's
+  loaner follows the member's own ships of that type in the fixed order, the optional `kind`
+  (`SHIP` / `LOANER`) is the filter „Alle · Schiffe · Loaner" with a count on each of its two
+  segments, the origin filter leaves loaners out, and the tab count and „n von m einsatzbereit"
+  count a loaner as a ship and follow neither the fitted segment nor the kind filter. A loaner
+  its holder hid is left out of the list and of every count, the switch „Ausgeblendete Loaner
+  zeigen" lists it dimmed ([REQ-HANGAR-044](hangar-loaners.md#req-hangar-044--a-hidden-loaner-counts-nowhere-and-is-offered-nowhere)).
 - `/my-ships` is per-user data and MUST stay **uncached** (never routed through the shared
   `getCached`); only the reference catalogs (ship types, locations, manufacturers) are cached.
 
@@ -86,6 +105,11 @@ without a reload.
 - [ ] The optional `fitted` parameter narrows the page and `totalElements` to fitted or unfitted
   ships; the readiness counter and the „Meine Schiffe" tab count follow the search, not the fitted
   segment, and update in place after every swap.
+- [x] A concept ship is listed only under „Alle" and counts in neither part of „n von m
+  einsatzbereit"; its row shows the type chip and „–"; the dialog offers concept ships in their own
+  group with the hint, without the fitted switch and with the origin fixed.
+  *`ShipRepositoryPersonalHangarTest`, `HangarConceptShipIntegrationTest`,
+  `HangarPagePatternRenderTest`, `MemberHangarPageControllerTest`.*
 - [ ] The frontend offers exactly the page sizes 10 / 50 / 100 (shared `pageSizePicker` fragment,
   default 50); any other client-supplied `size` snaps back to the default before the backend call;
   a negative `page` clamps to 0. The size picker hides while the total fits the smallest size.
@@ -98,10 +122,12 @@ without a reload.
   active page/size/search; the home-location modal's ship count reflects `totalElements`.
 
 **Enforced by:** `HangarPaginationMvcTest`, `HangarPageControllerMvcTest`, `HangarPagePatternRenderTest`,
-`ShipRepositoryPersonalHangarTest`, `HangarControllerTest`, `HangarPaginationE2eTest` · **Code:**
+`ShipRepositoryPersonalHangarTest`, `HangarControllerTest`, `HangarPaginationE2eTest`,
+`testHangarListFilterJs` · **Code:**
 `HangarController#getMyShips`, `HangarService#getMyShipsFiltered`,
 `ShipRepository#findByOwnerIdFiltered`, `PaginationUtil#createUnsortedPageRequest`,
 `HangarPageController#viewHangar`, `frontend/src/main/resources/templates/hangar/hangar.html`,
+`frontend/src/main/resources/static/js/hangar/hangar-list-filter.js`,
 `frontend/src/main/resources/templates/kernel/fragments/pagination.html` · **Issues:** #773 (performance
 audit item 10), #772 (orders/refinery pagination).
 
@@ -129,7 +155,8 @@ another member's hangar, the file or Fleetview import, the fitted reset of a cal
 application through the exchange API (REQ-XCH-017), which writes through the same create, update and
 delete and is recorded with its client. A run that changed nothing records nothing. The subject is the ship,
 labelled by its ship type, never by its free-text name; details hold ids, counts and changed field
-names, never values. Deleting a ship first detaches it from mission units and records
+names, never values; an edit or a unit change of a loaner carries `loaner=true`, a bulk unit change
+over loaners `loaners=n` (REQ-HANGAR-042). Deleting a ship first detaches it from mission units and records
 `MISSION_UNIT_UPDATED` in the Missionen area for each; so does the account deletion for the
 departing member's ships (REQ-DATA-008).
 
@@ -141,6 +168,9 @@ departing member's ships (REQ-DATA-008).
 - [x] An origin change is recorded as an edit with the field name `origin`, never its value; a
   bulk origin change records one `HANGAR_SHIPS_BULK_ORIGIN_CHANGED` summary with counts only
   (REQ-HANGAR-017, -018). *`HangarServiceTest`, `HangarShipOriginIntegrationTest`.*
+- [x] An edit that sets a concept type records the origin and the fitted mark the type rule
+  changed among its field names (`changed=origin,fitted,shipType`), like any other edit
+  (REQ-HANGAR-017). *`HangarConceptShipIntegrationTest`.*
 - [x] A deleted ship's mission units are detached and each detachment is recorded.
 - [x] The Hangar tab in the admin audit viewer lists, filters, exports and purges the area.
 - [x] A connected application's create, update and delete record the same events.
@@ -192,7 +222,7 @@ ADR-0260). The create dialog keeps the „Zuordnen zu" picker; the edit dialog d
 
 **Enforced by:** `HangarShipOrgUnitChangeIntegrationTest`, `HangarWriteAjaxControllerTest`,
 `HangarBackendClientTest`, `HangarPagePatternRenderTest` · **Code:**
-`HangarController#changeMyShipOrgUnit`, `HangarService#changeShipOrgUnit`,
+`HangarController#changeMyShipOrgUnit`, `HangarShipOrgUnitService#changeShipOrgUnit`,
 `ShipRepository#changeOwningOrgUnitIfVersionMatches`,
 `OrgUnitStampingService#resolveOwnerMembershipTarget`,
 `HangarShipOrgUnitProxyController`, `hangar/hangar.html`, `hangar/hangar.js` ·
@@ -239,11 +269,15 @@ is the repair after a connected application created many ships without a unit.
 **Enforced by:** `HangarShipBulkOrgUnitChangeIntegrationTest`,
 `HangarShipBulkOrgUnitConcurrencyIntegrationTest`, `HangarWriteAjaxControllerTest`,
 `HangarBackendClientTest`, `HangarPagePatternRenderTest`, `HangarBulkUnitE2eTest` · **Code:**
-`HangarController#bulkChangeMyShipsOrgUnit`, `HangarService#bulkChangeShipOrgUnit`,
+`HangarController#bulkChangeMyShipsOrgUnit`, `HangarShipOrgUnitService#bulkChangeShipOrgUnit`,
 `ShipRepository#lockAllByIdOrderById`, `HangarShipOrgUnitProxyController`, `hangar/hangar.html`,
 `hangar/hangar.js` · **Issues:** #2599 (epic #2595, #2581).
 
 ### REQ-HANGAR-011 — An admin keeps a member's hangar on its own page
+
+> [!note] Amended 2026-11-30 — the search of „Meine Schiffe"
+> The list carries the ship-type / manufacturer search of „Meine Schiffe" (REQ-HANGAR-002) beside
+> the kind filter, with the same box, pause and in-place swap.
 
 An admin MUST be able to list, add, edit and delete the ships of one member on
 `/admin/members/{id}/hangar`, through the admin endpoints of REQ-HANGAR-008
@@ -252,9 +286,19 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
 - **Access.** The page and its writes are `ROLE_ADMIN` only (frontend class gate, backend
   `hasRole('ADMIN')`); anyone else gets 403. The member edit page links to it in its page head, and
   only for an admin.
-- **List.** The member's ships, ordered by name and paginated (10 / 50 / 100), with the same columns as
-  „Meine Schiffe"; the unit changes through its own action (REQ-HANGAR-012). A hint says that every
-  change notifies the member.
+- **List.** The member's ships and loaners in the fixed order of „Meine Schiffe" (REQ-HANGAR-002,
+  REQ-HANGAR-042), paginated (10 / 50 / 100), with the same columns and rows; the unit changes
+  through its own action (REQ-HANGAR-012). A hint says that every change notifies the member, and
+  every success toast says so too.
+- **Search.** The toolbar carries the search of „Meine Schiffe" (REQ-HANGAR-002) before the kind
+  filter: the same box and placeholder, `search` on `GET /api/v1/hangar/admin/users/{userId}/ships`
+  filtering case-insensitively on ship-type or manufacturer name across the whole hangar, a swap
+  in place 300 ms after the last keystroke, and the one script both pages share
+  (`hangar/hangar-list-filter.js`). The page count and the kind counts follow the search, the
+  hidden-loaner count does not; paging, the size picker and the live re-pull keep it. An empty list
+  under any active filter — the search, the kind filter or the switch „Ausgeblendete Loaner zeigen"
+  — shows „Keine Treffer für diese Suche." with „Filter zurücksetzen", which clears the toolbar in
+  place; both pages decide it from the same filter state (`HangarListFilter#active`).
 - **Writes.** Add, edit and delete use the ship dialog of „Meine Schiffe" (design system: one CTA in
   the page head and one in the dialog, icon-only edit per row, quiet-danger delete behind a danger
   confirm). An added ship takes the unit picked from the member's stampable units; with more than
@@ -279,15 +323,22 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
   outside them is a `400`; without a pick the member's only stampable unit is stamped, several need
   a pick, and none — a member without `KRT Member` included — leaves the ship without a unit; the
   admin's own active unit never decides it.
+- [x] The search narrows the list, the page count and the kind counts, stays in the paging links
+  and survives a live re-pull; it filters a pause after the last keystroke and in place, and a
+  search without a match offers to clear the filter.
+- [x] An empty list under the switch „Ausgeblendete Loaner zeigen" offers to clear the filter, as on
+  „Meine Schiffe".
 
-**Enforced by:** `MemberHangarPageControllerTest`, `HangarBackendClientTest`,
+**Enforced by:** `MemberHangarPageControllerTest`, `HangarListFilterTest`,
+`HangarBackendClientTest`, `HangarControllerTest`, `testHangarListFilterJs`, `MemberHangarE2eTest`,
 `MemberEditPageRenderTest`, `RouteGateSnapshotTest`, `HangarIntegrationTest`,
 `HangarNoticeIntegrationTest`, `HangarServiceTest`, `ScopeKernelTest`
 (`resolveOrgUnitForAdminOnBehalf_*`), `OrgUnitStampingStampableUnitsTest` · **Code:**
-`MemberHangarPageController`, `HangarBackendClient`,
-`OrgUnitStampingService#resolveOrgUnitForAdminOnBehalf`,
-`hangar/member-hangar.html`, `hangar/member-hangar.js`, `identity/member-edit.html` · **Issues:**
-#2597 (epic #2595, #2581).
+`MemberHangarPageController`, `HangarListFilter`,
+`HangarBackendClient`, `HangarController#getUserShips`,
+`OrgUnitStampingService#resolveOrgUnitForAdminOnBehalf`, `hangar/member-hangar.html`,
+`hangar/member-hangar.js`, `hangar/hangar-list-filter.js`, `identity/member-edit.html` ·
+**Issues:** #2597 (epic #2595, #2581), #3848.
 
 ### REQ-HANGAR-012 — An admin changes the org unit of a member's ships
 
@@ -331,7 +382,8 @@ REQ-HANGAR-009 and REQ-HANGAR-010 applied to the **member**.
 `SeededNotificationRulesIntegrationTest`, `MemberHangarPageControllerTest`,
 `HangarBackendClientTest`, `NotificationPageControllerTest`, `MemberHangarE2eTest` · **Code:**
 `HangarController#changeUserShipOrgUnit`, `#bulkChangeUserShipsOrgUnit`,
-`HangarService#changeShipOrgUnitByAdmin`, `#bulkChangeShipOrgUnitByAdmin`, `HangarNotices`,
+`HangarShipOrgUnitService#changeShipOrgUnitByAdmin`, `#bulkChangeShipOrgUnitByAdmin`,
+`HangarNotices`,
 `MemberHangarShipProxyController`, `hangar/member-hangar.html`, `hangar/member-hangar.js`,
 `V291__seed_admin_ship_org_unit_notification_rule.sql` · **Issues:** #2601 (epic #2595, #2581).
 
@@ -359,7 +411,7 @@ else choose", which needs a picker the import does not have.
 `HangarImportIntegrationTest#importFleetview_memberOfSeveralUnitsWithoutPin_importsShipsWithoutUnit`,
 `HangarImportServiceTest`, `OrgUnitStampingStampableUnitsTest` · **Code:**
 `OrgUnitStampingService#resolveOrgUnitForImport`, `HangarImportService#importShips`.
-### REQ-HANGAR-015 — The Hangar Extension export imports status and pledge data
+### REQ-HANGAR-015 — The Hangar Extension export imports pledge data
 
 „Schiffsliste importieren" MUST also accept the two exports of the browser extension „Star Citizen:
 Hangar Extension": the fleet JSON (`my-fleet-*.json`) and the hangar CSV (`my-hangar-*.csv`). The
@@ -372,10 +424,11 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   ship row that matches no ship type is listed under „Nicht erkannt", as for every format. A CSV
   name is matched without its leading manufacturer word first („Mirai Fury LX" as „Fury LX"), so
   the prefix does not make a model ambiguous with its shorter siblings, then in full.
-- **Production status.** The JSON's `status` is stored per ship as `FLIGHT_READY`,
-  `IN_CONCEPT` or `IN_PRODUCTION` (case, spaces and hyphens ignored; any other text stores
-  nothing). „Meine Schiffe" and the admin member hangar show it as a chip under the ship name:
-  „Flugfähig" (success), „Konzept" (warning), „In Produktion" (info).
+- **No production status per ship.** The JSON's `status` is not read, and a ship stores no
+  production status of its own: whether a ship is flight ready comes from its type alone
+  (REQ-P4K-081, ADR-0420). „Meine Schiffe", the admin member hangar and the mission views show the
+  type's chip („Konzeptschiff" or „Nicht im Spiel") and no status per ship; a concept ship cannot
+  be assigned to a unit, so the mission views carry none.
 - **Pledge data.** From the CSV, `Pledge ID`, `Pledge Date` (`October 15, 2026` or ISO),
   `Pledge Cost` (amount and currency, `15,000.00 USD`), `Meltable` and `Giftable` (`yes` / `no`)
   are stored per ship when present and readable; an unreadable value stores nothing instead of
@@ -389,38 +442,109 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   already in the hangar — first a ship with the same pledge id, then a ship without a pledge id
   (preferring one with the same insurance); only entries left over create ships. A ship whose
   origin is `IN_GAME` is never matched (REQ-HANGAR-017): a member who owns a pledged and an
-  in-game ship of one type never sees the in-game one turned into a pledge. A matched ship
-  takes the entry's status and pledge data and keeps everything else (name, insurance, location,
-  fitted, unit). So JSON then CSV, or the same file twice, never duplicates ships; ships missing
-  from the upload are never deleted. The other formats follow the same matching and carry no
-  status or pledge data. The importer's ships are locked in ascending id order for the run.
+  in-game ship of one type never sees the in-game one turned into a pledge. A loaner is never
+  matched either, and the member's loaners follow the import at its end (REQ-HANGAR-036). A
+  matched ship
+  takes the entry's pledge data and keeps everything else (name, insurance, location, fitted,
+  unit). So JSON then CSV, or the same file twice, never duplicates ships; ships missing from the
+  upload are never deleted. The other formats follow the same matching and carry no pledge data.
+  The importer's ships are locked in ascending id order for the run.
+- **Concept ships.** Every format adds a holdable concept ship (REQ-P4K-080, REQ-P4K-081) through
+  the name stages of REQ-HANGAR-019, created like any other ship: locked to `PLEDGE` and not fitted.
+  The catalogue alone marks a concept ship; no cap beyond the entry limit applies to them.
+- **Possible loaners (CCU Game Fleetview only).** After resolving names, the import sets aside at
+  most one entry of each *possible loaner type*, preferring one without a name of its own, then
+  matches and creates the rest as above. The possible loaner types are CCU Game's reading of the
+  applied loaner matrix revision restricted to the file's own types: the loaner types of every
+  resolved pair whose ship type the file lists (`PossibleLoanerTypes`, the same function as
+  `possibleLoaners` of the matrix route, REQ-HANGAR-032), whatever the grant rule (REQ-HANGAR-034)
+  and the pair overrides say, so a Mustang Alpha beside an Arena Commander ship counts too. CCU
+  Game's hard-coded pairs (Carrack → URSA Rover and the like) are not copied; what they add imports
+  as an own ship. A possible loaner creates nothing in the first run; the member may import it as
+  an own ship with the choice of REQ-HANGAR-019. Nothing is remembered, so every run proposes
+  afresh. No other format is recognised: Fleetyards lists loaners only when the member shows them.
+- **Possible former loaners.** A candidate is an own ship (not `LOANER`, not `IN_GAME`) an import
+  locked to `PLEDGE` that carries no pledge id and that no entry of the upload matched, of a type
+  the upload set aside a possible loaner of, or of a loaner type the import's own reconcile
+  (REQ-HANGAR-036) gave the member. The result dialog lists the run's candidates for every format;
+  nothing is deleted automatically, and the member deletes one with the ordinary ship delete. Every
+  other reconcile trigger tells the member instead (REQ-HANGAR-043).
 - **Origin.** Every format reads only pledged ships, so every ship an import creates or matches is
   locked to the origin `PLEDGE` (REQ-HANGAR-017); a newly locked matched ship counts as updated.
-- **Locking.** Status, pledge and origin-lock columns are written only by the import and lie
-  outside the ship's `version` (ADR-0295): an import never 409s a concurrent edit, and an edit
-  never overwrites imported data.
+- **Locking.** Pledge and origin-lock columns are written only by the import and lie outside the
+  ship's `version` (ADR-0295): an import never 409s a concurrent edit, and an edit never
+  overwrites imported data.
 - **Privacy.** Pledge data are the owner's purchase data. They leave the backend only on the
   owner's own hangar endpoints (`/my-ships`, the owner's add / edit / unit change) and on the
-  admin member hangar; the mission views and every other `ShipDto` carry `pledge = null`. The
-  production status is shown wherever the ship is.
+  admin member hangar; the mission views and every other `ShipDto` carry `pledge = null`.
+- **Schema.** `V463` drops the column `ship.production_status` and its check: a JSON imported
+  before it keeps its ships and pledge data, and the status it stored is gone. Before that
+  release, the owner reads the concept-ship override candidates from the column
+  ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
+- **Import dialog.** „Schiffsliste importieren" opens a dialog before the file is chosen. Its help
+  block „Exporteinstellungen" names the export settings: CCU Game with „Apply: Saved CCU Chains"
+  off, Fleetyards with „Loaner: Ausblenden", and that CCU Game lists loaners as ships, which the
+  Basetool recognises and asks about.
 - **Result.** The result dialog shows „Importiert", „Aktualisiert", „Nicht erkannt", „Nicht
-  eindeutig" (REQ-HANGAR-019) and „Bereits im Hangar"; the list refreshes in place when ships were
-  created or updated. The audit event `HANGAR_IMPORTED` (REQ-HANGAR-004) is recorded when ships
-  were created or updated, with the counts `created`, `updated`, `alreadyPresent`, `unmatched` and
-  `ambiguous`, never pledge values.
+  eindeutig" (REQ-HANGAR-019) and „Bereits im Hangar"; a possible loaner counts in none of them.
+  A Fleetview run with possible loaners adds the figure „Mögliche Loaner (nicht importiert)" and
+  the section „Mögliche Loaner"; a run whose reconcile added loaners shows the line „Neue Loaner
+  durch diesen Import: …" with their types; a run with candidates shows the section „Im Hangar,
+  vermutlich frühere Loaner", one tile per ship with name, type, location and unit and „Löschen"
+  (the delete confirmation, the gap notice of REQ-HANGAR-006, the live update). The list refreshes
+  in place when ships were created, updated or deleted. The audit event `HANGAR_IMPORTED`
+  (REQ-HANGAR-004) is recorded when ships were created or updated, with the counts `created`,
+  `updated`, `alreadyPresent`, `unmatched`, `ambiguous`, `possibleLoaners` (set aside),
+  `possibleLoanersOwned` (chosen as own ships), `formerLoaners` (candidates listed) and
+  `loanersAdded`, never pledge values or names. No metric counts possible loaners.
+
+**Rationale.** Only two of the six formats can carry loaners: CCU Game's Fleetview export by
+default, and the Fleetyards export when the member set its hangar filter „Loaner" to show them.
+HangarXPLOR, StarJump / Hangar Link and the Hangar Extension read the RSI pledges page and carry
+none. Neither of the two marks a loaner (CCU Game writes `type: "ship"` for every entry, Fleetyards'
+schema has no loaner field), both list one entry per loaner type and never dedupe a loaner against
+an own ship of the same type, so an own Mole plus the Mole loaner are two entries. Setting aside one
+entry per type keeps the own one; asking instead of guessing keeps a real ship from being lost.
+CCU Game's default export also applies saved CCU chains, listing chain targets as ships; nothing in
+the file tells them apart, so the help block is the only remedy. An upload crafted to pass ships
+off as loaners only keeps ships out of the member's own hangar: loaners come only from the grant
+rule, and the import never matches or writes one.
 
 **Acceptance**
 
-- [x] The JSON creates one ship per record with its status and insurance; the CSV creates one ship
-  per `Ship` / `Included Ship` row with its pledge data, and nothing for the other rows.
+- [x] The JSON creates one ship per record with its insurance; the CSV creates one ship per
+  `Ship` / `Included Ship` row with its pledge data, and nothing for the other rows.
 - [x] A re-import, and the CSV after the JSON, creates no ship and fills the existing ones; a
   re-import that changes nothing records no event.
+- [x] A JSON's `status` is not read: a re-import with another `status` updates nothing, and no
+  ship DTO carries a production status. *`HangarImportIntegrationTest#importHangarExtension_jsonStatus_isNotReadAndTheShipCarriesNone`,
+  `HangarImportServiceTest#importShips_hangarExtensionJson_importedShip_aChangedStatusUpdatesNothing`.*
+- [x] An imported concept ship shows its type's chip and no status of its own.
+  *`HangarPagePatternRenderTest#rendersTheImportedPledgeAndOnlyTheTypeChip`.*
+- [x] `V463` drops `ship.production_status` and its check and keeps the pledge columns.
+  *`V463DropShipProductionStatusMigrationTest`.*
 - [x] Pledge data appear on „Meine Schiffe" and the admin member hangar, never in a mission.
 - [x] An import does not change a ship's `version`.
 - [x] An import creates ships locked to `PLEDGE`, locks the ships it matches without moving their
   `version`, and never matches an `IN_GAME` ship. *`HangarImportServiceTest`
   (`importShips_createdShipsArePledgedAndLocked`, `…_matchedShipOfUnknownOrigin_…`,
   `…_neverMatchesAShipBoughtInGame`), `HangarShipOriginIntegrationTest`.*
+- [x] An import adds a holdable concept ship, locked to `PLEDGE` and not fitted.
+  *`HangarConceptShipIntegrationTest`.*
+- [x] A Fleetview file with several entries of a possible loaner type sets aside one of them,
+  preferring one without a name, and creates the rest; a possible loaner of a flight-ready row
+  counts too, and nothing else counts it. *`HangarImportLoanersIntegrationTest`,
+  `PossibleLoanerEntriesTest`.*
+- [x] The candidates of both conditions are listed, never a ship added by hand, one with a pledge
+  id or one an entry matched; the import itself sends no former-loaner notice.
+  *`HangarImportLoanersIntegrationTest`.*
+- [x] The import dialog shows the help block, and the result dialog renders the figure, the line
+  and the two sections. *`HangarPagePatternRenderTest`.*
+- [x] In the browser, a Fleetview file of a concept ship and its loaner imports the ship, names the
+  loaner the reconcile added and lists the loaner under „Mögliche Loaner" preset to „Als Loaner
+  überspringen"; the skip leaves the entry out, the next run of the file proposes it again, and
+  „Auswahl importieren" imports it as an own ship in place while the run finds the ship the first
+  one created. *`HangarImportLoanerChoiceE2eTest` (UC-48).*
 - [x] An upload that is not JSON, or holds a record of the wrong shape, is refused as unparseable
   (`400`) and logged by class, position and property path, never with its content (REQ-OBS-001).
   *`FleetExportParserTest`.*
@@ -428,19 +552,28 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 **Enforced by:** `HangarImportServiceTest` (`importShips_hangarExtension*`),
 `HangarExtensionCsvParserTest`, `FleetExportParserTest`,
 `HangarImportIntegrationTest#importHangarExtension_jsonThenCsv_fillsTheSameShipsWithoutDuplicates`,
-`ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest` ·
-**Code:** `FleetExportParser`, `HangarExtensionCsvParser`, `HangarImportService#importShips`,
-`ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`, `ShipProductionStatus`,
-`V309__add_ship_pledge_and_production_status.sql`, `hangar/fragments/ship-meta.html`.
+`HangarImportLoanersIntegrationTest`, `PossibleLoanerEntriesTest`,
+`ShipMapperTest`, `MissionPeerRedactorTest`, `HangarControllerTest`, `HangarPagePatternRenderTest`,
+`HangarImportLoanerChoiceE2eTest` · **Code:** `FleetExportParser`, `FleetExportFormat`, `HangarExtensionCsvParser`,
+`HangarImportService#importShips`, `ImportLoaners`, `PossibleLoanerEntries`, `FormerLoaners`,
+`catalogue/api/PossibleLoanerTypes`, `hangar/hangar-import.js`,
+`ShipRepository#lockAllOwnedByOrderById`, `ShipMapper#toOwnerDto`,
+`V309__add_ship_pledge_and_production_status.sql`, `V463__drop_ship_production_status.sql`,
+`hangar/fragments/ship-meta.html`, `hangar/fragments/ship-row.html`.
 
 ### REQ-HANGAR-016 — The readiness of the own hangar is served as one summary
 
 `GET /api/v1/hangar/my-ships/readiness` returns `{ total, fitted }` for the calling member: the ships
-they own and how many of those are fitted („einsatzbereit"). It is the read of the dashboard's
-„Hangar-Bereitschaft" widget (REQ-UI-034), which would otherwise page the whole hangar.
+they own that count in a readiness and how many of those are fitted („einsatzbereit"). It is the
+read of the dashboard's „Hangar-Bereitschaft" widget (REQ-UI-034), which would otherwise page the
+whole hangar.
 
 - **Own ships only.** The owner comes from the JWT, never from the URL (as `/my-ships`); the counts
   come from one aggregate statement, and a member without ships reads `0` / `0`.
+- **Concept ships.** A ship of a concept type (REQ-P4K-081) counts in neither figure and carries
+  no fitted mark: every hangar write stores it unfitted (`ShipRepository#COUNTS_FOR_READINESS`).
+- **Loaners.** A loaner counts as a ship: in the total, and as fitted while its mark is set
+  (REQ-HANGAR-042).
 - **Gate.** Any authenticated caller, like `/my-ships`: no hangar permission is needed.
 - **Not cached.** The response is personal data and is served `no-store` with the rest of
   `/api/v1/hangar/**` (REQ-SEC-031).
@@ -448,6 +581,8 @@ they own and how many of those are fitted („einsatzbereit"). It is the read of
 **Acceptance**
 
 - [x] The counts cover exactly the caller's ships; another member's ships never count.
+- [x] A concept ship counts in neither figure. *`ShipRepositoryPersonalHangarTest`,
+  `HangarConceptShipIntegrationTest`.*
 - [x] A caller holding only `ROLE_KRT_MEMBER` (no hangar permission) is admitted.
 
 **Enforced by:** `ShipRepositoryPersonalHangarTest` (`readinessOf_*`), `HangarServiceTest`
@@ -471,9 +606,24 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   lock is a column of its own, written only by the import and outside the `version` (ADR-0295), so
   an import never 409s an edit. An edit naming another origin than `PLEDGE` for a locked ship is a
   `400`.
-- **Starting values.** `V418` starts every ship with a pledge id or a production status as locked
-  `PLEDGE` — only the Hangar Extension import sets those — and every other ship as `UNKNOWN`; a later
-  re-import locks the imported ones.
+- **Concept types.** A ship of a concept type (REQ-P4K-081) is always `PLEDGE`, by the type rule
+  of `ShipOriginRules` and without the lock (ADR-0420): a create or an edit stores `PLEDGE` and
+  refuses another origin with `400`, also from a connected application and also when the edit
+  retypes the ship to a concept type. `originLocked` stays as it is, so a ship retyped away from a
+  concept type keeps `PLEDGE` and its origin is editable again. Every hangar write stores such a
+  ship without a fitted mark (REQ-HANGAR-016). When a ship's type becomes a concept ship, the
+  system sets a stored `IN_GAME` or `UNKNOWN` origin to `PLEDGE` and clears the fitted mark, also
+  without the lock (REQ-P4K-081, REQ-HANGAR-030).
+- **Loaners.** A fourth origin, `LOANER`, marks a loaner the system keeps from the member's ships
+  ([REQ-HANGAR-035](hangar-loaners.md#req-hangar-035--a-loaner-is-a-ship-row-only-the-system-writes-into-existence)).
+  Only the reconciler sets it, and it never changes: no create or edit, from the web, the admin
+  member hangar or a connected application, names it (`400`), a loaner's edit names no origin
+  (`400 HANGAR_LOANER_WRITE_REFUSED`), and `ShipOrigin#isChoice` excludes it. The patch wipe, the
+  origin filter and the unknown-origin hint leave loaners out, and the bulk origin marks
+  (REQ-HANGAR-018) skip them and count them as skipped.
+- **Starting values.** `V418` starts every ship that held a pledge id or an imported production
+  status as locked `PLEDGE` — only the Hangar Extension import set those — and every other ship as
+  `UNKNOWN`; a later re-import locks the imported ones.
 - **Create.** The add dialog of „Meine Schiffe" and of the admin member hangar requires a choice
   between „Gepledged" and „Ingame gekauft", with none preset; the frontend proxies refuse an add
   without one (`422 VALIDATION`) and the backend's web and admin create refuse it with `400`. A
@@ -486,7 +636,8 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   as `origin {value, locked}` on the owner's hangar endpoints and the admin member hangar; the unit
   overview, `/ships`, the mission views and the mission peer redaction never do. Each row of
   „Meine Schiffe" and the admin member hangar shows it as a chip under the ship name: „Gepledged"
-  (primary), „Ingame gekauft" (warning), „Herkunft unbekannt" (muted).
+  (primary), „Ingame gekauft" (warning), „Herkunft unbekannt" (muted), and „Loaner" (info) on a
+  loaner's row (REQ-HANGAR-042).
 - **Hint and filter.** „Meine Schiffe" shows a hint with the number of the caller's ships of
   unknown origin (one single-entry read of `/my-ships?origin=UNKNOWN`, whole fleet) while it is
   above zero, and the switch „Herkunft unbekannt" in the toolbar, which filters the list in place
@@ -504,6 +655,8 @@ Decisions #3250 and #3255; [ADR-0386](../adr/0386-the-coarse-ship-origin-is-exch
   *`ShipMapperTest`, `MissionPeerRedactorTest`.*
 - [x] `V418` starts imported ships as locked `PLEDGE` and the rest as `UNKNOWN`.
   *`V418ShipOriginMigrationTest`.*
+- [x] A ship of a concept type is created and edited as `PLEDGE` and unfitted, refuses another
+  origin, and keeps `PLEDGE`, editable again, once retyped away. *`HangarConceptShipIntegrationTest`.*
 - [x] The origin filter reads the effective origin; the page shows the chip, the hint with the
   count, the filter switch and the dialog choice. *`ShipRepositoryPersonalHangarTest`,
   `HangarPagePatternRenderTest`.*
@@ -534,9 +687,12 @@ with the selection bar of REQ-HANGAR-010 / -012.
   refuse an empty selection or another origin with `422 VALIDATION`.
 - **Locks.** The ships are locked pessimistically in ascending id order, as in REQ-HANGAR-010, and
   checked before the first write: an unknown ship refuses the whole selection with `404`, a ship of
-  another member with `403`; `UNKNOWN` as the target is a `400`. Ships that already have the origin
-  and ships an import locked to `PLEDGE` are skipped and counted. Every changed ship's `version`
-  goes up, so an edit dialog opened before the action 409s.
+  another member with `403`; `UNKNOWN` as the target is a `400`. Ships that already have the origin,
+  ships an import locked to `PLEDGE`, loaners (REQ-HANGAR-035) and, for „Als ingame gekauft
+  markieren", ships of a concept type, which are always `PLEDGE` (REQ-HANGAR-017), are skipped and
+  counted; the toast names them
+  among the skipped. Every changed ship's `version` goes up, so an edit dialog opened before the
+  action 409s.
 - **Audit.** One `HANGAR_SHIPS_BULK_ORIGIN_CHANGED` summary (REQ-HANGAR-004) with `changed` and
   `skipped`, never the origin, no names, no per-ship events; nothing when nothing changed.
 - **Notice.** On the admin path the member hears one notice per action, after the commit (decided by the owner on the review of #3423, D2):
@@ -556,6 +712,8 @@ with the selection bar of REQ-HANGAR-010 / -012.
   *`HangarShipOriginIntegrationTest`.*
 - [x] A foreign or unknown ship, or `UNKNOWN` as the target, refuses the whole selection.
   *`HangarShipOriginIntegrationTest`.*
+- [x] Marking a selection as bought in-game skips its concept ships and counts them as skipped.
+  *`HangarConceptShipIntegrationTest`.*
 - [x] A bulk change makes a stale edit 409. *`HangarShipOriginIntegrationTest`.*
 - [x] Only an admin reaches the admin path; the member hears one notice per action, without the
   origin. *`HangarShipOriginIntegrationTest`, `HangarShipOriginServiceTest`,
@@ -601,11 +759,22 @@ the member to choose in the result dialog instead of skipping it.
   reports the names left open again. A choice applies only when it names one of the name's current
   options. The import matches before it creates (REQ-HANGAR-015), so the repeated run finds the
   ships the first run created and creates only the chosen ones.
+- **Possible loaners.** The section „Mögliche Loaner" of a CCU Game Fleetview run (REQ-HANGAR-015)
+  lists each possible loaner per type with „Laut Matrix Loaner für …" (the file's types whose
+  matrix row names it) and the segmented choice „Als Loaner überspringen" (preset) · „Als eigenes
+  Schiff importieren". „Auswahl importieren" is enabled once a name has a ship or a possible loaner
+  is set to import, and sends the same file with the second kind of choice in the same part:
+  `{choices: [...], importAsOwned: [shipTypeId]}` (at most 1000, absent reads as none). The run
+  matches and creates a chosen entry like any other. A forged part can only choose among the run's
+  own possible loaners: a type that is none is ignored, and an invalid part (not a UUID, a `null`
+  element) is a `400`.
 - **Unknown names** that find no ship stay under „Nicht erkannt oder nicht im Spiel".
-- **Only offered ship types add ships** (REQ-P4K-080). The name stages run on the ship types the
-  pickers offer and on those the member's importable hangar ships already have. An entry matching
-  an existing ship of a type the pickers no longer offer updates it; one that would add a ship of
-  such a type adds none and is listed under „Nicht erkannt oder nicht im Spiel" by its name.
+- **Only holdable ship types add ships** (REQ-P4K-080). The name stages run on the holdable ship
+  types (offered, or a concept ship that is not hidden; REQ-P4K-081) and on those the member's
+  importable hangar ships already have. A hidden concept type, and a type that is neither offered
+  nor a concept ship, adds no ship: an entry matching an existing ship of such a type updates it,
+  and one that would add a ship of it is listed under „Nicht erkannt oder nicht im Spiel" by its
+  name.
 - **Audit and live update.** `HANGAR_IMPORTED` (REQ-HANGAR-004) adds the count `ambiguous`, never a
   name. The list refreshes in place when the dialog closes after a run that created or updated
   ships (REQ-FE-001).
@@ -626,10 +795,18 @@ the member to choose in the result dialog instead of skipping it.
 - [x] In the browser, the member chooses an ambiguous name's ship, the choice imports in place, and
   the list shows the ships after the dialog closes without a reload. *`HangarImportChoiceE2eTest`
   (UC-48).*
+- [x] The index holds a concept ship that is not hidden; a hidden concept type and a type neither
+  offered nor a concept ship add no ship, while an entry matching an existing ship of one updates
+  it. *`HangarConceptShipIntegrationTest`.*
+- [x] A possible loaner chosen as an own ship is imported, a choice of a type that is no possible
+  loaner of the run is ignored, and an invalid part is a `400`.
+  *`HangarImportLoanersIntegrationTest`, `HangarControllerTest`, `HangarBackendClientTest`,
+  `HangarImportLoanerChoiceE2eTest`.*
 
 **Enforced by:** `ShipTypeMatcherTest`, `HangarImportServiceTest`, `HangarImportIntegrationTest`,
+`HangarImportLoanersIntegrationTest`,
 `HangarControllerTest`, `HangarImportProxyControllerTest`, `HangarBackendClientTest`,
-`HangarPagePatternRenderTest`, `HangarImportChoiceE2eTest` · **Code:** `ShipTypeMatcher#resolveImport`, `ImportShipMatch`,
+`HangarPagePatternRenderTest`, `HangarImportChoiceE2eTest`, `HangarImportLoanerChoiceE2eTest` · **Code:** `ShipTypeMatcher#resolveImport`, `ImportShipMatch`,
 `ImportEntryResolver`, `HangarImportService#importShips`, `HangarController#importShips`,
 `HangarImportProxyController`, `HangarBackendClient#importShips`, `hangar/hangar-import.js`,
 `templates/hangar/hangar.html`
@@ -638,8 +815,9 @@ the member to choose in the result dialog instead of skipping it.
 
 The manufacturer filter of the ship dialog of „Meine Schiffe" and of the admin member hangar
 (REQ-HANGAR-011) MUST offer only the manufacturers that make at least one ship type its ship-type
-picker offers, ordered by name. The picker offers the ship types the catalogue lists as in the game
-and not hidden (REQ-P4K-013); a manufacturer of weapons, components or items with no such ship type
+picker offers, ordered by name. The picker offers the holdable ship types: those the catalogue
+lists as in the game and not hidden (REQ-P4K-013), and the concept ships that are not hidden
+(REQ-P4K-080); a manufacturer of weapons, components or items with no such ship type
 does not appear, and neither does a hidden manufacturer. Every manufacturer the filter offers
 therefore leaves at least one ship type to choose. The Fan Kit marks beside the picker
 (REQ-P4K-022) cover the same manufacturers, which include the maker of every offered ship type the

@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.supply.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
@@ -140,7 +140,7 @@ public class SupplySettingsService {
     systemSettings.putSettingValue(
         GOVERNING_AREA_KEY, governingAreaId == null ? "" : governingAreaId.toString());
     auditRecorder.record(
-        AuditEventType.SUPPLY_SETTINGS_CHANGED,
+        SupplyAuditEventType.SUPPLY_SETTINGS_CHANGED,
         null,
         "Supply settings",
         null,

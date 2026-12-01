@@ -21,22 +21,32 @@ package de.greluc.krt.profit.basetool.frontend.hangar.client;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportResponseDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityResultDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibilityRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrgUnitRequestDto;
-import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipTypeLoanersDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronConceptShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -79,6 +89,12 @@ public class HangarBackendClient {
   private static final ParameterizedTypeReference<PageResponse<SquadronShipOverviewDto>>
       OVERVIEW_PAGE = new ParameterizedTypeReference<PageResponse<SquadronShipOverviewDto>>() {};
 
+  private static final ParameterizedTypeReference<List<SquadronConceptShipDto>> CONCEPT_SHIP_LIST =
+      new ParameterizedTypeReference<List<SquadronConceptShipDto>>() {};
+
+  private static final ParameterizedTypeReference<List<ShipTypeLoanersDto>> LOANER_GRANTS =
+      new ParameterizedTypeReference<List<ShipTypeLoanersDto>>() {};
+
   private static final ParameterizedTypeReference<List<LocationDto>> LOCATION_LIST =
       new ParameterizedTypeReference<List<LocationDto>>() {};
 
@@ -90,34 +106,158 @@ public class HangarBackendClient {
   private final BackendApiClient backendApiClient;
 
   /**
-   * Reads one page of the caller's ships, filtered by fitted state, origin and search term
-   * (REQ-HANGAR-002, REQ-HANGAR-017).
+   * Reads one page of the caller's ships and loaners under the query's fitted state, origin, kind
+   * of entry, hide marks and search term (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042,
+   * REQ-HANGAR-044).
    *
    * @param page zero-based page index
    * @param size page size
-   * @param fitted the fitted filter, or {@code null} for every ship
-   * @param origin the origin filter, or {@code null} for every ship
-   * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
+   * @param query the filters; a {@code null} one does not filter
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
-  public PageResponse<ShipDto> myShips(
-      int page,
-      int size,
-      @Nullable Boolean fitted,
-      @Nullable ShipOrigin origin,
-      @Nullable String search) {
+  public PageResponse<ShipDto> myShips(int page, int size, @NotNull ShipListQuery query) {
     UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath("/api/v1/hangar/my-ships")
             .queryParam("page", page)
             .queryParam("size", size);
-    if (fitted != null) {
-      uri.queryParam("fitted", fitted);
+    if (query.fitted() != null) {
+      uri.queryParam("fitted", query.fitted());
     }
-    if (origin != null) {
-      uri.queryParam("origin", origin.name());
+    if (query.origin() != null) {
+      uri.queryParam("origin", query.origin().name());
     }
-    return withSearch(uri, search, SHIP_PAGE);
+    addKindAndVisibility(uri, query.kind(), query.visibility());
+    return withSearch(uri, query.search(), SHIP_PAGE);
+  }
+
+  /**
+   * Adds the kind and the hide-mark filter of a hangar read to its query string, each only when it
+   * filters.
+   *
+   * @param uri the read's URI under construction
+   * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
+   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
+   *     and the shown loaners
+   */
+  private static void addKindAndVisibility(
+      @NotNull UriComponentsBuilder uri,
+      @Nullable HangarEntryKind kind,
+      @Nullable LoanerVisibility visibility) {
+    if (kind != null) {
+      uri.queryParam("kind", kind.name());
+    }
+    if (visibility != null) {
+      uri.queryParam("visibility", visibility.name());
+    }
+  }
+
+  /**
+   * Hides or shows one of the caller's loaners (REQ-HANGAR-044).
+   *
+   * @param loanerId the loaner
+   * @param request whether to hide or show it
+   * @return the loaner after the change, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto setLoanerVisibility(
+      @NotNull UUID loanerId, @NotNull LoanerVisibilityRequestDto request) {
+    return backendApiClient.put(
+        "/api/v1/hangar/loaners/{id}/visibility", request, ShipDto.class, loanerId);
+  }
+
+  /**
+   * Hides or shows the loaners of a selection of the caller's hangar entries (REQ-HANGAR-044).
+   *
+   * @param request the selected entries and whether to hide or show their loaners
+   * @return the changed and skipped counts, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerBulkVisibilityResultDto bulkSetLoanerVisibility(
+      @NotNull LoanerBulkVisibilityRequestDto request) {
+    return backendApiClient.post(
+        "/api/v1/hangar/loaners/bulk-visibility", request, LoanerBulkVisibilityResultDto.class);
+  }
+
+  /**
+   * Hides or shows a member's loaner on an admin's behalf (REQ-HANGAR-008, REQ-HANGAR-044).
+   *
+   * @param memberId the loaner's holder
+   * @param loanerId the loaner
+   * @param request whether to hide or show it
+   * @return the loaner after the change, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto setMemberLoanerVisibility(
+      @NotNull UUID memberId, @NotNull UUID loanerId, @NotNull LoanerVisibilityRequestDto request) {
+    return backendApiClient.put(
+        "/api/v1/hangar/admin/users/{userId}/loaners/{loanerId}/visibility",
+        request,
+        ShipDto.class,
+        memberId,
+        loanerId);
+  }
+
+  /**
+   * Hides or shows the loaners of a selection of a member's hangar entries on an admin's behalf
+   * (REQ-HANGAR-008, REQ-HANGAR-044).
+   *
+   * @param memberId the entries' holder
+   * @param request the selected entries and whether to hide or show their loaners
+   * @return the changed and skipped counts, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public LoanerBulkVisibilityResultDto bulkSetMemberLoanerVisibility(
+      @NotNull UUID memberId, @NotNull LoanerBulkVisibilityRequestDto request) {
+    return backendApiClient.post(
+        "/api/v1/hangar/admin/users/{userId}/loaners/bulk-visibility",
+        request,
+        LoanerBulkVisibilityResultDto.class,
+        memberId);
+  }
+
+  /**
+   * Changes the location and the fitted mark of one of the caller's loaners (REQ-HANGAR-042).
+   *
+   * @param loanerId the loaner
+   * @param request the new location and fitted mark and the last-seen version
+   * @return the loaner after the edit, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto updateLoaner(@NotNull UUID loanerId, @NotNull LoanerRequestDto request) {
+    return backendApiClient.put("/api/v1/hangar/loaners/{id}", request, ShipDto.class, loanerId);
+  }
+
+  /**
+   * Changes the location and the fitted mark of a member's loaner on an admin's behalf
+   * (REQ-HANGAR-008, REQ-HANGAR-042).
+   *
+   * @param memberId the loaner's holder
+   * @param loanerId the loaner
+   * @param request the new location and fitted mark and the last-seen version
+   * @return the loaner after the edit, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public ShipDto updateMemberLoaner(
+      @NotNull UUID memberId, @NotNull UUID loanerId, @NotNull LoanerRequestDto request) {
+    return backendApiClient.put(
+        "/api/v1/hangar/admin/users/{userId}/loaners/{loanerId}",
+        request,
+        ShipDto.class,
+        memberId,
+        loanerId);
+  }
+
+  /**
+   * Reads the loaners each concept ship type grants, for the hint of the ship dialogs
+   * (REQ-HANGAR-042).
+   *
+   * @return one entry per concept ship type that grants a loaner, or {@code null} when the backend
+   *     sent no body
+   */
+  @Nullable
+  public List<ShipTypeLoanersDto> loanerGrants() {
+    return backendApiClient.get("/api/v1/hangar/loaner-grants", LOANER_GRANTS);
   }
 
   /**
@@ -136,6 +276,21 @@ public class HangarBackendClient {
             .queryParam("page", page)
             .queryParam("size", size);
     return withSearch(uri, search, OVERVIEW_PAGE);
+  }
+
+  /**
+   * Reads the held concept ships per type in the caller's org-unit scope, the overview's box „Nicht
+   * flugbereit" (REQ-HANGAR-001); the box is not paged.
+   *
+   * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
+   * @return the rows, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public List<SquadronConceptShipDto> squadronConceptShips(@Nullable String search) {
+    return withSearch(
+        UriComponentsBuilder.fromPath("/api/v1/hangar/squadron-concept-ships"),
+        search,
+        CONCEPT_SHIP_LIST);
   }
 
   /**
@@ -249,22 +404,33 @@ public class HangarBackendClient {
   }
 
   /**
-   * Reads one page of a member's ships for the admin member hangar (REQ-HANGAR-011).
+   * Reads one page of a member's ships and loaners for the admin member hangar under the filter
+   * „Alle · Schiffe · Loaner", the hide marks and the search term (REQ-HANGAR-011, REQ-HANGAR-042,
+   * REQ-HANGAR-044).
    *
    * @param memberId the hangar's owner
    * @param page zero-based page index
    * @param size page size
+   * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
+   * @param visibility which entries the hide marks let through, or {@code null} for the own ships
+   *     and the shown loaners
+   * @param search the ship-type/manufacturer search term, or {@code null}/blank for none
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
-  public PageResponse<ShipDto> memberShips(@NotNull UUID memberId, int page, int size) {
-    String uri =
+  public PageResponse<ShipDto> memberShips(
+      @NotNull UUID memberId,
+      int page,
+      int size,
+      @Nullable HangarEntryKind kind,
+      @Nullable LoanerVisibility visibility,
+      @Nullable String search) {
+    UriComponentsBuilder uri =
         UriComponentsBuilder.fromPath(MEMBER_SHIPS)
             .queryParam("page", page)
-            .queryParam("size", size)
-            .build()
-            .toUriString();
-    return backendApiClient.get(uri, SHIP_PAGE, memberId);
+            .queryParam("size", size);
+    addKindAndVisibility(uri, kind, visibility);
+    return withSearch(uri, search, SHIP_PAGE, memberId);
   }
 
   /**
@@ -378,8 +544,8 @@ public class HangarBackendClient {
    * Imports a third-party ship export, whose format the backend detects.
    *
    * @param upload the uploaded file, streamed as the {@code file} part
-   * @param choices the member's choices for ambiguous names, sent as the JSON {@code choices} part,
-   *     or {@code null} on a first import (REQ-HANGAR-019)
+   * @param choices the member's choices for ambiguous names and possible loaners, sent as the JSON
+   *     {@code choices} part, or {@code null} on a first import (REQ-HANGAR-015, REQ-HANGAR-019)
    * @return the import result, or {@code null} when the backend sent no body
    */
   @Nullable
@@ -412,12 +578,13 @@ public class HangarBackendClient {
   }
 
   /**
-   * Sends a paged read, adding the search term as a template variable so it is encoded exactly
-   * once; a {@code null} or blank term is left out.
+   * Sends a paged read, adding the search term to {@code uri} as a template variable so it is
+   * encoded exactly once; a {@code null} or blank term is left out.
    *
-   * @param uri the paging URI, carrying only safe values
+   * @param uri the read's URI template, carrying only safe values and the path variables' names
    * @param search the search term, or {@code null}/blank for none
    * @param responseType the decoded page type
+   * @param pathVariables the values of the template's path variables, in order
    * @param <T> the page type
    * @return the page, or {@code null} when the backend sent no body
    */
@@ -425,12 +592,16 @@ public class HangarBackendClient {
   private <T> T withSearch(
       @NotNull UriComponentsBuilder uri,
       @Nullable String search,
-      @NotNull ParameterizedTypeReference<T> responseType) {
-    String base = uri.toUriString();
-    if (search == null || search.isBlank()) {
-      return backendApiClient.get(base, responseType);
+      @NotNull ParameterizedTypeReference<T> responseType,
+      @NotNull Object... pathVariables) {
+    List<Object> variables = new ArrayList<>(Arrays.asList(pathVariables));
+    if (search != null && !search.isBlank()) {
+      uri.queryParam("search", "{search}");
+      variables.add(search);
     }
-    String separator = base.indexOf('?') >= 0 ? "&" : "?";
-    return backendApiClient.get(base + separator + "search={search}", responseType, search);
+    String template = uri.build().toUriString();
+    return variables.isEmpty()
+        ? backendApiClient.get(template, responseType)
+        : backendApiClient.get(template, responseType, variables.toArray());
   }
 }

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankEffects;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
@@ -188,7 +188,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
     editor.recordOutcome(
         JobOrderEdit.audited(
             order,
-            AuditEventType.JOB_ORDER_MONEY_BANK_DECIDED,
+            JobOrderAuditEventType.JOB_ORDER_MONEY_BANK_DECIDED,
             AuditDetails.of("operationId", attempt.getOperationId())
                 .with("attemptId", attempt.getId())
                 .with("state", attempt.getState())));

@@ -135,7 +135,7 @@ public class MissionPeerRedactor {
    *
    * @param dto the ship DTO nested in an assigned unit; never {@code null}
    * @return a copy whose owner is redacted for a peer and which carries no pledge data and no
-   *     origin
+   *     origin; the loaner mark stays, since a loaner has neither (REQ-HANGAR-035)
    */
   @NotNull
   public ShipDto cleanupShipForPeer(@NotNull ShipDto dto) {
@@ -150,10 +150,12 @@ public class MissionPeerRedactor {
         dto.owningSquadron(),
         dto.version(),
         dto.owningOrgUnitVersion(),
-        dto.productionStatus(),
         null,
         null,
-        dto.relocationPending());
+        dto.relocationPending(),
+        dto.loaner(),
+        null,
+        false);
   }
 
   /**

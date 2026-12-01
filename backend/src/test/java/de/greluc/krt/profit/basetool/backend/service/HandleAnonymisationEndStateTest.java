@@ -43,11 +43,14 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepositor
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.privacy.api.HandleAnonymisationService;
+import de.greluc.krt.profit.basetool.backend.support.JobOrderHandover;
+import de.greluc.krt.profit.basetool.backend.support.StoredName;
 import jakarta.persistence.EntityManager;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -164,86 +167,77 @@ class HandleAnonymisationEndStateTest {
     assertThat(result.notifications()).isEqualTo(1);
     assertThat(result.total()).isEqualTo(15);
 
-    assertThat(text("audit_event", "subject_label", labelByCallsign)).isEqualTo(SENTINEL);
-    assertThat(text("audit_event", "subject_label", labelByAlias)).isEqualTo(SENTINEL);
-    assertThat(text("audit_event", "subject_label", labelByNeither))
+    assertThat(text(StoredName.AUDIT_SUBJECT_LABEL, labelByCallsign)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.AUDIT_SUBJECT_LABEL, labelByAlias)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.AUDIT_SUBJECT_LABEL, labelByNeither))
         .isEqualTo("Prefix " + callsign);
-    assertThat(text("audit_event", "actor_handle", actorEvent)).isEqualTo(SENTINEL);
-    assertThat(text("audit_event", "actor_handle", alreadyErased)).isEqualTo(SENTINEL);
-    assertThat(text("audit_event", "actor_handle", strangerEvent)).isEqualTo("Stayer-" + tag);
-    assertThat(text("audit_event", "subject_label", strangerEvent)).isEqualTo("Unrelated " + tag);
+    assertThat(text(StoredName.AUDIT_ACTOR, actorEvent)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.AUDIT_ACTOR, alreadyErased)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.AUDIT_ACTOR, strangerEvent)).isEqualTo("Stayer-" + tag);
+    assertThat(text(StoredName.AUDIT_SUBJECT_LABEL, strangerEvent)).isEqualTo("Unrelated " + tag);
 
-    assertThat(text("bank_audit_event", "actor_handle", bankActor)).isEqualTo(SENTINEL);
-    assertThat(text("bank_audit_event", "actor_handle", bankStranger)).isEqualTo("Stayer-" + tag);
+    assertThat(text(StoredName.BANK_AUDIT_ACTOR, bankActor)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.BANK_AUDIT_ACTOR, bankStranger)).isEqualTo("Stayer-" + tag);
 
-    assertThat(text("bank_transaction", "counterparty_handle", transaction)).isEqualTo(SENTINEL);
-    assertThat(text("bank_transaction", "counterparty_handle", transactionStranger))
+    assertThat(text(StoredName.BANK_TRANSACTION_COUNTERPARTY, transaction)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.BANK_TRANSACTION_COUNTERPARTY, transactionStranger))
         .isEqualTo("Stayer-" + tag);
 
-    assertThat(text("bank_booking_request", "requester_handle", requestRequesterAndCounterparty))
+    assertThat(text(StoredName.BANK_REQUEST_REQUESTER, requestRequesterAndCounterparty))
         .isEqualTo(SENTINEL);
-    assertThat(text("bank_booking_request", "counterparty_handle", requestRequesterAndCounterparty))
+    assertThat(text(StoredName.BANK_REQUEST_COUNTERPARTY, requestRequesterAndCounterparty))
         .isEqualTo(SENTINEL);
-    assertThat(text("bank_booking_request", "decider_handle", requestRequesterAndCounterparty))
+    assertThat(text(StoredName.BANK_REQUEST_DECIDER, requestRequesterAndCounterparty))
         .isEqualTo("Stayer-" + tag);
-    assertThat(text("bank_booking_request", "requester_handle", requestDeciderAndApprover))
+    assertThat(text(StoredName.BANK_REQUEST_REQUESTER, requestDeciderAndApprover))
         .isEqualTo("Stayer-" + tag);
-    assertThat(text("bank_booking_request", "decider_handle", requestDeciderAndApprover))
+    assertThat(text(StoredName.BANK_REQUEST_DECIDER, requestDeciderAndApprover))
         .isEqualTo(SENTINEL);
-    assertThat(
-            text(
-                "bank_booking_request",
-                "owner_approval_granted_by_handle",
-                requestDeciderAndApprover))
+    assertThat(text(StoredName.BANK_REQUEST_OWNER_APPROVER, requestDeciderAndApprover))
         .isEqualTo(SENTINEL);
-    assertThat(text("bank_booking_request", "requester_handle", requestStranger))
-        .isEqualTo("Stayer-" + tag);
-    assertThat(text("bank_booking_request", "decider_handle", requestStranger))
-        .isEqualTo("Stayer-" + tag);
+    assertThat(text(StoredName.BANK_REQUEST_REQUESTER, requestStranger)).isEqualTo("Stayer-" + tag);
+    assertThat(text(StoredName.BANK_REQUEST_DECIDER, requestStranger)).isEqualTo("Stayer-" + tag);
 
-    assertThat(text("bank_holder", "handle", holder)).isEqualTo(SENTINEL);
-    assertThat(text("bank_holder", "handle", holderStranger)).isEqualTo("Stayer-" + tag);
+    assertThat(text(StoredName.BANK_HOLDER, holder)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.BANK_HOLDER, holderStranger)).isEqualTo("Stayer-" + tag);
 
-    assertThat(text("job_order", "handle", orderByCallsign)).isEqualTo(SENTINEL);
-    assertThat(text("job_order", "handle", orderByAlias)).isEqualTo(SENTINEL);
-    assertThat(text("job_order", "handle", orderStranger)).isEqualTo("Unrelated-" + tag);
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, orderByCallsign)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, orderByAlias)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, orderStranger)).isEqualTo("Unrelated-" + tag);
 
-    assertThat(text("job_order_handover", "recipient_handle", materialHandover))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "recipient_handle", materialHandoverStranger))
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, materialHandover)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, materialHandoverStranger))
         .isEqualTo("Unrelated-" + tag);
-    assertThat(text("job_order_handover", "handing_over_handle", materialHandoverStranger))
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, materialHandoverStranger))
         .isEqualTo("Stayer-" + tag);
-    assertThat(text("job_order_handover", "handing_over_handle", materialHandoverByLeaver))
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, materialHandoverByLeaver))
         .isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "recipient_handle", materialHandoverByLeaver))
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, materialHandoverByLeaver))
         .isEqualTo("Unrelated-" + tag);
-    assertThat(text("job_order_item_handover", "recipient_handle", itemHandover))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_item_handover", "recipient_handle", itemHandoverStranger))
+    assertThat(text(StoredName.ITEM_HANDOVER_RECIPIENT, itemHandover)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.ITEM_HANDOVER_RECIPIENT, itemHandoverStranger))
         .isEqualTo("Unrelated-" + tag);
-    assertThat(text("job_order_item_handover", "handing_over_handle", itemHandoverStranger))
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, itemHandoverStranger))
         .isEqualTo("Stayer-" + tag);
-    assertThat(text("job_order_item_handover", "handing_over_handle", itemHandoverByLeaver))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_item_handover", "recipient_handle", itemHandoverByLeaver))
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, itemHandoverByLeaver)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.ITEM_HANDOVER_RECIPIENT, itemHandoverByLeaver))
         .isEqualTo("Unrelated-" + tag);
 
-    assertThat(text("notification", "params", noticeNamingTheLeaver))
+    assertThat(text(StoredName.NOTIFICATION_PARAMS, noticeNamingTheLeaver))
         .isEqualTo("{\"actor\":\"" + SENTINEL + "\"}");
-    assertThat(text("notification", "params", noticeWithAPrefix))
+    assertThat(text(StoredName.NOTIFICATION_PARAMS, noticeWithAPrefix))
         .isEqualTo("{\"actor\":\"Prefix " + callsign + "\"}");
-    assertThat(text("notification", "params", noticeOfAThing))
+    assertThat(text(StoredName.NOTIFICATION_PARAMS, noticeOfAThing))
         .isEqualTo("{\"mission\":\"" + callsign + "\"}");
 
-    assertThat(markers("audit_event"))
+    assertThat(markers(MarkerTrail.ACTIVITY))
         .containsExactly(
             "activityAudit=3 bankAudit=1 bankTransactions=1 bookingRequests=2 bankHolders=1"
                 + " jobOrders=2 materialHandovers=2 itemHandovers=2"
                 + " orderMoneyHolders=0 orderMoneyOperations=0 orderMoneyRecipients=0"
                 + " orderMoneyHolderChanges=0 orderLinkedMoneyAttempts=0 notifications=1"
                 + " spellings=2");
-    assertThat(markers("bank_audit_event"))
+    assertThat(markers(MarkerTrail.BANK))
         .containsExactly("bankAudit=1 bankTransactions=1 bookingRequests=2 bankHolders=1");
     assertThat(
             jdbc.queryForObject(
@@ -277,34 +271,27 @@ class HandleAnonymisationEndStateTest {
     assertThat(result.jobOrders()).isZero();
     assertThat(result.materialHandovers()).isEqualTo(1);
     assertThat(result.itemHandovers()).isEqualTo(1);
-    assertThat(text("audit_event", "actor_handle", byActor)).isEqualTo(SENTINEL);
-    assertThat(text("audit_event", "subject_label", byLabel)).isEqualTo(callsign);
-    assertThat(text("bank_holder", "handle", holder)).isEqualTo(SENTINEL);
-    assertThat(text("job_order", "handle", order)).isEqualTo(callsign);
-    assertThat(text("job_order_handover", "handing_over_handle", materialGiven))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "recipient_handle", materialGiven)).isEqualTo(callsign);
-    assertThat(text("job_order_item_handover", "handing_over_handle", itemGiven))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_item_handover", "recipient_handle", itemGiven)).isEqualTo(callsign);
-    assertThat(markers("audit_event"))
+    assertThat(text(StoredName.AUDIT_ACTOR, byActor)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.AUDIT_SUBJECT_LABEL, byLabel)).isEqualTo(callsign);
+    assertThat(text(StoredName.BANK_HOLDER, holder)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, order)).isEqualTo(callsign);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, materialGiven)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, materialGiven)).isEqualTo(callsign);
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, itemGiven)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.ITEM_HANDOVER_RECIPIENT, itemGiven)).isEqualTo(callsign);
+    assertThat(markers(MarkerTrail.ACTIVITY))
         .containsExactly(
             "activityAudit=1 bankAudit=0 bankTransactions=0 bookingRequests=0 bankHolders=1"
                 + " jobOrders=0 materialHandovers=1 itemHandovers=1"
                 + " orderMoneyHolders=0 orderMoneyOperations=0 orderMoneyRecipients=0"
                 + " orderMoneyHolderChanges=0 orderLinkedMoneyAttempts=0 notifications=0"
                 + " spellings=0");
-    assertThat(markers("bank_audit_event"))
+    assertThat(markers(MarkerTrail.BANK))
         .containsExactly("bankAudit=0 bankTransactions=0 bookingRequests=0 bankHolders=1");
   }
 
-  private List<String> markers(String table) {
-    return jdbc.queryForList(
-        "SELECT details FROM "
-            + table
-            + " WHERE event_type = 'HANDLE_SNAPSHOTS_ANONYMISED' AND target_user_id = ?",
-        String.class,
-        leaver);
+  private List<String> markers(MarkerTrail trail) {
+    return jdbc.queryForList(trail.query, String.class, leaver);
   }
 
   private UUID notification(UUID recipient, String params) {
@@ -318,9 +305,8 @@ class HandleAnonymisationEndStateTest {
     return id;
   }
 
-  private String text(String table, String column, UUID id) {
-    return jdbc.queryForObject(
-        "SELECT " + column + " FROM " + table + " WHERE id = ?", String.class, id);
+  private String text(StoredName column, UUID id) {
+    return column.read(jdbc, id);
   }
 
   private UUID member(String username) {
@@ -448,7 +434,8 @@ class HandleAnonymisationEndStateTest {
       String recipient,
       @Nullable UUID handingOverUser,
       @Nullable String handingOverHandle) {
-    return handover("job_order_handover", order, recipient, handingOverUser, handingOverHandle);
+    return JobOrderHandover.MATERIAL.insert(
+        jdbc, order, recipient, handingOverUser, handingOverHandle);
   }
 
   private UUID itemHandover(
@@ -456,28 +443,20 @@ class HandleAnonymisationEndStateTest {
       String recipient,
       @Nullable UUID handingOverUser,
       @Nullable String handingOverHandle) {
-    return handover(
-        "job_order_item_handover", order, recipient, handingOverUser, handingOverHandle);
+    return JobOrderHandover.ITEM.insert(jdbc, order, recipient, handingOverUser, handingOverHandle);
   }
 
-  private UUID handover(
-      String table,
-      UUID order,
-      String recipient,
-      @Nullable UUID handingOverUser,
-      @Nullable String handingOverHandle) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO "
-            + table
-            + " (id, job_order_id, handover_time, recipient_handle, handing_over_user_id,"
-            + " handing_over_handle, created_at, updated_at, version)"
-            + " VALUES (?, ?, now(), ?, ?, ?, now(), now(), 0)",
-        id,
-        order,
-        recipient,
-        handingOverUser,
-        handingOverHandle);
-    return id;
+  /** An audit trail that keeps the anonymisation's marker row, read through a fixed query. */
+  @RequiredArgsConstructor
+  private enum MarkerTrail {
+    ACTIVITY(
+        "SELECT details FROM audit_event"
+            + " WHERE event_type = 'HANDLE_SNAPSHOTS_ANONYMISED' AND target_user_id = ?"),
+    BANK(
+        "SELECT details FROM bank_audit_event"
+            + " WHERE event_type = 'HANDLE_SNAPSHOTS_ANONYMISED' AND target_user_id = ?");
+
+    /** The query selecting the marker details about the account whose id it binds. */
+    private final String query;
   }
 }

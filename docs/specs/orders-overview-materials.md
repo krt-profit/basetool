@@ -170,13 +170,13 @@ two gates are parallel, not a replacement.
 - [ ] The lookup lists each active order at most once (no duplicate `<option>`) even for an order
   with multiple material or item lines plus a handover.
 
-**Enforced by:** `InventoryItemServiceTest` (create gate), `InventoryItemServiceAllocationTest`
+**Enforced by:** `InventoryItemServiceTest` (create gate), `InventoryAllocationServiceTest`
 (`addAllocation` gate),
 `JobOrderItemServiceTest` (`requiredMaterialIds`),
 `InventoryPageControllerMvcTest` (stack-entry picker + book-in form `data-materials`) /
 `RefineryOrderStoreJobOrderDropdownTest` (picker filters),
 `JobOrderRepositoryActiveLookupOrderingTest` (lookup ordering + distinct roots) ·
-**Code:** `InventoryItemService.createInventoryItem` / `addAllocation` (the former
+**Code:** `InventoryItemService.createInventoryItem` / `InventoryAllocationService.addAllocation` (the former
 `updateInventoryItem` went with `PUT /api/v1/inventory/{id}` in d03a9238b; corrected 2026-09-22),
 `JobOrderItemService.requiredMaterialIds`, `JobOrderReferenceDto.requiredMaterialIds`,
 `JobOrderQueryService.findAllActiveReference`, `JobOrderRepository.findAllActiveWithMaterials`,

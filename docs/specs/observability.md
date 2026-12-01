@@ -1589,10 +1589,11 @@ nothing, so the alert stays silent on a host without one.
   `basetool_scheduled_job_duration_seconds{task}` timer,
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
-  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the eighteen
+  process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the twenty
   wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `business_metrics`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
@@ -1609,11 +1610,13 @@ nothing, so the alert stays silent on a host without one.
   The rename splits the 180d history (old series carry `exported_job`, new ones `task`; a Grafana
   annotation marks the cutover). The last-success gauge is the source of the
   staleness alerts — `UserSyncStale` (`user_sync`, > 26h — daily 05:00 cadence, see
-  `app.keycloak.sync.cron`), `ExternalSyncStale` (the catalogue syncs, more than 48 h),
+  `app.keycloak.sync.cron`), `ExternalSyncStale` (the UEX and SC Wiki catalogue syncs, more than
+  48 h; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
+  `LoanerMatrixReadStale` bullet below),
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
-  `job_order_exchange_window`, > 26 h),
+  `job_order_exchange_window` / `loaner_reconcile`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -1713,8 +1716,8 @@ nothing, so the alert stays silent on a host without one.
   Read once when the application is ready, like its sibling above; a failed read fails the startup.
   It backs
   `DatabaseLoginOwnsSchema` (warning, 5 minutes at `1`), covered by `database_login_owns_schema_test`.
-- `basetool_sync_events_total{source,event_type}` counter at the three `SyncReportService`
-  `log*Event` write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
+- `basetool_sync_events_total{source,event_type}` counter at the `SyncReportService` `log*Event`
+  write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
   bounded enums — never the external asset name/uuid/detail).
 - `basetool_catalogue_attempts_total{source,aggregate,status}` counts durable source and aggregate
   attempts. `source`, `aggregate` and `status` are bounded application enums; no record identifiers,
@@ -1747,7 +1750,8 @@ nothing, so the alert stays silent on a host without one.
   slice to open on the sync-report page, where the records behind a conflict are listed.
 - `basetool_catalogue_attempt_active{source,aggregate}` identifies in-flight attempts;
   `basetool_catalogue_attempt_started_timestamp_seconds{source,aggregate}` records their actual
-  start. `CatalogueAttemptRunningTooLong` watches source sweeps active for more than two hours.
+  start. `CatalogueAttemptRunningTooLong` watches source sweeps and the RSI read's
+  `LOANER_MATRIX` attempt active for more than two hours.
 - `basetool_catalogue_attempt_last_complete_timestamp_seconds{source,aggregate}` moves only after
   `SUCCESS` or `UNCHANGED`. Source `CATALOGUE` freshness therefore means all required slices were
   applied, not merely that a scheduler callback returned. Partial or failed Wiki slices continue
@@ -1755,13 +1759,32 @@ nothing, so the alert stays silent on a host without one.
   partially applied vehicle slice lets the later slices run before the umbrella job fails naming it
   (REQ-DATA-043). The existing
   scheduled-job freshness metrics and `ExternalSyncStale` now use that complete-source outcome.
-  Dashboard `07` shows current outcomes, active sources, complete-apply age and attempt counts.
+  Dashboard `07` shows current outcomes, active sources, complete-apply age and attempt counts;
+  the source panels read the `CATALOGUE` sweeps and the RSI read's `LOANER_MATRIX` attempt, whose
+  complete-apply age turns yellow after 7.5 days and red after 8.
+- **The weekly RSI loaner article read (REQ-HANGAR-021…025).** `SyncSourceSystem.RSI` records every
+  read, scheduled or "read now", as one attempt of the aggregate `LOANER_MATRIX`: `SUCCESS` for a
+  new revision, `UNCHANGED` for a `304` or the same content hash, `PARTIAL` for a reshaped article
+  and `FAILED` for a failed read; `CatalogueAttemptIncomplete` and `ExternalFetchErrors` cover it
+  through their `source` labels. The read runs as the `ScheduledJob` `loaner_matrix_sync` through
+  `TaskMetrics` (`recordCounting`; "read now" through `recordCountingRethrow`), so
+  `ScheduledJobFailureStreak` covers it too. It stays out of `ExternalSyncStale` (48 h) and
+  `ScheduledJobStale` (26 h), which would fire every week. `LoanerMatrixReadStale` (`warning`)
+  fires when `basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}`
+  is more than 8 days old, the longest regular gap being 7.5 days plus up to an hour of waiting for
+  the sync coordinator, or when it is absent for more than 8 days after a start; both legs require
+  `basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1`, so a switched-off read is
+  silent. That gauge is restored from the stored attempts at startup, so a weekly deploy neither
+  resets nor hides the age. **Enforced by:** `tests/loaner_matrix_read_stale_test.yml`,
+  `LoanerMatrixSchedulerTest`, `LoanerMatrixReaderIntegrationTest`.
   `./gradlew testPrometheusRules` checks the alert syntax and every rule-test case using the exact
   digest-pinned Prometheus image from `docker-compose.monitoring.yml` with read-only rule files.
 - `basetool_external_fetch_errors_total{source,reason}` counter incremented where the `UexClient` /
-  `ScWikiClient` swallow an upstream fetch or parse error into an empty result (`source` = the fixed
-  literal `uex` / `scwiki`; `reason` = `fetch` for a transport, decode or envelope failure,
-  `census` for an SC-Wiki page walk flagged incomplete). `ExternalFetchErrors` watches
+  `ScWikiClient` swallow an upstream fetch or parse error into an empty result and where the
+  `LoanerArticleClient` fails a read (`source` = the fixed literal `uex` / `scwiki` / `rsi`;
+  `reason` = `fetch` for a transport, status, redirect, decode or envelope failure, `census` for an
+  SC-Wiki page walk flagged incomplete, `reshaped` for an RSI article body that broke a shape rule of
+  REQ-HANGAR-022). `ExternalFetchErrors` watches
   `reason!="census"` only: the census series carries a standing per-run floor (`/api/items` and
   `/api/vehicle-items` tie across page boundaries on every run) and a deploy restart or an upstream
   re-pagination pushes it past `> 3` with no outage behind it (false positive 2026-10-12);
@@ -2203,8 +2226,9 @@ nothing, so the alert stays silent on a host without one.
   a rising `mismatch` share means clients see alt accounts (REQ-XCH-031).
 - `basetool_exchange_writes_total{client_id,resource,outcome}` counter — ops external clients sent to
   the member's synced data and to the org stock, by registered client, resource (`blueprint` /
-  `stock` / `ship` / `org_stock` / `refinery_order`, the last for the refinery-order writes of
-  REQ-XCH-052 and their undo) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
+  `stock` / `ship` / `org_stock` / `refinery_order` / `loaner`, `refinery_order` for the
+  refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
+  REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
   many of its pools are over the threshold; shown per day on panel 80 of the operations dashboard
   (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-045, REQ-XCH-046). `ExchangeGuardStorm`
@@ -2215,9 +2239,18 @@ nothing, so the alert stays silent on a host without one.
   the backend served, by registered client; shown per hour on the „Exchange" dashboard beside the
   DPoP replay refusals. A steep rise is a client polling too often or re-reading the snapshot
   instead of following the feed (REQ-XCH-042).
+- `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
+  through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
+  member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loaner_matrix`: the
+  loaner matrix, one per answer, REQ-XCH-059), counted by
+  `ExchangeHangarMetrics`; shown per hour in the row „Hangar" of the „Exchange" dashboard. No
+  alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's
+  status change or a catalogue trigger is the re-announcement of its ships or loaners
+  (REQ-XCH-017, REQ-XCH-058). The loaner change log has no volume metric of its own.
 - `basetool_exchange_undo_total{client_id,resource,outcome}` counter — entries a member's undo of a
   client's writes, or an admin's bulk undo of it, restored or skipped (`restored` / `skipped`), by
-  client and resource, the org-stock entries a Logistician's client wrote included (`org_stock`);
+  client and resource, the org-stock entries a Logistician's client wrote (`org_stock`) and the
+  loaners (`loaner`, REQ-XCH-060) included;
   shown on the same panel 80 (REQ-XCH-022, REQ-XCH-034, REQ-XCH-046). The bulk undo runs
   themselves are the `exchange_bulk_undo` job above, shown per day by outcome on the „Exchange"
   dashboard; `ExchangeBulkUndoFailed` (warning) fires on a failed run within the hour.
@@ -2225,8 +2258,8 @@ nothing, so the alert stays silent on a host without one.
   sets members confirmed, by client and resource, the org stock included (`org_stock`); shown on
   panel 80 beside the gateway's staged count (REQ-XCH-021, REQ-XCH-046).
 - `basetool_exchange_removals_total{client_id,resource}` counter — removals clients committed to
-  members' entries, every org-stock book-out, sale and move into another pool included
-  (`org_stock`), counted by the journal after commit; `ExchangeRemoveSpike` fires above 100 an hour
+  members' entries, every org-stock book-out, sale and move into another pool (`org_stock`) and
+  every loaner hide (`loaner`) included, counted by the journal after commit; `ExchangeRemoveSpike` fires above 100 an hour
   for one client (REQ-XCH-028).
 - `basetool_exchange_installations_created_total{client_id}` counter — installations seen for the
   first time; `ExchangeInstallationSurge` fires above 20 an hour for one client when that is also
@@ -4564,6 +4597,80 @@ alerts never carry `source="P4K"`.
   `UnobtainableItemBusinessGauges`) counts the game items an admin hid as not obtainable in the game
   (REQ-P4K-048), read on every sample; the dashboard below shows it beside the stamped rows. It has
   no alert: a hide is an admin decision, audited one event per change.
+- **Contradicted concept-ship overrides.** `basetool_catalogue_concept_overrides_contradicted`
+  (untagged, `ConceptOverrideBusinessGauges`) counts the ship types whose concept-ship override
+  forces a verdict their sources do not give (REQ-P4K-081), read on every sample; the P4K import
+  report and the matrix sync report list the same overrides by name. The dashboard shows it in the
+  row „Loaner" below. It has no alert: an override is an administrator's deliberate decision,
+  audited one event per change.
+- **Flagged loaner matrix states.** `basetool_loaner_matrix_flags{kind}` (`LoanerMatrixFlagGauges`,
+  REQ-HANGAR-027) counts the states the page „Loaner-Matrix" flags, read on every sample; `kind` is
+  a bounded enum, every kind registered at zero at start. `kind="mapping_resting"` counts the
+  confirmed loaner texts that rest because a type they map to is no longer a flight-ready game
+  type; `pair_resting` the pairs in force on the tab „Paare" that rest because their loaner is no
+  flight-ready game type or their granting type no concept ship; `override_covered` the pair
+  overrides set to *Grant* that the applied revision names by now; `override_no_longer_applies`
+  the pairs set to *Do not grant* that the applied or the waiting revision no longer names
+  (REQ-HANGAR-038). The dashboard shows it in the row „Loaner" below. It has no alert: a flagged
+  state is for an administrator to look at, and a resting pair grants nothing. **Enforced by:**
+  `LoanerMatrixFlagGaugesTest`.
+- **The waiting loaner matrix revision.** `basetool_loaner_matrix_revision_waiting_age_seconds{reason}`
+  and `basetool_loaner_matrix_open_texts` (`LoanerMatrixWaitingGauges`, REQ-HANGAR-033), read on
+  every sample: how long the newest kept revision has waited since its first read while it waits
+  for text confirmations (`reason="open_texts"`) or for an administrator past the half-rows
+  threshold (`reason="row_threshold"`), 0 on the other series and on both while none waits, and how
+  many of its texts are open. `reason` is a bounded enum; both series are registered at zero at
+  start. `LoanerMatrixRevisionWaiting` (`warning`) fires when `max by (reason)` of the age exceeds
+  7 days (604800 s) for 10 minutes, so a revision whose release nobody handles is reported while
+  the revision before it stays in force; the administrators already got the notice „Loaner-Matrix
+  wartet". The panels 19 and 20 of the row „Loaner" show both gauges. **Enforced by:**
+  `LoanerMatrixWaitingGaugesTest`, `tests/loaner_matrix_revision_waiting_test.yml`.
+- **Loaner changes.** `basetool_loaner_changes_total{trigger,change}` (`LoanerMetrics`, names in
+  `HangarMetricNames`, REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or
+  removes (`change="removed"`), once the trigger's transaction commits, so a trigger that rolls back
+  counts nothing; `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
+  `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`,
+  `ship_type_merge`, `account_merge`, `repair` — a merge counts the duplicates it drops and the
+  reconcile after it, REQ-HANGAR-041; the daily repair run counts as `repair`; a rollback counts as
+  `revision`), and every series is registered at zero at start. `LoanerMassRemoval` (`warning`)
+  fires when catalogue triggers (`concept_mark`, `override`, `pair_override`, `revision`,
+  `mapping`, `ship_type_merge`) remove more than 20 loaners within an hour, for 5 minutes; the
+  members' own writes, Exchange writes, account merges and erasures do not count. Panel 21 of the
+  row „Loaner" shows the changes per hour by trigger. **Enforced by:**
+  `LoanerReconcileIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
+  `LoanerAccountMergeIntegrationTest`, `LoanerMetricsTest`,
+  `tests/loaner_mass_removal_test.yml`.
+- **Loaner repairs.** The daily repair run is the `ScheduledJob` `loaner_reconcile`
+  (`LoanerRepairTask`, REQ-HANGAR-036): executions, duration, last success, the enabled gauge, and
+  items counting the members it checked. It joins `ScheduledJobStale` (more than 26 h).
+  `basetool_loaner_repairs_total{change}` (`LoanerMetrics`) counts the loaners it added
+  (`change="added"`) and removed (`change="removed"`) once each member's repair is committed; both
+  series are registered at zero at start, and the same changes count in
+  `basetool_loaner_changes_total{trigger="repair"}`. `LoanerDriftRepaired` (`warning`) fires as soon
+  as `sum by (change)` of its increase within 24 h is above 0: every trigger reconciles in its own
+  transaction, so any repair is a defect. Panel 22 of the row „Loaner" shows the repairs of the last
+  24 hours. **Enforced by:** `LoanerRepairRunIntegrationTest`, `LoanerRepairRunTest`,
+  `LoanerRepairTaskTest`, `tests/loaner_drift_repaired_test.yml`, `tests/scheduled_job_stale_loaner_reconcile_test.yml`.
+- **The APPLY and its loaner settlement.** `basetool_p4k_apply_duration_seconds{outcome}`
+  (`P4kApplyMetrics`, `outcome` `succeeded` or `failed`) times every APPLY's transaction from its
+  start to its commit or rollback, so the hold a long APPLY would put on any lock is visible; panel
+  25 of the row „Loaner" shows the longest of 30 days. `basetool_p4k_loaner_settlements_total{source,outcome}`
+  counts the settlements of the concept marks and loaners an APPLY leaves for after its commit
+  (REQ-HANGAR-036, ADR-0421 amendment 1): `source="apply"` the one right after the commit,
+  `source="repair"` the daily repair run's settlement of marks still pending, counted only when it
+  found some; all four series are registered at zero at start. `P4kLoanerSettlementMissed`
+  (`warning`) fires while, within 24 h, a settlement failed or the repair run had to settle, which
+  means the APPLY's own settlement failed or never ran; panel 24 shows the series. **Enforced by:**
+  `P4kLoanerSettlementIntegrationTest`, `P4kImportJobRunnerTest`,
+  `tests/p4k_loaner_settlement_missed_test.yml`.
+- **The members' wait for the loaner-grants lock.** `basetool_loaner_grants_wait_seconds{outcome}`
+  (`LoanerLocks`, names in `HangarMetricNames`) times every member-side write's wait for the shared
+  loaner-grants lock, a histogram from 1 ms to 2 s; `outcome="acquired"` when it got the lock,
+  `outcome="refused"` when the 1.5 s bound ran out and the write answered `409 HANGAR_LOANERS_BUSY`;
+  both series are registered at zero at start, and the repair run's unbounded waits are not timed.
+  `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
+  trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
+  wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
   `older_build` and `too_large`; every reason's series is registered at zero at start, so the first
@@ -4577,7 +4684,8 @@ alerts never carry `source="P4K"`.
   test-Channel catalogue was uploaded to production; `P4kImportRunningStuck` (REQ-OBS-011), a job
   RUNNING for more than 3 h.
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
-  `basetool-p4k-catalogue`) shows the panels above. They do not go into
+  `basetool-p4k-catalogue`) shows the panels above; its row „Loaner" gathers the loaner and
+  concept-ship panels, the contradicted overrides first. They do not go into
   `07-basetool-operations.json`.
 
 **Acceptance**
@@ -4595,11 +4703,16 @@ alerts never carry `source="P4K"`.
 - [x] Each refusal reason of the gate bumps `basetool_p4k_import_rejected_total` once, and every
   reason exists at zero before the first refusal (`P4kUploadGateTest`, `P4kRejectionsTest`).
 - [x] Every alert above has a promtool rule test that fires and stays silent.
+- [x] An APPLY is timed by its outcome; a settlement after it counts as `apply`, a failed one as
+  failed, and one the repair run makes up for as `repair`; a member's wait for the loaner-grants
+  lock is timed as acquired or refused (`P4kImportJobRunnerTest`,
+  `P4kLoanerSettlementIntegrationTest`, `LoanerLocksIntegrationTest`).
 
 **Enforced by:** `P4kImportDueService`, `P4kCatalogueBusinessGauges`,
-`UnobtainableItemBusinessGauges`, `P4kRejections`, `CatalogueMetricNames` · `P4kImportDueTest`,
-`P4kGameVersionTest`, `P4kItemClassShareTest`, `P4kCatalogueBusinessGaugesTest`,
-`UnobtainableItemBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
+`UnobtainableItemBusinessGauges`, `ConceptOverrideBusinessGauges`, `P4kRejections`,
+`P4kApplyMetrics`, `CatalogueMetricNames` · `P4kImportDueTest`, `P4kGameVersionTest`, `P4kItemClassShareTest`,
+`P4kCatalogueBusinessGaugesTest`, `UnobtainableItemBusinessGaugesTest`,
+`ConceptOverrideBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`,
 `monitoring/grafana/dashboards/12-p4k-catalogue.json` · **Related:** REQ-OBS-006, REQ-OBS-011,

@@ -15,10 +15,61 @@
         margin: 0;
         font-size: 1.15rem;
     }
-    .sd-row--hidden > td {
-        opacity: 0.5;
+    /* The chevron stays beside the type's first line on every width; the label wraps instead. */
+    .sd-type__name {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: baseline;
+        gap: var(--space-2);
+        min-width: 0;
     }
-    .sd-row--hidden > td.cell-actions {
-        opacity: 1;
+    .sd-type__label {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        min-width: 0;
+    }
+    .sd-type__label > .cell-sub {
+        flex-basis: 100%;
+    }
+    /* The hidden chip sits in the label, deeper than the kernel's hidden-entry rule reaches. */
+    .data-table tr.is-hidden-entry .sd-type__name > .tree-chevron,
+    .data-table tr.is-hidden-entry .sd-type__label > :not(.row-hidden-chip) {
+        opacity: 0.45;
+    }
+    .sd-concept[hidden] {
+        display: none;
+    }
+    .sd-concept > td {
+        background: var(--surface-bar);
+    }
+    .sd-concept__body {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        padding-left: calc(var(--touch-target-dense) + var(--space-2));
+    }
+    .sd-concept__label {
+        font-size: var(--fs-2xs);
+        font-weight: var(--fw-bold);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-gray-2-text);
+    }
+    .sd-concept__setting .krt-segmented {
+        flex-wrap: wrap;
+    }
+    @media (width <= 768px) {
+        .sd-concept__body {
+            padding-left: 0;
+        }
+        .sd-concept__setting {
+            flex-basis: 100%;
+        }
+        .sd-concept > td {
+            flex: 1 1 100%;
+        }
     }
 }

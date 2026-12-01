@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -82,8 +83,8 @@ class InventoryAllocationWriteLockIntegrationTest {
 
     loadForAllocationWriteAndCommit();
 
-    assertThat(version("inventory_item", entry)).isEqualTo(1L);
-    assertThat(version("material", material)).isEqualTo(MATERIAL_VERSION);
+    assertThat(version(Versioned.INVENTORY_ITEM, entry)).isEqualTo(1L);
+    assertThat(version(Versioned.MATERIAL, material)).isEqualTo(MATERIAL_VERSION);
   }
 
   @Test
@@ -92,8 +93,8 @@ class InventoryAllocationWriteLockIntegrationTest {
 
     loadForAllocationWriteAndCommit();
 
-    assertThat(version("inventory_item", entry)).isEqualTo(1L);
-    assertThat(version("material", material)).isNull();
+    assertThat(version(Versioned.INVENTORY_ITEM, entry)).isEqualTo(1L);
+    assertThat(version(Versioned.MATERIAL, material)).isNull();
   }
 
   /**
@@ -149,11 +150,21 @@ class InventoryAllocationWriteLockIntegrationTest {
   /**
    * Reads a row's committed version.
    *
-   * @param table the table, a constant of this test
+   * @param table the row's table
    * @param id the row's id
    * @return the version, or {@code null} when the row carries none
    */
-  private @Nullable Long version(@NotNull String table, @NotNull UUID id) {
-    return jdbc.queryForObject("SELECT version FROM " + table + " WHERE id = ?", Long.class, id);
+  private @Nullable Long version(@NotNull Versioned table, @NotNull UUID id) {
+    return jdbc.queryForObject(table.versionQuery, Long.class, id);
+  }
+
+  /** A table whose committed version the test reads, through a fixed query by id. */
+  @RequiredArgsConstructor
+  private enum Versioned {
+    INVENTORY_ITEM("SELECT version FROM inventory_item WHERE id = ?"),
+    MATERIAL("SELECT version FROM material WHERE id = ?");
+
+    /** The query selecting the version of the row whose id it binds. */
+    private final String versionQuery;
   }
 }

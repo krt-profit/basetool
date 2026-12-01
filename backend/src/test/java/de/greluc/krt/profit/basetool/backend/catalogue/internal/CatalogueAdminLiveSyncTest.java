@@ -34,8 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The admin starmap, shops, items and P4K import pages hear of a change through the admin catalogue
- * room, in the section of the page that lists it (REQ-FE-010, REQ-FE-015).
+ * The admin starmap, shops, items, P4K import and loaner matrix pages hear of a change through the
+ * admin catalogue room, in the section of the page that lists it (REQ-FE-010, REQ-FE-015).
  */
 class CatalogueAdminLiveSyncTest {
 
@@ -118,6 +118,18 @@ class CatalogueAdminLiveSyncTest {
             CatalogueAdminLiveSync.ITEMS,
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW,
-            "blueprint-aliases");
+            "blueprint-aliases",
+            CatalogueAdminLiveSync.LOANER_REVISIONS,
+            CatalogueAdminLiveSync.LOANER_TEXTS,
+            CatalogueAdminLiveSync.LOANER_PAIRS);
+  }
+
+  @Test
+  void aLoanerMatrixChange_announcesEveryTabOfTheMatrixPageInOneFrame() {
+    liveSync.loanerMatrixChanged();
+
+    verify(publisher)
+        .publishAfterCommit(ROOM, List.of("loaner-revisions", "loaner-texts", "loaner-pairs"));
+    verifyNoMoreInteractions(publisher);
   }
 }

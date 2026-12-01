@@ -28,17 +28,17 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemExcepti
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeShipJournal.State;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRef;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUnitChoice;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeRefDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerSettlement;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -67,9 +67,6 @@ public class ExchangeShipWriteService
   private static final String CLIENT_CHANNEL = "client";
   private static final String LTI = "LTI";
 
-  /** The ship an id points at while an earlier op of the batch still creates it. */
-  private static final UUID PENDING = new UUID(0, 0);
-
   /** The reason of a ship the member does not own or the server does not know. */
   static final String UNMATCHED_REASON = ExchangeReasons.UNMATCHED;
 
@@ -89,15 +86,24 @@ public class ExchangeShipWriteService
   static final String ORG_UNIT_NOT_ALLOWED = ExchangeReasons.ORG_UNIT_NOT_ALLOWED;
 
   /** The refusal of a unit counter the ship no longer has. */
-  static final String ORG_UNIT_VERSION_CONFLICT = "ORG_UNIT_VERSION_CONFLICT";
+  static final String ORG_UNIT_VERSION_CONFLICT = ExchangeReasons.ORG_UNIT_VERSION_CONFLICT;
 
-  /** The refusal of another origin than {@code PLEDGE} for a ship an import locked. */
+  /**
+   * The refusal of another origin than {@code PLEDGE} for a ship an import locked; a concept type's
+   * {@link ExchangeShipTypeResolution#ORIGIN_SET_BY_TYPE} is decided before it.
+   */
   static final String ORIGIN_LOCKED = "ORIGIN_LOCKED";
+
+  /**
+   * The refusal of a {@code link}, an {@code upsert} with {@code shipId} or a {@code remove} that
+   * names one of the member's loaners, which no ship op locks, changes or counts (REQ-XCH-017).
+   */
+  static final String IS_LOANER = "IS_LOANER";
 
   private final ExchangeLocationResolver locationResolver;
   private final ShipRepository shipRepository;
   private final ExchangeShipTypeResolution shipTypeResolution;
-  private final ExchangeShipLinkRepository linkRepository;
+  private final ExchangeShipLinks shipLinks;
   private final ShipCommands shipCommands;
   private final ExchangeChangeRepository changeRepository;
   private final ExchangePatchRemovals patchRemovals;
@@ -112,8 +118,8 @@ public class ExchangeShipWriteService
    *
    * @param caller the client, installation and member
    * @param changeSet the changes
-   * @return the counts, the mission units the removals detached, and the detail of every op that
-   *     was not applied
+   * @return the counts, the mission units the removals, the retypes and the ended loaners detached,
+   *     the loaners the batch added and removed, and the detail of every op that was not applied
    * @throws BadRequestException when an op lacks a field its kind requires
    * @throws ExchangeProblemException {@code 409 MASS_CHANGE_CONFIRMATION_REQUIRED} when the batch
    *     removes too much; nothing is written then
@@ -176,8 +182,10 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Writes the planned links, creates, updates and removals, counting the mission units the
-   * removals detach, and refreshes the member's hangar afterwards.
+   * Writes the planned links, creates, updates and removals, then brings the member's loaners in
+   * line once, counting the loaners it added and removed and the mission units the removals, the
+   * retypes to a concept type and the removed loaners detach, and refreshes the member's hangar
+   * afterwards; a dry run counts none.
    *
    * @param caller the caller
    * @param batch the change set's id
@@ -193,6 +201,7 @@ public class ExchangeShipWriteService
       boolean dryRun) {
     return new Execution<>() {
       private int detached;
+      private LoanerSettlement loaners = LoanerSettlement.NONE;
 
       @Override
       public @NotNull Outcome run(@NotNull Change change) {
@@ -203,8 +212,14 @@ public class ExchangeShipWriteService
       }
 
       @Override
+      public void complete() {
+        loaners = shipCommands.settleLoaners(caller.member());
+      }
+
+      @Override
       public @NotNull Effects effects() {
-        return new Effects(null, null, detached);
+        return new Effects(
+            null, null, detached + loaners.detachedUnits(), loaners.added(), loaners.removed());
       }
 
       @Override
@@ -215,7 +230,9 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Decides every op in order, locking each ship it touches, as if the earlier ops had run.
+   * Decides every op in order, locking each ship it touches, as if the earlier ops had run. The
+   * member's loaner locks come first, before any ship type is resolved or ship locked
+   * (REQ-HANGAR-036).
    *
    * @param caller the caller
    * @param changeSet the changes
@@ -225,9 +242,10 @@ public class ExchangeShipWriteService
   @Override
   public @NotNull List<Planned<Change>> plan(
       @NotNull ExchangeCaller caller, @NotNull ExchangeShipChangeSet changeSet) {
+    shipCommands.lockLoaners(caller.member());
     List<ExchangeShipChangeSet.Op> ops = changeSet.ops();
     Map<Integer, ExchangeShipTypeResolution.Match> types = resolveTypes(ops);
-    Links links = new Links(caller);
+    ExchangeShipLinkPlan links = shipLinks.plan(caller);
     Set<UUID> touched = new HashSet<>();
     Set<UUID> memberships =
         ops.stream().anyMatch(op -> op.orgUnit() != null)
@@ -262,12 +280,15 @@ public class ExchangeShipWriteService
   private @NotNull Planned<Change> planLink(
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeShipChangeSet.Op op,
-      @NotNull Links links,
+      @NotNull ExchangeShipLinkPlan links,
       @NotNull Set<UUID> touched) {
     String externalId = require(op.externalId(), "externalId");
-    Optional<Ship> ship = ownShip(caller, require(op.shipId(), "shipId"), touched);
+    String rawId = require(op.shipId(), "shipId");
+    Optional<Ship> ship = ownShip(caller, rawId, touched);
     if (ship.isEmpty()) {
-      return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+      return isLoaner(caller, ExchangeIds.parse(rawId))
+          ? ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER)
+          : ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
     }
     UUID shipId = ship.get().getId();
     String linked = links.externalOf(shipId);
@@ -296,7 +317,7 @@ public class ExchangeShipWriteService
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeShipChangeSet.Op op,
       @NotNull ExchangeShipTypeResolution.Match type,
-      @NotNull Links links,
+      @NotNull ExchangeShipLinkPlan links,
       @NotNull Set<UUID> touched,
       @NotNull Set<UUID> memberships) {
     String externalId = require(op.externalId(), "externalId");
@@ -312,12 +333,14 @@ public class ExchangeShipWriteService
       }
       locationId = location.get().getId();
     }
-    UnitTarget unit = unitTarget(op);
+    ExchangeUnitTarget unit = ExchangeUnitTarget.of(op.orgUnit());
+    ShipOrigin origin = requestedOrigin(op);
     if (op.shipId() == null) {
-      if (!type.acceptableFor(null)) {
-        return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+      String refusal = type.refusal(null, origin);
+      if (refusal != null) {
+        return ExchangeChangeSetAdapter.skip(REJECTED, refusal);
       }
-      if (!unitAllowed(unit, memberships)) {
+      if (!ExchangeUnitTarget.allowed(unit, memberships)) {
         return ExchangeChangeSetAdapter.skip(REJECTED, ORG_UNIT_NOT_ALLOWED);
       }
       if (links.shipOf(externalId) != null) {
@@ -335,12 +358,15 @@ public class ExchangeShipWriteService
                   Boolean.TRUE.equals(op.fitted()),
                   null,
                   null,
-                  requestedOrigin(op)),
+                  origin),
               unit));
     }
-    UUID shipId = parse(op.shipId());
+    UUID shipId = ExchangeIds.parse(op.shipId());
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
+      if (isLoaner(caller, shipId)) {
+        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+      }
       return shipId != null && shipRepository.existsById(shipId)
           ? ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON)
           : planReturn(
@@ -357,24 +383,24 @@ public class ExchangeShipWriteService
     if (op.version() == null || !op.version().equals(ship.getVersion())) {
       return staleVersion(caller, ownedId);
     }
-    if (!type.acceptableFor(ship)) {
-      return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+    String refusal = type.refusal(ship, origin);
+    if (refusal != null) {
+      return ExchangeChangeSetAdapter.skip(REJECTED, refusal);
     }
     String linked = links.externalOf(ownedId);
     if (linked != null && !linked.equals(externalId)) {
       return ExchangeChangeSetAdapter.skip(REJECTED, LINK_TARGET_TAKEN);
     }
     UnitMove move =
-        unit == null || Objects.equals(unit.orgUnitId(), ExchangeShipJournal.orgUnitIdOf(ship))
+        unit == null || Objects.equals(unit.orgUnitId(), ship.owningOrgUnitId())
             ? null
             : new UnitMove(unit.orgUnitId(), ship.getOwningOrgUnitVersion());
-    if (move != null && !unitAllowed(unit, memberships)) {
+    if (move != null && !ExchangeUnitTarget.allowed(unit, memberships)) {
       return ExchangeChangeSetAdapter.skip(REJECTED, ORG_UNIT_NOT_ALLOWED);
     }
     if (move != null && !Objects.equals(op.orgUnitVersion(), move.expectedVersion())) {
       return ExchangeChangeSetAdapter.skip(REJECTED, ORG_UNIT_VERSION_CONFLICT);
     }
-    ShipOrigin origin = requestedOrigin(op);
     if (origin != null && origin != ship.effectiveOrigin() && ship.isOriginLocked()) {
       return ExchangeChangeSetAdapter.skip(REJECTED, ORIGIN_LOCKED);
     }
@@ -384,10 +410,12 @@ public class ExchangeShipWriteService
             Objects.requireNonNull(type.shipTypeId()),
             insurance,
             locationId,
-            op.fitted() == null ? ship.isFitted() : op.fitted(),
+            !type.conceptShip() && Objects.requireNonNullElse(op.fitted(), ship.isFitted()),
             ship.getVersion(),
             null,
-            origin == null ? ship.effectiveOrigin() : origin);
+            type.conceptShip()
+                ? ShipOrigin.PLEDGE
+                : Objects.requireNonNullElse(origin, ship.effectiveOrigin()));
     boolean changes = !State.of(ship).synced().equals(State.of(dto));
     if (!changes && move == null && linked != null) {
       return ExchangeChangeSetAdapter.skip(UNCHANGED, null);
@@ -425,7 +453,7 @@ public class ExchangeShipWriteService
       @NotNull ExchangeShipTypeResolution.Match type,
       @NotNull String insurance,
       @Nullable UUID locationId,
-      @NotNull Links links,
+      @NotNull ExchangeShipLinkPlan links,
       @NotNull Set<UUID> memberships) {
     Optional<ExchangeChange> tombstone =
         shipId == null
@@ -441,11 +469,13 @@ public class ExchangeShipWriteService
           ? ExchangeChangeSetAdapter.skip(REJECTED, REMOVED_ELSEWHERE)
           : ExchangeChangeSetAdapter.removedByPatch(patchChange);
     }
-    if (!type.acceptableFor(null)) {
-      return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
+    ShipOrigin origin = requestedOrigin(op);
+    String refusal = type.refusal(null, origin);
+    if (refusal != null) {
+      return ExchangeChangeSetAdapter.skip(REJECTED, refusal);
     }
-    UnitTarget unit = unitTarget(op);
-    if (!unitAllowed(unit, memberships)) {
+    ExchangeUnitTarget unit = ExchangeUnitTarget.of(op.orgUnit());
+    if (!ExchangeUnitTarget.allowed(unit, memberships)) {
       return ExchangeChangeSetAdapter.skip(REJECTED, ORG_UNIT_NOT_ALLOWED);
     }
     UUID current = links.shipOf(externalId);
@@ -464,7 +494,7 @@ public class ExchangeShipWriteService
                 Boolean.TRUE.equals(op.fitted()),
                 null,
                 null,
-                requestedOrigin(op)),
+                origin),
             unit));
   }
 
@@ -482,9 +512,12 @@ public class ExchangeShipWriteService
       @NotNull Set<UUID> touched) {
     String rawId = require(op.shipId(), "shipId");
     Long version = require(op.version(), "version");
-    UUID shipId = parse(rawId);
+    UUID shipId = ExchangeIds.parse(rawId);
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
+      if (isLoaner(caller, shipId)) {
+        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+      }
       boolean known =
           shipId != null
               && !shipRepository.existsById(shipId)
@@ -528,21 +561,14 @@ public class ExchangeShipWriteService
    * @param caller the caller
    * @param batch the change set's id
    * @param planned the change
-   * @return the mission units a removal detached, otherwise 0
+   * @return the mission units a removal, or an update retyping the ship to a concept type,
+   *     detached; otherwise 0
    */
   private int execute(
       @NotNull ExchangeCaller caller, @NotNull UUID batch, @NotNull Change planned) {
     return switch (planned) {
       case Link link -> {
-        String before = relink(caller, link.externalId(), link.shipId());
-        journalService.record(
-            caller,
-            batch,
-            ExchangeJournalAction.SHIP_LINK,
-            link.shipId().toString(),
-            false,
-            before == null ? null : ExchangeShipJournal.linkState(before),
-            ExchangeShipJournal.linkState(link.externalId()));
+        shipLinks.link(caller, batch, link.externalId(), link.shipId());
         yield 0;
       }
       case Create create -> {
@@ -551,7 +577,7 @@ public class ExchangeShipWriteService
                 ? shipCommands.addShipForClient(caller.member(), create.dto())
                 : shipCommands.addShipForClientInOrgUnit(
                     caller.member(), create.dto(), create.unit().orgUnitId());
-        relink(caller, create.externalId(), saved.getId());
+        shipLinks.relink(caller, create.externalId(), saved.getId());
         journalService.record(
             caller,
             batch,
@@ -564,8 +590,12 @@ public class ExchangeShipWriteService
       }
       case Update update -> {
         State after = update.before();
+        int detached = 0;
         if (update.changes()) {
-          after = State.of(shipCommands.updateShip(caller.member(), update.shipId(), update.dto()));
+          ShipUpdate updated =
+              shipCommands.updateShip(caller.member(), update.shipId(), update.dto());
+          after = State.of(updated.ship());
+          detached = updated.detachedUnits();
         }
         if (update.move() != null) {
           after =
@@ -576,7 +606,7 @@ public class ExchangeShipWriteService
                       update.move().orgUnitId(),
                       update.move().expectedVersion()));
         }
-        relink(caller, update.externalId(), update.shipId());
+        shipLinks.relink(caller, update.externalId(), update.shipId());
         journalService.record(
             caller,
             batch,
@@ -585,7 +615,7 @@ public class ExchangeShipWriteService
             update.removal(),
             update.before().toJournal(),
             after.toJournal());
-        yield 0;
+        yield detached;
       }
       case Remove remove -> {
         int detached = shipCommands.deleteShip(caller.member(), remove.shipId());
@@ -600,41 +630,6 @@ public class ExchangeShipWriteService
         yield detached;
       }
     };
-  }
-
-  /**
-   * Points the installation's id at a ship, moving it off any other ship.
-   *
-   * @param caller the caller
-   * @param externalId the installation's id
-   * @param shipId the ship
-   * @return the id the ship was linked to before, or {@code null}
-   */
-  private @Nullable String relink(
-      @NotNull ExchangeCaller caller, @NotNull String externalId, @NotNull UUID shipId) {
-    Optional<ExchangeShipLink> ofShip =
-        linkRepository.findByUserIdAndClientIdAndInstallationKeyAndShipId(
-            caller.member(), caller.clientId(), caller.installationKey(), shipId);
-    if (ofShip.filter(ship -> ship.getExternalId().equals(externalId)).isPresent()) {
-      return externalId;
-    }
-    ofShip.ifPresent(linkRepository::delete);
-    linkRepository
-        .findByUserIdAndClientIdAndInstallationKeyAndExternalId(
-            caller.member(), caller.clientId(), caller.installationKey(), externalId)
-        .ifPresent(linkRepository::delete);
-    linkRepository.flush();
-    linkRepository.save(
-        ExchangeShipLink.builder()
-            .id(UUID.randomUUID())
-            .userId(caller.member())
-            .clientId(caller.clientId())
-            .installationKey(caller.installationKey())
-            .externalId(externalId)
-            .shipId(shipId)
-            .createdAt(Instant.now())
-            .build());
-    return ofShip.map(ExchangeShipLink::getExternalId).orElse(null);
   }
 
   /**
@@ -668,7 +663,7 @@ public class ExchangeShipWriteService
    */
   private @NotNull Optional<Ship> ownShip(
       @NotNull ExchangeCaller caller, @NotNull String rawId, @NotNull Set<UUID> touched) {
-    UUID shipId = parse(rawId);
+    UUID shipId = ExchangeIds.parse(rawId);
     if (shipId == null || touched.contains(shipId)) {
       return Optional.empty();
     }
@@ -676,8 +671,19 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Locks a ship only when it is the member's, so another member's ship named in a batch stays
-   * unlocked.
+   * Whether an id names one of the member's loaners; nothing is locked.
+   *
+   * @param caller the client, installation and member asking
+   * @param shipId the id, or {@code null} when the client's id is none
+   * @return {@code true} when the member holds a loaner of that id
+   */
+  private boolean isLoaner(@NotNull ExchangeCaller caller, @Nullable UUID shipId) {
+    return shipId != null && shipRepository.isLoanerOf(shipId, caller.member());
+  }
+
+  /**
+   * Locks a ship only when it is the member's own, so another member's ship and a loaner named in a
+   * batch stay unlocked.
    *
    * @param caller the caller
    * @param shipId the ship's id, or {@code null} when the client's id is none
@@ -710,20 +716,6 @@ public class ExchangeShipWriteService
    */
   private static boolean isRemoval(@NotNull Change planned) {
     return planned instanceof Remove || (planned instanceof Update update && update.removal());
-  }
-
-  /**
-   * Reads a client's ship id.
-   *
-   * @param raw the id as sent
-   * @return the id, or {@code null} when it is no ship id
-   */
-  private static @Nullable UUID parse(@NotNull String raw) {
-    try {
-      return UUID.fromString(raw);
-    } catch (IllegalArgumentException _) {
-      return null;
-    }
   }
 
   /**
@@ -766,130 +758,6 @@ public class ExchangeShipWriteService
     return op.origin() == null ? null : ShipOrigin.valueOf(op.origin());
   }
 
-  /**
-   * Reads the org unit an upsert names.
-   *
-   * @param op the upsert
-   * @return the target, or {@code null} when the op leaves the unit out
-   */
-  private static @Nullable UnitTarget unitTarget(@NotNull ExchangeShipChangeSet.Op op) {
-    ExchangeOrgUnitChoice orgUnit = op.orgUnit();
-    if (orgUnit == null) {
-      return null;
-    }
-    String raw = orgUnit.orgUnitId();
-    if (raw == null) {
-      return new UnitTarget(null, true);
-    }
-    UUID orgUnitId = parse(raw);
-    return new UnitTarget(orgUnitId, orgUnitId != null);
-  }
-
-  /**
-   * Whether an upsert's org unit may own the member's ship.
-   *
-   * @param unit the unit the op names, or {@code null} when it names none
-   * @param memberships the member's direct org-unit memberships
-   * @return {@code true} when the op names no unit, names none, or names one of the memberships
-   */
-  private static boolean unitAllowed(@Nullable UnitTarget unit, @NotNull Set<UUID> memberships) {
-    if (unit == null) {
-      return true;
-    }
-    UUID orgUnitId = unit.orgUnitId();
-    return unit.valid() && (orgUnitId == null || memberships.contains(orgUnitId));
-  }
-
-  /** The installation's links as the planned ops leave them. */
-  private final class Links {
-
-    /** The caller. */
-    private final ExchangeCaller caller;
-
-    /** The ship each id points at after the earlier ops, {@code null} for an id they freed. */
-    private final Map<String, UUID> shipByExternal = new HashMap<>();
-
-    /** The id each ship is linked to after the earlier ops, {@code null} for a ship they freed. */
-    private final Map<UUID, String> externalByShip = new HashMap<>();
-
-    /** The ids an earlier op creates a ship for. */
-    private final Set<String> claimed = new HashSet<>();
-
-    /**
-     * Starts from the stored links.
-     *
-     * @param caller the caller
-     */
-    private Links(@NotNull ExchangeCaller caller) {
-      this.caller = caller;
-    }
-
-    /**
-     * Returns the ship an id points at.
-     *
-     * @param externalId the installation's id
-     * @return the ship, or {@code null} when the id is free
-     */
-    private @Nullable UUID shipOf(@NotNull String externalId) {
-      if (claimed.contains(externalId)) {
-        return PENDING;
-      }
-      if (shipByExternal.containsKey(externalId)) {
-        return shipByExternal.get(externalId);
-      }
-      return linkRepository
-          .findByUserIdAndClientIdAndInstallationKeyAndExternalId(
-              caller.member(), caller.clientId(), caller.installationKey(), externalId)
-          .map(ExchangeShipLink::getShipId)
-          .orElse(null);
-    }
-
-    /**
-     * Returns the id a ship is linked to.
-     *
-     * @param shipId the ship
-     * @return the id, or {@code null} when the ship is not linked
-     */
-    private @Nullable String externalOf(@NotNull UUID shipId) {
-      if (externalByShip.containsKey(shipId)) {
-        return externalByShip.get(shipId);
-      }
-      return linkRepository
-          .findByUserIdAndClientIdAndInstallationKeyAndShipId(
-              caller.member(), caller.clientId(), caller.installationKey(), shipId)
-          .map(ExchangeShipLink::getExternalId)
-          .orElse(null);
-    }
-
-    /**
-     * Records a link an earlier op makes, freeing what it replaces.
-     *
-     * @param externalId the installation's id
-     * @param shipId the ship
-     */
-    private void link(@NotNull String externalId, @NotNull UUID shipId) {
-      UUID previousShip = shipOf(externalId);
-      if (previousShip != null) {
-        externalByShip.put(previousShip, null);
-      }
-      String previousId = externalOf(shipId);
-      if (previousId != null) {
-        shipByExternal.put(previousId, null);
-      }
-      shipByExternal.put(externalId, shipId);
-      externalByShip.put(shipId, externalId);
-    }
-
-    /**
-     * Records an id an earlier op creates a ship for.
-     *
-     * @param externalId the installation's id
-     */
-    private void claim(@NotNull String externalId) {
-      claimed.add(externalId);
-    }
-  }
-
   /** One change a planned op writes. */
   sealed interface Change permits Link, Create, Update, Remove {}
 
@@ -909,7 +777,7 @@ public class ExchangeShipWriteService
    * @param unit the org unit the op names, or {@code null} to stamp the member's only one
    */
   private record Create(
-      @NotNull String externalId, @NotNull ShipRequestDto dto, @Nullable UnitTarget unit)
+      @NotNull String externalId, @NotNull ShipRequestDto dto, @Nullable ExchangeUnitTarget unit)
       implements Change {}
 
   /**
@@ -932,14 +800,6 @@ public class ExchangeShipWriteService
       boolean removal,
       @Nullable UnitMove move)
       implements Change {}
-
-  /**
-   * The org unit an upsert names.
-   *
-   * @param orgUnitId the unit, or {@code null} for none or for an id that is no unit id
-   * @param valid whether the client's id is a unit id or {@code null}
-   */
-  private record UnitTarget(@Nullable UUID orgUnitId, boolean valid) {}
 
   /**
    * A change of a ship's org unit behind its unit counter.

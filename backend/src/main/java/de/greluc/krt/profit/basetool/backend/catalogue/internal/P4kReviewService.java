@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
@@ -64,7 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
  * (REQ-P4K-013), and no later match lifts it. Each resolution stores the admin and the time and
  * records one {@code CATALOGUE} audit event (REQ-P4K-046); a hide or an assignment changes what
  * catalogue readers see and is announced through {@link P4kCatalogueChange}, and every resolution
- * reaches the other admins' review lists (REQ-FE-015).
+ * reaches the other admins' review lists, a hidden item also their item lists (REQ-FE-015).
  */
 @Service
 @RequiredArgsConstructor
@@ -254,12 +254,12 @@ public class P4kReviewService {
             .with("rowId", reviewCase.getRowId());
     auditRecorder.record(
         switch (resolution) {
-          case KEEP -> AuditEventType.CATALOGUE_P4K_REVIEW_KEPT;
-          case HIDE -> AuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN;
+          case KEEP -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_KEPT;
+          case HIDE -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN;
           case ASSIGN ->
               material == null
-                  ? AuditEventType.CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED
-                  : AuditEventType.CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED;
+                  ? CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED
+                  : CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED;
           case APPLIED, RESOLVED ->
               throw new IllegalStateException("A workspace resolution reached the legacy path.");
         },
@@ -338,18 +338,23 @@ public class P4kReviewService {
   }
 
   /**
-   * Hides a row; a row that no longer exists leaves nothing to hide.
+   * Hides a row; a row that no longer exists leaves nothing to hide. A hidden item leaves the admin
+   * item list, so the hide announces that list's section after the commit (REQ-P4K-048).
    *
    * @param kind the kind
    * @param rowId the row
    * @param now the time of the hide
    */
   private void hide(@NotNull P4kKind kind, @NotNull UUID rowId, @NotNull Instant now) {
-    entityManager
-        .createQuery(P4kSweepTarget.of(kind).rowsByIdQuery(), P4kKeyedRow.class)
-        .setParameter("ids", List.of(rowId))
-        .getResultList()
-        .forEach(row -> row.setP4kHiddenAt(now));
+    List<P4kKeyedRow> rows =
+        entityManager
+            .createQuery(P4kSweepTarget.of(kind).rowsByIdQuery(), P4kKeyedRow.class)
+            .setParameter("ids", List.of(rowId))
+            .getResultList();
+    rows.forEach(row -> row.setP4kHiddenAt(now));
+    if (kind == P4kKind.ITEM && !rows.isEmpty()) {
+      adminLiveSync.itemsChanged();
+    }
   }
 
   /**

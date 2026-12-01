@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
@@ -139,7 +140,7 @@ public class PurchasingPartnerService {
     partner.setCreatedBy(authHelperService.currentUserId().orElse(null));
     PurchasingPartner saved = partnerRepository.saveAndFlush(partner);
     auditRecorder.record(
-        AuditEventType.PARTNER_CREATED,
+        PurchasingAuditEventType.PARTNER_CREATED,
         saved.getId(),
         label(saved),
         null,
@@ -173,7 +174,7 @@ public class PurchasingPartnerService {
         request.contactVia());
     PurchasingPartner saved = partnerRepository.saveAndFlush(partner);
     auditRecorder.record(
-        AuditEventType.PARTNER_UPDATED,
+        PurchasingAuditEventType.PARTNER_UPDATED,
         saved.getId(),
         label(saved),
         null,
@@ -191,7 +192,8 @@ public class PurchasingPartnerService {
   @NotNull
   @Transactional
   public PartnerDto block(@NotNull UUID id, long version) {
-    return changeStatus(id, version, PartnerStatus.BLOCKED, AuditEventType.PARTNER_BLOCKED);
+    return changeStatus(
+        id, version, PartnerStatus.BLOCKED, PurchasingAuditEventType.PARTNER_BLOCKED);
   }
 
   /**
@@ -204,7 +206,8 @@ public class PurchasingPartnerService {
   @NotNull
   @Transactional
   public PartnerDto unblock(@NotNull UUID id, long version) {
-    return changeStatus(id, version, PartnerStatus.ACTIVE, AuditEventType.PARTNER_UNBLOCKED);
+    return changeStatus(
+        id, version, PartnerStatus.ACTIVE, PurchasingAuditEventType.PARTNER_UNBLOCKED);
   }
 
   /**
@@ -235,7 +238,8 @@ public class PurchasingPartnerService {
     partner.setErased(true);
     partner.setStatus(PartnerStatus.BLOCKED);
     PurchasingPartner saved = partnerRepository.saveAndFlush(partner);
-    auditRecorder.record(AuditEventType.PARTNER_ERASED, saved.getId(), label(saved), null, null);
+    auditRecorder.record(
+        PurchasingAuditEventType.PARTNER_ERASED, saved.getId(), label(saved), null, null);
     return toDto(saved, counts(List.of(saved), false), counts(List.of(saved), true), true);
   }
 

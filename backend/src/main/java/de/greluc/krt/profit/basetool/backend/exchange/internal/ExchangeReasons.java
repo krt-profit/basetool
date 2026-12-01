@@ -40,8 +40,14 @@ final class ExchangeReasons {
   /** The refusal of an org unit that is not one of the member's direct memberships. */
   static final String NOT_A_MEMBER = "NOT_A_MEMBER";
 
+  /** The refusal of a loaner op whose id names one of the member's own ships (REQ-XCH-060). */
+  static final String IS_SHIP = "IS_SHIP";
+
   /** The refusal of an org unit the op may not book or put the entry in. */
   static final String ORG_UNIT_NOT_ALLOWED = "ORG_UNIT_NOT_ALLOWED";
+
+  /** The refusal of a unit counter the ship or loaner no longer has. */
+  static final String ORG_UNIT_VERSION_CONFLICT = "ORG_UNIT_VERSION_CONFLICT";
 
   /** The refusal of a quantity that is not in its material's or item's own unit. */
   static final String UNIT_MISMATCH = "UNIT_MISMATCH";

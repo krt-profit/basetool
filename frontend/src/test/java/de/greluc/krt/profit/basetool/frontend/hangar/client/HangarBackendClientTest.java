@@ -23,12 +23,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.hangar.model.AmbiguousShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.FleetviewImportResponseDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarImportChoicesDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.PossibleLoanerDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipRequestDto;
@@ -62,7 +66,11 @@ class HangarBackendClientTest {
           + "\"skippedShips\":[\"Odd\"],\"duplicateShips\":[],\"updatedCount\":3,"
           + "\"ambiguousShips\":[{\"name\":\"Talon\",\"count\":2,\"options\":[{\"id\":\""
           + SHIP
-          + "\",\"name\":\"Esperia Talon\"}]}]}";
+          + "\",\"name\":\"Esperia Talon\"}]}],"
+          + "\"possibleLoaners\":[{\"shipTypeId\":\""
+          + SHIP
+          + "\",\"name\":\"Esperia Talon\",\"grantedBy\":[\"Kraken\"]}],"
+          + "\"formerLoaners\":[],\"loanersAdded\":[\"Polaris\"]}";
 
   private BackendClientHarness backend;
   private HangarBackendClient client;
@@ -87,15 +95,22 @@ class HangarBackendClientTest {
     backend.answerJson("[]");
     backend.answerJson("[]");
 
-    client.myShips(2, 50, Boolean.FALSE, null, "Cutlass & Co");
-    client.myShips(0, 1, null, null, " ");
+    client.myShips(
+        2,
+        50,
+        ShipListQuery.ALL
+            .withFitted(Boolean.FALSE)
+            .withKind(HangarEntryKind.LOANER)
+            .withSearch("Cutlass & Co"));
+    client.myShips(0, 1, ShipListQuery.ALL.withSearch(" "));
     client.squadronOverview(1, 10, "Cutlass & Co");
     client.squadronOverview(0, 1, null);
     assertThat(client.homeLocations()).isEmpty();
     assertThat(client.pickableOrgUnits()).isEmpty();
 
     backend.expect(
-        "GET", "/api/v1/hangar/my-ships?page=2&size=50&fitted=false&search=Cutlass%20%26%20Co");
+        "GET",
+        "/api/v1/hangar/my-ships?page=2&size=50&fitted=false&kind=LOANER&search=Cutlass%20%26%20Co");
     backend.expect("GET", "/api/v1/hangar/my-ships?page=0&size=1");
     backend.expect(
         "GET", "/api/v1/hangar/squadron-overview?page=1&size=10&search=Cutlass%20%26%20Co");
@@ -104,13 +119,47 @@ class HangarBackendClientTest {
     backend.expect("GET", "/api/v1/org-units/me/pickable");
   }
 
+  /**
+   * The admin member hangar's read carries the filter „Alle · Schiffe · Loaner", the hide marks and
+   * the encoded search; a blank search is left out.
+   */
+  @Test
+  void theMemberHangarReadCarriesTheKindTheHideMarksAndAnEncodedSearch() {
+    backend.answerJson(EMPTY_PAGE);
+    backend.answerJson(EMPTY_PAGE);
+
+    client.memberShips(MEMBER, 0, 50, HangarEntryKind.LOANER, LoanerVisibility.ALL, "Cutlass & Co");
+    client.memberShips(MEMBER, 0, 1, HangarEntryKind.SHIP, null, " ");
+
+    backend.expect(
+        "GET",
+        "/api/v1/hangar/admin/users/"
+            + MEMBER
+            + "/ships?page=0&size=50&kind=LOANER&visibility=ALL&search=Cutlass%20%26%20Co");
+    backend.expect(
+        "GET", "/api/v1/hangar/admin/users/" + MEMBER + "/ships?page=0&size=1&kind=SHIP");
+  }
+
+  /** The box „Nicht flugbereit" reads its unpaged rows with the overview's encoded search. */
+  @Test
+  void theConceptShipReadCarriesOnlyTheEncodedSearch() {
+    backend.answerJson("[]");
+    backend.answerJson("[]");
+
+    assertThat(client.squadronConceptShips("Kraken & Co")).isEmpty();
+    assertThat(client.squadronConceptShips(" ")).isEmpty();
+
+    backend.expect("GET", "/api/v1/hangar/squadron-concept-ships?search=Kraken%20%26%20Co");
+    backend.expect("GET", "/api/v1/hangar/squadron-concept-ships");
+  }
+
   @Test
   void theOriginFilterAndTheBulkOriginChangesReachTheirPaths() {
     backend.answerJson(EMPTY_PAGE);
     backend.answerJson("{\"changed\":1,\"skipped\":0}");
     backend.answerJson("{\"changed\":2,\"skipped\":1}");
 
-    client.myShips(0, 1, null, ShipOrigin.UNKNOWN, null);
+    client.myShips(0, 1, ShipListQuery.ALL.withOrigin(ShipOrigin.UNKNOWN));
     client.bulkChangeShipOrigin(new ShipBulkOriginRequestDto(List.of(SHIP), "IN_GAME"));
     client.bulkChangeMemberShipOrigin(
         MEMBER, new ShipBulkOriginRequestDto(List.of(SHIP), "PLEDGE"));
@@ -209,7 +258,7 @@ class HangarBackendClientTest {
     backend.answerJson("{}");
     backend.answerEmpty();
 
-    client.memberShips(MEMBER, 1, 10);
+    client.memberShips(MEMBER, 1, 10, null, null, null);
     client.member(MEMBER);
     assertThat(client.memberOrgUnits(MEMBER)).isEmpty();
     client.createMemberShip(
@@ -283,7 +332,10 @@ class HangarBackendClientTest {
                 3,
                 List.of(
                     new AmbiguousShipDto(
-                        "Talon", 2, List.of(new ShipTypeOptionDto(SHIP, "Esperia Talon"))))));
+                        "Talon", 2, List.of(new ShipTypeOptionDto(SHIP, "Esperia Talon")))),
+                List.of(new PossibleLoanerDto(SHIP, "Esperia Talon", List.of("Kraken"))),
+                List.of(),
+                List.of("Polaris")));
     RecordedRequest request = backend.expect("POST", "/api/v1/hangar/import/ships");
     assertThat(request.getHeader("Content-Type")).startsWith("multipart/form-data");
     assertThat(request.getBody().readString(StandardCharsets.UTF_8))
@@ -299,14 +351,16 @@ class HangarBackendClientTest {
 
     client.importShips(
         upload("shiplist.json"),
-        new HangarImportChoicesDto(List.of(new HangarImportChoiceDto("Talon", SHIP))));
+        new HangarImportChoicesDto(
+            List.of(new HangarImportChoiceDto("Talon", SHIP)), List.of(SHIP)));
 
     RecordedRequest request = backend.expect("POST", "/api/v1/hangar/import/ships");
     assertThat(request.getBody().readString(StandardCharsets.UTF_8))
         .contains("name=\"file\"")
         .contains("name=\"choices\"")
         .contains("Content-Type: application/json")
-        .contains("{\"choices\":[{\"name\":\"Talon\",\"shipTypeId\":\"" + SHIP + "\"}]}");
+        .contains("{\"choices\":[{\"name\":\"Talon\",\"shipTypeId\":\"" + SHIP + "\"}],")
+        .contains("\"importAsOwned\":[\"" + SHIP + "\"]}");
   }
 
   /**

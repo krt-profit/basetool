@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The status cell of a hangar row: the fitted mark, or „–" for a concept ship, which has no readiness (REQ-HANGAR-002). */-->
+<td th:fragment="statusCell(ship)" class="cell-status"
+    th:with="ready=${ship.fitted == true}, concept=${ship.shipType != null and ship.shipType.conceptShip()}">
+    <span th:if="${concept}" class="hangar-fit" data-testid="hangar-ship-no-readiness"
+          th:title="#{hangar.status.concept.title}"><span aria-hidden="true">&ndash;</span><span
+          class="visually-hidden" th:text="#{hangar.status.concept.title}">Ein Konzeptschiff hat keinen Einsatzstatus.</span></span>
+    <span th:unless="${concept}" class="hangar-fit" th:classappend="${ready} ? 'hangar-fit--ready'"
+          ><span class="status-dot" th:classappend="${ready} ? 'status-dot--on'" aria-hidden="true"></span><span
+          class="hangar-fit__label" th:text="${ready} ? #{hangar.status.ready} : #{hangar.status.notReady}">Einsatzbereit</span></span>
+</td>
+</body>
+</html>

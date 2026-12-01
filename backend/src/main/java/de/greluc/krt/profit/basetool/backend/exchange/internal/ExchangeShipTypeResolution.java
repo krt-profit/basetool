@@ -22,19 +22,17 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOps.AMBIGUOUS;
 import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOps.UNMATCHED;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRef;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -42,15 +40,25 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Resolves the ship types a ship change set's upserts name, in one resolver call, and tells which
- * of them the pickers offer (REQ-XCH-017, REQ-P4K-080).
+ * Resolves the ship types a ship change set's upserts name, in one resolver call, and decides which
+ * a ship may take and with which origin (REQ-XCH-017, REQ-P4K-080). Both come from the resolver's
+ * own {@code holdable} and {@code typeStatus}, so a change set plans a type exactly as {@code
+ * catalog/resolve} answers it.
  */
 @Component
 @RequiredArgsConstructor
 class ExchangeShipTypeResolution {
 
+  /** The refusal of a create or retype naming a ship type no member may hold (REQ-P4K-080). */
+  static final String SHIP_TYPE_NOT_HOLDABLE = "SHIP_TYPE_NOT_HOLDABLE";
+
+  /**
+   * The refusal of another origin than {@code PLEDGE} for a ship of a concept type, which the type
+   * fixes to {@code PLEDGE} (REQ-HANGAR-017); it wins over the import lock's {@code ORIGIN_LOCKED}.
+   */
+  static final String ORIGIN_SET_BY_TYPE = "ORIGIN_SET_BY_TYPE";
+
   private final ExchangeResolveService resolveService;
-  private final ShipTypeRepository shipTypeRepository;
 
   /**
    * Resolves ship-type references.
@@ -66,80 +74,73 @@ class ExchangeShipTypeResolution {
     }
     ExchangeResolveResponse response =
         resolveService.resolve(new ExchangeResolveRequest(ExchangeCatalogKind.SHIP_TYPE, refs));
-    Set<UUID> offered = offeredOf(response.results());
     for (ExchangeResolveResponse.Result result : response.results()) {
       byRef.put(
           result.index(),
           switch (result.status()) {
-            case RESOLVED -> {
-              UUID shipTypeId = idOf(result);
-              yield new Match(shipTypeId, offered.contains(shipTypeId), null, null);
-            }
-            case AMBIGUOUS -> new Match(null, false, AMBIGUOUS, ExchangeReasons.AMBIGUOUS);
-            case UNMATCHED -> new Match(null, false, UNMATCHED, ExchangeReasons.UNMATCHED);
+            case RESOLVED -> resolved(Objects.requireNonNull(result.ref()));
+            case AMBIGUOUS -> new Match(null, false, false, AMBIGUOUS, ExchangeReasons.AMBIGUOUS);
+            case UNMATCHED -> new Match(null, false, false, UNMATCHED, ExchangeReasons.UNMATCHED);
           });
     }
     return byRef;
   }
 
   /**
-   * Returns which of the resolved ship types the pickers offer, in one query.
+   * Reads the ship type a resolved result names, with what the resolver says of it.
    *
-   * @param results the resolver's results
-   * @return the ids of the resolved ship types the pickers offer
+   * @param ref the resolved entry
+   * @return the match
    */
   @NotNull
-  private Set<UUID> offeredOf(@NotNull List<ExchangeResolveResponse.Result> results) {
-    Set<UUID> resolved = new HashSet<>();
-    for (ExchangeResolveResponse.Result result : results) {
-      if (result.status() == ExchangeResolveResponse.Status.RESOLVED) {
-        resolved.add(idOf(result));
-      }
-    }
-    Set<UUID> offered = new HashSet<>();
-    if (!resolved.isEmpty()) {
-      shipTypeRepository.findAllById(resolved).stream()
-          .filter(OfferedShipTypes::isOffered)
-          .forEach(shipType -> offered.add(shipType.getId()));
-    }
-    return offered;
-  }
-
-  /**
-   * Reads the ship type id a resolved result names.
-   *
-   * @param result a result with status {@code RESOLVED}
-   * @return the ship type id
-   */
-  @NotNull
-  private static UUID idOf(@NotNull ExchangeResolveResponse.Result result) {
-    return UUID.fromString(Objects.requireNonNull(result.ref()).bt());
+  private static Match resolved(@NotNull ExchangeResolveResponse.Entry ref) {
+    ShipTypeStatus status = ref.typeStatus();
+    return new Match(
+        UUID.fromString(ref.bt()),
+        Boolean.TRUE.equals(ref.holdable()),
+        status != null && status.isConceptShip(),
+        null,
+        null);
   }
 
   /**
    * A resolved ship type, or the result that ends the op.
    *
    * @param shipTypeId the ship type, or {@code null}
-   * @param offered whether the pickers offer the ship type
+   * @param holdable whether a member may hold a ship of the type
+   * @param conceptShip whether the type is a concept ship, whose ships are always {@code PLEDGE}
+   *     and never fitted
    * @param result the result that ends the op, or {@code null}
    * @param reason the reason of that result, or {@code null}
    */
   record Match(
       @Nullable UUID shipTypeId,
-      boolean offered,
+      boolean holdable,
+      boolean conceptShip,
       @Nullable String result,
       @Nullable String reason) {
 
     /**
-     * Whether a write may set the ship type on a ship: it is offered, or it is the ship's current
-     * type.
+     * Returns the reason an upsert may not set the resolved ship type on a ship with the origin it
+     * names: the type rule is decided before the import lock (REQ-P4K-080, REQ-HANGAR-017).
      *
      * @param current the ship as it is, or {@code null} for a new one
-     * @return {@code true} when the hangar would accept the type
+     * @param requested the origin the upsert names, or {@code null} when it names none
+     * @return {@link #SHIP_TYPE_NOT_HOLDABLE} for a type no member may hold that is not the ship's
+     *     current one, {@link #ORIGIN_SET_BY_TYPE} for another origin than {@code PLEDGE} on a
+     *     concept type, or {@code null} when the upsert may go on
      */
-    boolean acceptableFor(@Nullable Ship current) {
-      return offered
-          || (current != null && Objects.equals(current.getShipType().getId(), shipTypeId));
+    @Nullable
+    String refusal(@Nullable Ship current, @Nullable ShipOrigin requested) {
+      boolean currentType =
+          current != null && Objects.equals(current.getShipType().getId(), shipTypeId);
+      if (!holdable && !currentType) {
+        return SHIP_TYPE_NOT_HOLDABLE;
+      }
+      if (conceptShip && requested != null && requested != ShipOrigin.PLEDGE) {
+        return ORIGIN_SET_BY_TYPE;
+      }
+      return null;
     }
   }
 }

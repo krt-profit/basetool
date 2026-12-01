@@ -70,6 +70,34 @@ class ExchangeRelayResponses {
   private final ExchangeQuotas quotas;
 
   /**
+   * Relays a read that takes no parameters and checks the answer.
+   *
+   * @param path the route below {@code /exchange/v1}, the same below the backend's relay prefix
+   * @param responseSchema the answer's schema
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the answer or a problem
+   */
+  @NotNull
+  ResponseEntity<?> read(
+      @NotNull String path,
+      @NotNull String responseSchema,
+      @NotNull HttpServletRequest request,
+      @Nullable String acceptLanguage) {
+    ExchangeRequestContext context = ExchangeRequestContext.of(request);
+    if (context == null) {
+      return failed();
+    }
+    return relayed(
+        relay.forward(
+            HttpMethod.GET, ExchangeController.BACKEND + path, null, context, acceptLanguage),
+        responseSchema,
+        List.of(),
+        context,
+        request);
+  }
+
+  /**
    * Checks the paging parameters, relays a page request and checks the answer.
    *
    * @param path the route below {@code /exchange/v1}
@@ -508,5 +536,29 @@ class ExchangeRelayResponses {
       answer.header(HttpHeaders.RETRY_AFTER, retryAfter);
     }
     return answer.body(problem);
+  }
+
+  /**
+   * Answers that a store the exchange needs is full or unreachable.
+   *
+   * @param code the code
+   * @param detail the detail
+   * @param retryAfterSeconds the {@code Retry-After}
+   * @return {@code 503} with {@code Retry-After}
+   */
+  @NotNull
+  ResponseEntity<?> unavailable(
+      @NotNull String code, @NotNull String detail, long retryAfterSeconds) {
+    ProblemDetail problem =
+        Problems.of(
+            loggingProperties,
+            HttpStatus.SERVICE_UNAVAILABLE,
+            HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+            code,
+            detail);
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
   }
 }

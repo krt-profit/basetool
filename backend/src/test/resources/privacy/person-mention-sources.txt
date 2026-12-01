@@ -307,7 +307,6 @@ exempt-column|ship.insurance
 exempt-column|ship.origin
 exempt-column|ship.pledge_cost_currency
 exempt-column|ship.pledge_id
-exempt-column|ship.production_status
 exempt-column|supply_donation.decline_reason
 exempt-column|supply_donation.status
 exempt-column|supply_need.priority
@@ -331,6 +330,12 @@ exempt-table|game_item_price
 exempt-table|game_item_redirect
 exempt-table|game_item_stat
 exempt-table|jurisdiction
+exempt-table|loaner_matrix_application
+exempt-table|loaner_matrix_revision
+exempt-table|loaner_matrix_row
+exempt-table|loaner_matrix_row_loaner
+exempt-table|loaner_matrix_text
+exempt-table|loaner_pair_override
 exempt-table|manufacturer
 exempt-table|manufacturer_p4k_alias
 exempt-table|manufacturer_scwiki_identity

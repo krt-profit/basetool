@@ -6,7 +6,6 @@ import de.greluc.krt.profit.basetool.conventions.OssLicensePolicy
 import de.greluc.krt.profit.basetool.conventions.ShippedLicenseReport
 import de.greluc.krt.profit.basetool.conventions.backendModuleDirectories
 import de.greluc.krt.profit.basetool.conventions.registerNodeScriptTest
-import java.io.File
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 buildscript {
@@ -22,6 +21,7 @@ buildscript {
 
 plugins {
   id("basetool.spring-app-conventions")
+  id("basetool.app-version-conventions")
   id("basetool.quality-conventions")
   id("basetool.mutation-conventions")
   id("basetool.supply-chain-conventions")
@@ -97,55 +97,6 @@ tasks.register<Test>("resourceProfileTest") {
   )
   outputs.upToDateWhen { false }
 }
-
-val projectVersion = project.version.toString()
-val gitIsReachable =
-  rootDir.resolve(".git").exists() &&
-    (System.getenv("PATH") ?: "").split(File.pathSeparator).any { entry ->
-      entry.isNotBlank() &&
-        sequenceOf("git", "git.exe", "git.cmd").any { name -> File(entry, name).isFile }
-    }
-val gitDescribe =
-  if (gitIsReachable) {
-    providers.exec {
-      commandLine("git", "describe", "--tags", "--always", "--dirty")
-      workingDir = rootDir
-      isIgnoreExitValue = true
-    }
-  } else {
-    null
-  }
-val resolvedAppVersion: Provider<String> =
-  providers
-    .gradleProperty("appVersion")
-    .filter { it.isNotBlank() }
-    .orElse(
-      provider {
-        gitDescribe?.let { describe ->
-          runCatching {
-            describe.result
-              .get()
-              .exitValue
-              .takeIf { it == 0 }
-              ?.let {
-                describe.standardOutput.asText.get().trim().takeIf { out -> out.isNotBlank() }
-              }
-          }
-            .getOrNull()
-        } ?: projectVersion
-      },
-    )
-    .map { it.removePrefix("v") }
-
-springBoot {
-  buildInfo {
-    properties {
-      version.set(resolvedAppVersion)
-    }
-  }
-}
-
-normalization { runtimeClasspath { ignore("META-INF/build-info.properties") } }
 
 dependencies {
   implementation("org.springframework.boot:spring-boot-starter-web")
@@ -936,6 +887,28 @@ val testMissionTemplateDraftJs =
     )
   }
 
+val testMissionPlanningRowsDraftJs =
+  registerNodeScriptTest(
+    "testMissionPlanningRowsDraftJs",
+    "Regression tests for the unit rows of a mission draft: the hint naming a refused ship type survives save and restore (REQ-FE-041).",
+    "scripts/mission-planning-rows-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      fileTree("src/main/resources/static/js") {
+        include(
+          "mission/mission-planning-rows.js",
+          "mission/mission-template-draft.js",
+          "mission/mission-create-draft.js",
+          "mission/mission-draft-rows.js",
+          "kernel/krt-current-option.js",
+          "kernel/krt-form-hint.js",
+        )
+      },
+    )
+  }
+
 val testRefineryEditDraftJs =
   registerNodeScriptTest(
     "testRefineryEditDraftJs",
@@ -1250,6 +1223,47 @@ val testRowFocusJs =
     )
   }
 
+val testRefusedShipTypesJs =
+  registerNodeScriptTest(
+    "testRefusedShipTypesJs",
+    "Regression tests for template units of a ship type missions refuse: the editor chip and the create draft without the type.",
+    "scripts/mission-refused-ship-types.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-refused-ship-types.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
+val testMissionTemplateSourceJs =
+  registerNodeScriptTest(
+    "testMissionTemplateSourceJs",
+    "Regression tests for the template editor's start from a mission: times of day in the viewer's zone and units of a refused ship type without the type.",
+    "scripts/mission-template-source.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-template-source.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/mission/mission-refused-ship-types.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testNotificationBellLabelJs =
   registerNodeScriptTest(
     "testNotificationBellLabelJs",
@@ -1309,6 +1323,105 @@ val testShipTypePickerJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-type-picker.js"),
+    )
+  }
+
+val testHangarListFilterJs =
+  registerNodeScriptTest(
+    "testHangarListFilterJs",
+    "Regression tests for the hangar lists' filter form: the paused search, the instant controls and the empty state's reset, each swapped in place.",
+    "scripts/hangar-list-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list-filter.js"),
+    )
+  }
+
+val testLoanerMatrixJs =
+  registerNodeScriptTest(
+    "testLoanerMatrixJs",
+    "Regression tests for the page Loaner-Matrix: the busy read, a peer change held by unsaved chips, and the message placeholders.",
+    "scripts/loaner-matrix.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
+val testLoanerPairsJs =
+  registerNodeScriptTest(
+    "testLoanerPairsJs",
+    "Regression tests for the tab Paare: a setting written only on a press, and the keyboard and link selection of a granting type.",
+    "scripts/loaner-pairs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
+val testLoanerTextsJs =
+  registerNodeScriptTest(
+    "testLoanerTextsJs",
+    "Regression tests for the loaner texts: an own write keeps the other open editors' unsaved chips, a failed one its own, kept chips save against their version, and a cancel drops its draft.",
+    "scripts/loaner-texts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+  }
+
+val testShipDataConceptJs =
+  registerNodeScriptTest(
+    "testShipDataConceptJs",
+    "Regression tests for the concept-ship override of /ship-data: the press posts state and counter, a saved one toasts and re-renders the list, and opened concept rows survive a list swap.",
+    "scripts/ship-data-concept.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
+    )
+  }
+
+val testShipDataLiveSyncJs =
+  registerNodeScriptTest(
+    "testShipDataLiveSyncJs",
+    "Regression tests for the catalogue room on /ship-data: a catalogue frame re-renders the ship-type list and the manufacturer table, a loaners frame the list alone, a frame waits while the table holds the focus, and an own visibility toggle re-renders its list or table so the frame does not wait.",
+    "scripts/ship-data-live-sync.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
+  }
+
+val testHiddenLoanersJs =
+  registerNodeScriptTest(
+    "testHiddenLoanersJs",
+    "Regression tests for the loaner types a held loaner change set hides: one entry per type with its count, in name order.",
+    "scripts/connected-apps-hidden-loaners.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-hidden-loaners.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
     )
   }
 
@@ -1506,10 +1619,19 @@ tasks.named("check").configure {
     testNumberFormatJs,
     testLocalisedNameJs,
     testRowFocusJs,
+    testRefusedShipTypesJs,
+    testMissionTemplateSourceJs,
     testNotificationBellLabelJs,
     testBlueprintStatsJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
+    testHangarListFilterJs,
+    testLoanerMatrixJs,
+    testLoanerPairsJs,
+    testLoanerTextsJs,
+    testShipDataConceptJs,
+    testShipDataLiveSyncJs,
+    testHiddenLoanersJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,
@@ -1530,6 +1652,7 @@ tasks.named("check").configure {
     testOrderItemDraftsJs,
     testMissionCreateDraftJs,
     testMissionTemplateDraftJs,
+    testMissionPlanningRowsDraftJs,
     testRefineryEditDraftJs,
   )
 }

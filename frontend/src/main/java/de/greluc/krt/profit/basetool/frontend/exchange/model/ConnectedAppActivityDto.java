@@ -26,9 +26,9 @@ import java.time.Instant;
  * Mirror of one recent write of a connected client to the member's data (REQ-XCH-032).
  *
  * @param recordedAt when it was written
- * @param resource {@code BLUEPRINT}, {@code STOCK}, {@code SHIP}, {@code ORG_STOCK} or {@code
- *     REFINERY_ORDER}
- * @param action the journal action, such as {@code BLUEPRINT_ADD} or {@code SHIP_REMOVE}
+ * @param resource {@code BLUEPRINT}, {@code STOCK}, {@code SHIP}, {@code ORG_STOCK}, {@code
+ *     REFINERY_ORDER} or {@code LOANER}
+ * @param action the journal action, such as {@code BLUEPRINT_ADD} or {@code LOANER_HIDE}
  * @param label the entry's name, or {@code null} when it is no longer known
  * @param undone whether the member has undone it
  */

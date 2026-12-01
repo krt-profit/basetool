@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
@@ -88,7 +88,7 @@ class JobOrderLinkedMoneyIndependentRepair {
     editor.recordOutcome(
         JobOrderEdit.audited(
             order,
-            AuditEventType.JOB_ORDER_MONEY_BANK_DECIDED,
+            JobOrderAuditEventType.JOB_ORDER_MONEY_BANK_DECIDED,
             AuditDetails.of("operationId", prior.getOperationId())
                 .with("attemptId", prior.getId())
                 .with("recordedOutsideBank", true)));

@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditChangedFields;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDeletionObserver;
@@ -309,7 +309,7 @@ public class MaterialService {
 
     Material saved = materialRepository.save(material);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_CREATED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_CREATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -339,7 +339,7 @@ public class MaterialService {
     AuditChangedFields changed = changedFields(material, materialDetails);
     if (!changed.isEmpty()) {
       auditRecorder.record(
-          AuditEventType.CATALOGUE_MATERIAL_UPDATED,
+          CatalogueAuditEventType.CATALOGUE_MATERIAL_UPDATED,
           id,
           materialDetails.getName(),
           null,
@@ -404,7 +404,7 @@ public class MaterialService {
     }
     field.set(material, true);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_SET,
         material.getId(),
         material.getName(),
         null,
@@ -434,7 +434,7 @@ public class MaterialService {
     }
     field.set(material, false);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED,
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED,
         id,
         material.getName(),
         null,
@@ -499,6 +499,6 @@ public class MaterialService {
     materialDeletionObserver.beforeMaterialDelete(id);
     materialRepository.delete(material);
     auditRecorder.record(
-        AuditEventType.CATALOGUE_MATERIAL_DELETED, id, material.getName(), null, null);
+        CatalogueAuditEventType.CATALOGUE_MATERIAL_DELETED, id, material.getName(), null, null);
   }
 }

@@ -57,6 +57,9 @@ public final class ExchangeRoutes {
   /** The member's ship feed below {@link #GATEWAY}. */
   public static final String MEMBER_SHIPS = MEMBER + "ships";
 
+  /** The member's loaner feed below {@link #GATEWAY} (REQ-XCH-058, REQ-XCH-060). */
+  public static final String MEMBER_LOANERS = MEMBER + "loaners";
+
   /** The member's patch-change read below {@link #GATEWAY} (REQ-PATCH-050). */
   public static final String MEMBER_PATCH_CHANGE = MEMBER + "patch-change";
 
@@ -68,6 +71,9 @@ public final class ExchangeRoutes {
 
   /** The change-set path below each of the member's feeds. */
   public static final String CHANGES = "/changes";
+
+  /** The loaner matrix below {@link #GATEWAY}, beside the member's routes (REQ-XCH-059). */
+  public static final String LOANER_MATRIX = "/loaner-matrix";
 
   /**
    * The root of the bank route family, which the bank switch gates (REQ-BXCH-006): every path at or
@@ -90,6 +96,7 @@ public final class ExchangeRoutes {
           route(HttpMethod.POST, "/exchange/v1/me/account-check", CONNECT),
           route(HttpMethod.POST, "/exchange/v1/catalog/resolve", ANY),
           route(HttpMethod.GET, "/exchange/v1/catalog/locations", ANY),
+          route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(
               HttpMethod.POST, GATEWAY + MEMBER_BLUEPRINTS + CHANGES, "exchange.blueprints.write"),
@@ -97,6 +104,8 @@ public final class ExchangeRoutes {
           write(HttpMethod.POST, GATEWAY + MEMBER_STOCK + CHANGES, "exchange.stock.write"),
           route(HttpMethod.GET, GATEWAY + MEMBER_SHIPS, "exchange.hangar.read"),
           write(HttpMethod.POST, GATEWAY + MEMBER_SHIPS + CHANGES, "exchange.hangar.write"),
+          route(HttpMethod.GET, GATEWAY + MEMBER_LOANERS, "exchange.hangar.read"),
+          write(HttpMethod.POST, GATEWAY + MEMBER_LOANERS + CHANGES, "exchange.hangar.write"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,

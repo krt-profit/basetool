@@ -31,8 +31,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -154,7 +154,8 @@ class InventoryStockCommandsTest {
     assertThat(survivor).isNotNull();
 
     verify(auditRecorder)
-        .record(eq(AuditEventType.INVENTORY_ITEM_CREATED), any(), any(), eq(MEMBER), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ITEM_CREATED), any(), any(), eq(MEMBER), any());
     verify(checkoutService).mergeStockIfRequested(any(InventoryItem.class), eq(false));
   }
 

@@ -28,8 +28,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the open admin starmap, shops, items and P4K import pages that what they list changed
- * (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global {@link
+ * Tells the open admin starmap, shops, items, P4K import and loaner matrix pages that what they
+ * list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global {@link
  * LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a rolled-back
  * write.
  */
@@ -52,7 +52,30 @@ public class CatalogueAdminLiveSync {
   /** Section of the P4K import page: the open review cases. */
   public static final String REVIEW = "review";
 
+  /**
+   * Section of the loaner matrix page: the tab „Revisionen" with the last read (REQ-HANGAR-026).
+   */
+  public static final String LOANER_REVISIONS = "loaner-revisions";
+
+  /** Section of the loaner matrix page: the tab „Texte" with every text (REQ-HANGAR-029). */
+  public static final String LOANER_TEXTS = "loaner-texts";
+
+  /**
+   * Section of the loaner matrix page: the tab „Paare" with every granting type (REQ-HANGAR-040).
+   */
+  public static final String LOANER_PAIRS = "loaner-pairs";
+
   private final LiveSyncPublisher publisher;
+
+  /**
+   * Announces that the loaner matrix changed: a read of the RSI loaner article ended, whatever it
+   * came to, a text's mapping, a pair override or the revision in force changed. Every tab reads
+   * the matrix: „Revisionen" the open texts and the dry run, „Texte" every text, „Paare" the pairs
+   * the applied revision names.
+   */
+  public void loanerMatrixChanged() {
+    announce(List.of(LOANER_REVISIONS, LOANER_TEXTS, LOANER_PAIRS));
+  }
 
   /** Announces that a starmap link, an object's visibility or a storage place on a node changed. */
   public void starmapChanged() {
@@ -69,7 +92,11 @@ public class CatalogueAdminLiveSync {
     announce(List.of(SHOPS, REVIEW));
   }
 
-  /** Announces that an admin hid a game item as not obtainable or offered it again. */
+  /**
+   * Announces that the admin item list changed: an admin hid a game item as not obtainable or
+   * offered it again, a P4K review hid an item, or an APPLY added, changed, retired or brought back
+   * an item.
+   */
   public void itemsChanged() {
     announce(List.of(ITEMS));
   }

@@ -546,11 +546,24 @@ multipart import goes through `krtFetch.submitForm` since FE-SEC-03, and refuses
 `data-max-bytes` before uploading it). Because the action + per-row
 edit buttons live inside the swapped `#hangar-results` fragment they are bound through `krtEvents`
 `data-trigger` delegation (and the live ship-type filter is a delegated document listener) so they
-survive every re-swap. **Ship-data** flips each visibility toggle in place (button label + secondary
-style + dimmed opacity, the hidden input updated so the next toggle sends the opposite value) and the
+survive every re-swap. **Ship-data** writes each visibility toggle through its `krtPageSections` seam
+to the header-gated twin and, after the success, re-renders the ship-type list on its page or the
+manufacturer table through the swaps a `catalogue` frame uses, so the toggling administrator's page
+shows the new state without waiting for that frame; the
 admin reset-all-fitted toasts + closes its modal, all without navigating; its ship-type list pages
 and searches through the `GET /ship-data?fragment=results` swap, like the admin material and
-location lists (`catalogue/catalogue-list.js`, REQ-ADMIN-004). **Personal-inventory**
+location lists (`catalogue/catalogue-list.js`, REQ-ADMIN-004). The concept-ship override
+(REQ-P4K-081) writes through `krtPageSections` to the JSON twin
+`POST /ship-data/ship-types/{id}/concept-override` with its own counter, re-renders the list through
+the same swap with the opened override rows kept, and the backend announces the global
+`CATALOGUE` room after the commit, so every open `/ship-data` and hangar page refreshes and the
+frontend's ship-type caches are evicted; a stale counter opens the conflict confirm. Every
+catalogue trigger that can have changed the column „Loaner" announces `loaners` in the same room
+after its commit, on which every open `/ship-data` page re-renders the list with that column
+(REQ-ADMIN-001, REQ-HANGAR-040); the frontend's caches stay. A `catalogue` frame, which a ship
+type's or a manufacturer's visibility change sends too, also re-renders the manufacturer table
+through the `GET /ship-data?fragment=manufacturers` swap and applies its client-side search again;
+the focus inside it holds the frame back like the focus inside the list. **Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe
@@ -1392,8 +1405,8 @@ is the same either way. Covered topics and their section whitelists:
 | `mission-templates:{orgUnitId}` | list (REQ-MISSION-035) | no | `GET /api/v1/mission-templates?owningOrgUnitId={orgUnitId}` (same gate as the template list) |
 | `hangar-units` (global)  | ships (the unit tab across every unit the viewer sees, ADR-0260)                                                              | no            | authenticated (each viewer re-pulls its own scoped overview)                                          |
 | `blueprints:{userId}`    | list                                                                                                                          | no            | the member whose id it is, and nobody else (local check against the socket's subject, fails closed)   |
-| `catalogue` (global) | catalogue | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007) |
-| `catalogue-admin` (global) | blueprint-aliases (personal import proposals and review decisions, REQ-INV-014), starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution and after an APPLY) |
+| `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007) |
+| `catalogue-admin` (global) | blueprint-aliases (personal import proposals and review decisions, REQ-INV-014), starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016), loaner-revisions, loaner-texts, loaner-pairs (the tabs „Revisionen", „Texte" and „Paare" of the page „Loaner-Matrix", REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-040) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution, after an APPLY, and with all three loaner sections after a read of the RSI loaner article, a text mapping, a pair override, a change of the revision in force, a ship-type merge, and a concept-ship override or P4K write that changed what the tabs show, REQ-HANGAR-040) |
 | `patch-change` (global) | history (the admin patch-change page's history and its form's previous values, REQ-PATCH-008, and the member's admin tab „Home Location", REQ-PATCH-022) | no | `ROLE_ADMIN` (local check; the backend publishes it after a trigger or a label correction, REQ-PATCH-008, and after a relocation or an early end of the home-location phase, REQ-PATCH-029) |
 | `supply-needs` (global) | needs, mine, stats (`/supply/needs`, `/supply/donations/mine` and `/supply/stats`, REQ-SUP-018) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
 | `supply-donations:{orgUnitId}` | donations (`/supply/donations/incoming` of one receiving unit, REQ-SUP-018) | no | `GET /api/v1/supply/donations?orgUnitId={orgUnitId}&size=1` (the unit's donation list, which only its managers and the governing leadership read) |
@@ -1413,6 +1426,12 @@ ship-type or manufacturer visibility change on `/ship-data` announces it after t
 (`CatalogueLiveSync`), so the hangar, mission and template pickers on every frontend instance offer
 the new set at once and the open hangar pages re-pull.
 
+A ship leaving its mission units makes the backend a writer into `mission:{id}` too: after the
+commit `MissionUnitShipRelease` publishes `crew` for every mission whose unit lost the ship — a
+deleted ship, an erased account, a type that became a concept ship (REQ-HANGAR-006) — so an open
+crew board drops the ship without a reload. No browser made that change, so no page sends it; the
+room's subscribe authorization stays the frontend's.
+
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on
 its own writes so the member's other tabs follow, and re-pulls its fragment when the backend reports
@@ -1426,7 +1445,10 @@ The two unit hangar rooms carry the org-unit tab (`/hangar/squadron`, `unitLiveS
 pinned unit it listens to `hangar-unit:{orgUnitId}`, without one to the single `hangar-units` room,
 so the all-units view opens one subscription however many units it spans. Neither page sends on
 them: the backend announces every committed ship change after the commit, to the room of each unit
-the change touched (both units for a move) and once to `hangar-units` (ADR-0260).
+the change touched (both units for a move) and once to `hangar-units` (ADR-0260). A ship type's
+concept mark set or lifted by a catalogue trigger announces the same way, to each unit holding a
+ship of the type, since it moves those ships into or out of the box „Nicht flugbereit"
+(REQ-HANGAR-013).
 
 The `inventory` room is the squadron Lager (#1307/#1309): a single opaque `stock` section stands for
 "the inventory changed". **All** inventory views subscribe and re-pull their own fragment on a peer's
@@ -3351,7 +3373,10 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
   apply dialog) and the applied template with its revision; a revision that changed meanwhile is
   refused on save as stale (`MISSION_TEMPLATE_STALE`), as for a fresh form. Its `finish` hook
   restores that link after the values, because the restored owner's `change` clears it. Both
-  mission adapters read every row through `values()` of `mission/mission-planning-rows.js`. The
+  mission adapters read every row through `draftValues()` of `mission/mission-planning-rows.js`:
+  its field values and the texts it shows, such as the hint „Typ nicht wählbar: …" of a unit that
+  left out a ship type missions refuse (REQ-MISSION-036, REQ-MISSION-037), so a restored row shows
+  the same hint; the create's payload reads `values()`, the field values alone. The
   template editor's rows repeat their field names, so the generic part skips them and its adapter
   (`mission/mission-template-editor.js`, `mission/mission-template-draft.js`) keeps the shown parts
   and the rows of each section, then shows those parts and rebuilds the rows.
@@ -3388,6 +3413,9 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
 - [x] A reload of a half-built new mission template opens the editor with the offer and restores
   its parts and rows; the save then removes the draft, and an existing template opened for editing
   shows no offer and writes no draft.
+- [x] A restored mission create or new-template draft shows the hint „Typ nicht wählbar: …" on each
+  unit that left out a ship type missions refuse, and the create's payload carries no hint
+  (`mission-planning-rows-draft.test.mjs`).
 - [x] A reload of a half-edited refinery order offers the edits back when nobody else changed it;
   the save then removes the draft.
 - [x] When a peer saved meanwhile, the offer says so, and saving the restored edits ends in the
@@ -3425,6 +3453,7 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
 `scripts/order-item-drafts.test.mjs` (`:frontend:testOrderItemDraftsJs`),
 `scripts/mission-create-draft.test.mjs` (`:frontend:testMissionCreateDraftJs`),
 `scripts/mission-template-draft.test.mjs` (`:frontend:testMissionTemplateDraftJs`),
+`scripts/mission-planning-rows-draft.test.mjs` (`:frontend:testMissionPlanningRowsDraftJs`),
 `scripts/refinery-order-edit-draft.test.mjs` (`:frontend:testRefineryEditDraftJs`),
 `DraftScopeAdviceTest`, `RefineryOrderCreateE2eTest#reloadOffersTheUnsavedInputBackAndTheSaveRemovesIt`,
 `JobOrderCreateDraftE2eTest`, `MissionCreateE2eTest#reloadOffersTheMissionDraftBackWithItsPlanningRows`,
@@ -3441,7 +3470,7 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
 `kernel/fragments/draft-offer.html`, `kernel/fragments/sidebar.html` (`data-krt-draft-scope`),
 `kernel/layout/DraftScopeAdvice`, `refinery/refinery-orders-create.js`, `joborder/orders-create.js`,
 `joborder/order-item-drafts.js`, `mission/mission-create.js`, `mission/mission-create-draft.js`,
-`mission/mission-planning-rows.js` (`values`), `mission/mission-draft-rows.js`,
+`mission/mission-planning-rows.js` (`values`, `draftValues`), `mission/mission-draft-rows.js`,
 `mission/mission-templates.js`, `mission/mission-template-editor.js`,
 `mission/mission-template-draft.js`, `mission/fragments/mission-template-editor.html`,
 `inventory/inventory-input.js`, `inventory/inventory-input.html`,

@@ -24,10 +24,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocationMoved;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -51,7 +49,7 @@ class HangarShipRelocation implements ShipRelocation {
   private final HangarRelocationRepository relocations;
   private final LocationRepository locationRepository;
   private final HangarUnitLiveSync unitLiveSync;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
 
   @Override
   @Transactional(readOnly = true)
@@ -66,21 +64,26 @@ class HangarShipRelocation implements ShipRelocation {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public int relocate(
+  public @NotNull ShipRelocationMoved relocate(
       @NotNull UUID owner, @NotNull Instant createdBefore, @NotNull UUID targetLocationId) {
     Location target = locationRepository.getReferenceById(targetLocationId);
-    int moved = 0;
+    int ships = 0;
+    int loaners = 0;
     for (Ship ship : shipRepository.lockAllOwnedByOrderById(owner)) {
       if (HangarRelocationGuard.fromBefore(ship, createdBefore) && !isAt(ship, targetLocationId)) {
         ship.setLocation(target);
-        moved++;
+        if (ship.isLoaner()) {
+          loaners++;
+        } else {
+          ships++;
+        }
       }
     }
-    if (moved > 0) {
+    if (ships + loaners > 0) {
       shipRepository.flush();
     }
     announceLockChange(List.of(owner));
-    return moved;
+    return new ShipRelocationMoved(ships, loaners);
   }
 
   @Override
@@ -88,11 +91,7 @@ class HangarShipRelocation implements ShipRelocation {
     if (owners.isEmpty()) {
       return;
     }
-    for (UUID owner : owners) {
-      liveSync.publishAfterCommit(
-          LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
-          List.of(HangarUnitLiveSync.SHIPS));
-    }
+    owners.forEach(ownLiveSync::shipsChanged);
     unitLiveSync.unitsChanged(relocations.findOrgUnitIdsOfOwners(owners));
   }
 

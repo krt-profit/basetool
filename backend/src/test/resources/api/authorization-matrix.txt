@@ -108,6 +108,19 @@ GET /api/v1/catalog/admin/import/p4k/review-workspace/{caseId} | AdminP4kReviewW
 POST /api/v1/catalog/admin/import/p4k/review-workspace/{caseId}/apply | AdminP4kReviewWorkspaceController#apply | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/catalog/admin/import/p4k/runs | AdminP4kImportReportController#runs | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/catalog/admin/import/p4k/runs/{id}/changes | AdminP4kImportReportController#runChanges | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/catalog/admin/loaner-matrix | AdminLoanerMatrixController#overview | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/catalog/admin/loaner-matrix/pairs | AdminLoanerPairController#loanerPairs | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+PUT /api/v1/catalog/admin/loaner-matrix/pairs | AdminLoanerPairController#setLoanerPairOverride | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+POST /api/v1/catalog/admin/loaner-matrix/read | AdminLoanerMatrixController#read | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+POST /api/v1/catalog/admin/loaner-matrix/revisions/{id}/apply | AdminLoanerMatrixController#apply | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/catalog/admin/loaner-matrix/revisions/{id}/impact | AdminLoanerMatrixController#rollbackImpact | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+POST /api/v1/catalog/admin/loaner-matrix/revisions/{id}/rollback | AdminLoanerMatrixController#rollback | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/catalog/admin/loaner-matrix/ship-types | AdminLoanerMatrixTextController#loanerShipTypes | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/catalog/admin/loaner-matrix/texts | AdminLoanerMatrixTextController#loanerTexts | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+POST /api/v1/catalog/admin/loaner-matrix/texts/confirm | AdminLoanerMatrixTextController#confirmLoanerTexts | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+POST /api/v1/catalog/admin/loaner-matrix/texts/{id}/ignore | AdminLoanerMatrixTextController#ignoreLoanerText | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+PUT /api/v1/catalog/admin/loaner-matrix/texts/{id}/mapping | AdminLoanerMatrixTextController#mapLoanerText | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/catalog/admin/loaner-matrix/waiting | AdminLoanerMatrixController#waiting | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/catalog/admin/manufacturer-wiki-duplicates | ManufacturerWikiIdentityController#listManufacturerWikiDuplicates | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/catalog/admin/manufacturer-wiki-duplicates/{manufacturerId}/primary | ManufacturerWikiIdentityController#chooseManufacturerWikiPrimary | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/catalog/admin/quality-tiers | AdminQualityTierController#listAllQualityTiers | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
@@ -169,6 +182,7 @@ GET /api/v1/exchange/job-orders/create-options | ExchangeJobOrderWriteController
 POST /api/v1/exchange/job-orders/{id}/cancel | ExchangeJobOrderWriteController#cancel | pre=@exchangeGate.allows('exchange.joborders.write', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/job-orders/{id}/comment | ExchangeJobOrderWriteController#comment | pre=@exchangeGate.allows('exchange.joborders.write', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/job-orders/{id}/target | ExchangeJobOrderWriteController#changeTarget | pre=@exchangeGate.allows('exchange.joborders.write', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/loaner-matrix | ExchangeLoanerMatrixController#loanerMatrix | pre=@exchangeGate.allows('exchange.hangar.read', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/me/account-check | ExchangeAccountCheckController#check | pre=@exchangeGate.allows('exchange.connect', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/blueprints | ExchangeBlueprintController#blueprints | pre=@exchangeGate.allows('exchange.blueprints.read', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/me/blueprints/changes | ExchangeBlueprintController#blueprintChanges | pre=@exchangeGate.allows('exchange.blueprints.write', authentication) | url=anyRequest -> authenticated
@@ -176,6 +190,8 @@ POST /api/v1/exchange/me/drafts/blueprints | ExchangeDraftController#blueprints 
 POST /api/v1/exchange/me/drafts/refinery-orders | ExchangeDraftController#refineryOrders | pre=@exchangeGate.allows('exchange.drafts.refinery', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/installation | ExchangeInstallationController#current | pre=@exchangeGate.allows('exchange.connect', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/me/installation | ExchangeInstallationController#label | pre=@exchangeGate.allows('exchange.connect', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/me/loaners | ExchangeLoanerController#loaners | pre=@exchangeGate.allows('exchange.hangar.read', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/me/loaners/changes | ExchangeLoanerController#loanerChanges | pre=@exchangeGate.allows('exchange.hangar.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/org-demand | ExchangeDemandController#orgDemand | pre=@exchangeGate.allows('exchange.demand.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/org-units | ExchangeOrgUnitController#orgUnits | pre=@exchangeGate.allows('exchange.orgunits.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/me/patch-change | ExchangePatchChangeController#patchChange | pre=@exchangeGate.allows('exchange.patch.read', authentication) | url=anyRequest -> authenticated
@@ -202,6 +218,9 @@ POST /api/v1/frequency-types/{id}/activate | FrequencyTypeController#activateFre
 GET /api/v1/game-items | GameItemController#getGameItems | pre=isAuthenticated() and (#orderable or hasAnyRole('ADMIN','LOGISTICIAN','KRT_MEMBER')) | url=anyRequest -> authenticated
 GET /api/v1/game-items/{gameItemId}/blueprints | GameItemController#getBlueprintsForItem | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/game-items/{id}/catalogue | ItemCatalogueDetailsController#get | pre=hasAnyRole('ADMIN','LOGISTICIAN','KRT_MEMBER') | url=anyRequest -> authenticated
+POST /api/v1/hangar/admin/users/{userId}/loaners/bulk-visibility | HangarLoanerController#bulkChangeUserLoanersVisibility | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+PUT /api/v1/hangar/admin/users/{userId}/loaners/{loanerId} | HangarLoanerController#updateUserLoaner | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+PUT /api/v1/hangar/admin/users/{userId}/loaners/{loanerId}/visibility | HangarLoanerController#changeUserLoanerVisibility | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/hangar/admin/users/{userId}/ships | HangarController#getUserShips | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/hangar/admin/users/{userId}/ships | HangarController#addUserShip | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/hangar/admin/users/{userId}/ships/bulk-org-unit | HangarController#bulkChangeUserShipsOrgUnit | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
@@ -210,6 +229,10 @@ DELETE /api/v1/hangar/admin/users/{userId}/ships/{shipId} | HangarController#del
 PUT /api/v1/hangar/admin/users/{userId}/ships/{shipId} | HangarController#updateUserShip | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/hangar/admin/users/{userId}/ships/{shipId}/org-unit | HangarController#changeUserShipOrgUnit | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/hangar/import/ships | HangarController#importShips | pre=isAuthenticated() | url=POST /api/v1/hangar/import/ships -> authenticated
+GET /api/v1/hangar/loaner-grants | HangarLoanerController#getLoanerGrants | pre=hasAnyAuthority('HANGAR_READ','HANGAR_WRITE','ROLE_ADMIN') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
+POST /api/v1/hangar/loaners/bulk-visibility | HangarLoanerController#bulkChangeMyLoanersVisibility | pre=hasAnyAuthority('HANGAR_READ','HANGAR_WRITE','ROLE_ADMIN') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
+PUT /api/v1/hangar/loaners/{id} | HangarLoanerController#updateMyLoaner | pre=isAuthenticated() and @hangarAccessPolicy.canEditShip(#id) | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
+PUT /api/v1/hangar/loaners/{id}/visibility | HangarLoanerController#changeMyLoanerVisibility | pre=isAuthenticated() and @hangarAccessPolicy.canEditShip(#id) | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
 GET /api/v1/hangar/my-ships | HangarController#getMyShips | pre=isAuthenticated() | url=GET /api/v1/hangar/my-ships -> authenticated
 GET /api/v1/hangar/my-ships/readiness | HangarController#getMyReadiness | pre=isAuthenticated() | url=GET /api/v1/hangar/my-ships/readiness -> authenticated
 DELETE /api/v1/hangar/ships | HangarController#deleteAllMyShips | pre=hasAuthority('HANGAR_WRITE') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
@@ -221,6 +244,7 @@ POST /api/v1/hangar/ships/reset-fitted | HangarController#resetAllFittedStatus |
 DELETE /api/v1/hangar/ships/{id} | HangarController#deleteMyShip | pre=isAuthenticated() and @hangarAccessPolicy.canEditShip(#id) | url=DELETE /api/v1/hangar/ships/* -> authenticated
 PUT /api/v1/hangar/ships/{id} | HangarController#updateMyShip | pre=isAuthenticated() and @hangarAccessPolicy.canEditShip(#id) | url=PUT /api/v1/hangar/ships/* -> authenticated
 PUT /api/v1/hangar/ships/{id}/org-unit | HangarController#changeMyShipOrgUnit | pre=isAuthenticated() and @hangarAccessPolicy.canEditShip(#id) | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
+GET /api/v1/hangar/squadron-concept-ships | HangarController#getSquadronConceptShips | pre=hasAnyAuthority('HANGAR_READ','HANGAR_WRITE','ROLE_ADMIN') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
 GET /api/v1/hangar/squadron-overview | HangarController#getSquadronOverview | pre=hasAnyAuthority('HANGAR_READ','HANGAR_WRITE','ROLE_ADMIN') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
 GET /api/v1/hangar/units/{orgUnitId}/overview-access | HangarController#unitOverviewAccess | pre=hasAnyAuthority('HANGAR_READ','HANGAR_WRITE','ROLE_ADMIN') | url=/api/v1/hangar/** -> hasAnyAuthority(HANGAR_READ,HANGAR_WRITE,ROLE_ADMIN)
 POST /api/v1/inventory | InventoryItemController#createInventoryItem | pre=hasAnyRole('ADMIN','LOGISTICIAN','KRT_MEMBER') | url=/api/v1/inventory -> hasAnyAuthority(ROLE_ADMIN,ROLE_KRT_MEMBER,ROLE_LOGISTICIAN)
@@ -649,7 +673,9 @@ GET /api/v1/settings | SystemSettingController#getAllSettings | pre=hasRole('ADM
 GET /api/v1/settings/{key} | SystemSettingController#getSetting | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/settings/{key} | SystemSettingController#updateSetting | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/ship-types | ShipTypeController#getAllShipTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/ship-types/loaner-pairs | ShipTypeController#getLoanerPairs | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/ship-types/{id} | ShipTypeController#getShipType | pre=isAuthenticated() | url=anyRequest -> authenticated
+PUT /api/v1/ship-types/{id}/concept-override | ShipTypeController#updateConceptOverride | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/ship-types/{id}/visibility | ShipTypeController#updateShipTypeVisibility | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/space-stations | SpaceStationController#getAllSpaceStations | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/space-stations/{id} | SpaceStationController#getSpaceStation | pre=hasRole('ADMIN') | url=anyRequest -> authenticated

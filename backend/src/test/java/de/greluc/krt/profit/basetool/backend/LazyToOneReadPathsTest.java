@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeListing;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeService;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -209,7 +210,7 @@ class LazyToOneReadPathsTest {
     assertThat(shipTypeService.getShipType(seed.shipTypeId).manufacturer().name())
         .startsWith("Lazy Works");
     shipTypeService
-        .getAllShipTypes(PageRequest.of(0, 500), true)
+        .getAllShipTypes(PageRequest.of(0, 500), ShipTypeListing.ALL)
         .forEach(t -> {
           if (t.manufacturer() != null) {
             assertThat(t.manufacturer().name()).isNotNull();

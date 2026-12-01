@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import java.util.List;
@@ -169,7 +169,7 @@ class SupplyUnitSettingServiceTest {
     assertThat(dto.canManage()).isTrue();
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.SUPPLY_UNIT_SETTING_CHANGED),
+            eq(SupplyAuditEventType.SUPPLY_UNIT_SETTING_CHANGED),
             eq(raising.getId()),
             eq("Zulu"),
             eq(null),

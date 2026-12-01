@@ -28,6 +28,12 @@ import org.jetbrains.annotations.Nullable;
  * @param locationName the ship's location, or {@code null} when it has none
  * @param fitted whether the ship is fitted
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023)
+ * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035); its granting type is
+ *     never named here
  */
 public record SquadronShipDetailDto(
-    String ownerName, @Nullable String locationName, boolean fitted, boolean relocationPending) {}
+    String ownerName,
+    @Nullable String locationName,
+    boolean fitted,
+    boolean relocationPending,
+    boolean loaner) {}

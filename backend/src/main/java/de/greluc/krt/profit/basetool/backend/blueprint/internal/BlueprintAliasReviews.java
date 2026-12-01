@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -96,11 +96,11 @@ public class BlueprintAliasReviews {
       details.with("product", target.productKey());
     }
     int affected = reviews.closeCandidate(id, published);
-    AuditEventType event =
+    BlueprintAuditEventType event =
         switch (request.decision()) {
-          case APPROVE -> AuditEventType.BLUEPRINT_ALIAS_APPROVED;
-          case REJECT -> AuditEventType.BLUEPRINT_ALIAS_REJECTED;
-          case RETARGET -> AuditEventType.BLUEPRINT_ALIAS_RETARGETED;
+          case APPROVE -> BlueprintAuditEventType.BLUEPRINT_ALIAS_APPROVED;
+          case REJECT -> BlueprintAuditEventType.BLUEPRINT_ALIAS_REJECTED;
+          case RETARGET -> BlueprintAuditEventType.BLUEPRINT_ALIAS_RETARGETED;
         };
     auditRecorder.record(event, id, null, null, details.with("affectedProposals", affected));
     changed();

@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -46,8 +49,10 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -277,6 +282,78 @@ class ExchangeResolveControllerTest {
   }
 
   @Test
+  void aShipTypeEntryTellsWhetherAMemberMayHoldItAndItsStatus() throws Exception {
+    ShipType flightReady = shipType("Xch Status Flight Ready", true, false);
+    ShipType hidden = shipType("Xch Status Hidden", true, false);
+    hidden.setHidden(true);
+    ShipType retired = shipType("Xch Status Retired", true, false);
+    retired.setP4kDeletedAt(Instant.now());
+    ShipType concept = shipType("Xch Status Concept", false, true);
+    ShipType conceptInTheFiles = shipType("Xch Status Concept With Guid", true, true);
+    ShipType hiddenConcept = shipType("Xch Status Hidden Concept", false, true);
+    hiddenConcept.setHidden(true);
+    ShipType notInGame = shipType("Xch Status Not In Game", false, false);
+    shipTypeRepository.saveAllAndFlush(List.of(hidden, retired, hiddenConcept));
+    String body =
+        """
+        {"kind":"SHIP_TYPE","refs":[{"bt":"%s"},{"bt":"%s"},{"bt":"%s"},{"bt":"%s"},{"bt":"%s"},
+          {"bt":"%s"},{"bt":"%s"}]}
+        """
+            .formatted(
+                flightReady.getId(),
+                hidden.getId(),
+                retired.getId(),
+                concept.getId(),
+                conceptInTheFiles.getId(),
+                hiddenConcept.getId(),
+                notInGame.getId());
+
+    String answer =
+        mockMvc
+            .perform(relayed(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.results[0].ref.holdable").value(true))
+            .andExpect(jsonPath("$.results[0].ref.typeStatus").value("FLIGHT_READY"))
+            .andExpect(jsonPath("$.results[1].ref.holdable").value(false))
+            .andExpect(jsonPath("$.results[1].ref.typeStatus").value("FLIGHT_READY"))
+            .andExpect(jsonPath("$.results[2].ref.holdable").value(false))
+            .andExpect(jsonPath("$.results[2].ref.typeStatus").value("FLIGHT_READY"))
+            .andExpect(jsonPath("$.results[3].ref.holdable").value(true))
+            .andExpect(jsonPath("$.results[3].ref.typeStatus").value("CONCEPT_SHIP"))
+            .andExpect(jsonPath("$.results[4].ref.holdable").value(true))
+            .andExpect(jsonPath("$.results[4].ref.typeStatus").value("CONCEPT_SHIP"))
+            .andExpect(jsonPath("$.results[5].ref.holdable").value(false))
+            .andExpect(jsonPath("$.results[5].ref.typeStatus").value("CONCEPT_SHIP"))
+            .andExpect(jsonPath("$.results[6].ref.holdable").value(false))
+            .andExpect(jsonPath("$.results[6].ref.typeStatus").value("NOT_IN_GAME"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    ExchangePublishedSchemas.assertMatches("resolve-response.schema.json", answer, body);
+  }
+
+  @Test
+  void theCandidatesOfAnAmbiguousShipTypeCarryTheirStatusAndOtherKindsCarryNone() throws Exception {
+    shipType("Xch-Status Twin", true, false);
+    shipType("Xch Status Twin", false, true);
+
+    mockMvc
+        .perform(relayed("{\"kind\":\"SHIP_TYPE\",\"refs\":[{\"name\":\"XCH_STATUS_TWIN\"}]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].status").value("ambiguous"))
+        .andExpect(
+            jsonPath("$.results[0].candidates[*].typeStatus")
+                .value(containsInAnyOrder("FLIGHT_READY", "CONCEPT_SHIP")))
+        .andExpect(jsonPath("$.results[0].candidates[*].holdable").value(contains(true, true)));
+    mockMvc
+        .perform(relayed("{\"kind\":\"ITEM\",\"refs\":[{\"name\":\"Xch Resolve Widget\"}]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].ref.holdable").doesNotExist())
+        .andExpect(jsonPath("$.results[0].ref.typeStatus").doesNotExist());
+  }
+
+  @Test
   void anItemNameLongerThanTheContractAllowsIsCutToItsLength() throws Exception {
     GameItem longest =
         gameItemRepository.saveAndFlush(item(atStoredLength("Xch Longest Item "), null));
@@ -397,6 +474,27 @@ class ExchangeResolveControllerTest {
    */
   private static @NotNull JwtRequestPostProcessor gateway() {
     return jwt().jwt(token -> token.subject(GATEWAY).claim("azp", "test-ingest-gateway"));
+  }
+
+  /**
+   * Saves a ship type, gives it a P4K GUID when the game files list it and marks it a concept ship
+   * through the administrator's override.
+   *
+   * @param name the type's catalogue name
+   * @param inTheGameFiles whether it holds a P4K GUID
+   * @param conceptShip whether the override marks it a concept ship
+   * @return the saved ship type, as the database holds it
+   */
+  private @NotNull ShipType shipType(
+      @NotNull String name, boolean inTheGameFiles, boolean conceptShip) {
+    ShipType shipType = new ShipType();
+    shipType.setName(name);
+    shipType.setP4kUuid(inTheGameFiles ? UUID.randomUUID() : null);
+    UUID id = shipTypeRepository.saveAndFlush(shipType).getId();
+    if (conceptShip) {
+      shipTypeRepository.changeConceptOverrideIfVersionMatches(id, ConceptOverride.CONCEPT_SHIP, 0);
+    }
+    return shipTypeRepository.findById(id).orElseThrow();
   }
 
   /**

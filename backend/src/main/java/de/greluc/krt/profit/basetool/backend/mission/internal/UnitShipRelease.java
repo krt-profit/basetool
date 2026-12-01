@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import java.util.Set;
@@ -27,10 +28,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One mission unit letting go of a ship that is about to be deleted, with the scalars its notice
+ * One mission unit letting go of a ship that leaves its missions, with the scalars its notice
  * (REQ-HANGAR-006) and its {@code MISSION_UNIT_UPDATED} audit row name.
  *
- * <p>Built from a loaded unit on a single ship delete, or read as a JPQL projection by {@link
+ * <p>Built from a loaded unit for a single ship, or read as a JPQL projection by {@link
  * MissionUnitRepository#findShipReleasesByShipOwnerId(UUID)} on the account deletion, which must
  * not load a ship or a unit.
  *
@@ -60,7 +61,7 @@ public record UnitShipRelease(
    * Captures what a loaded unit names before its ship is cleared.
    *
    * @param unit the unit that still carries the ship
-   * @param shipId the ship about to be deleted
+   * @param shipId the ship that leaves the unit
    * @return the release of that unit
    */
   static @NotNull UnitShipRelease of(@NotNull MissionUnit unit, @NotNull UUID shipId) {
@@ -82,6 +83,16 @@ public record UnitShipRelease(
    * @return {@code true} for a {@code COMPLETED} or {@code CANCELLED} mission
    */
   boolean missionFinished() {
+    return isFinished(missionStatus);
+  }
+
+  /**
+   * Whether a mission status is a finished one, after which a lost ship leaves no gap.
+   *
+   * @param missionStatus the mission's status code, or {@code null}
+   * @return {@code true} for {@code COMPLETED} and {@code CANCELLED}
+   */
+  static boolean isFinished(@Nullable String missionStatus) {
     return missionStatus != null && FINISHED_STATUSES.contains(missionStatus);
   }
 
@@ -94,10 +105,36 @@ public record UnitShipRelease(
    */
   @NotNull
   UnitShipRelease withoutResponsible(@NotNull UUID memberId) {
+    return replacingResponsible(memberId, null);
+  }
+
+  /**
+   * Returns this release with the merge's target as its responsible member when that member is the
+   * merge's source, since the merge moves the source's unit responsibilities onto the target later
+   * in its transaction (REQ-HANGAR-041).
+   *
+   * @param merge the account merge the ship leaves in
+   * @return this release, or a copy whose {@link #responsibleUserId()} is the merge's target
+   */
+  @NotNull
+  UnitShipRelease withResponsibleMerged(@NotNull AccountMerge merge) {
+    return replacingResponsible(merge.source(), merge.target());
+  }
+
+  /**
+   * Returns this release with {@code replacement} as its responsible member when that member is
+   * {@code memberId}.
+   *
+   * @param memberId the member to replace
+   * @param replacement the member named instead, or {@code null} for none
+   * @return this release, or a copy with the replaced responsible member
+   */
+  @NotNull
+  private UnitShipRelease replacingResponsible(@NotNull UUID memberId, @Nullable UUID replacement) {
     if (!memberId.equals(responsibleUserId)) {
       return this;
     }
     return new UnitShipRelease(
-        unitId, unitName, missionId, missionName, missionStatus, null, shipId, shipTypeName);
+        unitId, unitName, missionId, missionName, missionStatus, replacement, shipId, shipTypeName);
   }
 }

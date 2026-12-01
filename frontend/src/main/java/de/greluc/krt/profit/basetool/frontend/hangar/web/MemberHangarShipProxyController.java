@@ -22,6 +22,9 @@ package de.greluc.krt.profit.basetool.frontend.hangar.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerBulkVisibilityRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerRequestDto;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibilityRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
@@ -46,9 +49,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Frontend proxy of the admin member hangar's writes: add, edit and delete a ship of one member
- * (REQ-HANGAR-011), change the org unit of one or several of its ships (REQ-HANGAR-012) and the
- * origin of several (REQ-HANGAR-018), each through the backend's admin hangar paths and ending in
- * an in-place list swap.
+ * (REQ-HANGAR-011), edit a loaner's location and fitted mark (REQ-HANGAR-042), hide and show
+ * loaners, one at a time and for a selection (REQ-HANGAR-044), change the org unit of one or
+ * several of its ships (REQ-HANGAR-012) and the origin of several (REQ-HANGAR-018), each through
+ * the backend's admin hangar paths and ending in an in-place list swap.
  */
 @Slf4j
 @RestController
@@ -129,6 +133,87 @@ public class MemberHangarShipProxyController {
                   ShipOrigin.nameOf(ShipOrigin.choiceOf(request.origin()))));
           return ResponseEntity.noContent().build();
         });
+  }
+
+  /**
+   * Changes the location and the fitted mark of the member's loaner with the last-seen version
+   * (REQ-HANGAR-042); the member is told by the backend.
+   *
+   * @param userId the member
+   * @param loanerId the loaner
+   * @param request the new location and fitted mark and the version as JSON
+   * @return {@code 204} on success, {@code 422} with code {@code VALIDATION} without a version, or
+   *     the relayed backend {@code problem+json}
+   */
+  @PostMapping(value = "/loaners/{loanerId}/update", headers = "X-Requested-With=XMLHttpRequest")
+  public ResponseEntity<Object> updateLoaner(
+      @PathVariable @NotNull UUID userId,
+      @PathVariable @NotNull UUID loanerId,
+      @RequestBody @Nullable LoanerRequestDto request) {
+    if (request == null || request.version() == null) {
+      return HangarValidationProblem.response();
+    }
+    return relay(
+        log,
+        "update member loaner (ajax)",
+        () -> {
+          hangarClient.updateMemberLoaner(userId, loanerId, request);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Hides or shows the member's loaner (REQ-HANGAR-044); the member is told by the backend.
+   *
+   * @param userId the member
+   * @param loanerId the loaner
+   * @param request whether to hide or show it, as JSON
+   * @return {@code 204} on success, {@code 422} with code {@code VALIDATION} without the flag, or
+   *     the relayed backend {@code problem+json}
+   */
+  @PostMapping(
+      value = "/loaners/{loanerId}/visibility",
+      headers = "X-Requested-With=XMLHttpRequest")
+  public ResponseEntity<Object> changeLoanerVisibility(
+      @PathVariable @NotNull UUID userId,
+      @PathVariable @NotNull UUID loanerId,
+      @RequestBody @Nullable LoanerVisibilityRequestDto request) {
+    if (request == null || request.hidden() == null) {
+      return HangarValidationProblem.response();
+    }
+    return relay(
+        log,
+        "change member loaner visibility (ajax)",
+        () -> {
+          hangarClient.setMemberLoanerVisibility(userId, loanerId, request);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Hides or shows the loaners of a selection of the member's hangar entries (REQ-HANGAR-044); the
+   * member is told once by the backend.
+   *
+   * @param userId the member
+   * @param request the selected entries and whether to hide or show their loaners, as JSON
+   * @return {@code 200} with the changed and skipped counts, {@code 422} with code {@code
+   *     VALIDATION} for an empty selection or without the flag, or the relayed backend {@code
+   *     problem+json}
+   */
+  @PostMapping(value = "/loaners/bulk-visibility", headers = "X-Requested-With=XMLHttpRequest")
+  public ResponseEntity<Object> bulkChangeLoanerVisibility(
+      @PathVariable @NotNull UUID userId,
+      @RequestBody @Nullable LoanerBulkVisibilityRequestDto request) {
+    if (LoanerVisibilityRequests.isIncomplete(request)) {
+      return HangarValidationProblem.response();
+    }
+    return relay(
+        log,
+        "bulk change member loaner visibility (ajax)",
+        () ->
+            ResponseEntity.ok(
+                LoanerVisibilityRequests.orNone(
+                    hangarClient.bulkSetMemberLoanerVisibility(userId, request))));
   }
 
   /**

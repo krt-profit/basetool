@@ -36,21 +36,24 @@ class ExchangeResourceTest {
             ExchangeResource.STOCK, "stock",
             ExchangeResource.SHIP, "ships",
             ExchangeResource.ORG_STOCK, "org-stock",
-            ExchangeResource.REFINERY_ORDER, "refinery-orders");
+            ExchangeResource.REFINERY_ORDER, "refinery-orders",
+            ExchangeResource.LOANER, "loaners");
     Map<ExchangeResource, ExchangeCapability> capabilities =
         Map.of(
             ExchangeResource.BLUEPRINT, ExchangeCapability.BLUEPRINTS_WRITE,
             ExchangeResource.STOCK, ExchangeCapability.STOCK_WRITE,
             ExchangeResource.SHIP, ExchangeCapability.HANGAR_WRITE,
             ExchangeResource.ORG_STOCK, ExchangeCapability.ORGSTOCK_WRITE,
-            ExchangeResource.REFINERY_ORDER, ExchangeCapability.REFINERY_WRITE);
+            ExchangeResource.REFINERY_ORDER, ExchangeCapability.REFINERY_WRITE,
+            ExchangeResource.LOANER, ExchangeCapability.HANGAR_WRITE);
     Map<ExchangeResource, String> tags =
         Map.of(
             ExchangeResource.BLUEPRINT, "blueprint",
             ExchangeResource.STOCK, "stock",
             ExchangeResource.SHIP, "ship",
             ExchangeResource.ORG_STOCK, "org_stock",
-            ExchangeResource.REFINERY_ORDER, "refinery_order");
+            ExchangeResource.REFINERY_ORDER, "refinery_order",
+            ExchangeResource.LOANER, "loaner");
 
     assertThat(capabilities).containsOnlyKeys(Arrays.asList(ExchangeResource.values()));
     for (ExchangeResource resource : ExchangeResource.values()) {
@@ -79,14 +82,15 @@ class ExchangeResourceTest {
             "ORG_STOCK",
             "BANK_REQUEST",
             "REFINERY_ORDER",
-            "JOB_ORDER");
+            "JOB_ORDER",
+            "LOANER");
   }
 
   @Test
   void anyOtherNameMapsToNoResource() {
     for (String name :
         new String[] {
-          null, "", "hangar", "ship", "SHIPS", "blueprint", " stock", "bank-requests"
+          null, "", "hangar", "ship", "SHIPS", "blueprint", " stock", "bank-requests", "loaner"
         }) {
       assertThat(ExchangeResource.fromMassChangeName(name)).as(String.valueOf(name)).isEmpty();
     }

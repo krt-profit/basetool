@@ -31,8 +31,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.PurposeBoundRequests;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -385,7 +385,7 @@ class PurchasingDealServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_CREATED),
+            eq(PurchasingAuditEventType.DEAL_CREATED),
             eq(DEAL_ID),
             eq("Deal 42"),
             ArgumentMatchers.<UUID>isNull(),
@@ -743,7 +743,7 @@ class PurchasingDealServiceTest {
     assertThat(deal.getNeedId()).isEqualTo(NEED_ID);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_UPDATED),
+            eq(PurchasingAuditEventType.DEAL_UPDATED),
             eq(DEAL_ID),
             eq("Deal 42"),
             ArgumentMatchers.<UUID>isNull(),
@@ -822,7 +822,7 @@ class PurchasingDealServiceTest {
     verifyNoInteractions(purposeBoundRequests);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_CANCELLED),
+            eq(PurchasingAuditEventType.DEAL_CANCELLED),
             eq(DEAL_ID),
             eq("Deal 42"),
             ArgumentMatchers.<UUID>isNull(),
@@ -915,7 +915,7 @@ class PurchasingDealServiceTest {
     verify(dealRepository).saveAndFlush(deal);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_CANCELLED),
+            eq(PurchasingAuditEventType.DEAL_CANCELLED),
             eq(DEAL_ID),
             eq("Deal 42"),
             ArgumentMatchers.<UUID>isNull(),

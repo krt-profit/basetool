@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -343,7 +343,7 @@ class SupplyDonationServiceTest {
     verify(stockCommands, never()).earmarkForDonation(any(), any(), anyDouble());
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DONATION_PLEDGED),
+            eq(SupplyAuditEventType.DONATION_PLEDGED),
             eq(saved.getValue().getId()),
             eq("Quantainium"),
             eq(DONOR),
@@ -429,7 +429,8 @@ class SupplyDonationServiceTest {
         .bookIntoPool(eq(HOLDER), eq(unit), any(), eq(4.0), eq(StockBookingReason.DONATION));
     verify(needService).credit(needId, 4.0);
     verify(auditRecorder)
-        .record(eq(AuditEventType.DONATION_RECEIVED), eq(donation.getId()), any(), any(), any());
+        .record(
+            eq(SupplyAuditEventType.DONATION_RECEIVED), eq(donation.getId()), any(), any(), any());
     verify(eventPublisher).publishEvent(any(NoticeEvent.class));
   }
 
@@ -589,7 +590,8 @@ class SupplyDonationServiceTest {
     assertThat(donation.getDeclineReason()).isEqualTo(DeclineReason.WRONG_ITEM);
     verify(stockCommands).releaseDonationEarmark(donation.getId());
     verify(auditRecorder)
-        .record(eq(AuditEventType.DONATION_DECLINED), eq(donation.getId()), any(), any(), any());
+        .record(
+            eq(SupplyAuditEventType.DONATION_DECLINED), eq(donation.getId()), any(), any(), any());
     verify(eventPublisher).publishEvent(any(NoticeEvent.class));
   }
 
@@ -618,7 +620,8 @@ class SupplyDonationServiceTest {
 
     assertThat(donation.getStatus()).isEqualTo(DonationStatus.WITHDRAWN);
     verify(auditRecorder)
-        .record(eq(AuditEventType.DONATION_WITHDRAWN), eq(donation.getId()), any(), any(), any());
+        .record(
+            eq(SupplyAuditEventType.DONATION_WITHDRAWN), eq(donation.getId()), any(), any(), any());
     verify(eventPublisher).publishEvent(any(NoticeEvent.class));
   }
 
@@ -650,7 +653,7 @@ class SupplyDonationServiceTest {
         .bookIntoPool(eq(HOLDER), eq(unit), any(), eq(3.0), eq(StockBookingReason.DONATION));
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DONATION_RECORDED),
+            eq(SupplyAuditEventType.DONATION_RECORDED),
             eq(saved.getValue().getId()),
             any(),
             any(),

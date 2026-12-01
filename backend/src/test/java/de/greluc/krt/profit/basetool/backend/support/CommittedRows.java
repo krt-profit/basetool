@@ -101,6 +101,39 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed mission; its units go with it.
+   *
+   * @param id the mission's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID mission(@NotNull UUID id) {
+    return record(Table.MISSION, id);
+  }
+
+  /**
+   * Records a committed exchange client; its consents, installations and journal go with it.
+   *
+   * @param id the client's row id
+   * @return the same id
+   */
+  @NotNull
+  public UUID exchangeClient(@NotNull UUID id) {
+    return record(Table.EXCHANGE_CLIENT, id);
+  }
+
+  /**
+   * Records a committed ship type; the ships of it and its catalogue references go with it.
+   *
+   * @param id the ship type's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID shipType(@NotNull UUID id) {
+    return record(Table.SHIP_TYPE, id);
+  }
+
+  /**
    * Records a committed material.
    *
    * @param id the material's id
@@ -298,8 +331,11 @@ public final class CommittedRows implements AfterEachCallback {
   @RequiredArgsConstructor
   private enum Table {
     BANK_TRANSACTION("bank_transaction"),
+    MISSION("mission"),
     ORG_UNIT("org_unit"),
     USER("app_user"),
+    EXCHANGE_CLIENT("exchange_client"),
+    SHIP_TYPE("ship_type"),
     MATERIAL("material"),
     GAME_ITEM("game_item"),
     CITY("city"),

@@ -48,10 +48,11 @@ class V343MigrationTest {
   @Test
   void v339ClearsEveryDuplicateGroup_keepsAUniqueGuid_andThenEnforcesUniqueness()
       throws IOException {
-    for (String table :
-        new String[] {"game_item", "ship_type", "manufacturer", "material", "blueprint"}) {
-      jdbcTemplate.execute("DROP INDEX uq_" + table + "_p4k_uuid");
-    }
+    jdbcTemplate.execute("DROP INDEX uq_game_item_p4k_uuid");
+    jdbcTemplate.execute("DROP INDEX uq_ship_type_p4k_uuid");
+    jdbcTemplate.execute("DROP INDEX uq_manufacturer_p4k_uuid");
+    jdbcTemplate.execute("DROP INDEX uq_material_p4k_uuid");
+    jdbcTemplate.execute("DROP INDEX uq_blueprint_p4k_uuid");
     UUID shared = UUID.randomUUID();
     UUID unique = UUID.randomUUID();
     UUID duplicateA = insertMaterial("V343 Lifecure Medsticks", shared);

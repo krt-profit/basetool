@@ -39,6 +39,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -499,7 +500,7 @@ class MissionServiceSectionPatchTest {
     ArgumentCaptor<AuditEventType> typeCaptor = ArgumentCaptor.forClass(AuditEventType.class);
     verify(auditService)
         .record(typeCaptor.capture(), eq(missionId), any(), isNull(), any(CharSequence.class));
-    assertEquals(AuditEventType.MISSION_OWNING_ORG_UNIT_CHANGED, typeCaptor.getValue());
+    assertEquals(MissionAuditEventType.MISSION_OWNING_ORG_UNIT_CHANGED, typeCaptor.getValue());
   }
 
   @Test
@@ -519,7 +520,7 @@ class MissionServiceSectionPatchTest {
     assertEquals(1L, result.getOwningOrgUnitVersion());
     verify(auditService)
         .record(
-            eq(AuditEventType.MISSION_OWNING_ORG_UNIT_CHANGED),
+            eq(MissionAuditEventType.MISSION_OWNING_ORG_UNIT_CHANGED),
             eq(missionId),
             any(),
             isNull(),

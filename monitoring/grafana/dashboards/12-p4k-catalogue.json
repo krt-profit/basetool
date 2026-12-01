@@ -718,6 +718,577 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
+      "id": 16,
+      "panels": [],
+      "title": "Loaner",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Ship types whose concept-ship override on /ship-data forces a verdict their sources do not give; the P4K import report lists them by name. No alert: an override is an administrator's decision. REQ-P4K-081, REQ-OBS-022.",
+      "id": 17,
+      "title": "Concept-ship overrides contradicting the sources",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(basetool_catalogue_concept_overrides_contradicted{job=\"basetool-backend\"})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "The states the page Loaner-Matrix flags, by kind: mapping_resting (confirmed loaner texts whose type is no longer a flight-ready game type), pair_resting (pairs in force on the tab Paare whose loaner is not flight ready or whose granting type is no concept ship), override_covered (own entries the applied revision names by now) and override_no_longer_applies (switched-off pairs the applied or the waiting revision no longer names). No alert; /admin/loaner-matrix/texts and /admin/loaner-matrix/pairs list them. REQ-HANGAR-027, REQ-HANGAR-038, REQ-OBS-011.",
+      "id": 18,
+      "title": "Flagged loaner matrix states",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (kind) (basetool_loaner_matrix_flags{job=\"basetool-backend\"})",
+          "legendFormat": "{{kind}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "How long the waiting revision of the RSI loaner article has waited since its first read, on the series of its reason: open_texts (texts wait for a confirmation) or row_threshold (it drops more than half of the applied revision's rows and waits for an administrator). 0 while none waits; the applied revision stays in force. LoanerMatrixRevisionWaiting fires past 7 days. REQ-HANGAR-033, REQ-OBS-011.",
+      "id": 19,
+      "title": "Waiting loaner matrix revision",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 604800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (reason) (basetool_loaner_matrix_revision_waiting_age_seconds{job=\"basetool-backend\"})",
+          "legendFormat": "{{reason}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "The waiting revision's texts that are neither confirmed nor ignored; the revision applies on its own once this reaches 0 and it drops at most half of the applied revision's rows. Confirm them on /admin/loaner-matrix. REQ-HANGAR-033, REQ-OBS-011.",
+      "id": 20,
+      "title": "Open loaner matrix texts",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(basetool_loaner_matrix_open_texts{job=\"basetool-backend\"})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, concept_mark, revision, mapping, override, pair_override, erasure, ship_type_merge, account_merge, repair) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-HANGAR-041, REQ-OBS-011.",
+      "id": 21,
+      "title": "Loaner changes by trigger",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (trigger, change) (increase(basetool_loaner_changes_total{job=\"basetool-backend\"}[1h]))",
+          "legendFormat": "{{trigger}} {{change}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_loaner_repairs_total: the loaners the daily repair run loaner_reconcile added and removed within 24 hours, by change. Every trigger reconciles in its own transaction, so anything above 0 is a defect, and LoanerDriftRepaired fires on it. REQ-HANGAR-036, REQ-OBS-011.",
+      "id": 22,
+      "title": "Loaner repairs (24h)",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (change) (increase(basetool_loaner_repairs_total{job=\"basetool-backend\"}[24h]))",
+          "legendFormat": "{{change}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_loaner_grants_wait_seconds_count{outcome=\"refused\"}: the member writes that can change loaners and were refused with HANGAR_LOANERS_BUSY within the last hour, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s they wait. LoanerWritesRefused fires above 5 within 15 minutes. REQ-HANGAR-036, REQ-OBS-022.",
+      "id": 23,
+      "title": "Loaner writes refused (1h)",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 6
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(basetool_loaner_grants_wait_seconds_count{job=\"basetool-backend\",outcome=\"refused\"}[1h]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_p4k_loaner_settlements_total: the settlements of the concept marks and loaners a P4K APPLY left for after its commit within 24 hours, by source (apply: right after the commit; repair: the daily loaner repair run making up for a failed or lost one) and outcome. A failure or a repair settlement fires P4kLoanerSettlementMissed. REQ-HANGAR-036, REQ-P4K-081.",
+      "id": 24,
+      "title": "P4K loaner settlements (24h)",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (source, outcome) (increase(basetool_p4k_loaner_settlements_total{job=\"basetool-backend\"}[24h]))",
+          "legendFormat": "{{source}} {{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_p4k_apply_duration_seconds_max{outcome=\"succeeded\"}: the longest committed P4K APPLY of the last 30 days, from the start of its transaction to its commit. The APPLY takes no loaner-grants lock, so members' writes do not wait for it; only one that merges ship-type twins holds the lock from before its first ship-type write to its commit. REQ-OBS-022, REQ-HANGAR-036.",
+      "id": 25,
+      "title": "Longest P4K APPLY (30d)",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(max_over_time(basetool_p4k_apply_duration_seconds_max{job=\"basetool-backend\",outcome=\"succeeded\"}[30d]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "basetool_loaner_grants_wait_seconds: how long the members' writes that can change loaners waited for the shared loaner-grants lock, as the 95th percentile and the maximum over 5 minutes; a wait reaches 1.5 s only when it is refused. REQ-HANGAR-036, REQ-OBS-022.",
+      "id": 26,
+      "title": "Members' loaner lock wait",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(basetool_loaner_grants_wait_seconds_bucket{job=\"basetool-backend\"}[5m])))",
+          "legendFormat": "p95",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(max_over_time(basetool_loaner_grants_wait_seconds_max{job=\"basetool-backend\"}[5m]))",
+          "legendFormat": "max",
+          "refId": "B"
+        }
+      ]
     }
   ]
 }

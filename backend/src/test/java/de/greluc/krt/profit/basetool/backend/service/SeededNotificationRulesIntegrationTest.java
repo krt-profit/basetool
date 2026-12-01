@@ -236,7 +236,7 @@ class SeededNotificationRulesIntegrationTest {
             true,
             SelectorKind.EVENT_RECIPIENT),
         rule(
-            NotificationEventType.HANGAR_SHIP_DELETED_FROM_MISSION,
+            NotificationEventType.HANGAR_SHIP_LEFT_MISSION,
             NotificationType.HANGAR_SHIP_REMOVED_FROM_UNIT,
             true,
             SelectorKind.MISSION_LEADERSHIP,
@@ -261,6 +261,26 @@ class SeededNotificationRulesIntegrationTest {
             NotificationType.HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
             true,
             SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+            NotificationType.HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+            true,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE,
+            NotificationType.HANGAR_CHANGED_BY_CATALOGUE,
+            true,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.HANGAR_POSSIBLE_FORMER_LOANERS,
+            NotificationType.HANGAR_POSSIBLE_FORMER_LOANERS,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.LOANER_MATRIX_REVISION_WAITING,
+            NotificationType.LOANER_MATRIX_REVISION_WAITING,
+            true,
+            SelectorKind.ROLE),
         rule(
             NotificationEventType.BLUEPRINT_CHANGED_BY_ADMIN,
             NotificationType.BLUEPRINT_CHANGED_BY_ADMIN,

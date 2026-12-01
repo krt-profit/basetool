@@ -50,6 +50,10 @@ public interface ShipMapper {
   @Mapping(target = "origin", ignore = true)
   @Mapping(target = "relocationPending", ignore = true)
   @Mapping(target = "withRelocationPending", ignore = true)
+  @Mapping(target = "loanerLinks", ignore = true)
+  @Mapping(target = "withLoanerLinks", ignore = true)
+  @Mapping(target = "loanerHidden", ignore = true)
+  @Mapping(target = "withLoanerHidden", ignore = true)
   ShipDto toDto(Ship ship);
 
   /**
@@ -65,6 +69,10 @@ public interface ShipMapper {
   @Mapping(target = "origin", source = "ship")
   @Mapping(target = "relocationPending", ignore = true)
   @Mapping(target = "withRelocationPending", ignore = true)
+  @Mapping(target = "loanerLinks", ignore = true)
+  @Mapping(target = "withLoanerLinks", ignore = true)
+  @Mapping(target = "loanerHidden", ignore = true)
+  @Mapping(target = "withLoanerHidden", ignore = true)
   ShipDto toOwnerDto(Ship ship);
 
   /**

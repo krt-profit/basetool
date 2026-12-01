@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -207,7 +207,7 @@ public class InventoryStockCommands implements StockCommands {
     orderWrites.assertRow(item);
     InventoryItem saved = inventoryRepository.save(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_CREATED,
+        InventoryAuditEventType.INVENTORY_ITEM_CREATED,
         saved.getId(),
         InventoryAuditLabels.label(saved),
         member,
@@ -435,7 +435,7 @@ public class InventoryStockCommands implements StockCommands {
     orderWrites.assertRow(item);
     InventoryItem saved = inventoryRepository.save(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_CREATED,
+        InventoryAuditEventType.INVENTORY_ITEM_CREATED,
         saved.getId(),
         InventoryAuditLabels.label(saved),
         holder,
@@ -499,7 +499,7 @@ public class InventoryStockCommands implements StockCommands {
     orderWrites.assertRow(target);
     InventoryItem saved = inventoryRepository.save(target);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ITEM_TRANSFERRED,
+        InventoryAuditEventType.INVENTORY_ITEM_TRANSFERRED,
         sourceId,
         sourceLabel,
         holder,
@@ -577,7 +577,7 @@ public class InventoryStockCommands implements StockCommands {
     orderWrites.assertRow(row);
     inventoryRepository.saveAndFlush(row);
     auditRecorder.record(
-        AuditEventType.INVENTORY_ALLOCATION_ADDED,
+        InventoryAuditEventType.INVENTORY_ALLOCATION_ADDED,
         row.getId(),
         InventoryAuditLabels.label(row),
         row.getUser().getId(),
@@ -607,7 +607,7 @@ public class InventoryStockCommands implements StockCommands {
       orderWrites.assertRow(row);
       inventoryRepository.saveAndFlush(row);
       auditRecorder.record(
-          AuditEventType.INVENTORY_ALLOCATION_REMOVED,
+          InventoryAuditEventType.INVENTORY_ALLOCATION_REMOVED,
           row.getId(),
           InventoryAuditLabels.label(row),
           row.getUser().getId(),
@@ -677,7 +677,7 @@ public class InventoryStockCommands implements StockCommands {
       orderWrites.assertRow(row);
       for (InventoryJobOrderAllocation slice : removed) {
         auditRecorder.record(
-            AuditEventType.INVENTORY_ALLOCATION_REMOVED,
+            InventoryAuditEventType.INVENTORY_ALLOCATION_REMOVED,
             row.getId(),
             InventoryAuditLabels.label(row),
             row.getUser().getId(),
@@ -750,7 +750,7 @@ public class InventoryStockCommands implements StockCommands {
     InventoryItem saved = inventoryRepository.save(stockRow);
     InventoryItem merged = checkoutService.mergeStockIfRequested(saved, false);
     auditRecorder.record(
-        AuditEventType.INVENTORY_RECEIVED_FROM_PRODUCTION,
+        InventoryAuditEventType.INVENTORY_RECEIVED_FROM_PRODUCTION,
         merged.getId(),
         InventoryAuditLabels.label(merged),
         owner.getId(),
@@ -805,7 +805,7 @@ public class InventoryStockCommands implements StockCommands {
 
     inventoryRepository.save(item);
     auditRecorder.record(
-        AuditEventType.INVENTORY_RECEIVED_FROM_REFINERY,
+        InventoryAuditEventType.INVENTORY_RECEIVED_FROM_REFINERY,
         item.getId(),
         material.getName() + " @ " + location.getName(),
         assignee.getId(),

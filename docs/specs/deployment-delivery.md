@@ -4298,6 +4298,49 @@ ran may have passed, and the whole cell has to run again. Between 2026-11-26 and
 **Decision:** [ADR-0425](../adr/0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) ·
 **Related:** REQ-OPS-027, ADR-0312, ADR-0310
 
+### REQ-OPS-067 — Every E2E SQL seed applies to the migrated schema the way the stack runs it
+
+A migration that breaks an E2E seed script, or a statement the E2E seeder runs over JDBC, fails
+`:backend:test`, not a later E2E run.
+
+- **Every script.** `E2eSeedSchemaTest` applies every `.sql` file of `frontend/src/e2e/resources`; a
+  new script is covered without editing the test.
+- **The stack's database.** The production PostgreSQL image, initialised by the shipped init
+  scripts with the owner and the DML-only runtime role (REQ-DATA-050, REQ-DATA-051) and migrated by
+  the one-shot migration step as the owner, as `db-backend-dev` and `backend-migrate-dev` do.
+- **The stack's base, in its order.** As the database superuser, in autocommit, one statement after
+  another as `BackendSeeder.seedSql` cuts them (`E2eSeedScript`): the `app_user` row of every
+  account the stack signs in, then the stack's own SQL seeds in order (`E2eStackSeed`, which
+  `E2eStackExtension` seeds from). Every other script runs on a copy of that base, and
+  `<stem>-update.sql` after `<stem>-seed.sql`. What the running backend writes on its own (the
+  baseline roles of REQ-DATA-002, so the stored roles too) and what the stack seeds through the REST
+  API are not rebuilt; a script that reads such a row fails naming its statement.
+- **Twice.** Each script is applied a second time, as a second test class applies it to the same
+  stack.
+- **Named failures.** A statement that fails, or an `INSERT` or `UPDATE` that changes no row on a
+  script's first run, fails the test naming the script, the statement's position and its text.
+- **The seeder's own statements.** Every statement `BackendSeeder` runs over JDBC beside the
+  scripts is fixed text with bound values in `E2eSeedStatement`; none is written inline. Each runs
+  once on a copy of the stack base, in declaration order, bound to the rows the statements before
+  it wrote. A write changes one row, except the role grant and the two job-order writes, whose rows
+  the base does not hold; a failure names the statement and its text.
+
+**Acceptance**
+
+- [x] Every E2E seed script applies to the migrated schema on the stack base, and again
+  (`E2eSeedSchemaTest`).
+- [x] A misspelled column, a write that changes no row and a script that cannot run twice each fail
+  naming the script and the statement (`E2eSeedSchemaTest`, the proofs).
+- [x] `E2eSeedScript` cuts a script as the stack's seeder does, a `;` inside a literal included
+  (`E2eSeedScriptTest`).
+- [x] Every statement of `E2eSeedStatement` runs on the stack base; a misspelled column and a write
+  that misses its row each fail naming the statement (`E2eSeedSchemaTest`, the proofs).
+
+**Enforced by:** `E2eSeedSchemaTest` (`:backend:test`) · `E2eSeedScriptTest` (`:test-support:test`)
+· **Code:** `test-support/src/main/java/de/greluc/krt/profit/basetool/testsupport/e2e/` ·
+`BackendSeeder` · `E2eStackExtension.bringUpAndSeed` · **Runbook:**
+[`docs/e2e-test/README.md`](../e2e-test/README.md) · **Related:** REQ-OPS-057, REQ-DATA-051
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not

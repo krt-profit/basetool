@@ -178,21 +178,21 @@ public class AuditService implements AuditRecorder {
    */
   private static @NotNull AuditEventType purgeEventType(@NotNull AuditDomain domain) {
     return switch (domain) {
-      case INVENTORY -> AuditEventType.INVENTORY_AUDIT_PURGED;
-      case JOB_ORDER -> AuditEventType.JOB_ORDER_AUDIT_PURGED;
-      case REFINERY -> AuditEventType.REFINERY_AUDIT_PURGED;
-      case PERSONAL_INVENTORY -> AuditEventType.PERSONAL_INVENTORY_AUDIT_PURGED;
-      case MISSION -> AuditEventType.MISSION_AUDIT_PURGED;
-      case OPERATION -> AuditEventType.OPERATION_AUDIT_PURGED;
-      case ROLE -> AuditEventType.ROLE_AUDIT_PURGED;
-      case MARKET -> AuditEventType.MARKET_AUDIT_PURGED;
-      case HANGAR -> AuditEventType.HANGAR_AUDIT_PURGED;
-      case BLUEPRINT -> AuditEventType.BLUEPRINT_AUDIT_PURGED;
-      case CONNECTED_APPS -> AuditEventType.CONNECTED_APPS_AUDIT_PURGED;
-      case SUPPLY -> AuditEventType.SUPPLY_AUDIT_PURGED;
-      case PURCHASING -> AuditEventType.PURCHASING_AUDIT_PURGED;
-      case CATALOGUE -> AuditEventType.CATALOGUE_AUDIT_PURGED;
-      case PATCH_CHANGE -> AuditEventType.PATCH_CHANGE_AUDIT_PURGED;
+      case INVENTORY -> InventoryAuditEventType.INVENTORY_AUDIT_PURGED;
+      case JOB_ORDER -> JobOrderAuditEventType.JOB_ORDER_AUDIT_PURGED;
+      case REFINERY -> RefineryAuditEventType.REFINERY_AUDIT_PURGED;
+      case PERSONAL_INVENTORY -> PersonalInventoryAuditEventType.PERSONAL_INVENTORY_AUDIT_PURGED;
+      case MISSION -> MissionAuditEventType.MISSION_AUDIT_PURGED;
+      case OPERATION -> OperationAuditEventType.OPERATION_AUDIT_PURGED;
+      case ROLE -> RoleAuditEventType.ROLE_AUDIT_PURGED;
+      case MARKET -> MarketAuditEventType.MARKET_AUDIT_PURGED;
+      case HANGAR -> HangarAuditEventType.HANGAR_AUDIT_PURGED;
+      case BLUEPRINT -> BlueprintAuditEventType.BLUEPRINT_AUDIT_PURGED;
+      case CONNECTED_APPS -> ConnectedAppsAuditEventType.CONNECTED_APPS_AUDIT_PURGED;
+      case SUPPLY -> SupplyAuditEventType.SUPPLY_AUDIT_PURGED;
+      case PURCHASING -> PurchasingAuditEventType.PURCHASING_AUDIT_PURGED;
+      case CATALOGUE -> CatalogueAuditEventType.CATALOGUE_AUDIT_PURGED;
+      case PATCH_CHANGE -> PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_PURGED;
     };
   }
 

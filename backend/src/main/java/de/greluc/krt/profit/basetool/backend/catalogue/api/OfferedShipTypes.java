@@ -25,11 +25,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The rule which ship types the pickers offer and the guard every write runs on the ship type it
- * sets (REQ-P4K-080): only a ship type the game files list, neither hidden nor retired, is
- * accepted; a write that keeps an entry's current ship type passes whatever that type has become.
+ * The rules which ship types the pickers offer and which a member may hold, and the guards every
+ * write runs on the ship type it sets (REQ-P4K-080): a mission or template write accepts only a
+ * ship type the game files list, neither hidden nor retired nor a concept ship; a hangar write also
+ * accepts a concept ship that is not hidden. A write that keeps an entry's current ship type passes
+ * whatever that type has become.
  *
- * <p>{@link OfferedShipTypeJpql#OFFERED_SHIP} is the query form of {@link #isOffered(ShipType)}.
+ * <p>{@link OfferedShipTypeJpql#OFFERED_SHIP} and {@link OfferedShipTypeJpql#HOLDABLE_SHIP} are the
+ * query forms of {@link #isOffered(ShipType)} and {@link #isHoldable(ShipType)}.
  */
 public final class OfferedShipTypes {
 
@@ -40,10 +43,24 @@ public final class OfferedShipTypes {
    * Whether the pickers offer the ship type.
    *
    * @param shipType the ship type
-   * @return {@code true} when the P4K matched it and it is neither hidden nor retired
+   * @return {@code true} when the P4K matched it, it is neither hidden nor retired and it is no
+   *     concept ship (REQ-P4K-081)
    */
   public static boolean isOffered(@NotNull ShipType shipType) {
-    return !shipType.isHidden() && shipType.getP4kUuid() != null && !shipType.isP4kRetired();
+    return !shipType.isHidden()
+        && shipType.getP4kUuid() != null
+        && !shipType.isP4kRetired()
+        && !ConceptShips.isConceptShip(shipType);
+  }
+
+  /**
+   * Whether a member may hold a ship of the type (REQ-P4K-080, REQ-P4K-081).
+   *
+   * @param shipType the ship type
+   * @return {@code true} when the pickers offer it, or when it is a concept ship that is not hidden
+   */
+  public static boolean isHoldable(@NotNull ShipType shipType) {
+    return isOffered(shipType) || (ConceptShips.isConceptShip(shipType) && !shipType.isHidden());
   }
 
   /**
@@ -61,7 +78,8 @@ public final class OfferedShipTypes {
    *
    * @param shipType the ship type a write sets
    * @return {@code shipType}
-   * @throws ShipTypeNotOfferedException when it is hidden, retired or unknown to the game files
+   * @throws ShipTypeNotOfferedException when it is hidden, retired, unknown to the game files or a
+   *     concept ship
    */
   @Contract("_ -> param1")
   public static @NotNull ShipType requireOffered(@NotNull ShipType shipType) {
@@ -84,9 +102,48 @@ public final class OfferedShipTypes {
   @Contract("_, _ -> param1")
   public static @NotNull ShipType requireOfferedOrCurrent(
       @NotNull ShipType requested, @Nullable ShipType current) {
-    if (current != null && Objects.equals(requested.getId(), current.getId())) {
-      return requested;
+    return isCurrent(requested, current) ? requested : requireOffered(requested);
+  }
+
+  /**
+   * Returns the ship type a hangar write sets when a member may hold it.
+   *
+   * @param shipType the ship type a hangar write sets
+   * @return {@code shipType}
+   * @throws ShipTypeNotOfferedException when it is neither offered nor a concept ship that is not
+   *     hidden
+   */
+  @Contract("_ -> param1")
+  public static @NotNull ShipType requireHoldable(@NotNull ShipType shipType) {
+    if (!isHoldable(shipType)) {
+      throw new ShipTypeNotOfferedException();
     }
-    return requireOffered(requested);
+    return shipType;
+  }
+
+  /**
+   * Returns the ship type a hangar update sets when it is the ship's current type or one a member
+   * may hold, so a ship of a type no member may hold any more stays editable while it keeps it.
+   *
+   * @param requested the ship type the update sets
+   * @param current the ship's type before the update, or {@code null} when it has none
+   * @return {@code requested}
+   * @throws ShipTypeNotOfferedException when the type changes to one no member may hold
+   */
+  @Contract("_, _ -> param1")
+  public static @NotNull ShipType requireHoldableOrCurrent(
+      @NotNull ShipType requested, @Nullable ShipType current) {
+    return isCurrent(requested, current) ? requested : requireHoldable(requested);
+  }
+
+  /**
+   * Whether an update keeps the entry's ship type.
+   *
+   * @param requested the ship type the update sets
+   * @param current the entry's ship type before the update, or {@code null} when it has none
+   * @return {@code true} when both name the same row
+   */
+  private static boolean isCurrent(@NotNull ShipType requested, @Nullable ShipType current) {
+    return current != null && Objects.equals(requested.getId(), current.getId());
   }
 }

@@ -31,5 +31,19 @@ enum HangarChangeCode {
   /** The admin deleted the ship. */
   DELETED,
   /** The admin moved the ship to another org unit or out of one. */
-  ORG_UNIT_CHANGED
+  ORG_UNIT_CHANGED,
+  /** The admin hid the loaner (REQ-HANGAR-044). */
+  HIDDEN,
+  /** The admin showed the hidden loaner again (REQ-HANGAR-044). */
+  SHOWN;
+
+  /**
+   * Returns the code of a hide or a show.
+   *
+   * @param hidden whether the loaner was hidden
+   * @return {@link #HIDDEN} or {@link #SHOWN}
+   */
+  static HangarChangeCode visibility(boolean hidden) {
+    return hidden ? HIDDEN : SHOWN;
+  }
 }

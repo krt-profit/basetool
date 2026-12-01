@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
@@ -94,7 +94,7 @@ public class MissionTimelineService {
         mission -> {
           MissionStep step = newStep(mission, title, meta, nextStepOrderIndex(mission));
           return MissionEdit.audited(
-              AuditEventType.MISSION_STEP_ADDED, AuditDetails.of("step", step.getId()));
+              MissionAuditEventType.MISSION_STEP_ADDED, AuditDetails.of("step", step.getId()));
         });
   }
 
@@ -112,7 +112,7 @@ public class MissionTimelineService {
       @NotNull Mission mission, String title, @Nullable String meta, int orderIndex) {
     MissionStep step = newStep(mission, title, meta, orderIndex);
     auditRecorder.record(
-        AuditEventType.MISSION_STEP_ADDED,
+        MissionAuditEventType.MISSION_STEP_ADDED,
         mission.getId(),
         mission.getName(),
         null,
@@ -148,7 +148,7 @@ public class MissionTimelineService {
           step.setTitle(title == null ? null : title.trim());
           step.setMeta(StringNormalization.trimToNull(meta));
           return MissionEdit.audited(
-              AuditEventType.MISSION_STEP_UPDATED, AuditDetails.of("step", stepId));
+              MissionAuditEventType.MISSION_STEP_UPDATED, AuditDetails.of("step", stepId));
         });
   }
 
@@ -176,7 +176,7 @@ public class MissionTimelineService {
           }
           repackStepOrder(mission);
           return MissionEdit.audited(
-              AuditEventType.MISSION_STEP_REMOVED, AuditDetails.of("step", stepId));
+              MissionAuditEventType.MISSION_STEP_REMOVED, AuditDetails.of("step", stepId));
         });
   }
 
@@ -214,7 +214,8 @@ public class MissionTimelineService {
             Objects.requireNonNull(byId.get(orderedStepIds.get(i))).setOrderIndex(i);
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_STEP_REORDERED, AuditDetails.of("count", existingIds.size()));
+              MissionAuditEventType.MISSION_STEP_REORDERED,
+              AuditDetails.of("count", existingIds.size()));
         });
   }
 
@@ -242,7 +243,7 @@ public class MissionTimelineService {
         mission -> {
           findStep(mission, stepId).setDone(done);
           return MissionEdit.audited(
-              AuditEventType.MISSION_STEP_DONE_CHANGED,
+              MissionAuditEventType.MISSION_STEP_DONE_CHANGED,
               AuditDetails.of("step", stepId).with("done", done));
         });
   }
@@ -272,7 +273,7 @@ public class MissionTimelineService {
           MissionObjective objective =
               newObjective(mission, title, kind, nextObjectiveOrderIndex(mission));
           return MissionEdit.audited(
-              AuditEventType.MISSION_OBJECTIVE_ADDED,
+              MissionAuditEventType.MISSION_OBJECTIVE_ADDED,
               AuditDetails.of("objective", objective.getId()).with("kind", kind));
         });
   }
@@ -291,7 +292,7 @@ public class MissionTimelineService {
       @NotNull Mission mission, String title, @NotNull MissionObjectiveKind kind, int orderIndex) {
     MissionObjective objective = newObjective(mission, title, kind, orderIndex);
     auditRecorder.record(
-        AuditEventType.MISSION_OBJECTIVE_ADDED,
+        MissionAuditEventType.MISSION_OBJECTIVE_ADDED,
         mission.getId(),
         mission.getName(),
         null,
@@ -327,7 +328,7 @@ public class MissionTimelineService {
           objective.setTitle(title == null ? null : title.trim());
           objective.setKind(kind);
           return MissionEdit.audited(
-              AuditEventType.MISSION_OBJECTIVE_UPDATED,
+              MissionAuditEventType.MISSION_OBJECTIVE_UPDATED,
               AuditDetails.of("objective", objectiveId).with("kind", kind));
         });
   }
@@ -356,7 +357,8 @@ public class MissionTimelineService {
           }
           repackObjectiveOrder(mission);
           return MissionEdit.audited(
-              AuditEventType.MISSION_OBJECTIVE_REMOVED, AuditDetails.of("objective", objectiveId));
+              MissionAuditEventType.MISSION_OBJECTIVE_REMOVED,
+              AuditDetails.of("objective", objectiveId));
         });
   }
 
@@ -397,7 +399,7 @@ public class MissionTimelineService {
             Objects.requireNonNull(byId.get(orderedObjectiveIds.get(i))).setOrderIndex(i);
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_OBJECTIVE_REORDERED,
+              MissionAuditEventType.MISSION_OBJECTIVE_REORDERED,
               AuditDetails.of("count", existingIds.size()));
         });
   }

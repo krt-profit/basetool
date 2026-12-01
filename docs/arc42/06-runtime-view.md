@@ -186,8 +186,9 @@ The building blocks are in §5.5; every rule is in
    domain's own services and journals each entry, all in one transaction; the feed triggers record
    the write as `client|<id>|<installation>`.
 6. **Live sync.** After the commit `ExchangeLiveSync` raises the frames the member's pages listen
-   on — Hangar, Blueprints, Lager, and the Materialbörse when an offer changed (§6.4). A ship write
-   also reaches the open unit overviews through `HangarUnitLiveSync` (ADR-0260).
+   on — Hangar, Blueprints, Lager, and the Materialbörse when an offer changed (§6.4); the Hangar
+   frame through the hangar's `HangarLiveSync`, which builds that room for every writer. A ship
+   write also reaches the open unit overviews through `HangarUnitLiveSync` (ADR-0260).
 
 **A refinery order, written directly** (ADR-0351, REQ-XCH-051…056). Beside the draft, a
 client reads the member's own orders from the refinery-order feed and writes them in one change
@@ -439,3 +440,100 @@ Until then the member's rows and ships from before the live time are locked: the
 listener notes every row a writing transaction changes and checks them before the commit, the
 hangar checks its ship writes, and a write the lock forbids answers `409 RELOCATION_PENDING`
 (REQ-PATCH-020…029, [ADR-0383](../adr/0383-a-patch-change-relocation-moves-stock-in-place.md)).
+
+## 6.16 The weekly read of the RSI loaner article
+
+1. **When.** The read runs a week after the last read attempt, scheduled or „Jetzt lesen“, shifted
+   by up to 12 hours by a seed of that attempt, so a restart keeps the instant; an overdue read
+   follows shortly after the start.
+2. **Under the lock.** It waits for the `SyncCoordinator` behind a running catalogue sync or P4K
+   import; an administrator's „Jetzt lesen“ is refused with `409` while the lock is held.
+3. **The request.** `LoanerArticleClient` asks the Help Center API of
+   `support.robertsspaceindustries.com` with the newest revision's `ETag`; a `304` confirms that
+   revision.
+4. **The revision.** A new content hash becomes a kept revision with its rows; a reshaped or failed
+   read changes nothing. The attempt is stored with its outcome, and the open pages „Loaner-Matrix“
+   refresh from the `catalogue-admin` room.
+
+Authority: [REQ-HANGAR-021…026](../specs/hangar-loaner-matrix.md),
+[ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md).
+
+## 6.17 A ship type becomes a concept ship
+
+1. **The trigger.** The administrator's override, an applied matrix revision or a mapping edit of
+   it (6.18), a P4K review that gives or takes a type's GUID, or a ship-type merge moves the
+   concept marks of types and hands every moved type to `ConceptMarkRecorder` in its own
+   transaction. A P4K import only notes the marks its GUIDs moved and commits; a short follow-up
+   transaction right after its commit settles them under the loaner-grants lock, and the daily
+   loaner repair run settles what a failed follow-up left.
+2. **The hangar and the Exchange follow.** The recorder calls every
+   `catalogue.api.ShipTypeStatusObserver` once: the hangar sets the type's ships to `PLEDGE`
+   without a fitted mark and releases them from planned and active missions with the gap notice,
+   and the Exchange re-announces them in the ship feed.
+3. **The loaners follow.** The trigger then calls `catalogue.api.LoanerGrantsObserver` (6.19) and
+   records the totals it returns on its own audit event.
+4. **After the commit.** Each affected member gets one `HANGAR_CHANGED_BY_CATALOGUE`, and the
+   hangar, unit-overview, mission and catalogue pages refresh in place. A type that becomes flight
+   ready again changes no ship; the Exchange still re-announces its ships.
+
+A hangar write that retypes one ship to a concept type, from „Meine Schiffe“, the admin member
+hangar or an Exchange change set, releases it from missions the same way in the write's
+transaction; the mission side never lets a concept ship back in.
+
+Authority: [REQ-P4K-080 and -081](../specs/p4k-catalogue.md),
+[REQ-XCH-017](../specs/external-exchange.md),
+[REQ-HANGAR-006 and -030](../specs/hangar-notifications.md),
+[ADR-0420](../adr/0420-a-concept-ship-may-be-held-but-never-flown.md).
+
+## 6.18 A loaner matrix revision applies
+
+1. **The trigger.** A read keeps a new revision (6.16), an administrator resolves its last open
+   text, or a read finds the article unchanged; each takes the global loaner-grants lock first.
+2. **The judgement.** The pending revision waits while a text of it is open or while it drops more
+   than half of the rows in force; otherwise it applies as a whole.
+3. **The apply.** The revision's granting types without a P4K GUID carry the matrix's mark; every
+   type whose concept mark moves goes through 6.17, and the members' loaners follow through 6.19,
+   in the same transaction.
+4. **Waiting, overrides and rollback.** A waiting revision tells the administrators until one of
+   them applies it. Mapping edits and pair overrides take effect at once, since every read goes
+   through the current ones, and an administrator can put an earlier kept revision in force again
+   after its dry run.
+
+Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-matrix.md),
+[REQ-P4K-081](../specs/p4k-catalogue.md),
+[REQ-ADMIN-001](../specs/admin-catalog-completeness.md),
+[ADR-0419](../adr/0419-the-rsi-loaner-article-is-the-only-loaner-source.md).
+
+## 6.19 The loaners follow a trigger
+
+1. **The locks.** A catalogue trigger holds the global loaner-grants lock exclusively for its own
+   short transaction; a P4K import holds it only after its commit, in its settlement. Every write
+   that can change a member's loaners takes it shared, waiting at most 1.5 s and otherwise refused
+   with `409 HANGAR_LOANERS_BUSY`, then the members' loaner locks, before any ship row
+   ([backend-concurrency](../agents/backend-concurrency.md), ADR-0421 amendment 1).
+2. **The reconcile.** `LoanerHoldings` computes what the members' own ships grant through
+   `catalogue.api.LoanerGrants` and applies the difference: a new loaner is inserted, an ended one
+   is removed like a ship with the gap notice, and a kept one's stored granting types are rewritten
+   when they changed. The change log carries each of these into the Exchange's loaner feed. A
+   member's write reconciles that member; a catalogue trigger the owners of the concept types it
+   regranted (step 3) or whose mark it moved, and a ship-type merge every member who holds a loaner
+   or a granting ship (ADR-0421 amendment 3).
+3. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED`, and the hangar pages
+   refresh after the commit. The unit overviews refresh where a held concept type's loaners
+   changed: the trigger compares the concept-ship grants it started from, noted with its lock, with
+   those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2). The loaner matrix pages and the column
+   „Loaner" of `/ship-data` refresh when the trigger wrote the matrix's pairs, settings or names,
+   or when the grants or a ship type's name, P4K GUID or retirement changed since its start
+   (REQ-HANGAR-040, ADR-0421 amendment 3).
+4. **The daily repair.** `loaner_reconcile` runs the same reconcile for every member who holds a
+   loaner or a granting ship and counts what it repairs; a repaired member also refreshes the unit
+   overviews of their concept ships, since the run cannot tell what left the loaners stale
+   (ADR-0421 amendment 3).
+5. **Merges and the import.** The account and ship-type merges drop a loaner the member would hold
+   twice; the hangar import sets aside the possible loaners its file lists and asks the member.
+
+Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
+[REQ-HANGAR-015](../specs/personal-hangar-overview.md),
+[REQ-HANGAR-043](../specs/hangar-notifications.md),
+[REQ-XCH-058…060](../specs/external-exchange.md),
+[ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md).

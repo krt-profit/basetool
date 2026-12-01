@@ -396,8 +396,8 @@ When the in-game ships are selected, the trigger deletes every member's ship who
 `IN_GAME` and not locked (REQ-HANGAR-017) and that was created before the live time (undated
 counts as before). A pledged ship, a ship of unknown origin and a ship whose origin an import or a
 pledge id locked stay. Each ship goes through the ordinary deletion path (`HangarShipRemoval`), so
-`ShipDeletionObserver` releases a mission unit that carried it with its notice; the exchange ship
-feed records the removal under the `patch` source.
+`ShipLeavesMissionsObserver` releases a mission unit that carried it with its notice (cause
+`DELETED`); the exchange ship feed records the removal under the `patch` source.
 
 **Acceptance**
 
@@ -627,7 +627,8 @@ checked (`inventory.api.StockRelocationLock`, implemented by this module). A row
 is never refused; a bulk statement, which flushes no entity, is not seen. The hangar checks a ship
 edit, a unit change and a delete (`hangar.api.ShipRelocationLock`); an officer's fitted reset
 leaves the ships the lock keeps from the caller as they are and counts only the ships it cleared.
-Every such check reads the phase for the write (REQ-PATCH-064).
+A loaner (REQ-HANGAR-042) is a ship row and is locked like a ship, its edit of location and fitted
+mark and its unit change included. Every such check reads the phase for the write (REQ-PATCH-064).
 
 Others see the lock where they meet another member's stock and ships: a locked row, and a stack
 or ship of a pending holder, carries the chip „Umzug ausstehend" with the explanation — in the
@@ -652,7 +653,7 @@ follow without a reload.
   member hangar mark a pending owner's locked ships.
 
 **Enforced by:** `HomeLocationRelocationIntegrationTest`, `InventoryRelocationMarksTest`,
-`HangarRelocationGuardTest`, `HangarServiceTest`, `ShipRepositoryPersonalHangarTest`,
+`HangarRelocationGuardTest`, `HangarFittedResetServiceTest`, `ShipRepositoryPersonalHangarTest`,
 `InventoryRelocationMarkerRenderTest`, `HangarPagePatternRenderTest`,
 `MemberHangarPageControllerTest` · **Code:** `RelocationLocks`, `InventoryRelocationGuard`,
 `InventoryRelocationListener`, `InventorySliceRelocationListener`, `InventoryRelocationMarks`,
@@ -704,13 +705,18 @@ and ships already at the target stay and are not counted (#3253 with its live-ti
 - The exchange stock feed shows a relocated lot as a tombstone for the old key plus an item for the
   new key, which also includes stock already at the target; every entry names the change source
   `patch` with the phase's patch change (REQ-PATCH-007).
+- The member's loaners (REQ-HANGAR-042) move with the ships under the same rule and are counted
+  apart: `PATCH_CHANGE_RELOCATED` carries `ships` for the own ships and `loaners` beside it
+  (`hangar.api.ShipRelocationMoved`).
 
 **Acceptance**
 
 - [x] Rows and ships from before the live time move to the target with a new version; later ones
   and those already there stay; the feed entries carry the `patch` source.
+- [x] The member's loaners move with the ships and are counted apart.
 
-**Enforced by:** `HomeLocationRelocationIntegrationTest` · **Code:**
+**Enforced by:** `HomeLocationRelocationIntegrationTest`, `HangarLoanerEntriesIntegrationTest` ·
+**Code:**
 `inventory.api.StockRelocation`, `InventoryStockRelocation`, `hangar.api.ShipRelocation`,
 `HangarShipRelocation`
 

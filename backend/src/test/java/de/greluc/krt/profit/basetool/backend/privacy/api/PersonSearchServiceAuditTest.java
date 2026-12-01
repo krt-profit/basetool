@@ -24,8 +24,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,8 @@ class PersonSearchServiceAuditTest {
 
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
-        .record(eq(AuditEventType.PERSON_SEARCH_PERFORMED), any(), any(), any(), details.capture());
+        .record(
+            eq(RoleAuditEventType.PERSON_SEARCH_PERFORMED), any(), any(), any(), details.capture());
 
     String payload = details.getValue().toString();
     assertThat(payload).as("the term is somebody's name").doesNotContain(TERM);

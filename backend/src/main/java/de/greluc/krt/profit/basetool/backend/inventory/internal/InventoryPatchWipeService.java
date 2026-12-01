@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeObserver;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeReason;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockPatchWipe;
@@ -109,7 +109,11 @@ public class InventoryPatchWipeService implements StockPatchWipe {
               .with("patchChange", patchChangeId);
       rowsByShare.forEach((share, shareRows) -> details.with(share.countKey(), shareRows.size()));
       auditRecorder.record(
-          AuditEventType.INVENTORY_WIPED_BY_PATCH, patchChangeId, patchLabel, null, details);
+          InventoryAuditEventType.INVENTORY_WIPED_BY_PATCH,
+          patchChangeId,
+          patchLabel,
+          null,
+          details);
       if (removed > 0) {
         liveSyncPublisher.publishAfterCommit(
             LiveSyncTopic.global(LiveSyncTopicClass.INVENTORY_ALL), STOCK_SECTIONS);

@@ -114,10 +114,14 @@ public class NavigationRegistry {
   /** The quick-access-only views that open from a page without being a tab of its tab bar. */
   private static final Map<String, List<String>> PAGE_VIEWS =
       Map.of(
-          "hangar.overview", List.of("hangar.unit"),
-          "storage.overview", List.of("storage.my", "storage.all"),
-          "orders.list", List.of("orders.own", "orders.assigned"),
-          "admin.dataimports", List.of("admin.syncreports.uex", "admin.syncreports.scwiki"));
+          "hangar.overview",
+          List.of("hangar.unit"),
+          "storage.overview",
+          List.of("storage.my", "storage.all"),
+          "orders.list",
+          List.of("orders.own", "orders.assigned"),
+          "admin.dataimports",
+          List.of("admin.syncreports.uex", "admin.syncreports.scwiki", "admin.syncreports.rsi"));
 
   private static final NavigationGate LEITUNG_GATE = NavigationGate.requires(OPEN_LEITUNG);
 
@@ -732,6 +736,9 @@ public class NavigationRegistry {
                 of("admin.missiondata", "/admin/mission-data", "nav.mission_data"),
                 of("admin.locations", "/admin/locations", "nav.locations"),
                 of("admin.shipdata", "/ship-data", "nav.hangar_data"),
+                of("admin.loanermatrix", "/admin/loaner-matrix", "nav.admin.loanerMatrix")
+                    .keywords("palette.keywords.loanerMatrix")
+                    .testId("nav-admin-loaner-matrix"),
                 of("admin.materials", "/admin/materials", "nav.admin.materials"),
                 of("admin.blueprints", "/admin/blueprints", "nav.admin.blueprints"),
                 of("admin.dataimports", "/admin/p4k-import", "nav.admin.dataImports"),
@@ -765,6 +772,9 @@ public class NavigationRegistry {
                         "admin.syncreports.scwiki",
                         "/admin/sync-reports/scwiki",
                         "palette.page.syncScWiki")
+                    .keywords("palette.keywords.syncReports")
+                    .with(PALETTE_ONLY),
+                of("admin.syncreports.rsi", "/admin/sync-reports/rsi", "palette.page.syncRsi")
                     .keywords("palette.keywords.syncReports")
                     .with(PALETTE_ONLY))
             .gate(adminOnly)

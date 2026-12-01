@@ -28,12 +28,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  *
  * @param matrix the ship-matrix model name (e.g. {@code "600i Explorer"}), the primary match key
  * @param name the export's short name or slug (e.g. {@code "600i-explorer"}), the fallback key
- * @param status the production status text (e.g. {@code "Flight-Ready"}, {@code "In-Concept"})
  * @param insurance the insurance text ({@code "LTI"} or {@code "<n>MI"})
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record HangarExtensionShipDto(
     @JsonProperty("matrix") String matrix,
     @JsonProperty("name") String name,
-    @JsonProperty("status") String status,
     @JsonProperty("insurance") String insurance) {}

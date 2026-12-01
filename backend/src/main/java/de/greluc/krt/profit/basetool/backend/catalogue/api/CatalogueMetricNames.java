@@ -61,13 +61,62 @@ public final class CatalogueMetricNames {
    */
   public static final String CATALOGUE_ITEMS_UNOBTAINABLE = "basetool.catalogue.items.unobtainable";
 
+  /**
+   * Untagged gauge {@code basetool_catalogue_concept_overrides_contradicted}: the ship types whose
+   * concept-ship override forces a verdict their sources do not give (REQ-P4K-081).
+   */
+  public static final String CATALOGUE_CONCEPT_OVERRIDES_CONTRADICTED =
+      "basetool.catalogue.concept.overrides.contradicted";
+
+  /**
+   * Gauge {@code basetool_loaner_matrix_flags} — tag {@code kind}: the states of the loaner matrix
+   * the page „Loaner-Matrix" flags, such as {@link #LOANER_FLAG_MAPPING_RESTING} (REQ-HANGAR-027).
+   */
+  public static final String LOANER_MATRIX_FLAGS = "basetool.loaner.matrix.flags";
+
+  /**
+   * Gauge {@code basetool_loaner_matrix_revision_waiting_age_seconds} — tag {@code reason} ({@code
+   * open_texts} or {@code row_threshold}): how long the waiting loaner matrix revision has waited
+   * since its first read, 0 while none waits (REQ-HANGAR-033).
+   */
+  public static final String LOANER_MATRIX_REVISION_WAITING_AGE =
+      "basetool.loaner.matrix.revision.waiting.age";
+
+  /**
+   * Gauge {@code basetool_loaner_matrix_open_texts}: the waiting revision's texts that are neither
+   * confirmed nor ignored, 0 while none waits (REQ-HANGAR-033).
+   */
+  public static final String LOANER_MATRIX_OPEN_TEXTS = "basetool.loaner.matrix.open.texts";
+
+  /** {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the confirmed loaner texts that rest. */
+  public static final String LOANER_FLAG_MAPPING_RESTING = "mapping_resting";
+
+  /**
+   * {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the pairs in force on the tab „Paare" that rest,
+   * their loaner no flight-ready game type or their granting type no concept ship (REQ-HANGAR-038).
+   */
+  public static final String LOANER_FLAG_PAIR_RESTING = "pair_resting";
+
+  /**
+   * {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the pair overrides set to grant that the applied
+   * revision names by now, „Artikel deckt ab" (REQ-HANGAR-038).
+   */
+  public static final String LOANER_FLAG_OVERRIDE_COVERED = "override_covered";
+
+  /**
+   * {@code kind} of {@link #LOANER_MATRIX_FLAGS}: the pair overrides set not to grant that the
+   * applied or the waiting revision no longer names, „Greift nicht mehr" (REQ-HANGAR-038).
+   */
+  public static final String LOANER_FLAG_OVERRIDE_NO_LONGER_APPLIES = "override_no_longer_applies";
+
   /** Counter {@code basetool_sync_events_total} — tags {@code source}, {@code event_type}. */
   public static final String SYNC_EVENTS = "basetool.sync.events";
 
   /**
    * Counter {@code basetool_external_fetch_errors_total} — tags {@code source} ({@link #SOURCE_UEX}
-   * / {@link #SOURCE_SCWIKI}) and {@code reason} ({@link #REASON_FETCH} / {@link #REASON_CENSUS}).
-   * Incremented for upstream fetch/parse errors and incomplete page walks (REQ-OBS-011).
+   * / {@link #SOURCE_SCWIKI} / {@link #SOURCE_RSI}) and {@code reason} ({@link #REASON_FETCH} /
+   * {@link #REASON_CENSUS} / {@link #REASON_RESHAPED}). Incremented for upstream fetch/parse
+   * errors, incomplete page walks and reshaped articles (REQ-OBS-011).
    */
   public static final String EXTERNAL_FETCH_ERRORS = "basetool.external.fetch.errors";
 
@@ -91,6 +140,28 @@ public final class CatalogueMetricNames {
    * P4kRejectionReason#tagValue()} (REQ-P4K-001, REQ-OBS-022).
    */
   public static final String P4K_IMPORT_REJECTED = "basetool.p4k.import.rejected";
+
+  /**
+   * Timer {@code basetool_p4k_apply_duration_seconds} — tag {@code outcome} ({@link
+   * MetricNames#OUTCOME_SUCCEEDED} / {@link MetricNames#OUTCOME_FAILED}): how long a P4K APPLY's
+   * transaction ran, from its start to its commit or rollback (REQ-OBS-022).
+   */
+  public static final String P4K_APPLY_DURATION = "basetool.p4k.apply.duration";
+
+  /**
+   * Counter {@code basetool_p4k_loaner_settlements_total} — tags {@code source} ({@link
+   * #SETTLED_BY_APPLY} / {@link #SETTLED_BY_REPAIR}) and {@code outcome} ({@link
+   * MetricNames#OUTCOME_SUCCEEDED} / {@link MetricNames#OUTCOME_FAILED}): the settlements of the
+   * concept marks and loaners a P4K APPLY left for after its commit (REQ-HANGAR-036); the repair
+   * run counts only a settlement that found marks pending.
+   */
+  public static final String P4K_LOANER_SETTLEMENTS = "basetool.p4k.loaner.settlements";
+
+  /** The {@code source} of the settlement an APPLY runs right after its commit. */
+  public static final String SETTLED_BY_APPLY = "apply";
+
+  /** The {@code source} of a settlement the daily loaner repair run makes up for. */
+  public static final String SETTLED_BY_REPAIR = "repair";
 
   /** Tag key: the external-sync source system ({@code SyncSourceSystem#name()}). */
   public static final String TAG_SOURCE = "source";
@@ -124,11 +195,20 @@ public final class CatalogueMetricNames {
    */
   public static final String REASON_CENSUS = "census";
 
+  /**
+   * {@link MetricNames#TAG_REASON} value on {@link #EXTERNAL_FETCH_ERRORS}: an RSI article body of
+   * another shape than the loaner matrix read accepts (REQ-HANGAR-022).
+   */
+  public static final String REASON_RESHAPED = "reshaped";
+
   /** {@code source} value for the UEX API client ({@link #EXTERNAL_FETCH_ERRORS}). */
   public static final String SOURCE_UEX = "uex";
 
   /** {@code source} value for the Star Citizen Wiki client ({@link #EXTERNAL_FETCH_ERRORS}). */
   public static final String SOURCE_SCWIKI = "scwiki";
+
+  /** {@code source} value for the RSI loaner article client ({@link #EXTERNAL_FETCH_ERRORS}). */
+  public static final String SOURCE_RSI = "rsi";
 
   /** Counter of durable catalogue attempts, tagged by source, aggregate and status. */
   public static final String CATALOGUE_ATTEMPTS = "basetool.catalogue.attempts";

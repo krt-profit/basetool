@@ -1,6 +1,7 @@
 plugins {
   id("idea")
   id("basetool.spring-app-conventions")
+  id("basetool.app-version-conventions")
   id("basetool.quality-conventions")
   id("basetool.mutation-conventions")
   id("basetool.supply-chain-conventions")
@@ -207,6 +208,18 @@ tasks.named<Test>("test") {
   inputs
     .dir(layout.settingsDirectory.dir("docker/postgres/initdb"))
     .withPropertyName("postgresInitScripts")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .files(
+      fileTree(layout.settingsDirectory.dir("frontend/src/e2e/resources")) { include("*.sql") },
+    )
+    .withPropertyName("e2eSeedScripts")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .file(layout.settingsDirectory.file("docker/sandbox/seed.sql"))
+    .withPropertyName("sandboxSeedScript")
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs

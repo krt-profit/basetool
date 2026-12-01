@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -108,7 +108,7 @@ public class ManufacturerWikiIdentityService {
       }
       manufacturer = manufacturerRepository.saveAndFlush(manufacturer);
       auditRecorder.record(
-          AuditEventType.CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED,
+          CatalogueAuditEventType.CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED,
           manufacturer.getId(),
           manufacturer.getName(),
           null,

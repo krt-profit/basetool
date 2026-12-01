@@ -23,19 +23,30 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverride;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisionDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerWaitingReason;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
-import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -46,6 +57,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -100,6 +112,42 @@ class ShipDataPageControllerMvcTest {
       @Nullable String manufacturerNameDe,
       @Nullable String shipTypeNameDe,
       @Nullable String shipTypeDescriptionEn) {
+    stubCatalogue(
+        empty,
+        manufacturerNameDe,
+        shipTypeNameDe,
+        shipTypeDescriptionEn,
+        ShipTypeStatus.FLIGHT_READY,
+        ConceptOverrideDto.AUTOMATIC);
+  }
+
+  /**
+   * Stubs one ship type with a status and a concept-ship override (REQ-P4K-081).
+   *
+   * @param status the ship type's status
+   * @param override the ship type's override
+   */
+  private void stubConceptShipType(ShipTypeStatus status, ConceptOverrideDto override) {
+    stubCatalogue(false, null, null, "English ship description", status, override);
+  }
+
+  /**
+   * Stubs the catalogues with every variable part of the ship type.
+   *
+   * @param empty whether both catalogues come back empty
+   * @param manufacturerNameDe the manufacturer's German name, or {@code null}
+   * @param shipTypeNameDe the ship type's German name, or {@code null}
+   * @param shipTypeDescriptionEn the ship type's English description, or {@code null}
+   * @param status the ship type's status
+   * @param override the ship type's concept-ship override
+   */
+  private void stubCatalogue(
+      boolean empty,
+      @Nullable String manufacturerNameDe,
+      @Nullable String shipTypeNameDe,
+      @Nullable String shipTypeDescriptionEn,
+      ShipTypeStatus status,
+      ConceptOverrideDto override) {
     ManufacturerDto manufacturer =
         new ManufacturerDto(
             UUID.randomUUID(),
@@ -125,7 +173,9 @@ class ShipDataPageControllerMvcTest {
             false,
             shipTypeNameDe,
             shipTypeDescriptionEn != null,
-            false);
+            status == ShipTypeStatus.NOT_IN_GAME,
+            status,
+            override);
     List<ManufacturerDto> manufacturers = empty ? List.of() : List.of(manufacturer);
     List<ShipTypeDto> shipTypes = empty ? List.of() : List.of(shipType);
     PageResponse<ManufacturerDto> manufacturersPage =
@@ -169,7 +219,6 @@ class ShipDataPageControllerMvcTest {
         .andExpect(content().string(containsString("value=\"Avenger Titan\"")))
         .andExpect(content().string(containsString("value=\"Aegis Dynamics\"")))
         .andExpect(content().string(containsString("src=\"/js/catalogue/ship-data.js\"")))
-        .andExpect(PageStylesheets.content(containsString(".sd-row--hidden")))
         .andExpect(content().string(containsString("</html>")));
   }
 
@@ -282,7 +331,8 @@ class ShipDataPageControllerMvcTest {
         .contains("id=\"shipTypesTable\" class=\"data-table data-table--stack\"")
         .contains("id=\"manufacturersTable\" class=\"data-table data-table--stack\"")
         .contains("class=\"btn btn-ghost btn-xs\"")
-        .contains("sd-row--hidden")
+        .contains("class=\"is-hidden-entry\"")
+        .contains("class=\"chip chip--muted row-hidden-chip\"")
         .doesNotContain("krtm-")
         .doesNotContain("hud-box")
         .doesNotContain("class=\"greeting")
@@ -350,6 +400,7 @@ class ShipDataPageControllerMvcTest {
         .contains("href=\"/ship-data?query=Cut&amp;page=1&amp;size=25\"")
         .contains("Cutlass Black")
         .contains("data-testid=\"toolbar-search-manufacturers\"")
+        .contains("id=\"manufacturers-results\"")
         .contains("data-testid=\"manufacturer-row\"");
   }
 
@@ -380,6 +431,41 @@ class ShipDataPageControllerMvcTest {
   }
 
   /**
+   * The manufacturers fragment renders the manufacturer table alone, with each row's hidden mark
+   * and visibility toggle, and reads no ship type (REQ-ADMIN-001).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theManufacturersFragmentRendersTheManufacturerTableOnly() throws Exception {
+    stubCatalogue(false);
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data").param("fragment", "manufacturers"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("catalogue/ship-data :: manufacturersResults"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("id=\"manufacturersTable\"")
+        .contains("data-testid=\"manufacturer-row\"")
+        .contains("data-testid=\"manufacturer-hidden\"")
+        .contains("action=\"/ship-data/manufacturers/")
+        .doesNotContain("ship-type-row")
+        .doesNotContain("<html");
+    verify(backendApiClient, never()).get(eq(LIST_TEMPLATE), anyTypeRef(), eq(0), eq(25));
+    verify(backendApiClient, never())
+        .get(
+            eq("/api/v1/ship-types?size=1000&sort=name,asc&includeHidden=true&page={page}"),
+            anyTypeRef(),
+            eq(0));
+  }
+
+  /**
    * Empty catalogues show the empty state instead of a headless table.
    *
    * @throws Exception if the request fails
@@ -399,5 +485,237 @@ class ShipDataPageControllerMvcTest {
 
     assertThat(html.split("data-testid=\"empty-state\"", -1)).hasSize(3);
     assertThat(html).doesNotContain(" id=\"shipTypesTable\"").doesNotContain("colspan");
+  }
+
+  /**
+   * A member sees a concept ship's chip but neither the chevron nor the override row (REQ-P4K-081).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberSeesTheConceptChipButNoOverrideRow() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"type-status-concept-ship\"")
+        .contains(">Konzeptschiff</span>")
+        .doesNotContain("ship-type-concept-toggle")
+        .doesNotContain("ship-type-concept-row")
+        .doesNotContain("Widerspricht den Quellen");
+  }
+
+  /**
+   * An administrator sees the chevron and, in the row it opens, the override with its counter, the
+   * sources line and the disagreement chip, also in the swapped results fragment (REQ-P4K-081).
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminSeesTheOverrideRowWithItsSourcesAndTheDisagreement() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false));
+
+    for (String fragment : List.of("", "results")) {
+      String html =
+          mockMvc
+              .perform(get("/ship-data").param("fragment", fragment))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+
+      assertThat(html)
+          .contains("data-testid=\"ship-type-concept-toggle\"")
+          .containsPattern(
+              "<tr class=\"detail-row"
+                  + " sd-concept\"[^>]*hidden[^>]*data-testid=\"ship-type-concept-row\"")
+          .containsPattern("(?s)<tbody>.*ship-type-row.*ship-type-concept-row.*</tbody>")
+          .doesNotContain("<tbody class=")
+          .contains("data-version=\"3\"")
+          .containsPattern(
+              "class=\"krt-segmented krt-segmented--sm krt-segmented--stack\" role=\"group\"[^>]*"
+                  + "aria-label=\"Konzeptschiff: Avenger Titan\"")
+          .containsPattern(
+              "data-trigger=\"shipdata-concept-setting\" data-value=\"CONCEPT_SHIP\"\\s+"
+                  + "aria-pressed=\"true\"")
+          .containsPattern(
+              "data-trigger=\"shipdata-concept-setting\" data-value=\"AUTOMATIC\"\\s+"
+                  + "aria-pressed=\"false\"")
+          .doesNotContain("type=\"radio\" name=\"concept-")
+          .contains("P4K-GUID: ja")
+          .contains("data-testid=\"ship-type-concept-contradicted\"");
+    }
+  }
+
+  /**
+   * An administrator's swap of the results re-renders the list alone and reads no waiting loaner
+   * matrix revision, which only the banner shows.
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminsResultsSwapReadsNoWaitingRevision() throws Exception {
+    stubCatalogue(false);
+
+    mockMvc.perform(get("/ship-data").param("fragment", "results")).andExpect(status().isOk());
+
+    verify(backendApiClient, never())
+        .get(eq("/api/v1/catalog/admin/loaner-matrix/waiting"), eq(LoanerMatrixWaitingDto.class));
+  }
+
+  /**
+   * A type the game files do not list carries the "Nicht im Spiel" chip, and its sources line says
+   * it holds no GUID; an override agreeing with the sources is not flagged.
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aTypeWithoutAGuidShowsNotInGame_andAnAgreeingOverrideIsNotFlagged() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.NOT_IN_GAME,
+        new ConceptOverrideDto(ConceptOverride.FLIGHT_READY, 1L, false, false));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"type-status-not-in-game\"")
+        .contains("P4K-GUID: nein")
+        .doesNotContain("data-testid=\"type-status-concept-ship\"")
+        .doesNotContain("data-testid=\"ship-type-concept-contradicted\"");
+  }
+
+  /**
+   * The administrator's sources line names the loaner matrix when the applied revision lists the
+   * type as granting loaners (REQ-HANGAR-032).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theSourcesLineNamesTheMatrixThatGrantsTheTypeLoaners() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, true));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("data-testid=\"ship-type-concept-source-matrix\"")
+        .contains("Matrix: gew\u00e4hrt Loaner");
+  }
+
+  /**
+   * An administrator sees the banner of a waiting loaner matrix revision with the link to the
+   * matrix page, also alone in its own fragment; a member sees none (REQ-HANGAR-033).
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminSeesTheBannerOfAWaitingLoanerMatrixRevision() throws Exception {
+    stubCatalogue(true);
+    Instant read = Instant.parse("2026-11-24T06:00:00Z");
+    when(backendApiClient.get(
+            eq("/api/v1/catalog/admin/loaner-matrix/waiting"), eq(LoanerMatrixWaitingDto.class)))
+        .thenReturn(
+            new LoanerMatrixWaitingDto(
+                new LoanerMatrixRevisionDto(UUID.randomUUID(), "Stand 20", read, read, read, 53),
+                LoanerWaitingReason.OPEN_TEXTS,
+                4,
+                null));
+
+    String page =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String fragment =
+        mockMvc
+            .perform(get("/ship-data").param("fragment", "loaner-banner"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("id=\"ship-data-loaner-banner\"")
+        .contains("data-testid=\"loaner-matrix-banner\"")
+        .contains("braucht noch 4 Best\u00e4tigungen")
+        .contains("href=\"/admin/loaner-matrix\"");
+    assertThat(fragment)
+        .contains("data-testid=\"loaner-matrix-banner\"")
+        .doesNotContain("shipTypesTable");
+  }
+
+  /**
+   * A member sees no banner and the page asks the backend for no waiting revision.
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberSeesNoLoanerMatrixBanner() throws Exception {
+    stubCatalogue(true);
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html).doesNotContain("ship-data-loaner-banner");
+    verify(backendApiClient, never())
+        .get(eq("/api/v1/catalog/admin/loaner-matrix/waiting"), eq(LoanerMatrixWaitingDto.class));
+  }
+
+  /**
+   * The override takes the hide toggle's permission: a member's write is refused before it reaches
+   * the backend (REQ-P4K-081).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberCannotSetTheConceptOverride() throws Exception {
+    mockMvc
+        .perform(
+            post("/ship-data/ship-types/{id}/concept-override", UUID.randomUUID())
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"state\":\"CONCEPT_SHIP\",\"version\":0}"))
+        .andExpect(status().isForbidden());
+
+    verifyNoInteractions(backendApiClient);
   }
 }

@@ -40,6 +40,8 @@ krt:
   scwiki:
     scheduler-enabled: false
     commodity-sync-enabled: false
+  loaner-matrix:
+    scheduler-enabled: false
 
 app:
   bootstrap:
@@ -79,6 +81,9 @@ app:
       enabled: false
   default-blueprints:
     provisioning:
+      enabled: false
+  hangar:
+    loaner-reconcile:
       enabled: false
   monitoring:
     business-metrics:

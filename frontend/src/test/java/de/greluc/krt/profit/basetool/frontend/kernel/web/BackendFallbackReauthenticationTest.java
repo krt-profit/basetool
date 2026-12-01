@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBack
 import de.greluc.krt.profit.basetool.frontend.catalogue.web.AdminLocationsPageController;
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
 import de.greluc.krt.profit.basetool.frontend.hangar.web.HangarPageController;
+import de.greluc.krt.profit.basetool.frontend.hangar.web.LoanerGrantsLoader;
 import de.greluc.krt.profit.basetool.frontend.identity.client.IdentityBackendClient;
 import de.greluc.krt.profit.basetool.frontend.identity.web.DeletedMemberSessions;
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
@@ -235,7 +236,8 @@ class BackendFallbackReauthenticationTest {
                         rejecting(HangarBackendClient.class, failure),
                         new ParallelPageLoader(),
                         mock(CachedCatalogListLoader.class),
-                        mock(HomeLocationPreferenceReader.class))
+                        mock(HomeLocationPreferenceReader.class),
+                        mock(LoanerGrantsLoader.class))
                     .deleteShip(ID, attributes);
         case IDENTITY ->
             () ->

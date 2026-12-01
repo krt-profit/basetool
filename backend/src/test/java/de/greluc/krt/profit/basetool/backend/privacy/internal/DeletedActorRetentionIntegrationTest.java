@@ -28,10 +28,12 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.HandleAnonymisation;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.PatchChangeActorNameRetention;
+import de.greluc.krt.profit.basetool.backend.support.StoredName;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,14 +97,14 @@ class DeletedActorRetentionIntegrationTest {
 
     assertThat(bankLedgerNameRetention.removeNamesBefore(CUTOFF)).isGreaterThanOrEqualTo(2);
 
-    assertThat(text("bank_transaction", "counterparty_handle", oldBooking)).isEqualTo(SENTINEL);
-    assertThat(text("bank_transaction", "counterparty_handle", recentBooking))
+    assertThat(text(StoredName.BANK_TRANSACTION_COUNTERPARTY, oldBooking)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.BANK_TRANSACTION_COUNTERPARTY, recentBooking))
         .isEqualTo("Gone-" + tag);
-    assertThat(text("bank_transaction", "counterparty_handle", linkedBooking))
+    assertThat(text(StoredName.BANK_TRANSACTION_COUNTERPARTY, linkedBooking))
         .isEqualTo("living-" + tag);
-    assertThat(text("bank_holder", "handle", idleHolder)).isEqualTo(SENTINEL);
-    assertThat(text("bank_holder", "handle", activeHolder)).isEqualTo("Active-" + tag);
-    assertThat(text("bank_holder", "handle", linkedHolder)).isEqualTo("living-" + tag);
+    assertThat(text(StoredName.BANK_HOLDER, idleHolder)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.BANK_HOLDER, activeHolder)).isEqualTo("Active-" + tag);
+    assertThat(text(StoredName.BANK_HOLDER, linkedHolder)).isEqualTo("living-" + tag);
   }
 
   @Test
@@ -115,11 +117,11 @@ class DeletedActorRetentionIntegrationTest {
 
     assertThat(catalogueActorNameRetention.removeNamesBefore(CUTOFF)).isGreaterThanOrEqualTo(2);
 
-    assertThat(id("p4k_import_run", "created_by", oldRun)).isEqualTo(SENTINEL_ID);
-    assertThat(id("p4k_import_run", "created_by", recentRun)).isEqualTo(deleted);
-    assertThat(id("p4k_import_run", "created_by", livingRun)).isEqualTo(living);
-    assertThat(id("p4k_review_case", "resolved_by", oldCase)).isEqualTo(SENTINEL_ID);
-    assertThat(id("p4k_review_case", "resolved_by", livingCase)).isEqualTo(living);
+    assertThat(id(ActorColumn.P4K_IMPORT_RUN_CREATOR, oldRun)).isEqualTo(SENTINEL_ID);
+    assertThat(id(ActorColumn.P4K_IMPORT_RUN_CREATOR, recentRun)).isEqualTo(deleted);
+    assertThat(id(ActorColumn.P4K_IMPORT_RUN_CREATOR, livingRun)).isEqualTo(living);
+    assertThat(id(ActorColumn.P4K_REVIEW_CASE_RESOLVER, oldCase)).isEqualTo(SENTINEL_ID);
+    assertThat(id(ActorColumn.P4K_REVIEW_CASE_RESOLVER, livingCase)).isEqualTo(living);
   }
 
   @Test
@@ -130,10 +132,10 @@ class DeletedActorRetentionIntegrationTest {
 
     assertThat(patchChangeActorNameRetention.removeNamesBefore(CUTOFF)).isGreaterThanOrEqualTo(1);
 
-    assertThat(id("patch_change", "triggered_by", old)).isEqualTo(SENTINEL_ID);
-    assertThat(id("patch_change", "phase_ended_by", old)).isEqualTo(SENTINEL_ID);
-    assertThat(id("patch_change", "triggered_by", recent)).isEqualTo(deleted);
-    assertThat(id("patch_change", "triggered_by", livingChange)).isEqualTo(living);
+    assertThat(id(ActorColumn.PATCH_CHANGE_TRIGGER, old)).isEqualTo(SENTINEL_ID);
+    assertThat(id(ActorColumn.PATCH_CHANGE_PHASE_ENDER, old)).isEqualTo(SENTINEL_ID);
+    assertThat(id(ActorColumn.PATCH_CHANGE_TRIGGER, recent)).isEqualTo(deleted);
+    assertThat(id(ActorColumn.PATCH_CHANGE_TRIGGER, livingChange)).isEqualTo(living);
   }
 
   @Test
@@ -146,10 +148,11 @@ class DeletedActorRetentionIntegrationTest {
     assertThat(defaultBlueprintActorNameRetention.removeNamesBefore(CUTOFF))
         .isGreaterThanOrEqualTo(1);
 
-    assertThat(text("default_blueprint", "created_by", old)).isEqualTo(SENTINEL);
-    assertThat(text("default_blueprint", "created_by", recent)).isEqualTo(deleted.toString());
-    assertThat(text("default_blueprint", "created_by", livingDefault)).isEqualTo(living.toString());
-    assertThat(text("default_blueprint", "created_by", seeded)).isEqualTo("system");
+    assertThat(text(StoredName.DEFAULT_BLUEPRINT_CREATOR, old)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.DEFAULT_BLUEPRINT_CREATOR, recent)).isEqualTo(deleted.toString());
+    assertThat(text(StoredName.DEFAULT_BLUEPRINT_CREATOR, livingDefault))
+        .isEqualTo(living.toString());
+    assertThat(text(StoredName.DEFAULT_BLUEPRINT_CREATOR, seeded)).isEqualTo("system");
   }
 
   private UUID booking(Instant createdAt, UUID counterparty, String handle) {
@@ -239,13 +242,23 @@ class DeletedActorRetentionIntegrationTest {
     return id;
   }
 
-  private String text(String table, String column, UUID id) {
-    return jdbc.queryForObject(
-        "SELECT " + column + " FROM " + table + " WHERE id = ?", String.class, id);
+  private String text(StoredName column, UUID id) {
+    return column.read(jdbc, id);
   }
 
-  private UUID id(String table, String column, UUID id) {
-    return jdbc.queryForObject(
-        "SELECT " + column + " FROM " + table + " WHERE id = ?", UUID.class, id);
+  private UUID id(ActorColumn column, UUID id) {
+    return jdbc.queryForObject(column.query, UUID.class, id);
+  }
+
+  /** A stored actor id a retention points at the sentinel, read through a fixed query by row id. */
+  @RequiredArgsConstructor
+  private enum ActorColumn {
+    P4K_IMPORT_RUN_CREATOR("SELECT created_by FROM p4k_import_run WHERE id = ?"),
+    P4K_REVIEW_CASE_RESOLVER("SELECT resolved_by FROM p4k_review_case WHERE id = ?"),
+    PATCH_CHANGE_TRIGGER("SELECT triggered_by FROM patch_change WHERE id = ?"),
+    PATCH_CHANGE_PHASE_ENDER("SELECT phase_ended_by FROM patch_change WHERE id = ?");
+
+    /** The query selecting the column of the row whose id it binds. */
+    private final String query;
   }
 }

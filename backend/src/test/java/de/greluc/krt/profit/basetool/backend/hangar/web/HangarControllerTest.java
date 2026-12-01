@@ -30,16 +30,23 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoiceDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportChoicesDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerLinks;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOriginRequestDto;
@@ -72,11 +79,16 @@ import org.springframework.web.multipart.MultipartFile;
 class HangarControllerTest {
 
   @Mock private HangarService hangarService;
+  @Mock private HangarShipOrgUnitService shipOrgUnitService;
+  @Mock private HangarFittedResetService fittedResetService;
+  @Mock private HangarUnitOverviewService overviewService;
   @Mock private HangarShipOriginService shipOriginService;
   @Mock private HangarImportService hangarImportService;
   @Mock private UserService userService;
   @Mock private ShipMapper shipMapper;
   @Mock private HangarAccessPolicy hangarAccessPolicy;
+  @Mock private HangarLoanerLinks loanerLinks;
+  @Mock private HangarLoanerVisibility loanerVisibility;
 
   private HangarController controller;
 
@@ -85,11 +97,16 @@ class HangarControllerTest {
     controller =
         new HangarController(
             hangarService,
+            shipOrgUnitService,
+            fittedResetService,
+            overviewService,
             shipOriginService,
             hangarImportService,
             userService,
             shipMapper,
-            hangarAccessPolicy);
+            hangarAccessPolicy,
+            loanerLinks,
+            loanerVisibility);
   }
 
   @Test
@@ -98,14 +115,26 @@ class HangarControllerTest {
     UUID ownerId = UUID.randomUUID();
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
     when(hangarService.getMyShipsFiltered(
-            eq(ownerId), isNull(), isNull(), eq(ShipOrigin.UNKNOWN), any(Pageable.class)))
+            eq(ownerId),
+            isNull(),
+            isNull(),
+            eq(ShipOrigin.UNKNOWN),
+            isNull(),
+            isNull(),
+            any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
 
-    controller.getMyShips(jwt, 0, 1, null, null, ShipOrigin.UNKNOWN);
+    controller.getMyShips(jwt, 0, 1, null, null, ShipOrigin.UNKNOWN, null, null);
 
     verify(hangarService)
         .getMyShipsFiltered(
-            eq(ownerId), isNull(), isNull(), eq(ShipOrigin.UNKNOWN), any(Pageable.class));
+            eq(ownerId),
+            isNull(),
+            isNull(),
+            eq(ShipOrigin.UNKNOWN),
+            isNull(),
+            isNull(),
+            any(Pageable.class));
   }
 
   @Test
@@ -138,6 +167,8 @@ class HangarControllerTest {
         0L,
         null,
         null,
+        false,
+        false,
         null,
         false);
   }
@@ -156,22 +187,30 @@ class HangarControllerTest {
     UUID ownerId = UUID.randomUUID();
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
     Ship s1 = new Ship();
+    s1.setId(UUID.randomUUID());
     Ship s2 = new Ship();
+    s2.setId(UUID.randomUUID());
     ShipDto d1 = shipDto("Aurora");
     ShipDto d2 = shipDto("Cutlass");
     Page<Ship> page = new PageImpl<>(List.of(s1, s2), PageRequest.of(0, 20), 2);
     when(hangarService.getMyShipsFiltered(
-            eq(ownerId), isNull(), isNull(), isNull(), any(Pageable.class)))
+            eq(ownerId), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
         .thenReturn(page);
     when(shipMapper.toOwnerDto(s1)).thenReturn(d1);
     when(shipMapper.toOwnerDto(s2)).thenReturn(d2);
 
-    PageResponse<ShipDto> result = controller.getMyShips(jwt, 0, 20, null, null, null);
+    PageResponse<ShipDto> result = controller.getMyShips(jwt, 0, 20, null, null, null, null, null);
 
     ArgumentCaptor<UUID> ownerCaptor = ArgumentCaptor.forClass(UUID.class);
     verify(hangarService)
         .getMyShipsFiltered(
-            ownerCaptor.capture(), isNull(), isNull(), isNull(), any(Pageable.class));
+            ownerCaptor.capture(),
+            isNull(),
+            isNull(),
+            isNull(),
+            isNull(),
+            isNull(),
+            any(Pageable.class));
     assertThat(ownerCaptor.getValue()).isEqualTo(ownerId);
     assertThat(result.content()).containsExactly(d1, d2);
     assertThat(result.totalElements()).isEqualTo(2L);
@@ -198,13 +237,26 @@ class HangarControllerTest {
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
     Page<Ship> page = new PageImpl<>(List.of());
     when(hangarService.getMyShipsFiltered(
-            eq(ownerId), eq("Cutlass"), isNull(), isNull(), any(Pageable.class)))
+            eq(ownerId),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            isNull(),
+            isNull(),
+            any(Pageable.class)))
         .thenReturn(page);
 
-    controller.getMyShips(jwt, 0, 50, "Cutlass", null, null);
+    controller.getMyShips(jwt, 0, 50, "Cutlass", null, null, null, null);
 
     verify(hangarService)
-        .getMyShipsFiltered(eq(ownerId), eq("Cutlass"), isNull(), isNull(), any(Pageable.class));
+        .getMyShipsFiltered(
+            eq(ownerId),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            isNull(),
+            isNull(),
+            any(Pageable.class));
   }
 
   /** The optional fitted filter reaches the service unchanged next to the search term. */
@@ -215,36 +267,48 @@ class HangarControllerTest {
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
     Page<Ship> page = new PageImpl<>(List.of());
     when(hangarService.getMyShipsFiltered(
-            eq(ownerId), isNull(), eq(Boolean.FALSE), isNull(), any(Pageable.class)))
+            eq(ownerId),
+            isNull(),
+            eq(Boolean.FALSE),
+            isNull(),
+            isNull(),
+            isNull(),
+            any(Pageable.class)))
         .thenReturn(page);
 
-    controller.getMyShips(jwt, 0, 50, null, Boolean.FALSE, null);
+    controller.getMyShips(jwt, 0, 50, null, Boolean.FALSE, null, null, null);
 
     verify(hangarService)
         .getMyShipsFiltered(
-            eq(ownerId), isNull(), eq(Boolean.FALSE), isNull(), any(Pageable.class));
+            eq(ownerId),
+            isNull(),
+            eq(Boolean.FALSE),
+            isNull(),
+            isNull(),
+            isNull(),
+            any(Pageable.class));
   }
 
   @Test
   void getSquadronOverview_includesOwnerDetailsWhenTheCallerHasOfficerReach() {
     when(hangarAccessPolicy.canSeeOwnerDetails()).thenReturn(true);
-    when(hangarService.getSquadronOverview(any(Pageable.class), eq(true), isNull()))
+    when(overviewService.getSquadronOverview(any(Pageable.class), eq(true), isNull()))
         .thenReturn(new PageImpl<>(List.of()));
 
     controller.getSquadronOverview(0, 20, null, null);
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(true), isNull());
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(true), isNull());
   }
 
   @Test
   void getSquadronOverview_omitsOwnerDetailsWithoutOfficerReach() {
     when(hangarAccessPolicy.canSeeOwnerDetails()).thenReturn(false);
-    when(hangarService.getSquadronOverview(any(Pageable.class), eq(false), isNull()))
+    when(overviewService.getSquadronOverview(any(Pageable.class), eq(false), isNull()))
         .thenReturn(new PageImpl<>(List.of()));
 
     controller.getSquadronOverview(0, 20, null, null);
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
   }
 
   @Test
@@ -275,7 +339,7 @@ class HangarControllerTest {
     Ship updated = new Ship();
     ShipDto dto = shipDto("Cutlass II");
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
-    when(hangarService.updateShip(ownerId, shipId, request)).thenReturn(updated);
+    when(hangarService.updateShip(ownerId, shipId, request)).thenReturn(new ShipUpdate(updated, 0));
     when(shipMapper.toOwnerDto(updated)).thenReturn(dto);
 
     ShipDto result = controller.updateMyShip(jwt, shipId, request);
@@ -315,14 +379,48 @@ class HangarControllerTest {
     Ship s = new Ship();
     ShipDto d = shipDto("Carrack");
     Page<Ship> page = new PageImpl<>(List.of(s), PageRequest.of(0, 20), 1);
-    when(hangarService.getMyShips(eq(targetUser), any(Pageable.class))).thenReturn(page);
+    when(hangarService.getMyShipsFiltered(
+            eq(targetUser), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
+        .thenReturn(page);
     when(shipMapper.toOwnerDto(s)).thenReturn(d);
 
-    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null);
+    PageResponse<ShipDto> result = controller.getUserShips(targetUser, 0, 20, null, null, null);
 
-    verify(hangarService).getMyShips(eq(targetUser), any(Pageable.class));
+    verify(hangarService)
+        .getMyShipsFiltered(
+            eq(targetUser), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
     verify(userService, never()).getUserIdFromJwt(any());
     assertThat(result.content()).containsExactly(d);
+  }
+
+  /**
+   * The admin member hangar's search reaches the service with the kind filter, as on „Meine
+   * Schiffe" (REQ-HANGAR-011).
+   */
+  @Test
+  void getUserShips_forwardsTheSearchTermBesideTheKindToTheService() {
+    UUID targetUser = UUID.randomUUID();
+    when(hangarService.getMyShipsFiltered(
+            eq(targetUser),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            eq(ShipKind.LOANER),
+            isNull(),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+
+    controller.getUserShips(targetUser, 0, 50, "Cutlass", ShipKind.LOANER, null);
+
+    verify(hangarService)
+        .getMyShipsFiltered(
+            eq(targetUser),
+            eq("Cutlass"),
+            isNull(),
+            isNull(),
+            eq(ShipKind.LOANER),
+            isNull(),
+            any(Pageable.class));
   }
 
   @Test
@@ -375,14 +473,16 @@ class HangarControllerTest {
     MultipartFile file =
         new MockMultipartFile("file", "ships.json", "application/json", "[]".getBytes());
     FleetviewImportResponseDto response =
-        new FleetviewImportResponseDto(3, 0, 0, List.of(), List.of(), 0, List.of());
+        new FleetviewImportResponseDto(
+            3, 0, 0, List.of(), List.of(), 0, List.of(), List.of(), List.of(), List.of());
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
-    when(hangarImportService.importShips(ownerId, file, List.of())).thenReturn(response);
+    when(hangarImportService.importShips(ownerId, file, HangarImportChoicesDto.NONE))
+        .thenReturn(response);
 
     FleetviewImportResponseDto result = controller.importShips(jwt, file, null);
 
     assertThat(result).isSameAs(response);
-    verify(hangarImportService).importShips(ownerId, file, List.of());
+    verify(hangarImportService).importShips(ownerId, file, HangarImportChoicesDto.NONE);
   }
 
   @Test
@@ -395,16 +495,18 @@ class HangarControllerTest {
         List.of(new HangarImportChoiceDto("Talon", UUID.randomUUID()));
     when(userService.getUserIdFromJwt(jwt)).thenReturn(ownerId);
 
-    controller.importShips(jwt, file, new HangarImportChoicesDto(choices));
+    HangarImportChoicesDto sent = new HangarImportChoicesDto(choices, List.of(UUID.randomUUID()));
 
-    verify(hangarImportService).importShips(ownerId, file, choices);
+    controller.importShips(jwt, file, sent);
+
+    verify(hangarImportService).importShips(ownerId, file, sent);
   }
 
   @Test
   void resetAllFittedStatus_delegatesToService() {
     controller.resetAllFittedStatus();
 
-    verify(hangarService).resetAllFittedStatus();
+    verify(fittedResetService).resetAllFittedStatus();
   }
 
   @Test
@@ -425,22 +527,33 @@ class HangarControllerTest {
   @Test
   void getSquadronOverview_paginationDefaults_neverFailIncludeFlagPropagation() {
     Page<SquadronShipOverviewDto> page = new PageImpl<>(List.of());
-    when(hangarService.getSquadronOverview(any(Pageable.class), anyBoolean(), isNull()))
+    when(overviewService.getSquadronOverview(any(Pageable.class), anyBoolean(), isNull()))
         .thenReturn(page);
 
     controller.getSquadronOverview(null, null, null, null);
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(false), isNull());
   }
 
   @Test
   void getSquadronOverview_forwardsSearchTermToService() {
     Page<SquadronShipOverviewDto> page = new PageImpl<>(List.of());
-    when(hangarService.getSquadronOverview(any(Pageable.class), anyBoolean(), eq("Cutlass")))
+    when(overviewService.getSquadronOverview(any(Pageable.class), anyBoolean(), eq("Cutlass")))
         .thenReturn(page);
 
     controller.getSquadronOverview(0, 10, null, "Cutlass");
 
-    verify(hangarService).getSquadronOverview(any(Pageable.class), eq(false), eq("Cutlass"));
+    verify(overviewService).getSquadronOverview(any(Pageable.class), eq(false), eq("Cutlass"));
+  }
+
+  @Test
+  void getSquadronConceptShips_includesOwnerDetailsOnlyForOfficerReachAndForwardsTheSearch() {
+    when(hangarAccessPolicy.canSeeOwnerDetails()).thenReturn(true, false);
+
+    controller.getSquadronConceptShips("Kraken");
+    controller.getSquadronConceptShips(null);
+
+    verify(overviewService).getConceptShips(true, "Kraken");
+    verify(overviewService).getConceptShips(false, null);
   }
 }

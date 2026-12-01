@@ -20,12 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeArchetype;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -101,8 +103,8 @@ public class MissionStructureService {
    * Adds a unit (top-level team grouping) to a mission.
    *
    * <p>At least one of name, ship or ship type must be present; a blank name is derived from the
-   * ship or ship type. A ship type chosen without a ship must be one the pickers offer
-   * (REQ-P4K-080).
+   * ship or ship type. A ship type chosen without a ship must be one the pickers offer, and a ship
+   * of a concept type is refused (REQ-P4K-080).
    */
   @Transactional
   public Mission addUnitToMission(
@@ -174,6 +176,7 @@ public class MissionStructureService {
     final UUID responsibleUserId = attributes.responsibleUserId();
 
     MissionUnit missionUnit = new MissionUnit();
+    final Ship assignedShip = shipId == null ? null : lockShip(shipId);
 
     if (shipTypeId != null) {
       ShipType shipType =
@@ -184,8 +187,8 @@ public class MissionStructureService {
       missionUnit.setShipType(null);
     }
 
-    if (shipId != null) {
-      Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
+    if (assignedShip != null) {
+      Ship ship = requireFlyableOrCurrent(assignedShip, null);
       if (shipTypeId != null && !ship.getShipType().getId().equals(shipTypeId)) {
         throw new IllegalArgumentException("Ship does not match the specified ShipType");
       }
@@ -215,12 +218,12 @@ public class MissionStructureService {
       notificationPublisher.shipAssigned(mission, missionUnit, missionUnit.getShip());
     }
     return MissionEdit.audited(
-        AuditEventType.MISSION_UNIT_ADDED, AuditDetails.of("unit", missionUnit.getId()));
+        MissionAuditEventType.MISSION_UNIT_ADDED, AuditDetails.of("unit", missionUnit.getId()));
   }
 
   /**
    * Resolves the stored unit name: a non-blank caller value, otherwise the ship's hangar name or
-   * the ship type's name.
+   * the ship type's name, which is also what a loaner gives, having no name of its own.
    *
    * @param name the caller-submitted display name (nullable/blank)
    * @param unit the unit with {@code ship} / {@code shipType} already resolved
@@ -261,7 +264,8 @@ public class MissionStructureService {
   /**
    * Updates a unit from the edit form, rejecting a stale {@code expectedVersion} with a 409; only
    * the unit row is written. A ship type chosen without a ship must be the unit's current one or
-   * one the pickers offer (REQ-P4K-080).
+   * one the pickers offer, and a ship of a concept type must be the unit's current ship
+   * (REQ-P4K-080).
    *
    * @param missionId owning mission
    * @param unitId the unit to update
@@ -319,6 +323,7 @@ public class MissionStructureService {
         missionUnit.getVersion(), expectedVersion, MissionUnit.class, unitId);
 
     final Ship previousShip = missionUnit.getShip();
+    final Ship assignedShip = shipId == null ? null : lockShip(shipId);
     missionUnit.setHighValueUnit(attributes.highValueUnit());
     final UUID previousResponsible =
         missionUnit.getResponsibleUser() == null ? null : missionUnit.getResponsibleUser().getId();
@@ -339,8 +344,8 @@ public class MissionStructureService {
       missionUnit.setShipType(null);
     }
 
-    if (shipId != null) {
-      Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
+    if (assignedShip != null) {
+      Ship ship = requireFlyableOrCurrent(assignedShip, previousShip);
       if (shipTypeId != null && !ship.getShipType().getId().equals(shipTypeId)) {
         throw new IllegalArgumentException("Ship does not match the specified ShipType");
       }
@@ -368,7 +373,7 @@ public class MissionStructureService {
     missionUnitRepository.save(missionUnit);
     announceShipChange(mission, missionUnit, previousShip);
     return MissionEdit.audited(
-        AuditEventType.MISSION_UNIT_UPDATED, AuditDetails.of("unit", unitId));
+        MissionAuditEventType.MISSION_UNIT_UPDATED, AuditDetails.of("unit", unitId));
   }
 
   /**
@@ -396,6 +401,51 @@ public class MissionStructureService {
   }
 
   /**
+   * Locks the ship a unit write assigns in share mode before its type is read, so a retype or a
+   * concept mark of the ship that holds its row commits first and is read as committed; a retype
+   * that comes second releases the unit after this write commits (REQ-HANGAR-006, REQ-P4K-080). The
+   * ship comes back as the lock read it, also when the transaction loaded it earlier, so the unit
+   * takes its committed type and a type the write names is checked against that one.
+   *
+   * @param shipId the ship the write assigns
+   * @return the locked ship, as the lock read it
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the ship does not
+   *     exist
+   */
+  private @NotNull Ship lockShip(@NotNull UUID shipId) {
+    return Entities.require(shipRepository.lockForAssignment(shipId), "Ship not found");
+  }
+
+  /**
+   * Returns the ship a unit write assigns when missions fly its type and it is no loaner its holder
+   * hid, or when it is the unit's current ship, so a unit of a finished mission that keeps its
+   * concept ship stays editable (REQ-P4K-080, REQ-HANGAR-044). Both marks are read from the
+   * database, so a mark committed before the ship lock counts even when the transaction loaded the
+   * ship's type earlier.
+   *
+   * @param ship the ship the write assigns
+   * @param current the unit's ship before the write, or {@code null} for a new unit or none
+   * @return {@code ship}
+   * @throws ShipTypeNotOfferedException when the ship is of a concept type and not the unit's
+   *     current ship
+   * @throws IllegalArgumentException when the ship is a hidden loaner and not the unit's current
+   *     ship
+   */
+  @Contract("_, _ -> param1")
+  private @NotNull Ship requireFlyableOrCurrent(@NotNull Ship ship, @Nullable Ship current) {
+    if (current != null && current.getId().equals(ship.getId())) {
+      return ship;
+    }
+    if (shipRepository.isConceptShip(ship.getId())) {
+      throw new ShipTypeNotOfferedException();
+    }
+    if (shipRepository.isHiddenLoaner(ship.getId())) {
+      throw new IllegalArgumentException("Ship is a loaner its holder hid");
+    }
+    return ship;
+  }
+
+  /**
    * Tests whether the ship's owner is an account-backed participant of the mission; guest
    * participants never count.
    *
@@ -412,8 +462,11 @@ public class MissionStructureService {
   }
 
   /**
-   * Collects the ships selectable for this mission's units: every ship owned by a registered
-   * participant, regardless of org unit, plus every ship already assigned to a unit.
+   * Collects the ships selectable for this mission's units: every ship and shown loaner held by a
+   * registered participant, regardless of org unit, except concept ships, which never enter a
+   * mission (REQ-P4K-080), and loaners their holders hid (REQ-HANGAR-044), plus every ship already
+   * assigned to a unit, so editing a unit keeps its ship. A loaner is assigned like a ship
+   * (REQ-MISSION-006).
    *
    * @param missionId the mission whose selectable unit ships are collected, never {@code null}
    * @return the deduplicated candidate ships, participant ships first
@@ -433,8 +486,8 @@ public class MissionStructureService {
             .map(User::getId)
             .collect(Collectors.toSet());
     if (!participantUserIds.isEmpty()) {
-      shipRepository
-          .findByOwnerIdIn(participantUserIds)
+      shipRepository.findShownByOwnerIdIn(participantUserIds).stream()
+          .filter(ship -> !ConceptShips.isConceptShip(ship.getShipType()))
           .forEach(ship -> byId.put(ship.getId(), ship));
     }
 
@@ -461,7 +514,7 @@ public class MissionStructureService {
             throw new NotFoundException("MissionUnit not found in this mission");
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_UNIT_REMOVED, AuditDetails.of("unit", unitId));
+              MissionAuditEventType.MISSION_UNIT_REMOVED, AuditDetails.of("unit", unitId));
         });
   }
 
@@ -519,7 +572,7 @@ public class MissionStructureService {
     missionShip.addCrew(crew);
     missionCrewRepository.save(crew);
     return MissionEdit.audited(
-        AuditEventType.MISSION_CREW_ADDED,
+        MissionAuditEventType.MISSION_CREW_ADDED,
         participant.getUser() != null ? participant.getUser().getId() : null,
         AuditDetails.of("unit", missionUnitId).with("crew", crew.getId()));
   }
@@ -562,7 +615,7 @@ public class MissionStructureService {
           crew.setJobTypes(validateAndFetchJobTypes(jobTypeIds));
           missionCrewRepository.save(crew);
           return MissionEdit.audited(
-              AuditEventType.MISSION_CREW_UPDATED,
+              MissionAuditEventType.MISSION_CREW_UPDATED,
               AuditDetails.of("unit", missionUnitId).with("crew", crewId));
         });
   }
@@ -588,7 +641,7 @@ public class MissionStructureService {
             throw new NotFoundException("Crew member not found in this unit");
           }
           return MissionEdit.audited(
-              AuditEventType.MISSION_CREW_REMOVED,
+              MissionAuditEventType.MISSION_CREW_REMOVED,
               AuditDetails.of("unit", missionUnitId).with("crew", crewId));
         });
   }

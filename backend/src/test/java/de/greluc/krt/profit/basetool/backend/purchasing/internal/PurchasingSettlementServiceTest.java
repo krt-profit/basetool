@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurpose;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccountRef;
@@ -150,7 +151,7 @@ class PurchasingSettlementServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_SETTLEMENT_RECORDED),
+            eq(PurchasingAuditEventType.DEAL_SETTLEMENT_RECORDED),
             eq(DEAL_ID),
             eq("Deal 7"),
             isNull(),
@@ -189,7 +190,9 @@ class PurchasingSettlementServiceTest {
     verify(auditRecorder, times(2))
         .record(types.capture(), eq(DEAL_ID), eq("Deal 7"), isNull(), details.capture());
     assertThat(types.getAllValues())
-        .containsExactly(AuditEventType.DEAL_SETTLEMENT_RECORDED, AuditEventType.DEAL_SETTLED);
+        .containsExactly(
+            PurchasingAuditEventType.DEAL_SETTLEMENT_RECORDED,
+            PurchasingAuditEventType.DEAL_SETTLED);
     assertThat(details.getAllValues().get(1).toString())
         .contains("status=SETTLED")
         .contains("paid=10000")
@@ -405,7 +408,7 @@ class PurchasingSettlementServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_SETTLED),
+            eq(PurchasingAuditEventType.DEAL_SETTLED),
             eq(DEAL_ID),
             eq("Deal 7"),
             isNull(),
@@ -435,7 +438,7 @@ class PurchasingSettlementServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DEAL_SETTLEMENT_RECORDED),
+            eq(PurchasingAuditEventType.DEAL_SETTLEMENT_RECORDED),
             eq(DEAL_ID),
             eq("Deal 7"),
             isNull(),

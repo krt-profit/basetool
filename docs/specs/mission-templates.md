@@ -31,6 +31,16 @@ unit frequency. The fields use the mission's validation rules. A supplied unit f
 to two decimal places and must lie between 100.00 and 999.99 inclusive. Procedure completion,
 assigned hangar ships, responsible members and crew assignments remain on missions.
 
+A unit row takes a ship type the pickers offer (REQ-P4K-080). A template unit whose type missions
+refuse, a concept ship, one the game files do not list, one the P4K retired or one an admin hid,
+stays as it is. The editor shows that type by its name as the row's current option, with the chip
+„Nicht mehr im Spiel", „Konzeptschiff", „Nicht im Spiel" or „Ausgeblendet" beside it while it is
+selected, the first of them that applies, so a concept ship's chip stands in place of „Nicht im
+Spiel"; a type the editor has no name for keeps the generic „Aktueller Schiffstyp (nicht mehr
+wählbar)". A save passes while
+the template already holds the type in any of its units, so the exemption belongs to the template,
+not to a row. Nothing clears or rewrites such a unit.
+
 On wide screens, the editor shows the added description, times, meeting point and visibility above
 the planning lists, goals and frequencies in the left column and procedure and unit planning in the
 right column. A column without an added part leaves its width to the other. On narrow screens, the
@@ -60,7 +70,11 @@ An absent part is `null` (`description`, `meetingPoint`, `isInternal`, `meetingT
 `units`); a write may omit `frequencies`. A frequency with both or neither of `frequencyTypeId` and
 `name`, or a repeated type, returns 400, an unknown type 404.
 `GET /{id}` reads the plan, `PUT /{id}` updates it with a body containing `version`, and
-`DELETE /{id}` requires the `version` query parameter. A duplicate-name 409 uses
+`DELETE /{id}` requires the `version` query parameter. Every template response, the mission
+preview of REQ-MISSION-037 included, lists under `refusedShipTypes` the ship types its units name
+that missions refuse, ordered by name, as ship-type DTOs whose `noLongerInGame`, `typeStatus`,
+`notInGame` and `hidden` give the chip. A unit naming a type the template does not hold returns 400
+`CATALOGUE_SHIP_TYPE_NOT_OFFERED` when missions refuse it. A duplicate-name 409 uses
 `DUPLICATE_ENTITY` and identifies `name` in `fieldErrors`. A stale revision returns 409
 `OPTIMISTIC_LOCK`. Every ID-based operation authorizes against the saved owner and returns 404 for an
 unknown or inaccessible template ID. An explicit owner outside the caller's management scope is
@@ -83,6 +97,15 @@ refused with 403 on list and create.
   with a foreign template ID. Failed, stale and unauthorized writes leave no audit event.
 - [ ] A planning-row edit advances the revision. An authorized peer sees the list change while
   their open editor retains its unsaved inputs and its previous revision.
+- [x] A unit whose type left the game files, was retired or was hidden stays in the template; the
+  read, the save response and the mission preview list the type under `refusedShipTypes` with its
+  state, and a save keeping it passes (`MissionTemplateHttpTest`).
+- [x] A unit whose type became a concept ship stays in the template, listed under
+  `refusedShipTypes` with `typeStatus` `CONCEPT_SHIP`, and a save keeping it passes; the editor
+  names it with the chip „Konzeptschiff" in place of „Nicht im Spiel" (`MissionTemplateHttpTest`,
+  `mission-refused-ship-types.test.mjs`).
+- [x] The editor shows such a unit's type by its name with its chip, and the chip follows the
+  selected type (`MissionTemplateEditorE2eTest`).
 
 
 ### REQ-MISSION-036 - Start a template from a readable mission
@@ -92,7 +115,12 @@ a mission linked to an operation. The draft starts with the mission name and, as
 description, meeting point and visibility, the times of day at which the viewer sees its TeamSpeak
 meeting, planned start and planned end, its typed and custom frequencies, ordered classified goals,
 ordered procedure titles and hints, and each visible unit's display name, catalogue ship type,
-note, HVU flag and unit frequency. A field the mission leaves empty starts no part, and the planner
+note, HVU flag and unit frequency. A unit whose type missions refuse (REQ-MISSION-035,
+REQ-P4K-080) enters the draft without a type: it keeps its display name, HVU flag, frequency and
+note and shows the hint „Typ nicht wählbar: <Typ>", which a draft restored after a reload
+(REQ-FE-041) shows again. A new template holds no type yet, so its
+create refuses such a type with 400 `CATALOGUE_SHIP_TYPE_NOT_OFFERED`; the draft therefore saves
+and never stores the type. A field the mission leaves empty starts no part, and the planner
 removes the parts the template should not set. It uses the standard mission detail read and its
 field visibility. Assignments, progress and other mission state stay with the source mission.
 
@@ -112,6 +140,13 @@ as a blank template. Opening or cancelling the editor performs no write.
 - [x] The draft carries the mission's description, visibility and frequencies and its times as
   instants for the viewer's time zone; a blank meeting point starts no part
   (`MissionTemplatePageControllerMvcTest`).
+- [x] The draft of a mission with a unit of a hidden type and one of a concept ship lists both
+  types as refused, and the editor takes both units without their type, with name, note, flag and
+  frequency and the hint naming each type (`MissionTemplatePageControllerMvcTest`,
+  `:frontend:testMissionTemplateSourceJs`).
+- [x] The editor shows the hint on both unit rows, keeps it when a reload restores the draft, and
+  saving the draft creates the template without the types (`MissionTemplateEditorE2eTest`,
+  `:frontend:testMissionPlanningRowsDraftJs`).
 
 ### REQ-MISSION-037 - Apply editable template rows when creating a mission
 
@@ -130,8 +165,13 @@ Description, meeting point and visibility replace the draft's values. A time of 
 of the matching schedule field. The TeamSpeak meeting and the planned end take the date of the
 planned start: a meeting later in the day than the start falls on the day before, an end not after
 the start on the day after. A meeting or end without a date follows the start date once it is
-picked. Frequencies, goals, procedure steps and unit planning replace the matching draft rows. The
-draft planning rows use the shared reorder controls (REQ-UI-031). Cancel leaves the draft and the
+picked. Frequencies, goals, procedure steps and unit planning replace the matching draft rows. A
+unit whose type the preview lists under `refusedShipTypes` (REQ-MISSION-035) enters the draft
+without a type: it keeps its display name, HVU flag, frequency and note and shows the hint „Typ
+nicht wählbar: <Typ>", which a draft restored after a reload (REQ-FE-041) shows again. The create
+keeps refusing such a type with 400
+`CATALOGUE_SHIP_TYPE_NOT_OFFERED` (REQ-P4K-080), so the draft creates the mission and never stores
+the type. The draft planning rows use the shared reorder controls (REQ-UI-031). Cancel leaves the draft and the
 applied selection as they were. Changing owners preserves all draft data and detaches the
 selected revision. The selector reloads in the new scope and discards pending responses from the
 previous scope. Validation failures leave the form and its inputs open.
@@ -181,3 +221,10 @@ from the server-managed mission collection the write-DTO rule guards. A stale, d
   `MissionPageControllerMvcTest`).
 - [x] A member of several units without a pick or pin gets an empty template-choices page, with the
   request committed rather than rolled back (`MissionTemplateHttpTest`).
+- [x] A template with an offered and a refused unit creates a mission: the draft takes the refused
+  unit without its type, with its name, note, flag and frequency and the hint naming the type, and a
+  create that names the refused type is refused (`MissionTemplateHttpTest`,
+  `:frontend:testRefusedShipTypesJs`).
+- [x] The create form shows the hint on the unit row, keeps it when a reload restores the draft,
+  and creates the mission (`MissionTemplateEditorE2eTest`,
+  `:frontend:testMissionPlanningRowsDraftJs`).

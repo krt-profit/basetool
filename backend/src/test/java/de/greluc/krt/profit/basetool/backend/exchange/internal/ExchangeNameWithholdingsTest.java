@@ -29,8 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Optional;
@@ -96,7 +96,7 @@ class ExchangeNameWithholdingsTest {
     assertThat(result).isEqualTo(new ExchangeNameWithholdings.Snapshot(true, 0L));
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED),
+            eq(ConnectedAppsAuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED),
             isNull(),
             isNull(),
             eq(USER),
@@ -115,7 +115,7 @@ class ExchangeNameWithholdingsTest {
     assertThat(result.withholdName()).isFalse();
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED),
+            eq(ConnectedAppsAuditEventType.EXCHANGE_NAME_WITHHOLDING_CHANGED),
             isNull(),
             isNull(),
             eq(USER),

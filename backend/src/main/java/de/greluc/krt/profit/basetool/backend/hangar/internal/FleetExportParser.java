@@ -19,8 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeMatcher;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatcher;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.io.IOException;
@@ -35,6 +34,7 @@ import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -95,21 +95,22 @@ public final class FleetExportParser {
    *
    * @param objectMapper the caller's configured JSON mapper
    * @param file multipart upload from the controller
-   * @return parsed entries (possibly empty); never {@code null}
+   * @return the parsed entries (possibly none) and whether the format lists loaners as ships
    * @throws BadRequestException if the file is too large, malformed, or of no recognised format
    */
-  public static @NotNull List<FleetImportEntry> parse(
+  static @NotNull FleetExport parse(
       @NotNull ObjectMapper objectMapper, @NotNull MultipartFile file) {
-    List<FleetImportEntry> entries = parseEntries(objectMapper, file);
-    if (entries.size() > MAX_IMPORT_ENTRIES) {
+    FleetExport export = parseEntries(objectMapper, file);
+    int count = export.entries().size();
+    if (count > MAX_IMPORT_ENTRIES) {
       throw new BadRequestException(
           "The uploaded ship list carries "
-              + entries.size()
+              + count
               + " entries; at most "
               + MAX_IMPORT_ENTRIES
               + " are accepted per import.");
     }
-    return entries;
+    return export;
   }
 
   /**
@@ -117,9 +118,9 @@ public final class FleetExportParser {
    *
    * @param objectMapper the caller's configured JSON mapper
    * @param file the uploaded ship-list JSON
-   * @return the parsed entries, unbounded in count
+   * @return the parsed entries, unbounded in count, with the format's loaner rule
    */
-  private static @NotNull List<FleetImportEntry> parseEntries(
+  private static @NotNull FleetExport parseEntries(
       @NotNull ObjectMapper objectMapper, @NotNull MultipartFile file) {
     if (file.getSize() > MAX_IMPORT_BYTES) {
       throw new BadRequestException(
@@ -137,7 +138,8 @@ public final class FleetExportParser {
     String text = stripBom(new String(bytes, StandardCharsets.UTF_8));
     if (!looksLikeJson(text)) {
       if (HangarExtensionCsvParser.looksLikeHangarCsv(text)) {
-        return HangarExtensionCsvParser.parse(text);
+        return FleetExport.of(
+            FleetExportFormat.HANGAR_EXTENSION_CSV, HangarExtensionCsvParser.parse(text));
       }
       throw new BadRequestException(
           "Unknown ship-list format. Expected a JSON export or the Hangar Extension CSV.");
@@ -150,14 +152,15 @@ public final class FleetExportParser {
     }
 
     if (root != null && root.isObject() && isStarjumpFleetviewer(root)) {
-      return parseStarjumpEntries(objectMapper, root);
+      return FleetExport.of(
+          FleetExportFormat.STARJUMP_FLEETVIEWER, parseStarjumpEntries(objectMapper, root));
     }
 
     if (root == null || !root.isArray()) {
       throw new BadRequestException("The uploaded file must contain a JSON array at the root.");
     }
     if (root.isEmpty()) {
-      return List.of();
+      return FleetExport.NONE;
     }
 
     JsonNode probe = null;
@@ -174,34 +177,36 @@ public final class FleetExportParser {
     if (probe.has("matrix")) {
       List<HangarExtensionShipDto> raw =
           bind(objectMapper, root, new TypeReference<List<HangarExtensionShipDto>>() {});
-      return raw.stream()
-          .map(FleetExportParser::mapHangarExtensionEntry)
-          .filter(Objects::nonNull)
-          .toList();
+      return FleetExport.of(
+          FleetExportFormat.HANGAR_EXTENSION_JSON,
+          raw.stream()
+              .map(FleetExportParser::mapHangarExtensionEntry)
+              .filter(Objects::nonNull)
+              .toList());
     }
     if (probe.has("pledge_id") || probe.has("ship_code")) {
       List<ShiplistEntryDto> raw =
           bind(objectMapper, root, new TypeReference<List<ShiplistEntryDto>>() {});
-      return raw.stream()
-          .map(FleetExportParser::mapShiplistEntry)
-          .filter(Objects::nonNull)
-          .toList();
+      return FleetExport.of(
+          FleetExportFormat.HANGARXPLOR_SHIPLIST,
+          raw.stream().map(FleetExportParser::mapShiplistEntry).filter(Objects::nonNull).toList());
     }
     if (probe.has("shipname") || probe.has("type")) {
       List<FleetviewEntryDto> raw =
           bind(objectMapper, root, new TypeReference<List<FleetviewEntryDto>>() {});
-      return raw.stream()
-          .map(FleetExportParser::mapFleetviewEntry)
-          .filter(Objects::nonNull)
-          .toList();
+      return FleetExport.of(
+          FleetExportFormat.CCU_GAME_FLEETVIEW,
+          raw.stream().map(FleetExportParser::mapFleetviewEntry).filter(Objects::nonNull).toList());
     }
     if (probe.has("shipCode") || probe.has("manufacturerCode")) {
       List<FleetyardsEntryDto> raw =
           bind(objectMapper, root, new TypeReference<List<FleetyardsEntryDto>>() {});
-      return raw.stream()
-          .map(FleetExportParser::mapFleetyardsEntry)
-          .filter(Objects::nonNull)
-          .toList();
+      return FleetExport.of(
+          FleetExportFormat.FLEETYARDS,
+          raw.stream()
+              .map(FleetExportParser::mapFleetyardsEntry)
+              .filter(Objects::nonNull)
+              .toList());
     }
     throw new BadRequestException(
         "Unknown ship-list format. Expected CCU Game Fleetview, HangarXPLOR Shiplist, Fleetyards or"
@@ -269,8 +274,7 @@ public final class FleetExportParser {
 
   /**
    * Maps a Hangar Extension fleet record to an entry: {@code matrix} is the model name, {@code
-   * name} the slug fallback, {@code status} the production status and {@code insurance} the
-   * insurance (REQ-HANGAR-015).
+   * name} the slug fallback and {@code insurance} the insurance (REQ-HANGAR-015).
    *
    * @param dto raw Hangar Extension entry
    * @return internal entry, or {@code null} if it has neither a matrix name nor a name
@@ -285,14 +289,7 @@ public final class FleetExportParser {
     if (name == null) {
       return null;
     }
-    return new FleetImportEntry(
-        name,
-        null,
-        parseInsurance(dto.insurance()),
-        slug,
-        ShipProductionStatus.fromExport(dto.status()),
-        null,
-        null);
+    return new FleetImportEntry(name, null, parseInsurance(dto.insurance()), slug);
   }
 
   /**
@@ -457,6 +454,42 @@ public final class FleetExportParser {
   }
 
   /**
+   * One parsed upload: its entries and whether its format lists loaners as ordinary ship entries.
+   *
+   * @param entries the entries, in upload order
+   * @param listsLoanersAsShips whether the import sets aside the upload's possible loaners
+   *     (REQ-HANGAR-015)
+   */
+  record FleetExport(
+      @NotNull @Unmodifiable List<FleetImportEntry> entries, boolean listsLoanersAsShips) {
+
+    /** An upload without entries, whose format cannot be told. */
+    static final FleetExport NONE = new FleetExport(List.of(), false);
+
+    /**
+     * Copies the entries so the export stays immutable.
+     *
+     * @param entries the entries, in upload order
+     * @param listsLoanersAsShips whether the import sets aside the upload's possible loaners
+     */
+    FleetExport {
+      entries = List.copyOf(entries);
+    }
+
+    /**
+     * Creates the export of a detected format.
+     *
+     * @param format the format detected from the payload
+     * @param entries the entries, in upload order
+     * @return the export
+     */
+    static @NotNull FleetExport of(
+        @NotNull FleetExportFormat format, @NotNull List<FleetImportEntry> entries) {
+      return new FleetExport(entries, format.listsLoanersAsShips());
+    }
+  }
+
+  /**
    * Format-agnostic representation of a single upload entry after Fleetview / Shiplist / Fleetyards
    * / FleetViewer mapping. Used so the resolver does not have to branch on the source format.
    *
@@ -467,7 +500,6 @@ public final class FleetExportParser {
    * @param slug source-provided ship slug used for the slug-fallback match stage (StarJump
    *     FleetViewer, Fleetyards and Hangar Extension JSON), or {@code null} for formats that carry
    *     no slug
-   * @param productionStatus the production status (Hangar Extension JSON), or {@code null}
    * @param pledge the pledge data (Hangar Extension CSV), or {@code null}
    * @param unprefixedName the name without its leading manufacturer word, tried before {@code name}
    *     (Hangar Extension CSV), or {@code null}
@@ -477,12 +509,11 @@ public final class FleetExportParser {
       @Nullable String individualName,
       @Nullable String insurance,
       @Nullable String slug,
-      @Nullable ShipProductionStatus productionStatus,
       @Nullable PledgeInfo pledge,
       @Nullable String unprefixedName) {
 
     /**
-     * Creates an entry of a format that carries neither production status nor pledge data.
+     * Creates an entry of a format that carries no pledge data.
      *
      * @param name the ship-model name
      * @param individualName custom display name, or {@code null}
@@ -494,7 +525,7 @@ public final class FleetExportParser {
         @Nullable String individualName,
         @Nullable String insurance,
         @Nullable String slug) {
-      this(name, individualName, insurance, slug, null, null, null);
+      this(name, individualName, insurance, slug, null, null);
     }
   }
 

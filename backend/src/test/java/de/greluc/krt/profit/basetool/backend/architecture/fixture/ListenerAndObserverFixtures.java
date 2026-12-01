@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.architecture.fixture;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
@@ -63,7 +63,7 @@ public final class ListenerAndObserverFixtures {
     /** Records an audit row directly after commit. */
     @TransactionalEventListener(classes = Object.class)
     public void recordsDirectly() {
-      auditRecorder.record(AuditEventType.USER_DELETED, null, null, null, null);
+      auditRecorder.record(RoleAuditEventType.USER_DELETED, null, null, null, null);
     }
 
     /** Records an audit row on another thread through a private helper. */
@@ -76,7 +76,7 @@ public final class ListenerAndObserverFixtures {
     @TransactionalEventListener(classes = Object.class)
     public void recordsInALambda() {
       Runnable work =
-          () -> auditRecorder.record(AuditEventType.USER_DELETED, null, null, null, null);
+          () -> auditRecorder.record(RoleAuditEventType.USER_DELETED, null, null, null, null);
       work.run();
     }
 
@@ -91,7 +91,7 @@ public final class ListenerAndObserverFixtures {
     }
 
     private void helper() {
-      auditService.record(AuditEventType.USER_DELETED, null, null, null, null);
+      auditService.record(RoleAuditEventType.USER_DELETED, null, null, null, null);
     }
   }
 

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -131,7 +131,7 @@ public class GameItemAdminService {
       item.setUnobtainableSince(unobtainable ? Instant.now() : null);
       gameItemRepository.saveAndFlush(item);
       auditRecorder.record(
-          AuditEventType.CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED,
+          CatalogueAuditEventType.CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED,
           item.getId(),
           item.getName(),
           null,

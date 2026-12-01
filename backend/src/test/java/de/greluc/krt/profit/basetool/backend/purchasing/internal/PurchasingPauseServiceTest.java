@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationContextRole;
@@ -208,7 +208,7 @@ class PurchasingPauseServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PURCHASING_PAUSED),
+            eq(PurchasingAuditEventType.PURCHASING_PAUSED),
             eq(PurchasingNotices.GLOBAL_PAUSE_ID),
             eq("Purchasing"),
             isNull(),
@@ -244,7 +244,7 @@ class PurchasingPauseServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PURCHASING_PAUSED),
+            eq(PurchasingAuditEventType.PURCHASING_PAUSED),
             eq(unit.getId()),
             eq("Staffel Alpha"),
             isNull(),
@@ -323,7 +323,7 @@ class PurchasingPauseServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PURCHASING_RESUMED),
+            eq(PurchasingAuditEventType.PURCHASING_RESUMED),
             eq(PurchasingNotices.GLOBAL_PAUSE_ID),
             eq("Purchasing"),
             isNull(),
@@ -351,7 +351,7 @@ class PurchasingPauseServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.PURCHASING_RESUMED),
+            eq(PurchasingAuditEventType.PURCHASING_RESUMED),
             eq(unit.getId()),
             eq("Staffel Alpha"),
             isNull(),

@@ -52,6 +52,16 @@
   </label>
 </div>
 
+<!--/* A segmented control of buttons for a setting that writes at once: a press commits its segment's value, while the arrow keys move nothing, so no value on the way is written. The group carries the label naming its row. */-->
+<div th:fragment="segmentedButtons(name, label, variant, selected, options, trigger)" class="krt-segmented" role="group"
+     th:classappend="${variant}" th:attr="aria-label=${label}" th:data-segmented="${name}">
+  <button type="button" class="krt-segmented__item" th:each="opt : ${options}" th:with="optValue=${'' + opt['value']}"
+          th:data-trigger="${trigger}" th:data-value="${optValue}"
+          th:aria-pressed="${optValue == '' + selected}"
+          th:data-testid="${'segment-' + name + '-' + #strings.toLowerCase(optValue)}"
+          th:text="#{__${opt['labelKey']}__}">Option</button>
+</div>
+
 <div th:fragment="overflowMenu" class="overflow-menu" data-overflow-menu>
   <button type="button" class="btn btn-ghost btn-icon overflow-menu__toggle" data-testid="overflow-menu-toggle"
           aria-haspopup="menu" aria-expanded="false"

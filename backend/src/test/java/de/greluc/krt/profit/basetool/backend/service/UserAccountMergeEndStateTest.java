@@ -48,10 +48,11 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
-import java.util.LinkedHashMap;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -78,41 +79,6 @@ import org.springframework.transaction.annotation.Transactional;
 class UserAccountMergeEndStateTest {
 
   @Autowired private OrgUnitRepository orgUnitRepository;
-
-  /** The followed columns in the order the merge reports them, with the rows each moves. */
-  private static final Map<String, Integer> EXPECTED_MOVED = new LinkedHashMap<>();
-
-  static {
-    EXPECTED_MOVED.put("inventory_item.user_id", 2);
-    EXPECTED_MOVED.put("ship.owner_id", 2);
-    EXPECTED_MOVED.put("refinery_order.owner_id", 2);
-    EXPECTED_MOVED.put("personal_inventory_item.owner_user_id", 1);
-    EXPECTED_MOVED.put("personal_blueprint.owner_user_id", 1);
-    EXPECTED_MOVED.put("org_unit_membership.user_id", 1);
-    EXPECTED_MOVED.put("org_unit.grand_admiral_user_id", 1);
-    EXPECTED_MOVED.put("mission.owner_id", 1);
-    EXPECTED_MOVED.put("mission_ownership.owner_id", 1);
-    EXPECTED_MOVED.put("mission.party_lead_user_id", 1);
-    EXPECTED_MOVED.put("mission_unit.responsible_user_id", 1);
-    EXPECTED_MOVED.put("mission_managers.user_id", 1);
-    EXPECTED_MOVED.put("mission_participant.user_id", 1);
-    EXPECTED_MOVED.put("job_order_assignees.user_id", 1);
-    EXPECTED_MOVED.put("material_exchange_offer.owner_id", 1);
-    EXPECTED_MOVED.put("material_exchange_request.owner_id", 1);
-    EXPECTED_MOVED.put("material_exchange_interest.interested_user_id", 1);
-    EXPECTED_MOVED.put("material_exchange_request_interest.interested_user_id", 1);
-    EXPECTED_MOVED.put("bank_account_grant.user_id", 1);
-    EXPECTED_MOVED.put("bank_account_view_grant.grantee_user_id", 1);
-    EXPECTED_MOVED.put("bank_account_approval_limit.grantee_user_id", 1);
-    EXPECTED_MOVED.put("bank_holder.user_id", 1);
-    EXPECTED_MOVED.put("notification.recipient_user_id", 2);
-    EXPECTED_MOVED.put("notification_rule_selector.user_id", 1);
-    EXPECTED_MOVED.put("notification_mute.user_id", 1);
-    EXPECTED_MOVED.put("exchange_installation.user_id", 1);
-    EXPECTED_MOVED.put("exchange_ship_link.user_id", 1);
-    EXPECTED_MOVED.put("exchange_refinery_order_link.user_id", 1);
-    EXPECTED_MOVED.put("user_roles.user_id", 1);
-  }
 
   @Autowired private UserAccountMergeService mergeService;
 
@@ -154,12 +120,12 @@ class UserAccountMergeEndStateTest {
     jdbc.update("UPDATE app_user SET approved_by_id = ? WHERE id = ?", source, bystander);
     entityManager.flush();
 
-    Map<String, Integer> targetBefore = counts(target);
-    Map<String, Integer> bystanderBefore = counts(bystander);
+    Map<Followed, Integer> targetBefore = counts(target);
+    Map<Followed, Integer> bystanderBefore = counts(bystander);
     long sourceRolesVersion = rolesVersion(source);
     long targetRolesVersion = rolesVersion(target);
     long bystanderRolesVersion = rolesVersion(bystander);
-    Map<String, Integer> sourceBefore = counts(source);
+    Map<Followed, Integer> sourceBefore = counts(source);
     assertThat(sourceBefore).as("the source owns rows in every followed column").hasSize(29);
     assertThat(sourceBefore.values()).doesNotContain(0);
 
@@ -167,13 +133,12 @@ class UserAccountMergeEndStateTest {
     entityManager.flush();
     entityManager.clear();
 
-    Map<String, Integer> targetAfter = counts(target);
-    for (Map.Entry<String, Integer> moved : EXPECTED_MOVED.entrySet()) {
-      String column = moved.getKey();
-      assertThat(count(column, source)).as("source rows left in %s", column).isZero();
+    Map<Followed, Integer> targetAfter = counts(target);
+    for (Followed column : Followed.values()) {
+      assertThat(count(column, source)).as("source rows left in %s", column.label).isZero();
       assertThat(targetAfter.get(column))
-          .as("target rows in %s", column)
-          .isEqualTo(targetBefore.get(column) + moved.getValue());
+          .as("target rows in %s", column.label)
+          .isEqualTo(targetBefore.get(column) + column.moved);
     }
     assertThat(counts(bystander)).as("the bystander's rows").isEqualTo(bystanderBefore);
     assertThat(rolesVersion(source))
@@ -187,11 +152,11 @@ class UserAccountMergeEndStateTest {
         .as("both accounts' cached authorities are evicted")
         .containsExactlyInAnyOrder(source, target);
 
-    assertThat(count("audit_event.actor_user_id", source)).isGreaterThanOrEqualTo(1);
-    assertThat(text("audit_event", "actor_user_id", stayingAudit)).isEqualTo(source.toString());
-    assertThat(text("bank_transaction", "initiated_by", stayingTransaction))
+    assertThat(auditRowsActedBy(source)).isGreaterThanOrEqualTo(1);
+    assertThat(text(ActReference.AUDIT_ACTOR, stayingAudit)).isEqualTo(source.toString());
+    assertThat(text(ActReference.TRANSACTION_INITIATOR, stayingTransaction))
         .isEqualTo(source.toString());
-    assertThat(text("app_user", "approved_by_id", bystander)).isEqualTo(source.toString());
+    assertThat(text(ActReference.ACCOUNT_APPROVER, bystander)).isEqualTo(source.toString());
 
     assertThat(
             jdbc.queryForList(
@@ -333,9 +298,9 @@ class UserAccountMergeEndStateTest {
         .isInstanceOf(BusinessConflictException.class)
         .hasMessageContaining("bank ledger");
 
-    assertThat(count("notification.recipient_user_id", source)).isEqualTo(1);
-    assertThat(count("notification.recipient_user_id", target)).isZero();
-    assertThat(count("bank_holder.user_id", source)).isEqualTo(1);
+    assertThat(count(Followed.NOTIFICATION_RECIPIENT, source)).isEqualTo(1);
+    assertThat(count(Followed.NOTIFICATION_RECIPIENT, target)).isZero();
+    assertThat(count(Followed.BANK_HOLDER, source)).isEqualTo(1);
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM audit_event WHERE event_type = 'USER_MERGED'"
@@ -345,43 +310,40 @@ class UserAccountMergeEndStateTest {
         .isZero();
   }
 
-  private String expectedDetails(UUID source, Map<String, Integer> sourceBefore) {
+  private String expectedDetails(UUID source, Map<Followed, Integer> sourceBefore) {
     StringBuilder details = new StringBuilder("fromUser=" + source + " rows=33");
-    EXPECTED_MOVED.forEach((column, rows) -> {
-      details.append(' ').append(column).append('=').append(rows);
-      int dropped = sourceBefore.get(column) - rows;
+    for (Followed column : Followed.values()) {
+      details.append(' ').append(column.label).append('=').append(column.moved);
+      int dropped = sourceBefore.get(column) - column.moved;
       if (dropped > 0) {
-        details.append(' ').append(column).append(".dropped=").append(dropped);
+        details.append(' ').append(column.label).append(".dropped=").append(dropped);
       }
-    });
+    }
     return details.toString();
   }
 
-  private Map<String, Integer> counts(UUID user) {
-    Map<String, Integer> counts = new LinkedHashMap<>();
-    for (String column : EXPECTED_MOVED.keySet()) {
+  private Map<Followed, Integer> counts(UUID user) {
+    Map<Followed, Integer> counts = new EnumMap<>(Followed.class);
+    for (Followed column : Followed.values()) {
       counts.put(column, count(column, user));
     }
     return counts;
   }
 
-  private int count(String tableColumn, UUID user) {
-    int dot = tableColumn.indexOf('.');
-    Integer rows =
-        jdbc.queryForObject(
-            "SELECT count(*) FROM "
-                + tableColumn.substring(0, dot)
-                + " WHERE "
-                + tableColumn.substring(dot + 1)
-                + " = ?",
-            Integer.class,
-            user);
+  private int count(Followed column, UUID user) {
+    Integer rows = jdbc.queryForObject(column.countQuery, Integer.class, user);
     return rows == null ? 0 : rows;
   }
 
-  private String text(String table, String column, UUID id) {
-    return jdbc.queryForObject(
-        "SELECT " + column + "::text FROM " + table + " WHERE id = ?", String.class, id);
+  private int auditRowsActedBy(UUID user) {
+    Integer rows =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM audit_event WHERE actor_user_id = ?", Integer.class, user);
+    return rows == null ? 0 : rows;
+  }
+
+  private String text(ActReference reference, UUID id) {
+    return jdbc.queryForObject(reference.query, String.class, id);
   }
 
   private UUID member(String username) {
@@ -475,14 +437,14 @@ class UserAccountMergeEndStateTest {
     request(source);
     UUID o1 = offer(bystander);
     UUID o2 = offer(bystander);
-    interest("material_exchange_interest", "offer_id", o1, source);
-    interest("material_exchange_interest", "offer_id", o1, target);
-    interest("material_exchange_interest", "offer_id", o2, source);
+    interest(Interest.OFFER, o1, source);
+    interest(Interest.OFFER, o1, target);
+    interest(Interest.OFFER, o2, source);
     UUID r1 = request(bystander);
     UUID r2 = request(bystander);
-    interest("material_exchange_request_interest", "request_id", r1, source);
-    interest("material_exchange_request_interest", "request_id", r1, target);
-    interest("material_exchange_request_interest", "request_id", r2, source);
+    interest(Interest.REQUEST, r1, source);
+    interest(Interest.REQUEST, r1, target);
+    interest(Interest.REQUEST, r2, source);
 
     UUID a1 = bankAccount("A1");
     UUID a2 = bankAccount("A2");
@@ -711,17 +673,8 @@ class UserAccountMergeEndStateTest {
     return id;
   }
 
-  private void interest(String table, String parentColumn, UUID parent, UUID user) {
-    jdbc.update(
-        "INSERT INTO "
-            + table
-            + " (id, "
-            + parentColumn
-            + ", interested_user_id, version, created_at, updated_at)"
-            + " VALUES (?, ?, ?, 0, now(), now())",
-        UUID.randomUUID(),
-        parent,
-        user);
+  private void interest(Interest kind, UUID parent, UUID user) {
+    jdbc.update(kind.insert, UUID.randomUUID(), parent, user);
   }
 
   private UUID bankAccount(String name) {
@@ -837,5 +790,143 @@ class UserAccountMergeEndStateTest {
         id,
         initiator);
     return id;
+  }
+
+  /**
+   * A followed column in the order the merge reports it: its label in the audit details, the fixed
+   * query counting an account's rows in it, and the rows the merge moves.
+   */
+  @RequiredArgsConstructor
+  private enum Followed {
+    INVENTORY_ITEM_USER(
+        "inventory_item.user_id", "SELECT count(*) FROM inventory_item WHERE user_id = ?", 2),
+    SHIP_OWNER("ship.owner_id", "SELECT count(*) FROM ship WHERE owner_id = ?", 2),
+    REFINERY_ORDER_OWNER(
+        "refinery_order.owner_id", "SELECT count(*) FROM refinery_order WHERE owner_id = ?", 2),
+    PERSONAL_INVENTORY_ITEM_OWNER(
+        "personal_inventory_item.owner_user_id",
+        "SELECT count(*) FROM personal_inventory_item WHERE owner_user_id = ?",
+        1),
+    PERSONAL_BLUEPRINT_OWNER(
+        "personal_blueprint.owner_user_id",
+        "SELECT count(*) FROM personal_blueprint WHERE owner_user_id = ?",
+        1),
+    ORG_UNIT_MEMBERSHIP_USER(
+        "org_unit_membership.user_id",
+        "SELECT count(*) FROM org_unit_membership WHERE user_id = ?",
+        1),
+    ORG_UNIT_GRAND_ADMIRAL(
+        "org_unit.grand_admiral_user_id",
+        "SELECT count(*) FROM org_unit WHERE grand_admiral_user_id = ?",
+        1),
+    MISSION_OWNER("mission.owner_id", "SELECT count(*) FROM mission WHERE owner_id = ?", 1),
+    MISSION_OWNERSHIP_OWNER(
+        "mission_ownership.owner_id",
+        "SELECT count(*) FROM mission_ownership WHERE owner_id = ?",
+        1),
+    MISSION_PARTY_LEAD(
+        "mission.party_lead_user_id",
+        "SELECT count(*) FROM mission WHERE party_lead_user_id = ?",
+        1),
+    MISSION_UNIT_RESPONSIBLE(
+        "mission_unit.responsible_user_id",
+        "SELECT count(*) FROM mission_unit WHERE responsible_user_id = ?",
+        1),
+    MISSION_MANAGER(
+        "mission_managers.user_id", "SELECT count(*) FROM mission_managers WHERE user_id = ?", 1),
+    MISSION_PARTICIPANT(
+        "mission_participant.user_id",
+        "SELECT count(*) FROM mission_participant WHERE user_id = ?",
+        1),
+    JOB_ORDER_ASSIGNEE(
+        "job_order_assignees.user_id",
+        "SELECT count(*) FROM job_order_assignees WHERE user_id = ?",
+        1),
+    EXCHANGE_OFFER_OWNER(
+        "material_exchange_offer.owner_id",
+        "SELECT count(*) FROM material_exchange_offer WHERE owner_id = ?",
+        1),
+    EXCHANGE_REQUEST_OWNER(
+        "material_exchange_request.owner_id",
+        "SELECT count(*) FROM material_exchange_request WHERE owner_id = ?",
+        1),
+    EXCHANGE_OFFER_INTEREST(
+        "material_exchange_interest.interested_user_id",
+        "SELECT count(*) FROM material_exchange_interest WHERE interested_user_id = ?",
+        1),
+    EXCHANGE_REQUEST_INTEREST(
+        "material_exchange_request_interest.interested_user_id",
+        "SELECT count(*) FROM material_exchange_request_interest WHERE interested_user_id = ?",
+        1),
+    BANK_ACCOUNT_GRANT(
+        "bank_account_grant.user_id",
+        "SELECT count(*) FROM bank_account_grant WHERE user_id = ?",
+        1),
+    BANK_ACCOUNT_VIEW_GRANT(
+        "bank_account_view_grant.grantee_user_id",
+        "SELECT count(*) FROM bank_account_view_grant WHERE grantee_user_id = ?",
+        1),
+    BANK_ACCOUNT_APPROVAL_LIMIT(
+        "bank_account_approval_limit.grantee_user_id",
+        "SELECT count(*) FROM bank_account_approval_limit WHERE grantee_user_id = ?",
+        1),
+    BANK_HOLDER("bank_holder.user_id", "SELECT count(*) FROM bank_holder WHERE user_id = ?", 1),
+    NOTIFICATION_RECIPIENT(
+        "notification.recipient_user_id",
+        "SELECT count(*) FROM notification WHERE recipient_user_id = ?",
+        2),
+    NOTIFICATION_RULE_SELECTOR(
+        "notification_rule_selector.user_id",
+        "SELECT count(*) FROM notification_rule_selector WHERE user_id = ?",
+        1),
+    NOTIFICATION_MUTE(
+        "notification_mute.user_id", "SELECT count(*) FROM notification_mute WHERE user_id = ?", 1),
+    EXCHANGE_INSTALLATION(
+        "exchange_installation.user_id",
+        "SELECT count(*) FROM exchange_installation WHERE user_id = ?",
+        1),
+    EXCHANGE_SHIP_LINK(
+        "exchange_ship_link.user_id",
+        "SELECT count(*) FROM exchange_ship_link WHERE user_id = ?",
+        1),
+    EXCHANGE_REFINERY_ORDER_LINK(
+        "exchange_refinery_order_link.user_id",
+        "SELECT count(*) FROM exchange_refinery_order_link WHERE user_id = ?",
+        1),
+    USER_ROLE("user_roles.user_id", "SELECT count(*) FROM user_roles WHERE user_id = ?", 1);
+
+    /** The column as the merge's audit details name it, {@code table.column}. */
+    private final String label;
+
+    /** The query counting the rows of the account whose id it binds. */
+    private final String countQuery;
+
+    /** The rows the merge moves from the source. */
+    private final int moved;
+  }
+
+  /** A column that records an act of the source and stays, read as text by row id. */
+  @RequiredArgsConstructor
+  private enum ActReference {
+    AUDIT_ACTOR("SELECT actor_user_id::text FROM audit_event WHERE id = ?"),
+    TRANSACTION_INITIATOR("SELECT initiated_by::text FROM bank_transaction WHERE id = ?"),
+    ACCOUNT_APPROVER("SELECT approved_by_id::text FROM app_user WHERE id = ?");
+
+    /** The query selecting the column of the row whose id it binds. */
+    private final String query;
+  }
+
+  /** An exchange interest table, each written through a fixed insert. */
+  @RequiredArgsConstructor
+  private enum Interest {
+    OFFER(
+        "INSERT INTO material_exchange_interest (id, offer_id, interested_user_id, version,"
+            + " created_at, updated_at) VALUES (?, ?, ?, 0, now(), now())"),
+    REQUEST(
+        "INSERT INTO material_exchange_request_interest (id, request_id, interested_user_id,"
+            + " version, created_at, updated_at) VALUES (?, ?, ?, 0, now(), now())");
+
+    /** The insert binding id, the offer or request, and the interested account. */
+    private final String insert;
   }
 }

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -82,6 +82,7 @@ public class ExchangeUndoService {
   private final ExchangeShipJournal shipJournal;
   private final ExchangeStockRestoration stockRestoration;
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
+  private final ExchangeLoanerJournal loanerJournal;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -116,7 +117,7 @@ public class ExchangeUndoService {
             null,
             orgUnitService.logisticianUnitsByOwnMembership(member));
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CHANGES_UNDONE,
+        ConnectedAppsAuditEventType.EXCHANGE_CHANGES_UNDONE,
         client.getId(),
         client.getClientId(),
         member,
@@ -156,7 +157,7 @@ public class ExchangeUndoService {
       @NotNull UUID runId) {
     Outcome outcome = perform(member, client.getClientId(), since, installationKey, resource, null);
     auditRecorder.record(
-        AuditEventType.EXCHANGE_CHANGES_UNDONE,
+        ConnectedAppsAuditEventType.EXCHANGE_CHANGES_UNDONE,
         client.getId(),
         client.getClientId(),
         member,
@@ -253,6 +254,7 @@ public class ExchangeUndoService {
       case STOCK, ORG_STOCK ->
           throw new IllegalStateException("Stock entries are restored together");
       case REFINERY_ORDER -> refineryOrderJournal;
+      case LOANER -> loanerJournal;
     };
   }
 
@@ -268,7 +270,7 @@ public class ExchangeUndoService {
     switch (resource) {
       case BLUEPRINT -> liveSync.blueprintsChanged(member);
       case STOCK, ORG_STOCK -> liveSync.stockChanged(false);
-      case SHIP -> liveSync.hangarChanged(member);
+      case SHIP, LOANER -> liveSync.hangarChanged(member);
       case REFINERY_ORDER -> refineryOrderJournal.announce(member, refineryOrders);
       case null -> throw new NullPointerException("resource");
     }

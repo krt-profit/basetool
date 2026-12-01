@@ -271,16 +271,36 @@ interface ExchangeChangeSetAdapter<S, C> {
    *     none
    * @param offersRemoved the Materialbörse offers removed, or {@code null} when the resource has
    *     none
-   * @param detachedFromMissions the mission units removed ships left, or {@code null} when the
+   * @param detachedFromMissions the mission units removed or hidden hangar entries left, or {@code
+   *     null} when the resource has none
+   * @param loanersAdded the loaners the batch's reconcile added, or {@code null} when the resource
+   *     has none
+   * @param loanersRemoved the loaners the batch's reconcile removed, or {@code null} when the
    *     resource has none
    */
   record Effects(
       @Nullable Integer offersReduced,
       @Nullable Integer offersRemoved,
-      @Nullable Integer detachedFromMissions) {
+      @Nullable Integer detachedFromMissions,
+      @Nullable Integer loanersAdded,
+      @Nullable Integer loanersRemoved) {
 
     /** The effects of a resource that reports none. */
     static final Effects NONE = new Effects(null, null, null);
+
+    /**
+     * The effects of a resource whose batches change no loaners.
+     *
+     * @param offersReduced the Materialbörse offers lowered, or {@code null}
+     * @param offersRemoved the Materialbörse offers removed, or {@code null}
+     * @param detachedFromMissions the mission units the writes detached, or {@code null}
+     */
+    Effects(
+        @Nullable Integer offersReduced,
+        @Nullable Integer offersRemoved,
+        @Nullable Integer detachedFromMissions) {
+      this(offersReduced, offersRemoved, detachedFromMissions, null, null);
+    }
   }
 
   /**
@@ -298,6 +318,12 @@ interface ExchangeChangeSetAdapter<S, C> {
      */
     @NotNull
     Outcome run(@NotNull C change);
+
+    /**
+     * Completes the writes after the last op, inside the transaction, when at least one op applied
+     * and the change set is no dry run; the default does nothing.
+     */
+    default void complete() {}
 
     /**
      * Returns what the writes did beyond the ops' outcomes.

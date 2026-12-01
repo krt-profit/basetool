@@ -12,6 +12,10 @@
     <th:block sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
         <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='hangar.catalog', eyebrowKey='nav.group.operations', titleText=#{nav.hangar_data}, actions=~{::ship-data-actions})}">
             <th:block th:ref="ship-data-actions">
+                <a class="btn btn-ghost" th:href="@{/admin/loaner-matrix}" data-testid="ship-data-loaner-matrix">
+                    <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-list"/></svg>
+                    <span th:text="#{admin.loanerMatrix.title}">Loaner-Matrix</span>
+                </a>
                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id='ship-data-menu', items=~{::ship-data-menu-items})}">
                     <th:block th:ref="ship-data-menu-items">
                         <button type="button" class="overflow-menu__item overflow-menu__item--danger" role="menuitem"
@@ -25,6 +29,13 @@
     <th:block sec:authorize="!hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
         <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='hangar.catalog', eyebrowKey='nav.group.operations', titleText=#{nav.hangar_data})}"></th:block>
     </th:block>
+
+    <div sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+         id="ship-data-loaner-banner" data-testid="ship-data-loaner-banner">
+        <th:block th:fragment="loanerBanner">
+            <div th:replace="~{catalogue/fragments/loaner-revisions :: banner(${loanerWaiting}, true)}"></div>
+        </th:block>
+    </div>
 
     <th:block th:replace="~{kernel/fragments/components :: alert('danger', ${error}, null)}"></th:block>
 
@@ -54,31 +65,71 @@
 
         <div id="ship-types-results" class="card card--flush">
             <th:block th:fragment="shipTypesResults">
+            <th:block th:if="${loaners != null and !loaners.available()}">
+                <div th:replace="~{kernel/fragments/components :: alert('warning', 'shipdata.loaners.unavailable', null)}"></div>
+            </th:block>
             <div class="table-responsive" th:unless="${#lists.isEmpty(shipTypes)}">
                 <table id="shipTypesTable" class="data-table data-table--stack">
                     <thead>
                         <tr>
                             <th th:text="#{ship.shiptype.name}">Name</th>
+                            <th th:text="#{shipdata.loaners}">Loaner</th>
                             <th th:text="#{ship.shiptype.description}">Beschreibung</th>
                             <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)" th:text="#{general.action}">Aktion</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr th:each="st : ${shipTypes}" data-testid="ship-type-row" th:classappend="${st.hidden} ? 'sd-row--hidden' : ''">
+                    <th:block th:each="st : ${shipTypes}" th:with="conceptRowId=${'sd-concept-' + st.id}">
+                        <tr data-testid="ship-type-row" th:classappend="${st.hidden} ? 'is-hidden-entry' : ''">
                             <td>
-                                <span class="cell-title" th:text="${st.displayName(#locale)}">Name</span>
-                                <span class="cell-sub" th:if="${st.manufacturer != null}" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${st.manufacturer})}">Hersteller</span>
+                                <div class="sd-type__name">
+                                    <button sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                                            type="button" class="tree-chevron" aria-expanded="false"
+                                            data-trigger="shipdata-concept-toggle" data-testid="ship-type-concept-toggle"
+                                            th:attr="aria-controls=${conceptRowId},aria-label=#{shipdata.concept.toggle(${st.displayName(#locale)})},title=#{shipdata.concept.toggle(${st.displayName(#locale)})}"
+                                    >&#9654;</button>
+                                    <span class="sd-type__label">
+                                        <span class="cell-title" th:text="${st.displayName(#locale)}">Name</span>
+                                        <th:block th:replace="~{catalogue/fragments/type-status :: chip(${st})}"></th:block>
+                                        <span class="cell-sub" th:if="${st.manufacturer != null}" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${st.manufacturer})}">Hersteller</span>
+                                        <span class="chip chip--muted row-hidden-chip" data-testid="ship-type-hidden" th:hidden="${!st.hidden}"
+                                              th:text="#{catalogue.hidden}">Ausgeblendet</span>
+                                    </span>
+                                </div>
                             </td>
+                            <td th:replace="~{catalogue/fragments/ship-data-loaners :: cell(${loaners}, ${st.id})}">Loaner</td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
                                 <form th:action="@{/ship-data/ship-types/{id}/visibility(id=${st.id})}" method="post"
-                                      class="js-visibility-toggle m-0"
-                                      th:data-label-show="#{info.show}" th:data-label-hide="#{info.hide}">
+                                      class="js-visibility-toggle m-0">
                                     <input type="hidden" name="hidden" th:value="${!st.hidden}">
                                     <button type="submit" class="btn btn-ghost btn-xs" th:text="${st.hidden} ? #{info.show} : #{info.hide}">Ausblenden</button>
                                 </form>
                             </td>
                         </tr>
+                        <tr sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                            class="detail-row sd-concept" th:id="${conceptRowId}" hidden data-testid="ship-type-concept-row"
+                            th:with="override=${st.conceptOverride != null ? st.conceptOverride : T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto).AUTOMATIC}">
+                            <td colspan="4">
+                                <div class="sd-concept__body">
+                                    <span class="sd-concept__label" th:text="#{shipdata.concept.title}">Konzeptschiff</span>
+                                    <div class="sd-concept__setting" data-testid="ship-type-concept-setting"
+                                         th:attr="data-ship-type-id=${st.id},data-version=${override.version},data-ship-type-name=${st.displayName(#locale)}">
+                                        <th:block th:replace="~{kernel/fragments/components :: segmentedButtons(name=${'concept-' + st.id},
+                                            label=#{shipdata.concept.group(${st.displayName(#locale)})},
+                                            variant='krt-segmented--sm krt-segmented--stack', selected=${override.state.name()},
+                                            options=${ {{value: 'AUTOMATIC', labelKey: 'shipdata.concept.override.AUTOMATIC'}, {value: 'CONCEPT_SHIP', labelKey: 'catalogue.typeStatus.CONCEPT_SHIP'}, {value: 'FLIGHT_READY', labelKey: 'catalogue.typeStatus.FLIGHT_READY'}} },
+                                            trigger='shipdata-concept-setting')}"></th:block>
+                                    </div>
+                                    <span class="cell-sub sd-concept__sources" data-testid="ship-type-concept-sources"><span th:text="#{shipdata.concept.sources}">Quellen</span>:
+                                        <th:block th:if="${override.matrixGrantsLoaners}"><span data-testid="ship-type-concept-source-matrix" th:text="#{shipdata.concept.source.matrix}">Matrix: gew&auml;hrt Loaner</span> &middot;</th:block>
+                                        <span th:text="${st.notInGame} ? #{shipdata.concept.source.p4kGuid.no} : #{shipdata.concept.source.p4kGuid.yes}">P4K-GUID: ja</span></span>
+                                    <span th:if="${override.contradictsSources}" class="chip chip--warning" data-testid="ship-type-concept-contradicted"
+                                          th:text="#{shipdata.concept.contradicted}">Widerspricht den Quellen</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </th:block>
                     </tbody>
                 </table>
             </div>
@@ -113,7 +164,8 @@
             </datalist>
         </div>
 
-        <div class="card card--flush">
+        <div id="manufacturers-results" class="card card--flush">
+            <th:block th:fragment="manufacturersResults">
             <div class="table-responsive" th:unless="${#lists.isEmpty(manufacturers)}">
                 <table id="manufacturersTable" class="data-table data-table--stack">
                     <thead>
@@ -124,16 +176,17 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr th:each="m : ${manufacturers}" data-testid="manufacturer-row" th:classappend="${m.hidden} ? 'sd-row--hidden' : ''">
+                        <tr th:each="m : ${manufacturers}" data-testid="manufacturer-row" th:classappend="${m.hidden} ? 'is-hidden-entry' : ''">
                             <td>
                                 <span class="cell-title" th:text="${m.displayName(#locale)}">Name</span>
                                 <span class="cell-sub" th:insert="~{catalogue/fragments/manufacturer-mark :: mark(${m})}">Kürzel</span>
+                                <span class="chip chip--muted row-hidden-chip" data-testid="manufacturer-hidden" th:hidden="${!m.hidden}"
+                                      th:text="#{catalogue.hidden}">Ausgeblendet</span>
                             </td>
                             <td th:attr="data-label=#{ship.manufacturer.description}" th:text="${m.description}">Desc</td>
                             <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
                                 <form th:action="@{/ship-data/manufacturers/{id}/visibility(id=${m.id})}" method="post"
-                                      class="js-visibility-toggle m-0"
-                                      th:data-label-show="#{info.show}" th:data-label-hide="#{info.hide}">
+                                      class="js-visibility-toggle m-0">
                                     <input type="hidden" name="hidden" th:value="${!m.hidden}">
                                     <button type="submit" class="btn btn-ghost btn-xs" th:text="${m.hidden} ? #{info.show} : #{info.hide}">Ausblenden</button>
                                 </form>
@@ -144,6 +197,7 @@
             </div>
             <th:block th:if="${error == null and #lists.isEmpty(manufacturers)}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='shipdata.manufacturers.empty', textKey='shipdata.empty.text')}"></th:block>
+            </th:block>
             </th:block>
         </div>
         </section>
@@ -169,7 +223,11 @@
         saved:        /*[[#{notification.success.save}]]*/ 'Gespeichert.',
         toggleError:  /*[[#{shipdata.toggle.error}]]*/ 'Sichtbarkeit konnte nicht geaendert werden.',
         resetSuccess: /*[[#{notification.success.ship_unfitted}]]*/ 'Alle Schiffe zurueckgesetzt.',
-        resetError:   /*[[#{error.shipdata.unfit.failed}]]*/ 'Zuruecksetzen fehlgeschlagen.'
+        resetError:   /*[[#{error.shipdata.unfit.failed}]]*/ 'Zuruecksetzen fehlgeschlagen.',
+        conceptError: /*[[#{shipdata.concept.error}]]*/ 'Die Konzeptschiff-Einstellung konnte nicht gespeichert werden.',
+        'conceptSaved.AUTOMATIC':    /*[[#{shipdata.concept.saved.AUTOMATIC}]]*/ '{0}: Die Quellen entscheiden.',
+        'conceptSaved.CONCEPT_SHIP': /*[[#{shipdata.concept.saved.CONCEPT_SHIP}]]*/ '{0}: als Konzeptschiff festgelegt.',
+        'conceptSaved.FLIGHT_READY': /*[[#{shipdata.concept.saved.FLIGHT_READY}]]*/ '{0}: als flugbereit festgelegt.'
     };
     var shipDataConflict = {
         title:                /*[[#{frontend.ajax.conflict.title}]]*/ 'Konflikt',

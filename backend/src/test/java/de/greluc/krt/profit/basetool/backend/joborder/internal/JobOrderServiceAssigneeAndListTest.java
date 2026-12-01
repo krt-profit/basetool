@@ -36,8 +36,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTierDto;
@@ -869,7 +869,7 @@ class JobOrderServiceAssigneeAndListTest {
 
       verify(auditService)
           .record(
-              eq(AuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED),
+              eq(JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED),
               eq(JOB_ORDER_ID),
               any(),
               eq(USER_ID),
@@ -891,7 +891,7 @@ class JobOrderServiceAssigneeAndListTest {
 
       verify(auditService)
           .record(
-              eq(AuditEventType.JOB_ORDER_ASSIGNEE_ADDED),
+              eq(JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_ADDED),
               eq(JOB_ORDER_ID),
               any(),
               eq(USER_ID),
@@ -991,7 +991,7 @@ class JobOrderServiceAssigneeAndListTest {
 
       verify(auditService)
           .record(
-              eq(AuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED),
+              eq(JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED),
               eq(JOB_ORDER_ID),
               any(),
               eq(USER_ID),

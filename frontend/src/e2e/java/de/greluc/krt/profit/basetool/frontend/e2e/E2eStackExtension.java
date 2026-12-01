@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
+import de.greluc.krt.profit.basetool.testsupport.e2e.E2eStackSeed;
 import de.greluc.krt.profit.basetool.testsupport.process.OwnedProcessTree;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
 import java.io.IOException;
@@ -350,9 +351,7 @@ public final class E2eStackExtension implements BeforeAllCallback {
         EPHEMERAL_BASE_URL, root, BackendSeeder.trustingTestCa());
     BackendSeeder seeder = new BackendSeeder();
     E2eUserRoles.seed(seeder);
-    seeder.seedCatalog();
-    seeder.seedSql("/supply-e2e-seed.sql");
-    seeder.seedSql("/purchasing-e2e-seed.sql");
+    E2eStackSeed.SQL_SEEDS.forEach(script -> seeder.seedSql("/" + script));
     seeder.ensureRefineryMaterial(E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, PICKER_MATERIAL_IMPORT);
     seeder.ensureRefineryMaterial(E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, PICKER_MATERIAL_REFINERY);
     seeder.ensureRefineryMaterialWithRefinedOutput(

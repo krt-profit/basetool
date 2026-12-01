@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OverAllocationException;
@@ -265,7 +265,7 @@ public class InventoryPoolChangeService {
     boolean whole = Math.abs(amount - amountOf(item)) <= QUANTITY_EPSILON;
     InventoryItem result = whole ? moveWholeRow(item, target) : splitOff(item, amount, target);
     auditRecorder.record(
-        AuditEventType.INVENTORY_POOL_CHANGED,
+        InventoryAuditEventType.INVENTORY_POOL_CHANGED,
         item.getId(),
         InventoryAuditLabels.label(item),
         item.getUser().getId(),

@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AsyncConfig;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
@@ -40,8 +41,9 @@ import tools.jackson.databind.ObjectMapper;
  * parse-and-reconcile work to the transactional {@link P4kImportJobService} and {@link
  * P4kImportService}.
  *
- * <p>An APPLY holds the {@link SyncCoordinator} lock that the Wiki and UEX syncs share; PREVIEW
- * writes nothing and takes no lock.
+ * <p>An APPLY holds the {@link SyncCoordinator} lock that the Wiki and UEX syncs share, is timed in
+ * {@code basetool_p4k_apply_duration_seconds}, and after its commit settles what it left for the
+ * loaners ({@link P4kLoanerSettlement}); PREVIEW writes nothing and takes no lock.
  *
  * <p>Each run marks the job {@code RUNNING}, reconciles in a separate transaction, then marks it
  * {@code SUCCEEDED} or {@code FAILED}; a failure to record that terminal state is logged and never
@@ -64,6 +66,8 @@ public class P4kImportJobRunner {
   private final AuthHelperService authHelperService;
   private final SyncCoordinator syncCoordinator;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final P4kLoanerSettlement loanerSettlement;
+  private final P4kApplyMetrics applyMetrics;
 
   /**
    * Executes one import job asynchronously on the {@code importExecutor}. Never throws: every
@@ -171,7 +175,10 @@ public class P4kImportJobRunner {
 
   /**
    * Applies the catalogue under the {@link SyncCoordinator} lock, so an APPLY never runs beside a
-   * Wiki or UEX sync and its duplicate merges.
+   * Wiki or UEX sync and its duplicate merges, then settles the concept marks and loaners the
+   * committed APPLY left, still under that lock ({@link P4kLoanerSettlement}), against the
+   * catalogue's loaner snapshot read right before the APPLY. A failed settlement does not fail the
+   * APPLY.
    *
    * @param bytes the payload
    * @param request the APPLY parameters
@@ -184,12 +191,43 @@ public class P4kImportJobRunner {
     AtomicReference<P4kImportResultDto> applied = new AtomicReference<>();
     boolean ran =
         syncCoordinator.runExclusively(
-            APPLY_LOCK_LABEL, () -> applied.set(importService.applyImport(bytes, request)));
+            APPLY_LOCK_LABEL,
+            () -> {
+              LoanerCatalogueSnapshot before = loanerSettlement.beforeApply();
+              P4kImportResultDto result = timedApply(bytes, request);
+              applied.set(result);
+              P4kImportResultDto.Build build = result.build();
+              loanerSettlement.afterApply(
+                  Objects.requireNonNull(result.runId()),
+                  build == null ? null : build.version(),
+                  before);
+            });
     P4kImportResultDto result = applied.get();
     if (!ran || result == null) {
       throw new SyncLockUnavailableException();
     }
     return result;
+  }
+
+  /**
+   * Runs the APPLY's transaction and times it from its start to its commit or rollback.
+   *
+   * @param bytes the payload
+   * @param request the APPLY parameters
+   * @return the committed APPLY's result
+   */
+  @NotNull
+  private P4kImportResultDto timedApply(
+      byte @NotNull [] bytes, @NotNull P4kImportService.P4kApplyRequest request) {
+    long start = System.nanoTime();
+    try {
+      P4kImportResultDto result = importService.applyImport(bytes, request);
+      applyMetrics.recordApply(System.nanoTime() - start, true);
+      return result;
+    } catch (RuntimeException e) {
+      applyMetrics.recordApply(System.nanoTime() - start, false);
+      throw e;
+    }
   }
 
   /** The APPLY could not take the catalogue sync lock within the coordinator's wait cap. */

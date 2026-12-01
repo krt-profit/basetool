@@ -130,5 +130,30 @@ public enum SyncEventType {
    * own cross-check, and the stored value stays (REQ-P4K-017, REQ-P4K-020, REQ-P4K-024,
    * REQ-P4K-031); {@code detail} holds {@code column=…;stored=…;source=…} entries.
    */
-  P4K_DISAGREEMENT
+  P4K_DISAGREEMENT,
+
+  /**
+   * Loaner matrix read: a row of the new revision that the revision before it does not hold; {@code
+   * external_name} is the ship text, {@code detail} the loaner texts (REQ-HANGAR-023).
+   */
+  LOANER_ROW_ADDED,
+
+  /**
+   * Loaner matrix read: a row of the revision before that the new revision no longer holds; {@code
+   * external_name} is the ship text, {@code detail} the loaner texts (REQ-HANGAR-023).
+   */
+  LOANER_ROW_DROPPED,
+
+  /**
+   * Loaner matrix read: the article body broke a shape rule and the read changed nothing; {@code
+   * detail} names the rule (REQ-HANGAR-022).
+   */
+  LOANER_MATRIX_RESHAPED,
+
+  /**
+   * Loaner matrix read: a concept-ship override contradicts the sources as the read leaves them;
+   * {@code external_name} is the ship type, {@code detail} the override and the sources' status
+   * (REQ-P4K-081).
+   */
+  CONCEPT_OVERRIDE_CONTRADICTED
 }

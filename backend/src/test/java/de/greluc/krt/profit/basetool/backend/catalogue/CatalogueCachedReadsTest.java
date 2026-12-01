@@ -372,7 +372,7 @@ class CatalogueCachedReadsTest {
     reads.add(
         read(
             "ship types page",
-            () -> shipTypeController.getAllShipTypes(0, BIG_PAGE, null, true, null),
+            () -> shipTypeController.getAllShipTypes(0, BIG_PAGE, null, true, false, null),
             shipTypeId,
             Map.of(
                 "/name",

@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-02.
-> **Owner area:** ADMIN · **Related ADRs:** ADR-0102, ADR-0103, ADR-0293
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
+> **Owner area:** ADMIN · **Related ADRs:** ADR-0102, ADR-0103, ADR-0293, ADR-0420
 
 # Admin catalog pages — complete rendering, no silent truncation
 
@@ -48,6 +48,39 @@ need complete is walked under this requirement: every material for the refined-m
 and the create dialog, and every material, location and ship-type name for the search
 suggestions.
 
+Each ship-type row on `/ship-data` shows the type's status chip („Konzeptschiff", „Nicht im
+Spiel") to every member. For administrators the row carries a chevron that opens a second row
+below it with the concept-ship override „Automatisch · Konzeptschiff · Flugbereit", the sources
+line („Matrix: gewährt Loaner" while the applied loaner matrix lists the type, „P4K-GUID: ja /
+nein") and the chip „Widerspricht den Quellen" when the override disagrees with the sources
+(REQ-P4K-081, REQ-HANGAR-032). The override row is part of the swapped list fragment
+(REQ-ADMIN-004): a change, a page or search swap and a peer's change keep the rows an
+administrator opened. Below the page head an administrator sees the banner „Loaner-Matrix wartet"
+with the link „Zur Loaner-Matrix" while a revision of the loaner matrix waits; it re-renders in
+place on every read, mapping and apply of the matrix (REQ-HANGAR-033).
+
+Each ship-type row also shows every member the column „Loaner", read from the effective pairs of
+the loaner matrix (REQ-HANGAR-038), hidden types included: a granting type shows „Gewährt" with a
+chip per loaner, a loaner type „Loaner für" with a chip per granting type, any other type „–". A
+member reads only the pairs that grant now, never the article's text or a pair's source. An
+administrator sees every pair the tab „Paare" lists (REQ-HANGAR-040), each chip with its mark:
+„Artikel", „eigener Eintrag", „abgeschaltet" (struck through) or „ruht" (a pair in force whose
+types no longer meet the grant rule); the page head carries the action „Loaner-Matrix". The page
+reads the pairs once per render of the list, never per row
+(`GET /api/v1/ship-types/loaner-pairs`, `isAuthenticated()`, shaped by the caller's role in the
+backend). A catalogue trigger announces `loaners` in the global catalogue room after its commit
+when it can have changed the column, on which every open `/ship-data` page re-renders the list in
+place (REQ-FE-010): an applied revision or rollback, a mapping write, a pair override and a
+ship-type merge always, a concept-ship override and a P4K write when a grant or a ship type's
+name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040). A ship type's or
+a manufacturer's visibility change announces `catalogue` in the same room after its commit, on
+which every open `/ship-data` page re-renders the list on its page and the manufacturer table
+(`GET /ship-data?fragment=manufacturers`) in place, with the manufacturer search applied again;
+while the focus is in either, the change waits behind the live-sync pill. The administrator who
+toggles re-renders the list on its page or the table in place after the write's success, so the
+own page shows the new state without the frame and the pressed toggle no longer holds the focus
+that would keep the frame behind the pill.
+
 **Acceptance**
 
 - [ ] With a catalogue larger than one backend page chunk, every row is rendered / selectable
@@ -56,13 +89,28 @@ suggestions.
   regression for the common case).
 - [ ] A backend failure keeps each page's pre-existing error contract (error banner or
   degraded empty list) — the walk does not swallow or alter it.
+- [x] `/ship-data` shows each ship type's status chip to every member, and the concept-ship
+  override row to administrators only.
+- [x] `/ship-data` shows every member the column „Loaner" in both directions, hidden types
+  included, and administrators the mark of each pair and the head action „Loaner-Matrix"; a member
+  reads no mark and no article text, and the list reads the pairs once.
+- [x] Every catalogue trigger that can change the column announces `loaners` in the global
+  catalogue room, and `/ship-data` re-renders its list on it; a P4K import's settlement that
+  changed no grant and no ship type's name, P4K GUID or retirement announces nothing.
+- [x] After a successful visibility toggle the administrator's own `/ship-data` re-renders the list
+  or the manufacturer table at once, and the `catalogue` frame that follows does not wait behind
+  the pill; a peer's page follows the frame.
 
 **Enforced by:** `CatalogPagesTest`, `AdminMaterialsPageControllerTest`,
 `AdminLocationsPageControllerTest`, `AdminMissionDataPageControllerTest`,
 `AdminSettingsPageControllerTest`, `AdminSettingsPageControllerMvcTest` (one SK toggle per active
 Spezialkommando), `AdminSpecialCommandsPageControllerTest`,
-`AdminUexPageControllerTest`, `ShipDataPageControllerTest` · **Code:**
-`frontend support.CatalogPages` + the seven admin page controllers · **Issues:** —
+`AdminUexPageControllerTest`, `ShipDataPageControllerTest`, `ShipDataLoanerColumnMvcTest`,
+`ShipDataLoanerPairsIntegrationTest`, `ShipTypeConceptOverrideServiceTest`,
+`CatalogueTriggerEffectsTest`, `P4kLoanerSettlementIntegrationTest`,
+`LiveSyncSectionMapParityTest`, `:frontend:testShipDataLiveSyncJs` · **Code:** `frontend support.CatalogPages` + the seven admin page
+controllers, `catalogue.model.ShipDataLoaners`, the backend `LoanerPairsService#shipDataPairs`,
+`CatalogueLoanersLiveSync`, `CatalogueTriggerEffects` and `LoanerCatalogueSnapshot` · **Issues:** —
 
 ### REQ-ADMIN-002 — Truncation is loud, and counts are truthful
 
@@ -78,6 +126,11 @@ by per-section flags where one page walks several catalogues — so a truncation
 appears on the swap path (e.g. the include-inactive toggle enlarging the catalogue) is surfaced
 without a full reload, and a stale banner clears the same way.
 
+The column „Loaner" on `/ship-data` (REQ-ADMIN-001) is truthful the same way: when the read of
+the loaner pairs fails, the swapped list fragment shows the warning `shipdata.loaners.unavailable`
+(DE + EN) and leaves the column empty, never „–", so a failed read is not presented as types that
+grant nothing.
+
 **Acceptance**
 
 - [ ] When the walk hits the cap, the truncation model flag (`catalogTruncated`, or the
@@ -87,12 +140,14 @@ without a full reload, and a stale banner clears the same way.
 - [ ] When the walk completes normally, no banner renders.
 - [ ] The UEX summary-chip totals equal the backend `totalElements` of each catalogue, not the
   fetched list sizes.
+- [x] A failed read of the loaner pairs on `/ship-data` shows the warning and no „–" in the column
+  „Loaner".
 
 **Enforced by:** `CatalogPagesTest`, `AdminUexPageControllerTest` (totalElements-derived
 totals), `AdminSpecialCommandsPageControllerTest` and `AdminMissionDataPageControllerTest`
-(cap-hit → truncation flags) · **Code:** `frontend support.CatalogPages`,
-`AdminUexPageController`, the shared `fragments/components :: alert` banner in the seven admin
-templates · **Issues:** —
+(cap-hit → truncation flags), `ShipDataLoanerColumnMvcTest` (failed pair read) · **Code:**
+`frontend support.CatalogPages`, `AdminUexPageController`, `ShipDataPageController`, the shared
+`fragments/components :: alert` banner in the seven admin templates · **Issues:** —
 
 ### REQ-ADMIN-003 — Cached reference catalogues are assembled complete inside the cache
 

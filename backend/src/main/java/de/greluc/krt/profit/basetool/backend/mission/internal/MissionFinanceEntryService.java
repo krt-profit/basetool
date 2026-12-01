@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -146,7 +146,7 @@ public class MissionFinanceEntryService {
 
     MissionFinanceEntry saved = financeEntryRepository.save(entry);
     auditRecorder.record(
-        AuditEventType.MISSION_FINANCE_ENTRY_CREATED,
+        MissionAuditEventType.MISSION_FINANCE_ENTRY_CREATED,
         mission.getId(),
         mission.getName(),
         null,
@@ -198,7 +198,7 @@ public class MissionFinanceEntryService {
     entry.setType(dto.type());
     entry.setAmount(dto.amount());
     auditRecorder.record(
-        AuditEventType.MISSION_FINANCE_ENTRY_UPDATED,
+        MissionAuditEventType.MISSION_FINANCE_ENTRY_UPDATED,
         entry.getMission() != null ? entry.getMission().getId() : null,
         entry.getMission() != null ? entry.getMission().getName() : null,
         null,
@@ -224,7 +224,7 @@ public class MissionFinanceEntryService {
     String auditMissionName = entry.getMission() != null ? entry.getMission().getName() : null;
     financeEntryRepository.delete(entry);
     auditRecorder.record(
-        AuditEventType.MISSION_FINANCE_ENTRY_DELETED,
+        MissionAuditEventType.MISSION_FINANCE_ENTRY_DELETED,
         auditMissionId,
         auditMissionName,
         null,

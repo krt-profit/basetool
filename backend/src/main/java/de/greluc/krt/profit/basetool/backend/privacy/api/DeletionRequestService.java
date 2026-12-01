@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.privacy.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -135,7 +135,7 @@ public class DeletionRequestService {
         deletionRequestRepository.saveAndFlush(new DeletionRequest(userId, eraseHistoryRequested));
 
     auditRecorder.record(
-        AuditEventType.ACCOUNT_DELETION_REQUESTED,
+        RoleAuditEventType.ACCOUNT_DELETION_REQUESTED,
         userId,
         null,
         userId,
@@ -166,7 +166,7 @@ public class DeletionRequestService {
     deletionRequestRepository.save(request);
 
     auditRecorder.record(
-        AuditEventType.ACCOUNT_DELETION_REQUEST_WITHDRAWN,
+        RoleAuditEventType.ACCOUNT_DELETION_REQUEST_WITHDRAWN,
         userId,
         null,
         userId,
@@ -201,7 +201,7 @@ public class DeletionRequestService {
     deletionRequestRepository.save(request);
 
     auditRecorder.record(
-        AuditEventType.ACCOUNT_DELETION_REQUEST_DECLINED,
+        RoleAuditEventType.ACCOUNT_DELETION_REQUEST_DECLINED,
         request.getUserId(),
         null,
         request.getUserId(),
@@ -288,7 +288,7 @@ public class DeletionRequestService {
       @NotNull UUID requestId, @NotNull UUID userId, @NotNull RuntimeException failure) {
     meterRegistry.counter(PrivacyMetricNames.ACCOUNT_DELETION_KEYCLOAK_FAILURES).increment();
     auditRecorder.record(
-        AuditEventType.ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED,
+        RoleAuditEventType.ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED,
         userId,
         null,
         null,
@@ -325,7 +325,7 @@ public class DeletionRequestService {
     }
 
     auditRecorder.record(
-        AuditEventType.ACCOUNT_DELETION_REQUEST_EXECUTED,
+        RoleAuditEventType.ACCOUNT_DELETION_REQUEST_EXECUTED,
         userId,
         null,
         userId,

@@ -28,10 +28,13 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeLoanerBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ConcurrentModel;
@@ -56,7 +59,10 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new LoanerMatrixBackendClient(backendApiClient),
+            new ShipTypeLoanerBackendClient(backendApiClient),
+            mock(FrontendAuthHelperService.class));
     Model model = new ConcurrentModel();
 
     String view = controller.listData(null, null, null, null, model);
@@ -70,7 +76,10 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new LoanerMatrixBackendClient(backendApiClient),
+            new ShipTypeLoanerBackendClient(backendApiClient),
+            mock(FrontendAuthHelperService.class));
     Model model = new ConcurrentModel();
     ShipTypeDto cutlass = new ShipTypeDto(null, "Cutlass Black", null, null, null, false);
     PageResponse<ShipTypeDto> displayed =
@@ -98,6 +107,8 @@ class ShipDataPageControllerTest {
             org.mockito.ArgumentMatchers.eq(0),
             org.mockito.ArgumentMatchers.eq(100),
             org.mockito.ArgumentMatchers.eq("Cut"));
+    verify(backendApiClient)
+        .get(org.mockito.ArgumentMatchers.eq("/api/v1/ship-types/loaner-pairs"), anyTypeRef());
     org.mockito.Mockito.verifyNoMoreInteractions(backendApiClient);
   }
 
@@ -107,7 +118,10 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new LoanerMatrixBackendClient(backendApiClient),
+            new ShipTypeLoanerBackendClient(backendApiClient),
+            mock(FrontendAuthHelperService.class));
     Model model = new ConcurrentModel();
 
     ManufacturerDto rsi = new ManufacturerDto(null, "RSI", "RSI", null, null, null, false);
@@ -148,7 +162,10 @@ class ShipDataPageControllerTest {
     ShipDataPageController controller =
         new ShipDataPageController(
             new CatalogueBackendClient(backendApiClient),
-            new CatalogueListBackendClient(backendApiClient));
+            new CatalogueListBackendClient(backendApiClient),
+            new LoanerMatrixBackendClient(backendApiClient),
+            new ShipTypeLoanerBackendClient(backendApiClient),
+            mock(FrontendAuthHelperService.class));
     RedirectAttributes redirectAttributes = mock(RedirectAttributes.class);
 
     String view = controller.resetAllFitted(redirectAttributes);

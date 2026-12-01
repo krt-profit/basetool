@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -59,7 +59,7 @@ public class InventoryCheckoutAudits {
     boolean rowDepleted = remaining <= LotRows.DEPLETED_BELOW;
     if (type == CheckoutType.SELL) {
       auditRecorder.record(
-          AuditEventType.INVENTORY_ITEM_SOLD,
+          InventoryAuditEventType.INVENTORY_ITEM_SOLD,
           sourceId,
           sourceLabel,
           ownerId,
@@ -77,7 +77,7 @@ public class InventoryCheckoutAudits {
               .with("depleted", rowDepleted));
     } else {
       auditRecorder.record(
-          AuditEventType.INVENTORY_ITEM_CONSUMED,
+          InventoryAuditEventType.INVENTORY_ITEM_CONSUMED,
           sourceId,
           sourceLabel,
           ownerId,

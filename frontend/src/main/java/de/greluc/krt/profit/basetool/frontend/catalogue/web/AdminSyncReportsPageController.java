@@ -45,7 +45,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Admin-only, read-only controller for the {@code /admin/sync-reports} pages: a combined view and
- * per-source views for SC Wiki and UEX, all rendered by {@code admin/sync-reports}.
+ * per-source views for SC Wiki, UEX and the RSI loaner article, all rendered by {@code
+ * admin/sync-reports}.
  */
 @Controller
 @UsesLayoutModel
@@ -108,6 +109,23 @@ public class AdminSyncReportsPageController {
   }
 
   /**
+   * RSI-only view: the reads of the RSI loaner article (REQ-HANGAR-023).
+   *
+   * @param page zero-based page index
+   * @param fragment {@code "results"} to render only the table and pager
+   * @param model Thymeleaf model
+   * @return the {@code admin/sync-reports} view name
+   */
+  @NotNull
+  @GetMapping("/admin/sync-reports/rsi")
+  public String rsi(
+      @RequestParam(required = false, defaultValue = "0") int page,
+      @RequestParam(required = false) String fragment,
+      Model model) {
+    return render("RSI", "RSI", "/admin/sync-reports/rsi", page, fragment, model);
+  }
+
+  /**
    * Deletes sync-report events older than {@code days} days, for one source or both, and redirects
    * back to the tab with the deleted count or an error as flash attribute.
    *
@@ -164,11 +182,11 @@ public class AdminSyncReportsPageController {
   }
 
   /**
-   * Canonicalizes the caller-supplied source tab, so only one of two literals is ever relayed to
+   * Canonicalizes the caller-supplied source tab, so only one of three literals is ever relayed to
    * the backend.
    *
    * @param source source tab in any case and with surrounding whitespace, or {@code null}
-   * @return {@code "SCWIKI"}, {@code "UEX"}, or {@code null} for the combined view
+   * @return {@code "SCWIKI"}, {@code "UEX"}, {@code "RSI"}, or {@code null} for the combined view
    */
   private static @Nullable String canonicalSource(@Nullable String source) {
     if (source == null || source.isBlank()) {
@@ -177,6 +195,7 @@ public class AdminSyncReportsPageController {
     return switch (source.trim().toUpperCase(Locale.ROOT)) {
       case "SCWIKI" -> "SCWIKI";
       case "UEX" -> "UEX";
+      case "RSI" -> "RSI";
       default -> null;
     };
   }
@@ -185,7 +204,8 @@ public class AdminSyncReportsPageController {
    * Maps the active source tab to the page path the delete action should redirect back to, so the
    * user lands on the same tab they triggered the purge from.
    *
-   * @param source the canonical source ({@code "SCWIKI"} / {@code "UEX"}), or {@code null}
+   * @param source the canonical source ({@code "SCWIKI"} / {@code "UEX"} / {@code "RSI"}), or
+   *     {@code null}
    * @return the matching sync-reports page path
    */
   @NotNull
@@ -196,6 +216,7 @@ public class AdminSyncReportsPageController {
     return switch (source) {
       case "SCWIKI" -> "/admin/sync-reports/scwiki";
       case "UEX" -> "/admin/sync-reports/uex";
+      case "RSI" -> "/admin/sync-reports/rsi";
       default -> "/admin/sync-reports";
     };
   }

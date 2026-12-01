@@ -14,7 +14,7 @@ Authentifizierter User mit IRIDIUM-Mitgliedschaft.
 
 - Eingeloggte Session (UC-01).
 - IRIDIUM-Mitgliedschaft geseedet (`ensureIridiumMembership`) — Schiffe sind staffel-scoped.
-- UEX-Katalog per JDBC geseedet (`seedCatalog`): ein ShipType „E2E Ship Type".
+- UEX-Katalog per JDBC geseedet (`uex-catalog-seed.sql`): ein ShipType „E2E Ship Type".
 
 ## Auslöser
 

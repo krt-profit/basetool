@@ -32,8 +32,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -332,7 +333,7 @@ class JobOrderItemHandoverServiceTest {
     assertThat(saved.getValue().getRecipientHandle()).isEqualTo("recipient");
     verify(auditService)
         .record(
-            eq(AuditEventType.JOB_ORDER_ITEM_HANDOVER_CREATED),
+            eq(JobOrderAuditEventType.JOB_ORDER_ITEM_HANDOVER_CREATED),
             eq(orderId),
             any(),
             eq(GIVER_ID),
@@ -382,7 +383,8 @@ class JobOrderItemHandoverServiceTest {
     verify(inventoryItemRepository).delete(row);
     verify(inventoryItemRepository, never()).save(any(InventoryItem.class));
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_HANDED_OVER), eq(rowId), any(), isNull(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_HANDED_OVER), eq(rowId), any(), isNull(), any());
   }
 
   @Test
@@ -411,7 +413,7 @@ class JobOrderItemHandoverServiceTest {
     verify(inventoryItemRepository, never()).delete(any(InventoryItem.class));
     verify(inventoryItemRepository, never()).save(any(InventoryItem.class));
     verify(auditService, never())
-        .record(eq(AuditEventType.INVENTORY_HANDED_OVER), any(), any(), any(), any());
+        .record(eq(InventoryAuditEventType.INVENTORY_HANDED_OVER), any(), any(), any(), any());
   }
 
   @Test

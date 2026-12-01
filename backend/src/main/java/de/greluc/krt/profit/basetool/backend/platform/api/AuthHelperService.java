@@ -93,6 +93,23 @@ public class AuthHelperService {
     }
   }
 
+  /**
+   * Runs work on the current thread without an authentication, restoring the thread's context
+   * afterwards; for an act of the system inside a member's request, which the audit and the notices
+   * then attribute to the system (REQ-AUDIT-001).
+   *
+   * @param work the act of the system to run
+   */
+  public void runAsSystem(@NotNull Runnable work) {
+    SecurityContext previous = SecurityContextHolder.getContext();
+    SecurityContextHolder.setContext(SecurityContextHolder.createEmptyContext());
+    try {
+      work.run();
+    } finally {
+      SecurityContextHolder.setContext(previous);
+    }
+  }
+
   /** {@code true} if the current request carries an authenticated, non-anonymous principal. */
   public boolean isAuthenticated() {
     Authentication auth = rawAuthentication();

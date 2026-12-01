@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -168,7 +169,8 @@ class JobOrderAssigneeGrantIntegrationTest {
         .andExpect(jsonPath("$.redacted").doesNotExist())
         .andExpect(jsonPath("$.canEdit").value(false));
     as(get(ORDERS + orderId), unitMateId, "ROLE_KRT_MEMBER").andExpect(status().isForbidden());
-    assertThat(lastAuditEventType()).isEqualTo(AuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED);
+    assertThat(lastAuditEventType())
+        .isEqualTo(JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED);
   }
 
   @Test
@@ -202,7 +204,8 @@ class JobOrderAssigneeGrantIntegrationTest {
         .andExpect(status().isOk());
 
     assertThat(orderVersion()).isEqualTo(versionBefore);
-    assertThat(lastAuditEventType()).isEqualTo(AuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED);
+    assertThat(lastAuditEventType())
+        .isEqualTo(JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED);
     as(get(ORDERS + orderId), assigneeId, "ROLE_KRT_MEMBER").andExpect(status().isForbidden());
   }
 

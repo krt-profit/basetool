@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -85,7 +85,7 @@ public class RefineryMaterialReferences implements MaterialReferenceParticipant 
   private int record(List<UUID> rows, UUID retiredId, UUID survivorId) {
     return MaterialReferenceParticipant.recordMoved(
         auditRecorder,
-        AuditEventType.REFINERY_CATALOGUE_REASSIGNED,
+        RefineryAuditEventType.REFINERY_CATALOGUE_REASSIGNED,
         rows,
         retiredId,
         survivorId,

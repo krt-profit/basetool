@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeyChangeParticipant;
@@ -103,7 +103,7 @@ public class PersonalBlueprintKeyUpgrade implements ProducedItemGuidFollower {
     if (tally.keys > 0) {
       defaultKeyService.refreshAfterCommit();
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_PRODUCT_KEYS_UPGRADED,
+          BlueprintAuditEventType.BLUEPRINT_PRODUCT_KEYS_UPGRADED,
           null,
           null,
           null,
@@ -183,7 +183,7 @@ public class PersonalBlueprintKeyUpgrade implements ProducedItemGuidFollower {
     personalRepository.delete(fallback);
     personalRepository.flush();
     auditRecorder.record(
-        AuditEventType.BLUEPRINT_PRODUCT_MERGED,
+        BlueprintAuditEventType.BLUEPRINT_PRODUCT_MERGED,
         guidRow.getId(),
         guidRow.getProductName(),
         guidRow.getOwnerUserId(),

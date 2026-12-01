@@ -54,7 +54,11 @@ class MemberHangarPageControllerReauthMvcTest {
   void setUp() {
     mockMvc =
         ReauthPageMvc.standalone(
-            new MemberHangarPageController(client, new ParallelPageLoader(), catalogs));
+            new MemberHangarPageController(
+                client,
+                new ParallelPageLoader(),
+                catalogs,
+                new LoanerGrantsLoader(client, new ParallelPageLoader())));
     ReauthPageMvc.signInMember("ADMIN");
   }
 
@@ -92,7 +96,8 @@ class MemberHangarPageControllerReauthMvcTest {
   void anExpiredSessionOnTheMemberShipsRedirectsToLogin(RuntimeException sessionFailure)
       throws Exception {
     UUID memberId = UUID.randomUUID();
-    when(client.memberShips(eq(memberId), anyInt(), anyInt())).thenThrow(sessionFailure);
+    when(client.memberShips(eq(memberId), anyInt(), anyInt(), any(), any(), any()))
+        .thenThrow(sessionFailure);
 
     mockMvc
         .perform(get("/admin/members/{userId}/hangar", memberId).param("fragment", "results"))

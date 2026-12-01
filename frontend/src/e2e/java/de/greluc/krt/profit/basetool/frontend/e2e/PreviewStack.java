@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
+import de.greluc.krt.profit.basetool.testsupport.e2e.E2eStackSeed;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -87,7 +88,7 @@ public final class PreviewStack {
       }
       throw failure;
     }
-    System.out.println(accessSummary(stack.baseUrl(), E2eUserRoles.ROLES));
+    System.out.println(accessSummary(stack.baseUrl(), E2eStackSeed.ACCOUNT_ROLES));
   }
 
   /**

@@ -43,8 +43,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportStatus;
@@ -842,7 +842,7 @@ class BlueprintImportServiceTest {
         .propose(
             anyString(), anyString(), eq(SUB.toString()), eq(SUB), anyString(), anyString(), any());
     verify(auditService)
-        .record(eq(AuditEventType.BLUEPRINT_IMPORTED), isNull(), isNull(), eq(SUB), any());
+        .record(eq(BlueprintAuditEventType.BLUEPRINT_IMPORTED), isNull(), isNull(), eq(SUB), any());
   }
 
   @Test

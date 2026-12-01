@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -232,7 +233,7 @@ class P4kReviewServiceTest {
   void aResolution_storesTheAdminAndTheTime_andWritesOneAuditEvent() {
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     P4kReviewCase reviewCase = seededCase();
-    int before = events(AuditEventType.CATALOGUE_P4K_REVIEW_KEPT).size();
+    int before = events(CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_KEPT).size();
 
     reviewService.resolve(
         reviewCase.getId(), P4kReviewResolution.KEEP, null, null, reviewCase.getVersion(), ADMIN);
@@ -242,7 +243,7 @@ class P4kReviewServiceTest {
     assertThat(stored.getResolvedBy()).isEqualTo(ADMIN);
     assertThat(stored.getResolvedAt()).isNotNull();
     assertThat(seeded.getP4kHiddenAt()).isNull();
-    assertThat(events(AuditEventType.CATALOGUE_P4K_REVIEW_KEPT))
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_KEPT))
         .hasSize(before + 1)
         .filteredOn(e -> reviewCase.getId().equals(e.subjectId()))
         .singleElement()
@@ -455,7 +456,7 @@ class P4kReviewServiceTest {
     assertThat(applied.resolution()).isEqualTo(P4kReviewResolution.APPLIED);
     assertThat(item.getP4kUuid()).isEqualTo(guid);
     assertThat(item.getScwikiSlug()).isEqualTo("review-compass");
-    assertThat(events(AuditEventType.CATALOGUE_P4K_REVIEW_APPLIED))
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_APPLIED))
         .anySatisfy(event -> assertThat(event.subjectId()).isEqualTo(review.getId()));
   }
 

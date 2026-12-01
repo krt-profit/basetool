@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeInstallationConnectedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
@@ -228,7 +228,8 @@ class ConnectedAppsControllerTest {
     assertThat(auditEventRepository.findAll())
         .anyMatch(e ->
             e.getDomain() == AuditDomain.CONNECTED_APPS
-                && e.getEventType() == AuditEventType.EXCHANGE_INSTALLATION_DISCONNECTED
+                && e.getEventType()
+                    == ConnectedAppsAuditEventType.EXCHANGE_INSTALLATION_DISCONNECTED
                 && mine.getId().equals(e.getSubjectId())
                 && (e.getDetails() == null || !e.getDetails().contains("Desktop")));
     mockMvc.perform(get(PATH).with(browser(MEMBER))).andExpect(jsonPath("$.length()").value(0));

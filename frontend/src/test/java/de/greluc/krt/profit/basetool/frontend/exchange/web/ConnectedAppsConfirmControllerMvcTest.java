@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeNameDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeRequestDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeResultDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -50,8 +51,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +84,8 @@ class ConnectedAppsConfirmControllerMvcTest {
 
   private static final String HANDOFF = "h4ndoff_Id-0123456789";
   private static final String SUB = "44444444-4444-4444-4444-4444444440c9";
+  private static final UUID POLARIS = UUID.fromString("55555555-5555-5555-5555-5555555550a1");
+  private static final UUID KRAKEN = UUID.fromString("55555555-5555-5555-5555-5555555550a2");
 
   private MockMvc mockMvc;
 
@@ -138,6 +144,36 @@ class ConnectedAppsConfirmControllerMvcTest {
     assertThat(html.indexOf("id=\"cac-discard\"")).isLessThan(html.indexOf("id=\"cac-confirm\""));
   }
 
+  /**
+   * The preview holds a labelled chip line for the loaner types a loaner batch hides, hidden until
+   * the script fills it, with its label from the bundle (REQ-XCH-060).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  void thePreviewHoldsTheLineOfHiddenLoanerTypes() throws Exception {
+    String html =
+        mockMvc
+            .perform(
+                get("/connected-apps/confirm")
+                    .param("handoff", HANDOFF)
+                    .param("lang", "en")
+                    .locale(Locale.ENGLISH)
+                    .with(user("member").roles("KRT_MEMBER")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .containsPattern("id=\"cac-hidden\" class=\"chip-line cac-hidden\"[^>]*\\shidden>")
+        .containsPattern("class=\"chip-line__key\">Hides</span>");
+    assertThat(html.indexOf("id=\"cac-summary\""))
+        .isLessThan(html.indexOf("id=\"cac-hidden\""))
+        .isGreaterThan(html.indexOf("id=\"cac-preview\""));
+    assertThat(html.indexOf("id=\"cac-hidden\"")).isLessThan(html.indexOf("id=\"cac-discard\""));
+  }
+
   @Test
   void aMalformedIdIsNotHandedOn() throws Exception {
     mockMvc
@@ -161,13 +197,15 @@ class ConnectedAppsConfirmControllerMvcTest {
             eq(expected),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class)))
-        .thenReturn(new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0));
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
     when(backendApiClient.postWithin(
             eq("/api/v1/connected-apps/mass-changes/confirm"),
             eq(expected),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class)))
-        .thenReturn(new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0));
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0, null));
     MockHttpSession session = new MockHttpSession();
 
     step("load", session)
@@ -183,6 +221,48 @@ class ConnectedAppsConfirmControllerMvcTest {
             eq(expected),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class));
+  }
+
+  /**
+   * A loaner batch's preview and confirmation hand the type of every loaner it hides on to the
+   * page's script (REQ-XCH-060).
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  void theLoadAndTheConfirmationHandTheHiddenLoanerTypesOn() throws Exception {
+    stubStaged(Instant.now().truncatedTo(ChronoUnit.MILLIS));
+    ShipTypeNameDto polaris = new ShipTypeNameDto(POLARIS, "Polaris", null);
+    ShipTypeNameDto kraken = new ShipTypeNameDto(KRAKEN, "Kraken", "Krake");
+    when(backendApiClient.postWithin(
+            eq("/api/v1/connected-apps/mass-changes/preview"),
+            any(),
+            eq(ConnectedAppMassChangeResultDto.class),
+            any(Duration.class)))
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto(
+                "VerseKit", "loaners", true, 3, 0, 0, List.of(kraken, polaris, polaris)));
+    when(backendApiClient.postWithin(
+            eq("/api/v1/connected-apps/mass-changes/confirm"),
+            any(),
+            eq(ConnectedAppMassChangeResultDto.class),
+            any(Duration.class)))
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto(
+                "VerseKit", "loaners", false, 2, 0, 1, List.of(polaris, polaris)));
+    MockHttpSession session = new MockHttpSession();
+
+    step("load", session)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hiddenLoaners.length()").value(3))
+        .andExpect(jsonPath("$.hiddenLoaners[0].id").value(KRAKEN.toString()))
+        .andExpect(jsonPath("$.hiddenLoaners[0].name").value("Kraken"))
+        .andExpect(jsonPath("$.hiddenLoaners[0].nameDe").value("Krake"))
+        .andExpect(jsonPath("$.hiddenLoaners[2].name").value("Polaris"));
+    step("apply", session)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hiddenLoaners.length()").value(2))
+        .andExpect(jsonPath("$.hiddenLoaners[1].id").value(POLARIS.toString()));
   }
 
   /**
@@ -202,7 +282,8 @@ class ConnectedAppsConfirmControllerMvcTest {
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class)))
         .thenThrow(new BackendServiceException("timed out", null, 504))
-        .thenReturn(new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0));
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
     MockHttpSession session = new MockHttpSession();
 
     step("load", session).andExpect(status().is5xxServerError());
@@ -228,7 +309,8 @@ class ConnectedAppsConfirmControllerMvcTest {
     MockHttpSession session = new MockHttpSession();
     when(backendApiClient.postWithin(
             anyString(), any(), eq(ConnectedAppMassChangeResultDto.class), any(Duration.class)))
-        .thenReturn(new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0));
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
     String hostile =
         "{\"handoffId\":\""
             + HANDOFF

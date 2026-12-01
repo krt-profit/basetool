@@ -16,6 +16,12 @@
     #import-result-modal [hidden] {
         display: none;
     }
+    #import-result-modal .import-loaners-added {
+        margin: var(--space-4) 0 0;
+    }
+    #import-result-modal .choice-list {
+        margin-top: var(--space-2);
+    }
     #ship-modal .btn {
         font-family: var(--font-body);
         font-weight: 700;
@@ -26,6 +32,9 @@
         border-bottom: 1px solid var(--color-gray-3);
         padding: 0.4rem 0;
         font-family: var(--font-body);
+    }
+    #import-result-modal .stat-row[hidden] {
+        display: none;
     }
     #import-result-modal .stat-row span:first-child {
         color: var(--color-gray-1);

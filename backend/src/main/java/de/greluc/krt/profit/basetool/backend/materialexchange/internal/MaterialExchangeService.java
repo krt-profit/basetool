@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.materialexchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -165,7 +165,7 @@ public class MaterialExchangeService {
     MaterialExchangeOffer saved = offerRepository.saveAndFlush(offer);
 
     auditRecorder.record(
-        AuditEventType.MARKET_OFFER_RELEASED,
+        MarketAuditEventType.MARKET_OFFER_RELEASED,
         saved.getId(),
         offerLabel(saved),
         item.getUser().getId(),
@@ -218,7 +218,7 @@ public class MaterialExchangeService {
     MaterialExchangeOffer saved = offerRepository.saveAndFlush(offer);
 
     auditRecorder.record(
-        AuditEventType.MARKET_OFFER_RELEASED,
+        MarketAuditEventType.MARKET_OFFER_RELEASED,
         saved.getId(),
         offerLabel(saved),
         item.getUser().getId(),
@@ -267,7 +267,7 @@ public class MaterialExchangeService {
     MaterialExchangeOffer saved = offerRepository.saveAndFlush(offer);
 
     auditRecorder.record(
-        AuditEventType.MARKET_OFFER_RELEASED,
+        MarketAuditEventType.MARKET_OFFER_RELEASED,
         saved.getId(),
         offerLabel(saved),
         owner.getId(),
@@ -322,7 +322,7 @@ public class MaterialExchangeService {
     MaterialExchangeOffer saved = offerRepository.saveAndFlush(offer);
 
     auditRecorder.record(
-        AuditEventType.MARKET_REMARK_UPDATED,
+        MarketAuditEventType.MARKET_REMARK_UPDATED,
         offerId,
         offerLabel(offer),
         offer.getOwner().getId(),
@@ -425,7 +425,7 @@ public class MaterialExchangeService {
     interest.setInterestedUser(viewer);
     interestRepository.save(interest);
     auditRecorder.record(
-        AuditEventType.MARKET_INTEREST_REGISTERED,
+        MarketAuditEventType.MARKET_INTEREST_REGISTERED,
         offerId,
         offerLabel(offer),
         offer.getOwner() == null ? null : offer.getOwner().getId(),
@@ -457,7 +457,7 @@ public class MaterialExchangeService {
     long removed = interestRepository.deleteByOfferIdAndInterestedUserId(offerId, viewerId);
     if (removed > 0) {
       auditRecorder.record(
-          AuditEventType.MARKET_INTEREST_WITHDRAWN,
+          MarketAuditEventType.MARKET_INTEREST_WITHDRAWN,
           offerId,
           offerLabel(offer),
           offer.getOwner() == null ? null : offer.getOwner().getId(),
@@ -479,7 +479,7 @@ public class MaterialExchangeService {
       offer.setStatus(MaterialExchangeOfferStatus.DEACTIVATED);
       offerRepository.saveAndFlush(offer);
       auditRecorder.record(
-          AuditEventType.MARKET_OFFER_DEACTIVATED,
+          MarketAuditEventType.MARKET_OFFER_DEACTIVATED,
           offer.getId(),
           offerLabel(offer),
           offer.getOwner() == null ? null : offer.getOwner().getId(),

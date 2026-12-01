@@ -119,6 +119,17 @@ VALUES ('5a4d0000-0000-4000-8000-000000001301', 0, now(), now(), 'Sandbox Hauler
         'Sandbox Manufacturer Miner', '5a4d0000-0000-4000-8000-000000001392')
 ON CONFLICT (id) DO UPDATE SET p4k_uuid = EXCLUDED.p4k_uuid;
 
+-- A concept ship type without a P4K GUID, marked by the applied loaner matrix revision below as a
+-- real apply marks it (REQ-HANGAR-032, REQ-P4K-081); its concept-ship override stays AUTOMATIC.
+INSERT INTO ship_type (id, version, created_at, updated_at, name, manufacturer_id, hidden, scu,
+                       uex_vehicle_id, class_name, name_full, concept_override,
+                       loaner_matrix_grants)
+VALUES ('5a4d0000-0000-4000-8000-000000001303', 0, now(), now(), 'Sandbox Concept Cruiser',
+        '5a4d0000-0000-4000-8000-000000001001', false, 16, 990103, 'SBXM_Concept_Cruiser',
+        'Sandbox Manufacturer Concept Cruiser', 'AUTOMATIC', true)
+ON CONFLICT (id) DO UPDATE SET concept_override = EXCLUDED.concept_override,
+                               loaner_matrix_grants = EXCLUDED.loaner_matrix_grants;
+
 INSERT INTO material (id, version, created_at, updated_at, name, type, quantity_type, code,
                       id_commodity, refined_material_id, is_raw, is_refined, is_visible, scwiki_key)
 VALUES ('5a4d0000-0000-4000-8000-000000001402', 0, now(), now(), 'Sandbox Metal', 'REFINED', 'SCU',
@@ -239,6 +250,71 @@ VALUES ('5a4d0000-0000-4000-8000-000000002101', 0, now(), now(), 'SBX Hauler One
         '5a4d0000-0000-4000-8000-000000001301', 'LTI', '5a4d0000-0000-4000-8000-000000001202', false,
         '5a4d0000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000001')
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO ship (id, version, created_at, updated_at, name, ship_type_id, insurance, location_id,
+                  fitted, owner_id, owning_org_unit_id, origin)
+VALUES ('5a4d0000-0000-4000-8000-000000002103', 0, now(), now(), 'SBX Concept Cruiser One',
+        '5a4d0000-0000-4000-8000-000000001303', 'LTI', NULL, false,
+        '5a4d0000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001', 'PLEDGE')
+ON CONFLICT (id) DO NOTHING;
+
+-- The loaner family (REQ-XCH-029, REQ-XCH-058): a flight-ready loaner type and an applied loaner
+-- matrix revision with one pair of the concept type and one row of the flight-ready Sandbox Hauler,
+-- which grants nothing (REQ-HANGAR-032); sandbox-member holds the concept ship's loaner as the
+-- reconciler keeps it, in the unit of its granting ship and with its granting type.
+INSERT INTO ship_type (id, version, created_at, updated_at, name, manufacturer_id, hidden, scu,
+                       uex_vehicle_id, class_name, name_full, p4k_uuid)
+VALUES ('5a4d0000-0000-4000-8000-000000001304', 0, now(), now(), 'Sandbox Loaner Fighter',
+        '5a4d0000-0000-4000-8000-000000001001', false, 8, 990104, 'SBXM_Loaner_Fighter',
+        'Sandbox Manufacturer Loaner Fighter', '5a4d0000-0000-4000-8000-000000001394')
+ON CONFLICT (id) DO UPDATE SET p4k_uuid = EXCLUDED.p4k_uuid;
+
+INSERT INTO loaner_matrix_revision (id, version, first_read_at, last_read_at, article_updated_at,
+                                    stamp, etag, content_hash, raw_body, row_count)
+SELECT '5a4d0000-0000-4000-8000-000000002401', 0, now(), now(), now(), 'Sandbox revision', NULL,
+       encode(sha256(convert_to(body.raw, 'UTF8')), 'hex'), body.raw, 2
+FROM (VALUES ('<table><tbody><tr><td>Sandbox Concept Cruiser</td><td>Sandbox Loaner Fighter</td></tr>'
+              || '<tr><td>Sandbox Hauler</td><td>Sandbox Loaner Fighter</td></tr></tbody></table>'))
+         AS body (raw)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO loaner_matrix_row (id, revision_id, position, ship_text, marked)
+VALUES ('5a4d0000-0000-4000-8000-000000002411', '5a4d0000-0000-4000-8000-000000002401', 0,
+        'Sandbox Concept Cruiser', false),
+       ('5a4d0000-0000-4000-8000-000000002412', '5a4d0000-0000-4000-8000-000000002401', 1,
+        'Sandbox Hauler', false)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO loaner_matrix_row_loaner (row_id, position, loaner_text)
+VALUES ('5a4d0000-0000-4000-8000-000000002411', 0, 'Sandbox Loaner Fighter'),
+       ('5a4d0000-0000-4000-8000-000000002412', 0, 'Sandbox Loaner Fighter')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO loaner_matrix_text (id, version, kind, text, resolution)
+VALUES ('5a4d0000-0000-4000-8000-000000002421', 0, 'SHIP', 'Sandbox Concept Cruiser', 'CONFIRMED'),
+       ('5a4d0000-0000-4000-8000-000000002422', 0, 'SHIP', 'Sandbox Hauler', 'CONFIRMED'),
+       ('5a4d0000-0000-4000-8000-000000002423', 0, 'LOANER', 'Sandbox Loaner Fighter', 'CONFIRMED')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO loaner_matrix_text_ship_type (text_id, ship_type_id)
+VALUES ('5a4d0000-0000-4000-8000-000000002421', '5a4d0000-0000-4000-8000-000000001303'),
+       ('5a4d0000-0000-4000-8000-000000002422', '5a4d0000-0000-4000-8000-000000001301'),
+       ('5a4d0000-0000-4000-8000-000000002423', '5a4d0000-0000-4000-8000-000000001304')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO loaner_matrix_application (id, revision_id, applied_at, mode)
+VALUES ('5a4d0000-0000-4000-8000-000000002431', '5a4d0000-0000-4000-8000-000000002401', now(),
+        'AUTOMATIC')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO ship (id, version, created_at, updated_at, ship_type_id, location_id, fitted, owner_id,
+                  owning_org_unit_id, owning_org_unit_version, origin, origin_locked,
+                  loaner_granting_types)
+VALUES ('5a4d0000-0000-4000-8000-000000002104', 0, now(), now(),
+        '5a4d0000-0000-4000-8000-000000001304', NULL, false, '5a4d0000-0000-4000-8000-000000000001',
+        '00000000-0000-0000-0000-000000000001', 0, 'LOANER', false,
+        '{5a4d0000-0000-4000-8000-000000001303}')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO job_order (id, handle, priority, created_at, updated_at, version, status,
                        requesting_org_unit_id, responsible_org_unit_id, comment, type)
