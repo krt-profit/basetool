@@ -826,6 +826,37 @@ For an end-to-end check, provoke it on the isolated test stack (`.env.test`, low
 one app service), confirm the line appears in Loki under `{app="<svc>-stdout"}` and not only in the
 container log, then restore the limit and tear the stack down with `down --volumes`.
 
+### After a Temurin bump: re-check the AOT-cache class-loader defect
+
+On JDK 27 an AOT cache with class linking loses the built-in class loaders' parallel-capable
+registration, so every start of `backend`, `frontend` and `ingest` logs one
+`Registration of org.apache.catalina.loader.ParallelWebappClassLoader as capable of loading classes in parallel failed`
+([ADR-0209](../docs/adr/0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md)
+Amendment 3, upstream [adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597),
+tracked in #3893). The warning is expected and not suppressed. Verified present on
+`…@sha256:51f686a5…` (Temurin 27.0.1.1+4) on 2026-12-01. Every bump of the runtime digest in
+`docker/app/Dockerfile` re-checks it, on a workstation:
+
+1. Take an ingest image built on the **new** digest — the E2E harness's
+   `ghcr.io/krt-profit/basetool-ingest:e2e-*` from the bump's branch, or
+   `docker build -f docker/app/Dockerfile --build-arg MODULE=ingest -t basetool-ingest:temurin-check .`.
+2. Refresh its context under the image's cache with the training stubs and keep the start line and
+   the warning:
+
+   ```bash
+   docker run --rm --entrypoint java basetool-ingest:temurin-check \
+     -XX:AOTCache=/app/app.aot -XX:+UseCompactObjectHeaders \
+     -Dspring.context.exit=onRefresh -Dserver.ssl.enabled=false \
+     -Dspring.security.oauth2.resourceserver.jwt.issuer-uri= \
+     -Dspring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://aot-training.invalid/certs \
+     -jar /app/app.jar 2>&1 | grep -E 'Starting IngestApplication|capable of loading classes in parallel failed'
+   ```
+
+3. The start line and the warning: the defect is still there — record the digest and date above.
+   The start line alone: it is fixed — record the Temurin version in ADR-0209 Amendment 3 and
+   REQ-OPS-030, close #3893 and remove this section. No start line: the check did not run; in Git
+   Bash, `MSYS_NO_PATHCONV=1` keeps it from rewriting `/app/…` into a Windows path.
+
 ### Restore drill: the monitoring artifacts
 
 `basetool-restore-drill.timer` runs [`scripts/restore-drill.sh`](../scripts/restore-drill.sh) weekly
