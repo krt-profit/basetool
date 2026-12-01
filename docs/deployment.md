@@ -672,8 +672,9 @@ protection for a host that has not got the check yet, and it is how the first in
 > [`RELEASE_1.25.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.25.0_PRODUCTION_RUNBOOK.md); **1.26.0** (the Redis
 > split, Rocky 10.3 with Podman 6, both hosts) →
 > [`RELEASE_1.26.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.26.0_PRODUCTION_RUNBOOK.md); **1.27.4**
-> (the read-only query of the concept-ship override candidates before `V463` drops the per-ship
-> production status) → [`RELEASE_1.27.4_PRODUCTION_RUNBOOK.md`](RELEASE_1.27.4_PRODUCTION_RUNBOOK.md).
+> (the database logins, the realm step for the second factor in the token, the realm key rotation,
+> the concept-ship override candidates before `V463`, and the recovery once its migrations ran) →
+> [`RELEASE_1.27.4_PRODUCTION_RUNBOOK.md`](RELEASE_1.27.4_PRODUCTION_RUNBOOK.md).
 
 > [!warning] The first release with ADR-0427 waits for the realm
 > It grants `Admin` only to a token that attests the OTP, so it is promoted only after the
@@ -1987,8 +1988,11 @@ the seat holders; the application mirror (`user_roles`) refreshes at the next lo
 `basetool-frontend` admits exactly `<origin>/login/oauth2/code/keycloak` as its redirect URI and
 the bare `<origin>` as its post-logout target — what the frontend sends (ADR-0202 amendment 11,
 REQ-SEC-091). The provisioner removes the retired `<origin>/*` from both wherever it finds it. On
-production that is a realm write: it needs @greluc's explicit approval for this host, and the owner
-runs it after the release is live. Pass the flags every production run takes (`--frontend-client
+production that is a realm write: it needs @greluc's explicit approval for this host. The owner
+runs it with the realm step of [*Admin OTP in the access token*](#admin-otp-in-the-access-token-amr),
+before the promotion: the frontend of the release before and of the release after sends exactly these
+two targets (`{baseUrl}/login/oauth2/code/{registrationId}` and `{baseUrl}`), so the narrowing changes
+nothing for the release that is running. Pass the flags every production run takes (`--frontend-client
 confidential` with the secret from `basetool.env`, and `--grafana-origin`).
 
 ```sh
@@ -2077,9 +2081,11 @@ on production each `--apply` is a gated write that needs @greluc's yes for that 
    On the testing host the same two commands carry its own `--public-origin` and its frontend
    client type, and add `--seed-client`. The dry run plans
    `+ basetool-frontend: mapper 'amr' -> oidc-amr-mapper` (on the testing host also
-   `+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`) and exits `2`;
-   anything else it plans is drift to understand before the apply. The apply ends with
-   `Applied. A second run reports no changes.`
+   `+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`) and exits `2`.
+   On a realm the [callback narrowing](#narrowing-the-web-logins-callbacks) has not reached yet, the
+   same plan also withholds `<origin>/*` as redirect URI and sets `post.logout.redirect.uris` to the
+   bare `<origin>`; that is expected, and the one apply does both. Anything else it plans is drift to
+   understand before the apply. The apply ends with `Applied. A second run reports no changes.`
 3. **Step 11**, dry run, then apply, with a **new** rollback file. `--apply` keeps an existing
    rollback file as it is, and the one from the first step-11 run records no OTP Form configs:
 
