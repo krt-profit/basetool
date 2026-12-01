@@ -19,6 +19,11 @@
 
 package de.greluc.krt.profit.basetool.ingest.support;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -34,6 +39,7 @@ import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeLogContext;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistry;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -45,9 +51,11 @@ import java.util.Date;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.MDC;
@@ -68,8 +76,8 @@ import org.springframework.web.servlet.function.ServerResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Keys, tokens, DPoP proofs, registries, published examples, relay answers and probe routes for the
- * exchange gate and route tests.
+ * Keys, tokens, DPoP proofs, registries, published examples, relay answers, an in-memory
+ * idempotency store and probe routes for the exchange gate and route tests.
  */
 public final class ExchangeTestSupport {
 
@@ -315,7 +323,7 @@ public final class ExchangeTestSupport {
 
   /**
    * Sends one DPoP-bound request: a first proof without a nonce fetches the nonce, the second one
-   * carries it.
+   * carries it. A {@code POST} carries a fresh random {@code Idempotency-Key}.
    *
    * @param mockMvc the client
    * @param key the DPoP key
@@ -336,6 +344,43 @@ public final class ExchangeTestSupport {
       @Nullable String json,
       @Nullable String userAgent)
       throws Exception {
+    return call(
+        mockMvc,
+        key,
+        token,
+        method,
+        path,
+        json,
+        userAgent,
+        method == HttpMethod.POST ? "test-" + UUID.randomUUID() : null);
+  }
+
+  /**
+   * Sends one DPoP-bound request under the given {@code Idempotency-Key}: a first proof without a
+   * nonce fetches the nonce, the second one carries it.
+   *
+   * @param mockMvc the client
+   * @param key the DPoP key
+   * @param token the access token
+   * @param method the method
+   * @param path the path, with a query string the proofs leave out of {@code htu}
+   * @param json the JSON body, or {@code null}
+   * @param userAgent the {@code User-Agent}, or {@code null}
+   * @param idempotencyKey the {@code Idempotency-Key} of the second request, or {@code null} for
+   *     none
+   * @return the second request's result
+   * @throws Exception if a request fails
+   */
+  public static @NotNull ResultActions call(
+      @NotNull MockMvc mockMvc,
+      @NotNull ECKey key,
+      @NotNull String token,
+      @NotNull HttpMethod method,
+      @NotNull String path,
+      @Nullable String json,
+      @Nullable String userAgent,
+      @Nullable String idempotencyKey)
+      throws Exception {
     int query = path.indexOf('?');
     String target = query < 0 ? path : path.substring(0, query);
     String nonce =
@@ -354,8 +399,8 @@ public final class ExchangeTestSupport {
     if (userAgent != null) {
       request.header(HttpHeaders.USER_AGENT, userAgent);
     }
-    if (method == HttpMethod.POST) {
-      request.header("Idempotency-Key", "test-" + UUID.randomUUID());
+    if (idempotencyKey != null) {
+      request.header("Idempotency-Key", idempotencyKey);
     }
     if (json != null) {
       request.contentType(MediaType.APPLICATION_JSON).content(json);
@@ -382,6 +427,22 @@ public final class ExchangeTestSupport {
    */
   public static @NotNull ExchangeRelay.Result ok(@NotNull String json) {
     return new ExchangeRelay.Result(200, MAPPER.readTree(json), null, null);
+  }
+
+  /**
+   * Backs a mocked idempotency store with an in-memory map, so an answer the filter stores under a
+   * key is found again by the next request under that key.
+   *
+   * @param idempotency the mocked store
+   */
+  public static void storeAnswersInMemory(@NotNull ExchangeIdempotency idempotency) {
+    Map<String, ExchangeIdempotency.Stored> answers = new ConcurrentHashMap<>();
+    when(idempotency.find(anyString()))
+        .thenAnswer(
+            invocation -> Optional.ofNullable(answers.get(invocation.<String>getArgument(0))));
+    doAnswer(invocation -> answers.put(invocation.getArgument(0), invocation.getArgument(1)))
+        .when(idempotency)
+        .store(anyString(), any());
   }
 
   /**

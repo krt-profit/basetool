@@ -613,7 +613,9 @@ member.
 - On the web a write by anyone else is refused with `409 RELOCATION_PENDING`.
 - On the exchange every write to a locked row or ship is refused with `409 RELOCATION_PENDING`,
   from the member's own client and from other members' clients on pool rows the member holds;
-  reads and new rows stay allowed. The whole change set is refused and nothing is written.
+  reads and new rows stay allowed. The whole change set is refused and nothing is written; the
+  gateway does not cache the refusal for its `Idempotency-Key` (REQ-XCH-020), so a retry under the
+  same key runs again.
 - A patch change's own writes (its trigger, a relocation) and work without a caller are never
   refused.
 

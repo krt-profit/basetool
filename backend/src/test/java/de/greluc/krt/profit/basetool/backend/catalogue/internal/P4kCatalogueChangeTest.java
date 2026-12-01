@@ -53,7 +53,7 @@ class P4kCatalogueChangeTest {
 
   @BeforeEach
   void setUp() {
-    change = new P4kCatalogueChange(cacheEvictionService, publisher);
+    change = new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(publisher));
   }
 
   @AfterEach

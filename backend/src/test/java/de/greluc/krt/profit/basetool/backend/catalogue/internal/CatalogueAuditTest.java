@@ -121,6 +121,7 @@ class CatalogueAuditTest {
   @Mock private ExternalSyncReportRepository externalSyncReportRepository;
   @Mock private MeterRegistry meterRegistry;
   @Mock private AdminDashboardLiveSync adminDashboardLiveSync;
+  @Mock private CatalogueLiveSync catalogueLiveSync;
 
   @InjectMocks private CityService cityService;
   @InjectMocks private OutpostService outpostService;

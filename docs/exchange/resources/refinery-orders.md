@@ -320,7 +320,7 @@ Undoing a `delete` brings the order back under its `id`, its goods under their i
 | `400 IDEMPOTENCY_KEY_MISSING` | A change set without a well-formed `Idempotency-Key`. |
 | `403 SCOPE_MISSING` | Reading without `exchange.refinery.read`, writing without `exchange.refinery.write`, or a `pickup` with store lines without `exchange.refinery.store`. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
-| `409 PESSIMISTIC_LOCK` | Another write held an order the set names, so the set could not start; nothing was applied. Retry the same set. |
+| `409 PESSIMISTIC_LOCK` | Another write held an order the set names, so the set could not start; nothing was applied. Retry the same set under the same key: this answer is never replayed for it. |
 | `413 BATCH_TOO_LARGE` | More than 500 ops. |
 
 The full list is the [error registry](../errors.md).

@@ -106,7 +106,8 @@ resource lists what the patch change wiped, so you can apply the same list to yo
   them answers `409 RELOCATION_PENDING` and writes nothing: from the member's own client, and from
   another member's client on a pool lot the member holds. Reads and booking **new** stock still
   work. Pause the stock and ship sync, keep the local changes and ask the member to choose the home
-  location, in the Basetool or through the patch-change resource; then pull and push again.
+  location, in the Basetool or through the patch-change resource; then pull and push again, under
+  the same `Idempotency-Key` if the change set is unchanged ([idempotency keys](#idempotency-keys)).
 - After the move or a wipe, a push against an old lot gets `REMOVED_ELSEWHERE` whatever its
   `expectedQuantity`, and an `upsert` of a wiped ship as well; the result item names the patch
   change's `id`. Drop your pending change for that lot or ship and pull. A lot that kept rows from
@@ -147,7 +148,8 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
 `0–9`, `.`, `_`, `~` and `-`; a random UUID is a good key.
 
 - **One key per logical write.** Reuse a key only to retry the identical request after a timeout, a
-  dropped connection, a `5xx`, a `429` or `409 IDEMPOTENCY_IN_PROGRESS`.
+  dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK` or
+  `409 RELOCATION_PENDING`.
 - For 1 hour the server answers the same request under the same key with its first answer and
   `Idempotency-Replayed: true`. That includes `2xx`, `400`, `404`, `409`, `410` and `422` answers, so
   a request you changed — after a conflict, after a merge — needs a new key. A retry sent later than
@@ -163,11 +165,12 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
   hour its moved version answers `409 VERSION_CONFLICT`
   ([writes on an existing order](resources/job-orders.md#writes-on-an-existing-order)).
 
-`401`, `403`, `413`, `415`, `429`, `5xx`, `409 MASS_CHANGE_CONFIRMATION_REQUIRED` and the
-`400 SCHEMA_INVALID` for a body that is not a JSON document are never cached, and
-neither are the answers about the key itself — `400 IDEMPOTENCY_KEY_MISSING`,
-`409 IDEMPOTENCY_IN_PROGRESS` and `422 IDEMPOTENCY_KEY_REUSED` — so a retry after
-`IDEMPOTENCY_IN_PROGRESS` gets the first request's answer once it is stored. An answer the server
+`401`, `403`, `413`, `415`, `429`, `5xx`, `409 MASS_CHANGE_CONFIRMATION_REQUIRED`,
+`409 PESSIMISTIC_LOCK`, `409 RELOCATION_PENDING` and the `400 SCHEMA_INVALID` for a body that is not
+a JSON document are never cached, and neither are the answers about the key itself —
+`400 IDEMPOTENCY_KEY_MISSING`, `409 IDEMPOTENCY_IN_PROGRESS` and `422 IDEMPOTENCY_KEY_REUSED`. A
+retry after `IDEMPOTENCY_IN_PROGRESS` gets the first request's answer once it is stored, and a retry
+after `PESSIMISTIC_LOCK` or `RELOCATION_PENDING` runs the change set again. An answer the server
 could not store — its store failed, or the answer exceeded 32 KiB — is not replayed either: a retry
 under the key runs the request again.
 

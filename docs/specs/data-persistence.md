@@ -459,7 +459,10 @@ Invariants that must hold:
   apply rewrites — `evict(MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG)` — at **apply-enqueue** time:
   the apply runs as an async backend job, so the eviction is deliberately eager; the brief window in which
   a concurrent read could re-cache pre-apply data is bounded by the domain TTL and the action is rare and
-  admin-only.
+  admin-only. The ship-type and manufacturer visibility toggles of `/ship-data` (classic **and** AJAX)
+  evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
+  `catalogue` room after the commit (`CatalogueLiveSync`), and the Redis consumer of every frontend
+  instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
 - **Per-principal calls are never URI-cached.** `/api/v1/users/me`, `/api/v1/me/capabilities`,
   `/api/v1/org-units/me/active`, `/api/v1/org-units/me/switchable` and `/api/v1/me/layout` share a URI across users; a URI-keyed cache would cross-contaminate
   them, so they remain plain `get(...)`.
@@ -487,13 +490,16 @@ and AJAX, including a partial save where a later PUT throws — clears the catal
 create does not. (`AdminLocationsPageControllerTest`): the visibility / home-location toggles evict
 `LOCATION`. (`AdminUexPageControllerTest`): the terminal-visibility toggle (classic and AJAX) evicts
 `TERMINAL`. (`AdminP4kImportPageControllerTest`): an apply evicts
-`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG`.
+`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG`. (`CatalogueVisibilityLiveSyncTest`): a committed
+ship-type or manufacturer visibility change announces the `catalogue` room, a rolled-back one does
+not. (`RedisLiveSyncFanoutTest`): that frame evicts `SHIP_TYPE` and `MANUFACTURER`.
 
 A committed source catalogue change invalidates `MATERIAL`, `LOCATION`, `SHIP_TYPE`,
 `REFINING_METHOD`, `TERMINAL`, `MANUFACTURER` and `ITEM_CATALOG` in the frontend Redis consumer
 before browser rooms receive the notification. Org-structure and unrelated settings caches stay
-intact. The same ordering applies after a changed P4K APPLY; preview and no-op runs emit no data
-change. `FrontendCacheSplitTest` and Redis fanout tests verify both the cache scope and ordering.
+intact. The same ordering applies after a changed P4K APPLY and after a ship-type or manufacturer
+visibility change; preview and no-op runs emit no data change. `FrontendCacheSplitTest` and Redis
+fanout tests verify both the cache scope and ordering.
 
 ### REQ-DATA-008 — User deletion reassigns or clears every `app_user` FK that lacks an `ON DELETE` clause
 
@@ -1196,15 +1202,16 @@ it.
 
 The machine-readable ownership map is
 `backend/src/test/resources/architecture/table-ownership.txt`, which the test reads; a new table is
-added to both. `deletion_request` sits with identity, as do the GDPR classes once the transitional
-`privacy` module dissolves (plan §7.6).
+added to both, and the table below lists exactly the map's tables, each once under its owner, with
+each row's count matching its list. `deletion_request` sits with identity, as do the GDPR classes
+once the transitional `privacy` module dissolves (plan §7.6).
 
 | Module | Tables | Tables owned |
 | --- | ---: | --- |
-| `identity` | 8 | `app_user`, `deletion_request`, `erased_account`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
+| `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
-| `notification` | 3 | `notification`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 57 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `moon`, `orbit`, `outpost`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
+| `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
+| `catalogue` | 58 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |
@@ -1212,18 +1219,18 @@ added to both. `deletion_request` sits with identity, as do the GDPR classes onc
 | `personalinventory` | 1 | `personal_inventory_item` |
 | `navigation` | 8 | `navigation_appearance`, `navigation_dashboard_layout`, `navigation_dashboard_widget`, `navigation_favourite`, `navigation_hidden`, `navigation_order`, `navigation_preferences`, `navigation_tab_bar` |
 | `hangar` | 1 | `ship` |
-| `blueprint` | 3 | `blueprint_external_alias`, `default_blueprint`, `personal_blueprint` |
-| `inventory` | 4 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation` |
-| `mission` | 17 | `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
+| `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
+| `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
+| `mission` | 18 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
 | `refinery` | 2 | `refinery_good`, `refinery_order` |
-| `joborder` | 25 | `job_order`, `job_order_assignees`, `job_order_handover`, `job_order_handover_credit`, `job_order_handover_item`, `job_order_item`, `job_order_item_handover`, `job_order_item_handover_entry`, `job_order_item_material`, `job_order_material`, `job_order_money_commitment`, `job_order_money_commitment_change`, `job_order_money_correction_entry`, `job_order_money_holder`, `job_order_money_holder_change`, `job_order_money_operation`, `job_order_money_recipient`, `job_order_money_refused_attempt`, `job_order_money_target`, `job_order_money_target_change`, `job_order_participation`, `job_order_unit_read_history`, `material_claim`, `material_provision_credit`, `material_provision_fragment` |
+| `joborder` | 27 | `job_order`, `job_order_assignees`, `job_order_handover`, `job_order_handover_credit`, `job_order_handover_item`, `job_order_item`, `job_order_item_handover`, `job_order_item_handover_entry`, `job_order_item_material`, `job_order_linked_money_attempt`, `job_order_material`, `job_order_money_account_holding`, `job_order_money_commitment`, `job_order_money_commitment_change`, `job_order_money_correction_entry`, `job_order_money_holder`, `job_order_money_holder_change`, `job_order_money_operation`, `job_order_money_recipient`, `job_order_money_refused_attempt`, `job_order_money_target`, `job_order_money_target_change`, `job_order_participation`, `job_order_unit_read_history`, `material_claim`, `material_provision_credit`, `material_provision_fragment` |
 | `materialexchange` | 4 | `material_exchange_interest`, `material_exchange_offer`, `material_exchange_request`, `material_exchange_request_interest` |
 | `operation` | 2 | `operation`, `operation_payout_status` |
-| `bank` | 10 | `bank_account`, `bank_account_approval_limit`, `bank_account_grant`, `bank_account_view_grant`, `bank_audit_event`, `bank_booking_request`, `bank_holder`, `bank_holder_posting`, `bank_posting`, `bank_transaction` |
+| `bank` | 12 | `bank_account`, `bank_account_approval_limit`, `bank_account_grant`, `bank_account_view_grant`, `bank_audit_event`, `bank_authorisation`, `bank_booking_request`, `bank_holder`, `bank_holder_posting`, `bank_linked_attempt`, `bank_posting`, `bank_transaction` |
 | `supply` | 3 | `supply_donation`, `supply_need`, `supply_unit_setting` |
 | `purchasing` | 11 | `purchasing_deal`, `purchasing_deal_delivery`, `purchasing_deal_settlement`, `purchasing_deal_tranche`, `purchasing_delegate`, `purchasing_partner`, `purchasing_risk_class`, `purchasing_setting`, `purchasing_setting_allowed_tier`, `purchasing_setting_governing_area`, `purchasing_unit_pause` |
-| `exchange` | 14 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_ship_link` |
-| `patchchange` | 4 | `patch_change`, `patch_change_effect_count`, `patch_change_wipe_exception`, `patch_change_wipe_group` |
+| `exchange` | 15 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_ship_link` |
+| `patchchange` | 5 | `patch_change`, `patch_change_effect_count`, `patch_change_relocation`, `patch_change_wipe_exception`, `patch_change_wipe_group` |
 
 The listed crossings:
 
@@ -1251,12 +1258,16 @@ The listed crossings:
   is listed.
 - [x] Every table and column a trigger function names exists; the five change-feed triggers are
   among those checked.
+- [x] A table of the map missing from the module table, listed under another module or listed
+  twice, and a row whose count differs from its list each fail the build.
 - [x] Each rule is proven able to fail: a table created, a cross-module trigger attached, a change-feed
   column and the change-feed table renamed — each inside a rolled-back transaction — and a planted
-  repository and SQL caller are all reported. Selection floors: 117 tables, 19 triggers, 30 native
-  statements.
+  repository and SQL caller are all reported. The selection floors, the fewest tables, triggers and
+  native statements a sweep must see, are `TableOwnershipTest`'s `TABLE_FLOOR`, `TRIGGER_FLOOR` and
+  `NATIVE_STATEMENT_FLOOR`.
 
-**Enforced by:** `TableOwnershipTest`, `TriggerColumnResolutionTest` · **Code:**
+**Enforced by:** `TableOwnershipTest`, `TableOwnershipSpecTableTest`,
+`TriggerColumnResolutionTest` · **Code:**
 `architecture/table-ownership.txt`, `SchemaCatalog`, `SqlReferences` (test sources)
 
 ### REQ-DATA-021 — every column that references a member has a disposition in each GDPR registry

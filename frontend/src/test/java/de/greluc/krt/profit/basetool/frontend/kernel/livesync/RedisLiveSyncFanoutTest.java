@@ -31,6 +31,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -57,6 +59,7 @@ class RedisLiveSyncFanoutTest {
 
   private StringRedisTemplate redisTemplate;
   private LiveSyncWebSocketHandler handler;
+  private ObjectProvider<LiveSyncWebSocketHandler> handlerProvider;
   private SimpleMeterRegistry registry;
   private RedisLiveSyncFanout fanout;
   private CatalogueCacheEviction cacheEviction;
@@ -68,17 +71,20 @@ class RedisLiveSyncFanoutTest {
     handler = mock(LiveSyncWebSocketHandler.class);
     registry = new SimpleMeterRegistry();
     cacheEviction = mock(CatalogueCacheEviction.class);
-    ObjectProvider<LiveSyncWebSocketHandler> handlerProvider = mock(ObjectProvider.class);
+    handlerProvider = mock(ObjectProvider.class);
     when(handlerProvider.getObject()).thenReturn(handler);
-    fanout =
-        new RedisLiveSyncFanout(
-            redisTemplate,
-            handlerProvider,
-            registry,
-            cacheEviction,
-            CHANNEL,
-            PRESENCE_CHANNEL,
-            SELF);
+    fanout = fanoutEvictingThrough(cacheEviction);
+  }
+
+  /**
+   * Builds the fan-out under test around the given catalogue eviction.
+   *
+   * @param eviction the eviction a {@code catalogue} frame triggers
+   * @return the fan-out of instance {@link #SELF}
+   */
+  private RedisLiveSyncFanout fanoutEvictingThrough(CatalogueCacheEviction eviction) {
+    return new RedisLiveSyncFanout(
+        redisTemplate, handlerProvider, registry, eviction, CHANNEL, PRESENCE_CHANNEL, SELF);
   }
 
   @Test
@@ -153,6 +159,24 @@ class RedisLiveSyncFanoutTest {
     order.verify(cacheEviction).evictSourceCatalogues();
     order.verify(handler).deliverFromFanout("catalogue", List.of("catalogue"));
     assertThat(consumedCount("catalogue")).isEqualTo(1.0);
+  }
+
+  @Test
+  void onMessage_backendCatalogueFrame_evictsTheShipTypeAndManufacturerCatalogues() {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    RedisLiveSyncFanout evicting =
+        fanoutEvictingThrough(new CatalogueCacheEviction(backendApiClient));
+    String body =
+        "{\"v\":1,\"topic\":\"catalogue\",\"origin\":\"backend\","
+            + "\"sections\":[\"catalogue\"]}";
+
+    evicting.onMessage(
+        new DefaultMessage(CHANNEL.getBytes(StandardCharsets.UTF_8), bytes(body)), null);
+
+    ArgumentCaptor<CacheDomain[]> evicted = ArgumentCaptor.forClass(CacheDomain[].class);
+    verify(backendApiClient).evict(evicted.capture());
+    assertThat(evicted.getValue()).contains(CacheDomain.SHIP_TYPE, CacheDomain.MANUFACTURER);
+    verify(handler).deliverFromFanout("catalogue", List.of("catalogue"));
   }
 
   @Test
