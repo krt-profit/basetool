@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.InitScriptPostgres;
+import de.greluc.krt.profit.basetool.testsupport.e2e.E2eSeedStatement;
 import de.greluc.krt.profit.basetool.testsupport.e2e.E2eStackSeed;
 import java.io.IOException;
 import java.sql.Connection;
@@ -31,9 +32,9 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,17 +59,32 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * rebuilt; a script that reads such a row fails here, naming its statement.
  *
  * <p>Each script then runs on a copy of that base, after what {@link E2eSeedFiles#appliedBefore}
- * names, and once more, as a second test class applies it on the same stack.
+ * names, and once more, as a second test class applies it on the same stack. The JDBC statements
+ * the stack's seeder runs beside the scripts, {@link E2eSeedStatement}, run once each on a copy of
+ * that base ({@link E2eSeedStatementRunner}).
  */
 @Testcontainers
 @Timeout(300)
 class E2eSeedSchemaTest {
 
+  private static final String OWNER_ROLE = "basetool_backend_e2e";
+
   private static final InitScriptPostgres.Login OWNER =
-      new InitScriptPostgres.Login("basetool_backend_e2e", "e2e-seed-owner-thr0waway-pw");
+      new InitScriptPostgres.Login(OWNER_ROLE, "e2e-seed-owner-thr0waway-pw");
 
   private static final InitScriptPostgres.Login APP =
       new InitScriptPostgres.Login("basetool_backend_app_e2e", "e2e-seed-app-thr0waway-pw");
+
+  /** The database of the stack base, named as the E2E stack's backend database is. */
+  private static final String STACK_BASE = "krt_basetool_e2e";
+
+  /** The copy of the stack base a test seeds; the class runs one test at a time. */
+  private static final String COPY = "e2e_seed_copy";
+
+  private static final String CREATE_COPY =
+      "CREATE DATABASE " + COPY + " TEMPLATE " + STACK_BASE + " OWNER " + OWNER_ROLE;
+
+  private static final String DROP_COPY = "DROP DATABASE " + COPY + " WITH (FORCE)";
 
   private static final String MAINTENANCE_DATABASE = "postgres";
 
@@ -76,11 +92,13 @@ class E2eSeedSchemaTest {
       "INSERT INTO app_user (id, version, created_at, updated_at, username)"
           + " VALUES (gen_random_uuid(), 0, now(), now(), ?)";
 
-  private static final AtomicInteger COPIES = new AtomicInteger();
+  /** A game item the stack base does not hold. */
+  private static final UUID PLANTED_GAME_ITEM =
+      UUID.fromString("0e2e0000-0000-4000-8000-00000000f003");
 
   @Container
   private static final PostgreSQLContainer POSTGRES =
-      InitScriptPostgres.withRuntimeRole(OWNER, APP);
+      InitScriptPostgres.withRuntimeRole(OWNER, APP).withDatabaseName(STACK_BASE);
 
   @BeforeAll
   static void migrateAsTheOwnerAndSeedTheStackBase() throws Exception {
@@ -88,7 +106,7 @@ class E2eSeedSchemaTest {
     assertThat(E2eSeedFiles.names())
         .as("the scripts of E2eStackSeed.SQL_SEEDS in %s", E2eSeedFiles.DIRECTORY)
         .containsAll(E2eStackSeed.SQL_SEEDS);
-    try (Connection superuser = superuser(POSTGRES.getDatabaseName())) {
+    try (Connection superuser = superuser(STACK_BASE)) {
       signInTheStackAccounts(superuser);
       for (String script : E2eStackSeed.SQL_SEEDS) {
         E2eSeedRunner.applyFirst(superuser, script, E2eSeedFiles.read(script));
@@ -114,6 +132,50 @@ class E2eSeedSchemaTest {
         E2eSeedRunner.applyFirst(superuser, name, script);
       }
       E2eSeedRunner.applyAgain(superuser, name, script);
+    }
+  }
+
+  @Test
+  @DisplayName("every JDBC statement of the E2E seeder runs on the stack base")
+  void everyJdbcStatementOfTheSeederRunsOnTheStackBase() throws SQLException {
+    try (DatabaseCopy copy = copyOfTheStackBase();
+        Connection superuser = copy.connect()) {
+      E2eSeedStatementRunner.runAll(superuser);
+    }
+  }
+
+  @Test
+  @DisplayName("proof: a seeder statement with a misspelled column fails, naming it")
+  void aSeederStatementWithAMisspelledColumnFailsNamingIt() throws SQLException {
+    try (DatabaseCopy copy = copyOfTheStackBase();
+        Connection superuser = copy.connect()) {
+      assertThatThrownBy(() ->
+              E2eSeedStatementRunner.run(
+                  superuser,
+                  "PLANTED_STATEMENT",
+                  "UPDATE game_item SET item_clas = ? WHERE id = ?",
+                  List.of("MILITARY", PLANTED_GAME_ITEM),
+                  0))
+          .isInstanceOf(AssertionError.class)
+          .hasMessageContaining("PLANTED_STATEMENT fails on the migrated schema")
+          .hasMessageContaining("\"item_clas\"");
+    }
+  }
+
+  @Test
+  @DisplayName("proof: a seeder write that misses its row fails, naming it")
+  void aSeederWriteThatMissesItsRowFailsNamingIt() throws SQLException {
+    try (DatabaseCopy copy = copyOfTheStackBase();
+        Connection superuser = copy.connect()) {
+      assertThatThrownBy(() ->
+              E2eSeedStatementRunner.run(
+                  superuser,
+                  "PLANTED_STATEMENT",
+                  "UPDATE game_item SET item_class = ? WHERE id = ?",
+                  List.of("MILITARY", PLANTED_GAME_ITEM),
+                  1))
+          .isInstanceOf(AssertionError.class)
+          .hasMessageContaining("PLANTED_STATEMENT changed 0 rows on the stack base, not 1");
     }
   }
 
@@ -192,27 +254,22 @@ class E2eSeedSchemaTest {
   }
 
   private static DatabaseCopy copyOfTheStackBase() throws SQLException {
-    String name = "e2e_seed_copy_" + COPIES.incrementAndGet();
+    onTheMaintenanceDatabase(CREATE_COPY);
+    return new DatabaseCopy();
+  }
+
+  private static void onTheMaintenanceDatabase(String statement) throws SQLException {
     try (Connection maintenance = superuser(MAINTENANCE_DATABASE);
         Statement sql = maintenance.createStatement()) {
-      sql.execute(
-          "CREATE DATABASE "
-              + name
-              + " TEMPLATE "
-              + POSTGRES.getDatabaseName()
-              + " OWNER "
-              + OWNER.user());
+      sql.execute(statement);
     }
-    return new DatabaseCopy(name);
   }
 
   /**
-   * A database copied from the stack base, owned by the owner role as the stack's database is, and
-   * dropped on close.
-   *
-   * @param name the copy's database name
+   * The database {@link #COPY}, copied from the stack base and owned by the owner role as the
+   * stack's database is, and dropped on close.
    */
-  private record DatabaseCopy(@NotNull String name) implements AutoCloseable {
+  private static final class DatabaseCopy implements AutoCloseable {
 
     /**
      * Opens an autocommit connection of the database superuser to the copy.
@@ -221,15 +278,12 @@ class E2eSeedSchemaTest {
      * @throws SQLException when the connection fails
      */
     Connection connect() throws SQLException {
-      return superuser(name);
+      return superuser(COPY);
     }
 
     @Override
     public void close() throws SQLException {
-      try (Connection maintenance = superuser(MAINTENANCE_DATABASE);
-          Statement sql = maintenance.createStatement()) {
-        sql.execute("DROP DATABASE " + name + " WITH (FORCE)");
-      }
+      onTheMaintenanceDatabase(DROP_COPY);
     }
   }
 }

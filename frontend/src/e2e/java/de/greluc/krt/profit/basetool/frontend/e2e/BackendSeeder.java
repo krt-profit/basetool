@@ -24,6 +24,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.greluc.krt.profit.basetool.testsupport.e2e.E2eSeedScript;
+import de.greluc.krt.profit.basetool.testsupport.e2e.E2eSeedStatement;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -60,6 +61,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Local-stack only: Keycloak on {@code http://localhost:18080}, backend on {@code
  * https://localhost:11261}.
+ *
+ * <p>What it writes to the backend database directly, it writes through the SQL fixtures of {@link
+ * #seedSql} and the fixed statements of {@link E2eSeedStatement}, which {@code E2eSeedSchemaTest}
+ * runs on the migrated schema (REQ-OPS-067).
  */
 public final class BackendSeeder {
 
@@ -159,9 +164,7 @@ public final class BackendSeeder {
       passwordGrant(username, password);
       try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
           PreparedStatement grant =
-              connection.prepareStatement(
-                  "INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM app_user u"
-                      + " JOIN role r ON r.code = ? WHERE u.username = ? ON CONFLICT DO NOTHING")) {
+              connection.prepareStatement(E2eSeedStatement.STORED_ROLE_GRANT.getSql())) {
         for (String code : roleCodes) {
           grant.setString(1, code);
           grant.setString(2, username);
@@ -189,9 +192,7 @@ public final class BackendSeeder {
   private static boolean holdsRole(Connection connection, String username, String code)
       throws java.sql.SQLException {
     try (PreparedStatement held =
-        connection.prepareStatement(
-            "SELECT 1 FROM user_roles ur JOIN app_user u ON u.id = ur.user_id"
-                + " JOIN role r ON r.id = ur.role_id WHERE u.username = ? AND r.code = ?")) {
+        connection.prepareStatement(E2eSeedStatement.STORED_ROLE_HELD.getSql())) {
       held.setString(1, username);
       held.setString(2, code);
       try (java.sql.ResultSet rows = held.executeQuery()) {
@@ -349,9 +350,7 @@ public final class BackendSeeder {
     UUID id = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
-            connection.prepareStatement(
-                "INSERT INTO starmap_object (id, p4k_uuid, type, name, visibility_override)"
-                    + " VALUES (?, ?, 'OUTPOST', ?, 'VISIBLE')")) {
+            connection.prepareStatement(E2eSeedStatement.VISIBLE_STARMAP_OBJECT.getSql())) {
       ps.setObject(1, id);
       ps.setObject(2, UUID.randomUUID());
       ps.setString(3, name);
@@ -2168,7 +2167,7 @@ public final class BackendSeeder {
     UUID scwikiUuid = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD)) {
       try (PreparedStatement ps =
-          connection.prepareStatement("SELECT id FROM game_item WHERE name = ? LIMIT 1")) {
+          connection.prepareStatement(E2eSeedStatement.GAME_ITEM_BY_NAME.getSql())) {
         ps.setString(1, gameItemName);
         try (ResultSet existing = ps.executeQuery()) {
           if (existing.next()) {
@@ -2177,17 +2176,13 @@ public final class BackendSeeder {
         }
       }
       try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO game_item (id, name, kind) VALUES (?, ?, 'GENERIC')"
-                  + " ON CONFLICT DO NOTHING")) {
+          connection.prepareStatement(E2eSeedStatement.GENERIC_GAME_ITEM.getSql())) {
         ps.setObject(1, gameItemId);
         ps.setString(2, gameItemName);
         ps.executeUpdate();
       }
       try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO blueprint (id, scwiki_uuid, output_item_id, output_name,"
-                  + " is_available_by_default) VALUES (?, ?, ?, ?, TRUE) ON CONFLICT DO NOTHING")) {
+          connection.prepareStatement(E2eSeedStatement.DEFAULT_BLUEPRINT.getSql())) {
         ps.setObject(1, blueprintId);
         ps.setObject(2, scwikiUuid);
         ps.setObject(3, gameItemId);
@@ -2195,9 +2190,7 @@ public final class BackendSeeder {
         ps.executeUpdate();
       }
       try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO blueprint_ingredient (id, blueprint_id, order_index, kind, material_id,"
-                  + " quantity_scu) VALUES (?, ?, 0, 'RESOURCE', ?, 1.0) ON CONFLICT DO NOTHING")) {
+          connection.prepareStatement(E2eSeedStatement.RESOURCE_INGREDIENT.getSql())) {
         ps.setObject(1, ingredientId);
         ps.setObject(2, blueprintId);
         ps.setObject(3, UUID.fromString(materialId));
@@ -2222,9 +2215,7 @@ public final class BackendSeeder {
     UUID gameItemId = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
-            connection.prepareStatement(
-                "INSERT INTO game_item (id, name, kind, wiki_type, wiki_sub_type)"
-                    + " VALUES (?, ?, 'GENERIC', ?, ?) ON CONFLICT DO NOTHING")) {
+            connection.prepareStatement(E2eSeedStatement.STOCKABLE_GAME_ITEM.getSql())) {
       ps.setObject(1, gameItemId);
       ps.setString(2, gameItemName);
       ps.setString(3, wikiType);
@@ -2248,9 +2239,7 @@ public final class BackendSeeder {
   public void makeShipComponent(String gameItemId, String wikiType, int size, String grade) {
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
-            connection.prepareStatement(
-                "UPDATE game_item SET kind = 'VEHICLE_ITEM', wiki_type = ?, size_class = ?,"
-                    + " grade = ? WHERE id = ?")) {
+            connection.prepareStatement(E2eSeedStatement.SHIP_COMPONENT.getSql())) {
       ps.setString(1, wikiType);
       ps.setInt(2, size);
       ps.setString(3, grade);
@@ -2276,9 +2265,7 @@ public final class BackendSeeder {
     UUID id = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
-            connection.prepareStatement(
-                "INSERT INTO ship_type (id, version, created_at, updated_at, name, hidden,"
-                    + " p4k_uuid) VALUES (?, 0, now(), now(), ?, false, ?)")) {
+            connection.prepareStatement(E2eSeedStatement.LISTED_SHIP_TYPE.getSql())) {
       ps.setObject(1, id);
       ps.setString(2, name);
       ps.setObject(3, UUID.randomUUID());
@@ -2297,9 +2284,7 @@ public final class BackendSeeder {
    */
   public void dropShipTypeFromGameFiles(String shipTypeId) {
     updateSeededShipType(
-        "UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?",
-        shipTypeId,
-        "dropShipTypeFromGameFiles");
+        E2eSeedStatement.SHIP_TYPE_OUT_OF_GAME_FILES, shipTypeId, "dropShipTypeFromGameFiles");
   }
 
   /**
@@ -2309,8 +2294,7 @@ public final class BackendSeeder {
    * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
    */
   public void hideShipType(String shipTypeId) {
-    updateSeededShipType(
-        "UPDATE ship_type SET hidden = true WHERE id = ?", shipTypeId, "hideShipType");
+    updateSeededShipType(E2eSeedStatement.HIDDEN_SHIP_TYPE, shipTypeId, "hideShipType");
   }
 
   /**
@@ -2320,22 +2304,19 @@ public final class BackendSeeder {
    * @param shipTypeId the id of a ship type seeded via {@link #seedListedShipType}
    */
   public void forceConceptShip(String shipTypeId) {
-    updateSeededShipType(
-        "UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?",
-        shipTypeId,
-        "forceConceptShip");
+    updateSeededShipType(E2eSeedStatement.CONCEPT_SHIP_TYPE, shipTypeId, "forceConceptShip");
   }
 
   /**
-   * Runs one constant update of a single ship type over JDBC.
+   * Runs one update of a single ship type over JDBC.
    *
-   * @param sql the constant update, whose one parameter is the ship type's id
+   * @param update the update, whose one parameter is the ship type's id
    * @param shipTypeId the ship type's id
    * @param caller the public seeder method, named in a failure
    */
-  private void updateSeededShipType(String sql, String shipTypeId, String caller) {
+  private void updateSeededShipType(E2eSeedStatement update, String shipTypeId, String caller) {
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
-        PreparedStatement ps = connection.prepareStatement(sql)) {
+        PreparedStatement ps = connection.prepareStatement(update.getSql())) {
       ps.setObject(1, UUID.fromString(shipTypeId));
       if (ps.executeUpdate() != 1) {
         throw new IllegalStateException("No ship type " + shipTypeId);
@@ -2355,8 +2336,7 @@ public final class BackendSeeder {
    */
   public void setItemClass(String gameItemId, String itemClass) {
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
-        PreparedStatement ps =
-            connection.prepareStatement("UPDATE game_item SET item_class = ? WHERE id = ?")) {
+        PreparedStatement ps = connection.prepareStatement(E2eSeedStatement.ITEM_CLASS.getSql())) {
       ps.setString(1, itemClass);
       ps.setObject(2, UUID.fromString(gameItemId));
       if (ps.executeUpdate() != 1) {
@@ -2381,13 +2361,10 @@ public final class BackendSeeder {
   public void markJobOrderClientOrigin(String jobOrderId, String clientId, String comment) {
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement order =
-            connection.prepareStatement(
-                "UPDATE job_order SET created_by_client_id = ?, comment = ?,"
-                    + " comment_client_id = ?, comment_version = comment_version + 1"
-                    + " WHERE id = ?");
+            connection.prepareStatement(E2eSeedStatement.JOB_ORDER_CLIENT_ORIGIN.getSql());
         PreparedStatement targets =
             connection.prepareStatement(
-                "UPDATE job_order_money_target_change SET client_id = ? WHERE order_id = ?")) {
+                E2eSeedStatement.JOB_ORDER_TARGET_CHANGES_CLIENT.getSql())) {
       UUID id = UUID.fromString(jobOrderId);
       order.setString(1, clientId);
       order.setString(2, comment);
@@ -2419,17 +2396,13 @@ public final class BackendSeeder {
     String terminalName = "E2E Sell Terminal";
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD)) {
       try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO terminal (id, name, hidden) VALUES (?, ?, false)"
-                  + " ON CONFLICT DO NOTHING")) {
+          connection.prepareStatement(E2eSeedStatement.SELL_TERMINAL.getSql())) {
         ps.setObject(1, terminalId);
         ps.setString(2, terminalName);
         ps.executeUpdate();
       }
       try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO material_price (id, material_id, terminal_id, price_sell, status_sell)"
-                  + " VALUES (?, ?, ?, 500, true) ON CONFLICT DO NOTHING")) {
+          connection.prepareStatement(E2eSeedStatement.SELL_PRICE.getSql())) {
         ps.setObject(1, priceId);
         ps.setObject(2, UUID.fromString(materialId));
         ps.setObject(3, terminalId);
@@ -2454,17 +2427,13 @@ public final class BackendSeeder {
       String materialId, String terminalName, @Nullable BigDecimal sell, @Nullable BigDecimal buy) {
     UUID terminalId = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD)) {
-      try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO terminal (id, name, hidden) VALUES (?, ?, false)")) {
+      try (PreparedStatement ps = connection.prepareStatement(E2eSeedStatement.TERMINAL.getSql())) {
         ps.setObject(1, terminalId);
         ps.setString(2, terminalName);
         ps.executeUpdate();
       }
       try (PreparedStatement ps =
-          connection.prepareStatement(
-              "INSERT INTO material_price (id, material_id, terminal_id, price_sell, status_sell,"
-                  + " price_buy, status_buy) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+          connection.prepareStatement(E2eSeedStatement.TERMINAL_PRICE.getSql())) {
         ps.setObject(1, UUID.randomUUID());
         ps.setObject(2, UUID.fromString(materialId));
         ps.setObject(3, terminalId);

@@ -2640,8 +2640,10 @@ admin suspension), `ExchangeSyncE2eTest` (corpus round trip, confirmed mass chan
       job-order scopes since it holds every capability. *`SandboxSeedJobOrdersTest` applies the seed
       to the migrated schema in a rolled-back transaction and checks the create options, the aUEC
       read, the assignee's own note, the window, two refusals and a second run;
-      `SandboxSeedCapabilitiesTest` checks both switches; `build-sandbox-realm.py --check` holds the
-      realm to its generator, which lists the account among the device-grant accounts.*
+      `SandboxSeedCapabilitiesTest` checks both switches; the backend `test` task declares the seed
+      as an input, so a change to the seed alone reruns these tests;
+      `build-sandbox-realm.py --check` holds the realm to its generator, which lists the account
+      among the device-grant accounts.*
 
 **Status:** built — local sandbox, the image pipeline, its smoke job and the E2E stack with the
 gateway, WP 2.3 (#2099); the job-order account, seed and switches (#3653)

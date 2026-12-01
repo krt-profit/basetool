@@ -218,6 +218,11 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
+    .file(layout.settingsDirectory.file("docker/sandbox/seed.sql"))
+    .withPropertyName("sandboxSeedScript")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
     .file(layout.settingsDirectory.file("scripts/db-owner-migration.sql"))
     .withPropertyName("dbOwnerMigration")
     .withPathSensitivity(PathSensitivity.RELATIVE)
