@@ -512,13 +512,21 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
 2. **The reconcile.** `LoanerHoldings` computes what the members' own ships grant through
    `catalogue.api.LoanerGrants` and applies the difference: a new loaner is inserted, an ended one
    is removed like a ship with the gap notice, and a kept one's stored granting types are rewritten
-   when they changed. The change log carries each of these into the Exchange's loaner feed.
+   when they changed. The change log carries each of these into the Exchange's loaner feed. A
+   member's write reconciles that member; a catalogue trigger the owners of the concept types it
+   regranted (step 3) or whose mark it moved, and a ship-type merge every member who holds a loaner
+   or a granting ship (ADR-0421 amendment 3).
 3. **The record.** Each changed member gets `HANGAR_LOANERS_RECONCILED`, and the hangar pages
    refresh after the commit. The unit overviews refresh where a held concept type's loaners
    changed: the trigger compares the concept-ship grants it started from, noted with its lock, with
-   those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2).
+   those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2). The loaner matrix pages and the column
+   „Loaner" of `/ship-data` refresh when the trigger wrote the matrix's pairs, settings or names,
+   or when the grants or a ship type's name, P4K GUID or retirement changed since its start
+   (REQ-HANGAR-040, ADR-0421 amendment 3).
 4. **The daily repair.** `loaner_reconcile` runs the same reconcile for every member who holds a
-   loaner or a granting ship and counts what it repairs.
+   loaner or a granting ship and counts what it repairs; a repaired member also refreshes the unit
+   overviews of their concept ships, since the run cannot tell what left the loaners stale
+   (ADR-0421 amendment 3).
 5. **Merges and the import.** The account and ship-type merges drop a loaner the member would hold
    twice; the hangar import sets aside the possible loaners its file lists and asks the member.
 

@@ -2,7 +2,9 @@
 
 - **Status:** Accepted; decision 4 and the P4K import's part of it are amended by Amendment 1
   below (a P4K APPLY settles after its commit, a member's write waits a bounded time), decision 5
-  by Amendment 2 (a trigger names the concept types it regranted)
+  by Amendment 2 (a trigger names the concept types it regranted), decisions 3 and 5 by Amendment
+  3 (a trigger reconciles the owners of what it regranted and refreshes the loaner pages only when
+  it can have changed them, the repair run announces what it repairs)
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
@@ -224,3 +226,62 @@ signatures and leaves the follow-up settlements of a mapping write (a revision a
 same transaction) to thread it again. Noting the regranted types in a table for the P4K
 settlement adds a migration for a refresh hint the coarse fallback already covers. Announcing
 only the units of moved marks misses a concept type whose loaner type became flight ready.
+
+## Amendment 3 (2026-12-01) — a trigger reconciles and refreshes only what it changed, and the repair run announces what it repairs
+
+**Context.** An APPLY whose settlement fails and whose GUIDs moved no concept mark leaves nothing
+in `p4k_concept_mark_pending`, so the repair run's settlement never runs for it and no trigger
+hands its regranted types to the unit overviews; the run reconciled the members and announced only
+the units of the loaners it added and ended (#3881). Every catalogue trigger reconciled every
+member who holds a loaner or a granting ship, although amendment 2 lets it tell which concept
+types it regranted (#3879). And every trigger refreshed the loaner matrix pages and the column
+„Loaner" of `/ship-data` (#3880). The grant comparison alone cannot narrow that refresh: the tab
+„Paare" and the column also show each named type's name, its status chip (from its concept mark
+and its P4K GUID) and whether a pair rests (from the GUID and its retirement), which a P4K APPLY
+changes without changing a grant.
+
+**Decision.**
+
+1. **A repaired member refreshes the units of their concept ships.** When the daily repair run
+   changes a member's loaners, it also announces the room of every unit holding a concept ship of
+   that member, whose box „Nicht flugbereit" names what those ships grant
+   (`HangarLoanerGrantsLiveSync#memberRepaired`, REQ-HANGAR-013). The run cannot tell which
+   trigger left the loaners stale, so it names every such unit of the member.
+2. **A trigger reconciles the owners of what it regranted.** `HangarCatalogueLoaners` reconciles
+   the members who own a ship, no loaner, of a regranted type or of a type whose concept mark the
+   trigger moved (`LoanerHoldings#reconcileHoldersOf`); a member's held loaners depend only on the
+   grants of their own ships' types and on those ships, which no other catalogue trigger changes.
+   The moved types are named because a trigger without a known start lists only the concept types
+   as they stand, which leaves out a type that just stopped being one. A ship-type merge moves the
+   merged type's ships onto the survivor, which the comparison of grants cannot see, so it still
+   reconciles every member who holds a loaner or a granting ship
+   (`LoanerGrantTrigger#retypesShips`). The daily repair run stays a full repair of every such
+   member.
+3. **The loaner pages refresh when the trigger can have changed them.** The lock notes, beside
+   the concept-ship grants, every ship type's name, P4K GUID presence and retirement
+   (`LoanerCatalogueSnapshot`, `ShipTypeRepository#findShownShipTypes`), and the P4K settlement
+   gets that snapshot from before the APPLY. `CatalogueTriggerEffects` announces the matrix
+   sections and `loaners` when the trigger writes the matrix's own pairs, settings or names (a
+   revision, a mapping, a pair override, a ship-type merge) or when the snapshot at the settlement
+   differs from the start; an unknown start always differs. Together with the matrix's own writes
+   that is everything the pages show.
+
+**Consequences.** Amendment 2's "never a missed one" holds for a failed settlement that left
+nothing pending, as far as a member's loaners show the regrant: a unit whose concept ships'
+grants changed but whose members' loaners did not stays a step behind until its next refresh. A
+repair is a defect being made up for, so its few extra frames cost nothing in the common case.
+The consequence that a catalogue trigger reconciles every member who holds a loaner or a granting
+ship is replaced: it reconciles the owners of its regranted and moved types, nobody when there is
+none, and a ship-type merge everyone as before. A drifted loaner of a member the trigger does not
+reach stays until the daily repair run ends it, which counts and alerts it as before. A P4K APPLY
+that changed no grant and no ship type's name, GUID or retirement refreshes neither the matrix
+pages nor the column; one that did, most do, refreshes them as before. Every trigger reads every
+ship type's four columns twice more, a few hundred rows.
+
+**Alternatives considered.** Noting every APPLY in the pending table, also one that moved no mark,
+adds a row for a refresh hint. Announcing every unit holding a concept ship on every run refreshes
+every unit overview daily for nothing. Folding the merge's survivor into its regranted types would
+also announce the survivor's unit overviews and stretch what "regranted" means; a merge is rare.
+Refreshing the pages only when a grant changed leaves a renamed type, a chip or a resting flag
+stale after an APPLY. Comparing the rendered tab „Paare" itself reads the matrix and every
+override twice more per trigger; the snapshot reads one table.

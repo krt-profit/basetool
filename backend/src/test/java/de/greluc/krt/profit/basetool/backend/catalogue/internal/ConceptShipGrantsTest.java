@@ -87,9 +87,4 @@ class ConceptShipGrantsTest {
 
     assertThat(after.changedSince(BEFORE)).containsExactlyInAnyOrder(ODIN, javelin);
   }
-
-  @Test
-  void theConceptTypesIncludeTheOnesGrantingNothing() {
-    assertThat(BEFORE.conceptTypes()).containsExactlyInAnyOrder(KRAKEN, HULL_D, ODIN);
-  }
 }

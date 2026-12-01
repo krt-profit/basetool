@@ -70,17 +70,6 @@ public record ConceptShipGrants(@NotNull @Unmodifiable Map<UUID, Set<UUID>> byCo
   }
 
   /**
-   * Lists the concept ship types.
-   *
-   * @return every concept ship type, those granting nothing included
-   */
-  @NotNull
-  @Unmodifiable
-  Set<UUID> conceptTypes() {
-    return byConceptType.keySet();
-  }
-
-  /**
    * Lists the types these grants regrant against earlier ones: a concept type whose loaners differ,
    * or a type that is a concept ship in only one of the two.
    *

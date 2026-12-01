@@ -43,7 +43,8 @@ import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for Ship. */
 @Repository
-public interface ShipRepository extends JpaRepository<Ship, UUID> {
+public interface ShipRepository
+    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment {
 
   /** The JPQL constructor of a {@link ShipTypeCounts} row. */
   String SHIP_TYPE_COUNTS =
@@ -112,18 +113,6 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + NOT_LOANER)
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
-
-  /**
-   * Locks a ship in share mode for a mission unit write that assigns it, so a retype or a concept
-   * mark that holds the row commits first and the write reads the ship's type as committed, and a
-   * retype that comes second waits for the write (REQ-HANGAR-006, REQ-P4K-080).
-   *
-   * @param id the ship's id
-   * @return the ship, locked in share mode for this transaction, if it exists
-   */
-  @Lock(LockModeType.PESSIMISTIC_READ)
-  @Query("SELECT s FROM Ship s WHERE s.id = :id")
-  Optional<Ship> lockForAssignment(@Param("id") UUID id);
 
   /**
    * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
@@ -801,6 +790,20 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
   List<@Nullable UUID> findOrgUnitIdsOfConceptShips(
       @Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
+  /**
+   * Lists the org units that hold a concept ship (REQ-P4K-081) of one member, for the unit hangar
+   * live sync of a repair that changed the member's loaners (REQ-HANGAR-013, ADR-0260).
+   *
+   * @param ownerId the member
+   * @return the distinct org unit ids, with one {@code null} entry when such a ship has no unit;
+   *     empty when the member holds no concept ship
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.owner.id = :ownerId AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<@Nullable UUID> findOrgUnitIdsOfConceptShipsOwnedBy(@Param("ownerId") UUID ownerId);
 
   /**
    * Returns the ships and shown loaners of the given types within the caller's scope, for the

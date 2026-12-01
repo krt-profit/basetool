@@ -76,9 +76,11 @@ function refreshManufacturers() {
 /**
  * The ship-type list's seam in the global catalogue room (REQ-FE-010): a concept-ship override,
  * a ship type's or a manufacturer's visibility change, an APPLY or a sync announces `catalogue`,
- * which re-renders the list on its current page and the manufacturer table; every change of what
- * grants what announces `loaners`, which re-renders the list with its column „Loaner"
- * (REQ-ADMIN-001).
+ * which re-renders the list on its current page and the manufacturer table. A catalogue trigger
+ * that can have changed the column „Loaner" announces `loaners`, which re-renders the list with
+ * it: a loaner revision applied or rolled back, a mapping, a pair override and a ship-type merge
+ * always, a concept-ship override and a P4K write when a grant or a ship type's name, P4K GUID or
+ * retirement changed (REQ-ADMIN-001, REQ-HANGAR-040).
  */
 const sections = krtPageSections.create({
     topicClass: 'CATALOGUE',
