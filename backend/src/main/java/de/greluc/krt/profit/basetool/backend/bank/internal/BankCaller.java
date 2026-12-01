@@ -33,8 +33,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The web side of the bank's actor: the {@link BankActor} of the request's authenticated member,
- * read once per request and member through {@link BankActors}. Knows who calls, never what they may
- * do.
+ * read once per request and member through {@link BankActors}, without a stored Admin role the
+ * token withholds (REQ-SEC-082). Knows who calls, never what they may do.
  */
 @Component
 @RequiredArgsConstructor
@@ -68,6 +68,22 @@ public class BankCaller {
   }
 
   /**
+   * Reads a member's actor afresh, past the request memo, for a decision after a resource wait.
+   *
+   * <p>The member's stored {@code ADMIN} role does not count when they are the caller and the
+   * request's token withholds it for want of an attested second factor (REQ-SEC-082).
+   *
+   * @param userId the member
+   * @return the member's actor as this request may act for them
+   */
+  @NotNull
+  public BankActor freshActorOf(@NotNull UUID userId) {
+    boolean adminWithheld =
+        authHelperService.adminSecondFactorRequired() && userId.equals(userId());
+    return bankActors.ofCaller(userId, adminWithheld);
+  }
+
+  /**
    * The memoised actor of one member.
    *
    * @param userId the member
@@ -76,6 +92,6 @@ public class BankCaller {
   @NotNull
   private BankActor actorOf(@NotNull UUID userId) {
     Map<UUID, BankActor> memo = RequestMemo.getIfBound(CACHE_KEY_ACTORS, HashMap::new);
-    return memo == null ? bankActors.of(userId) : memo.computeIfAbsent(userId, bankActors::of);
+    return memo == null ? freshActorOf(userId) : memo.computeIfAbsent(userId, this::freshActorOf);
   }
 }

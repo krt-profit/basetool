@@ -46,6 +46,14 @@ const CHIPS = '[data-loaner-picker-chips] [data-ship-type-id]';
 const drafts = new Map();
 
 /**
+ * The chips each picker held as the server rendered it, with its text's version then, read just
+ * before the picker's first change.
+ *
+ * @type {WeakMap<Element, { version: string, chips: LoanerPickerChip[] }>}
+ */
+const rendered = new WeakMap();
+
+/**
  * Searches the ship types a text of the select's kind may map to (REQ-HANGAR-029).
  *
  * @param {HTMLSelectElement} select the picker's search select
@@ -152,6 +160,22 @@ function textRowOf(picker) {
 }
 
 /**
+ * Records the chips a picker holds and its text's version as the server rendered them, unless they
+ * are recorded already; called before every change of the picker's chips.
+ *
+ * @param {Element} picker the picker about to change
+ */
+function keepRendered(picker) {
+    if (!rendered.has(picker)) {
+        const row = textRowOf(picker);
+        rendered.set(picker, {
+            version: row ? row.dataset.version || '0' : '0',
+            chips: chipsOf(picker),
+        });
+    }
+}
+
+/**
  * Tells whether a container shows a type picker whose chips differ from the ones the server
  * rendered, so a peer's change must not re-render it yet; a picker in a closed editor does not
  * count.
@@ -208,8 +232,7 @@ export function restoreLoanerPickerDrafts(root) {
             drafts.delete(id);
             return;
         }
-        list.replaceChildren();
-        draft.chips.forEach((chip) => addChip(picker, chip.id, chip.name));
+        showChips(picker, list, draft.chips);
         row.dataset.version = draft.version;
     });
     const held = new Set(
@@ -223,6 +246,39 @@ export function restoreLoanerPickerDrafts(root) {
     Array.from(drafts.keys())
         .filter((id) => !held.has(id))
         .forEach((id) => drafts.delete(id));
+}
+
+/**
+ * Drops a text's draft and puts each of its row's pickers back to the chips and the version the
+ * server last rendered, as cancelling its editor does.
+ *
+ * @param {HTMLElement} row the text row
+ */
+export function discardLoanerPickerDraft(row) {
+    drafts.delete(row.dataset.textId || '');
+    row.querySelectorAll('[data-loaner-picker]').forEach((node) => {
+        const picker = /** @type {HTMLElement} */ (node);
+        const saved = rendered.get(picker);
+        const list = picker.querySelector('[data-loaner-picker-chips]');
+        if (!saved || !list) {
+            return;
+        }
+        showChips(picker, list, saved.chips);
+        row.dataset.version = saved.version;
+    });
+}
+
+/**
+ * Replaces the chips a picker shows.
+ *
+ * @param {HTMLElement} picker the picker
+ * @param {Element} list its chip list
+ * @param {LoanerPickerChip[]} chips the chips to show, in their order
+ */
+function showChips(picker, list, chips) {
+    keepRendered(picker);
+    list.replaceChildren();
+    chips.forEach((chip) => addChip(picker, chip.id, chip.name));
 }
 
 /**
@@ -268,15 +324,18 @@ export function initLoanerTypePickers() {
         if (!chosen.value) {
             return;
         }
+        keepRendered(picker);
         addChip(picker, chosen.value, chosen.label);
         remember(picker);
         controller.setValue('');
     });
     krtEvents.on('click', 'loaner-picker-remove', (el) => {
         const picker = /** @type {HTMLElement | null} */ (el.closest('[data-loaner-picker]'));
-        el.closest('[data-ship-type-id]')?.remove();
-        if (picker) {
-            remember(picker);
+        if (!picker) {
+            return;
         }
+        keepRendered(picker);
+        el.closest('[data-ship-type-id]')?.remove();
+        remember(picker);
     });
 }

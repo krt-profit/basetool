@@ -241,7 +241,8 @@ section above.
 | **PostgresConnectionsCritical** | Connection pool near max. Check for a connection leak or runaway query; inspect HikariCP and `pg_stat_activity`. |
 | **PostgresWraparoundCritical** | XID wraparound age > 1.5 billion (the metric value is an XID count, not seconds). Autovacuum is not freezing; the DB nears a forced read-only shutdown. Check autovacuum progress and terminate long-idle transactions urgently. |
 | **PostgresFatalOrPanic** | **CRITICAL.** A PostgreSQL container logged a `PANIC` or a non-benign `FATAL` (the restart-lifecycle FATALs are excluded). Read `{app=~"postgres-.+"} \|~ "FATAL\|PANIC"` in Loki; a PANIC means the server restarted — check disk space on `/var/lib/basetool`, then `journalctl CONTAINER_NAME=db-backend` (or `db-keycloak`). |
-| **DatabaseLoginSuperuser** | The backend logs in to `db-backend` as a PostgreSQL superuser (`basetool_database_login_superuser == 1`, read once at startup; REQ-DATA-050). Expected only during the documented rollback, where `BACKEND_DB_USER` names the superuser. Otherwise compare `BACKEND_DB_USER` in `/etc/basetool/basetool.env` with `POSTGRES_USER`, run `scripts/db-owner-migration.sql` in report mode, point the login at the owner role and redeploy ([`deployment.md` → *Service database logins*](../docs/deployment.md#service-database-logins)); it clears with the backend's restart. Keycloak's login: `check-conformance.py --only database-logins-unprivileged`. |
+| **DatabaseLoginSuperuser** | The backend logs in to `db-backend` as a PostgreSQL superuser (`basetool_database_login_superuser == 1`, read once at startup; REQ-DATA-050). Compare `BACKEND_DB_APP_USER` in `/etc/basetool/basetool.env` with `POSTGRES_USER`, run `scripts/db-runtime-role.sql` in report mode, point the login at the runtime role and redeploy ([`deployment.md` → *Backend runtime login and migration step*](../docs/deployment.md#backend-runtime-login-and-migration-step)); it clears with the backend's restart. Keycloak's login: `check-conformance.py --only database-logins-unprivileged`. |
+| **DatabaseLoginOwnsSchema** | The backend serves requests with a login that owns, or may act as the owner of, its database, `public` or a table in it (`basetool_database_login_owns_schema == 1`, read once at startup; REQ-DATA-051), so a compromised backend could alter or drop the schema. Expected only during the documented rollback, where `BACKEND_DB_APP_USER` names the owner role of `BACKEND_DB_USER`. Otherwise run `scripts/db-runtime-role.sql` in report mode (a `pending\|membership\|…` or `foreign\|owned …` line is the cause), point `BACKEND_DB_APP_USER` at the runtime role and redeploy ([`deployment.md` → *Backend runtime login and migration step*](../docs/deployment.md#backend-runtime-login-and-migration-step)); it clears with the backend's restart. |
 | **PostgresDeadlocks** | Deadlocks in the last 15 minutes. The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`. |
 | **PostgresLongTransaction** | A transaction has been open for over an hour and blocks autovacuum (bloat, XID age). Find it in `pg_stat_activity` (`state`, `xact_start`, `application_name`) and end it with `pg_terminate_backend(pid)` once you know what it is — a gated write on production. |
 | **PostgresCacheHitLow** | The buffer-cache hit ratio of one database stayed under 90 % for 30 minutes — queries read from disk. Check recent query or plan changes and `shared_buffers` against the container's memory. |
@@ -503,6 +504,7 @@ access; the switches are a usage trend without an alert.
 | 95 Quick-access searches/hour | `basetool_quick_access_search_total` by `kind`, `outcome` | Entity searches per type; `error` failed closed, `timeout` missed the 2 s cap. |
 | 96 Quick-access search p95 | `http_server_requests_seconds_bucket` on `/quick-access/search` | 95th percentile of the entity search. |
 | 108 Active org unit switches/hour | `basetool_active_org_unit_choice_writes_total` by `target` | Stored changes of the active org unit, to one unit (`unit`) or to all of a member's units (`all`); counted, not audited. |
+| 111 Admin role withheld for want of a second factor/hour | `basetool_admin_second_factor_withheld_total` | Authority assemblies that left out a stored Admin role because the token's `amr` lacked `otp` (REQ-SEC-082); after the realm carries the AMR mapper, a count means an admin without the OTP step or a realm that lost the mapper. |
 
 ## Dashboard 12: the Loaner row
 
@@ -698,9 +700,9 @@ chmod 640 grafana.key && chmod 644 grafana.crt && restorecon -F grafana.crt graf
 `pg_monitor`. A `pg_dump` restore does **not** carry roles (they are cluster-wide, not part of a
 database dump), so on a host restored from dumps check `pg_up` for both `postgres-*` jobs after the
 first deploy and, where it is `0` with `role "monitoring" does not exist`, create the role in that
-cluster. The services' owner roles need no such step: the databases' init scripts create them from
-`basetool.env` (REQ-DATA-050); `monitoring` stays a hand-made role because nothing but the exporters
-uses it. `\password` keeps the value out of shell history and the server log; it must equal
+cluster. The services' owner roles and the backend's runtime role need no such step: the databases'
+init scripts create them from `basetool.env` (REQ-DATA-050, REQ-DATA-051); `monitoring` stays a
+hand-made role because nothing but the exporters uses it. `\password` keeps the value out of shell history and the server log; it must equal
 `PG_EXPORTER_BACKEND_PASSWORD` / `PG_EXPORTER_KEYCLOAK_PASSWORD` in `basetool.env`:
 
 ```bash

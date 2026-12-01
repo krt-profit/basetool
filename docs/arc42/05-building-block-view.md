@@ -133,7 +133,10 @@ types (`OptimisticLock`, `StringNormalization`, `LikePatterns`, `Quality`, `Requ
 request settings form the `platform` module (`platform.api`: `AuthenticatedSubject`,
 `SubjectAuthentication`, `OrgUnitContextualAuthority`, `ClientAttribution`, the refused-subject
 window, the resilient Redis listener container and the shared rate-limit, role-scope and
-authorities-cache settings; `platform.internal`: the metric client list and the body limit);
+authorities-cache settings, and `DatabaseMigrationCommand`, the backend's second entry point:
+`BackendApplication` started with the argument `migrate` runs only Flyway in a context of its own
+and exits, which is the one-shot migration step of REQ-DATA-051; `platform.internal`: the metric
+client list, the body limit and the schema's one Flyway configuration);
 every other helper sits in `<module>.internal`, or in `<module>.api` when another module uses it
 (for example `inventory.api.StockRow`, `livesync.api.LiveSyncTopic`,
 `catalogue.api.QuantityTypeRounding`, `orgunit.api.StaffelMembershipResolver`). `mission`
@@ -264,8 +267,8 @@ a module must stay acyclic. The module is whole since P4-5 part 3: the 21 contro
 `AuthHelperService`.
 
 The inventory (the Lager) moved since P4-1: `InventoryItemController` sits in `inventory.web`, and
-`inventory.internal` holds the Lager services (item, aggregation, checkout, org-unit change, stolen
-mark), `InventoryAccessPolicy` (also the `BookInPolicy`), `InventoryStockCommands` (the `StockCommands`
+`inventory.internal` holds the Lager services (item, aggregation, allocation, checkout, org-unit
+change, stolen mark), `InventoryAccessPolicy` (also the `BookInPolicy`), `InventoryStockCommands` (the `StockCommands`
 implementation), `InventoryStockReads` (the `StockReads` implementation), `InventoryEarmarkTargetCache`,
 `StockViewerAccessService`, `InventoryStockDecisions` (each stock rule of a book-out, an Umbuchung, a
 split and a lot rebooking as a pure function returning a refusal value, which the web services and the
@@ -527,7 +530,7 @@ of its own to the backend rows below, writing through the refinery module's serv
 | ingest | `ExchangeGateFilter` (`ExchangeRoutes`, `ExchangeRegistryReader`, `ExchangeRevocationReader`) | Deny-by-default route table; global switch, the area switches (`AreaSwitch`: the bank for `/exchange/v1/bank/**`, REQ-BXCH-006; job orders and their writes, REQ-OXCH-009), client status, revocations (read uncached), route scope ∩ registry grant, minimum client version; fail-closed on an unreadable mirror |
 | ingest | `ExchangeLimitFilter`, `ExchangeQuotas`, `ExchangeBudget` | Per-minute buckets in-process, the daily write quota and the hard byte budget in Redis (`ingest:xch:*`) |
 | ingest | `ExchangeIdempotencyFilter` | `Idempotency-Key` on every write, answers cached per client, member and key |
-| ingest | `web.ExchangeController`, `web.ExchangeChangeSetController`, `web.ExchangeBankController`, `ExchangeRelayResponses`, `ExchangeHandoffStaging`, `ExchangeSchemas`, `ExchangeRelay` | Schema check of request and answer, relay under the gateway's service identity naming member, client, capabilities and installation; the change sets of the member's resources and the org stock; staging of drafts and of a held mass change (`HandoffKind.MASS_CHANGE`) for the browser within the byte budget |
+| ingest | `web.ExchangeController`, `web.ExchangeChangeSetController`, `web.ExchangeDraftController`, `web.ExchangeBankController`, `ExchangeRelayResponses`, `ExchangeHandoffStaging`, `ExchangeSchemas`, `ExchangeRelay` | Schema check of request and answer, relay under the gateway's service identity naming member, client, capabilities and installation; the change sets of the member's resources and the org stock; the blueprint and refinery drafts; staging of drafts and of a held mass change (`HandoffKind.MASS_CHANGE`) for the browser within the byte budget |
 | backend | Registry (`ExchangeRegistryService`, `AdminExchangeRegistryController`, `ExchangeRegistryMirrorSync`, `ExchangeRegistryReconcileTask`) | `exchange_client` and every switch (one `ExchangeSwitch` constant each), `ADMIN` only; the Redis mirror written restrictive-first, reconciled every 60 s |
 | backend | `exchange.internal.ActingMemberFilter`, `ExchangeGate`, `ExchangeInstallationService`, `ExchangeConnectionRetentionTask` | The acting member's reduced authentication, `@exchangeGate` re-checking every capability, installations, revocations and departures; disconnected installations and revocations deleted after 90 days (REQ-XCH-035) |
 | backend | Change feed (`V252`, `ChangeSourceTransactionManager`, `ExchangeFeedReader`) | Trigger-written key log with the writer, tombstones, cursors, the 90-day retention (ADR-0224) |
@@ -535,8 +538,8 @@ of its own to the backend rows below, writing through the refinery module's serv
 | backend | `ExchangeChangeSetRunner`, write services for blueprints, stock, ships and the org stock (ship links `V254`) | The runner plans a change set through the resource's write service, asks `ExchangeMassChangeGuard`, counts every op and builds the result (ADR-0285); the write service writes and journals each entry; `ExchangeLiveSync` after commit. Ships and blueprints are written through the hangar's and the blueprint domain's own services; stock takes the Lager's lot locks through `InventoryItemRepository` and books out through the Lager's book-out, but books in by creating the `InventoryItem` row and its audit event itself |
 | backend | `ExchangeUndoService`, the resource journals (`ExchangeBlueprintJournal`, `ExchangeStockJournal`, `ExchangeShipJournal`, `ExchangeOrgStockJournal`), `ExchangeMassChangeService` | The member's undo, dispatched to the journal class that owns each resource's typed journal state and restores it (ADR-0285), and the confirmation of a held mass change |
 | backend | Bulk undo (`ExchangeBulkUndoService`, `ExchangeBulkUndoRunner`, `ExchangeBulkUndoStep`, `AdminExchangeBulkUndoController`, `V256`) | An admin's undo of one client for every member: suspends the client, then one member per transaction on the single-thread `exchangeBulkUndoExecutor`; runs and skipped entries kept 90 days (ADR-0227) |
-| backend | `ExchangeBankReadService`, `ExchangeBankController` → `bank.api.BankAccountReads`, `BankActors#forExchange` | The bank reads (REQ-BXCH-002): the actor without Admin, every decision by the bank access policy (ADR-0352), the allow-listed accounts, bookings and balance series, the shared `404` |
-| backend | `ExchangeBankQueueService`, `ExchangeBankQueueController` → `bank.api.BankStaffQueueReads`, `BankActors#forExchange` | The read-only staff queue (REQ-BXCH-005): `open` and `toApprove` decided by the bank access policy on every call, `403 NOT_BANK_STAFF`, a link to the request's page (REQ-BANK-068) |
+| backend | `ExchangeBankReadService`, `ExchangeBankController` → `bank.api.BankAccountReads`, `BankActors#withoutAdmin` | The bank reads (REQ-BXCH-002): the actor without Admin, every decision by the bank access policy (ADR-0352), the allow-listed accounts, bookings and balance series, the shared `404` |
+| backend | `ExchangeBankQueueService`, `ExchangeBankQueueController` → `bank.api.BankStaffQueueReads`, `BankActors#withoutAdmin` | The read-only staff queue (REQ-BXCH-005): `open` and `toApprove` decided by the bank access policy on every call, `403 NOT_BANK_STAFF`, a link to the request's page (REQ-BANK-068) |
 | backend | `ExchangeBankRequestService`, `ExchangeBankRequestController` → `bank.api.BankOwnRequestReads`, `V365` | The member's own booking requests (REQ-BXCH-003): a snapshot and the `BANK_REQUEST` change feed keyed by the requester, written by the `bank_booking_request` and `bank_account` triggers; no staff, counterparty or purpose fields |
 | backend | `ExchangeBankRequestWriteService`, `ExchangeBankRequestController` → `bank.api.BankOwnRequestWrites`, `V366` | Raising, correcting and cancelling the member's own booking requests (REQ-BXCH-004) through the web's validation and `OrgUnitBankRequestService` for the exchange actor; the shared `404`, the open-request cap and the client column (REQ-BANK-067) |
 | backend | `ExchangeResolveService`, `ExchangeDemandService`, `ExchangeDraftService` | Catalogue resolve through the web import's matching, the anonymised org demand, review drafts |

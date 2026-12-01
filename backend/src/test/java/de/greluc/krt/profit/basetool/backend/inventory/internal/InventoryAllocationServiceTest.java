@@ -32,13 +32,9 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterials;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.MissionEarmark;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OrderLinkedStockWriteObserver;
@@ -65,7 +61,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 
 /**
- * Mockito unit tests for the per-allocation write methods of {@link InventoryItemService}
+ * Mockito unit tests for the per-allocation write methods of {@link InventoryAllocationService}
  * (REQ-INV-027): {@code addAllocation}, {@code changeAllocation} and {@code removeAllocation},
  * covering every guard, the owner-or-logistician gate, the optimistic-lock echo and the not-found
  * paths.
@@ -74,24 +70,19 @@ import org.springframework.security.access.AccessDeniedException;
   MockitoExtension.class,
   de.greluc.krt.profit.basetool.backend.support.InventoryWritePlanExtension.class
 })
-class InventoryItemServiceAllocationTest {
+class InventoryAllocationServiceTest {
 
   private static final UUID OWNER = UUID.randomUUID();
 
   @Mock private InventoryItemRepository inventoryItemRepository;
-  @Mock private UserRepository userRepository;
-  @Mock private MaterialRepository materialRepository;
-  @Mock private LocationRepository locationRepository;
   @Mock private JobOrderRepository jobOrderRepository;
   @Mock private InventoryEarmarkLookup earmarkTargets;
   @Mock private InventoryItemMapper inventoryItemMapper;
   @Mock private JobOrderItemService jobOrderItemService;
   @Mock private JobOrderAccessPolicy jobOrderAccessPolicy;
   @Mock private AuditService auditService;
-  @Mock private InventoryAggregationService inventoryAggregationService;
-  @Mock private InventoryCheckoutService inventoryCheckoutService;
 
-  private InventoryItemService service;
+  private InventoryAllocationService service;
 
   /** Wires the job-order requirement lookup over the mocked order repository and item service. */
   @BeforeEach
@@ -100,25 +91,14 @@ class InventoryItemServiceAllocationTest {
         new InventoryOrderWrites(
             inventoryItemRepository, org.mockito.Mockito.mock(OrderLinkedStockWriteObserver.class));
     service =
-        new InventoryItemService(
+        new InventoryAllocationService(
             orderWrites,
             inventoryItemRepository,
-            userRepository,
-            new SelectableMaterials(materialRepository),
-            null,
-            null,
-            locationRepository,
             earmarkTargets,
             inventoryItemMapper,
-            null,
-            null,
-            null,
             new JobOrderEarmarkTargets(
                 jobOrderRepository, jobOrderItemService, jobOrderAccessPolicy),
             auditService,
-            inventoryAggregationService,
-            inventoryCheckoutService,
-            null,
             new de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryProvisionRecorder(
                 orderWrites));
     lenient().when(jobOrderAccessPolicy.canSeeJobOrder(any(JobOrder.class))).thenReturn(true);

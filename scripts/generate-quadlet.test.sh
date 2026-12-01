@@ -341,5 +341,68 @@ expect "a network compose already makes internal cannot be named a second time" 
   'print(g.render_network("net-db-backend", {"internal": True}))' \
   'REFUSAL: net-db-backend: compose already declares it internal'
 
+echo "== a one-shot step runs before each start of the unit that requires it (REQ-DATA-051) =="
+oneshot='{"image": "a/b:1", "restart": "no", "healthcheck": {"disable": True}}'
+expect "restart: \"no\" becomes a Type=oneshot unit" \
+  "print(g.render_container('x', ${oneshot}))" \
+  'Type=oneshot'
+expect "...with a start timeout, because systemd sets none for a oneshot" \
+  "print(g.render_container('x', ${oneshot}))" \
+  'TimeoutStartSec=600'
+expect_not "...never restarted by systemd" \
+  "print(g.render_container('x', ${oneshot}))" \
+  'Restart='
+expect_not "...and without RemainAfterExit, so every start of a requiring unit runs it again" \
+  "print(g.render_container('x', ${oneshot}))" \
+  'RemainAfterExit'
+expect "an unquoted restart: no, which YAML reads as false, is a oneshot too" \
+  'print(g.render_container("x", {"image": "a/b:1", "restart": False, "healthcheck": {"disable": True}}))' \
+  'Type=oneshot'
+expect "a oneshot with a healthcheck is refused -- Notify=healthy would hold every start" \
+  'print(g.render_container("x", {"image": "a/b:1", "restart": "no", "healthcheck": {"test": ["CMD", "true"]}}))' \
+  'REFUSAL: x: restart: "no" makes it a Type=oneshot unit'
+expect "...and so is one that leaves its image's HEALTHCHECK switched on" \
+  'print(g.render_container("x", {"image": "a/b:1", "restart": "no"}))' \
+  'REFUSAL: x: restart: "no" makes it a Type=oneshot unit'
+expect "healthcheck: disable: true becomes HealthCmd=none, which also overrides the image" \
+  'print(g._health({"disable": True}, {}, "x"))' \
+  "(['HealthCmd=none'], [])"
+expect "the backend's migration step runs the backend image with the argument migrate" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/backend-migrate.container"])' \
+  'Exec=migrate'
+expect "...as a oneshot" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/backend-migrate.container"])' \
+  'Type=oneshot'
+expect "...on the read-only root file system the backend has" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/backend-migrate.container"])' \
+  'ReadOnly=true'
+expect "...after the database is healthy" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/backend-migrate.container"])' \
+  'Requires=db-backend.service'
+expect "the backend requires the step, so each start of the backend runs it first" \
+  'files, _ = g.generate(); print([l for l in files["quadlet/systemd/backend.container"].splitlines() if l.startswith(("After=", "Requires="))])' \
+  "'After=db-backend.service backend-migrate.service keycloak.service', 'Requires=db-backend.service backend-migrate.service keycloak.service'"
+expect "the step logs in as the owner role" \
+  'files, _ = g.generate(); print(files["quadlet/env.d/backend-migrate.env.tmpl"])' \
+  'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_USER:?'
+expect "...and is handed no secret but the owner's login" \
+  'files, _ = g.generate(); print(sorted(l.split("=", 1)[0] for l in files["quadlet/env.d/backend-migrate.env.tmpl"].splitlines() if ":?" in l and not l.startswith("#")))' \
+  "['SPRING_DATASOURCE_PASSWORD', 'SPRING_DATASOURCE_URL', 'SPRING_DATASOURCE_USERNAME']"
+expect "the serving backend logs in as the runtime role" \
+  'files, _ = g.generate(); print(files["quadlet/env.d/backend.env.tmpl"])' \
+  'SPRING_DATASOURCE_USERNAME=${BACKEND_DB_APP_USER:?'
+expect "...and validates the schema instead of migrating it" \
+  'files, _ = g.generate(); print(files["quadlet/env.d/backend.env.tmpl"])' \
+  'APP_DATABASE_MIGRATION_MODE=validate'
+expect_not "...and never receives the owner's credentials" \
+  'files, _ = g.generate(); print(files["quadlet/env.d/backend.env.tmpl"])' \
+  '${BACKEND_DB_PASSWORD'
+expect "the backend database creates the runtime role on an empty data directory" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/db-backend.container"])' \
+  'Volume=/opt/basetool/docker/postgres/initdb/30-backend-runtime-role.sql:/docker-entrypoint-initdb.d/30-backend-runtime-role.sql:ro'
+expect_not "...which the Keycloak database does not mount" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/db-keycloak.container"])' \
+  '30-backend-runtime-role.sql'
+
 printf '%d passed, %d failed\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

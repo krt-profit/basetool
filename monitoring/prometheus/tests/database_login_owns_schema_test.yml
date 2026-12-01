@@ -1,0 +1,73 @@
+rule_files:
+  - ../alerts/apps.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: loud - the backend serves with a login that owns its schema for five minutes
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_owns_schema{application="basetool-backend",instance="backend:11271",job="basetool-backend"}'
+        values: "1+0x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: basetool-backend
+            exp_annotations:
+              summary: "The backend serves requests with a database login that may change its schema"
+              description: "The backend's runtime database login owns, or may act as the owner of, its database, the public schema or a table in it (REQ-DATA-051), so a compromised backend could alter or drop the schema. Either BACKEND_DB_APP_USER in /etc/basetool/basetool.env names the owner role of BACKEND_DB_USER, which is the documented rollback, or the runtime role was made a member of the owner role or handed an object. Run scripts/db-runtime-role.sql in report mode, point BACKEND_DB_APP_USER at the runtime role and redeploy (docs/deployment.md, Backend runtime login and migration step). The gauge is read once at startup, so the alert clears only after the backend restarts."
+
+  - name: silent - the backend serves with the runtime role
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_owns_schema{application="basetool-backend",instance="backend:11271",job="basetool-backend"}'
+        values: "0+0x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts: []
+
+  - name: loud, then silent - a restart onto the runtime role clears it
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_owns_schema{application="basetool-backend",instance="backend:11271",job="basetool-backend"}'
+        values: "1+0x9 0+0x10"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: basetool-backend
+            exp_annotations:
+              summary: "The backend serves requests with a database login that may change its schema"
+              description: "The backend's runtime database login owns, or may act as the owner of, its database, the public schema or a table in it (REQ-DATA-051), so a compromised backend could alter or drop the schema. Either BACKEND_DB_APP_USER in /etc/basetool/basetool.env names the owner role of BACKEND_DB_USER, which is the documented rollback, or the runtime role was made a member of the owner role or handed an object. Run scripts/db-runtime-role.sql in report mode, point BACKEND_DB_APP_USER at the runtime role and redeploy (docs/deployment.md, Backend runtime login and migration step). The gauge is read once at startup, so the alert clears only after the backend restarts."
+      - eval_time: 15m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts: []
+
+  - name: silent - another application's series does not count
+    interval: 1m
+    input_series:
+      - series: 'basetool_database_login_owns_schema{application="basetool-frontend",instance="frontend:18091",job="basetool-frontend"}'
+        values: "1+0x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts: []
+
+  - name: silent - no backend series at all
+    interval: 1m
+    input_series:
+      - series: 'basetool_tracing_enabled{application="basetool-backend"}'
+        values: "1+0x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DatabaseLoginOwnsSchema
+        exp_alerts: []

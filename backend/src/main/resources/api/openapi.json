@@ -95600,6 +95600,9 @@
       "CapabilitiesResponse" : {
         "type" : "object",
         "properties" : {
+          "adminSecondFactorRequired" : {
+            "type" : "boolean"
+          },
           "canActAsOfficerAnywhere" : {
             "type" : "boolean"
           },

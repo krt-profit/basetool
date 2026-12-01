@@ -72,7 +72,11 @@ backend). A catalogue trigger announces `loaners` in the global catalogue room a
 when it can have changed the column, on which every open `/ship-data` page re-renders the list in
 place (REQ-FE-010): an applied revision or rollback, a mapping write, a pair override and a
 ship-type merge always, a concept-ship override and a P4K write when a grant or a ship type's
-name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040).
+name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040). A ship type's or
+a manufacturer's visibility change announces `catalogue` in the same room after its commit, on
+which every open `/ship-data` page re-renders the list on its page and the manufacturer table
+(`GET /ship-data?fragment=manufacturers`) in place, with the manufacturer search applied again;
+while the focus is in either, the change waits behind the live-sync pill.
 
 **Acceptance**
 

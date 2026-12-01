@@ -1,9 +1,11 @@
 # Flyway Migration Conventions
 
 This directory holds every schema change the backend has ever shipped. Flyway
-applies the files in order of their version on every Spring Boot start in the
-`dev`, `test` and `prod` profiles. Hibernate's `ddl-auto` is **`validate`** in those
-profiles, so a schema that doesn't match the JPA entities fails the app
+applies the files in order of their version: in the container stacks in the
+one-shot `backend-migrate` step, as the schema's owner role, before every start
+of the backend, which then only validates (REQ-DATA-051); on every Spring Boot
+start of the `test` profile and of `bootRun`. Hibernate's `ddl-auto` is **`validate`** in the
+`dev`, `test` and `prod` profiles, so a schema that doesn't match the JPA entities fails the app
 boot — there is no "auto-fix" path in production.
 
 Read this file before you add a migration. It encodes promises we made to

@@ -400,6 +400,7 @@ class ShipDataPageControllerMvcTest {
         .contains("href=\"/ship-data?query=Cut&amp;page=1&amp;size=25\"")
         .contains("Cutlass Black")
         .contains("data-testid=\"toolbar-search-manufacturers\"")
+        .contains("id=\"manufacturers-results\"")
         .contains("data-testid=\"manufacturer-row\"");
   }
 
@@ -427,6 +428,41 @@ class ShipDataPageControllerMvcTest {
         .contains("English ship description")
         .doesNotContain("manufacturer-row")
         .doesNotContain("<html");
+  }
+
+  /**
+   * The manufacturers fragment renders the manufacturer table alone, with each row's hidden mark
+   * and visibility toggle, and reads no ship type (REQ-ADMIN-001).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theManufacturersFragmentRendersTheManufacturerTableOnly() throws Exception {
+    stubCatalogue(false);
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data").param("fragment", "manufacturers"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("catalogue/ship-data :: manufacturersResults"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("id=\"manufacturersTable\"")
+        .contains("data-testid=\"manufacturer-row\"")
+        .contains("data-testid=\"manufacturer-hidden\"")
+        .contains("action=\"/ship-data/manufacturers/")
+        .doesNotContain("ship-type-row")
+        .doesNotContain("<html");
+    verify(backendApiClient, never()).get(eq(LIST_TEMPLATE), anyTypeRef(), eq(0), eq(25));
+    verify(backendApiClient, never())
+        .get(
+            eq("/api/v1/ship-types?size=1000&sort=name,asc&includeHidden=true&page={page}"),
+            anyTypeRef(),
+            eq(0));
   }
 
   /**

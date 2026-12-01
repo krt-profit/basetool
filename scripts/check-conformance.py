@@ -72,6 +72,10 @@ SERVICE_DATABASES = {
     "db-keycloak": "keycloak",
 }
 
+# The databases whose service serves as a runtime role that owns nothing (REQ-DATA-051); Keycloak
+# migrates its own schema with Liquibase and stays on its owner role.
+RUNTIME_ROLE_DATABASES = frozenset({"db-backend"})
+
 # The application_name the PostgreSQL JDBC driver reports; both the backend's and Keycloak's pools.
 JDBC_APPLICATION_NAME = "PostgreSQL JDBC Driver"
 
@@ -987,11 +991,15 @@ def check_redis_session_isolated(ctx: Context) -> str:
 
 
 def check_database_logins_unprivileged(ctx: Context) -> str:
-    """The backend and Keycloak log in to their databases with roles that are not superusers.
+    """The services log in as roles that are no superusers, the backend as one that owns nothing.
 
     Inside each database of :data:`SERVICE_DATABASES`, as the bootstrap superuser over the local
-    socket, lists the role and superuser flag of every session the JDBC driver opened (REQ-DATA-050).
-    Reads ``pg_stat_activity`` and ``pg_roles`` only; no credential is used or printed.
+    socket, lists the role, superuser flag and ownership of every session the JDBC driver opened:
+    whether the role is, or is a member of, the owner of the database or of ``public``. No service
+    may be a superuser (REQ-DATA-050); in :data:`RUNTIME_ROLE_DATABASES` none may own the schema
+    either, because the serving backend logs in as its runtime role (REQ-DATA-051). Reads
+    ``pg_stat_activity``, ``pg_roles``, ``pg_database`` and ``pg_namespace`` only; no credential is
+    used or printed.
 
     Args:
         ctx: the run context.
@@ -1001,13 +1009,16 @@ def check_database_logins_unprivileged(ctx: Context) -> str:
 
     Raises:
         Skip: when no host access is configured.
-        CheckFailed: when a service logs in as a superuser, holds no session to read, or its
-            database container cannot be reached.
+        CheckFailed: when a service logs in as a superuser, the backend as a role that owns its
+            schema, a database holds no session to read, or its container cannot be reached.
     """
     query = (
         "SET search_path = pg_catalog; "
-        "SELECT DISTINCT r.rolname || '|' || r.rolsuper FROM pg_stat_activity a "
-        "JOIN pg_roles r ON r.oid = a.usesysid "
+        "SELECT DISTINCT r.rolname || '|' || r.rolsuper || '|' "
+        "|| (pg_has_role(r.oid, d.datdba, 'MEMBER') OR pg_has_role(r.oid, n.nspowner, 'MEMBER')) "
+        "FROM pg_stat_activity a JOIN pg_roles r ON r.oid = a.usesysid "
+        "JOIN pg_database d ON d.datname = current_database() "
+        "JOIN pg_namespace n ON n.nspname = 'public' "
         "WHERE a.datname = current_database() AND a.backend_type = 'client backend' "
         f"AND a.application_name = '{JDBC_APPLICATION_NAME}' ORDER BY 1"
     )
@@ -1017,13 +1028,13 @@ def check_database_logins_unprivileged(ctx: Context) -> str:
         out = ctx.runner.run(
             f"{ctx.runner.container_cli} exec {container} sh -c {shlex.quote(inner)}"
         )
-        rows = [line.strip().rsplit("|", 1) for line in out.splitlines() if "|" in line]
+        rows = [line.strip().rsplit("|", 2) for line in out.splitlines() if line.count("|") >= 2]
         if not rows:
             raise CheckFailed(
                 f"{container} holds no session of the JDBC driver. That is not a pass: it says "
                 f"nothing about the role {service} logs in as - check that {service} is running."
             )
-        superusers = sorted(role for role, flag in rows if flag.strip() == "true")
+        superusers = sorted(role for role, flag, _ in rows if flag.strip() == "true")
         if superusers:
             raise CheckFailed(
                 f"{service} logs in to {container} as the superuser {', '.join(superusers)} "
@@ -1031,8 +1042,19 @@ def check_database_logins_unprivileged(ctx: Context) -> str:
                 "other databases and run programs in the database container. Point its login at "
                 "the owner role (docs/deployment.md, Service database logins)."
             )
-        logins.append(f"{service} as {', '.join(sorted(role for role, _ in rows))}")
-    return f"no service logs in as a superuser: {'; '.join(logins)}"
+        owners = sorted(role for role, _, owns in rows if owns.strip() == "true")
+        if container in RUNTIME_ROLE_DATABASES and owners:
+            raise CheckFailed(
+                f"{service} logs in to {container} as {', '.join(owners)}, which owns its schema "
+                "(REQ-DATA-051): a compromised backend could change or drop it. Unless the "
+                "one-shot backend-migrate step is running right now, point BACKEND_DB_APP_USER at "
+                "the runtime role (docs/deployment.md, Backend runtime login and migration step)."
+            )
+        logins.append(f"{service} as {', '.join(sorted(role for role, _, _ in rows))}")
+    return (
+        "no service logs in as a superuser and the backend's runtime login owns nothing: "
+        f"{'; '.join(logins)}"
+    )
 
 
 def check_containers_running(ctx: Context) -> str:

@@ -1633,8 +1633,9 @@ write routes they take an `Idempotency-Key` and count against the daily quota.
 The web blueprint import reads the same `basetool.blueprints` envelope as an upload, so a client's
 offline file and its draft end in the same review (owner decision 2026-09-27, REQ-INV-014).
 
-**Status:** built in the backend and the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1
-(#2088)
+**Code:** `ExchangeDraftController` (backend and gateway), `ExchangeDraftService`,
+`ExchangeHandoffStaging`, `HandoffStagingService#stageDraft` · **Status:** built in the backend and
+the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1 (#2088)
 
 ### REQ-XCH-020 — Writes are idempotent per client and member
 
@@ -3474,7 +3475,7 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 
 **Code:** `ExchangeOrgStockWriteService`, `ExchangeOrgStockRoster`, `ExchangeOrgStockTargets`,
 `ExchangeLotCatalogue`, `PoolEntryCommands` / `InventoryPoolEntryCommands`,
-`InventoryItemService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
+`InventoryAllocationService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
 `#orgStockMembers` / `#orgStockTargets`, `ExchangeChangeSetController#orgStockChanges`,
 `ExchangeController#orgStockMembers` / `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
 capability, the roster, `book-in` and `book-out` built (#2589); `sell`, the moves, `note` and

@@ -215,6 +215,19 @@ tasks.named<Test>("test") {
     .withPropertyName("dbOwnerMigration")
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
+  inputs
+    .file(layout.settingsDirectory.file("scripts/db-runtime-role.sql"))
+    .withPropertyName("dbRuntimeRole")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .files(
+      layout.settingsDirectory.file("quadlet/systemd/backend-migrate.container"),
+      layout.settingsDirectory.file("quadlet/systemd/backend.container"),
+    )
+    .withPropertyName("backendMigrationUnits")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
   val authzMatrixUpdate = providers.systemProperty("authz.matrix.update").orElse("false")
   inputs.property("authzMatrixUpdate", authzMatrixUpdate)
   jvmArgumentProviders.add(

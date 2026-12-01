@@ -20,8 +20,8 @@
 /**
  * Regression tests for the texts of the page „Loaner-Matrix" (REQ-HANGAR-029): the refresh an
  * administrator's own write starts keeps every other open editor with the chips its picker holds
- * unsaved, a failed write keeps its own, and kept chips are saved against the version they were
- * made against. The texts module and the type picker run in a vm context over a small fake DOM; the
+ * unsaved, a failed write keeps its own, kept chips are saved against the version they were made
+ * against, and „Abbrechen" drops an editor's draft for the chips last rendered. The texts module and the type picker run in a vm context over a small fake DOM; the
  * section seam is a stand-in that answers like the server and re-renders the tab as the server
  * renders it.
  */
@@ -618,6 +618,48 @@ await test('a cancelled editor shows the saved chips again after a refresh', asy
 
     assert.equal(p.chips('polaris'), 'polaris:Polaris');
     assert.equal(p.row('polaris').dataset.version, '3');
+});
+
+await test('a cancelled editor opens again with the saved chips and no draft', async () => {
+    const p = page('loaner-texts', {
+        nautilus: text('CONFIRMED', ['nautilus']),
+        polaris: text('CONFIRMED', ['polaris']),
+    });
+    p.press('nautilus', 'loaner-text-edit');
+    p.press('polaris', 'loaner-text-edit');
+    p.drop('polaris', 'polaris');
+    p.pick('polaris', 'idris');
+    p.press('polaris', 'loaner-text-cancel');
+    p.press('polaris', 'loaner-text-edit');
+
+    assert.equal(p.chips('polaris'), 'polaris:Polaris');
+
+    p.pick('nautilus', 'carrack');
+    p.press('nautilus', 'loaner-text-save');
+    await p.answer();
+
+    assert.equal(p.editing('polaris'), true);
+    assert.equal(p.chips('polaris'), 'polaris:Polaris');
+});
+
+await test('cancelling a kept draft returns to the chips and version last rendered', async () => {
+    const server = {
+        nautilus: text('CONFIRMED', ['nautilus']),
+        polaris: text('CONFIRMED', ['polaris'], 4),
+    };
+    const p = page('loaner-texts', server);
+    p.press('nautilus', 'loaner-text-edit');
+    p.press('polaris', 'loaner-text-edit');
+    p.pick('nautilus', 'carrack');
+    p.pick('polaris', 'idris');
+    server.polaris = text('CONFIRMED', ['kraken'], 8);
+    p.press('nautilus', 'loaner-text-save');
+    await p.answer();
+    p.press('polaris', 'loaner-text-cancel');
+    p.press('polaris', 'loaner-text-edit');
+
+    assert.equal(p.chips('polaris'), 'kraken:Kraken');
+    assert.equal(p.row('polaris').dataset.version, '8');
 });
 
 await test('ignoring an open text keeps the unsaved chips of the other open texts', async () => {

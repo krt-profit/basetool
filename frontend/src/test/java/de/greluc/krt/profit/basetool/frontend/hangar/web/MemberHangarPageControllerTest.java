@@ -282,6 +282,23 @@ class MemberHangarPageControllerTest {
         .andExpect(content().string(containsString("href=\"" + BASE + "?size=50\"")));
   }
 
+  /**
+   * The switch „Ausgeblendete Loaner zeigen" counts as a filter, as on „Meine Schiffe": an empty
+   * list under it offers to clear the filter instead of the empty hangar's text (REQ-HANGAR-011,
+   * REQ-HANGAR-044).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theHiddenLoanerSwitchCountsAsAFilterWhenTheListIsEmpty() throws Exception {
+    mockMvc
+        .perform(get(BASE).param("hidden", "true").param("fragment", "results").param("lang", "en"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("No results for this search.")))
+        .andExpect(content().string(containsString("data-testid=\"empty-state-action\"")))
+        .andExpect(content().string(containsString("href=\"" + BASE + "?size=50\"")))
+        .andExpect(content().string(not(containsString("No ships in this hangar"))));
+  }
+
   @Test
   @WithMockUser(roles = "ADMIN")
   void aShipAPendingRelocationLocksCarriesTheChipAndKeepsTheAdminsActions() throws Exception {

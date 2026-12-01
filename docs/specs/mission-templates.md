@@ -117,7 +117,8 @@ meeting, planned start and planned end, its typed and custom frequencies, ordere
 ordered procedure titles and hints, and each visible unit's display name, catalogue ship type,
 note, HVU flag and unit frequency. A unit whose type missions refuse (REQ-MISSION-035,
 REQ-P4K-080) enters the draft without a type: it keeps its display name, HVU flag, frequency and
-note and shows the hint „Typ nicht wählbar: <Typ>". A new template holds no type yet, so its
+note and shows the hint „Typ nicht wählbar: <Typ>", which a draft restored after a reload
+(REQ-FE-041) shows again. A new template holds no type yet, so its
 create refuses such a type with 400 `CATALOGUE_SHIP_TYPE_NOT_OFFERED`; the draft therefore saves
 and never stores the type. A field the mission leaves empty starts no part, and the planner
 removes the parts the template should not set. It uses the standard mission detail read and its
@@ -143,8 +144,9 @@ as a blank template. Opening or cancelling the editor performs no write.
   types as refused, and the editor takes both units without their type, with name, note, flag and
   frequency and the hint naming each type (`MissionTemplatePageControllerMvcTest`,
   `:frontend:testMissionTemplateSourceJs`).
-- [x] The editor shows the hint on both unit rows, and saving the draft creates the template
-  without the types (`MissionTemplateEditorE2eTest`).
+- [x] The editor shows the hint on both unit rows, keeps it when a reload restores the draft, and
+  saving the draft creates the template without the types (`MissionTemplateEditorE2eTest`,
+  `:frontend:testMissionPlanningRowsDraftJs`).
 
 ### REQ-MISSION-037 - Apply editable template rows when creating a mission
 
@@ -166,7 +168,8 @@ the start on the day after. A meeting or end without a date follows the start da
 picked. Frequencies, goals, procedure steps and unit planning replace the matching draft rows. A
 unit whose type the preview lists under `refusedShipTypes` (REQ-MISSION-035) enters the draft
 without a type: it keeps its display name, HVU flag, frequency and note and shows the hint „Typ
-nicht wählbar: <Typ>". The create keeps refusing such a type with 400
+nicht wählbar: <Typ>", which a draft restored after a reload (REQ-FE-041) shows again. The create
+keeps refusing such a type with 400
 `CATALOGUE_SHIP_TYPE_NOT_OFFERED` (REQ-P4K-080), so the draft creates the mission and never stores
 the type. The draft planning rows use the shared reorder controls (REQ-UI-031). Cancel leaves the draft and the
 applied selection as they were. Changing owners preserves all draft data and detaches the
@@ -222,5 +225,6 @@ from the server-managed mission collection the write-DTO rule guards. A stale, d
   unit without its type, with its name, note, flag and frequency and the hint naming the type, and a
   create that names the refused type is refused (`MissionTemplateHttpTest`,
   `:frontend:testRefusedShipTypesJs`).
-- [x] The create form shows the hint on the unit row and creates the mission
-  (`MissionTemplateEditorE2eTest`).
+- [x] The create form shows the hint on the unit row, keeps it when a reload restores the draft,
+  and creates the mission (`MissionTemplateEditorE2eTest`,
+  `:frontend:testMissionPlanningRowsDraftJs`).

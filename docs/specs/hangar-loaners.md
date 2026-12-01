@@ -163,8 +163,10 @@ and applies the difference to their loaner rows, synchronously in the transactio
   `PreparedUserReassignmentParticipant`). It waits for the grants lock at most 1.5 s, under a
   transaction-local `lock_timeout` it then puts back (`LoanerLocks`), and is otherwise refused with
   `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Der Katalog wird gerade
-  aktualisiert …" and an Exchange client the same code; it waits for another write of the same
-  member without a bound. The daily repair run waits for the grants lock as long as a trigger runs.
+  aktualisiert …" after an in-place write and, as `error.hangar.loanersBusy`, in the form
+  fallbacks of „Meine Schiffe" (`HangarFailureToasts`), and an Exchange client gets the same code;
+  it waits for another write of the same member without a bound. The daily repair run waits for
+  the grants lock as long as a trigger runs.
   An edit of a loaner's location, fitted mark or unit takes neither. A catalogue trigger takes no
   member lock and holds the grants lock exclusively for its own transaction: a revision, a mapping
   edit, a pair or concept-ship override, a ship-type merge and a P4K review attaching a GUID from
@@ -226,6 +228,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
 - [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock, at most
   1.5 s: past it the write is refused with `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout`
   otherwise, and every wait is timed; the repair run waits past the bound.
+- [x] A busy refusal shows its own message after an in-place write and in the form fallbacks of
+  „Meine Schiffe" for add, edit and delete.
 - [x] A member-side write runs beside a running P4K import; a concept-ship override during it waits
   only for the ship-type row the import wrote.
 - [x] The settlement after the import's commit moves the marks the import noted and ends or grants
@@ -259,6 +263,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `HangarLoanerGrantsLiveSyncTest`, `P4kConceptMarksIntegrationTest`,
 `P4kConceptMarksLockOrderIntegrationTest`, `P4kLoanerSettlementIntegrationTest`,
 `P4kShipTwinsLockTest`, `P4kImportJobRunnerTest`, `DomainProblemContractTest`,
+`GlobalExceptionHandlerTest`, `HangarWriteAjaxControllerTest`,
 `LoanerLocksIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
 `ShipTypeConceptOverrideServiceTest`, `HangarChangedByCatalogueNoticeWordingTest`,
 `ShipLeftMissionNoticeWordingTest`, `tests/loaner_mass_removal_test.yml`,
@@ -272,7 +277,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
 `catalogue/api/PendingConceptMarks`, `catalogue/internal/CatalogueTriggerEffects`,
 `catalogue/internal/P4kConceptMarks`, `catalogue/internal/P4kLoanerSettlement`,
-`V476__p4k_concept_mark_pending.sql` · **ADR:**
+`V476__p4k_concept_mark_pending.sql`, `frontend/.../hangar/web/HangarFailureToasts` · **ADR:**
 [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)
 
 ### REQ-HANGAR-037 — A waiting revision shows what applying it would do to the loaners
@@ -509,7 +514,9 @@ member and loaner type.
   loaners dimmed with the chip „Ausgeblendet" (`chip--muted`) and the action „Einblenden", the
   dialog then „Einblenden" in its foot; the chip and the actions stay undimmed. With the switch on,
   the kind filter's counts include the hidden loaners; the tab count, the readiness counter and the
-  admin member hangar's head count do not. The selection bar gains „Ausblenden" and „Einblenden",
+  admin member hangar's head count do not. The switch counts as a filter: an empty list under it
+  shows „Keine Treffer für diese Suche." with „Filter zurücksetzen" on both pages, decided by
+  `HangarListFilter#active`. The selection bar gains „Ausblenden" and „Einblenden",
   each disabled while the selection holds no loaner it applies to. Every success toast says what
   changed and, on the admin member hangar, adds „Das Mitglied wird benachrichtigt."
 - **Notices.** An administrator's hide or show tells the member (REQ-HANGAR-008):
@@ -547,11 +554,13 @@ member and loaner type.
 - [x] The export carries the marks.
 - [x] Both pages render the switch with its count, the dimmed row with its chip and action, the bulk
   buttons and the dialog's toggle, and send the hides to their own backend paths.
+- [x] On both pages an empty list under the switch offers to clear the filter.
 
 **Enforced by:** `HangarLoanerVisibilityIntegrationTest`, `MissionLoanerIntegrationTest`,
 `LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
 `DataExportEndStateTest`, `UserReassignmentOrderTest`, `HangarLoanerPagesTest`,
-`HangarListFilterTest`, `LoanerChangedByAdminNoticeWordingTest`,
+`HangarListFilterTest`, `HangarPagePatternRenderTest`, `MemberHangarPageControllerTest`,
+`LoanerChangedByAdminNoticeWordingTest`,
 `ShipLeftMissionNoticeWordingTest` · **Code:** `hangar/internal/HangarLoanerVisibility`,
 `hangar/internal/LoanerHideMark`, `hangar/internal/LoanerHideMarkRepository`,
 `hangar/api/ShipRepository#HIDDEN_LOANER`, `hangar/api/LoanerVisibility`,

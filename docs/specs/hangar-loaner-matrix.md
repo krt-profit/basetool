@@ -226,7 +226,8 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
   refresh, and so do the chips a shown type picker holds unsaved, also through the refresh the
   administrator's own write starts; a failed write keeps its own editor and chips. Kept chips stay
   on the `version` they were made against, so saving them over a peer's change opens the conflict
-  dialog.
+  dialog. „Abbrechen" drops an editor's unsaved chips: reopened, with or without a refresh between,
+  it shows the saved chips on the saved `version`.
 
 ### REQ-HANGAR-031 — A revision applies as a whole, automatically once every text is resolved
 

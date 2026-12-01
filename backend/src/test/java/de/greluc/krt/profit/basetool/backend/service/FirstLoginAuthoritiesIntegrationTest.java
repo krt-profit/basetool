@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.identity.internal.TermsAcceptanceSe
 import de.greluc.krt.profit.basetool.backend.identity.internal.UserRoleAssignmentService;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -94,7 +95,8 @@ class FirstLoginAuthoritiesIntegrationTest {
   }
 
   /**
-   * Builds a Keycloak-shaped access token of one session that still carries a realm-role claim.
+   * Builds a Keycloak-shaped access token of one session that still carries a realm-role claim and
+   * attests the second factor, so a withheld Admin role (REQ-SEC-082) explains no assertion below.
    *
    * @param subject the {@code sub} claim
    * @param username the {@code preferred_username} claim
@@ -109,6 +111,7 @@ class FirstLoginAuthoritiesIntegrationTest {
         .claim("preferred_username", username)
         .claim("email", username + "@example.test")
         .claim("realm_access", Map.of("roles", realmRoles))
+        .claims(SecondFactorClaims::attest)
         .build();
   }
 

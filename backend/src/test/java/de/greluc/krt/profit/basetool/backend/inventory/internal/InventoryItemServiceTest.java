@@ -123,6 +123,7 @@ class InventoryItemServiceTest {
   private InventoryItemService inventoryItemService;
 
   private InventoryAggregationService realAggregationService;
+  private InventoryAllocationService realAllocationService;
   private InventoryCheckoutService realCheckoutService;
   private InventoryOrderWrites orderWrites;
 
@@ -164,6 +165,17 @@ class InventoryItemServiceTest {
             orgUnitStampingService,
             auditService,
             eventPublisher);
+    realAllocationService =
+        new InventoryAllocationService(
+            orderWrites,
+            inventoryItemRepository,
+            earmarkTargets,
+            inventoryItemMapper,
+            new JobOrderEarmarkTargets(
+                jobOrderRepository, jobOrderItemService, jobOrderAccessPolicy),
+            auditService,
+            new de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryProvisionRecorder(
+                orderWrites));
     inventoryItemService =
         new InventoryItemService(
             orderWrites,
@@ -173,7 +185,6 @@ class InventoryItemServiceTest {
             gameItemRepository,
             new SelectableGameItems(gameItemRepository),
             locationRepository,
-            earmarkTargets,
             inventoryItemMapper,
             requestScopeResolver,
             orgUnitStampingService,
@@ -191,10 +202,9 @@ class InventoryItemServiceTest {
                 inventoryAccessPolicy,
                 null,
                 null),
-            new JobOrderEarmarkTargets(
-                jobOrderRepository, jobOrderItemService, jobOrderAccessPolicy),
             auditService,
             realAggregationService,
+            realAllocationService,
             realCheckoutService,
             new de.greluc.krt.profit.basetool.backend.inventory.api.InventoryProperties(false),
             new de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryProvisionRecorder(
@@ -741,7 +751,6 @@ class InventoryItemServiceTest {
             gameItemRepository,
             new SelectableGameItems(gameItemRepository),
             locationRepository,
-            earmarkTargets,
             inventoryItemMapper,
             requestScopeResolver,
             orgUnitStampingService,
@@ -759,10 +768,9 @@ class InventoryItemServiceTest {
                 inventoryAccessPolicy,
                 null,
                 null),
-            new JobOrderEarmarkTargets(
-                jobOrderRepository, jobOrderItemService, jobOrderAccessPolicy),
             auditService,
             realAggregationService,
+            realAllocationService,
             realCheckoutService,
             new de.greluc.krt.profit.basetool.backend.inventory.api.InventoryProperties(true),
             new de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryProvisionRecorder(

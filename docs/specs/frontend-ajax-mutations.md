@@ -558,7 +558,10 @@ the same swap with the opened override rows kept, and the backend announces the 
 frontend's ship-type caches are evicted; a stale counter opens the conflict confirm. Every
 catalogue trigger that can have changed the column „Loaner" announces `loaners` in the same room
 after its commit, on which every open `/ship-data` page re-renders the list with that column
-(REQ-ADMIN-001, REQ-HANGAR-040); the frontend's caches stay. **Personal-inventory**
+(REQ-ADMIN-001, REQ-HANGAR-040); the frontend's caches stay. A `catalogue` frame, which a ship
+type's or a manufacturer's visibility change sends too, also re-renders the manufacturer table
+through the `GET /ship-data?fragment=manufacturers` swap and applies its client-side search again;
+the focus inside it holds the frame back like the focus inside the list. **Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe
@@ -3359,7 +3362,10 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
   apply dialog) and the applied template with its revision; a revision that changed meanwhile is
   refused on save as stale (`MISSION_TEMPLATE_STALE`), as for a fresh form. Its `finish` hook
   restores that link after the values, because the restored owner's `change` clears it. Both
-  mission adapters read every row through `values()` of `mission/mission-planning-rows.js`. The
+  mission adapters read every row through `draftValues()` of `mission/mission-planning-rows.js`:
+  its field values and the texts it shows, such as the hint „Typ nicht wählbar: …" of a unit that
+  left out a ship type missions refuse (REQ-MISSION-036, REQ-MISSION-037), so a restored row shows
+  the same hint; the create's payload reads `values()`, the field values alone. The
   template editor's rows repeat their field names, so the generic part skips them and its adapter
   (`mission/mission-template-editor.js`, `mission/mission-template-draft.js`) keeps the shown parts
   and the rows of each section, then shows those parts and rebuilds the rows.
@@ -3396,6 +3402,9 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
 - [x] A reload of a half-built new mission template opens the editor with the offer and restores
   its parts and rows; the save then removes the draft, and an existing template opened for editing
   shows no offer and writes no draft.
+- [x] A restored mission create or new-template draft shows the hint „Typ nicht wählbar: …" on each
+  unit that left out a ship type missions refuse, and the create's payload carries no hint
+  (`mission-planning-rows-draft.test.mjs`).
 - [x] A reload of a half-edited refinery order offers the edits back when nobody else changed it;
   the save then removes the draft.
 - [x] When a peer saved meanwhile, the offer says so, and saving the restored edits ends in the
@@ -3433,6 +3442,7 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
 `scripts/order-item-drafts.test.mjs` (`:frontend:testOrderItemDraftsJs`),
 `scripts/mission-create-draft.test.mjs` (`:frontend:testMissionCreateDraftJs`),
 `scripts/mission-template-draft.test.mjs` (`:frontend:testMissionTemplateDraftJs`),
+`scripts/mission-planning-rows-draft.test.mjs` (`:frontend:testMissionPlanningRowsDraftJs`),
 `scripts/refinery-order-edit-draft.test.mjs` (`:frontend:testRefineryEditDraftJs`),
 `DraftScopeAdviceTest`, `RefineryOrderCreateE2eTest#reloadOffersTheUnsavedInputBackAndTheSaveRemovesIt`,
 `JobOrderCreateDraftE2eTest`, `MissionCreateE2eTest#reloadOffersTheMissionDraftBackWithItsPlanningRows`,
@@ -3449,7 +3459,7 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
 `kernel/fragments/draft-offer.html`, `kernel/fragments/sidebar.html` (`data-krt-draft-scope`),
 `kernel/layout/DraftScopeAdvice`, `refinery/refinery-orders-create.js`, `joborder/orders-create.js`,
 `joborder/order-item-drafts.js`, `mission/mission-create.js`, `mission/mission-create-draft.js`,
-`mission/mission-planning-rows.js` (`values`), `mission/mission-draft-rows.js`,
+`mission/mission-planning-rows.js` (`values`, `draftValues`), `mission/mission-draft-rows.js`,
 `mission/mission-templates.js`, `mission/mission-template-editor.js`,
 `mission/mission-template-draft.js`, `mission/fragments/mission-template-editor.html`,
 `inventory/inventory-input.js`, `inventory/inventory-input.html`,

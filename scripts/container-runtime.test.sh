@@ -59,6 +59,11 @@ make_stub systemctl 'case "$*" in
       case "$*" in *" ${u}.service"*) echo active; exit 0 ;; esac
     done
     echo inactive; exit 3 ;;
+  *is-failed*)
+    for u in ${STUB_FAILED_UNITS:-}; do
+      case "$*" in *" ${u}.service"*) exit 0 ;; esac
+    done
+    exit 1 ;;
 esac'
 export PATH="${BIN}:${PATH}"
 
@@ -725,6 +730,39 @@ expect_call "named services narrow it" podman \
   'RT_STACK_SERVICES="keycloak backend" rt_await_stack ingest' 'systemctl --user start ingest.service'
 expect_no_call "...to exactly those" podman \
   'RT_STACK_SERVICES="keycloak backend" rt_await_stack ingest' 'start keycloak.service'
+
+say ""
+say "== a one-shot unit runs inside the start of the unit that requires it (REQ-DATA-051) =="
+ONESHOT_DIR="${WORK}/oneshot-units"
+mkdir -p "$ONESHOT_DIR"
+printf '[Container]\n' >"${ONESHOT_DIR}/db-backend.container"
+printf '[Unit]\nRequires=db-backend.service backend-migrate.service\n[Container]\n' >"${ONESHOT_DIR}/backend.container"
+printf '[Unit]\nRequires=db-backend.service\n[Container]\n[Service]\nType=oneshot\n' >"${ONESHOT_DIR}/backend-migrate.container"
+stackM="RT_UNIT_DIR='${ONESHOT_DIR}'; RT_STACK_SERVICES='db-backend backend-migrate backend';"
+expect_out "the stack walk puts the step between the database and the backend" podman \
+  "RT_UNIT_DIR='${ONESHOT_DIR}'; RT_STACK_ORDER='db-backend backend'; echo \"[\$(rt_installed_stack_services)]\"" \
+  '[db-backend backend-migrate backend]'
+expect_no_call "the step is not started on its own -- the backend's start runs it, once" podman \
+  "${stackM} rt_await_stack" 'start backend-migrate.service'
+expect_call "...the backend is started" podman \
+  "${stackM} rt_await_stack" 'systemctl --user start backend.service'
+expect_no_call "a re-pinned step is not stopped, which would take the backend down with it" podman \
+  "${stackM} RT_CHANGED_SERVICES='backend-migrate'; rt_apply_stack" ' stop '
+expect_out "...nor named in the restart window" podman \
+  "${stackM} RT_CHANGED_SERVICES='backend-migrate backend'; echo \"window=[\$(rt_window_services)]\"" \
+  'window=[backend]'
+expect_out "a failed step is named before the backend whose start it failed" podman \
+  "export STUB_FAIL='start_backend.service' STUB_FAILED_UNITS='backend-migrate'; ${stackM} rt_await_stack; echo \"rc=\$?; failed=[\${RT_FAILED_SERVICES}]\"" \
+  'rc=1; failed=[backend-migrate backend]'
+expect_out "...and a backend that failed on its own is named alone" podman \
+  "export STUB_FAIL='start_backend.service'; ${stackM} rt_await_stack; echo \"failed=[\${RT_FAILED_SERVICES}]\"" \
+  'failed=[backend]'
+got="$(run_rt podman "RT_MONITORING_SERVICES=''; RT_UNIT_DIR='${ONESHOT_DIR}'; RT_STACK_SERVICES='db-backend backend'; rt_monitoring_services" 2>/dev/null | tr '\n' ' ')"
+if [[ "$got" != *backend-migrate* ]]; then
+  ok "a one-shot unit outside the stack is never taken for a monitoring unit"
+else
+  bad "a one-shot unit outside the stack was taken for a monitoring unit: '${got}'"
+fi
 
 expect_call "podman starts each named unit" podman \
   "$(mon) rt_monitoring_up" 'systemctl --user start prometheus.service'

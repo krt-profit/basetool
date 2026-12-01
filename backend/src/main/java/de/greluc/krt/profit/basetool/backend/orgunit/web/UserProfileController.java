@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.UserDirectoryService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.UserMapper;
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
@@ -63,6 +64,9 @@ public class UserProfileController {
   private final UserService userService;
   private final UserMapper userMapper;
   private final UserDirectoryService userDirectoryService;
+
+  /** Tells whether the current token withholds the caller's stored Admin role. */
+  private final AuthHelperService authHelperService;
 
   /**
    * Paged user list. Open to every authenticated member because the participant pickers in the
@@ -111,7 +115,8 @@ public class UserProfileController {
   }
 
   /**
-   * Returns the calling user's own record, derived from the JWT subject.
+   * Returns the calling user's own record, derived from the JWT subject; when the token withholds
+   * the stored Admin role (REQ-SEC-082), the record lists the roles and permissions without it.
    *
    * @param jwt caller's JWT; never {@code null} thanks to the {@code @PreAuthorize}
    * @return the user DTO
@@ -122,7 +127,10 @@ public class UserProfileController {
   @Transactional(readOnly = true)
   public UserDto getCurrentUser(@AuthenticationPrincipal Jwt jwt) {
     User me = userService.findById(userService.getUserIdFromJwt(jwt));
-    return UserDtoRedaction.withSelfEmail(userMapper.toDto(me), me);
+    UserDto self = UserDtoRedaction.withSelfEmail(userMapper.toDto(me), me);
+    return authHelperService.adminSecondFactorRequired()
+        ? UserDtoRedaction.withoutAdminRole(self, me)
+        : self;
   }
 
   /**

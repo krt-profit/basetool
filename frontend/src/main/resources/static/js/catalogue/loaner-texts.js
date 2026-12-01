@@ -24,6 +24,7 @@ import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toa
 import { UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-marks.js';
 import {
     chosenShipTypeIds,
+    discardLoanerPickerDraft,
     enhanceLoanerTypePickers,
     restoreLoanerPickerDrafts,
 } from '/js/catalogue/loaner-type-picker.js';
@@ -310,6 +311,7 @@ export function initLoanerTexts(sections) {
     krtEvents.on('click', 'loaner-text-cancel', (button) => {
         const row = rowOf(button);
         if (row) {
+            discardLoanerPickerDraft(row);
             setEditing(row, false);
         }
     });

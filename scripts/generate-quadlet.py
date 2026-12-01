@@ -88,6 +88,7 @@ READ_ONLY: dict[str, dict[str, Any]] = {
         ]
     },
     "backend": {},
+    "backend-migrate": {},
     "frontend": {},
     "ingest": {},
 }
@@ -117,6 +118,7 @@ DISPOSITION: dict[str, tuple[str, str]] = {
     "acme": ("container", ""),
     "keycloak": ("container", ""),
     "backend": ("container", ""),
+    "backend-migrate": ("container", ""),
     "frontend": ("container", ""),
     "ingest": ("container", ""),
     "db-backend": ("container", ""),
@@ -194,6 +196,11 @@ START_TIMEOUT_MARGIN_SEC = 60
 
 
 STOP_TIMEOUT_MARGIN_SEC = 15
+
+
+# systemd disables the start timeout of a Type=oneshot unit; without one a hung step holds the
+# deploy's restart window open forever.
+ONESHOT_START_TIMEOUT_SEC = 600
 
 
 QUADLET_INTERNAL_NETWORKS = frozenset(
@@ -486,12 +493,15 @@ def _health(hc: dict[str, Any], env: dict[str, Any], service: str) -> tuple[list
 
     Returns:
         The ``[Container]`` lines (``Health…=`` plus ``Notify=healthy``) and the ``[Service]``
-        lines (``TimeoutStartSec=``).
+        lines (``TimeoutStartSec=``); for ``disable: true`` only ``HealthCmd=none``, which also
+        switches off a ``HEALTHCHECK`` the image declares.
 
     Raises:
         Refusal: when the command names a variable the container does not receive, or a list
             ``test:`` does not start with ``NONE``, ``CMD`` or ``CMD-SHELL``.
     """
+    if hc.get("disable"):
+        return ["HealthCmd=none"], []
     test = hc.get("test")
     if not test or test == ["NONE"]:
         return [], []
@@ -666,6 +676,10 @@ def render_volume(name: str) -> str:
 def render_container(service: str, spec: dict[str, Any]) -> str:
     """Render a ``.container`` unit.
 
+    A service with ``restart: "no"`` becomes a ``Type=oneshot`` unit without
+    ``RemainAfterExit``: its start runs the container to its end, and a unit that ``Requires=`` it
+    runs it again on each of its own starts.
+
     Args:
         service: the service name.
         spec: the compose service mapping.
@@ -674,7 +688,8 @@ def render_container(service: str, spec: dict[str, Any]) -> str:
         The unit file's contents.
 
     Raises:
-        Refusal: when something cannot be translated faithfully.
+        Refusal: when something cannot be translated faithfully, or a one-shot service carries a
+            healthcheck.
     """
     unknown = set(spec) - KNOWN_SERVICE_KEYS
     if unknown:
@@ -771,6 +786,15 @@ def render_container(service: str, spec: dict[str, Any]) -> str:
         {**(spec.get("environment") or {}), **QUADLET_ONLY_ENV.get(service, {})},
         service,
     )
+    restart = spec.get("restart")
+    oneshot = restart is False or restart == "no"
+    if oneshot and health_container != ["HealthCmd=none"]:
+        raise Refusal(
+            f'{service}: restart: "no" makes it a Type=oneshot unit, whose start ends when the '
+            "container exits, so a healthcheck can never report it healthy and Notify=healthy "
+            "would hold every start until its timeout. Give it `healthcheck: disable: true`, "
+            "which also switches off a HEALTHCHECK its image declares."
+        )
     container += health_container
     service_section += health_service
 
@@ -815,7 +839,9 @@ def render_container(service: str, spec: dict[str, Any]) -> str:
     if podman_args:
         container.append("PodmanArgs=" + " ".join(podman_args))
 
-    if spec.get("restart"):
+    if oneshot:
+        service_section += ["Type=oneshot", f"TimeoutStartSec={ONESHOT_START_TIMEOUT_SEC}"]
+    elif restart:
         service_section += [
             "Restart=always",
             "RestartSec=1",

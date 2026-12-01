@@ -682,6 +682,23 @@ class HangarPagePatternRenderTest {
         .containsPattern("id=\"hangar-fit-summary\"[^>]*hidden=\"hidden\"");
   }
 
+  /**
+   * An empty list under the switch „Ausgeblendete Loaner zeigen" offers to clear the filter, as the
+   * admin member hangar does (REQ-HANGAR-044).
+   */
+  @Test
+  @WithMockUser
+  void rendersTheFilteredEmptyStateUnderTheHiddenLoanerSwitch() throws Exception {
+    when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef()))
+        .thenReturn(page(List.<ShipDto>of(), 0L));
+
+    String html = render("/hangar?hidden=true&fragment=results");
+
+    assertThat(html)
+        .contains("data-testid=\"empty-state-action\"", "href=\"/hangar?size=50\"")
+        .doesNotContain("Keine Schiffe im Hangar.");
+  }
+
   /** The org-unit tab renders the tree rows and, for an officer, the hidden owner rows. */
   @Test
   @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})

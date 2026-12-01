@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,41 +30,43 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Runs the Flyway migration before the {@code entityManagerFactory} bean initializes, so
- * Hibernate's schema validation sees the migrated schema.
+ * Brings the schema up to date, or checks that it is, before the {@code entityManagerFactory} bean
+ * initializes, so Hibernate's schema validation sees the release's schema (REQ-DATA-051).
  *
- * <p>Honours {@code spring.flyway.enabled=false}.
+ * <p>Honours {@code spring.flyway.enabled=false}; {@link DatabaseMigrationProperties} chooses
+ * between migrating, the default, and validating only.
  */
 @Configuration
 public class DatabaseMigrationConfig {
 
   /**
-   * Registers a {@link BeanPostProcessor} that runs Flyway's {@code migrate()} just before the
-   * {@code entityManagerFactory} bean is initialized.
+   * Registers a {@link BeanPostProcessor} that applies the configured {@link DatabaseMigrationMode}
+   * to the application's data source just before the {@code entityManagerFactory} bean is
+   * initialized.
    *
    * @param dataSourceProvider lazy provider, resolved only when the processor fires
+   * @param propertiesProvider lazy provider of the bound migration mode, resolved likewise, so the
+   *     binding post-processor has bound and validated it
    * @param env environment used to skip migration when {@code spring.flyway.enabled=false}
    * @return the registered post-processor
    */
   @NotNull
   @Bean
   public static BeanPostProcessor flywayMigrationBeanPostProcessor(
-      ObjectProvider<DataSource> dataSourceProvider, Environment env) {
+      ObjectProvider<DataSource> dataSourceProvider,
+      ObjectProvider<DatabaseMigrationProperties> propertiesProvider,
+      Environment env) {
     return new BeanPostProcessor() {
       @Override
       public Object postProcessBeforeInitialization(Object bean, String beanName)
           throws BeansException {
-        if ("entityManagerFactory".equals(beanName)) {
-          String enabled = env.getProperty("spring.flyway.enabled", "true");
-          if ("true".equalsIgnoreCase(enabled)) {
-            Flyway flyway =
-                Flyway.configure()
-                    .dataSource(dataSourceProvider.getObject())
-                    .locations("classpath:db/migration")
-                    .baselineOnMigrate(true)
-                    .load();
-            flyway.migrate();
-          }
+        if ("entityManagerFactory".equals(beanName)
+            && "true".equalsIgnoreCase(env.getProperty("spring.flyway.enabled", "true"))) {
+          propertiesProvider
+              .getObject()
+              .migrationMode()
+              .apply(
+                  DatabaseMigrations.configure().dataSource(dataSourceProvider.getObject()).load());
         }
         return bean;
       }

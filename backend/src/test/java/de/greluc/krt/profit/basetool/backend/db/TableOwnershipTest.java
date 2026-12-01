@@ -467,6 +467,9 @@ class TableOwnershipTest {
           "de.greluc.krt.profit.basetool.backend.platform.internal.DatabaseLoginSuperuserMetric",
           "Reads the login's superuser attribute from pg_roles at startup; names no table"
               + " (REQ-DATA-050).",
+          "de.greluc.krt.profit.basetool.backend.platform.internal.DatabaseLoginOwnershipMetric",
+          "Reads from the catalog at startup whether the login may act as an owner; names no table"
+              + " (REQ-DATA-051).",
           "de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService",
           "Runs the Art. 15 export sections that every module declares.",
           "de.greluc.krt.profit.basetool.backend.privacy.api.PersonSearchService",

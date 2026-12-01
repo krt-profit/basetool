@@ -1120,7 +1120,8 @@ environment. And the migration **catches its own failure and downgrades it to a 
 `CREATE EXTENSION` needs superuser and the contrib library, and a diagnostic must never be the
 reason the backend refuses to start. The extension alone collects nothing — `shared_preload_libraries`
 must name it, which the `command:` / `Exec=` line does, taking effect on the next server restart.
-Since the backend logs in as a non-superuser owner role (REQ-DATA-050), `V240` running as that role
+Since the backend's migration step logs in as the non-superuser owner role (REQ-DATA-050,
+REQ-DATA-051), `V240` running as that role
 finds the extension present where the superuser created it — on a cluster initialised by
 `docker/postgres/initdb/20-backend-extensions.sql`, or where the superuser ran `V240` before the
 hand-over — and warns elsewhere, as designed.
@@ -1181,8 +1182,8 @@ only through a reviewed crossing listed with its reason in `TableOwnershipTest`,
 repository declares runs only in the classes listed there: the three GDPR registries'
 executors (`DataExportService`, `PersonSearchService` and the merge's `OwnedRowsMover`, which runs
 the tables the modules' `UserReassignmentParticipant`s declare), `ChangeSourceTransactionManager`,
-`StarmapPlaceRows` and the startup read of the database login (`DatabaseLoginSuperuserMetric`,
-REQ-DATA-050). The mission, participant and finance guards read the
+`StarmapPlaceRows` and the startup reads of the database login (`DatabaseLoginSuperuserMetric`,
+REQ-DATA-050; `DatabaseLoginOwnershipMetric`, REQ-DATA-051). The mission, participant and finance guards read the
 operation's paid-out marks. The refinery guard follows the linked mission to those marks.
 These crossings protect the same settlement across every writer (REQ-MISSION-034, ADR-0375).
 
@@ -2390,8 +2391,9 @@ registers no module, so a dependency that joins or leaves the backend cannot cha
 The backend and Keycloak each log in to their own PostgreSQL instance as a role of their own —
 `BACKEND_DB_USER` on `db-backend`, `KEYCLOAK_DB_USER` on `db-keycloak` — with `NOSUPERUSER
 NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN`. That role **owns** the service's database,
-its `public` schema and every object in it, so Flyway (in the backend) and Liquibase (in Keycloak)
-migrate as it and reach nothing outside that database. The bootstrap superuser of `POSTGRES_USER` /
+its `public` schema and every object in it, so Flyway (in the backend's one-shot migration step,
+REQ-DATA-051) and Liquibase (in Keycloak) migrate as it and reach nothing outside that database.
+The serving backend logs in as a runtime role of its own instead (REQ-DATA-051). The bootstrap superuser of `POSTGRES_USER` /
 `KC_POSTGRES_USER` serves administration only: the container's initialisation, `pg_dump`, a restore,
 a major upgrade and the exporters' `monitoring` role.
 
@@ -2439,3 +2441,96 @@ a major upgrade and the exporters' `monitoring` role.
 **Runbooks:** [`deployment.md` → *Service database logins*](../deployment.md#service-database-logins),
 [`backup.md`](../backup.md), [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) ·
 **Decision:** [ADR-0428](../adr/0428-each-service-logs-in-to-its-database-as-a-non-superuser-owner-role.md)
+
+### REQ-DATA-051 — the backend serves as a DML-only runtime role and migrates in a one-shot step
+
+The backend serves requests as `BACKEND_DB_APP_USER`, a runtime role with `NOSUPERUSER NOCREATEDB
+NOCREATEROLE NOREPLICATION NOBYPASSRLS LOGIN` that owns nothing in `db-backend` and is no member of
+the owner role of REQ-DATA-050. Flyway runs only in a one-shot migration step that logs in as that
+owner role, before every start of the backend, so the long-running backend holds no owner
+credential and cannot alter, truncate or drop its schema.
+
+- **Privileges.** The runtime role holds `CONNECT` on the database, `USAGE` on `public`, `SELECT,
+  INSERT, UPDATE, DELETE` on the owner's tables and views (`SELECT` on a materialized view),
+  `USAGE, SELECT, UPDATE` on its sequences and `EXECUTE` on its routines — and, through `ALTER
+  DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public`, the same on every object a later migration
+  creates. It holds no `TRUNCATE`, `REFERENCES`, `TRIGGER` or `MAINTAIN`. The backend's runtime SQL
+  needs nothing beyond these: data statements, `nextval`, the `pg_advisory_xact_lock` family,
+  `set_config` and `pg_current_snapshot`.
+- **Required.** `BACKEND_DB_APP_USER` and `BACKEND_DB_APP_PASSWORD` are required in every stack; on
+  a host an unset one makes the `env.d` render refuse, and `deploy.sh` stops nothing. The serving
+  backend's environment holds them and no owner credential; the step's holds the owner's login and
+  nothing else of the backend's.
+- **A fresh or recreated database** gets the role from `docker/postgres/initdb/30-backend-runtime-role.sql`,
+  which only `db-backend` mounts: it runs after `10-service-owner.sql`, creates the role from
+  `DB_APP_USER` / `DB_APP_PASSWORD`, sets its password without printing it and with
+  `pg_stat_statements.track_utility` off, and grants `CONNECT`, `USAGE` and the default privileges.
+  It is idempotent.
+- **An existing database** gets it once from `scripts/db-runtime-role.sql`, run as the superuser
+  after `db-owner-migration.sql`: `mode=report` (read-only) lists a missing role, wrong attributes,
+  a direct membership in the owner role, every missing grant on the owner's objects in `public` and
+  every missing default privilege; `mode=apply` fixes them in one transaction. Objects the runtime
+  role owns and an indirect membership are listed as `foreign` and never changed; a second apply
+  changes nothing. A restore runs it after the owner migration.
+- **The migration step** is the backend image started with the argument `migrate`
+  (`DatabaseMigrationCommand`): a context that holds only `DatabaseMigrationStep`, which applies
+  every pending migration with `spring.datasource.*` and ends the process with exit code 0, or
+  fails it. Compose runs it as `backend-migrate` / `backend-migrate-dev` (`restart: "no"`, the
+  backend depends on `service_completed_successfully`); Quadlet as `backend-migrate.container`
+  (`Type=oneshot`, no `RemainAfterExit`, `TimeoutStartSec=600`), which `backend.container`
+  `Requires=` and orders `After=`, so every start of the backend runs it first and a failed migration
+  fails that start. `deploy.sh` pins the step to the backend's digest; the deployer starts and stops
+  no `Type=oneshot` unit on its own and names a failed one first in the health gate, which rolls the
+  release back.
+- **The serving backend validates.** With `app.database.migration-mode=validate` it runs Flyway's
+  validation instead of the migration and refuses to start, naming the step, when the schema misses
+  a migration of its release; a newer schema validates, so the previous release still starts after a
+  rollback. An unset mode migrates, which `bootRun` and the test profile use; an unknown one fails the
+  startup.
+- **Visible.** The backend publishes `basetool_database_login_owns_schema` (1 while its login is, or
+  is a member of, the owner of its database, `public` or an object in it — a superuser included;
+  read once when the application is ready, so the image's AOT training run, which only refreshes
+  the context, needs no database; REQ-OBS-011), and `DatabaseLoginOwnsSchema` (warning, 5 min)
+  fires while it is 1. `basetool_database_login_superuser` of REQ-DATA-050 is read at the same
+  point. The conformance check `database-logins-unprivileged` fails when a JDBC session of
+  `db-backend` belongs to such a role.
+- **Keycloak** keeps its owner role: Liquibase migrates inside Keycloak at every start.
+
+**Acceptance**
+
+- [x] On a cluster initialised by the shipped init scripts, the migration step migrates as the owner
+  role and exits 0; the runtime role validates the schema, owns nothing, works on rows and
+  sequences and is refused `CREATE TABLE`, `DROP`, `ALTER`, `TRUNCATE`, `CREATE INDEX`, `CREATE
+  SCHEMA` and `SET ROLE` to the owner; its password reaches no statement statistics
+  (`DatabaseRuntimeRoleIntegrationTest`).
+- [x] A table a later migration creates is covered by the default privileges, and the previous
+  release validates against the newer schema; on a schema the step has not migrated, the runtime
+  role refuses to start and cannot migrate (`DatabaseRuntimeRoleIntegrationTest`).
+- [x] On a database set up before the runtime role, `db-runtime-role.sql` reports every pending item,
+  applies them, reports none afterwards, changes nothing on a second run and revokes a direct
+  membership in the owner role (`DatabaseRuntimeRoleIntegrationTest`).
+- [x] The mode binds case-insensitively, defaults to migrating and refuses an unknown value;
+  validating never migrates and names the step on a schema that is behind
+  (`DatabaseMigrationModeTest`); only the first argument `migrate` selects the step, the generated
+  one-shot unit passes it and the backend's unit requires it (`DatabaseMigrationCommandTest`); the
+  step refuses without its login and is no component (`DatabaseMigrationStepTest`).
+- [x] The gauge reports 0 for the runtime role and 1 for the owner role and a superuser
+  (`DatabaseRuntimeRoleIntegrationTest`, `DatabaseLoginOwnershipMetricTest`);
+  `DatabaseLoginOwnsSchema` fires after 5 minutes at 1 and clears after a restart onto the runtime
+  role (`database_login_owns_schema_test`).
+- [x] The generator turns `restart: "no"` into a `Type=oneshot` unit with a start timeout, refuses one
+  with a healthcheck, and writes the step's and the backend's logins (`generate-quadlet.test.sh`);
+  the deployer runs the step inside the backend's start, pins it to the backend's digest, names a
+  failed step first and rolls back, and an unset runtime login refuses the deploy before any unit
+  stops (`deploy.test.sh`, `container-runtime.test.sh`); the conformance check fails on a backend
+  session that owns the schema (`check-conformance.test.sh`).
+
+**Enforced by:** the tests above · **Code:** `DatabaseMigrationCommand`, `DatabaseMigrationStep`,
+`DatabaseMigrationMode`, `DatabaseMigrationProperties`, `DatabaseMigrations`,
+`DatabaseMigrationConfig`, `DatabaseLoginOwnershipMetric`, `DatabaseLoginSuperuserMetric`, `BackendApplication`, `docker/postgres/initdb/30-backend-runtime-role.sql`,
+`scripts/db-runtime-role.sql`, `docker-compose.yml` (`x-backend-migrate`), `quadlet/systemd/backend-migrate.container`,
+`scripts/generate-quadlet.py`, `scripts/lib/container-runtime.sh`, `scripts/deploy.sh`,
+`scripts/check-conformance.py` ·
+**Runbooks:** [`deployment.md` → *Backend runtime login and migration step*](../deployment.md#backend-runtime-login-and-migration-step),
+[`backup.md`](../backup.md), [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) ·
+**Decision:** [ADR-0429](../adr/0429-the-backend-serves-as-a-dml-only-runtime-role-and-migrates-in-a-one-shot-step.md)

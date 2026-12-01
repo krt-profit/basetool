@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -59,7 +60,8 @@ import org.springframework.web.context.WebApplicationContext;
  * MVC tests for the AJAX hangar write endpoints ({@link HangarPageController#addShipAjax}, {@code
  * updateShipAjax}, {@code deleteShipAjax}, {@code setHomeLocationAjax}): success answers {@code
  * 204}, a missing field {@code 422} without a backend call, a backend lock conflict is relayed as
- * {@code 409} {@code problem+json}, and a header-less POST still reaches the redirect handler.
+ * {@code 409} {@code problem+json}, and a header-less POST still reaches the redirect handler,
+ * which flashes a busy refusal's own message.
  */
 @SpringBootTest
 class HangarWriteAjaxControllerTest {
@@ -424,5 +426,50 @@ class HangarWriteAjaxControllerTest {
                 .param("origin", "IN_GAME"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/hangar"));
+  }
+
+  /**
+   * The form fallbacks of add, edit and delete answer {@code 409 HANGAR_LOANERS_BUSY} with the
+   * refusal's own message, as the AJAX path does, and every other failure with their own
+   * (REQ-HANGAR-036).
+   */
+  @Test
+  @WithMockUser
+  void theFormFallbacksShowTheBusyRefusalsOwnMessage() throws Exception {
+    UUID id = UUID.randomUUID();
+    BackendServiceException busy =
+        new BackendServiceException(
+            "busy", null, 409, "HANGAR_LOANERS_BUSY", null, Collections.emptyList(), null);
+    when(backendApiClient.post(eq("/api/v1/hangar/ships"), any(), eq(ShipDto.class)))
+        .thenThrow(busy);
+    when(backendApiClient.put(eq("/api/v1/hangar/ships/{id}"), any(), eq(ShipDto.class), eq(id)))
+        .thenThrow(busy);
+    when(backendApiClient.delete(eq("/api/v1/hangar/ships/{id}"), eq(Void.class), eq(id)))
+        .thenThrow(
+            new BackendServiceException(
+                "conflict", null, 409, "OPTIMISTIC_LOCK", null, Collections.emptyList(), null));
+
+    mockMvc
+        .perform(
+            post("/hangar/add")
+                .with(csrf())
+                .param("shipTypeId", UUID.randomUUID().toString())
+                .param("insurance", "LTI")
+                .param("origin", "IN_GAME"))
+        .andExpect(redirectedUrl("/hangar"))
+        .andExpect(flash().attribute("errorToast", "error.hangar.loanersBusy"));
+    mockMvc
+        .perform(
+            post("/hangar/" + id + "/update")
+                .with(csrf())
+                .param("shipTypeId", UUID.randomUUID().toString())
+                .param("insurance", "LTI")
+                .param("version", "2"))
+        .andExpect(redirectedUrl("/hangar"))
+        .andExpect(flash().attribute("errorToast", "error.hangar.loanersBusy"));
+    mockMvc
+        .perform(post("/hangar/" + id + "/delete").with(csrf()))
+        .andExpect(redirectedUrl("/hangar"))
+        .andExpect(flash().attribute("errorToast", "error.hangar.ship.delete"));
   }
 }

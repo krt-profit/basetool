@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.bank.internal;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankActor;
-import de.greluc.krt.profit.basetool.backend.bank.api.BankActors;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankAdmission;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankBookingRequestType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankConflictException;
@@ -67,7 +66,6 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
   private final BankLinkedBookings bookings;
   private final BankBookingRequestService requests;
   private final BankRequestCreation creation;
-  private final BankActors actors;
   private final BankCaller caller;
   private final BankAccountRepository accounts;
   private final BankAccessRules policy;
@@ -144,10 +142,10 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
     if (!rate.equals(payment.terms().rate())) {
       throw new BadRequestException("The submitted fee rate does not match the payment fee basis");
     }
-    BankActor actor = actors.of(prepared.actor());
+    BankActor actor = caller.freshActorOf(prepared.actor());
     requirePreliminaryAdmission(actor, payment, pin);
     BankLinkedBooking booking = normalize(payment, previous, this::lockActive);
-    actor = actors.of(prepared.actor());
+    actor = caller.freshActorOf(prepared.actor());
     BankStaffRights staff = policy.staffRights(actor);
     boolean samePlayer = samePlayer(payment);
     bookings.validateParties(booking, samePlayer);
