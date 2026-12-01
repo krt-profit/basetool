@@ -3,6 +3,14 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-01
+
+- **Fixed: a lock conflict or a pending relocation is retried, not replayed.**
+  `409 PESSIMISTIC_LOCK` and `409 RELOCATION_PENDING` are no longer cached for their
+  `Idempotency-Key`, so the same change set retried under the same key, as the answer asks, runs
+  again instead of getting the refusal back for an hour
+  ([sync guide](sync-guide.md#idempotency-keys), [errors](errors.md)). No schema changes.
+
 ## 2026-11-30
 
 - **New: the error `HANGAR_LOANERS_BUSY`.** A ship or loaner change set that meets a catalogue
