@@ -23,9 +23,12 @@
  * visibility change sends, re-renders the ship-type list on its page and the manufacturer table, a
  * `loaners` frame the ship-type list alone, the change waits behind the pill while the focus is in
  * the manufacturer table, and the manufacturer search applies again to the re-rendered table. The
- * page module runs with the real section seam and live-sync receiver in a vm context, over a fake
- * socket that delivers the frames, fake timers and a small fake DOM; the transport's swap is a
- * stand-in that renders the fragment the way the server does.
+ * administrator's own visibility toggle writes through the section seam and re-renders the list or
+ * the table after the success, so the frame it causes does not wait behind the pill. The page module
+ * runs with the real section seam and live-sync receiver in a vm context, over a fake socket that
+ * delivers the frames, fake timers and a small fake DOM; the transport's swap is a stand-in that
+ * renders the fragment the way the server does and moves the focus of a removed element to the body,
+ * as a browser does, and its write a stand-in that records the request.
  */
 
 import assert from 'node:assert/strict';
@@ -56,10 +59,18 @@ async function test(name, fn) {
  */
 const STUBS = {
     ...UI_STUBS,
+    '/js/kernel/toast.js': [
+        'function showFrontendErrorToast() {}',
+        'function showFrontendSuccessToast(m) { __page.successes.push(m); }',
+        'function showKrtConfirm() { return Promise.resolve(true); }',
+    ].join('\n'),
     '/js/kernel/autocomplete.js': 'function krtAutocomplete() {}',
     '/js/kernel/unsaved-changes.js': 'function resetUnsavedChanges() {}',
     '/js/kernel/krt-fetch.js': [
-        'const krtFetch = { swap(opts) { return __page.swap(opts); } };',
+        'const krtFetch = {',
+        '  swap(opts) { return __page.swap(opts); },',
+        '  write(opts) { return __page.write(opts); },',
+        '};',
         'const krtSessionGate = { redirect() {} };',
     ].join('\n'),
     '/js/kernel/event-delegation.js': 'const krtEvents = { on() {} };',
@@ -97,6 +108,12 @@ class FakeElement {
 
     set id(value) {
         this.attributes.id = value;
+    }
+
+    get classList() {
+        return {
+            contains: (name) => (this.getAttribute('class') || '').split(/\s+/).includes(name),
+        };
     }
 
     setAttribute(name, value) {
@@ -194,24 +211,65 @@ class FakeElement {
 }
 
 /** The manufacturers the fake server knows, in the order it renders them. */
-const MANUFACTURERS = ['Aegis Dynamics', 'Drake Interplanetary'];
+const MANUFACTURERS = [
+    { id: 'aegis-id', name: 'Aegis Dynamics' },
+    { id: 'drake-id', name: 'Drake Interplanetary' },
+];
+
+/** The ship types the fake server lists on the page, in the order it renders them. */
+const SHIP_TYPES = [
+    { id: 'cutlass-id', name: 'Cutlass Black' },
+    { id: 'polaris-id', name: 'Polaris' },
+];
 
 /**
- * Renders the manufacturer table as the server does, with a toggle in every row.
+ * Renders the visibility toggle of a shown entry as the server does: its next press hides it.
  *
+ * @param {string} action the toggle's endpoint
+ * @returns {FakeElement} the toggle's form
+ */
+function visibilityToggle(action) {
+    const hidden = new FakeElement('input', { type: 'hidden', name: 'hidden' });
+    hidden.value = 'true';
+    return new FakeElement('form', {
+        action,
+        method: 'post',
+        class: 'js-visibility-toggle m-0',
+    }).append(hidden, new FakeElement('button', { type: 'submit' }));
+}
+
+/**
+ * Renders a table as the server does, a name cell and a visibility toggle in every row.
+ *
+ * @param {string} id the table's id
+ * @param {string} rowTestId the rows' `data-testid`
+ * @param {Array<{ id: string, name: string }>} entries the entries the table lists
+ * @param {string} endpoint the path segment of the entries' toggles below `/ship-data`
  * @returns {FakeElement} the table
  */
-function manufacturerTable() {
+function toggleTable(id, rowTestId, entries, endpoint) {
     const head = new FakeElement('tr').append(new FakeElement('th'));
-    const rows = MANUFACTURERS.map((name) => {
+    const rows = entries.map((entry) => {
         const cell = new FakeElement('td');
-        cell.textContent = name;
-        return new FakeElement('tr', { 'data-testid': 'manufacturer-row' }).append(
+        cell.textContent = entry.name;
+        return new FakeElement('tr', { 'data-testid': rowTestId }).append(
             cell,
-            new FakeElement('td').append(new FakeElement('button', { type: 'submit' })),
+            new FakeElement('td').append(
+                visibilityToggle(`/ship-data/${endpoint}/${entry.id}/visibility`),
+            ),
         );
     });
-    return new FakeElement('table', { id: 'manufacturersTable' }).append(head, ...rows);
+    return new FakeElement('table', { id }).append(head, ...rows);
+}
+
+/** @returns {FakeElement} the manufacturer table as the server renders it */
+function manufacturerTable() {
+    return toggleTable('manufacturersTable', 'manufacturer-row', MANUFACTURERS, 'manufacturers');
+}
+
+/** @returns {FakeElement} the ship-type list's table as the server renders it */
+function shipTypeTable() {
+    return toggleTable('shipTypesTable', 'ship-type-row', SHIP_TYPES, 'ship-types');
 }
 
 /** A fake socket the receiver subscribes through; a case delivers the relay's frames. */
@@ -219,6 +277,7 @@ class FakeSocket {
     constructor() {
         this.readyState = FakeSocket.CONNECTING;
         this.listeners = {};
+        this.sent = [];
         FakeSocket.last = this;
     }
 
@@ -226,7 +285,10 @@ class FakeSocket {
         this.listeners[type] = listener;
     }
 
-    send() {}
+    /** @param {string} data the frame the page sends to the relay */
+    send(data) {
+        this.sent.push(JSON.parse(data));
+    }
 
     open() {
         this.readyState = FakeSocket.OPEN;
@@ -253,7 +315,7 @@ function page(search = '') {
         'data-topic-class': 'CATALOGUE',
         content: 'catalogue,loaners',
     });
-    const results = new FakeElement('div', { id: 'ship-types-results' });
+    const results = new FakeElement('div', { id: 'ship-types-results' }).append(shipTypeTable());
     const manufacturers = new FakeElement('div', { id: 'manufacturers-results' }).append(
         manufacturerTable(),
     );
@@ -262,6 +324,12 @@ function page(search = '') {
 
     /** @type {Array<{ url: string, container: string, fragmentValue: string }>} */
     const swaps = [];
+    /** @type {object[]} */
+    const writes = [];
+    /** @type {string[]} */
+    const successes = [];
+    /** The answer of the transport's write, a 204 unless a case refuses it. */
+    const write = { answer: { ok: true, status: 204, body: null } };
     /** @type {Array<{ fn: Function, live: boolean }>} */
     const timers = [];
     /** @type {Record<string, Function[]>} */
@@ -296,8 +364,8 @@ function page(search = '') {
         CustomEvent,
         document,
         location: { pathname: '/ship-data', search, protocol: 'https:', host: 'example.test' },
-        shipDataI18n: {},
-        shipDataConflict: {},
+        shipDataI18n: { saved: 'Gespeichert.', toggleError: 'toggle error' },
+        shipDataConflict: { title: 'conflict' },
         shipDataResetUrl: '/ship-data/reset-fitted',
         setTimeout(fn) {
             const timer = { fn, live: true };
@@ -310,9 +378,11 @@ function page(search = '') {
             }
         },
         __page: {
+            successes,
             /**
              * Answers a swap the way the transport does: the fragment the server renders replaces
-             * the container's content and the swap is announced.
+             * the container's content, the focus of a removed element falls back to the body and
+             * the swap is announced.
              *
              * @param {{ url: string, container: string, fragmentValue: string }} opts the swap
              * @returns {Promise<boolean>} true
@@ -324,11 +394,24 @@ function page(search = '') {
                     fragmentValue: opts.fragmentValue,
                 });
                 const container = body.querySelector(opts.container);
-                if (opts.fragmentValue === 'manufacturers') {
-                    container.replaceChildren(manufacturerTable());
+                container.replaceChildren(
+                    opts.fragmentValue === 'manufacturers' ? manufacturerTable() : shipTypeTable(),
+                );
+                if (!body.contains(document.activeElement)) {
+                    document.activeElement = body;
                 }
                 document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container } }));
                 return Promise.resolve(true);
+            },
+            /**
+             * Records a write and answers it.
+             *
+             * @param {object} opts the write
+             * @returns {Promise<object>} the configured answer
+             */
+            write(opts) {
+                writes.push(opts);
+                return Promise.resolve(write.answer);
             },
         },
     };
@@ -341,8 +424,29 @@ function page(search = '') {
     return {
         document,
         swaps,
+        writes,
+        successes,
+        write,
         filter,
         manufacturers,
+        /**
+         * @param {string} endpoint the path segment of the toggle below `/ship-data`
+         * @param {string} id the entry's id
+         * @returns {FakeElement} the entry's visibility toggle as the page shows it now
+         */
+        toggle: (endpoint, id) =>
+            body.querySelector(`form[action="/ship-data/${endpoint}/${id}/visibility"]`),
+        /**
+         * Submits a form the way a press on its button does, with the button focused.
+         *
+         * @param {FakeElement} form the form
+         */
+        submit(form) {
+            document.activeElement = form.querySelector('button');
+            document.dispatchEvent({ type: 'submit', target: form, preventDefault() {} });
+        },
+        /** @returns {object[]} the `changed` frames the page sent to its peers */
+        changedFrames: () => FakeSocket.last.sent.filter((frame) => frame.type === 'changed'),
         /**
          * Delivers a `changed` frame of the `catalogue` room and runs the receiver's coalescing.
          *
@@ -422,6 +526,83 @@ await test('the manufacturer search applies again to the re-rendered table', asy
         'Aegis Dynamics': 'none',
         'Drake Interplanetary': '',
     });
+});
+
+/** Lets the write's answer and the swaps after it reach the page. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+await test("a manufacturer's visibility toggle writes through the seam and re-renders the manufacturer table", async () => {
+    const p = page('?query=Cut&page=1');
+    const form = p.toggle('manufacturers', 'aegis-id');
+
+    p.submit(form);
+    await settle();
+
+    assert.equal(p.writes.length, 1);
+    const [write] = p.writes;
+    assert.equal(write.method, 'POST');
+    assert.equal(write.url, '/ship-data/manufacturers/aegis-id/visibility?hidden=true');
+    assert.equal(write.submitter, form.querySelector('button'));
+    assert.equal(write.toast, false, 'the page toasts the saved toggle itself');
+    assert.equal(write.errorMessage, 'toggle error');
+    assert.equal(write.conflict.title, 'conflict');
+    assert.deepEqual(p.successes, ['Gespeichert.']);
+    assert.deepEqual(p.swaps, [
+        { url: '/ship-data', container: '#manufacturers-results', fragmentValue: 'manufacturers' },
+    ]);
+    assert.deepEqual(p.changedFrames(), [], 'the backend announces the change to the peers');
+});
+
+await test("a ship type's visibility toggle writes through the seam and re-renders the list on its page", async () => {
+    const p = page('?query=Cut&page=1');
+
+    p.submit(p.toggle('ship-types', 'polaris-id'));
+    await settle();
+
+    assert.deepEqual(
+        p.writes.map((write) => write.url),
+        ['/ship-data/ship-types/polaris-id/visibility?hidden=true'],
+    );
+    assert.deepEqual(p.successes, ['Gespeichert.']);
+    assert.deepEqual(p.swaps, [
+        {
+            url: '/ship-data?query=Cut&page=1',
+            container: '#ship-types-results',
+            fragmentValue: 'results',
+        },
+    ]);
+    assert.deepEqual(p.changedFrames(), [], 'the backend announces the change to the peers');
+});
+
+for (const [where, endpoint, id] of [
+    ['manufacturer table', 'manufacturers', 'drake-id'],
+    ['ship-type list', 'ship-types', 'cutlass-id'],
+]) {
+    await test(`the catalogue frame of an own toggle in the ${where} does not wait behind the pill`, async () => {
+        const p = page();
+        p.submit(p.toggle(endpoint, id));
+        await settle();
+        p.swaps.length = 0;
+
+        p.frame(['catalogue']);
+
+        assert.equal(p.pill(), null);
+        assert.deepEqual(
+            p.swaps.map((swap) => swap.container),
+            ['#ship-types-results', '#manufacturers-results'],
+        );
+    });
+}
+
+await test('a refused toggle neither toasts nor re-renders', async () => {
+    const p = page();
+    p.write.answer = { ok: false, status: 409, body: null };
+
+    p.submit(p.toggle('manufacturers', 'aegis-id'));
+    await settle();
+
+    assert.deepEqual(p.successes, []);
+    assert.deepEqual(p.swaps, []);
 });
 
 if (failures > 0) {
