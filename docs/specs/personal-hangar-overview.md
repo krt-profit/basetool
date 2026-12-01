@@ -480,7 +480,7 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
 - **Schema.** `V463` drops the column `ship.production_status` and its check: a JSON imported
   before it keeps its ships and pledge data, and the status it stored is gone. Before that
   release, the owner reads the concept-ship override candidates from the column
-  ([`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](../RELEASE_1.28.0_PRODUCTION_RUNBOOK.md)).
+  ([`RELEASE_1.27.4_PRODUCTION_RUNBOOK.md`](../RELEASE_1.27.4_PRODUCTION_RUNBOOK.md)).
 - **Import dialog.** „Schiffsliste importieren" opens a dialog before the file is chosen. Its help
   block „Exporteinstellungen" names the export settings: CCU Game with „Apply: Saved CCU Chains"
   off, Fleetyards with „Loaner: Ausblenden", and that CCU Game lists loaners as ships, which the
