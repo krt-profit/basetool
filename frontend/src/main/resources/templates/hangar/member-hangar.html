@@ -183,10 +183,10 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(ships) and error == null and search == null and kind == ''}">
+            <th:block th:if="${#lists.isEmpty(ships) and error == null and !filtered}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='memberHangar.empty', textKey='memberHangar.empty.text')}"></th:block>
             </th:block>
-            <th:block th:if="${#lists.isEmpty(ships) and error == null and (search != null or kind != '')}">
+            <th:block th:if="${#lists.isEmpty(ships) and error == null and filtered}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
                     actionHref=@{/admin/members/{id}/hangar(id=${memberId},size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>

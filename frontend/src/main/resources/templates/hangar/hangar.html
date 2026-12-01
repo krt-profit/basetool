@@ -203,10 +203,10 @@
                 </table>
             </div>
 
-            <th:block th:if="${#lists.isEmpty(myShips) and error == null and search == null and fitted == '' and origin == '' and kind == '' and !showHidden}">
+            <th:block th:if="${#lists.isEmpty(myShips) and error == null and !filtered}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.empty', textKey='hangar.empty.text')}"></th:block>
             </th:block>
-            <th:block th:if="${#lists.isEmpty(myShips) and error == null and (search != null or fitted != '' or origin != '' or kind != '' or showHidden)}">
+            <th:block th:if="${#lists.isEmpty(myShips) and error == null and filtered}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='hangar.filter.no_results', textKey='hangar.filter.no_results.text',
                     actionHref=@{/hangar(size=${pageSize})}, actionKey='hangar.filter.clear')}"></th:block>
             </th:block>

@@ -61,6 +61,17 @@ class HangarListFilterTest {
   }
 
   @Test
+  void everyFilterAndTheHiddenLoanerSwitchMakeTheListFiltered() {
+    assertThat(HangarListFilter.NONE.active()).isFalse();
+    assertThat(HangarListFilter.of(" ", "maybe", "RENTED", "BOAT", "yes").active()).isFalse();
+    assertThat(HangarListFilter.searchOnly("Hull").active()).isTrue();
+    assertThat(HangarListFilter.of(null, "false", null, null, null).active()).isTrue();
+    assertThat(HangarListFilter.of(null, null, "UNKNOWN", null, null).active()).isTrue();
+    assertThat(HangarListFilter.of(null, null, null, "SHIP", null).active()).isTrue();
+    assertThat(HangarListFilter.of(null, null, null, null, "true").active()).isTrue();
+  }
+
+  @Test
   void thePaginationLinkKeepsTheActiveFilters() {
     assertThat(HangarListFilter.NONE.baseUrl("/hangar")).isEqualTo("/hangar");
     assertThat(

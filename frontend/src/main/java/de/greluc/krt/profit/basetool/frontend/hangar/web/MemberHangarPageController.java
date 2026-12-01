@@ -111,8 +111,9 @@ public class MemberHangarPageController {
    * @param hidden {@code true} while the switch „Ausgeblendete Loaner zeigen" lists the hidden
    *     loaners too (REQ-HANGAR-044); anything else leaves them out
    * @param fragment {@code "results"} renders only the ship-list fragment (REQ-FE-005)
-   * @param model model populated with the member, the ship page, the search, the kind and
-   *     hidden-loaner counts, the form catalogues and the member's hangar live-sync room
+   * @param model model populated with the member, the ship page, the search, whether any filter is
+   *     active, the kind and hidden-loaner counts, the form catalogues and the member's hangar
+   *     live-sync room
    * @return the {@code hangar/member-hangar} view, or its {@code memberHangarResults} fragment
    */
   @NotNull
@@ -156,6 +157,7 @@ public class MemberHangarPageController {
     model.addAttribute("shipKindCount", shipKindFuture.join());
     model.addAttribute("loanerKindCount", loanerKindFuture.join());
     model.addAttribute("showHidden", filter.showHidden());
+    model.addAttribute("filtered", filter.active());
     model.addAttribute("hiddenLoanerCount", hiddenFuture.join());
     model.addAttribute("pageSizes", PAGE_SIZES);
     model.addAttribute("pageSize", effectiveSize);

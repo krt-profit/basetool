@@ -84,6 +84,13 @@ public class BackendServiceException extends RuntimeException {
   public static final String CODE_LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER =
       "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER";
 
+  /**
+   * Problem code of the {@code 409} the backend answers when a catalogue update holds the member's
+   * loaners past the wait bound and nothing was written (REQ-HANGAR-036). The hangar's form
+   * fallbacks branch on it to show the refusal instead of their generic failure message.
+   */
+  public static final String CODE_HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
+
   private final int statusCode;
   private final @NotNull String problemCode;
   private final @Nullable String correlationId;

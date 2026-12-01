@@ -295,9 +295,10 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
   filtering case-insensitively on ship-type or manufacturer name across the whole hangar, a swap
   in place 300 ms after the last keystroke, and the one script both pages share
   (`hangar/hangar-list-filter.js`). The page count and the kind counts follow the search, the
-  hidden-loaner count does not; paging, the size picker and the live re-pull keep it, and a search
-  without a match shows „Keine Treffer für diese Suche." with „Filter zurücksetzen", which clears
-  the toolbar in place.
+  hidden-loaner count does not; paging, the size picker and the live re-pull keep it. An empty list
+  under any active filter — the search, the kind filter or the switch „Ausgeblendete Loaner zeigen"
+  — shows „Keine Treffer für diese Suche." with „Filter zurücksetzen", which clears the toolbar in
+  place; both pages decide it from the same filter state (`HangarListFilter#active`).
 - **Writes.** Add, edit and delete use the ship dialog of „Meine Schiffe" (design system: one CTA in
   the page head and one in the dialog, icon-only edit per row, quiet-danger delete behind a danger
   confirm). An added ship takes the unit picked from the member's stampable units; with more than
@@ -325,13 +326,15 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
 - [x] The search narrows the list, the page count and the kind counts, stays in the paging links
   and survives a live re-pull; it filters a pause after the last keystroke and in place, and a
   search without a match offers to clear the filter.
+- [x] An empty list under the switch „Ausgeblendete Loaner zeigen" offers to clear the filter, as on
+  „Meine Schiffe".
 
-**Enforced by:** `MemberHangarPageControllerTest`, `HangarBackendClientTest`,
-`HangarControllerTest`, `testHangarListFilterJs`, `MemberHangarE2eTest`,
+**Enforced by:** `MemberHangarPageControllerTest`, `HangarListFilterTest`,
+`HangarBackendClientTest`, `HangarControllerTest`, `testHangarListFilterJs`, `MemberHangarE2eTest`,
 `MemberEditPageRenderTest`, `RouteGateSnapshotTest`, `HangarIntegrationTest`,
 `HangarNoticeIntegrationTest`, `HangarServiceTest`, `ScopeKernelTest`
 (`resolveOrgUnitForAdminOnBehalf_*`), `OrgUnitStampingStampableUnitsTest` · **Code:**
-`MemberHangarPageController`,
+`MemberHangarPageController`, `HangarListFilter`,
 `HangarBackendClient`, `HangarController#getUserShips`,
 `OrgUnitStampingService#resolveOrgUnitForAdminOnBehalf`, `hangar/member-hangar.html`,
 `hangar/member-hangar.js`, `hangar/hangar-list-filter.js`, `identity/member-edit.html` ·
