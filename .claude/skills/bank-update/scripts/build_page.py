@@ -14,12 +14,16 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "report-page.html"
 
 LEFTOVERS = ("{{", "LINK-BITTE-EINSETZEN", "BITTE-EINSETZEN", "TODO", "XXX")
+
+# Unfilled slots of the SKILL.md skeleton: "{Platzhalter}" and an empty table cell "…", "+…", "−…".
+TEMPLATE_SLOT = re.compile(r"\{[^{}]*\}|>[+\u2212]?\u2026<")
 
 
 def main() -> None:
@@ -42,6 +46,7 @@ def main() -> None:
         sys.exit("The fragment is empty.")
 
     found = [marker for marker in LEFTOVERS if marker in fragment]
+    found += TEMPLATE_SLOT.findall(fragment)
     if found:
         sys.exit(f"The fragment still carries placeholders: {', '.join(found)}")
     if "<h2" not in fragment:
