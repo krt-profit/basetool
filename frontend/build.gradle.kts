@@ -1327,7 +1327,7 @@ val testLoanerPairsJs =
 val testLoanerTextsJs =
   registerNodeScriptTest(
     "testLoanerTextsJs",
-    "Regression tests for the loaner texts: an own write keeps the other open editors' unsaved chips, a failed one its own, and kept chips save against their version.",
+    "Regression tests for the loaner texts: an own write keeps the other open editors' unsaved chips, a failed one its own, kept chips save against their version, and a cancel drops its draft.",
     "scripts/loaner-texts.test.mjs",
     "npmSetup",
   ) {
