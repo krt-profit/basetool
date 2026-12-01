@@ -590,7 +590,8 @@ public class HangarPageController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       BackendErrorLogging.warn(log, "POST /api/v1/hangar/ships", e);
-      redirectAttributes.addFlashAttribute("errorToast", "error.hangar.ship.add");
+      redirectAttributes.addFlashAttribute(
+          "errorToast", HangarFailureToasts.keyFor(e, "error.hangar.ship.add"));
       redirectAttributes.addFlashAttribute("shipForm", form);
     } catch (Exception e) {
       SectionFallback.rethrowHandOff(e);
@@ -644,7 +645,8 @@ public class HangarPageController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       BackendErrorLogging.warn(log, "PUT /api/v1/hangar/ships", id, e);
-      redirectAttributes.addFlashAttribute("errorToast", "error.hangar.ship.update");
+      redirectAttributes.addFlashAttribute(
+          "errorToast", HangarFailureToasts.keyFor(e, "error.hangar.ship.update"));
     } catch (Exception e) {
       SectionFallback.rethrowHandOff(e);
       log.error("Failed to update ship", e);
@@ -669,7 +671,8 @@ public class HangarPageController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       BackendErrorLogging.warn(log, "DELETE /api/v1/hangar/ships", id, e);
-      redirectAttributes.addFlashAttribute("errorToast", "error.hangar.ship.delete");
+      redirectAttributes.addFlashAttribute(
+          "errorToast", HangarFailureToasts.keyFor(e, "error.hangar.ship.delete"));
     } catch (Exception e) {
       SectionFallback.rethrowHandOff(e);
       log.error("Failed to delete ship", e);
