@@ -275,8 +275,8 @@ force. Before the first application no revision is in force and nothing is grant
   reconcile against a matrix it is changing (REQ-HANGAR-036).
 - **The members follow.** A revision applied, a mapping write and a pair override each end with
   the trigger handed to the `LoanerGrantsObserver`s once (`CatalogueTriggerEffects`), after the
-  status observers: the hangar brings every affected member's loaners in line (REQ-HANGAR-036),
-  and the open matrix pages and the column „Loaner" of every open `/ship-data` page (`loaners` in
+  status observers: the hangar brings the loaners in line of every member who owns a ship of a
+  concept type the trigger regranted (REQ-HANGAR-036), and the open matrix pages and the column „Loaner" of every open `/ship-data` page (`loaners` in
   the global catalogue room, REQ-ADMIN-001) refresh after the commit. A mapping write whose last open text lets
   the pending revision apply is two triggers in one transaction, the mapping and the revision.
 
@@ -390,8 +390,9 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
 - **A catalogue trigger.** Setting or clearing an override takes effect at once, under the
   administrator as actor: `PUT /api/v1/catalog/admin/loaner-matrix/pairs` (`ADMIN`) takes the
   loaner-grants lock exclusively (REQ-HANGAR-031) and ends with the trigger `PAIR_OVERRIDE` handed
-  to the `LoanerGrantsObserver`s, so the reconciler brings every affected member's loaners in line
-  and a removed assigned loaner sends the gap notice (REQ-HANGAR-036). It moves no concept mark.
+  to the `LoanerGrantsObserver`s, so the reconciler brings the loaners of the owners of the
+  granting type in line when the pair's grant changed, and a removed assigned loaner sends the gap
+  notice (REQ-HANGAR-036). It moves no concept mark.
 - **Concurrency.** Each pair override carries a `version` of its own; a write echoes the counter
   the page showed, `null` for a pair never set, and a stale one is refused with `409`, so two
   administrators collide only on the same pair.

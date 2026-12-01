@@ -50,12 +50,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The hangar's side of a catalogue trigger (REQ-HANGAR-030, REQ-HANGAR-036): it reconciles every
- * member whose loaners the applied matrix may change, then tells each member the trigger touched
- * once, with one {@code HANGAR_CHANGED_BY_CATALOGUE} naming their types now concept ships or flight
- * ready and the loaners they newly hold or no longer hold, and refreshes their hangar pages after
- * the commit. The trigger holds the loaner-grants lock exclusively, so no member-side write
- * reconciles meanwhile.
+ * The hangar's side of a catalogue trigger (REQ-HANGAR-030, REQ-HANGAR-036): it reconciles the
+ * owners of the types the trigger regranted or whose concept mark it moved, and nobody when there
+ * is none, or for a ship-type merge every member whose loaners the applied matrix concerns
+ * (ADR-0421 amendment 3), then tells each member the trigger touched once, with one {@code
+ * HANGAR_CHANGED_BY_CATALOGUE} naming their types now concept ships or flight ready and the loaners
+ * they newly hold or no longer hold, and refreshes their hangar pages after the commit. The trigger
+ * holds the loaner-grants lock exclusively, so no member-side write reconciles meanwhile.
  */
 @Component
 @RequiredArgsConstructor
@@ -81,7 +82,7 @@ public class HangarCatalogueLoaners implements LoanerGrantsObserver {
         noteMovedType(change.shipTypeId(), conceptShip, notices);
       }
     }
-    LoanerReconcile reconciled = holdings.reconcileAffected(LoanerTrigger.of(trigger));
+    LoanerReconcile reconciled = reconcile(trigger, changes, regranted);
     Map<UUID, String> names = names(reconciled.byMember().values());
     reconciled
         .byMember()
@@ -89,6 +90,31 @@ public class HangarCatalogueLoaners implements LoanerGrantsObserver {
             notices.computeIfAbsent(member, _ -> new Notice()).addLoaners(change, names));
     tell(notices);
     return reconciled.outcome();
+  }
+
+  /**
+   * Reconciles the members whose loaners the trigger can have changed: the owners of the types it
+   * regranted or whose concept mark it moved, which a trigger without a known start cannot list
+   * among the regranted; a trigger that moves ships between types, every member the matrix
+   * concerns.
+   *
+   * @param trigger the catalogue trigger
+   * @param changes the status changes it moved
+   * @param regranted the concept types it regranted
+   * @return what changed
+   */
+  @NotNull
+  private LoanerReconcile reconcile(
+      @NotNull LoanerGrantTrigger trigger,
+      @NotNull List<ShipTypeStatusChange> changes,
+      @NotNull Set<UUID> regranted) {
+    LoanerTrigger reconcileTrigger = LoanerTrigger.of(trigger);
+    if (trigger.retypesShips()) {
+      return holdings.reconcileAffected(reconcileTrigger);
+    }
+    Set<UUID> types = new HashSet<>(regranted);
+    changes.forEach(change -> types.add(change.shipTypeId()));
+    return holdings.reconcileHoldersOf(types, reconcileTrigger);
   }
 
   /**

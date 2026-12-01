@@ -110,6 +110,8 @@ class P4kLoanerSettlementIntegrationTest {
   private ShipType hullD;
   private ShipType hullC;
   private User ada;
+  private User erin;
+  private OrgUnit erinsUnit;
 
   @BeforeEach
   void setUp() {
@@ -119,6 +121,9 @@ class P4kLoanerSettlementIntegrationTest {
     hullC = seed.shipType("Hull C", true);
     ada = seed.user("ada");
     seed.ship(ada, hullD);
+    erinsUnit = squadron();
+    erin = seed.user("erin");
+    seed.ship(erin, hullD, ownedBy(erinsUnit));
     LoanerMatrixFixture matrix =
         new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
     inTransaction(() ->
@@ -229,17 +234,12 @@ class P4kLoanerSettlementIntegrationTest {
   }
 
   /**
-   * Gives Erin a Hull D in a unit of its own, lets an earlier APPLY's settlement grant her the Hull
-   * C loaner, and moves the loaner out of the unit, so only the unit overview's grant observer
-   * names the unit.
+   * Moves the Hull C loaner the applied revision granted Erin through the Hull D in her unit out of
+   * that unit, so only the unit overview's grant observer names the unit.
    *
    * @return the unit of Erin's Hull D
    */
   private OrgUnit erinsHullDInAUnitWithHerLoanerOutsideIt() {
-    OrgUnit unit = squadron();
-    User erin = seed.user("erin");
-    seed.ship(erin, hullD, ownedBy(unit));
-    settlement.afterApply(UUID.randomUUID(), BUILD, settlement.beforeApply());
     assertThat(
             jdbc.update(
                 "UPDATE ship SET owning_org_unit_id = NULL WHERE owner_id = ? AND origin ="
@@ -247,7 +247,7 @@ class P4kLoanerSettlementIntegrationTest {
                 erin.getId()))
         .as("Erin holds the Hull C loaner")
         .isEqualTo(1);
-    return unit;
+    return erinsUnit;
   }
 
   /**

@@ -112,8 +112,13 @@ and applies the difference to their loaner rows, synchronously in the transactio
   Schiffe" and the admin member hangar and „Hangar leeren" (`SHIP_WRITE`), the hangar import
   (`IMPORT`), an Exchange ship change set and its undo (`EXCHANGE`, once per batch). The account
   erasure deletes the member's loaners with the ships (`ERASURE`, counted, no reconcile).
-- **Catalogue triggers**, each reconciling every member who holds a loaner or a ship of a type that
-  grants one: a concept mark moved by the P4K import, settled after the import's commit (below), or
+- **Catalogue triggers**, each reconciling the members who own a ship (no loaner) of a type it
+  regranted, a concept type whose loaners differ or that became or stopped being a concept ship
+  (REQ-HANGAR-013), or of a type whose concept mark it moved, and nobody when there is none; no
+  other member's loaners can change with it. A ship-type merge moves ships between types, which the
+  comparison of grants cannot see, so it reconciles every member who holds a loaner or a ship of a
+  type that grants one (REQ-HANGAR-041). The triggers: a concept mark moved by the P4K import,
+  settled after the import's commit (below), or
   by a P4K review attaching a GUID (`CONCEPT_MARK`), a concept-ship override (`OVERRIDE`), a
   revision applied automatically, past
   the threshold or by a rollback (`REVISION`), a mapping edit (`MAPPING`), a pair override
@@ -125,8 +130,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   before the earliest unsettled import, and reconciles nothing. Right after its commit, still under
   the `SyncCoordinator` lock, a follow-up transaction (`P4kLoanerSettlement`) takes the
   loaner-grants lock, moves the pending marks with their consequences (REQ-P4K-081), reconciles
-  every affected member from the committed state, also when no mark moved, since the import's
-  GUIDs decide which types are lent, and records `CATALOGUE_P4K_LOANERS_SETTLED`. A failed
+  from the committed state the owners of the types the import regranted since the grants read
+  right before it, also when no mark moved, since the import's GUIDs decide which types are lent,
+  and records `CATALOGUE_P4K_LOANERS_SETTLED`. A failed
   follow-up leaves the committed import and its pending marks as they are: it is logged, counted
   (`basetool_p4k_loaner_settlements_total{source="apply",outcome="failed"}`) and alerted, and the
   daily repair run settles the pending marks.
@@ -211,6 +217,10 @@ and applies the difference to their loaner rows, synchronously in the transactio
   notice; the summary counts the own ships only.
 - [x] A mapping edit that ends an assigned loaner releases its unit with `LOANER_ENDED` and tells
   the member.
+- [x] A catalogue trigger reconciles only the owners of the types it regranted or whose concept mark
+  it moved: one that changes one concept type's loaners leaves a member who owns no ship of it
+  alone, even with a drifted loaner, and one that changes none reconciles nobody; a ship-type merge
+  reconciles every member who holds a loaner or a granting ship.
 - [x] A P4K GUID arriving on a matrix-marked type ends its loaners with the cause `P4K`; one leaving
   brings them back.
 - [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock, at most
@@ -243,7 +253,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   loaner's granting types rewrites them and brings only that loaner into the loaner feed; a second
   ship of a type already granting changes nothing.
 
-**Enforced by:** `LoanerReconcileIntegrationTest`, `LoanerRepairRunIntegrationTest`,
+**Enforced by:** `LoanerReconcileIntegrationTest`, `CatalogueTriggerReconcileScopeIntegrationTest`,
+`HangarCatalogueLoanersTest`, `LoanerRepairRunIntegrationTest`,
 `LoanerRepairRunTest`, `LoanerRepairTaskTest`, `LoanerUnitOverviewLiveSyncIntegrationTest`,
 `HangarLoanerGrantsLiveSyncTest`, `P4kConceptMarksIntegrationTest`,
 `P4kConceptMarksLockOrderIntegrationTest`, `P4kLoanerSettlementIntegrationTest`,
@@ -323,8 +334,10 @@ follow the merges by the same rule (REQ-HANGAR-044).
   Once every module moved its references, the revision in force is read through the moved mappings
   (`LoanerMatrixApplications#shipTypesMerged`): the survivor takes the merged type's share of the
   concept mark (`loaner_matrix_grants`, REQ-HANGAR-032), a mark that moves is recorded with the
-  cause `MATRIX` and moves the survivor's ships as REQ-P4K-081 does, and every affected member is
-  reconciled (`SHIP_TYPE_MERGE`) and told once (REQ-HANGAR-030). `CATALOGUE_SHIP_TYPE_MERGED`
+  cause `MATRIX` and moves the survivor's ships as REQ-P4K-081 does, and every member who holds a
+  loaner or a granting ship is reconciled (`SHIP_TYPE_MERGE`), since the merged type's ships now
+  grant what the survivor grants whether or not a concept type's loaners changed, and told once
+  (REQ-HANGAR-030). `CATALOGUE_SHIP_TYPE_MERGED`
   carries the totals `members`, `loanersAdded` and `loanersRemoved` of that reconcile.
 - **Monitoring.** Both count in `basetool_loaner_changes_total` (`ship_type_merge`,
   `account_merge`); `LoanerMassRemoval` counts the ship-type merge among the catalogue triggers and
