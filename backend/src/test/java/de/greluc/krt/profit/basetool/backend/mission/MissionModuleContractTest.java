@@ -42,6 +42,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -116,7 +117,8 @@ class MissionModuleContractTest {
             post(MISSIONS + "/" + id + "/steps")
                 .with(as(insider, MEMBER))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"Sammeln\",\"stepsVersion\":" + section(id, "steps") + "}"))
+                .content(
+                    "{\"title\":\"Sammeln\",\"stepsVersion\":" + section(id, Section.STEPS) + "}"))
         .andExpect(status().is2xxSuccessful());
     assertThat(events(id)).contains("MISSION_STEP_ADDED");
 
@@ -126,7 +128,9 @@ class MissionModuleContractTest {
                 .with(as(insider, MEMBER))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"name\":\"Vertrag geaendert\",\"version\":" + section(id, "core") + "}"))
+                    "{\"name\":\"Vertrag geaendert\",\"version\":"
+                        + section(id, Section.CORE)
+                        + "}"))
         .andExpect(status().is2xxSuccessful());
     assertThat(events(id)).contains("MISSION_UPDATED");
 
@@ -170,14 +174,15 @@ class MissionModuleContractTest {
             patch(mission + "/core")
                 .with(manager)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"fremd\",\"version\":" + section(id, "core") + "}"))
+                .content("{\"name\":\"fremd\",\"version\":" + section(id, Section.CORE) + "}"))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             post(mission + "/steps")
                 .with(manager)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"fremd\",\"stepsVersion\":" + section(id, "steps") + "}"))
+                .content(
+                    "{\"title\":\"fremd\",\"stepsVersion\":" + section(id, Section.STEPS) + "}"))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(get(mission + "/participants/unassigned").with(manager))
@@ -211,10 +216,9 @@ class MissionModuleContractTest {
     return UUID.fromString(objectMapper.readTree(response).get("id").asString());
   }
 
-  private long section(UUID id, String section) {
+  private long section(UUID id, Section section) {
     entityManager.flush();
-    return jdbc.queryForObject(
-        "SELECT " + section + "_version FROM mission WHERE id = ?", Long.class, id);
+    return jdbc.queryForObject(section.versionQuery, Long.class, id);
   }
 
   private List<String> events(UUID id) {
@@ -241,5 +245,15 @@ class MissionModuleContractTest {
         .jwt(builder -> builder.subject(user.getId().toString()))
         .authorities(
             Arrays.stream(authorities).<GrantedAuthority>map(SimpleGrantedAuthority::new).toList());
+  }
+
+  /** A mission section whose own lock counter a write echoes, read through a fixed query. */
+  @RequiredArgsConstructor
+  private enum Section {
+    CORE("SELECT core_version FROM mission WHERE id = ?"),
+    STEPS("SELECT steps_version FROM mission WHERE id = ?");
+
+    /** The query selecting the section's counter of the mission whose id it binds. */
+    private final String versionQuery;
   }
 }
