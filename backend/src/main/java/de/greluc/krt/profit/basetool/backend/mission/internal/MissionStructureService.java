@@ -403,10 +403,12 @@ public class MissionStructureService {
   /**
    * Locks the ship a unit write assigns in share mode before its type is read, so a retype or a
    * concept mark of the ship that holds its row commits first and is read as committed; a retype
-   * that comes second releases the unit after this write commits (REQ-HANGAR-006, REQ-P4K-080).
+   * that comes second releases the unit after this write commits (REQ-HANGAR-006, REQ-P4K-080). The
+   * ship comes back as the lock read it, also when the transaction loaded it earlier, so the unit
+   * takes its committed type and a type the write names is checked against that one.
    *
    * @param shipId the ship the write assigns
-   * @return the locked ship
+   * @return the locked ship, as the lock read it
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the ship does not
    *     exist
    */
