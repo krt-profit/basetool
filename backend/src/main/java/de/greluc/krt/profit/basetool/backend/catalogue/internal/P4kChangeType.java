@@ -87,5 +87,27 @@ public enum P4kChangeType {
    * field_name} is {@code conceptOverride}, {@code old_value} holds the status the sources give the
    * type, {@code new_value} the override.
    */
-  CONCEPT_OVERRIDE_CONTRADICTED
+  CONCEPT_OVERRIDE_CONTRADICTED;
+
+  /**
+   * Tells whether a report row of this type stands for a Basetool row the run wrote: created,
+   * merged, a field written, stamped by the sweep or its stamp cleared. The other types report what
+   * the run found and write no row.
+   *
+   * @return {@code true} for a written row
+   */
+  public boolean writesRow() {
+    return switch (this) {
+      case ADDED, MERGED, CHANGED, VANISHED, REAPPEARED -> true;
+      case UNMATCHED,
+          COVERED,
+          REVIEW,
+          IDENTITY_MISMATCH,
+          UNKNOWN_VALUE,
+          SWEEP_SKIPPED,
+          LOADOUT_ISSUES,
+          CONCEPT_OVERRIDE_CONTRADICTED ->
+          false;
+    };
+  }
 }

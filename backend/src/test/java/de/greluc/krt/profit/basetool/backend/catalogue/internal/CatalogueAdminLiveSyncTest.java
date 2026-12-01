@@ -93,6 +93,7 @@ class CatalogueAdminLiveSyncTest {
         .containsExactlyInAnyOrder(
             CatalogueAdminLiveSync.STARMAP,
             CatalogueAdminLiveSync.SHOPS,
+            CatalogueAdminLiveSync.ITEMS,
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW,
             CatalogueAdminLiveSync.LOANER_REVISIONS,
