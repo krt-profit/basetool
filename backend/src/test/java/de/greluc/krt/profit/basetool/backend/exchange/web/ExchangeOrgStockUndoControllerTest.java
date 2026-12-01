@@ -854,7 +854,6 @@ class ExchangeOrgStockUndoControllerTest {
    */
   private @NotNull Map<UUID, String> snapshot() {
     Map<UUID, String> rows = new TreeMap<>();
-    String holders = String.join(",", users.stream().map(id -> "'" + id + "'").toList());
     jdbc.query(
         """
         SELECT i.id, i.user_id, i.owning_org_unit_id, i.material_id, i.location_id, i.quality,
@@ -865,9 +864,8 @@ class ExchangeOrgStockUndoControllerTest {
                (SELECT string_agg(m.mission_id || '=' || m.amount, ',' ORDER BY m.mission_id)
                   FROM inventory_item_mission_allocation m WHERE m.inventory_item_id = i.id)
                  AS missions
-        FROM inventory_item i WHERE i.user_id IN (%s)
-        """
-            .formatted(holders),
+        FROM inventory_item i WHERE i.user_id = ANY (?)
+        """,
         rs -> {
           rows.put(
               rs.getObject("id", UUID.class),
@@ -883,7 +881,8 @@ class ExchangeOrgStockUndoControllerTest {
                       rs.getString("amount"),
                       rs.getString("jobs"),
                       rs.getString("missions"))));
-        });
+        },
+        (Object) users.toArray(UUID[]::new));
     return rows;
   }
 

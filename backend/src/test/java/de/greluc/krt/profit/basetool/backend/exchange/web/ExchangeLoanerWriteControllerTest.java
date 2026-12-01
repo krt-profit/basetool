@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.ShipColumn;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -533,7 +534,7 @@ class ExchangeLoanerWriteControllerTest {
    * @return the stored value, or {@code null} for SQL {@code NULL}
    */
   private <T> @Nullable T column(@NotNull ShipColumn<T> column, @NotNull UUID ship) {
-    return jdbc.queryForObject(column.query(), column.type(), ship);
+    return column.read(jdbc, ship);
   }
 
   private @Nullable UUID shipOfUnit(@NotNull UUID unit) {
@@ -647,35 +648,5 @@ class ExchangeLoanerWriteControllerTest {
         mission,
         ship);
     return id;
-  }
-
-  /**
-   * A column of the {@code ship} table the tests read, each through a fixed query of its own.
-   *
-   * @param query the query selecting the column of the ship whose id it binds
-   * @param type the column's Java type
-   * @param <T> the column's Java type
-   */
-  private record ShipColumn<T>(@NotNull String query, @NotNull Class<T> type) {
-
-    /** The fitted mark. */
-    static final ShipColumn<Boolean> FITTED =
-        new ShipColumn<>("SELECT fitted FROM ship WHERE id = ?", Boolean.class);
-
-    /** The row's optimistic-lock version. */
-    static final ShipColumn<Long> VERSION =
-        new ShipColumn<>("SELECT version FROM ship WHERE id = ?", Long.class);
-
-    /** The location's id. */
-    static final ShipColumn<UUID> LOCATION =
-        new ShipColumn<>("SELECT location_id FROM ship WHERE id = ?", UUID.class);
-
-    /** The owning org unit's id. */
-    static final ShipColumn<UUID> ORG_UNIT =
-        new ShipColumn<>("SELECT owning_org_unit_id FROM ship WHERE id = ?", UUID.class);
-
-    /** The owning org unit's own counter. */
-    static final ShipColumn<Long> ORG_UNIT_VERSION =
-        new ShipColumn<>("SELECT owning_org_unit_version FROM ship WHERE id = ?", Long.class);
   }
 }

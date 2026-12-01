@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.support.ShipColumn;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
@@ -52,6 +53,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -291,8 +293,8 @@ class ExchangeShipWriteControllerTest {
         .andExpect(jsonPath("$.applied").value(1));
 
     assertThat(unitOf(first)).isNull();
-    assertThat(column("owning_org_unit_version", first)).isEqualTo(5L);
-    assertThat(column("version", first)).isZero();
+    assertThat(column(ShipColumn.ORG_UNIT_VERSION, first)).isEqualTo(5L);
+    assertThat(column(ShipColumn.VERSION, first)).isZero();
     assertThat(
             jdbc.queryForObject(
                 "SELECT client_id FROM audit_event WHERE event_type ="
@@ -321,10 +323,10 @@ class ExchangeShipWriteControllerTest {
 
     change(ops(inUnit(op, "\"" + command + "\"", 0L))).andExpect(jsonPath("$.applied").value(1));
     assertThat(unitOf(first)).isEqualTo(command);
-    assertThat(column("owning_org_unit_version", first)).isEqualTo(1L);
+    assertThat(column(ShipColumn.ORG_UNIT_VERSION, first)).isEqualTo(1L);
 
     change(ops(inUnit(op, "\"" + command + "\"", 0L))).andExpect(jsonPath("$.unchanged").value(1));
-    assertThat(column("owning_org_unit_version", first)).isEqualTo(1L);
+    assertThat(column(ShipColumn.ORG_UNIT_VERSION, first)).isEqualTo(1L);
   }
 
   @Test
@@ -397,7 +399,7 @@ class ExchangeShipWriteControllerTest {
     String op = upsert("vk-1", first, 0L, cutlass, "Blackbird", "{\"kind\":\"LTI\"}", null);
 
     change(ops(withOrigin(op, "PLEDGE"))).andExpect(jsonPath("$.applied").value(1));
-    assertThat(column("version", first)).isEqualTo(1L);
+    assertThat(column(ShipColumn.VERSION, first)).isEqualTo(1L);
 
     change(ops(upsert("vk-1", first, 1L, cutlass, "Blackbird", "{\"kind\":\"LTI\"}", null)))
         .andExpect(jsonPath("$.unchanged").value(1));
@@ -420,7 +422,7 @@ class ExchangeShipWriteControllerTest {
 
     assertThat(jdbc.queryForObject("SELECT origin FROM ship WHERE id = ?", String.class, first))
         .isEqualTo("UNKNOWN");
-    assertThat(column("version", first)).isZero();
+    assertThat(column(ShipColumn.VERSION, first)).isZero();
   }
 
   /**
@@ -461,8 +463,8 @@ class ExchangeShipWriteControllerTest {
         "SELECT owning_org_unit_id FROM ship WHERE id = ?", UUID.class, ship);
   }
 
-  private long column(@NotNull String name, @NotNull UUID ship) {
-    return jdbc.queryForObject("SELECT " + name + " FROM ship WHERE id = ?", Long.class, ship);
+  private long column(@NotNull ShipColumn<Long> column, @NotNull UUID ship) {
+    return Objects.requireNonNull(column.read(jdbc, ship));
   }
 
   /**
@@ -737,7 +739,7 @@ class ExchangeShipWriteControllerTest {
     assertThat(ships(member)).isEqualTo(3);
     assertThat(typeOf(flyable)).isEqualTo(cutlass);
     assertThat(typeOf(locked)).isEqualTo(cutlass);
-    assertThat(column("version", concept)).isZero();
+    assertThat(column(ShipColumn.VERSION, concept)).isZero();
   }
 
   @Test
@@ -754,7 +756,13 @@ class ExchangeShipWriteControllerTest {
             ops(
                 withOrigin(
                     upsert(
-                        "vk-1", concept, column("version", concept), cutlass, "Concept", LTI, null),
+                        "vk-1",
+                        concept,
+                        column(ShipColumn.VERSION, concept),
+                        cutlass,
+                        "Concept",
+                        LTI,
+                        null),
                     "IN_GAME")))
         .andExpect(jsonPath("$.applied").value(1));
     assertThat(originByName("Concept")).isEqualTo("IN_GAME");
