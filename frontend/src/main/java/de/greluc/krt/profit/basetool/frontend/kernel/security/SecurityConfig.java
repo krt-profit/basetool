@@ -28,13 +28,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -65,7 +62,6 @@ import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.session.SessionInformationExpiredEvent;
 import org.springframework.security.web.session.SessionInformationExpiredStrategy;
-import org.springframework.web.servlet.support.RequestContextUtils;
 
 /** Spring configuration for Security. */
 @Configuration
@@ -310,7 +306,8 @@ public class SecurityConfig {
 
   /**
    * Builds the post-OAuth2-login success handler chain: {@link LoginSuccessMetricsHandler} around
-   * {@link SessionLifetimeUpgradeSuccessHandler} (REQ-SEC-025, ADR-0088) around {@link
+   * {@link RoleResyncOnLoginSuccessHandler} (REQ-SEC-082) around {@link
+   * SessionLifetimeUpgradeSuccessHandler} (REQ-SEC-025, ADR-0088) around {@link
    * AssetAwareAuthenticationSuccessHandler}, which drops saved requests pointing at static assets.
    *
    * @param authenticatedSessionTimeout the idle window a login promotes its session to ({@code
@@ -324,11 +321,19 @@ public class SecurityConfig {
       RequestCache navigationRequestCache) {
     return new LoginSuccessMetricsHandler(
         meterRegistry,
-        new SessionLifetimeUpgradeSuccessHandler(
-            authenticatedSessionTimeout,
-            new AssetAwareAuthenticationSuccessHandler(navigationRequestCache)));
+        new RoleResyncOnLoginSuccessHandler(
+            new SessionLifetimeUpgradeSuccessHandler(
+                authenticatedSessionTimeout,
+                new AssetAwareAuthenticationSuccessHandler(navigationRequestCache))));
   }
 
+  /**
+   * Resolves the OAuth2 authorization request under {@code /oauth2/authorization} and adds the
+   * Keycloak parameters through {@link KeycloakAuthorizationRequestCustomizer}.
+   *
+   * @param clientRegistrationRepository the OAuth2 client registry
+   * @return the resolver wired into {@code .oauth2Login().authorizationEndpoint(...)}
+   */
   @NotNull
   private OAuth2AuthorizationRequestResolver authorizationRequestResolver(
       ClientRegistrationRepository clientRegistrationRepository) {
@@ -339,36 +344,15 @@ public class SecurityConfig {
     return new OAuth2AuthorizationRequestResolver() {
       @Override
       public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-        OAuth2AuthorizationRequest req = defaultResolver.resolve(request);
-        return customizeAuthorizationRequest(req, request);
+        return KeycloakAuthorizationRequestCustomizer.customize(
+            defaultResolver.resolve(request), request);
       }
 
       @Override
       public OAuth2AuthorizationRequest resolve(
           HttpServletRequest request, String clientRegistrationId) {
-        OAuth2AuthorizationRequest req = defaultResolver.resolve(request, clientRegistrationId);
-        return customizeAuthorizationRequest(req, request);
-      }
-
-      @Nullable
-      private OAuth2AuthorizationRequest customizeAuthorizationRequest(
-          OAuth2AuthorizationRequest req, HttpServletRequest request) {
-        if (req == null) {
-          return null;
-        }
-        Locale locale = RequestContextUtils.getLocale(request);
-        Map<String, Object> additionalParameters = new HashMap<>(req.getAdditionalParameters());
-        additionalParameters.put("ui_locales", locale.getLanguage());
-        String prompt = request.getParameter("prompt");
-        if ("none".equals(prompt)) {
-          additionalParameters.put("prompt", "none");
-        }
-        if ("discord".equals(request.getParameter("idp"))) {
-          additionalParameters.put("kc_idp_hint", "discord");
-        }
-        return OAuth2AuthorizationRequest.from(req)
-            .additionalParameters(additionalParameters)
-            .build();
+        return KeycloakAuthorizationRequestCustomizer.customize(
+            defaultResolver.resolve(request, clientRegistrationId), request);
       }
     };
   }

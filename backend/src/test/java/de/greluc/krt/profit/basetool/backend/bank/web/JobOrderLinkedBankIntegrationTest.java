@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -2148,6 +2149,7 @@ class JobOrderLinkedBankIntegrationTest {
         .header("alg", "none")
         .subject(userId.toString())
         .claim("preferred_username", username)
+        .claims(SecondFactorClaims::attest)
         .build();
   }
 }

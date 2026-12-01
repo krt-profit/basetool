@@ -41,8 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The read-only bank-staff queue of the exchange (REQ-BXCH-005): builds the member's actor without
- * the Admin role ({@link BankActors#forExchange}), asks {@link BankStaffQueueReads}, which the bank
- * access policy decides on every call, and shapes the allow-listed answer. A requester who
+ * the Admin role ({@link BankActors#withoutAdmin}), asks {@link BankStaffQueueReads}, which the
+ * bank access policy decides on every call, and shapes the allow-listed answer. A requester who
  * withholds their name loses the handle (REQ-XCH-044). Every snapshot served and every {@code 403
  * NOT_BANK_STAFF} is counted (REQ-OBS-024).
  */

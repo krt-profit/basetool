@@ -93,6 +93,7 @@ public final class LayoutResponses {
             false,
             (canViewJobOrders || canViewOwnJobOrders || canViewAssignedJobOrders),
             canViewJobOrders,
+            false,
             false),
         0L);
   }
@@ -135,6 +136,7 @@ public final class LayoutResponses {
         false,
         (canViewJobOrders || canViewOwnJobOrders || false),
         canViewJobOrders,
+        false,
         false);
   }
 
@@ -168,6 +170,7 @@ public final class LayoutResponses {
         false,
         false,
         (false || false || false),
+        false,
         false,
         false);
   }
@@ -213,7 +216,8 @@ public final class LayoutResponses {
         false,
         true,
         false,
-        true);
+        true,
+        false);
   }
 
   /**
@@ -256,6 +260,7 @@ public final class LayoutResponses {
         false,
         (false || false || false),
         false,
+        false,
         false);
   }
 
@@ -267,6 +272,42 @@ public final class LayoutResponses {
    */
   public static MeLayoutResponse withCapabilities(CapabilitiesResponse capabilities) {
     return new MeLayoutResponse(null, null, List.of(), capabilities, 0L);
+  }
+
+  /**
+   * Capability flags with only the step-up flag set as given: an admin whose token the backend does
+   * not let confer the Admin role (REQ-SEC-082).
+   *
+   * @param adminSecondFactorRequired whether a sign-in with the second factor would grant Admin
+   * @return the capability flags
+   */
+  public static CapabilitiesResponse adminSecondFactor(boolean adminSecondFactorRequired) {
+    return new CapabilitiesResponse(
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        adminSecondFactorRequired);
   }
 
   /**
@@ -306,7 +347,8 @@ public final class LayoutResponses {
             caps.isAdmin(),
             caps.canViewOrderWorkspace(),
             caps.canViewOrderUnitWork(),
-            canCreate),
+            canCreate,
+            caps.adminSecondFactorRequired()),
         layout.unreadNotifications());
   }
 
@@ -357,6 +399,7 @@ public final class LayoutResponses {
         false,
         false,
         (false || false || false),
+        false,
         false,
         false);
   }

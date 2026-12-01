@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="notice">
+    <div th:if="${adminSecondFactorRequired == true}" class="alert alert-warning" role="status" data-testid="admin-step-up-notice">
+        <p class="m-0" th:text="#{adminStepUp.notice}">Deine Administrationsrechte gelten nur nach einer Anmeldung mit dem zweiten Faktor (Einmalcode). Diese Sitzung hat ohne ihn begonnen.</p>
+        <a class="btn btn-outline mt-2" data-testid="admin-step-up-link"
+           th:href="@{/oauth2/authorization/keycloak(step_up='second-factor')}" th:text="#{adminStepUp.action}">Mit zweitem Faktor anmelden</a>
+    </div>
+</th:block>
+</body>
+</html>

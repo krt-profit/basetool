@@ -51,7 +51,7 @@ client is granted a bank scope until its approval amendment (REQ-BXCH-007).
 **One decision point.** Every bank decision of the exchange is made by the bank access policy
 (ADR-0352), never by exchange code:
 
-- the actor is `BankActors.forExchange(member)`: the member's stored roles **without Admin**,
+- the actor is `BankActors.withoutAdmin(member)`: the member's stored roles **without Admin**,
   their memberships and grants. An administrator acts through a client only by their bank roles,
   grants and memberships (REQ-XCH-009); seeing the whole bank needs Bank Management;
 - the exchange passes no active-org-unit pin;
@@ -74,7 +74,7 @@ No money moves through a client and no bank-staff action is taken through one (A
 - [x] Exchange code using a bank type outside the actor adapter, the ports and their values fails
   the build (`BankAccessPolicyRulesTest`).
 
-**Enforced by:** `ExchangeCapability`, `ExchangeBankReadService`, `BankActors#forExchange`,
+**Enforced by:** `ExchangeCapability`, `ExchangeBankReadService`, `BankActors#withoutAdmin`,
 `BankAccessPolicyRulesTest` · V364 · **Related:** REQ-XCH-005, REQ-XCH-009 · **Issues:** #3113,
 #3114, #3122, #3157
 
@@ -230,7 +230,7 @@ Three write routes under `exchange.bank.request`, relayed from `/exchange/v1/ban
 
 - **The web's rules, through the bank policy.** `BankOwnRequestWrites` runs the web's bean
   validation (`CreateBankBookingRequest`, `UpdateBankBookingRequest`) and the web's raise and
-  correction paths of `OrgUnitBankRequestService` for the actor `BankActors.forExchange` without a
+  correction paths of `OrgUnitBankRequestService` for the actor `BankActors.withoutAdmin` without a
   pin: approval routing (limits, KRT bands, exemption), the justification guard, self-transfer and
   re-routing on correction. The exchange adds no rule of its own. `sourceAccountId` is the
   request's account for every type — a deposit's target, a withdrawal's or transfer's source — and
@@ -316,7 +316,7 @@ REQ-BANK-056, REQ-BANK-067, REQ-XCH-020, REQ-XCH-023 · **Issues:** #3113, #3119
 
 `GET /exchange/v1/bank/queue` under `exchange.bank.queue`, relayed to `/api/v1/exchange/bank/queue`.
 A snapshot, decided anew on every call by the bank access policy (`BankAccessPolicy#staffRights`,
-read through `BankStaffQueueReads`) with the actor `BankActors.forExchange`: a withdrawn grant or
+read through `BankStaffQueueReads`) with the actor `BankActors.withoutAdmin`: a withdrawn grant or
 role hides everything on the next call, and the Admin role has no effect. The Bankleitung sees the
 whole bank by Bank Management.
 

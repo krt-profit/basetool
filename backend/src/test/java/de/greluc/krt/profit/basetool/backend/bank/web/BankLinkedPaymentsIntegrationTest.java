@@ -58,6 +58,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.HandleAnonymisationService;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -1049,6 +1050,7 @@ class BankLinkedPaymentsIntegrationTest {
         .header("alg", "none")
         .subject(world.user(actor).toString())
         .claim("preferred_username", world.username(actor))
+        .claims(SecondFactorClaims::attest)
         .build();
   }
 

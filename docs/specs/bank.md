@@ -3688,7 +3688,8 @@ rule against Postgres, through the real endpoints and the real token chain, with
 
 Every bank access rule is decided by `BankAccessPolicy` for an explicit `BankActor` read from the
 database (ADR-0352). `BankAccessRulesTest` drives its four queries for explicit actors,
-`DatabaseBankActorsTest` the actor read (the exchange actor holds no Admin), and
+`DatabaseBankActorsTest` the actor read (the exchange actor, and a web caller whose token attests no
+second factor, hold no Admin; REQ-SEC-082), and
 `BankAccessPolicyRulesTest` keeps the security context out of the policy and every role or seat
 read out of the rest of the bank.
 

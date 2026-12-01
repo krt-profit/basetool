@@ -6720,6 +6720,27 @@ dry run by default, with a rollback file, never deleting.
   `basetool_admin_otp_marker_writes_total{outcome="failure"}`, a mismatch the sync could not repair
   is `basetool_admin_otp_marker_drift`, and `AdminOtpMarkerOutOfStep` alerts on either; the next
   sync, or *Jetzt synchronisieren*, retries.
+- **The Basetool grants Admin only with an attested second factor
+  ([ADR-0427](../adr/0427-admin-rights-require-a-second-factor-the-identity-provider-attests-in-the-token.md)).**
+  The stored `Admin` confers `ROLE_ADMIN` and the permissions only it grants only when the access
+  token's `amr` claim (RFC 8176, a JSON array) lists `otp`; Keycloak's AMR mapper on
+  `basetool-frontend` writes it once the OTP step ran. Without it
+  `CustomJwtGrantedAuthoritiesConverter` assembles the authorities from the other stored roles and
+  the memberships they unlock, and adds the marker `ADMIN_SECOND_FACTOR_REQUIRED` (no `ROLE_`
+  prefix, matched by no gate); an admin holding nothing else carries the marker alone, never
+  `ROLE_NO_ROLE`; each such assembly counts
+  `basetool_admin_second_factor_withheld_total` (REQ-OBS-011). The bank's actor of such a caller
+  drops `Admin` as the exchange path does (`BankActors#ofCaller`). The bootstrap grant follows the
+  same rule. No freshness limit applies: the session's login counts until the session ends. The
+  ingest gateway's acting-member path reads no member token and never keeps `Admin` (REQ-XCH-009).
+- **The step-up.** While the marker is present, `/api/v1/users/me` lists the roles and permissions
+  without `Admin`, so the web's role sync shows no admin surface, and `/me/capabilities` and
+  `/me/layout` carry `adminSecondFactorRequired`. The page head and the start page then show a
+  warning alert, *Deine Administrationsrechte gelten nur nach einer Anmeldung mit dem zweiten
+  Faktor*, with the action *Mit zweitem Faktor anmelden*, a link to
+  `/oauth2/authorization/keycloak?step_up=second-factor`. For exactly that value the frontend adds
+  `prompt=login`, Keycloak authenticates again and runs the admin OTP step, and the first request
+  after the login reads the roles again instead of waiting for the next resync.
 - **Forgot password (step 2).** The switch and the realm's own SMTP sender are one decision: a link
   that cannot be answered with a mail is not offered. The reset page (`login-reset-password.ftl`)
   asks for the e-mail address or the username and tells a Discord-registered user that the username
@@ -6796,16 +6817,43 @@ dry run by default, with a rollback file, never deleting.
 - [ ] A login that comes in through Discord is gated: **not testable in the repository** (the test
   realm has no real Discord provider, only a disabled stand-in the bind is exercised on); the owner checks it at the production run
   ([`OWNER_STEPS_2026-10.md`](../archive/OWNER_STEPS_2026-10.md) § 7).
+- [x] A token of an admin whose `amr` lists `otp` carries `ROLE_ADMIN`; one without `amr` carries
+  neither `ROLE_ADMIN` nor a permission only the Admin role grants, but the marker; an admin who is
+  also a KRT Member keeps the membership-derived authorities; an admin holding nothing else gets
+  the marker, not `ROLE_NO_ROLE`; the acting-member assembly keeps every stored role; the two tokens
+  of one session are separate cache entries (`CustomJwtGrantedAuthoritiesConverterTest`).
+- [x] With the marker, `/api/v1/users/me` drops the Admin role's name and its permissions, and the
+  capabilities and the layout answer carry `adminSecondFactorRequired` (`UserProfileControllerTest`,
+  `MeControllerTest`); the bank's caller actor drops `Admin`, another member's does not
+  (`DatabaseBankActorsTest`, `BankCallerTest`).
+- [x] The web shows the notice with the step-up link only while the flag is set
+  (`AdminStepUpNoticeRenderTest`, `DashboardRenderMvcTest`, `CapabilityFlagsAdviceTest`); the
+  authorization request carries `prompt=login` for exactly `step_up=second-factor`
+  (`KeycloakAuthorizationRequestCustomizerTest`); a login drops the role-sync stamp
+  (`RoleResyncOnLoginSuccessHandlerTest`).
+- [ ] Production: an admin's access token after the hardening run carries `"amr":["otp"]`, and
+  after the release the admin surfaces stay available to an admin who signed in with the OTP —
+  checked by the owner at the release
+  ([`deployment.md` → *Admin needs the second factor in the token*](../deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427)).
 
 **Enforced by:** `scripts/harden-keycloak-realm.py --selftest`,
 `scripts/harden-keycloak-realm.integration.py` (needs Docker; run before changing the script),
 `scripts/provision-keycloak-realm.test.sh`, `scripts/build-sandbox-realm.py --selftest` and
-`--check`, `KeycloakAdminOtpMarkerTest`, `admin_otp_marker_test.yml` · **Code:**
-`scripts/harden-keycloak-realm.py`, `scripts/keycloak/session-windows.json`,
-`scripts/keycloak/hardening_probe.py`, `scripts/provision-keycloak-realm.py` (`AMR_MAPPER`,
-`HARDCODED_OTP_AMR_MAPPER`), `scripts/build-sandbox-realm.py`, `identity/internal/KeycloakAdminOtpMarker`,
-`KeycloakService#grantRealmRole` / `#revokeRealmRole` / `#realmRoleHolders` · **Related:**
-REQ-SEC-052, REQ-SEC-053, REQ-OPS-033, REQ-OPS-050, ADR-0159, ADR-0202,
+`--check`, `KeycloakAdminOtpMarkerTest`, `admin_otp_marker_test.yml`,
+`CustomJwtGrantedAuthoritiesConverterTest`, `BootstrapAdminLoginIntegrationTest`,
+`UserProfileControllerTest`, `MeControllerTest`, `DatabaseBankActorsTest`, `BankCallerTest`,
+`AuthHelperServiceTest`, `AdminStepUpNoticeRenderTest`, `DashboardRenderMvcTest`,
+`CapabilityFlagsAdviceTest`, `KeycloakAuthorizationRequestCustomizerTest`,
+`RoleResyncOnLoginSuccessHandlerTest` · **Code:** `scripts/harden-keycloak-realm.py`,
+`scripts/keycloak/session-windows.json`, `scripts/keycloak/hardening_probe.py`,
+`scripts/provision-keycloak-realm.py` (`AMR_MAPPER`, `HARDCODED_OTP_AMR_MAPPER`),
+`scripts/build-sandbox-realm.py`, `identity/internal/KeycloakAdminOtpMarker`,
+`KeycloakService#grantRealmRole` / `#revokeRealmRole` / `#realmRoleHolders`,
+`CustomJwtGrantedAuthoritiesConverter`, `Roles`, `UserDtoRedaction`, `UserProfileController`,
+`MeController`, `BankActors`, `BankCaller`, `KeycloakAuthorizationRequestCustomizer`,
+`RoleResyncOnLoginSuccessHandler`, `CapabilityFlagsAdvice`, `kernel/fragments/admin-step-up.html` ·
+**Related:** REQ-SEC-052, REQ-SEC-053, REQ-SEC-088, REQ-OPS-033, REQ-OPS-050, ADR-0159, ADR-0202,
+ADR-0427,
 [`OWNER_STEPS_2026-10.md`](../archive/OWNER_STEPS_2026-10.md)
 
 ---
@@ -6910,7 +6958,8 @@ No token the Basetool reads carries them. Keycloak keeps only the realm role `Ad
 condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
 
 - **Read from the database only.** `CustomJwtGrantedAuthoritiesConverter` assembles the
-  authorities from the stored roles and ignores a `realm_access` claim. A committed role change
+  authorities from the stored roles and ignores a `realm_access` claim; the stored `Admin` confers
+  only with a second factor the token attests (REQ-SEC-082). A committed role change
   publishes `UserRolesChangedEvent`, which evicts every cached authority set of the member, so the
   backend applies it on the member's next request; an assembly that overlapped a role change does
   not cache its result, so it cannot put the old roles back for the cache's TTL. The frontend maps no role from the OIDC token;
@@ -6958,7 +7007,8 @@ condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
 - **Bootstrap.** `app.bootstrap.admin-subs` (env `APP_BOOTSTRAP_ADMIN_SUBS`, comma-separated
   Keycloak subjects, empty by default; a value that is not a UUID fails the start) lists subjects
   that receive Admin at login while no other active admin exists; the account is approved with it
-  and the same request is authorised as Admin. A bootstrap subject's logins take the Admin role row
+  and the same request is authorised as Admin when its token attests the second factor
+  (REQ-SEC-082). A bootstrap subject's logins take the Admin role row
   lock before they read the account, so concurrent first requests grant it once.
 - **Traces.** Every change, the bootstrap grant included, records `USER_ROLE_ASSIGNED` /
   `USER_ROLE_WITHDRAWN` (subject and target the member, details the `role` code and, for the

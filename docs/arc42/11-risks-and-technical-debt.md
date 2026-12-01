@@ -277,6 +277,12 @@ not happened.
   export), step 11 (OTP for `Admin`, in the browser flow **and** the Discord post-login flow) and
   step 12 (the session windows). Every step is an owner-only write against the production realm;
   the runbook's status table is the record.
+- **Administration depends on the realm's `amr` claim** (ADR-0427). The backend grants the stored
+  `Admin` only to a token whose `amr` lists `otp`. A realm change that drops the AMR mapper or the
+  OTP references fails safe — every admin keeps their member rights, loses `Admin` and sees the
+  step-up notice — but stops administration until the realm is repaired; the first release with
+  the rule waits for the realm run ([`deployment.md` → *Admin needs the second factor in the
+  token*](../deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427)).
 - **Two realms agree only while someone runs the provisioner.** `scripts/provision-keycloak-realm.py`
   (ADR-0202) encodes production's realm shape, but nothing runs it on a schedule and nothing compares
   the realms automatically: a hand edit on either side drifts until the next

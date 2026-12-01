@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.scope.api;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import de.greluc.krt.profit.basetool.backend.identity.api.Role;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationService;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEvent;
@@ -33,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthoritiesCacheProperties;
 import de.greluc.krt.profit.basetool.backend.platform.api.ClientDirectory;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import java.nio.charset.StandardCharsets;
@@ -70,9 +72,11 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *
  * <p>Merges the roles stored in {@code user_roles} as {@code ROLE_*}, their local permissions, and
  * flat and contextual logistician / mission-manager roles derived from org-unit memberships; the
- * token's {@code realm_access} claim grants nothing (REQ-SEC-088). Each miss syncs the local user
- * via {@link UserReconciliationService#syncUser(Jwt)}, retrying optimistic-lock conflicts up to
- * {@value #MAX_SYNC_ATTEMPTS} times before rejecting with {@link AuthenticationServiceException}. A
+ * token's {@code realm_access} claim grants nothing (REQ-SEC-088). The stored {@code ADMIN} role
+ * confers its authorities only when the token's {@value #AUTHENTICATION_METHODS_CLAIM} claim lists
+ * {@value #SECOND_FACTOR_METHOD} (REQ-SEC-082). Each miss syncs the local user via {@link
+ * UserReconciliationService#syncUser(Jwt)}, retrying optimistic-lock conflicts up to {@value
+ * #MAX_SYNC_ATTEMPTS} times before rejecting with {@link AuthenticationServiceException}. A
  * committed role change, deletion or departure evicts the member's cached authorities; a deleted or
  * disabled account is refused by the reconciliation and nothing is cached for it.
  */
@@ -98,6 +102,23 @@ public class CustomJwtGrantedAuthoritiesConverter
   /** The lone authority of a pending or rejected registration (REQ-SEC-017). */
   private static final GrantedAuthority PENDING_APPROVAL_AUTHORITY =
       new SimpleGrantedAuthority(Roles.PENDING_APPROVAL_MARKER);
+
+  /**
+   * The authority that stands in for a stored {@code ADMIN} role the token does not unlock
+   * (REQ-SEC-082).
+   */
+  private static final GrantedAuthority ADMIN_SECOND_FACTOR_REQUIRED_AUTHORITY =
+      new SimpleGrantedAuthority(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER);
+
+  /**
+   * The token claim that lists the authentication methods the identity provider attests, a JSON
+   * array of strings (RFC 8176); Keycloak's AMR mapper on the {@code basetool-frontend} client
+   * emits it.
+   */
+  public static final String AUTHENTICATION_METHODS_CLAIM = "amr";
+
+  /** The {@value #AUTHENTICATION_METHODS_CLAIM} value of a passed one-time-password step. */
+  public static final String SECOND_FACTOR_METHOD = "otp";
 
   /** Upper bound on distinct cached {@code (sub, session, azp, claims)} entries. */
   private static final long AUTHORITIES_CACHE_MAX_SIZE = 10_000;
@@ -135,6 +156,9 @@ public class CustomJwtGrantedAuthoritiesConverter
    */
   private final AtomicLong roleChanges = new AtomicLong();
 
+  /** Counts {@link ScopeMetricNames#ADMIN_SECOND_FACTOR_WITHHELD}. */
+  private final Counter adminSecondFactorWithheld;
+
   /**
    * Creates the converter and sizes its authorities cache from {@code
    * app.security.authorities-cache.ttl}.
@@ -146,7 +170,8 @@ public class CustomJwtGrantedAuthoritiesConverter
    * @param orgUnitCascadeService expands a leadership membership down the org-unit tree
    * @param authoritiesCacheProperties supplies the cache TTL
    * @param meterRegistry binds the cache meters under {@code cache=}{@value
-   *     #AUTHORITIES_CACHE_NAME}
+   *     #AUTHORITIES_CACHE_NAME} and the {@link ScopeMetricNames#ADMIN_SECOND_FACTOR_WITHHELD}
+   *     counter
    */
   public CustomJwtGrantedAuthoritiesConverter(
       @NonNull UserReconciliationService userReconciliationService,
@@ -166,6 +191,10 @@ public class CustomJwtGrantedAuthoritiesConverter
             .recordStats()
             .build();
     CaffeineCacheMetrics.monitor(meterRegistry, authoritiesCache, AUTHORITIES_CACHE_NAME);
+    this.adminSecondFactorWithheld =
+        Counter.builder(ScopeMetricNames.ADMIN_SECOND_FACTOR_WITHHELD)
+            .description("Authority assemblies that withheld the stored Admin role (REQ-SEC-082)")
+            .register(meterRegistry);
   }
 
   /**
@@ -174,7 +203,9 @@ public class CustomJwtGrantedAuthoritiesConverter
    * #assembleAuthorities(Jwt)}.
    *
    * <p>A pending-approval verdict is never cached, so an approval applies on the caller's next
-   * request within the same Keycloak session (REQ-SEC-056).
+   * request within the same Keycloak session (REQ-SEC-056). A token with and one without the
+   * second-factor attestation are separate entries, so a withheld Admin role is never served to a
+   * step-up token and never the other way round.
    *
    * @param jwt the validated Keycloak access token
    * @return the authorities checked against {@code @PreAuthorize}
@@ -207,8 +238,10 @@ public class CustomJwtGrantedAuthoritiesConverter
    *
    * <p>The session is {@code sid}, falling back to {@code issuedAt}; a token with neither, or
    * without {@code sub}, is not cached. {@code azp} is part of the key because the assembly reads
-   * it for the gateway check. The subject is lower-cased, so {@link #onRolesChanged} finds every
-   * entry of one member by its prefix.
+   * it for the gateway check. The fingerprint covers the {@value #AUTHENTICATION_METHODS_CLAIM}
+   * claim, so a step-up token that attests {@value #SECOND_FACTOR_METHOD} never hits the entry of
+   * the same session's token without it. The subject is lower-cased, so {@link #onRolesChanged}
+   * finds every entry of one member by its prefix.
    *
    * @param jwt the access token
    * @return the cache key, or {@code null} to bypass caching
@@ -354,7 +387,8 @@ public class CustomJwtGrantedAuthoritiesConverter
   /**
    * Assembles the authorities from scratch: syncs the local user (retrying on optimistic-lock
    * contention), returns {@code ROLE_PENDING_APPROVAL} for a non-approved registration, and
-   * otherwise merges realm-role, permission and membership-derived authorities.
+   * otherwise merges stored-role, permission and membership-derived authorities, withholding the
+   * {@code ADMIN} role from a token that attests no second factor.
    *
    * @param jwt the access token
    * @return the freshly assembled authorities
@@ -363,10 +397,11 @@ public class CustomJwtGrantedAuthoritiesConverter
     if (clientDirectory.isGatewayClient(jwt.getClaimAsString("azp"))) {
       return List.of(new SimpleGrantedAuthority(GATEWAY_AUTHORITY));
     }
+    boolean adminConfers = attestsSecondFactor(jwt);
     ObjectOptimisticLockingFailureException lastLockingFailure = null;
     for (int attempt = 1; attempt <= MAX_SYNC_ATTEMPTS; attempt++) {
       try {
-        return assembleFor(userReconciliationService.syncUser(jwt));
+        return assembleFor(userReconciliationService.syncUser(jwt), adminConfers);
       } catch (ObjectOptimisticLockingFailureException e) {
         lastLockingFailure = e;
         int attemptsLeft = MAX_SYNC_ATTEMPTS - attempt;
@@ -400,20 +435,55 @@ public class CustomJwtGrantedAuthoritiesConverter
   }
 
   /**
-   * Assembles a member's authorities from the database alone, shared by the login path and the
-   * ingest gateway's acting-member path (ADR-0129).
+   * Whether the token attests a second factor: its {@value #AUTHENTICATION_METHODS_CLAIM} claim
+   * lists {@value #SECOND_FACTOR_METHOD} (REQ-SEC-082).
+   *
+   * @param jwt the access token
+   * @return {@code true} iff the claim is present and contains the one-time-password method
+   */
+  private static boolean attestsSecondFactor(@NonNull Jwt jwt) {
+    List<String> methods = jwt.getClaimAsStringList(AUTHENTICATION_METHODS_CLAIM);
+    return methods != null && methods.contains(SECOND_FACTOR_METHOD);
+  }
+
+  /**
+   * Assembles a member's authorities from the database alone, with every stored role conferring;
+   * the ingest gateway's acting-member path (ADR-0129), which reads no member token and whose
+   * reduction never keeps the Admin role.
    *
    * @param user the member whose stored roles, approval status and memberships to read
    * @return the authorities, or the lone {@code ROLE_PENDING_APPROVAL} for a non-approved
    *     registration
    */
   public Collection<GrantedAuthority> assembleFor(@NonNull User user) {
+    return assembleFor(user, true);
+  }
+
+  /**
+   * Assembles a member's authorities from the database.
+   *
+   * <p>When {@code adminConfers} is {@code false} and the member holds the stored {@code ADMIN}
+   * role, the authorities come from the other stored roles alone, so the {@code ADMIN} role and
+   * every permission only it contributes are left out, and {@link
+   * Roles#ADMIN_SECOND_FACTOR_REQUIRED_MARKER} is added; an admin holding nothing else carries the
+   * marker alone rather than {@code ROLE_NO_ROLE}, so their views can offer the step-up sign-in.
+   *
+   * @param user the member whose stored roles, approval status and memberships to read
+   * @param adminConfers whether the stored {@code ADMIN} role may confer its authorities
+   * @return the authorities, or the lone {@code ROLE_PENDING_APPROVAL} for a non-approved
+   *     registration
+   */
+  private Collection<GrantedAuthority> assembleFor(@NonNull User user, boolean adminConfers) {
     if (!user.isApproved()) {
       return List.of(PENDING_APPROVAL_AUTHORITY);
     }
 
+    boolean adminWithheld =
+        !adminConfers
+            && user.getRoles().stream().anyMatch(CustomJwtGrantedAuthoritiesConverter::isAdmin);
     Collection<GrantedAuthority> authorities =
         user.getRoles().stream()
+            .filter(role -> adminConfers || !isAdmin(role))
             .flatMap(role -> {
               Stream<GrantedAuthority> roleAuth =
                   Stream.of(
@@ -426,11 +496,26 @@ public class CustomJwtGrantedAuthoritiesConverter
 
     addMembershipDerivedRoles(user, authorities);
 
+    if (adminWithheld) {
+      authorities.add(ADMIN_SECOND_FACTOR_REQUIRED_AUTHORITY);
+      adminSecondFactorWithheld.increment();
+    }
+
     if (authorities.isEmpty()) {
       return List.of(new SimpleGrantedAuthority(Roles.NO_ROLE_MARKER));
     }
 
     return authorities;
+  }
+
+  /**
+   * Whether a stored role is the {@code ADMIN} role, matched on its stable code.
+   *
+   * @param role the stored role
+   * @return {@code true} iff the role's code is {@link Roles#ADMIN}
+   */
+  private static boolean isAdmin(@NonNull Role role) {
+    return Roles.ADMIN.equals(MemberRoleCodes.codeOf(role));
   }
 
   /**

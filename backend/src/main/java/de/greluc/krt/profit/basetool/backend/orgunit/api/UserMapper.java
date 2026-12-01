@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.backend.platform.api.CentralMapperConfig;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -179,20 +178,26 @@ public abstract class UserMapper {
         : callerUserProjection.forCaller(full);
   }
 
-  /** MapStruct default - flattens the user's roles to a set of role-name strings. */
+  /**
+   * Flattens the user's roles to their display names through {@link
+   * UserDtoRedaction#roleNames(Collection)}.
+   *
+   * @param roles the user's stored roles, or {@code null}
+   * @return the role names; empty for {@code null}
+   */
   protected Set<String> roleNames(Set<Role> roles) {
-    if (roles == null) {
-      return Collections.emptySet();
-    }
-    return roles.stream().map(Role::getName).collect(Collectors.toSet());
+    return UserDtoRedaction.roleNames(roles);
   }
 
-  /** MapStruct default - flattens the permissions of every role the user owns into one set. */
+  /**
+   * Merges the grantable permissions of every role the user holds through {@link
+   * UserDtoRedaction#permissions(Collection)}.
+   *
+   * @param roles the user's stored roles, or {@code null}
+   * @return the permissions; empty for {@code null}
+   */
   protected Set<String> permissions(Set<Role> roles) {
-    if (roles == null) {
-      return Collections.emptySet();
-    }
-    return roles.stream().flatMap(Role::effectivePermissions).collect(Collectors.toSet());
+    return UserDtoRedaction.permissions(roles);
   }
 
   /**

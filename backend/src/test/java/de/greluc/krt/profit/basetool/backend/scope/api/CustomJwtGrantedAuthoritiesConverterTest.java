@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.AuthoritiesCacheProper
 import de.greluc.krt.profit.basetool.backend.platform.api.ClientDirectory;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
@@ -80,7 +81,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 /**
  * Unit tests for {@link CustomJwtGrantedAuthoritiesConverter}'s leadership cascade (REQ-ORG-015):
  * Bereichsleitung and OL memberships mint officer-equivalent flat and downward contextual
- * authorities.
+ * authorities; and for the second-factor rule of the Admin role (REQ-SEC-082).
  */
 @ExtendWith(MockitoExtension.class)
 class CustomJwtGrantedAuthoritiesConverterTest {
@@ -182,7 +183,8 @@ class CustomJwtGrantedAuthoritiesConverterTest {
 
   /**
    * The database-only overload keeps its contract, which the ingest gateway's acting-member path
-   * depends on (ADR-0129): with no token in hand it must still assemble from the stored set.
+   * depends on (ADR-0129): with no token in hand it must still assemble from the stored set, the
+   * Admin role included and without the second-factor marker.
    */
   @Test
   void assembleForAUserAloneStillReadsTheStoredRoles() {
@@ -193,6 +195,7 @@ class CustomJwtGrantedAuthoritiesConverterTest {
         converter.assembleFor(user).stream().map(GrantedAuthority::getAuthority).toList();
 
     assertTrue(authorities.contains("ROLE_ADMIN"));
+    assertFalse(authorities.contains(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER));
   }
 
   @Test
@@ -492,15 +495,44 @@ class CustomJwtGrantedAuthoritiesConverterTest {
   }
 
   /**
-   * A real, Keycloak-shaped access token for the session-key tests.
+   * A real, Keycloak-shaped access token of a sign-in that passed the OTP step, for the session-key
+   * tests.
    *
    * @param sid the Keycloak session id
    * @param azp the authorized party
    * @param issuedAtEpochSecond the token's {@code iat}
    * @param realmRoles the realm roles the token still carries, which grant nothing
-   * @return the token
+   * @return the token, with {@code amr: ["otp"]}
    */
   private static Jwt token(String sid, String azp, long issuedAtEpochSecond, String... realmRoles) {
+    return tokenBuilder(sid, azp, issuedAtEpochSecond, realmRoles)
+        .claims(SecondFactorClaims::attest)
+        .build();
+  }
+
+  /**
+   * The same token as {@link #token}, of a sign-in that attests no second factor.
+   *
+   * @param sid the Keycloak session id
+   * @param azp the authorized party
+   * @param issuedAtEpochSecond the token's {@code iat}
+   * @return the token, without an {@code amr} claim
+   */
+  private static Jwt tokenWithoutSecondFactor(String sid, String azp, long issuedAtEpochSecond) {
+    return tokenBuilder(sid, azp, issuedAtEpochSecond).build();
+  }
+
+  /**
+   * The builder behind {@link #token} and {@link #tokenWithoutSecondFactor}.
+   *
+   * @param sid the Keycloak session id
+   * @param azp the authorized party
+   * @param issuedAtEpochSecond the token's {@code iat}
+   * @param realmRoles the realm roles the token still carries, which grant nothing
+   * @return the builder, without an {@code amr} claim
+   */
+  private static Jwt.Builder tokenBuilder(
+      String sid, String azp, long issuedAtEpochSecond, String... realmRoles) {
     return Jwt.withTokenValue("token-" + sid + '-' + azp + '-' + issuedAtEpochSecond)
         .header("alg", "none")
         .subject(USER_ID.toString())
@@ -510,8 +542,182 @@ class CustomJwtGrantedAuthoritiesConverterTest {
         .claim("preferred_username", "member")
         .claim("realm_access", Map.of("roles", List.of(realmRoles)))
         .issuedAt(Instant.ofEpochSecond(issuedAtEpochSecond))
-        .expiresAt(Instant.ofEpochSecond(issuedAtEpochSecond + 300))
-        .build();
+        .expiresAt(Instant.ofEpochSecond(issuedAtEpochSecond + 300));
+  }
+
+  /**
+   * A token whose {@code amr} lists {@code otp} carries the stored Admin role and its permissions
+   * (REQ-SEC-082).
+   */
+  @Test
+  void secondFactorToken_ofAnAdmin_carriesTheAdminRoleAndItsPermissions() {
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(adminOnly());
+
+    Collection<String> authorities =
+        converter.convert(token("session-1", "basetool-frontend", 1_700_000_000L)).stream()
+            .map(GrantedAuthority::getAuthority)
+            .toList();
+
+    assertTrue(authorities.contains("ROLE_ADMIN"));
+    assertTrue(authorities.contains(Permissions.USER_MANAGE));
+    assertFalse(authorities.contains(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER));
+    assertEquals(0.0, adminSecondFactorWithheld());
+  }
+
+  /**
+   * Without the attestation the Admin role and every permission only it grants are withheld, a
+   * permission another stored role grants stays, and the marker is added.
+   */
+  @Test
+  void tokenWithoutSecondFactor_ofAnAdmin_withholdsTheAdminRoleAndItsOwnPermissions() {
+    User admin = adminOnly();
+    Role bankEmployee = codeRole(Roles.BANK_EMPLOYEE);
+    bankEmployee.setPermissions(Set.of(Permissions.HANGAR_READ));
+    admin.setRoles(Set.of(admin.getRoles().iterator().next(), bankEmployee));
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(admin);
+
+    Collection<String> authorities =
+        converter
+            .convert(tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L))
+            .stream()
+            .map(GrantedAuthority::getAuthority)
+            .toList();
+
+    assertFalse(authorities.contains("ROLE_ADMIN"), "the Admin role needs the second factor");
+    assertFalse(authorities.contains(Permissions.USER_MANAGE), "a permission only Admin grants");
+    assertTrue(authorities.contains(Permissions.HANGAR_READ), "another role grants it too");
+    assertTrue(authorities.contains(Roles.authority(Roles.BANK_EMPLOYEE)));
+    assertTrue(authorities.contains(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER));
+  }
+
+  /** An {@code amr} without {@code otp} attests no second factor. */
+  @Test
+  void passwordOnlyAmr_isNoSecondFactor() {
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(adminOnly());
+    Jwt passwordOnly =
+        tokenBuilder("session-1", "basetool-frontend", 1_700_000_000L)
+            .claim(
+                CustomJwtGrantedAuthoritiesConverter.AUTHENTICATION_METHODS_CLAIM, List.of("pwd"))
+            .build();
+
+    Collection<String> authorities =
+        converter.convert(passwordOnly).stream().map(GrantedAuthority::getAuthority).toList();
+
+    assertEquals(List.of(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER), authorities);
+  }
+
+  /**
+   * An admin who is also a KRT Member keeps the membership-derived authorities without the
+   * attestation, beside the marker.
+   */
+  @Test
+  void tokenWithoutSecondFactor_ofAnAdminWhoIsKrtMember_keepsTheMembershipAuthorities() {
+    User admin = krtMember();
+    admin.setRoles(Set.of(codeRole(Roles.ADMIN), codeRole(Roles.KRT_MEMBER)));
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(admin);
+    UUID squadronId = UUID.randomUUID();
+    OrgUnitMembership lead = membership(squadronId, OrgUnitKind.SQUADRON);
+    lead.setRole(MembershipRole.STAFFELLEITER);
+    when(orgUnitMembershipRepository.findAllOnActiveOrgUnitsByIdUserId(USER_ID))
+        .thenReturn(List.of(lead));
+    when(orgUnitCascadeService.cascadedOfficerReach(any())).thenReturn(Set.of());
+
+    Jwt withoutFactor = tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L);
+
+    Collection<GrantedAuthority> authorities = converter.convert(withoutFactor);
+
+    assertFalse(authorities.contains(new SimpleGrantedAuthority("ROLE_ADMIN")));
+    assertTrue(authorities.contains(new SimpleGrantedAuthority("ROLE_KRT_MEMBER")));
+    assertTrue(authorities.contains(new SimpleGrantedAuthority("ROLE_LOGISTICIAN")));
+    assertTrue(authorities.contains(new SimpleGrantedAuthority("ROLE_MISSION_MANAGER")));
+    assertTrue(authorities.contains(new OrgUnitContextualAuthority("LOGISTICIAN", squadronId)));
+    assertTrue(
+        authorities.contains(
+            new SimpleGrantedAuthority(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER)));
+  }
+
+  /**
+   * An admin holding no other role carries the marker alone without the attestation, never the
+   * no-role marker that would route them away from the step-up.
+   */
+  @Test
+  void tokenWithoutSecondFactor_ofAnAdminOnly_carriesTheMarkerAloneNotNoRole() {
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(adminOnly());
+
+    Jwt withoutFactor = tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L);
+
+    Collection<GrantedAuthority> authorities = converter.convert(withoutFactor);
+
+    assertEquals(
+        List.of(new SimpleGrantedAuthority(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER)),
+        List.copyOf(authorities));
+    assertEquals(1.0, adminSecondFactorWithheld(), "the withheld assembly is counted");
+  }
+
+  /**
+   * Reads the {@code basetool_admin_second_factor_withheld_total} counter.
+   *
+   * @return the counter value
+   */
+  private double adminSecondFactorWithheld() {
+    return meterRegistry.get(ScopeMetricNames.ADMIN_SECOND_FACTOR_WITHHELD).counter().count();
+  }
+
+  /** A member without the Admin role carries no marker, whatever the token attests. */
+  @Test
+  void tokenWithoutSecondFactor_ofANonAdmin_carriesNoMarker() {
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(krtMember());
+    when(orgUnitMembershipRepository.findAllOnActiveOrgUnitsByIdUserId(USER_ID))
+        .thenReturn(List.of());
+
+    Collection<String> authorities =
+        converter
+            .convert(tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L))
+            .stream()
+            .map(GrantedAuthority::getAuthority)
+            .toList();
+
+    assertEquals(List.of(Roles.authority(Roles.KRT_MEMBER)), authorities);
+  }
+
+  /**
+   * The step-up token of a session never meets the cached answer of the same session's token
+   * without the factor, and the reverse: the claims fingerprint covers {@code amr}.
+   */
+  @Test
+  void convert_tokensWithAndWithoutTheSecondFactor_areSeparateCacheEntries() {
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(adminOnly());
+    Jwt withoutFactor = tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L);
+    Jwt stepUp = token("session-1", "basetool-frontend", 1_700_000_300L);
+
+    Collection<String> before =
+        converter.convert(withoutFactor).stream().map(GrantedAuthority::getAuthority).toList();
+    Collection<String> after =
+        converter.convert(stepUp).stream().map(GrantedAuthority::getAuthority).toList();
+    Collection<String> again =
+        converter.convert(withoutFactor).stream().map(GrantedAuthority::getAuthority).toList();
+
+    assertNotEquals(
+        CustomJwtGrantedAuthoritiesConverter.authoritiesCacheKey(withoutFactor),
+        CustomJwtGrantedAuthoritiesConverter.authoritiesCacheKey(stepUp));
+    assertFalse(before.contains("ROLE_ADMIN"));
+    assertTrue(after.contains("ROLE_ADMIN"), "the step-up token is assembled, not served");
+    assertFalse(again.contains("ROLE_ADMIN"), "the factor-less entry keeps its own answer");
+    verify(userReconciliationService, times(2)).syncUser(any(Jwt.class));
+  }
+
+  /**
+   * An approved member holding only the Admin role, whose role grants {@link
+   * Permissions#USER_MANAGE} and {@link Permissions#HANGAR_READ}.
+   *
+   * @return the member
+   */
+  private User adminOnly() {
+    User user = userWithNoRoles();
+    Role admin = codeRole(Roles.ADMIN);
+    admin.setPermissions(Set.of(Permissions.USER_MANAGE, Permissions.HANGAR_READ));
+    user.setRoles(Set.of(admin));
+    return user;
   }
 
   @Test

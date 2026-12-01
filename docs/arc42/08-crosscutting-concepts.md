@@ -12,9 +12,12 @@ an OAuth2 **resource server**, the frontend an OAuth2 **client**. Authorisation 
 `@PreAuthorize` so the permission model can be read off the code, and ArchUnit tests enforce the
 invariants that keep it that way. The four application roles are assigned in the Basetool and held
 in `user_roles` with a per-user role-set counter; the backend and the frontend read them from there
-alone, and Keycloak keeps authentication and holds none of them (REQ-SEC-088, ADR-0355). Those tests select by role and class literal rather than by
-package or name, assert a selection floor and are each proven able to fail on a planted fixture,
-so moving or renaming a class fails the build instead of quietly leaving a gate (REQ-SEC-073).
+alone, and Keycloak keeps authentication and holds none of them (REQ-SEC-088, ADR-0355). The
+stored `Admin` confers only to a token whose `amr` claim attests the OTP step, which ties the one
+role Keycloak's flows guard to what the login actually proved (REQ-SEC-082, ADR-0427). The
+ArchUnit tests select by role and class literal rather than by package or name, assert a selection
+floor and are each proven able to fail on a planted fixture, so moving or renaming a class fails
+the build instead of quietly leaving a gate (REQ-SEC-073).
 Where a gate can still live in more than one place — a `SecurityConfig` URL rule, a controller
 annotation, a service annotation — the backend's authorization matrix pins all three for every
 operation in one reviewed file, so a move that drops one shows up as a diff (REQ-SEC-074).

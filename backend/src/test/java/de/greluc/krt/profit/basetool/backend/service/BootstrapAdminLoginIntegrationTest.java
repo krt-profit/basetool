@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -104,7 +105,8 @@ class BootstrapAdminLoginIntegrationTest {
   }
 
   /**
-   * Builds an access token of the bootstrap subject in one session.
+   * Builds an access token of the bootstrap subject in one session, signed in with the second
+   * factor, without which the granted Admin role confers nothing (REQ-SEC-082).
    *
    * @param session the {@code sid} claim, one per cache entry
    * @return a token the converter can be handed directly
@@ -116,6 +118,7 @@ class BootstrapAdminLoginIntegrationTest {
         .claim("sid", session)
         .claim("preferred_username", "bootstrap-admin")
         .claim("email", "bootstrap-admin@example.test")
+        .claims(SecondFactorClaims::attest)
         .build();
   }
 

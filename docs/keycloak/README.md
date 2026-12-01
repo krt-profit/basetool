@@ -114,12 +114,14 @@ not hand-edit the output, and do not cross-contaminate it with this reference.
 > the mapper here breaks every e2e test with a 401 — `E2eAudienceEnforcementParityTest` fails first
 > with an explanation.
 
-> **One thing they deliberately differ in: `amr`.** Production's `basetool-frontend` carries the
-> `amr` mapper, which names `otp` only after a login that answered an OTP Form (REQ-SEC-082). The
-> generated test realms' `basetool-frontend` carries the provisioner's hardcoded `amr: ["otp"]`
-> instead (`amr-hardcoded-otp`, added by the builder; `--check` fails without it), because their
-> admins have no OTP device. The testing host's seed client `basetool-seed` carries the same mapper,
-> because its password grant runs no OTP Form. No production client carries it.
+> **One thing they deliberately differ in: `amr`.** The backend grants the stored `Admin` only to a
+> token whose `amr` lists `otp` (REQ-SEC-082, ADR-0427). Production's `basetool-frontend` carries the
+> `amr` mapper, which names `otp` only after a login that answered an OTP Form. The generated test
+> realms' `basetool-frontend` carries the provisioner's hardcoded `amr: ["otp"]` instead
+> (`amr-hardcoded-otp`, added by the builder; `--check` fails without it), so their throwaway admins
+> sign in without a device and still reach the admin surfaces. The testing host's seed client
+> `basetool-seed` carries the same mapper, because its password grant runs no OTP Form. No
+> production client carries it: it would attest a factor nobody presented.
 
 ## Provenance & sanitization
 

@@ -231,6 +231,20 @@ public class CapabilityFlagsAdvice {
   }
 
   /**
+   * Whether the caller holds the Admin role but the backend withholds it until a sign-in with the
+   * second factor (REQ-SEC-082); the page head and the start page then offer the step-up sign-in.
+   *
+   * @param caps the per-request capability flags from {@link #meCapabilities(HttpServletRequest)}
+   * @return {@code true} iff the backend reports the Admin role withheld for want of a second
+   *     factor
+   */
+  @ModelAttribute("adminSecondFactorRequired")
+  public boolean adminSecondFactorRequired(
+      @ModelAttribute("meCapabilities") CapabilitiesResponse caps) {
+    return caps != null && caps.adminSecondFactorRequired();
+  }
+
+  /**
    * Whether mission finance and owner change are offered in the active context.
    *
    * @param caps the per-request capability flags from {@link #meCapabilities(HttpServletRequest)}

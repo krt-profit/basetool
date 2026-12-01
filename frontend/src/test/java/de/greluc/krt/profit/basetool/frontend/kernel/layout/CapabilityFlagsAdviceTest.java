@@ -242,6 +242,25 @@ class CapabilityFlagsAdviceTest {
     assertFalse(advice.canManageMissionFinance(null));
   }
 
+  /**
+   * The step-up flag is the backend's answer for a caller the frontend no longer treats as an admin
+   * (REQ-SEC-082), and it fails closed.
+   */
+  @Test
+  void adminSecondFactorRequired_mirrorsTheBackendFlagAndFailsClosed() {
+    when(authHelper.isAuthenticated()).thenReturn(true);
+    when(authHelper.isAdmin()).thenReturn(false);
+    when(backendApiClient.get(LayoutResponses.PATH, LayoutContextLoader.MeLayoutResponse.class))
+        .thenReturn(LayoutResponses.withCapabilities(LayoutResponses.adminSecondFactor(true)));
+    CapabilityFlagsAdvice advice = advice();
+    CapabilitiesResponse caps = advice.meCapabilities(new MockHttpServletRequest());
+
+    assertTrue(advice.adminSecondFactorRequired(caps));
+    assertFalse(advice.adminSecondFactorRequired(LayoutResponses.adminSecondFactor(false)));
+    assertFalse(advice.adminSecondFactorRequired(CapabilitiesResponse.NONE));
+    assertFalse(advice.adminSecondFactorRequired(null));
+  }
+
   @Test
   void derivedFlags_nullCapabilities_areFalse() {
     assertFalse(advice().canSeeBlueprintOverview(null));

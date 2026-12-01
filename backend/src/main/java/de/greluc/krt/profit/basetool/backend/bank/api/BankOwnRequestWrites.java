@@ -39,7 +39,7 @@ public interface BankOwnRequestWrites {
   /**
    * Raises a booking request for the actor.
    *
-   * @param actor the requester, from {@link BankActors#forExchange}
+   * @param actor the requester, from {@link BankActors#withoutAdmin}
    * @param request what to raise
    * @param clientId the registry id of the connected application the gate admitted, recorded on the
    *     request

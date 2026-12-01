@@ -246,7 +246,8 @@ final class WriterRuleFixtures {
   }
 
   /**
-   * Signs the member in as the web does: the authorities the real converter mints for them, no pin.
+   * Signs the member in as the web does after a sign-in with the second factor: the authorities the
+   * real converter mints for them from every stored role, no pin.
    *
    * @param member the stored member to sign in
    */
