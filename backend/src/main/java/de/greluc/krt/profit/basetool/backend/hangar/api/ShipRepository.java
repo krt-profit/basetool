@@ -289,6 +289,17 @@ public interface ShipRepository
   boolean isConceptShip(@Param("id") UUID id);
 
   /**
+   * The name of a ship's type, read from the database rather than from a ship type the persistence
+   * context holds, for the notice that tells the owner of an assignment (REQ-HANGAR-005); nothing
+   * is locked.
+   *
+   * @param id the ship's id
+   * @return the name of the ship's type, or empty when the ship does not exist
+   */
+  @Query("SELECT t.name FROM Ship s JOIN s.shipType t WHERE s.id = :id")
+  Optional<String> findShipTypeName(@Param("id") UUID id);
+
+  /**
    * Picks the hidden loaners out of the given hangar entries (REQ-HANGAR-044), for the marks of one
    * page of the hangar lists and the selection of a hide or show; nothing is locked.
    *

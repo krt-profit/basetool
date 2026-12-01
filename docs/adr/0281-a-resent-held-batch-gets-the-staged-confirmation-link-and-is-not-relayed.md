@@ -55,6 +55,11 @@ installation to the same resource is answered with the staged batch's link, with
 5. **Quota unchanged.** A resend is counted against the write quota exactly as the first send was;
    the check sits after the quota count and right before the relay.
 
+> **Note (2026-12-01):** the held mass change is no longer in
+> `ingest/…/web/ExchangeController.java`, which the header names:
+> `ingest/…/web/ExchangeChangeSetController.java` relays a change set and answers a resend or a
+> held batch through `HeldMassChanges`. The decision is unchanged.
+
 ## Consequences
 
 - The link the member was shown stays valid for the batch's 30-minute staging lifetime, however often

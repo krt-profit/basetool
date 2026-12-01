@@ -21,7 +21,9 @@ owner is not the acting member; the default rule (`EVENT_RECIPIENT`, actor exclu
 the mission, the unit and the planned start. Taking the ship off the unit, or swapping it, publishes
 `HANGAR_SHIP_UNASSIGNED_FROM_UNIT`, which clears the former owner's notice for that unit (per-recipient
 supersede, REQ-NOTIF-025); keeping the same ship announces nothing. The notice belongs to the unit
-(`MISSION_UNIT`), so it links to the owner's hangar.
+(`MISSION_UNIT`), so it links to the owner's hangar. It names the ship's type as the database holds
+it when the unit write publishes the notice (`ShipRepository#findShipTypeName`), never through a
+ship type the write's persistence context loaded before, so a rename committed in between counts.
 
 A loaner (REQ-HANGAR-035) is assigned like a ship and tells its owner the same way, naming the
 loaner type. The notice carries the coded `kindCode` (`ShipKind`: `SHIP` or `LOANER`, never the
@@ -180,6 +182,8 @@ import locked them; such a client offers their removal itself, based on `GET
 
 - [x] Each event reaches the member its seeded rule names and never the actor.
 - [x] Unassigning or swapping a ship clears the former owner's notice; keeping it announces nothing.
+- [x] The assignment notice names the type as renamed after the write's transaction loaded it.
+  *`MissionUnitShipTypeReadIntegrationTest`.*
 - [x] An assigned loaner tells its owner in the loaner wording; an own ship, and a notice stored
   without a kind, keep the ship wording; swapping the loaner for a ship clears its notice.
 - [x] A ship of a finished mission, a ship in no unit and an admin's own data announce nothing.
@@ -235,8 +239,9 @@ import locked them; such a client offers their removal itself, based on `GET
 `LoanerReconcileIntegrationTest`, `P4kConceptMarksIntegrationTest`,
 `MissionLoanerIntegrationTest`, `ShipAssignedNoticeWordingTest`,
 `HangarImportLoanersIntegrationTest`, `PossibleFormerLoanersNoticeWordingTest`,
+`MissionUnitShipTypeReadIntegrationTest`,
 `NotificationPageControllerTest` (`targetOf_…`) · **Code:** `mission/api/events/MissionNotices`,
-`hangar/api/ShipKind`,
+`hangar/api/ShipKind`, `hangar/api/ShipRepository`,
 `admin/api/events/HangarNotices`, `mission/internal/MissionNotificationPublisher`,
 `mission/internal/MissionStructureService`, `mission/internal/MissionUnitShipRelease`,
 `hangar/api/ShipLeavesMissionsObserver`, `hangar/api/ShipLeaveCause`,

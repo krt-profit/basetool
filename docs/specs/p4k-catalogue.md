@@ -631,11 +631,13 @@ resolution alone reloads only the cases, whose pickers share the options read on
 announces the `catalogue-admin` room's `review` section and an APPLY its `runs` and `review`
 sections, so a peer admin's open import page reloads its cases, its run history and its import-due
 banner in place (`CatalogueAdminLiveSync`, REQ-FE-015); a finished PREVIEW reloads none of them. A
-list that shrank below the page it shows reloads its last page.
+hide of an item also announces the room's `items` section in the same frame, so an open admin items
+page drops the item (REQ-P4K-048); the frame goes out after the commit, never for a rolled-back
+resolution. A list that shrank below the page it shows reloads its last page.
 
 **Enforced by:** `P4kReviewServiceTest`, `P4kItemCaseRulesImportTest`, `P4kCommodityRulesImportTest`,
 `P4kMaterialLeftoversImportTest`, `P4kMergeConflictRecorderTest`,
-`P4kCatalogueChangeTest`, `CatalogueAdminLiveSyncTest`,
+`P4kCatalogueChangeTest`, `CatalogueAdminLiveSyncTest`, `P4kReviewItemsLiveSyncTest`,
 `frontend/scripts/catalogue-admin.test.mjs`, `AdminP4kImportPageControllerMvcTest`,
 `P4kImportReportControllerMvcTest`, `P4kImportReportE2eTest` · **Code:** `P4kReviewService` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2886, #2888
@@ -784,6 +786,8 @@ product by key are not refused: they carry observed game data or follow the blue
 - [x] The admin page swaps the changed row in place and reloads its list on a peer admin's change.
 - [x] An APPLY that wrote an item reloads an open items page once after its commit; an APPLY that
   wrote none does not.
+- [x] A P4K review that hides an item reloads an open items page once after its commit; a keep, a
+  hide of another kind and a rolled-back hide do not.
 
 `/admin/items` is a tab of the P4K data-import tabs beside the starmap. It lists every item the P4K
 lists, searched by name, or only the hidden items, the retired among them. A change names the wanted
@@ -799,14 +803,16 @@ evicts the item-order picker's probe (`CacheDomain.ITEM_CATALOG`), and the gauge
 `basetool_catalogue_items_unobtainable` counts the hidden items (REQ-OBS-022). An APPLY that wrote
 an item — added, changed, retired or brought one back, its change report says — announces the same
 section once in its transaction, so it goes out after the commit and never for a rolled-back APPLY;
-an APPLY that wrote no item announces none (`P4kImportReport#wroteRowsOf`).
+an APPLY that wrote no item announces none (`P4kImportReport#wroteRowsOf`). A P4K review that hides
+an item announces it the same way (REQ-P4K-016).
 
 **Enforced by:** `GameItemAdminServiceTest`, `AdminGameItemControllerTest`,
 `SelectableGameItemsTest`, `BlueprintProductServiceTest`, `InventoryBookableItemsTest`,
 `StockLevelIntegrationTest`, `JobOrderItemServiceTest`, `UnobtainableItemBusinessGaugesTest`,
 `CatalogueAdminLiveSyncTest`, `AdminItemsControllerMvcTest`,
-`frontend/scripts/catalogue-admin.test.mjs`, `P4kApplyItemsLiveSyncTest`, `P4kImportReportTest` ·
-**Code:** `GameItemAdminService`, `SelectableGameItemJpql`, `P4kImportService` · **ADR:** [ADR-0373](../adr/0373-an-admin-hides-a-game-item-as-not-obtainable-in-a-column-of-its-own.md)
+`frontend/scripts/catalogue-admin.test.mjs`, `P4kApplyItemsLiveSyncTest`, `P4kImportReportTest`,
+`P4kReviewItemsLiveSyncTest` ·
+**Code:** `GameItemAdminService`, `SelectableGameItemJpql`, `P4kImportService`, `P4kReviewService` · **ADR:** [ADR-0373](../adr/0373-an-admin-hides-a-game-item-as-not-obtainable-in-a-column-of-its-own.md)
 
 ### REQ-P4K-054 — a row holding another listed item is no name candidate, and covers that item's copies
 
