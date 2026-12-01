@@ -68,6 +68,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -150,7 +151,7 @@ class BankLinkedPaymentsIntegrationTest {
     addHandler();
     UUID account = fundSixMillion();
     UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    BigDecimal custody = balance("bank_holder_posting", "holder_id", holder);
+    BigDecimal custody = balance(Ledger.HOLDER, holder);
     BankLinkedAttempt attempt = attempt();
     BankLinkedOutcome result =
         as(
@@ -159,8 +160,8 @@ class BankLinkedPaymentsIntegrationTest {
                 payments.submit(
                     attempt, new Authorisation(account, holder, terms("6000000")), null));
     assertThat(result).isEqualTo(new BankLinkedOutcome.Authorised(attempt.id()));
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo("6000000");
-    assertThat(balance("bank_holder_posting", "holder_id", holder)).isEqualByComparingTo(custody);
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("6000000");
+    assertThat(balance(Ledger.HOLDER, holder)).isEqualByComparingTo(custody);
     assertThat(
             jdbc.sql(
                     """
@@ -198,7 +199,7 @@ class BankLinkedPaymentsIntegrationTest {
     confirm(request, Actor.EMPLOYEE_WITHDRAW, holder, null, true)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("BANK_OVERDRAFT"));
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo("6000000");
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("6000000");
     assertThat(
             jdbc.sql("SELECT status FROM bank_booking_request WHERE id = :id")
                 .param("id", request)
@@ -213,7 +214,7 @@ class BankLinkedPaymentsIntegrationTest {
     addHandler();
     UUID account = world.account(Account.CARTEL);
     UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    BigDecimal original = balance("bank_posting", "account_id", account);
+    BigDecimal original = balance(Ledger.ACCOUNT, account);
     BankLinkedAttempt attempt = attempt();
     UUID request =
         ((BankLinkedOutcome.Pending)
@@ -233,7 +234,7 @@ class BankLinkedPaymentsIntegrationTest {
         .andExpect(jsonPath("$.linked.authorisationId").value(attempt.id().toString()))
         .andExpect(jsonPath("$.resultingTransactionId").doesNotExist());
     assertThat(authorisationCount(attempt)).isOne();
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo(original);
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo(original);
   }
 
   @Test
@@ -302,7 +303,7 @@ class BankLinkedPaymentsIntegrationTest {
     UUID source = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     UUID target = world.holder(Holder.MANAGEMENT_HOLDER);
     UUID cartel = world.account(Account.CARTEL);
-    BigDecimal original = balance("bank_posting", "account_id", cartel);
+    BigDecimal original = balance(Ledger.ACCOUNT, cartel);
     settings.putSettingValue(FEE_SETTING, "0.005");
     Terms submitted = new Terms(new BigDecimal("4000000"), feePolicy.snapshot(), null, null);
     UUID request =
@@ -324,9 +325,9 @@ class BankLinkedPaymentsIntegrationTest {
         .andExpect(jsonPath("$.accountId").doesNotExist())
         .andExpect(jsonPath("$.requiresOwnerApproval").value(false));
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", cartel))
+    assertThat(balance(Ledger.ACCOUNT, cartel))
         .isEqualByComparingTo(original.subtract(new BigDecimal("20000")));
-    assertThat(balance("bank_holder_posting", "holder_id", target)).isEqualByComparingTo("4000000");
+    assertThat(balance(Ledger.HOLDER, target)).isEqualByComparingTo("4000000");
   }
 
   @Test
@@ -335,7 +336,7 @@ class BankLinkedPaymentsIntegrationTest {
     UUID source = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     UUID target = world.holder(Holder.MANAGEMENT_HOLDER);
     UUID cartel = world.account(Account.CARTEL);
-    BigDecimal original = balance("bank_posting", "account_id", cartel);
+    BigDecimal original = balance(Ledger.ACCOUNT, cartel);
     settings.putSettingValue(FEE_SETTING, "0.005");
     RateSnapshot originalRate = feePolicy.snapshot();
     BankLinkedAttempt first = attempt();
@@ -381,9 +382,9 @@ class BankLinkedPaymentsIntegrationTest {
         .andExpect(jsonPath("$.code").value("BANK_REQUEST_NOT_PENDING"));
     confirm(replacement, Actor.EMPLOYEE, source, target, false).andExpect(status().isOk());
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", cartel))
+    assertThat(balance(Ledger.ACCOUNT, cartel))
         .isEqualByComparingTo(original.subtract(new BigDecimal("15000")));
-    assertThat(balance("bank_holder_posting", "holder_id", target)).isEqualByComparingTo("3000000");
+    assertThat(balance(Ledger.HOLDER, target)).isEqualByComparingTo("3000000");
   }
 
   @Test
@@ -457,8 +458,8 @@ class BankLinkedPaymentsIntegrationTest {
                 .path("resultingTransactionId")
                 .asString());
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", source)).isEqualByComparingTo("600000");
-    assertThat(balance("bank_posting", "account_id", destination)).isEqualByComparingTo("1400000");
+    assertThat(balance(Ledger.ACCOUNT, source)).isEqualByComparingTo("600000");
+    assertThat(balance(Ledger.ACCOUNT, destination)).isEqualByComparingTo("1400000");
     assertThat(holderPostingCount(transaction)).isZero();
 
     var reversed =
@@ -473,8 +474,8 @@ class BankLinkedPaymentsIntegrationTest {
         UUID.fromString(
             json.readTree(reversed.getResponse().getContentAsByteArray()).path("id").asString());
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", source)).isEqualByComparingTo("1000000");
-    assertThat(balance("bank_posting", "account_id", destination)).isEqualByComparingTo("1000000");
+    assertThat(balance(Ledger.ACCOUNT, source)).isEqualByComparingTo("1000000");
+    assertThat(balance(Ledger.ACCOUNT, destination)).isEqualByComparingTo("1000000");
     assertThat(holderPostingCount(reversal)).isZero();
   }
 
@@ -496,7 +497,7 @@ class BankLinkedPaymentsIntegrationTest {
                 .query(Integer.class)
                 .single())
         .isOne();
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo("1000000");
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("1000000");
     var decisionMaker = as(Actor.ADMIN, () -> exports.export(world.user(Actor.ADMIN)));
     var custodyHolder =
         as(Actor.EMPLOYEE_DEPOSIT, () -> exports.export(world.user(Actor.EMPLOYEE_DEPOSIT)));
@@ -548,7 +549,7 @@ class BankLinkedPaymentsIntegrationTest {
         .andExpect(jsonPath("$.counterpartyHandle").value("Actual account depositor"))
         .andExpect(jsonPath("$.resultingTransactionId").isNotEmpty());
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo("1000400");
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("1000400");
   }
 
   @Test
@@ -757,7 +758,7 @@ class BankLinkedPaymentsIntegrationTest {
                             terms("400")),
                         null));
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo("999600");
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("999600");
     mvc.perform(
             post("/api/v1/bank/transactions/" + posted.transactionId() + "/reversal")
                 .with(jwt().jwt(token(Actor.ADMIN)).authorities(authorities::convert))
@@ -807,7 +808,7 @@ class BankLinkedPaymentsIntegrationTest {
                             terms("100")),
                         null)))
         .isInstanceOf(BadRequestException.class);
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo("1000000");
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("1000000");
   }
 
   @Test
@@ -907,13 +908,13 @@ class BankLinkedPaymentsIntegrationTest {
   void aLinkedDepositWithoutBookingRightsOnlyFilesARequest(Actor actor) {
     FixtureHandler handler = addHandler();
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    BigDecimal original = balance("bank_posting", "account_id", account);
+    BigDecimal original = balance(Ledger.ACCOUNT, account);
 
     BankLinkedOutcome outcome = as(actor, () -> payments.submit(attempt(), linkedDeposit(), null));
 
     assertThat(outcome).isInstanceOf(BankLinkedOutcome.Pending.class);
     assertThat(handler.outcomes).noneMatch(BankLinkedOutcome.Posted.class::isInstance);
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo(original);
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo(original);
   }
 
   /**
@@ -930,7 +931,7 @@ class BankLinkedPaymentsIntegrationTest {
     addHandler();
     UUID account = world.account(Account.OWN_ORG_UNIT);
     UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    BigDecimal original = balance("bank_posting", "account_id", account);
+    BigDecimal original = balance(Ledger.ACCOUNT, account);
     UUID request =
         ((BankLinkedOutcome.Pending)
                 as(Actor.MEMBER, () -> payments.submit(attempt(), linkedDeposit(), null)))
@@ -938,11 +939,11 @@ class BankLinkedPaymentsIntegrationTest {
 
     confirm(request, decider, holder, null, false).andExpect(status().isForbidden());
     assertThat(requestStatus(request)).isEqualTo("PENDING");
-    assertThat(balance("bank_posting", "account_id", account)).isEqualByComparingTo(original);
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo(original);
 
     confirm(request, Actor.EMPLOYEE_DEPOSIT, holder, null, false).andExpect(status().isOk());
     entityManager.flush();
-    assertThat(balance("bank_posting", "account_id", account))
+    assertThat(balance(Ledger.ACCOUNT, account))
         .isEqualByComparingTo(original.add(new BigDecimal("500")));
   }
 
@@ -984,11 +985,8 @@ class BankLinkedPaymentsIntegrationTest {
         .single();
   }
 
-  private BigDecimal balance(String table, String column, UUID id) {
-    return jdbc.sql("SELECT coalesce(sum(amount), 0) FROM " + table + " WHERE " + column + " = :id")
-        .param("id", id)
-        .query(BigDecimal.class)
-        .single();
+  private BigDecimal balance(Ledger ledger, UUID id) {
+    return jdbc.sql(ledger.balanceQuery).param("id", id).query(BigDecimal.class).single();
   }
 
   private FixtureHandler addHandler() {
@@ -1061,6 +1059,16 @@ class BankLinkedPaymentsIntegrationTest {
 
   private Terms terms(String amount) {
     return new Terms(new BigDecimal(amount), feePolicy.snapshot(), null, "Linked effect evidence");
+  }
+
+  /** A ledger whose balance the tests read, summed through a fixed query over one owner. */
+  @RequiredArgsConstructor
+  private enum Ledger {
+    ACCOUNT("SELECT coalesce(sum(amount), 0) FROM bank_posting WHERE account_id = :id"),
+    HOLDER("SELECT coalesce(sum(amount), 0) FROM bank_holder_posting WHERE holder_id = :id");
+
+    /** The query summing the postings of the account or holder whose id it binds as {@code id}. */
+    private final String balanceQuery;
   }
 
   private static final class FixtureHandler implements BankLinkedEffectHandler {

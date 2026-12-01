@@ -48,6 +48,8 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
+import de.greluc.krt.profit.basetool.backend.support.AuditRefusal;
+import de.greluc.krt.profit.basetool.backend.support.AuditRefusal.Trail;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -1814,18 +1816,9 @@ class JobOrderMoneyIntegrationTest {
                   "10000000",
                   "0",
                   Map.of("recipientId", recipient, "targetVersion", 0));
-          String constraint = "audit_move_" + order.toString().replace("-", "");
-          jdbc.execute(
-              "ALTER TABLE audit_event ADD CONSTRAINT "
-                  + constraint
-                  + " CHECK (subject_id IS DISTINCT FROM '"
-                  + order
-                  + "'::uuid OR event_type <> 'JOB_ORDER_MONEY_MOVED') NOT VALID");
-          try {
+          try (var _ = AuditRefusal.refuse(jdbc, Trail.ACTIVITY, order, "JOB_ORDER_MONEY_MOVED")) {
             mvc.perform(movementRequest(order, reader(), terms, false))
                 .andExpect(status().isConflict());
-          } finally {
-            jdbc.execute("ALTER TABLE audit_event DROP CONSTRAINT " + constraint);
           }
           assertMoney(order, "10000000", "10000000", "0", "10000000", "IN_PROGRESS");
           assertAuditCount(order, "JOB_ORDER_COMPLETED", 0);
@@ -2632,19 +2625,9 @@ class JobOrderMoneyIntegrationTest {
   void failedActivityAuditRollsBackTheHolderTheOutcomeAndTheLifecycle() throws Exception {
     UUID order = createOrder();
     UUID operation = UUID.randomUUID();
-    String constraint = "audit_order_money_" + order.toString().replace("-", "");
-    jdbc.execute(
-        "ALTER TABLE audit_event ADD CONSTRAINT "
-            + constraint
-            + " CHECK (subject_id IS DISTINCT FROM '"
-            + order
-            + "'::uuid"
-            + " OR event_type <> 'JOB_ORDER_MONEY_PROVIDED') NOT VALID");
-    try {
+    try (var _ = AuditRefusal.refuse(jdbc, Trail.ACTIVITY, order, "JOB_ORDER_MONEY_PROVIDED")) {
       provision(order, reader(), provisionTerms(operation, "27", 0))
           .andExpect(status().isConflict());
-    } finally {
-      jdbc.execute("ALTER TABLE audit_event DROP CONSTRAINT " + constraint);
     }
     mvc.perform(get("/api/v1/orders/{id}/money", order).with(admin()))
         .andExpect(status().isOk())
@@ -2850,19 +2833,10 @@ class JobOrderMoneyIntegrationTest {
         .andExpect(jsonPath("$.sourceAfter").value("0"))
         .andExpect(jsonPath("$.destinationAfter").value("8000000"));
 
-    String constraint = "audit_purpose_" + destination.toString().replace("-", "");
-    jdbc.execute(
-        "ALTER TABLE audit_event ADD CONSTRAINT "
-            + constraint
-            + " CHECK (subject_id IS DISTINCT FROM '"
-            + destination
-            + "'::uuid"
-            + " OR event_type <> 'JOB_ORDER_MONEY_REASSIGNED') NOT VALID");
-    try {
+    try (var _ =
+        AuditRefusal.refuse(jdbc, Trail.ACTIVITY, destination, "JOB_ORDER_MONEY_REASSIGNED")) {
       mvc.perform(reassignmentRequest(source, reader(), terms, false))
           .andExpect(status().isConflict());
-    } finally {
-      jdbc.execute("ALTER TABLE audit_event DROP CONSTRAINT " + constraint);
     }
 
     assertMoney(source, "8000000", "8000000", "0", "10000000", "IN_PROGRESS");

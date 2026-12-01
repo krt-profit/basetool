@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
+import de.greluc.krt.profit.basetool.backend.support.LockGate;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -103,10 +104,8 @@ class JobOrderStatusQueueRaceIntegrationTest {
   @Timeout(60)
   void independentTerminalWritesSerializeWithoutCyclingOverQueueRows() throws Exception {
     Fixture fixture = Objects.requireNonNull(transactions.execute(_ -> seed()));
-    String gate = "status_gate_" + UUID.randomUUID().toString().replace("-", "");
-    String firstTable = gate + "_a";
-    String secondTable = gate + "_b";
-    try {
+    try (LockGate gate =
+        LockGate.open(jdbc, LockGate.Kind.ORDER_COMPLETION, fixture.first(), fixture.second())) {
       mvc.perform(
               authenticated(
                   put(ORDERS + "/{id}/priority", fixture.second())
@@ -126,7 +125,6 @@ class JobOrderStatusQueueRaceIntegrationTest {
       long firstVersion = readOrder(fixture, fixture.first()).path("lifecycleVersion").longValue();
       long secondVersion =
           readOrder(fixture, fixture.second()).path("lifecycleVersion").longValue();
-      createGates(gate, firstTable, secondTable, fixture);
       AtomicInteger firstPid = new AtomicInteger();
       AtomicInteger secondPid = new AtomicInteger();
       try (var workers = Executors.newFixedThreadPool(2);
@@ -134,8 +132,7 @@ class JobOrderStatusQueueRaceIntegrationTest {
         control.setAutoCommit(false);
         int controlPid;
         try (Statement sql = control.createStatement()) {
-          sql.execute(
-              "LOCK TABLE " + firstTable + ", " + secondTable + " IN ACCESS EXCLUSIVE MODE");
+          gate.holdLanes(sql);
           try (ResultSet row = sql.executeQuery("SELECT pg_backend_pid()")) {
             assertThat(row.next()).isTrue();
             controlPid = row.getInt(1);
@@ -160,13 +157,7 @@ class JobOrderStatusQueueRaceIntegrationTest {
       assertThat(readOrder(fixture, fixture.second()).path("status").asString())
           .isEqualTo("COMPLETED");
     } finally {
-      try {
-        jdbc.execute("DROP TRIGGER IF EXISTS " + gate + " ON job_order");
-        jdbc.execute("DROP FUNCTION IF EXISTS " + gate + "()");
-        jdbc.execute("DROP TABLE IF EXISTS " + firstTable + ", " + secondTable);
-      } finally {
-        clean(fixture);
-      }
+      clean(fixture);
     }
   }
 
@@ -223,38 +214,6 @@ class JobOrderStatusQueueRaceIntegrationTest {
     } finally {
       clean(fixture);
     }
-  }
-
-  private void createGates(
-      @NotNull String gate,
-      @NotNull String firstTable,
-      @NotNull String secondTable,
-      @NotNull Fixture fixture) {
-    jdbc.execute("CREATE TABLE " + firstTable + " (id integer)");
-    jdbc.execute("CREATE TABLE " + secondTable + " (id integer)");
-    jdbc.execute(
-        """
-        CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $gate$
-        BEGIN
-          IF NEW.status = 'COMPLETED' AND OLD.status IS DISTINCT FROM NEW.status THEN
-            IF NEW.id = '%s'::uuid THEN
-              LOCK TABLE %s IN ACCESS SHARE MODE;
-            ELSIF NEW.id = '%s'::uuid THEN
-              LOCK TABLE %s IN ACCESS SHARE MODE;
-            END IF;
-          END IF;
-          RETURN NEW;
-        END;
-        $gate$
-        """
-            .formatted(gate, fixture.first(), firstTable, fixture.second(), secondTable));
-    jdbc.execute(
-        "CREATE TRIGGER "
-            + gate
-            + " BEFORE UPDATE ON job_order"
-            + " FOR EACH ROW EXECUTE FUNCTION "
-            + gate
-            + "()");
   }
 
   private @NotNull MvcResult complete(
