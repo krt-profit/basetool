@@ -71,7 +71,11 @@ reads the pairs once per render of the list, never per row
 backend). Every catalogue trigger that can change what grants what (an applied revision or
 rollback, a mapping write, a pair or concept-ship override, a ship-type merge) announces `loaners`
 in the global catalogue room after its commit, on which every open `/ship-data` page re-renders the
-list in place (REQ-FE-010).
+list in place (REQ-FE-010). A ship type's or a manufacturer's visibility change announces
+`catalogue` in the same room after its commit, on which every open `/ship-data` page
+re-renders the list on its page and the manufacturer table (`GET /ship-data?fragment=manufacturers`)
+in place, with the manufacturer search applied again; while the focus is in either, the change
+waits behind the live-sync pill.
 
 **Acceptance**
 

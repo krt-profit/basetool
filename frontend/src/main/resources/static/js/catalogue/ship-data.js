@@ -38,10 +38,47 @@ bindCatalogueList({
 /** The ship-type list's container, swapped in place by paging, search and refresh. */
 const RESULTS = '#ship-types-results';
 
+/** The manufacturer table's container, which a `catalogue` change re-renders too. */
+const MANUFACTURERS = '#manufacturers-results';
+
+/** The id of the manufacturer table, which its search filters on the client. */
+const MANUFACTURER_TABLE = 'manufacturersTable';
+
+/** The id of the manufacturer table's search field. */
+const MANUFACTURER_SEARCH = 'filterManufacturers';
+
+/**
+ * Tells whether the focus is inside the manufacturer table, so a `catalogue` change waits behind
+ * the live-sync pill as it does while the ship-type list holds the focus.
+ *
+ * @returns {boolean} true while an element inside the table has the focus
+ */
+function manufacturersHoldFocus() {
+    const container = document.querySelector(MANUFACTURERS);
+    const active = document.activeElement;
+    return !!container && !!active && container.contains(active);
+}
+
+/**
+ * Re-renders the manufacturer table in place; it lists every manufacturer, so the swap carries
+ * neither the ship-type search nor its page.
+ */
+function refreshManufacturers() {
+    krtFetch.swap({
+        url: window.location.pathname,
+        container: MANUFACTURERS,
+        fragmentValue: 'manufacturers',
+        history: false,
+        preserveScroll: true,
+    });
+}
+
 /**
  * The ship-type list's seam in the global catalogue room (REQ-FE-010): a concept-ship override,
- * an APPLY or a sync announces `catalogue`, every change of what grants what `loaners`
- * (REQ-ADMIN-001); both re-render the list with its column „Loaner" on its current page.
+ * a ship type's or a manufacturer's visibility change, an APPLY or a sync announces `catalogue`,
+ * which re-renders the list on its current page and the manufacturer table; every change of what
+ * grants what announces `loaners`, which re-renders the list with its column „Loaner"
+ * (REQ-ADMIN-001).
  */
 const sections = krtPageSections.create({
     topicClass: 'CATALOGUE',
@@ -53,7 +90,16 @@ const sections = krtPageSections.create({
     pageUrl() {
         return window.location.pathname + window.location.search;
     },
-    receiver: { coalesceMs: 1500 },
+    receiver: {
+        coalesceMs: 1500,
+        busyTest: (sectionKey) => sectionKey === 'catalogue' && manufacturersHoldFocus(),
+        refresh(sectionKeys, run) {
+            run(sectionKeys);
+            if (sectionKeys.includes('catalogue')) {
+                refreshManufacturers();
+            }
+        },
+    },
 });
 
 /** The administrators' banner „Loaner-Matrix wartet", absent for a member. */
@@ -109,18 +155,34 @@ krtEvents.on('click', 'shipdata-concept-toggle', (el) => {
     setConceptRowOpen(el, el.getAttribute('aria-expanded') !== 'true');
 });
 
-document.addEventListener('krt:swapped', (event) => {
-    const detail = /** @type {CustomEvent<{ container?: Element }>} */ (event).detail;
-    const container = document.querySelector(RESULTS);
-    if (!detail || !container || detail.container !== container) {
-        return;
-    }
+/**
+ * Opens the concept rows an administrator had opened again in a swapped ship-type list.
+ *
+ * @param {Element} container the ship-type list's container
+ */
+function reopenConceptRows(container) {
     container.querySelectorAll('[data-trigger="shipdata-concept-toggle"]').forEach((toggle) => {
         const rowId = toggle.getAttribute('aria-controls') || '';
         if (openConceptRows.has(rowId)) {
             setConceptRowOpen(/** @type {HTMLElement} */ (toggle), true);
         }
     });
+}
+
+document.addEventListener('krt:swapped', (event) => {
+    const detail = /** @type {CustomEvent<{ container?: Element }>} */ (event).detail;
+    const swapped = detail ? detail.container : null;
+    if (!swapped) {
+        return;
+    }
+    if (swapped === document.querySelector(RESULTS)) {
+        reopenConceptRows(swapped);
+    } else if (swapped === document.querySelector(MANUFACTURERS)) {
+        const search = /** @type {HTMLInputElement | null} */ (
+            document.getElementById(MANUFACTURER_SEARCH)
+        );
+        filterTable(MANUFACTURER_TABLE, search ? search.value : '');
+    }
 });
 
 /**
@@ -186,7 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inpShipTypes) krtAutocomplete(inpShipTypes, shipTypeNames);
 
     const inpMfgs = /** @type {HTMLInputElement | null} */ (
-        document.getElementById('filterManufacturers')
+        document.getElementById(MANUFACTURER_SEARCH)
     );
     if (inpMfgs) krtAutocomplete(inpMfgs, mfgNames);
 });
