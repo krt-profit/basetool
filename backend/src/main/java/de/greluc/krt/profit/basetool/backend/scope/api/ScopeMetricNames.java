@@ -42,5 +42,12 @@ public final class ScopeMetricNames {
   /** {@code target} of a choice of all of the member's org units. */
   public static final String TARGET_ALL = "all";
 
+  /**
+   * Counter {@code basetool_admin_second_factor_withheld_total} — every authority assembly that
+   * left out a member's stored Admin role because the access token's {@code amr} claim did not list
+   * {@code otp} (REQ-SEC-082); unlabelled, and counted per assembly, not per request.
+   */
+  public static final String ADMIN_SECOND_FACTOR_WITHHELD = "basetool.admin.second.factor.withheld";
+
   private ScopeMetricNames() {}
 }

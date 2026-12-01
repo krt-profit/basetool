@@ -132,7 +132,9 @@ itself changes only through the Ansible role, which never delivers):
    digest moves in every release, the JAR only with the module's inputs. The apply takes every re-defined unit down in **one** `systemctl stop` —
    `Requires=` takes what depends on them along — and then starts the stack in dependency order, so
    a release is one restart window in which each unit restarts once, and one gate covers images,
-   units and JAR. The edge is the exception: it starts first, and a re-defined edge is restarted on
+   units and JAR. The start of the backend runs its one-shot migration step first, as the owner role,
+   so a release's migrations land inside that window and a failed one fails the gate like an
+   unhealthy unit (`REQ-DATA-051`, ADR-0429). The edge is the exception: it starts first, and a re-defined edge is restarted on
    its own before the stop, so the maintenance page answers through the whole window
    (`REQ-OPS-061`, ADR-0397). Open pages show the maintenance notice through the window, and a page
    rendered by the old version offers a reload once the new one answers (`REQ-FE-040`,

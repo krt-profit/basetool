@@ -252,7 +252,7 @@ discovery.relabel "containers" {
 
 	rule {
 		source_labels = ["__journal_container_name"]
-		regex         = "(backend|frontend|ingest)"
+		regex         = "(backend|backend-migrate|frontend|ingest)"
 		target_label  = "app"
 		replacement   = "$1-stdout"
 	}
@@ -314,7 +314,7 @@ loki.process "container_mask" {
 	}
 
 	stage.match {
-		selector = "{app=~\"(backend|frontend|ingest|keycloak)-stdout\"}"
+		selector = "{app=~\"(backend|backend-migrate|frontend|ingest|keycloak)-stdout\"}"
 
 		stage.replace {
 			expression = "(eyJ[a-zA-Z0-9_-]{5,}\\.eyJ[a-zA-Z0-9_-]{5,}\\.[a-zA-Z0-9_-]{5,})"

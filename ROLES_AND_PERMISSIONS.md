@@ -251,6 +251,14 @@ only the realm role `Admin`, as the condition of the admin OTP (REQ-SEC-082): th
 to every holder of the Basetool's `Admin` and removes it from everyone else, after each role change
 and each roster sync; the Basetool never reads it.
 
+**`Admin` requires the second factor** (REQ-SEC-082, ADR-0427): the stored `Admin` grants
+`ROLE_ADMIN` and the permissions only it carries only when the access token's `amr` claim lists
+`otp`, i.e. the admin signed in with the OTP. Without it the request holds the member's other roles,
+the memberships they unlock and the marker `ADMIN_SECOND_FACTOR_REQUIRED`, which no gate matches;
+the bank's actor drops `Admin` too, the web shows no admin surface and offers *Mit zweitem Faktor
+anmelden*. An admin who holds no other role is not a role-less account: they see the notice, not
+the no-role page. Every "Admin" column below assumes the second factor.
+
 An account disabled in Keycloak loses every right in the Basetool once the roster sync has seen it
 disabled, and no token of it lifts that lock (REQ-SEC-088). After re-enabling an account in
 Keycloak, an admin runs *Sync now* (`POST /api/v1/users/sync`) so the Basetool lifts the lock at once

@@ -23,6 +23,8 @@ DOCKERFILE = REPO / "docker" / "app" / "Dockerfile"
 FLAG = re.compile(r"-XX:([+-])UseCompactObjectHeaders")
 LAYOUT = re.compile(r'layout="(-XX:[+-]UseCompactObjectHeaders)"')
 TOOL_OPTIONS = re.compile(r"^\s*JAVA_TOOL_OPTIONS\s*[:=]\s*(.*)$", re.MULTILINE)
+ANCHOR = re.compile(r"^&([\w.-]+)\s+(.*)$")
+ALIAS = re.compile(r"^\*([\w.-]+)\s*$")
 
 
 def image_layout(dockerfile: str) -> str | None:
@@ -40,10 +42,26 @@ def image_layout(dockerfile: str) -> str | None:
 def runtime_lines(files: dict[str, str]) -> list[tuple[str, str]]:
     """Collect every ``JAVA_TOOL_OPTIONS`` assignment, as ``(file, value)``.
 
+    A YAML anchor (``&name value``) is stripped from its value, and an alias (``*name``) of an
+    earlier anchor in the same file reads that anchor's value; an alias of an unknown anchor stays
+    as written and is reported for its missing flag.
+
     :param files: file name mapped to its text.
     :return: the assignments in file order.
     """
-    return [(name, m.group(1)) for name, text in files.items() for m in TOOL_OPTIONS.finditer(text)]
+    lines = []
+    for name, text in files.items():
+        anchors: dict[str, str] = {}
+        for m in TOOL_OPTIONS.finditer(text):
+            value = m.group(1)
+            anchor = ANCHOR.match(value)
+            if anchor:
+                anchors[anchor.group(1)] = value = anchor.group(2)
+            alias = ALIAS.match(value)
+            if alias:
+                value = anchors.get(alias.group(1), value)
+            lines.append((name, value))
+    return lines
 
 
 def mismatches(sign: str | None, lines: list[tuple[str, str]], expected_count: int) -> list[str]:
@@ -107,6 +125,15 @@ def selftest() -> int:
         }
     )
     expect("the last setting wins, as in the JVM", mismatches("+", last, 1) == [])
+    aliased = runtime_lines(
+        {
+            "compose": "  JAVA_TOOL_OPTIONS: &opts -XX:+UseG1GC -XX:+UseCompactObjectHeaders\n"
+            "  JAVA_TOOL_OPTIONS: *opts\n"
+        }
+    )
+    expect("an alias reads its anchor's options", mismatches("+", aliased, 2) == [])
+    dangling = runtime_lines({"compose": "  JAVA_TOOL_OPTIONS: *missing\n"})
+    expect("an alias of an unknown anchor is reported", len(mismatches("+", dangling, 1)) == 1)
     expect("too few assignments are reported", len(mismatches("+", ok, 3)) == 1)
     real = collect()
     expect(

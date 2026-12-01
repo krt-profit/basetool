@@ -247,7 +247,8 @@ Every stack is configured from one `.env` file: copy `.env.example` and replace 
 
 ```env
 POSTGRES_USER / POSTGRES_PASSWORD            # backend DB superuser (administration only)
-BACKEND_DB_USER / BACKEND_DB_PASSWORD        # backend's own DB login, a non-superuser owner role
+BACKEND_DB_USER / BACKEND_DB_PASSWORD        # backend schema owner: only the one-shot backend-migrate step logs in with it
+BACKEND_DB_APP_USER / BACKEND_DB_APP_PASSWORD  # backend's runtime DB login: reads and writes rows, owns nothing
 KC_POSTGRES_USER / KC_POSTGRES_PASSWORD      # Keycloak DB superuser (administration only)
 KEYCLOAK_DB_USER / KEYCLOAK_DB_PASSWORD      # Keycloak's own DB login, a non-superuser owner role
 KC_BOOTSTRAP_ADMIN_USERNAME / _PASSWORD      # Keycloak realm-master admin
@@ -308,6 +309,8 @@ POSTGRES_USER=basetool_test
 POSTGRES_PASSWORD=throwaway-test-pw
 BACKEND_DB_USER=basetool_backend_test
 BACKEND_DB_PASSWORD=throwaway-test-owner-pw
+BACKEND_DB_APP_USER=basetool_backend_app_test
+BACKEND_DB_APP_PASSWORD=throwaway-test-app-pw
 KC_POSTGRES_DB=keycloak_test
 KC_POSTGRES_USER=keycloak_test
 KC_POSTGRES_PASSWORD=throwaway-test-pw
@@ -323,7 +326,7 @@ BASETOOL_VERSION=stable
 
 `SERVER_SSL_KEY_STORE_PASSWORD` is still required — the base compose marks it mandatory, so interpolation fails without it — but its value is irrelevant to the test stack: `docker-compose.test.yml` pins the committed keystore's own password per service.
 
-The backend and Keycloak log in as `BACKEND_DB_USER` / `KEYCLOAK_DB_USER`, which the databases' init scripts in [`docker/postgres/initdb/`](docker/postgres/initdb) create on their first start as non-superuser owner roles; the `POSTGRES_USER` / `KC_POSTGRES_USER` superusers only administer (REQ-DATA-050). A data volume initialised before those scripts existed has no owner role: `down --volumes` and start again.
+The backend and Keycloak log in as `BACKEND_DB_USER` / `KEYCLOAK_DB_USER`, which the databases' init scripts in [`docker/postgres/initdb/`](docker/postgres/initdb) create on their first start as non-superuser owner roles; the `POSTGRES_USER` / `KC_POSTGRES_USER` superusers only administer (REQ-DATA-050). The backend's owner login runs only in the one-shot `backend-migrate-dev` step, which applies the Flyway migrations and exits before `backend-dev` starts; the serving backend logs in as `BACKEND_DB_APP_USER`, which reads and writes rows, owns nothing and only validates the schema (REQ-DATA-051). A data volume initialised before those scripts existed has no owner or runtime role: `down --volumes` and start again.
 
 **2. `realm-export.json`.** Keycloak imports it on first boot (`start-dev --import-realm`). Derive it from an existing export by rewriting every secret and replacing the user list — never by copying one in unchanged:
 
@@ -342,6 +345,8 @@ realm.pop("smtpServer", None)
 pathlib.Path("realm-export.json").write_text(json.dumps(realm, indent=2), encoding="utf-8")
 PY
 ```
+
+The backend grants the Basetool's `Admin` role only to an access token whose `amr` claim lists `otp` (REQ-SEC-082, ADR-0427). A test realm that should sign an admin in as admin needs that claim on `basetool-frontend`: the AMR mapper with an OTP step, as the hardening script sets up, or — for a throwaway realm only — the hardcoded `amr` claim the E2E and exchange sandbox realms carry (mapper `amr-hardcoded-otp`, added by `scripts/build-sandbox-realm.py`). Without it the admin keeps their other roles and sees the step-up notice.
 
 If you only need the stack to *start* (health checks, a UI smoke test that does not log in), a minimal realm is enough — `{"realm": "basetool", "enabled": true, "sslRequired": "none", "clients": [...], "users": [...]}` with the two clients `basetool-backend` and `backend-service`, the latter with `serviceAccountsEnabled: true` and its secret matching `KEYCLOAK_ADMIN_CLIENT_SECRET`.
 

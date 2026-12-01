@@ -77,6 +77,38 @@ class AuthHelperServiceTest {
     SecurityContextHolder.clearContext();
   }
 
+  /** Reads the step-up marker the converter adds for a withheld Admin role (REQ-SEC-082). */
+  @Nested
+  class AdminSecondFactorRequiredTests {
+
+    @Test
+    void isTrue_whenTheAuthenticationCarriesTheMarker() {
+      SecurityContextHolder.getContext()
+          .setAuthentication(
+              new UsernamePasswordAuthenticationToken(
+                  "member",
+                  "n/a",
+                  AuthorityUtils.createAuthorityList(
+                      Roles.authority(Roles.KRT_MEMBER),
+                      Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER)));
+
+      assertTrue(helper.adminSecondFactorRequired());
+    }
+
+    @Test
+    void isFalse_forAnAdminAndWithoutAnAuthentication() {
+      assertFalse(helper.adminSecondFactorRequired());
+      SecurityContextHolder.getContext()
+          .setAuthentication(
+              new UsernamePasswordAuthenticationToken(
+                  "admin",
+                  "n/a",
+                  AuthorityUtils.createAuthorityList(Roles.authority(Roles.ADMIN))));
+
+      assertFalse(helper.adminSecondFactorRequired());
+    }
+  }
+
   @Nested
   class CurrentAuthenticationTests {
 

@@ -31,6 +31,10 @@ services:
         org.opencontainers.image.licenses: GPL-3.0-only
     image: ghcr.io/krt-profit/basetool-sandbox-backend:local
 
+  backend-migrate-dev:
+    image: ghcr.io/krt-profit/basetool-sandbox-backend:local
+    pull_policy: never
+
   frontend-base:
     profiles: ["sandbox"]
     build:

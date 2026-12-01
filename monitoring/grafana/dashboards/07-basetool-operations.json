@@ -5202,6 +5202,55 @@
       "description": "Stored changes of the active org unit: unit is a choice of one org unit, all a choice of all of a member's org units. Counted, not audited (REQ-ORG-031, REQ-OBS-011)."
     },
     {
+      "id": 112,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 376
+      },
+      "type": "timeseries",
+      "title": "Admin role withheld for want of a second factor/hour",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(basetool_admin_second_factor_withheld_total[1h]))",
+          "refId": "A",
+          "legendFormat": "withheld",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Authority assemblies that left out a member's stored Admin role because the access token's amr claim did not list otp. After the realm carries the AMR mapper, a steady rise means admins signing in without the OTP step or a realm that lost the mapper (REQ-SEC-082, ADR-0427, REQ-OBS-011)."
+    },
+    {
       "id": 109,
       "gridPos": {
         "h": 8,

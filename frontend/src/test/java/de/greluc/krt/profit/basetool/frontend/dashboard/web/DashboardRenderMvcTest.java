@@ -220,6 +220,34 @@ class DashboardRenderMvcTest {
   }
 
   @Test
+  @DisplayName("while the backend withholds the Admin role, the start page offers the step-up")
+  void showsTheStepUpNoticeWhileAdminIsWithheld() throws Exception {
+    stored(false, 0, widget(DashboardWidgetType.INFORMATION, DashboardColumn.WIDE, null, null));
+    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
+        .thenReturn(LayoutResponses.withCapabilities(LayoutResponses.adminSecondFactor(true)));
+
+    String html = home(member());
+
+    assertThat(html)
+        .contains("data-testid=\"admin-step-up-notice\"")
+        .contains("href=\"/oauth2/authorization/keycloak?step_up=second-factor\"");
+    assertThat(html.indexOf("data-testid=\"home-head\""))
+        .isLessThan(html.indexOf("data-testid=\"admin-step-up-notice\""));
+  }
+
+  @Test
+  @DisplayName("without a withheld Admin role the start page shows no step-up notice")
+  void showsNoStepUpNoticeOtherwise() throws Exception {
+    stored(false, 0, widget(DashboardWidgetType.INFORMATION, DashboardColumn.WIDE, null, null));
+    when(backendApiClient.get(LayoutResponses.PATH, MeLayoutResponse.class))
+        .thenReturn(LayoutResponses.withCapabilities(LayoutResponses.adminSecondFactor(false)));
+
+    String html = home(member());
+
+    assertThat(html).contains("id=\"dashboard-board\"").doesNotContain("admin-step-up-notice");
+  }
+
+  @Test
   @DisplayName("a stored widget whose role the caller lost is deleted and not rendered")
   void deletesAStoredWidgetWhoseRoleIsGone() throws Exception {
     DashboardResponse before =

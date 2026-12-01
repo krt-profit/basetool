@@ -59,6 +59,8 @@ package de.greluc.krt.profit.basetool.frontend.kernel.model;
  * @param canViewOrderWorkspace whether the caller may open the shared order workspace
  * @param canViewOrderUnitWork whether a current unit's responsible or supporting queue is offered
  * @param canCreateJobOrders whether the current context offers an authorized create pair
+ * @param adminSecondFactorRequired whether the caller holds the Admin role but the backend
+ *     withholds it until a sign-in with the second factor (REQ-SEC-082)
  */
 @DtoMirror
 public record CapabilitiesResponse(
@@ -85,17 +87,19 @@ public record CapabilitiesResponse(
     boolean isAdmin,
     boolean canViewOrderWorkspace,
     boolean canViewOrderUnitWork,
-    boolean canCreateJobOrders) {
+    boolean canCreateJobOrders,
+    boolean adminSecondFactorRequired) {
 
   /** Every capability off: the fail-closed answer for an anonymous or unresolved caller. */
   public static final CapabilitiesResponse NONE =
       new CapabilitiesResponse(
           false, false, false, false, false, false, false, false, false, false, false, false, false,
-          false, false, false, false, false, false, false, false, false, false, false);
+          false, false, false, false, false, false, false, false, false, false, false, false);
 
   /**
    * Every role-derived capability on, as an admin passes each gate; the server switch, the tab
-   * flags, which depend on switches and configured units, and the bank roles stay the backend's.
+   * flags, which depend on switches and configured units, the bank roles and the step-up flag stay
+   * the backend's.
    *
    * @param backend the backend's answer for the admin
    * @return the admin's capability flags
@@ -125,6 +129,7 @@ public record CapabilitiesResponse(
         true,
         backend.canViewOrderWorkspace(),
         backend.canViewOrderUnitWork(),
-        backend.canCreateJobOrders());
+        backend.canCreateJobOrders(),
+        backend.adminSecondFactorRequired());
   }
 }

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Holder;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Request;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -60,8 +61,9 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>An outcome is the HTTP status, followed by the problem {@code code} of a refusal or by the
  * access-relevant fields of a success: the routing of a raised request, the capability flags of a
- * detail, the seeded subjects of a listing. The caller is authenticated by a bearer token whose
- * authorities the production converter assembles from {@code user_roles} and the memberships.
+ * detail, the seeded subjects of a listing. The caller is authenticated by a bearer token of a
+ * sign-in with the second factor, whose authorities the production converter assembles from {@code
+ * user_roles} and the memberships.
  */
 final class BankWebAccessDriver {
 
@@ -408,7 +410,11 @@ final class BankWebAccessDriver {
     call.contentType(MediaType.APPLICATION_JSON)
         .with(
             jwt()
-                .jwt(token -> token.subject(subject).claim("preferred_username", username))
+                .jwt(token ->
+                    token
+                        .subject(subject)
+                        .claim("preferred_username", username)
+                        .claims(SecondFactorClaims::attest))
                 .authorities(authorities));
     UUID pinned = world.pinned(c.pin());
     if (pinned != null) {

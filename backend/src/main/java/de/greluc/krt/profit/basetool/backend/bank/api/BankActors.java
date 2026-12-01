@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 public interface BankActors {
 
   /**
-   * The actor of the web path: every stored role counts.
+   * The actor with every stored role counting.
    *
    * @param userId the member, or {@code null} when the request carries none
    * @return the member's actor; {@link BankActor#NOBODY} for {@code null} or an unknown id
@@ -40,13 +40,30 @@ public interface BankActors {
   BankActor of(@Nullable UUID userId);
 
   /**
-   * The actor of the exchange path: the stored {@code ADMIN} role is dropped before the hierarchy
-   * applies, so an administrator acts only through their bank roles, grants and memberships
-   * (REQ-XCH-009).
+   * The actor with the stored {@code ADMIN} role dropped before the hierarchy applies, so an
+   * administrator acts only through their bank roles, grants and memberships: the exchange path
+   * (REQ-XCH-009) and a web caller whose token withholds the role (REQ-SEC-082).
    *
-   * @param userId the acting member
+   * @param userId the member
    * @return the member's actor without the Admin role; {@link BankActor#NOBODY} for an unknown id
    */
   @NotNull
-  BankActor forExchange(@NotNull UUID userId);
+  BankActor withoutAdmin(@NotNull UUID userId);
+
+  /**
+   * The actor of the web request's own caller: {@link #withoutAdmin} while the caller's token
+   * withholds their stored {@code ADMIN} role for want of an attested second factor (REQ-SEC-082),
+   * {@link #of} otherwise. Who calls and what the token attests are the adapter's to pass.
+   *
+   * @param callerId the caller, or {@code null} when the request carries none
+   * @param adminWithheld whether the caller's token withholds their stored Admin role
+   * @return the caller's actor; {@link BankActor#NOBODY} for {@code null} or an unknown id
+   */
+  @NotNull
+  default BankActor ofCaller(@Nullable UUID callerId, boolean adminWithheld) {
+    if (callerId == null) {
+      return BankActor.NOBODY;
+    }
+    return adminWithheld ? withoutAdmin(callerId) : of(callerId);
+  }
 }
