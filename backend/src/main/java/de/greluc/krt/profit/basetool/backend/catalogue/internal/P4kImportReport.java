@@ -460,6 +460,18 @@ public final class P4kImportReport {
   }
 
   /**
+   * Tells whether the run wrote a row of a kind, or in a preview would: created, merged, changed,
+   * stamped or brought back one ({@link P4kChangeType#writesRow()}).
+   *
+   * @param kind the kind
+   * @return {@code true} when a report row of the kind stands for a written row
+   */
+  public boolean wroteRowsOf(@NotNull P4kKind kind) {
+    return changes.stream()
+        .anyMatch(change -> change.getKind() == kind && change.getChangeType().writesRow());
+  }
+
+  /**
    * Returns the report rows, without their run id.
    *
    * @return the rows in the order found

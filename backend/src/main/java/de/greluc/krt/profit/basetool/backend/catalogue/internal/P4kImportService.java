@@ -88,6 +88,7 @@ public class P4kImportService {
   private final SyncReportService syncReportService;
   private final AuditRecorder auditRecorder;
   private final P4kCatalogueRevision revision;
+  private final CatalogueAdminLiveSync adminLiveSync;
 
   /**
    * What an APPLY needs besides the catalogue.
@@ -144,6 +145,7 @@ public class P4kImportService {
    * arrives on or leaves a ship type the loaner matrix marks moves its concept mark: the APPLY
    * notes every such type as pending and takes no loaner-grants lock for it, and {@link
    * P4kLoanerSettlement} settles them and the members' loaners after the commit (REQ-HANGAR-036).
+   * An APPLY that wrote an item tells the open admin items pages after the commit (REQ-P4K-048).
    *
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
@@ -190,6 +192,9 @@ public class P4kImportService {
             .with("conceptMarksPending", pendingMarks));
     syncReportService.pruneRuns(SyncSourceSystem.P4K);
     revision.changed();
+    if (context.getReport().wroteRowsOf(P4kKind.ITEM)) {
+      adminLiveSync.itemsChanged();
+    }
     log.info("P4K import applied (run {}): {}", run.getId(), summary(result, context.getReport()));
     return result;
   }

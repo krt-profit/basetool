@@ -25,6 +25,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncFanout;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -44,6 +45,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class ExchangeLiveSyncCoalescingTest {
 
   @Mock private LiveSyncFanout fanout;
+  @Mock private HangarLiveSync hangarLiveSync;
 
   @AfterEach
   void tearDown() {
@@ -53,7 +55,8 @@ class ExchangeLiveSyncCoalescingTest {
   @Test
   void twoStockChangesInOneTransactionSendOneFramePerRoom() {
     ExchangeLiveSync liveSync =
-        new ExchangeLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()));
+        new ExchangeLiveSync(
+            new LiveSyncPublisher(fanout, new SimpleMeterRegistry()), hangarLiveSync);
     TransactionSynchronizationManager.initSynchronization();
 
     liveSync.stockChanged(true);

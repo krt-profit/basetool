@@ -92,7 +92,10 @@ public class CatalogueAdminLiveSync {
     announce(List.of(SHOPS, REVIEW));
   }
 
-  /** Announces that an admin hid a game item as not obtainable or offered it again. */
+  /**
+   * Announces that the admin item list changed: an admin hid a game item as not obtainable or
+   * offered it again, or an APPLY added, changed, retired or brought back an item.
+   */
   public void itemsChanged() {
     announce(List.of(ITEMS));
   }
