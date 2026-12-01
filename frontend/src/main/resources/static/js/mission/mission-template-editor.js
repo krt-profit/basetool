@@ -433,7 +433,7 @@ export function createMissionTemplateEditor(panel) {
 
     /**
      * The part of a create draft the generic snapshot cannot keep (REQ-FE-041): the shown parts and
-     * the planning rows, whose repeated field names the snapshot skips.
+     * the planning rows with the hints they show, whose repeated field names the snapshot skips.
      *
      * @type {KrtDraftAdapter}
      */
@@ -442,7 +442,7 @@ export function createMissionTemplateEditor(panel) {
             return {
                 parts: TEMPLATE_PARTS.filter((part) => shown(part)),
                 rows: Object.fromEntries(
-                    SECTIONS.map((section) => [section, rows[section].values()]),
+                    SECTIONS.map((section) => [section, rows[section].draftValues()]),
                 ),
             };
         },

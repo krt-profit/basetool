@@ -184,28 +184,57 @@ export function createMissionPlanningRows(list, template, { liveRegion, currentS
     }
 
     /**
+     * @param {Element} row a planning row
+     * @returns {PlanningRow} its field values under the keys `fill` writes
+     */
+    function fieldsOf(row) {
+        /** @type {PlanningRow} */
+        const fields = {};
+        row.querySelectorAll('[data-plan-field], [name]').forEach((field) => {
+            if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
+            const key = field.dataset.planField ?? field.name;
+            if (field instanceof HTMLInputElement && field.type === 'checkbox') {
+                fields[key] = field.checked;
+                return;
+            }
+            const text = field.value.trim();
+            fields[key] =
+                field.hasAttribute('data-number-input') && text ? Number(text) : text || null;
+        });
+        return fields;
+    }
+
+    /**
+     * @param {Element} row a planning row
+     * @returns {PlanningRow} the texts its `[data-plan-text]` elements show, by their key
+     */
+    function textsOf(row) {
+        /** @type {PlanningRow} */
+        const texts = {};
+        row.querySelectorAll('[data-plan-text]').forEach((element) => {
+            if (element instanceof HTMLElement && element.dataset.planText && element.textContent)
+                texts[element.dataset.planText] = element.textContent;
+        });
+        return texts;
+    }
+
+    /**
      * Reads every row of the section, empty ones included, under the keys `fill` writes.
      *
      * @returns {PlanningRow[]} the field values per row, in order
      */
     function values() {
-        return Array.from(list.children, (row) => {
-            /** @type {PlanningRow} */
-            const fields = {};
-            row.querySelectorAll('[data-plan-field], [name]').forEach((field) => {
-                if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement))
-                    return;
-                const key = field.dataset.planField ?? field.name;
-                if (field instanceof HTMLInputElement && field.type === 'checkbox') {
-                    fields[key] = field.checked;
-                    return;
-                }
-                const text = field.value.trim();
-                fields[key] =
-                    field.hasAttribute('data-number-input') && text ? Number(text) : text || null;
-            });
-            return fields;
-        });
+        return Array.from(list.children, fieldsOf);
+    }
+
+    /**
+     * Reads every row for a draft (REQ-FE-041): its field values and the texts it shows, such as
+     * the hint naming the ship type a unit left out, so `fill` shows them again on restore.
+     *
+     * @returns {PlanningRow[]} the field values and shown texts per row, in order
+     */
+    function draftValues() {
+        return Array.from(list.children, (row) => ({ ...fieldsOf(row), ...textsOf(row) }));
     }
 
     list.addEventListener('input', (event) => {
@@ -220,5 +249,5 @@ export function createMissionPlanningRows(list, template, { liveRegion, currentS
         if (row) syncShipTypeChip(row);
     });
 
-    return { list, add, fill, remove, values };
+    return { list, add, fill, remove, values, draftValues };
 }

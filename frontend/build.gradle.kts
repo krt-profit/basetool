@@ -887,6 +887,28 @@ val testMissionTemplateDraftJs =
     )
   }
 
+val testMissionPlanningRowsDraftJs =
+  registerNodeScriptTest(
+    "testMissionPlanningRowsDraftJs",
+    "Regression tests for the unit rows of a mission draft: the hint naming a refused ship type survives save and restore (REQ-FE-041).",
+    "scripts/mission-planning-rows-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      fileTree("src/main/resources/static/js") {
+        include(
+          "mission/mission-planning-rows.js",
+          "mission/mission-template-draft.js",
+          "mission/mission-create-draft.js",
+          "mission/mission-draft-rows.js",
+          "kernel/krt-current-option.js",
+          "kernel/krt-form-hint.js",
+        )
+      },
+    )
+  }
+
 val testRefineryEditDraftJs =
   registerNodeScriptTest(
     "testRefineryEditDraftJs",
@@ -1614,6 +1636,7 @@ tasks.named("check").configure {
     testOrderItemDraftsJs,
     testMissionCreateDraftJs,
     testMissionTemplateDraftJs,
+    testMissionPlanningRowsDraftJs,
     testRefineryEditDraftJs,
   )
 }

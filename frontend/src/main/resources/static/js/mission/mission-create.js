@@ -504,7 +504,7 @@ function initMissionCreate() {
                 templateId: templateId.value,
                 templateVersion: templateVersion.value,
                 rows: Object.fromEntries(
-                    sections.map((section) => [section, rows[section].values()]),
+                    sections.map((section) => [section, rows[section].draftValues()]),
                 ),
             };
         },
