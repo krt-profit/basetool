@@ -27,12 +27,15 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The blueprint module's part of the account merge: the personal blueprints follow the member, a
  * product both accounts own is kept once.
  */
 @Component
+@Transactional(propagation = Propagation.MANDATORY)
 public class PersonalBlueprintUserReassignment extends OwnedRowsReassignment {
 
   static final int POSITION = 50;

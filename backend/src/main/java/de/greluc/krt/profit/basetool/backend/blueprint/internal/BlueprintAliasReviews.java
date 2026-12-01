@@ -24,7 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
-import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -90,10 +90,8 @@ public class BlueprintAliasReviews {
               ? request.productKey()
               : proposal.getProductKey();
       ResolvedProduct target =
-          products
-              .resolveByProductKey(key)
-              .orElseThrow(
-                  () -> new NotFoundException("error.personalBlueprint.aliasReview.product"));
+          Entities.require(
+              products.resolveByProductKey(key), "error.personalBlueprint.aliasReview.product");
       reviews.publish(id, target.productKey(), target.productName(), target.outputItemId());
       details.with("product", target.productKey());
     }

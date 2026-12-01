@@ -5320,11 +5320,11 @@
       "description": "Blueprint import previews in which more entries needed the fuzzy search than the per-import budget allows; the later entries stay unmatched for the member to pick by hand (REQ-INV-014, REQ-OBS-011). Normally zero. A sustained rate points at crafted uploads or at client names the catalogue no longer knows; not an alert."
     },
     {
-      "id": 112,
+      "id": 113,
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 376
       },
       "type": "timeseries",

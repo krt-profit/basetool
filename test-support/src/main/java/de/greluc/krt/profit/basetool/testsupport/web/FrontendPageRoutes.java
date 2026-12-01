@@ -119,6 +119,7 @@ public final class FrontendPageRoutes {
           "/admin/announcement",
           "/admin/personal-inventory",
           "/admin/personal-blueprints",
+          "/admin/blueprint-alias-reviews",
           "/admin/quality-tiers",
           "/admin/special-commands",
           "/admin/uex-data",
@@ -279,6 +280,7 @@ public final class FrontendPageRoutes {
           "/admin/blueprints",
           "/admin/personal-inventory",
           "/admin/personal-blueprints",
+          "/admin/blueprint-alias-reviews",
           "/admin/quality-tiers");
 
   /**

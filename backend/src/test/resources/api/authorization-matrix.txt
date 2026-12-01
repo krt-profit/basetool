@@ -79,6 +79,8 @@ POST /api/v1/bank/transactions/{id}/reversal | BankBookingController#reverseTran
 GET /api/v1/bank/transfer-fee-rate | BankBookingController#getTransferFeeRate | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/bank/transfers | BankBookingController#bookTransfer | pre=hasRole('BANK_EMPLOYEE') and @bankSecurityService.canTransfer(#request.sourceAccountId) | url=anyRequest -> authenticated
 POST /api/v1/bank/withdrawals | BankBookingController#bookWithdrawal | pre=hasRole('BANK_EMPLOYEE') and @bankSecurityService.canWithdraw(#request.accountId) | url=anyRequest -> authenticated
+GET /api/v1/blueprint-alias-reviews | BlueprintAliasReviewController#pending | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/blueprint-alias-reviews/{id}/decision | BlueprintAliasReviewController#decide | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/blueprints | BlueprintController#getBlueprints | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/blueprints/admin/defaults | AdminDefaultBlueprintController#list | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/blueprints/admin/defaults | AdminDefaultBlueprintController#add | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)

@@ -2409,6 +2409,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/missions/*/finance-entries/**`, `/api/v1/operations/**` | ledgers and payouts |
 | `/api/v1/personal-inventory/**`, `/api/v1/personal-blueprints/**`, `/api/v1/inventory/**`, `/api/v1/hangar/**`, `/api/v1/refinery-orders/**` | holdings and profit figures |
 | `/api/v1/roles/**`, `/api/v1/settings/**`, `/api/v1/catalog/admin/**`, `/api/v1/blueprints/admin/**` | the administration of roles, of the raw key store (ADMIN-only reads, REQ-SEC-083), of the catalogue (imports, quality tiers, sync reports) and of the default blueprints; the other administration trees sit under `users`, `terms`, `personal-*`, `hangar`, `notifications` and `connected-apps`, which are `no-store` already |
+| `/api/v1/blueprint-alias-reviews/**` | personal import proposals and the accounts that submitted them (REQ-INV-014) |
 | `/api/v1/audit/**` | **new** — who did what, by actor |
 | `/api/v1/supply/**`, `/api/v1/purchasing/**` | the needs' purchase fields, donors, deals, partners and the delegates' limits |
 | `/api/v1/patch-changes/**` | the administration of patch changes (REQ-PATCH-008): the history with the triggering admins' names |

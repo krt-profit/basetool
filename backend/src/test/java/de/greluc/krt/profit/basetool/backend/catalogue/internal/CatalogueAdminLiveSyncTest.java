@@ -94,6 +94,7 @@ class CatalogueAdminLiveSyncTest {
             CatalogueAdminLiveSync.STARMAP,
             CatalogueAdminLiveSync.SHOPS,
             CatalogueAdminLiveSync.RUNS,
-            CatalogueAdminLiveSync.REVIEW);
+            CatalogueAdminLiveSync.REVIEW,
+            "blueprint-aliases");
   }
 }

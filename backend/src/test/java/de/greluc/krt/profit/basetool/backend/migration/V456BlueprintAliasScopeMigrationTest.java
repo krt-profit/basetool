@@ -34,7 +34,7 @@ import org.testcontainers.utility.DockerImageName;
 
 /** Verifies the scope of imported names on an upgrade from the global-only schema. */
 @Testcontainers
-class V477BlueprintAliasScopeMigrationTest {
+class V456BlueprintAliasScopeMigrationTest {
   @Container
   private static final PostgreSQLContainer POSTGRES =
       new PostgreSQLContainer(
@@ -55,7 +55,7 @@ class V477BlueprintAliasScopeMigrationTest {
     UUID erased = alias(jdbc, "Unlinked spelling", null);
     UUID unknown = alias(jdbc, "Missing owner spelling", UUID.randomUUID().toString());
 
-    Flyway.configure().dataSource(dataSource).target("477").load().migrate();
+    Flyway.configure().dataSource(dataSource).target("456").load().migrate();
 
     assertThat(
             jdbc.queryForObject(

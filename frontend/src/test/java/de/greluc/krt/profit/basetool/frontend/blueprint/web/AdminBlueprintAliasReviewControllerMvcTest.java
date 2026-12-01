@@ -35,8 +35,8 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintAliasDeci
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintAliasReviewRow;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.HandleDisplay;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +59,7 @@ class AdminBlueprintAliasReviewControllerMvcTest {
   private static final UUID ID = UUID.fromString("7096a92d-6742-4659-9189-331e74f01ad5");
 
   @Autowired private WebApplicationContext context;
-  @MockitoBean private BackendApiClient backend;
+  @MockitoBean private BackendApiClient backendApiClient;
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
   private MockMvc mvc;
 
@@ -74,10 +74,20 @@ class AdminBlueprintAliasReviewControllerMvcTest {
     var proposal =
         new BlueprintAliasReviewRow(
             ID, 4L, "<alias>", "product-1", "Catalogue item", null, "Test Member", 3);
-    when(backend.get(eq(API + "?page={page}&size={size}"), anyTypeRef(), eq(0), eq(25)))
-        .thenReturn(new PageResponse<>(List.of(proposal), 0, 25, 1, 1, List.of()));
+    var erasedProposal =
+        new BlueprintAliasReviewRow(
+            UUID.randomUUID(),
+            1L,
+            "alternate",
+            "product-1",
+            "Catalogue item",
+            null,
+            HandleDisplay.SENTINEL,
+            1);
+    when(backendApiClient.get(eq(API + "?page={page}&size={size}"), anyTypeRef(), eq(0), eq(25)))
+        .thenReturn(new PageResponse<>(List.of(proposal, erasedProposal), 0, 25, 2, 1, List.of()));
     String html =
-        mvc.perform(get(PAGE).locale(Locale.ENGLISH))
+        mvc.perform(get(PAGE).param("lang", "en"))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -87,12 +97,14 @@ class AdminBlueprintAliasReviewControllerMvcTest {
             "&lt;alias&gt;",
             "Catalogue item",
             "Test Member",
+            ">Anonymised</td>",
             ">3</td>",
             "data-version=\"4\"",
             "value=\"APPROVE\"",
             "value=\"REJECT\"",
             "value=\"RETARGET\"",
-            "data-search-url=\"/admin/default-blueprints/search\"");
+            "data-search-url=\"/admin/default-blueprints/search\"")
+        .doesNotContain(HandleDisplay.SENTINEL);
   }
 
   @Test
@@ -104,7 +116,7 @@ class AdminBlueprintAliasReviewControllerMvcTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":4,\"decision\":\"REJECT\"}"))
         .andExpect(status().isNoContent());
-    verify(backend)
+    verify(backendApiClient)
         .post(
             API + "/{id}/decision",
             new BlueprintAliasDecisionRequest(4L, BlueprintAliasDecision.REJECT, null),

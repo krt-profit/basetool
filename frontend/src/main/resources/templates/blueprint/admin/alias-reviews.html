@@ -23,7 +23,7 @@
                             <tbody><tr th:each="r : ${reviews}">
                                 <td class="cell-title" th:data-label="#{personalInventory.blueprints.import.col.external}" th:text="${r.externalName}"></td>
                                 <td th:data-label="#{admin.blueprintAliases.proposedProduct}"><span th:text="${r.productName}"></span><small class="cell-sub" th:if="${r.productKey != r.productName}" th:text="${r.productKey}"></small></td>
-                                <td th:data-label="#{admin.blueprintAliases.proposer}" th:text="${r.proposerHandle ?: (r.proposerId ?: #messages.msg('admin.blueprintAliases.unknown'))}"></td>
+                                <td th:data-label="#{admin.blueprintAliases.proposer}" th:text="${@handles.display(r.proposerHandle) ?: (r.proposerId ?: #messages.msg('admin.blueprintAliases.unknown'))}"></td>
                                 <td th:data-label="#{admin.blueprintAliases.members}" th:text="${#numbers.formatInteger(r.memberCount,1,'DEFAULT')}"></td>
                                 <td class="cell-actions"><button type="button" class="btn btn-ghost"
                                     th:data-decision-url="@{/admin/blueprint-alias-reviews/{id}/decision(id=${r.id})}"

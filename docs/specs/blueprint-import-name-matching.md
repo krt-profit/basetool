@@ -123,7 +123,8 @@ immediately. A name supplied alongside a valid tag in an upload has the same sco
 Catalogue administrators review proposals under `/admin/blueprint-alias-reviews`. The queue
 shows who submitted the proposal (including an administrator importing on a member’s behalf), the
 proposed product and the number of distinct owners using that mapping. A legacy or deleted
-submitter is shown as unknown. Merging accounts carries the personal choices to the survivor;
+submitter is shown as unknown. An anonymised handle displays the localised erasure label.
+Merging accounts carries the personal choices to the survivor;
 its own choice wins when both accounts mapped the same spelling. Approval
 publishes the proposed product. Retargeting publishes the selected catalogue product. Rejection
 closes the proposal. Each decision checks the version reviewed and writes a Blueprint audit event.

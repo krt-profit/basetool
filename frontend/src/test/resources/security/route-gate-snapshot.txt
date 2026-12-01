@@ -9,7 +9,7 @@
 /admin/bank/wipe-reset POST -> AdminBankPageController#wipeReset gate=class:hasRole('ADMIN') layout=yes
 /admin/bank/wipe-reset POST headers=[X-Requested-With=XMLHttpRequest] -> AdminBankPageController#wipeResetAjax gate=class:hasRole('ADMIN') layout=yes
 /admin/blueprint-alias-reviews GET -> AdminBlueprintAliasReviewController#queue gate=class:hasRole('ADMIN') layout=yes
-/admin/blueprint-alias-reviews/{id}/decision POST -> AdminBlueprintAliasReviewController#decide gate=class:hasRole('ADMIN') layout=yes
+/admin/blueprint-alias-reviews/{id}/decision POST -> AdminBlueprintAliasDecisionController#decide gate=class:hasRole('ADMIN') layout=no
 /admin/blueprints GET -> AdminBlueprintsPageController#listBlueprints gate=class:hasRole('ADMIN') layout=yes
 /admin/default-blueprints GET -> AdminDefaultBlueprintsPageController#view gate=class:hasRole('ADMIN') layout=yes
 /admin/default-blueprints GET params=[fragment=rows] -> AdminDefaultBlueprintsPageController#rows gate=class:hasRole('ADMIN') layout=yes
