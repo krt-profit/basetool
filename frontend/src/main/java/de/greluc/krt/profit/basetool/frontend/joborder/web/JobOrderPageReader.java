@@ -359,7 +359,9 @@ public class JobOrderPageReader {
         actingUser,
         yellowDays(settings),
         redDays(settings),
-        itemOrder && (fragment == null || "blueprint-owners".equalsIgnoreCase(fragment))
+        itemOrder
+                && order.callerMaySeeBlueprintOwners()
+                && (fragment == null || "blueprint-owners".equalsIgnoreCase(fragment))
             ? blueprintOwners(id)
             : Part.absent(),
         itemOrder && (fragment == null || "items".equalsIgnoreCase(fragment))

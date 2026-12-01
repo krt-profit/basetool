@@ -615,7 +615,8 @@ of booked work. Shared read grants no Blueprint, Mission, unrelated Inventory, B
 ⁴ Stricter than `canSeeJobOrder`: the coverage view names members together with their
 blueprints and is therefore limited to members of the **responsible** org unit. Every other
 reader of the order — a Profit member of another unit, the requesting or a supporting unit, a
-personal editor — gets `403`; the frontend hides the section. Admins without a pin always,
+personal editor — gets `403`; the order detail carries the answer as `canSeeBlueprintOwners`, so
+the frontend hides the section without asking. Admins without a pin always,
 with a pin only for the matching unit.
 ⁵ Self-or-Logistician rule (`verifyAssigneeAccess`): anyone who sees the job order
 may add/remove **themselves** and maintain **their own** note (max. 500
@@ -1447,7 +1448,7 @@ layout read grants them: the incoming donations to the lead or a Logistician of 
 accepts donations (and to `ADMIN`), the statistics to the governing leadership and any unit
 manager, the partners to a trade delegate and the governing leadership, the delegates to the
 governing leadership, the report to a delegate, the governing leadership, bank staff and any unit
-manager (REQ-UI-026), whatever unit is selected (REQ-ORG-032). Its entity search, `GET /quick-access/search` (`isAuthenticated()`, REQ-UI-033), reads the backend read behind each page it opens — missions and operations as their lists show them, materials from the visible catalogue, blueprints from the availability overview, ship types from the unit hangar overview and job orders by number through the order list's scope and the assignee grant (`GET /api/v1/orders/by-number`, `isAuthenticated()`, REQ-ORDERS-048) — so a hit never reveals more than that page. Its actions follow the same buttons: „Ins Einheitslager
+manager (REQ-UI-026), whatever unit is selected (REQ-ORG-032). Its entity search, `GET /quick-access/search` (`isAuthenticated()`, REQ-UI-033), reads the backend read behind each page it opens — missions and operations as their lists show them, materials from the visible catalogue, blueprints from the availability overview, ship types from the unit hangar overview and job orders by number through the order list's scope and the assignee grant (`GET /api/v1/orders/by-number`, `isAuthenticated()`, REQ-ORDERS-048) — so a hit never reveals more than that page. Blueprints are searched, and their prefix offered, only with `canSeeBlueprintOverview`. Its actions follow the same buttons: „Ins Einheitslager
 einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMIN`. Page controllers live under `frontend/.../<domain>/web/`.
 
 | Screen (route)                                                                                                                       | Frontend gate                                                           | Navigation                                                                     |

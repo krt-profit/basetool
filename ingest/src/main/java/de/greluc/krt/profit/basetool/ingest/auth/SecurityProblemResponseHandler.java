@@ -33,12 +33,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.event.Level;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
@@ -53,8 +58,9 @@ import tools.jackson.databind.ObjectMapper;
  * every other ingest error (REQ-API-004), keeping the {@code WWW-Authenticate} challenge of {@link
  * BearerTokenAuthenticationEntryPoint}.
  *
- * <p>The correlation id is taken from the MDC. A {@code 401} is logged at DEBUG and a {@code 403}
- * at WARN (REQ-OBS-001); both are counted on {@code basetool_http_error_total} (REQ-OBS-011).
+ * <p>The correlation id is taken from the MDC. A {@code 401} and an anonymous caller's {@code 403}
+ * are logged at DEBUG, an authenticated caller's {@code 403} at WARN (REQ-OBS-001); all are counted
+ * on {@code basetool_http_error_total} (REQ-OBS-011).
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -82,6 +88,10 @@ public class SecurityProblemResponseHandler
 
   /** What the proof verifier reports for an access token without {@code cnf.jkt}. */
   static final String UNBOUND_TOKEN_DESCRIPTION = "jkt claim is required.";
+
+  /** Tells Spring Security's anonymous authentication from an established one. */
+  private static final AuthenticationTrustResolver TRUST_RESOLVER =
+      new AuthenticationTrustResolverImpl();
 
   private final ObjectMapper objectMapper;
 
@@ -345,7 +355,9 @@ public class SecurityProblemResponseHandler
   }
 
   /**
-   * Answers an authenticated-but-not-allowed request with a {@code 403} problem body.
+   * Answers a refused request with a {@code 403} problem body: at WARN for an authenticated caller,
+   * at DEBUG for an anonymous one, such as a scanner's POST refused by the CSRF filter
+   * (REQ-OBS-001).
    *
    * @param request the rejected request
    * @param response the response to write the problem body into
@@ -361,16 +373,28 @@ public class SecurityProblemResponseHandler
     if (response.isCommitted()) {
       return;
     }
-    log.warn(
-        "Access denied on ingest request {} {}",
-        LogSafe.text(request.getMethod(), MAX_LOGGED_METHOD),
-        LogSafe.text(request.getRequestURI(), MAX_LOGGED_PATH));
+    log.atLevel(isAnonymous() ? Level.DEBUG : Level.WARN)
+        .log(
+            "Access denied on ingest request {} {}",
+            LogSafe.text(request.getMethod(), MAX_LOGGED_METHOD),
+            LogSafe.text(request.getRequestURI(), MAX_LOGGED_PATH));
     write(
         response,
         HttpStatus.FORBIDDEN,
         "Access denied",
         MetricNames.CODE_ACCESS_DENIED,
         "You are not allowed to use this endpoint.");
+  }
+
+  /**
+   * Whether the refused request carries no established authentication: none in the security
+   * context, or Spring Security's anonymous one.
+   *
+   * @return {@code true} for an anonymous caller
+   */
+  private static boolean isAnonymous() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    return authentication == null || TRUST_RESOLVER.isAnonymous(authentication);
   }
 
   /**

@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-09.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-01.
 > **Owner area:** ORDERS · **Related ADRs:** none
 
 > **Status:** Implemented, including the shared-order amendments marked implemented below. The
@@ -114,7 +114,10 @@ per-member coverage is restricted to members of the responsible unit. The gate i
 `@jobOrderAccessPolicy.canSeeJobOrderBlueprintOwners`, which evaluates the standard org-unit
 scope predicate against the order's responsible org unit (so a non-admin matches only org
 units in their own membership set). Any other reader who can open the order's detail page
-receives HTTP 403 from the endpoint, and the frontend simply omits the section. The global blueprint-sharing opt-in (`REQ-INV-018`) does **not** widen
+receives HTTP 403 from the endpoint. The single-order read (`GET /api/v1/orders/{id}`) carries the
+gate's answer for the caller as `canSeeBlueprintOwners`; the detail page asks the coverage endpoint
+only when it is `true` and otherwise omits the section, so an ordinary page load never draws the
+403 (REQ-OBS-001). The global blueprint-sharing opt-in (`REQ-INV-018`) does **not** widen
 this gate — it changes only which owners are counted *inside* the view, never who may open it.
 
 **Acceptance**
@@ -122,14 +125,18 @@ this gate — it changes only which owners are counted *inside* the view, never 
 - [ ] A member of the responsible org unit receives the coverage view (HTTP 200).
 - [ ] A reader of the order who is not a member of the responsible unit receives HTTP 403 from the
   coverage endpoint, and the detail page renders without the section.
+- [ ] The single-order read carries `canSeeBlueprintOwners`, and the detail page never calls the
+  coverage endpoint while it is `false`.
 - [ ] An admin receives the coverage view for any order.
 - [ ] Direct Profit-Bereich responsibility supports the producer projection under its separate gate.
 - [ ] Queue/order/support/personal visibility alone does not reveal named blueprint owners.
 
 **Enforced by:** `ScopeKernelTest` (canSeeJobOrderBlueprintOwners),
 `JobOrderAccessPolicyDifferentialTest`, `JobOrderMaterialControllerTest` (getItemBlueprintOwners),
+`JobOrderHierarchyAuthorityIntegrationTest`, `JobOrderControllerTest`, `JobOrderPageReaderTest`,
 `authorization-matrix.txt` ·
-**Code:** `JobOrderAccessPolicy.canSeeJobOrderBlueprintOwners` · **Issues:** —
+**Code:** `JobOrderAccessPolicy.canSeeJobOrderBlueprintOwners`, `JobOrderController.getJobOrderById`,
+`JobOrderPageReader.readOrderDetail` · **Issues:** —
 
 ### REQ-ORDERS-021 — Per-order toggle: count blueprint coverage with or without variants
 

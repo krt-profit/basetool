@@ -29,6 +29,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -54,6 +58,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Propagation;
@@ -860,6 +865,55 @@ class UexItemSyncServiceTest {
             isNull(),
             isNull(),
             contains("created=0, updated=1"));
+  }
+
+  @Test
+  void aUuidMismatchKeepsTheLocalUuidAndIsSummarisedOncePerRunAtWarn() {
+    UUID local = UUID.randomUUID();
+    GameItem first = storedItem(88, local);
+    GameItem second = storedItem(89, UUID.randomUUID());
+    when(gameItemRepository.findByUexItemId(88)).thenReturn(Optional.of(first));
+    when(gameItemRepository.findByUexItemId(89)).thenReturn(Optional.of(second));
+    when(gameItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(categoryRefService.syncCategoriesResult())
+        .thenReturn(new UexCategoryRefService.CategorySyncResult(List.of(helmetsCategory), true));
+    when(uexClient.getItemsForCategory(3))
+        .thenReturn(
+            fetched(
+                helmetDto(88, "Helmet A", UUID.randomUUID().toString(), helmetsCategory),
+                helmetDto(89, "Helmet B", UUID.randomUUID().toString(), helmetsCategory)));
+    Logger serviceLog = (Logger) LoggerFactory.getLogger(UexItemSyncService.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    serviceLog.addAppender(appender);
+    Level previous = serviceLog.getLevel();
+    serviceLog.setLevel(Level.DEBUG);
+    try {
+      service.syncItems();
+    } finally {
+      serviceLog.setLevel(previous);
+      serviceLog.detachAppender(appender);
+    }
+
+    assertEquals(local, first.getExternalUuid());
+    List<ILoggingEvent> perItem =
+        appender.list.stream()
+            .filter(e -> e.getFormattedMessage().contains("local row already has external_uuid"))
+            .toList();
+    List<ILoggingEvent> warnings =
+        appender.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    assertEquals(2, perItem.size());
+    assertTrue(perItem.stream().allMatch(e -> e.getLevel() == Level.DEBUG));
+    assertEquals(1, warnings.size());
+    assertTrue(warnings.getFirst().getFormattedMessage().startsWith("2 UEX item(s) carry a uuid"));
+    verify(syncReportService)
+        .logUexEvent(
+            any(),
+            eq(SyncEventType.SYNC_RUN_SUMMARY),
+            eq("game_item"),
+            isNull(),
+            isNull(),
+            contains("uuidMismatches=2"));
   }
 
   @Test

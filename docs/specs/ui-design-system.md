@@ -2730,6 +2730,13 @@ caller to the login. An optional repeatable `kind` parameter (the type keys `mis
 search; an unknown key asks no type. Each hit is `{kind, href, label, crumb, icon, status, date}`,
 with `crumb` the type's name and `status` localized.
 
+**Only the kinds the caller may read are asked.** The palette's prefix list names the kinds the page
+offers, and the entity search asks the backend for exactly those (`kind` repeated) — the
+`blueprint` kind only with `canSeeBlueprintOverview`, the gate of the availability overview its
+hits open. A kind the caller may not read is never asked, so a correct page draws no `403` from a
+contributor's backend read (REQ-OBS-001). **Enforced by:** `NavigationRenderMvcTest`
+(`quickAccessSourcesFollowTheRoles`).
+
 | Type | Matched on | Opens |
 |---|---|---|
 | Mission | name | mission detail |
@@ -2749,8 +2756,9 @@ with `crumb` the type's name and `status` localized.
 
 **Prefixes.** Symbol and word are equivalent; both languages' words are accepted in either UI
 language, in any case and with or without a space after the colon; `?` alone shows the prefix
-help, one row per prefix, which puts that prefix into the input. A page or action prefix asks the
-backend nothing; an entity prefix asks only that type.
+help, one row per prefix the page offers, which puts that prefix into the input. A page or action
+prefix asks the backend nothing; an entity prefix asks only that type, and the prefix of a kind the
+page does not offer asks nothing.
 
 | Kind | Symbol | Words (DE / EN) |
 |---|---|---|

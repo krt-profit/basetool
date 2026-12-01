@@ -321,7 +321,7 @@ class JobOrderControllerTest {
     JobOrderDto result = controller.getJobOrderById(id);
 
     assertThat(result.canManageAssignees()).isTrue();
-    assertThat(result.withAssignees(dto.assignees()).withCanManageAssignees(null)).isEqualTo(dto);
+    assertThat(result.withAssignees(dto.assignees()).withDetailFlags(null, null)).isEqualTo(dto);
     if (dto.assignees() != null) {
       for (int i = 0; i < dto.assignees().size(); i++) {
         de.greluc.krt.profit.basetool.backend.identity.api.UserDto shaped =
@@ -346,9 +346,20 @@ class JobOrderControllerTest {
 
     JobOrderDto result = controller.getJobOrderById(id);
 
-    assertThat(result.withCanManageAssignees(full.canManageAssignees())).isEqualTo(full);
+    assertThat(result.withDetailFlags(full.canManageAssignees(), full.canSeeBlueprintOwners()))
+        .isEqualTo(full);
     assertThat(result.materials()).isEqualTo(full.materials());
     assertThat(result.handovers()).isEqualTo(full.handovers());
+  }
+
+  @Test
+  void getJobOrderById_carriesTheBlueprintCoverageGateOfTheCaller() {
+    UUID id = UUID.randomUUID();
+    when(jobOrderQueryService.getJobOrderById(id)).thenReturn(jobOrderDto(id));
+    when(jobOrderAccessPolicy.canSeeJobOrderBlueprintOwners(id)).thenReturn(true, false);
+
+    assertThat(controller.getJobOrderById(id).canSeeBlueprintOwners()).isTrue();
+    assertThat(controller.getJobOrderById(id).canSeeBlueprintOwners()).isFalse();
   }
 
   @Test

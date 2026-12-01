@@ -252,6 +252,7 @@ public class JobOrderStockProjectionService {
         baseDto.version(),
         baseDto.canEdit(),
         baseDto.canManageAssignees(),
+        baseDto.canSeeBlueprintOwners(),
         baseDto.responsibilityInvalid(),
         baseDto.originalProfitBoundaryUnknown(),
         baseDto.canTransferResponsibility(),

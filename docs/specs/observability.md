@@ -118,6 +118,13 @@ counts on a meter of its own. Every other 4xx — including `403 ACCESS_DENIED`,
 "authenticated but not allowed" case — stays at `WARN`. **Enforced by:** `GlobalExceptionHandlerTest`
 (the 401), `DomainRefusalLogLineTest` and `DomainProblemContractTest` (the routine answer).
 
+**No page asks for what it already knows the caller may not read.** Because a `403` stays `WARN` in
+the backend and in the frontend's `BackendApiClient` line, a page never probes a gated read and
+treats the refusal as "hide the section": the order detail asks for the blueprint coverage only with
+`canSeeBlueprintOwners` (REQ-ORDERS-016), and the quick access searches only the kinds its prefix
+list offers (REQ-UI-033). A `403 ACCESS_DENIED` in the log is then a real refusal — a stale page, a
+crafted request or a broken gate — rather than a page load.
+
 **A client that closes an SSE stream is not an error, and gets no response at all.** Both long-lived
 endpoints — `/api/v1/live-sync/stream` and `/api/v1/notifications/stream` — hand the container a
 response that stays open for minutes, and every ordinary way a client leaves closes it mid-write: a
@@ -234,8 +241,12 @@ gateway log alone:
   it on `basetool_ingest_exchange_refused_total` (REQ-XCH-023). The line repeats neither the subject
   (it is the `userId` MDC field) nor the client IP (app logs stay PII-free — REQ-OBS-004). *(Until
   2026-09-28 a per-subject limiter on the `/v1` routes logged `WARN`; it went with them.)*
-- **401 / 403** — `DEBUG` and `WARN` respectively, per the same expected-noise reasoning the backend
-  applies; see REQ-API-004 for the response shape.
+- **401 / 403** — a `401` and an anonymous caller's `403` at `DEBUG`, an authenticated caller's
+  `403` at `WARN`, per the same expected-noise reasoning the backend applies. The anonymous `403` is
+  a scanner's `POST` to a path outside `/exchange` (`/graphql`, `/soap`, …) refused by the CSRF
+  filter before any authentication: attacker-paced, and not the "authenticated but not allowed"
+  case. `basetool_http_error_total{code="ACCESS_DENIED"}` counts both. See REQ-API-004 for the
+  response shape. **Enforced by:** `SecurityProblemResponseHandlerTest`.
 - **Backend refusal** — the exchange relay logs an answer it cannot pass on at `WARN` with the backend
   path and status (`ExchangeRelay`), and an unreachable backend with the path and the exception class.
   The path is logged **without its query** and with UUID and numeric segments collapsed to `{id}`
@@ -405,6 +416,12 @@ is `DEBUG`, because at any higher level it is a log-flood vector; an operator-ac
   down. No new meter: the failure branch already increments
   `basetool_external_fetch_errors_total{source="uex"}`, so a category that keeps failing shows up in
   `ExternalFetchErrors` while the WARN names which run lost its orphan detection (REQ-DATA-014).
+- **UEX uuid mismatch** (`UexItemSyncService`) — a UEX item whose uuid differs from the
+  `external_uuid` its `game_item` row keeps is a standing upstream state, not an event: UEX serves
+  wrong UUIDs on otherwise correct ids, the row keeps its own, and the same items recur on every
+  daily run (58 items, 580 WARN lines a week in production before this rule). Each item is `DEBUG`
+  with its id and both UUIDs; the run `WARN`s **once** with the count, and the count also goes into
+  the `SYNC_RUN_SUMMARY` event as `uuidMismatches`. **Enforced by:** `UexItemSyncServiceTest`.
 - **UEX envelope outcome** (`UexClient`) — exactly **one** line per 2xx: `INFO` with the row count
   and the envelope status on a healthy response; `WARN` plus a fetch-error counter when `data` is
   `null` or when `status` is present and not `ok` (the rows are still returned). A blank/absent
@@ -525,7 +542,8 @@ inbound, echoed and relayed header together.
 
 Errors raised **before** `CorrelationIdFilter` runs — the rate-limit 429, the pending-approval 403,
 and the Spring Security filter-level 401/403 — mint their own `correlationId`, put it in the MDC (so
-the problem body and the log line share it — `WARN` for the 403, `DEBUG` for the 401 per REQ-OBS-001),
+the problem body and the log line share it — `WARN` for an authenticated caller's 403, `DEBUG` for
+the 401 and, in the ingest gateway, for an anonymous caller's 403 per REQ-OBS-001),
 and echo it as the `X-Correlation-Id` response
 header themselves, because that filter never runs to echo it on a short-circuited request. Every
 error response therefore carries the header, not just the ones that reach the servlet. See

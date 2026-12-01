@@ -74,9 +74,11 @@ function toHit(e) {
 }
 
 /**
- * The entity search of one palette.
+ * The entity search of one palette. It asks the backend only for the kinds the page offers, so a
+ * kind the caller may not read is never sent and never answered with a refusal.
  *
  * @param {string | undefined} url the search endpoint; without one the search never asks
+ * @param {string[]} offeredKinds the kinds of the page's prefix list
  * @param {() => void} onSettled called when a request answered or failed while it was the current one
  * @returns {{
  *     hitsFor: (parsed: { kind: string | null, term: string }) => PaletteItem[],
@@ -86,7 +88,10 @@ function toHit(e) {
  * }} the hits that answer a query, the debounced search for a query, the cancellation of the
  *     pending and running search, and whether a search is pending or running
  */
-export function createEntitySearch(url, onSettled) {
+export function createEntitySearch(url, offeredKinds, onSettled) {
+    const serverKinds = offeredKinds.filter((k) => {
+        return !LOCAL_KINDS.includes(k);
+    });
     /** @type {PaletteItem[]} */
     let entityHits = [];
     let entityQuery = '';
@@ -113,7 +118,9 @@ export function createEntitySearch(url, onSettled) {
     function run(parsed) {
         const key = searchKeyOf(parsed);
         const params = new URLSearchParams({ q: parsed.term });
-        if (parsed.kind) params.append('kind', parsed.kind);
+        (parsed.kind ? [parsed.kind] : serverKinds).forEach((k) => {
+            params.append('kind', k);
+        });
         const controller = new AbortController();
         searchAbort = controller;
         krtFetch
@@ -136,8 +143,9 @@ export function createEntitySearch(url, onSettled) {
     }
 
     /**
-     * Debounces the backend search for a query; a query of a local kind, the help or a term shorter
-     * than two characters, or one digit for an order number, asks nothing.
+     * Debounces the backend search for a query; a page that offers no entity kind, a query of a
+     * local kind or of a kind the page does not offer, the help or a term shorter than two
+     * characters, or one digit for an order number, asks nothing.
      *
      * @param {{ kind: string | null, term: string, help: boolean }} parsed the parsed query
      */
@@ -146,8 +154,9 @@ export function createEntitySearch(url, onSettled) {
         cancel();
         if (
             !url ||
+            serverKinds.length === 0 ||
             parsed.help ||
-            (parsed.kind !== null && LOCAL_KINDS.includes(parsed.kind)) ||
+            (parsed.kind !== null && !serverKinds.includes(parsed.kind)) ||
             parsed.term.length <
                 (NUMBER_TERM.test(parsed.term) ? SEARCH_MIN_NUMBER_LENGTH : SEARCH_MIN_LENGTH)
         ) {

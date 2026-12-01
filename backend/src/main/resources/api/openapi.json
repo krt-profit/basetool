@@ -99813,6 +99813,9 @@
           "canReopen" : {
             "type" : "boolean"
           },
+          "canSeeBlueprintOwners" : {
+            "type" : "boolean"
+          },
           "canTransferResponsibility" : {
             "type" : "boolean"
           },

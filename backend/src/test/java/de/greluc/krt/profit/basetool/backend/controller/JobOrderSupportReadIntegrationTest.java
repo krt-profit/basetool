@@ -536,7 +536,8 @@ class JobOrderSupportReadIntegrationTest {
         .andExpect(jsonPath("$.materials[0].currentStock").value(0.0))
         .andExpect(jsonPath("$.canEdit").value(false))
         .andExpect(jsonPath("$.canEditAsRequester").value(false))
-        .andExpect(jsonPath("$.canManageAssignees").value(false));
+        .andExpect(jsonPath("$.canManageAssignees").value(false))
+        .andExpect(jsonPath("$.canSeeBlueprintOwners").value(false));
     as(
             get("/api/v1/orders/by-number").param("number", order.getDisplayId().toString()),
             false,

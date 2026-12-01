@@ -52,6 +52,8 @@ import org.jetbrains.annotations.Nullable;
  * @param canEdit whether the caller may edit the order, role and scope (REQ-SEC-047)
  * @param canManageAssignees whether the caller may change other users' assignee entries, a
  *     Logistician of the order's unit (REQ-ORDERS-014); {@code null} where it is not resolved
+ * @param canSeeBlueprintOwners whether the caller may read the order's blueprint coverage
+ *     (REQ-ORDERS-016); resolved only by the single-order read, {@code null} elsewhere
  * @param responsibilityInvalid whether only reading and valid responsibility transfer are allowed
  * @param originalProfitBoundaryUnknown whether the original Profit boundary is unverifiable
  * @param canTransferResponsibility whether current-unit recovery authority permits a transfer
@@ -89,6 +91,7 @@ public record JobOrderDto(
     Long version,
     Boolean canEdit,
     Boolean canManageAssignees,
+    Boolean canSeeBlueprintOwners,
     boolean responsibilityInvalid,
     boolean originalProfitBoundaryUnknown,
     Boolean canTransferResponsibility,
@@ -130,6 +133,7 @@ public record JobOrderDto(
         version,
         canEdit,
         canManageAssignees,
+        canSeeBlueprintOwners,
         responsibilityInvalid,
         originalProfitBoundaryUnknown,
         canTransferResponsibility,
@@ -151,6 +155,18 @@ public record JobOrderDto(
    */
   @NotNull
   public JobOrderDto withCanManageAssignees(Boolean value) {
+    return withDetailFlags(value, canSeeBlueprintOwners);
+  }
+
+  /**
+   * Returns a copy of this DTO with the two flags only the single-order read resolves replaced.
+   *
+   * @param manageAssignees the caller's assignee-management flag
+   * @param seeBlueprintOwners whether the caller may read the order's blueprint coverage
+   * @return a copy differing only in {@code canManageAssignees} and {@code canSeeBlueprintOwners}
+   */
+  @NotNull
+  public JobOrderDto withDetailFlags(Boolean manageAssignees, Boolean seeBlueprintOwners) {
     return new JobOrderDto(
         id,
         displayId,
@@ -171,7 +187,8 @@ public record JobOrderDto(
         createdAt,
         version,
         canEdit,
-        value,
+        manageAssignees,
+        seeBlueprintOwners,
         responsibilityInvalid,
         originalProfitBoundaryUnknown,
         canTransferResponsibility,
