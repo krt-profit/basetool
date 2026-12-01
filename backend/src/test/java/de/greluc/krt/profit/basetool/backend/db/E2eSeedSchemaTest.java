@@ -31,9 +31,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,11 +62,24 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Timeout(300)
 class E2eSeedSchemaTest {
 
+  private static final String OWNER_ROLE = "basetool_backend_e2e";
+
   private static final InitScriptPostgres.Login OWNER =
-      new InitScriptPostgres.Login("basetool_backend_e2e", "e2e-seed-owner-thr0waway-pw");
+      new InitScriptPostgres.Login(OWNER_ROLE, "e2e-seed-owner-thr0waway-pw");
 
   private static final InitScriptPostgres.Login APP =
       new InitScriptPostgres.Login("basetool_backend_app_e2e", "e2e-seed-app-thr0waway-pw");
+
+  /** The database of the stack base, named as the E2E stack's backend database is. */
+  private static final String STACK_BASE = "krt_basetool_e2e";
+
+  /** The copy of the stack base a test seeds; the class runs one test at a time. */
+  private static final String COPY = "e2e_seed_copy";
+
+  private static final String CREATE_COPY =
+      "CREATE DATABASE " + COPY + " TEMPLATE " + STACK_BASE + " OWNER " + OWNER_ROLE;
+
+  private static final String DROP_COPY = "DROP DATABASE " + COPY + " WITH (FORCE)";
 
   private static final String MAINTENANCE_DATABASE = "postgres";
 
@@ -76,11 +87,9 @@ class E2eSeedSchemaTest {
       "INSERT INTO app_user (id, version, created_at, updated_at, username)"
           + " VALUES (gen_random_uuid(), 0, now(), now(), ?)";
 
-  private static final AtomicInteger COPIES = new AtomicInteger();
-
   @Container
   private static final PostgreSQLContainer POSTGRES =
-      InitScriptPostgres.withRuntimeRole(OWNER, APP);
+      InitScriptPostgres.withRuntimeRole(OWNER, APP).withDatabaseName(STACK_BASE);
 
   @BeforeAll
   static void migrateAsTheOwnerAndSeedTheStackBase() throws Exception {
@@ -88,7 +97,7 @@ class E2eSeedSchemaTest {
     assertThat(E2eSeedFiles.names())
         .as("the scripts of E2eStackSeed.SQL_SEEDS in %s", E2eSeedFiles.DIRECTORY)
         .containsAll(E2eStackSeed.SQL_SEEDS);
-    try (Connection superuser = superuser(POSTGRES.getDatabaseName())) {
+    try (Connection superuser = superuser(STACK_BASE)) {
       signInTheStackAccounts(superuser);
       for (String script : E2eStackSeed.SQL_SEEDS) {
         E2eSeedRunner.applyFirst(superuser, script, E2eSeedFiles.read(script));
@@ -192,27 +201,22 @@ class E2eSeedSchemaTest {
   }
 
   private static DatabaseCopy copyOfTheStackBase() throws SQLException {
-    String name = "e2e_seed_copy_" + COPIES.incrementAndGet();
+    onTheMaintenanceDatabase(CREATE_COPY);
+    return new DatabaseCopy();
+  }
+
+  private static void onTheMaintenanceDatabase(String statement) throws SQLException {
     try (Connection maintenance = superuser(MAINTENANCE_DATABASE);
         Statement sql = maintenance.createStatement()) {
-      sql.execute(
-          "CREATE DATABASE "
-              + name
-              + " TEMPLATE "
-              + POSTGRES.getDatabaseName()
-              + " OWNER "
-              + OWNER.user());
+      sql.execute(statement);
     }
-    return new DatabaseCopy(name);
   }
 
   /**
-   * A database copied from the stack base, owned by the owner role as the stack's database is, and
-   * dropped on close.
-   *
-   * @param name the copy's database name
+   * The database {@link #COPY}, copied from the stack base and owned by the owner role as the
+   * stack's database is, and dropped on close.
    */
-  private record DatabaseCopy(@NotNull String name) implements AutoCloseable {
+  private static final class DatabaseCopy implements AutoCloseable {
 
     /**
      * Opens an autocommit connection of the database superuser to the copy.
@@ -221,15 +225,12 @@ class E2eSeedSchemaTest {
      * @throws SQLException when the connection fails
      */
     Connection connect() throws SQLException {
-      return superuser(name);
+      return superuser(COPY);
     }
 
     @Override
     public void close() throws SQLException {
-      try (Connection maintenance = superuser(MAINTENANCE_DATABASE);
-          Statement sql = maintenance.createStatement()) {
-        sql.execute("DROP DATABASE " + name + " WITH (FORCE)");
-      }
+      onTheMaintenanceDatabase(DROP_COPY);
     }
   }
 }

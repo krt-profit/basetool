@@ -46,6 +46,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -67,6 +68,26 @@ class V383MaterialReceiptMigrationTest {
       new PostgreSQLContainer(
           DockerImageName.parse(TestImages.POSTGRES).asCompatibleSubstituteFor("postgres"));
 
+  /** The restricted owner each test migrates as. */
+  private static final String OWNER = "material_receipt_owner";
+
+  private static final String OWNER_PASSWORD = "material-receipt-owner-thr0waway-pw";
+
+  /** The database each test creates afresh; the class runs one test at a time. */
+  private static final String DATABASE = "material_receipt";
+
+  private static final String CREATE_OWNER =
+      "CREATE ROLE "
+          + OWNER
+          + " LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"
+          + OWNER_PASSWORD
+          + "'";
+
+  private static final String DROP_DATABASE =
+      "DROP DATABASE IF EXISTS " + DATABASE + " WITH (FORCE)";
+
+  private static final String CREATE_DATABASE = "CREATE DATABASE " + DATABASE + " OWNER " + OWNER;
+
   /** Inserts a provision credit without a supplied quantity and quality, binding its id. */
   private static final String CREDIT =
       "INSERT INTO material_provision_credit (id, job_order_id, claim_id, participation_id,"
@@ -85,6 +106,14 @@ class V383MaterialReceiptMigrationTest {
           + " WHERE min_quality = 650 ORDER BY id LIMIT 1), gen_random_uuid(), 3, 3, 650)";
 
   @TempDir Path directory;
+
+  @BeforeAll
+  static void createTheRestrictedOwner() throws SQLException {
+    try (Connection bootstrap = bootstrap();
+        Statement sql = bootstrap.createStatement()) {
+      sql.execute(CREATE_OWNER);
+    }
+  }
 
   @Test
   void restrictedOwnerMigratesThrough385AndFlywayValidatesCanonicalLineEndings() throws Exception {
@@ -296,25 +325,18 @@ class V383MaterialReceiptMigrationTest {
   }
 
   private static OwnerDatabase ownerDatabase() throws SQLException {
-    String suffix = UUID.randomUUID().toString().replace("-", "");
-    String username = "migration_owner_" + suffix;
-    String databaseName = "material_receipt_" + suffix;
-    String password = UUID.randomUUID().toString();
-    try (Connection bootstrap =
-            DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+    try (Connection bootstrap = bootstrap();
         Statement sql = bootstrap.createStatement()) {
-      sql.execute(
-          "CREATE ROLE "
-              + username
-              + " LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"
-              + password
-              + "'");
-      sql.execute("CREATE DATABASE " + databaseName + " OWNER " + username);
+      sql.execute(DROP_DATABASE);
+      sql.execute(CREATE_DATABASE);
     }
-    String url =
-        POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + databaseName);
-    return new OwnerDatabase(url, username, password);
+    String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + DATABASE);
+    return new OwnerDatabase(url, OWNER, OWNER_PASSWORD);
+  }
+
+  private static Connection bootstrap() throws SQLException {
+    return DriverManager.getConnection(
+        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
   }
 
   private static Flyway flyway(OwnerDatabase database, String location, String target) {
@@ -449,7 +471,7 @@ class V383MaterialReceiptMigrationTest {
    *
    * @param url the isolated container database URL
    * @param username its restricted owner
-   * @param password a generated throwaway login value
+   * @param password its throwaway password
    */
   private record OwnerDatabase(String url, String username, String password) {
     private Connection connect() throws SQLException {
