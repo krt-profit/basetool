@@ -34,13 +34,38 @@ public enum JobOrderAuditEventType implements AuditEventType {
   JOB_ORDER_CREATED_VIA_CLIENT,
   /** Actual aUEC reported as purpose-bound to one order. */
   JOB_ORDER_MONEY_PROVIDED,
+  /**
+   * An effective aUEC movement other than a provision was booked on an order: a collection,
+   * handover, purpose handover, requester return, release, shortage or settlement, on a personal
+   * holding or a Bank account position.
+   */
   JOB_ORDER_MONEY_MOVED,
   /** The authoritative Bank decision changed a linked order attempt. */
   JOB_ORDER_MONEY_BANK_DECIDED,
+  /**
+   * A correction revised the effective amounts of earlier money facts of an order, listed in the
+   * details; correcting a move between two orders records one event on each.
+   */
   JOB_ORDER_MONEY_CORRECTED,
+  /**
+   * The same person's purpose-bound aUEC moved fee-free to another order: one event on the source
+   * order (kind {@code PURPOSE_OUTFLOW}) and one on the destination (kind {@code PURPOSE_INFLOW}).
+   */
   JOB_ORDER_MONEY_REASSIGNED,
+  /**
+   * The order's responsible writer named, linked, re-linked or merged an aUEC holder; the holder's
+   * recorded money facts stay unchanged.
+   */
   JOB_ORDER_MONEY_HOLDER_IDENTITY_CHANGED,
+  /**
+   * A requester recipient of an aUEC order was designated (an account, a holder, an accountless
+   * name or a Bank account), retired, or corrected to another identity.
+   */
   JOB_ORDER_MONEY_RECIPIENT_CHANGED,
+  /**
+   * A web writer changed an aUEC order's target amount, which can complete or reopen the order; the
+   * details carry the previous and the new target.
+   */
   JOB_ORDER_MONEY_TARGET_CHANGED,
   /** A member changed an aUEC order's target through an exchange client (REQ-OXCH-007). */
   JOB_ORDER_TARGET_CHANGED_VIA_CLIENT,

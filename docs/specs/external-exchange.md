@@ -3475,7 +3475,7 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 
 **Code:** `ExchangeOrgStockWriteService`, `ExchangeOrgStockRoster`, `ExchangeOrgStockTargets`,
 `ExchangeLotCatalogue`, `PoolEntryCommands` / `InventoryPoolEntryCommands`,
-`InventoryItemService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
+`InventoryAllocationService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
 `#orgStockMembers` / `#orgStockTargets`, `ExchangeChangeSetController#orgStockChanges`,
 `ExchangeController#orgStockMembers` / `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
 capability, the roster, `book-in` and `book-out` built (#2589); `sell`, the moves, `note` and

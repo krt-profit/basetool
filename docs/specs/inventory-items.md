@@ -129,8 +129,8 @@ requirements — the gates are parallel, not a replacement. The orphaned-link wa
   Σ ≤ amount enforced (422 on violation).
 - [ ] An item earmark whose order no longer requests the gameItem is flagged orphaned.
 
-**Enforced by:** `InventoryItemServiceAllocationTest` item cases · **Code:**
-`InventoryItemService`, `EarmarkTargets.JobOrders` (`JobOrderEarmarkTargets`),
+**Enforced by:** `InventoryAllocationServiceTest` item cases · **Code:**
+`InventoryAllocationService`, `EarmarkTargets.JobOrders` (`JobOrderEarmarkTargets`),
 `JobOrderItemService.requiredGameItemIds`,
 `JobOrderQueryService` · **Issues:** —
 
