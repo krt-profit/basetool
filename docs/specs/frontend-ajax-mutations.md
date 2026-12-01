@@ -1403,7 +1403,7 @@ is the same either way. Covered topics and their section whitelists:
 | `mission-templates:{orgUnitId}` | list (REQ-MISSION-035) | no | `GET /api/v1/mission-templates?owningOrgUnitId={orgUnitId}` (same gate as the template list) |
 | `hangar-units` (global)  | ships (the unit tab across every unit the viewer sees, ADR-0260)                                                              | no            | authenticated (each viewer re-pulls its own scoped overview)                                          |
 | `blueprints:{userId}`    | list                                                                                                                          | no            | the member whose id it is, and nobody else (local check against the socket's subject, fails closed)   |
-| `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads) |
+| `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007) |
 | `catalogue-admin` (global) | starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016), loaner-revisions, loaner-texts, loaner-pairs (the tabs „Revisionen", „Texte" and „Paare" of the page „Loaner-Matrix", REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-040) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution, after an APPLY, and with all three loaner sections after a read of the RSI loaner article, a text mapping, a pair override, a change of the revision in force, a ship-type merge, and a concept-ship override or P4K write that changed what the tabs show, REQ-HANGAR-040) |
 
 Mission template lifecycle changes publish the `list` invalidation after commit. The editor stays
@@ -1415,7 +1415,10 @@ item-reference replacements, `JobOrderItemReassignment` publishes `items`, `item
 receivers fetch current rows and their optimistic-lock versions; ordinary browser mutations use
 the same room. This shared publication ownership does not widen subscribe authorization. The
 `catalogue` room refreshes source facts and recipes after committed source writes; its consumers
-evict synced frontend reference caches before notifying browser receivers (ADR-0349).
+evict synced frontend reference caches before notifying browser receivers (ADR-0349). An admin's
+ship-type or manufacturer visibility change on `/ship-data` announces it after the commit too
+(`CatalogueLiveSync`), so the hangar, mission and template pickers on every frontend instance offer
+the new set at once and the open hangar pages re-pull.
 
 A ship leaving its mission units makes the backend a writer into `mission:{id}` too: after the
 commit `MissionUnitShipRelease` publishes `crew` for every mission whose unit lost the ship — a

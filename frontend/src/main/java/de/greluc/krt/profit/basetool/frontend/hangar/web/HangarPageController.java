@@ -827,20 +827,4 @@ public class HangarPageController {
   private static boolean isBlank(String value) {
     return value == null || value.isBlank();
   }
-
-  @Contract("null -> null")
-  @Nullable
-  private Long parseLong(Object o) {
-    if (o == null) {
-      return null;
-    }
-    try {
-      if (o instanceof Number number) {
-        return number.longValue();
-      }
-      return Long.parseLong(o.toString());
-    } catch (NumberFormatException _) {
-      return null;
-    }
-  }
 }

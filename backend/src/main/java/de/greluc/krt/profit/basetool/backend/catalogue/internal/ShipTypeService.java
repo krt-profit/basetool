@@ -51,6 +51,7 @@ public class ShipTypeService {
   private final ShipTypeRepository shipTypeRepository;
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
+  private final CatalogueLiveSync catalogueLiveSync;
 
   /**
    * Pages the ship types of a listing (REQ-P4K-080); cached.
@@ -116,7 +117,8 @@ public class ShipTypeService {
 
   /**
    * Flips the {@code hidden} flag on a ship type. Evicts the full ship-type cache so the next read
-   * sees the new state immediately.
+   * sees the new state immediately, and announces the global catalogue room after the commit so
+   * every frontend instance drops its ship-type catalogues.
    *
    * @param id ship type primary key
    * @param hidden new flag value
@@ -133,6 +135,8 @@ public class ShipTypeService {
         shipType.getName(),
         null,
         AuditDetails.of("hidden", hidden));
-    return shipTypeRepository.save(shipType);
+    ShipType saved = shipTypeRepository.save(shipType);
+    catalogueLiveSync.announceAfterCommit();
+    return saved;
   }
 }

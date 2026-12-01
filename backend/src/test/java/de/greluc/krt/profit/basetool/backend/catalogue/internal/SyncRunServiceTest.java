@@ -81,7 +81,7 @@ class SyncRunServiceTest {
             progress,
             new SimpleMeterRegistry(),
             liveSync,
-            catalogueUpdates,
+            new CatalogueLiveSync(catalogueUpdates),
             auditRecorder,
             new RecordingTransactionManager());
   }
@@ -434,7 +434,7 @@ class SyncRunServiceTest {
             progress,
             restoredMetrics,
             liveSync,
-            catalogueUpdates,
+            new CatalogueLiveSync(catalogueUpdates),
             auditRecorder,
             new RecordingTransactionManager());
 

@@ -32,7 +32,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.platform.api.RestClientConfig;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
@@ -71,7 +70,7 @@ class ScWikiClientRunHistoryTest {
   @Mock private ItemReconciliationService reconciliation;
   @Mock private AdminDashboardLiveSync dashboard;
   @Mock private AuditRecorder audit;
-  @Mock private LiveSyncPublisher catalogue;
+  @Mock private CatalogueLiveSync catalogue;
   @Mock private ObjectProvider<ScWikiItemSyncService> self;
 
   private final SyncRunProgress progress = new SyncRunProgress();

@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerCatalogueSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
@@ -128,7 +129,7 @@ class P4kImportJobRunnerTest {
             jobService,
             importService,
             new P4kPreviewReportCodec(JsonMapper.builder().build()),
-            new P4kCatalogueChange(cacheEvictionService, catalogueUpdates),
+            new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(catalogueUpdates)),
             JsonMapper.builder().build(),
             authHelperService,
             syncCoordinator,

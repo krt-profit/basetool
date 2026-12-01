@@ -99,7 +99,7 @@ class ShipTypeConceptOverrideServiceTest {
                 grantsLock,
                 adminLiveSync,
                 new CatalogueLoanersLiveSync(liveSyncPublisher)),
-            liveSyncPublisher);
+            new CatalogueLiveSync(liveSyncPublisher));
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any(), any()))
         .thenReturn(LoanerGrantOutcome.NONE);

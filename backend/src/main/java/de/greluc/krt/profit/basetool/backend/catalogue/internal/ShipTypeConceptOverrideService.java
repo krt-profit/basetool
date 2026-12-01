@@ -34,9 +34,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptMarkRecorder.MovedMark;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +61,7 @@ public class ShipTypeConceptOverrideService {
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
   private final CatalogueTriggerEffects triggerEffects;
-  private final LiveSyncPublisher liveSyncPublisher;
+  private final CatalogueLiveSync catalogueLiveSync;
 
   /**
    * Sets a ship type's concept-ship override. The request names the override it wants, so a request
@@ -108,9 +105,7 @@ public class ShipTypeConceptOverrideService {
         after.getName(),
         null,
         loaners.addTo(AuditDetails.of("from", from.name()).with("to", state.name())));
-    liveSyncPublisher.publishAfterCommit(
-        LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE),
-        List.of(P4kCatalogueChange.CATALOGUE_SECTION));
+    catalogueLiveSync.announceAfterCommit();
     return shipTypeMapper.toDto(after);
   }
 

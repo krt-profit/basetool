@@ -50,6 +50,7 @@ public class ManufacturerService {
   private final ManufacturerRepository manufacturerRepository;
   private final ManufacturerMapper manufacturerMapper;
   private final AuditRecorder auditRecorder;
+  private final CatalogueLiveSync catalogueLiveSync;
 
   /**
    * Returns a cached, paged manufacturer list.
@@ -93,7 +94,9 @@ public class ManufacturerService {
   }
 
   /**
-   * Sets the {@code hidden} flag on a manufacturer and evicts the manufacturer cache.
+   * Sets the {@code hidden} flag on a manufacturer, evicts the manufacturer cache and announces the
+   * global catalogue room after the commit so every frontend instance drops its manufacturer
+   * catalogues.
    *
    * @param id manufacturer primary key
    * @param hidden new flag value
@@ -110,6 +113,8 @@ public class ManufacturerService {
         manufacturer.getName(),
         null,
         AuditDetails.of("hidden", hidden));
-    return manufacturerRepository.save(manufacturer);
+    Manufacturer saved = manufacturerRepository.save(manufacturer);
+    catalogueLiveSync.announceAfterCommit();
+    return saved;
   }
 }

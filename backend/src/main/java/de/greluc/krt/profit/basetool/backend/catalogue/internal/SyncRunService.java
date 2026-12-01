@@ -24,14 +24,10 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -58,7 +54,7 @@ public class SyncRunService {
   private final SyncRunProgress progress;
   private final MeterRegistry registry;
   private final AdminDashboardLiveSync liveSync;
-  private final LiveSyncPublisher catalogueUpdates;
+  private final CatalogueLiveSync catalogueLiveSync;
   private final AuditRecorder auditRecorder;
   private final TransactionTemplate transaction;
   private final ConcurrentHashMap<RunKey, AtomicLong> active = new ConcurrentHashMap<>();
@@ -74,7 +70,7 @@ public class SyncRunService {
    * @param progress calling-thread counters
    * @param registry bounded outcome and freshness metrics
    * @param liveSync notifies connected administration dashboards
-   * @param catalogueUpdates notifies member catalogue views after committed source writes
+   * @param catalogueLiveSync notifies member catalogue views after committed source writes
    * @param auditRecorder records the {@code CATALOGUE} summary of each finished run
    * @param transactionManager application transaction manager
    */
@@ -83,14 +79,14 @@ public class SyncRunService {
       SyncRunProgress progress,
       MeterRegistry registry,
       AdminDashboardLiveSync liveSync,
-      LiveSyncPublisher catalogueUpdates,
+      CatalogueLiveSync catalogueLiveSync,
       AuditRecorder auditRecorder,
       @NotNull PlatformTransactionManager transactionManager) {
     this.repository = repository;
     this.progress = progress;
     this.registry = registry;
     this.liveSync = liveSync;
-    this.catalogueUpdates = catalogueUpdates;
+    this.catalogueLiveSync = catalogueLiveSync;
     this.auditRecorder = auditRecorder;
     transaction = new TransactionTemplate(transactionManager);
     transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -228,8 +224,7 @@ public class SyncRunService {
       recordSummary(run);
       liveSync.syncStatusChanged();
       if (key.aggregate() == SyncAggregate.CATALOGUE && snapshot.getApplied() > 0) {
-        catalogueUpdates.publishAfterCommit(
-            LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE), List.of("catalogue"));
+        catalogueLiveSync.announceAfterCommit();
       }
     });
     registry

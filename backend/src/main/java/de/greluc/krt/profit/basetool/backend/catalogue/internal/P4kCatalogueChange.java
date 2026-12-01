@@ -19,10 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -41,11 +38,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class P4kCatalogueChange {
 
-  /** The one section of the global catalogue room. */
-  static final String CATALOGUE_SECTION = "catalogue";
-
   private final MasterDataCacheEvictionService cacheEvictionService;
-  private final LiveSyncPublisher publisher;
+  private final CatalogueLiveSync catalogueLiveSync;
 
   /** Evicts the P4K-written caches, then publishes the catalogue event. */
   public void announce() {
@@ -65,7 +59,6 @@ public class P4kCatalogueChange {
   /** Evicts before publishing, so a receiver that re-reads on the event reads past the caches. */
   private void evictAndPublish() {
     cacheEvictionService.evictP4kSyncedMasterData();
-    publisher.publish(
-        LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE), List.of(CATALOGUE_SECTION));
+    catalogueLiveSync.announceNow();
   }
 }
