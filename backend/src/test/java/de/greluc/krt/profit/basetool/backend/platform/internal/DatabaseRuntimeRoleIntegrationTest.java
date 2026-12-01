@@ -22,10 +22,10 @@ package de.greluc.krt.profit.basetool.backend.platform.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.InitScriptPostgres;
 import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationCommand;
 import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrations;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
-import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +48,6 @@ import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
@@ -64,9 +63,6 @@ import org.testcontainers.utility.MountableFile;
 @Timeout(300)
 class DatabaseRuntimeRoleIntegrationTest {
 
-  private static final Path INIT_SCRIPTS = Path.of("../docker/postgres/initdb");
-  private static final List<String> INIT_SCRIPT_NAMES =
-      List.of("10-service-owner.sql", "20-backend-extensions.sql", "30-backend-runtime-role.sql");
   private static final Path RUNTIME_ROLE_SCRIPT = Path.of("../scripts/db-runtime-role.sql");
   private static final String RUNTIME_ROLE_SCRIPT_IN_CONTAINER = "/tmp/db-runtime-role.sql";
   private static final String OWNER = "basetool_backend";
@@ -91,11 +87,19 @@ class DatabaseRuntimeRoleIntegrationTest {
   private static final String INSTALLED_BY =
       "SELECT string_agg(DISTINCT installed_by, ',') FROM flyway_schema_history";
 
-  @Container private static final PostgreSQLContainer POSTGRES = postgres();
+  private static final InitScriptPostgres.Login OWNER_LOGIN =
+      new InitScriptPostgres.Login(OWNER, OWNER_PASSWORD);
+
+  @Container
+  private static final PostgreSQLContainer POSTGRES =
+      InitScriptPostgres.withRuntimeRole(
+              OWNER_LOGIN, new InitScriptPostgres.Login(APP, APP_PASSWORD))
+          .withCopyFileToContainer(
+              MountableFile.forHostPath(RUNTIME_ROLE_SCRIPT), RUNTIME_ROLE_SCRIPT_IN_CONTAINER);
 
   @BeforeAll
   static void migrateAsTheOwnerRole() {
-    assertThat(DatabaseMigrationCommand.run(dataSourceArguments(POSTGRES.getJdbcUrl()))).isZero();
+    assertThat(InitScriptPostgres.migrateAsOwner(POSTGRES, OWNER_LOGIN)).isZero();
   }
 
   @Test
@@ -244,34 +248,6 @@ class DatabaseRuntimeRoleIntegrationTest {
     }
   }
 
-  private static PostgreSQLContainer postgres() {
-    PostgreSQLContainer container =
-        new PostgreSQLContainer(
-                DockerImageName.parse(TestImages.POSTGRES).asCompatibleSubstituteFor("postgres"))
-            .withEnv("DB_OWNER_USER", OWNER)
-            .withEnv("DB_OWNER_PASSWORD", OWNER_PASSWORD)
-            .withEnv("DB_APP_USER", APP)
-            .withEnv("DB_APP_PASSWORD", APP_PASSWORD)
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(RUNTIME_ROLE_SCRIPT), RUNTIME_ROLE_SCRIPT_IN_CONTAINER)
-            .withCommand(
-                "postgres", "-c", "fsync=off", "-c", "shared_preload_libraries=pg_stat_statements");
-    for (String script : INIT_SCRIPT_NAMES) {
-      container.withCopyFileToContainer(
-          MountableFile.forHostPath(INIT_SCRIPTS.resolve(script)),
-          "/docker-entrypoint-initdb.d/" + script);
-    }
-    return container;
-  }
-
-  private static String[] dataSourceArguments(String url) {
-    return new String[] {
-      "--spring.datasource.url=" + url,
-      "--spring.datasource.username=" + OWNER,
-      "--spring.datasource.password=" + OWNER_PASSWORD
-    };
-  }
-
   private static Flyway flyway(String url, String user, String password) {
     return DatabaseMigrations.configure().dataSource(url, user, password).load();
   }
@@ -290,7 +266,7 @@ class DatabaseRuntimeRoleIntegrationTest {
         Statement sql = superuser.createStatement()) {
       sql.execute("CREATE DATABASE " + database);
     }
-    for (String script : INIT_SCRIPT_NAMES) {
+    for (String script : InitScriptPostgres.BACKEND_INIT_SCRIPTS) {
       ExecResult result =
           POSTGRES.execInContainer(
               "psql",
@@ -303,7 +279,7 @@ class DatabaseRuntimeRoleIntegrationTest {
               "-d",
               database,
               "-f",
-              "/docker-entrypoint-initdb.d/" + script);
+              InitScriptPostgres.INIT_DIRECTORY + script);
       assertThat(result.getExitCode()).as(script + ": " + result.getStderr()).isZero();
     }
     return urlOf(database);

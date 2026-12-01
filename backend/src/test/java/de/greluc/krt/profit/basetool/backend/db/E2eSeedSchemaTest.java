@@ -23,8 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationCommand;
-import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
+import de.greluc.krt.profit.basetool.backend.InitScriptPostgres;
 import de.greluc.krt.profit.basetool.testsupport.e2e.E2eStackSeed;
 import java.io.IOException;
 import java.sql.Connection;
@@ -32,7 +31,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -45,8 +43,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
-import org.testcontainers.utility.MountableFile;
 
 /**
  * Every SQL seed of the E2E stack applies to the migrated schema the way the stack runs it
@@ -68,18 +64,11 @@ import org.testcontainers.utility.MountableFile;
 @Timeout(300)
 class E2eSeedSchemaTest {
 
-  private static final String INIT_SCRIPTS = "../docker/postgres/initdb/";
+  private static final InitScriptPostgres.Login OWNER =
+      new InitScriptPostgres.Login("basetool_backend_e2e", "e2e-seed-owner-thr0waway-pw");
 
-  private static final List<String> INIT_SCRIPT_NAMES =
-      List.of("10-service-owner.sql", "20-backend-extensions.sql", "30-backend-runtime-role.sql");
-
-  private static final String OWNER = "basetool_backend_e2e";
-
-  private static final String OWNER_PASSWORD = "e2e-seed-owner-thr0waway-pw";
-
-  private static final String APP = "basetool_backend_app_e2e";
-
-  private static final String APP_PASSWORD = "e2e-seed-app-thr0waway-pw";
+  private static final InitScriptPostgres.Login APP =
+      new InitScriptPostgres.Login("basetool_backend_app_e2e", "e2e-seed-app-thr0waway-pw");
 
   private static final String MAINTENANCE_DATABASE = "postgres";
 
@@ -89,16 +78,13 @@ class E2eSeedSchemaTest {
 
   private static final AtomicInteger COPIES = new AtomicInteger();
 
-  @Container private static final PostgreSQLContainer POSTGRES = postgres();
+  @Container
+  private static final PostgreSQLContainer POSTGRES =
+      InitScriptPostgres.withRuntimeRole(OWNER, APP);
 
   @BeforeAll
   static void migrateAsTheOwnerAndSeedTheStackBase() throws Exception {
-    assertThat(
-            DatabaseMigrationCommand.run(
-                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-                "--spring.datasource.username=" + OWNER,
-                "--spring.datasource.password=" + OWNER_PASSWORD))
-        .isZero();
+    assertThat(InitScriptPostgres.migrateAsOwner(POSTGRES, OWNER)).isZero();
     assertThat(E2eSeedFiles.names())
         .as("the scripts of E2eStackSeed.SQL_SEEDS in %s", E2eSeedFiles.DIRECTORY)
         .containsAll(E2eStackSeed.SQL_SEEDS);
@@ -183,24 +169,6 @@ class E2eSeedSchemaTest {
     }
   }
 
-  private static PostgreSQLContainer postgres() {
-    PostgreSQLContainer container =
-        new PostgreSQLContainer(
-                DockerImageName.parse(TestImages.POSTGRES).asCompatibleSubstituteFor("postgres"))
-            .withEnv("DB_OWNER_USER", OWNER)
-            .withEnv("DB_OWNER_PASSWORD", OWNER_PASSWORD)
-            .withEnv("DB_APP_USER", APP)
-            .withEnv("DB_APP_PASSWORD", APP_PASSWORD)
-            .withCommand(
-                "postgres", "-c", "fsync=off", "-c", "shared_preload_libraries=pg_stat_statements");
-    for (String script : INIT_SCRIPT_NAMES) {
-      container.withCopyFileToContainer(
-          MountableFile.forHostPath(INIT_SCRIPTS + script),
-          "/docker-entrypoint-initdb.d/" + script);
-    }
-    return container;
-  }
-
   /**
    * Gives every account the stack signs in the {@code app_user} row its first sign-in leaves.
    *
@@ -233,7 +201,7 @@ class E2eSeedSchemaTest {
               + " TEMPLATE "
               + POSTGRES.getDatabaseName()
               + " OWNER "
-              + OWNER);
+              + OWNER.user());
     }
     return new DatabaseCopy(name);
   }
