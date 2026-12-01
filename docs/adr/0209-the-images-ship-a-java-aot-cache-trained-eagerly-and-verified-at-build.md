@@ -1,6 +1,6 @@
 # ADR-0209 — The images ship a Java AOT cache, trained on an eager context refresh and verified at build time
 
-- **Status:** Accepted — amended 2026-09-23 (Amendment 1: the training run unsets the release builder's `OTEL_*` variables and stores no machine code) and 2026-10-31 (Amendment 2: the machine-code check refuses every code-cache report but the empty one)
+- **Status:** Accepted — amended 2026-09-23 (Amendment 1: the training run unsets the release builder's `OTEL_*` variables and stores no machine code), 2026-10-31 (Amendment 2: the machine-code check refuses every code-cache report but the empty one) and 2026-12-01 (Amendment 3: JDK 27's class-linking cache drops the built-in loaders' parallel-capable registration; the cache keeps class linking)
 - **Date:** 2026-09-23
 - **Deciders:** @greluc (IMG-MOD-11, IMG-PERF-12, IMG-CI-13 and IMG-SIMP-14 approved with the
   improvement audit of 2026-09-22; "adopt the AOT cache only if readiness is not worse")
@@ -222,3 +222,58 @@ still writes none.
 
 Rejected: matching only `Loaded N AOT code entries` (a renamed message would pass unseen), and
 pinning the base image to 25.0.4.1 (holds back the October security patch for a log line).
+
+## Amendment 3 (2026-12-01) — JDK 27 drops the built-in loaders' parallel-capable registration, and the cache keeps class linking
+
+Since the move to Java 27 ([ADR-0398](0398-the-stack-leaves-the-java-25-lts-for-java-27.md)), every
+start of each app logs one warning from Tomcat:
+`Registration of org.apache.catalina.loader.ParallelWebappClassLoader as capable of loading classes in parallel failed`.
+Production Loki shows it once per start and app on every start since the Java 27 rollout
+(2026-11-21), and on none of the roughly fifty starts per app under Java 25 from 2026-11-02 to
+2026-11-21, which ran the same kind of cache.
+
+**The cause is a JDK defect in the cache**, not Tomcat, Spring Boot or the entrypoint. With AOT
+class linking — the default of `-XX:AOTCacheOutput` — JDK 27 restores `SecureClassLoader`,
+`BuiltinClassLoader` and the app and platform loaders as AOT-initialized classes
+(`-Xlog:class+init` prints `(aot-inited)`), so their static initializers, which register each of
+them as parallel capable, do not run at startup. `ClassLoader$ParallelLoaders`, the registry, is
+initialized at startup as usual and then holds only `ClassLoader`. `registerAsParallelCapable()`
+succeeds only when the superclass is registered, so it fails for every `URLClassLoader` subclass
+created at run time: Tomcat's `ParallelWebappClassLoader`, whose static initializer logs the
+warning, and Spring Boot's `TomcatEmbeddedWebappClassLoader` below it. A twenty-line probe shows it
+on the image's Temurin 27.0.1.1+4 and on Temurin 27+35: under the cache even
+`new URLClassLoader(…)` reports itself not parallel capable; without a cache, with a cache created
+with `-XX:-AOTClassLinking`, and on JDK 25 with a cache, it does. The JDK change that AOT-initializes
+these classes is most likely JDK-8350550 (JDK 26). Reported upstream as
+[adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597), tracked
+in #3893.
+
+**The effect** is a coarser lock: the embedded webapp class loader, the context class loader of
+every request thread, takes its own monitor for each load instead of a per-class lock, so loads
+through it run one at a time. The archived built-in loaders keep their per-class locks; only
+loaders created at run time are affected.
+
+Measured inside each image with its entrypoint's flags and the training stubs, `--cpus 2`,
+`spring.context.exit=onRefresh`, wall time inside the container, the variants interleaved, median:
+
+| Image   | Shipped cache | Cache without class linking | No cache | Runs per variant |
+|---------|--------------:|----------------------------:|---------:|-----------------:|
+| backend |        13.1 s |                      14.7 s |   17.8 s |                5 |
+| ingest  |        2.15 s |                      2.95 s |   4.25 s |                7 |
+
+Only the shipped cache logs the warning.
+
+**Decision (@greluc): the cache keeps AOT class linking, and the warning stays visible until a
+Temurin update fixes the defect.** Training without class linking would remove the warning and
+restore the parallel loader, but costs 1.6 s per backend start and 0.8 s per ingest start in every
+deploy's restart window — a third of the cache's gain — for a lock that, once the application is
+warm, guards lookups of classes it has already loaded. The logger is not pinned: the line is the
+visible sign that the defect is still there. Every Temurin bump re-checks it
+([`monitoring/README.md`](../../monitoring/README.md), *After a Temurin bump: re-check the AOT-cache
+class-loader defect*); when the line is gone, #3893 closes and this amendment records the fixing
+version.
+
+Rejected: training with `-XX:-AOTClassLinking` (the cost above); pinning the
+`org.apache.catalina.loader.ParallelWebappClassLoader` logger to `ERROR` (hides a live defect and
+the moment it is fixed); re-registering the loaders reflectively under
+`--add-opens java.base/java.lang=ALL-UNNAMED` (reaches into JDK internals to silence a log line).
