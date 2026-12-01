@@ -348,5 +348,14 @@ public final class MetricNames {
    */
   public static final String DATABASE_LOGIN_SUPERUSER = "basetool.database.login.superuser";
 
+  /**
+   * Gauge {@code basetool_database_login_owns_schema} — {@code 1} while the backend's database
+   * login owns, or may act as the owner of, its database, the {@code public} schema or an object in
+   * it, {@code 0} while it is the runtime role that owns nothing (REQ-DATA-051).
+   *
+   * <p>Read once at startup. Untagged (REQ-OBS-011).
+   */
+  public static final String DATABASE_LOGIN_OWNS_SCHEMA = "basetool.database.login.owns.schema";
+
   private MetricNames() {}
 }

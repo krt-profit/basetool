@@ -277,6 +277,12 @@ not happened.
   export), step 11 (OTP for `Admin`, in the browser flow **and** the Discord post-login flow) and
   step 12 (the session windows). Every step is an owner-only write against the production realm;
   the runbook's status table is the record.
+- **Administration depends on the realm's `amr` claim** (ADR-0427). The backend grants the stored
+  `Admin` only to a token whose `amr` lists `otp`. A realm change that drops the AMR mapper or the
+  OTP references fails safe — every admin keeps their member rights, loses `Admin` and sees the
+  step-up notice — but stops administration until the realm is repaired; the first release with
+  the rule waits for the realm run ([`deployment.md` → *Admin needs the second factor in the
+  token*](../deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427)).
 - **Two realms agree only while someone runs the provisioner.** `scripts/provision-keycloak-realm.py`
   (ADR-0202) encodes production's realm shape, but nothing runs it on a schedule and nothing compares
   the realms automatically: a hand edit on either side drifts until the next
@@ -320,10 +326,14 @@ not happened.
   create roles, read the other databases and run `COPY … TO PROGRAM` in the database container.
   REQ-DATA-050 / ADR-0428 ship non-superuser owner roles; each existing host needs the one-time
   hand-over before the release applies
-  ([`deployment.md` → *Service database logins*](../deployment.md#service-database-logins)). Left
-  behind on purpose: the owner role is also the backend's runtime login, so it can still change or
-  drop its own schema; a DML-only runtime role with a separate migration step is the decided next
-  step.
+  ([`deployment.md` → *Service database logins*](../deployment.md#service-database-logins)).
+  REQ-DATA-051 / ADR-0429 then move the serving backend to a runtime role that owns nothing, with
+  Flyway in a one-shot step as the owner role; each existing host needs the runtime role and its
+  grants before that release applies
+  ([`deployment.md` → *Backend runtime login and migration step*](../deployment.md#backend-runtime-login-and-migration-step)).
+  Left behind on purpose: Keycloak still logs in as the role that owns its schema, because Liquibase
+  migrates inside Keycloak at every start; and the backend's runtime role can still change every
+  row, `flyway_schema_history` included, which only a restore undoes.
 
 ## 11.7a Accepted risks of the exchange API
 

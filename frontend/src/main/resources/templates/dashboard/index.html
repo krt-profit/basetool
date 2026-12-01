@@ -26,6 +26,8 @@
         <th:block th:replace="~{dashboard/fragments/controls :: customise}"></th:block>
     </div>
 
+    <th:block th:replace="~{kernel/fragments/admin-step-up :: notice}"></th:block>
+
     <div class="dash-hint" role="note" hidden data-dashboard-hint data-testid="dashboard-hint"
          th:if="${dashboard.mode().name() != 'ADMIN' and dashboard.loaded() and !dashboard.customised() and navigationFavourites.keys().isEmpty()}">
         <p class="m-0" th:text="#{dashboard.hint}">Mit „Anpassen“ stellst du dein Dashboard zusammen.</p>

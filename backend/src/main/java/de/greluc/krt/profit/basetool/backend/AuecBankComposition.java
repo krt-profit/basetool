@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend;
 
 import de.greluc.krt.profit.basetool.backend.bank.api.BankAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankAccountRight;
+import de.greluc.krt.profit.basetool.backend.bank.api.BankActor;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankActors;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedAccountOptions;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedAttempt;
@@ -105,9 +106,9 @@ class AuecBankComposition implements JobOrderBankPort, BankLinkedEffectHandler {
   }
 
   private boolean canViewAccount(UUID accountId, @Nullable UUID pin) {
-    return access
-        .accessTo(actors.of(auth.currentUserId().orElse(null)), accountId, pin)
-        .has(BankAccountRight.VIEW);
+    BankActor caller =
+        actors.ofCaller(auth.currentUserId().orElse(null), auth.adminSecondFactorRequired());
+    return access.accessTo(caller, accountId, pin).has(BankAccountRight.VIEW);
   }
 
   @Override

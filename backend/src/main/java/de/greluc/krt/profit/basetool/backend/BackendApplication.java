@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationCommand;
+import java.util.Arrays;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -39,9 +41,16 @@ public class BackendApplication {
    * Standard Spring Boot main; delegates to {@link SpringApplication#run(Class, String...)} with
    * this class as the primary source.
    *
+   * <p>With the first argument {@value DatabaseMigrationCommand#ARGUMENT} it runs the one-shot
+   * migration step instead and exits with its code (REQ-DATA-051).
+   *
    * @param args command-line arguments forwarded to Spring Boot
    */
   public static void main(String[] args) {
-    SpringApplication.run(BackendApplication.class, args);
+    if (DatabaseMigrationCommand.isRequested(args)) {
+      System.exit(DatabaseMigrationCommand.run(Arrays.copyOfRange(args, 1, args.length)));
+    } else {
+      SpringApplication.run(BackendApplication.class, args);
+    }
   }
 }

@@ -71,7 +71,11 @@ keeps `offline_access` in `default-roles-basetool` and mapped on the
 clients' offline sessions (ADR-0202 amendment 5; without the composite their device login is
 refused `400 not_allowed`), and it offers the scope to no other client: `offline_access` is
 withheld from `basetool-frontend`, `backend-service`, `basetool-ingest-gateway` and `grafana`, and
-it is no realm default client scope. Procedure:
+it is no realm default client scope. It gives `basetool-frontend` the `amr` mapper
+(`oidc-amr-mapper`, access token only), which names a login's second factor once hardening step 11
+has marked every OTP Form with the reference `otp` (REQ-SEC-082; order on production and testing:
+[`deployment.md` → *Admin OTP in the access token*](../deployment.md#admin-otp-in-the-access-token-amr)).
+Procedure:
 [`INGEST_KEYCLOAK_SETUP.md` → *New or out-of-date realm*](../archive/INGEST_KEYCLOAK_SETUP.md#new-or-out-of-date-realm-run-the-provisioner);
 the kcadm session it needs on production: [below](#runbook--a-kcadm-session-on-the-production-container).
 
@@ -109,6 +113,15 @@ not hand-edit the output, and do not cross-contaminate it with this reference.
 > did before the e2e realm was generated with client scopes; the emitted claim is identical. Changing
 > the mapper here breaks every e2e test with a 401 — `E2eAudienceEnforcementParityTest` fails first
 > with an explanation.
+
+> **One thing they deliberately differ in: `amr`.** The backend grants the stored `Admin` only to a
+> token whose `amr` lists `otp` (REQ-SEC-082, ADR-0427). Production's `basetool-frontend` carries the
+> `amr` mapper, which names `otp` only after a login that answered an OTP Form. The generated test
+> realms' `basetool-frontend` carries the provisioner's hardcoded `amr: ["otp"]` instead
+> (`amr-hardcoded-otp`, added by the builder; `--check` fails without it), so their throwaway admins
+> sign in without a device and still reach the admin surfaces. The testing host's seed client
+> `basetool-seed` carries the same mapper, because its password grant runs no OTP Form. No
+> production client carries it: it would attest a factor nobody presented.
 
 ## Provenance & sanitization
 

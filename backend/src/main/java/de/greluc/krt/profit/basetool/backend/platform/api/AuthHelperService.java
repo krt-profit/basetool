@@ -132,6 +132,20 @@ public class AuthHelperService {
   }
 
   /**
+   * Returns whether the current authentication withholds the caller's stored {@code ADMIN} role
+   * because the token attests no second factor (REQ-SEC-082): it carries {@link
+   * Roles#ADMIN_SECOND_FACTOR_REQUIRED_MARKER}.
+   *
+   * @return {@code true} iff a sign-in with the second factor would grant the caller Admin
+   */
+  public boolean adminSecondFactorRequired() {
+    Authentication auth = rawAuthentication();
+    return auth != null
+        && auth.getAuthorities().stream()
+            .anyMatch(a -> Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER.equals(a.getAuthority()));
+  }
+
+  /**
    * Shortcut for {@link #hasReachableRole(String) hasReachableRole("ROLE_LOGISTICIAN")}. Because
    * the role hierarchy declares {@code ROLE_ADMIN > ROLE_LOGISTICIAN}, this returns {@code true}
    * for an admin and for a derived or granted logistician.

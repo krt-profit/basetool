@@ -725,7 +725,8 @@ worked example of a scripted device login.
 
 **See what runs and read the logs.** The services are `keycloak-dev`, `backend-dev`,
 `frontend-dev`, `ingest-dev` (the gateway), `db-backend-dev`, `db-keycloak-dev`,
-`redis-session-dev` and `redis-shared-dev`:
+`redis-session-dev` and `redis-shared-dev`, plus `backend-migrate-dev`, which applies the database
+migrations and exits before `backend-dev` starts:
 
 ```sh
 docker compose --env-file docker/sandbox/sandbox.env \

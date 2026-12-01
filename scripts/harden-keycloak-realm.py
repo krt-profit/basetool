@@ -12,18 +12,21 @@ test stays a console action: Keycloak mails the admin who runs it).
 Step 11: a browser-flow copy and a post-broker flow that demand an OTP of every holder of the
 Admin realm role, and their binding to the realm and to the Discord identity provider. The
 post-broker flow also carries a required "Allow access" step, so a brokered login of a user who
-is not an admin completes.
+is not an admin completes. Every OTP Form of the two flows carries the authenticator config that
+makes Keycloak's AMR mapper put `otp` into the `amr` claim for the SSO session's maximum lifespan.
 Step 12: the realm's SSO session windows, from keycloak/session-windows.json.
 
 Dry run by default (exit 2 when something is to do, 0 when the realm is in shape). --apply writes
 a rollback file first, then writes, then re-reads and fails unless the realm is in shape. It never
-deletes a flow; --rollback FILE puts the bound values back.
+deletes a flow; --rollback FILE puts the bound values and the OTP Forms' configs back.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shlex
@@ -53,6 +56,10 @@ ROLE_PROVIDER = "conditional-user-role"
 CREDENTIAL_PROVIDER = "conditional-credential"
 OTP_PROVIDER = "auth-otp-form"
 ALLOW_PROVIDER = "allow-access-authenticator"
+AMR_REFERENCE_KEY = "default.reference.value"
+AMR_MAX_AGE_KEY = "default.reference.maxAge"
+OTP_REFERENCE = "otp"
+OTP_REFERENCE_ALIAS_PREFIX = "amr-otp-"
 WINDOW_FIELDS = (
     "ssoSessionIdleTimeout",
     "ssoSessionMaxLifespan",
@@ -248,29 +255,49 @@ def siblings(executions: list[dict]) -> list[dict]:
 def sink_to_end(kc: HardenKcadm, block: Block) -> None:
     """Move the block behind everything else in its parent.
 
-    Keycloak puts a new entry in front. Behind the built-in second-factor step, the block's
-    credential condition sees the OTP that step already asked for and stays out of the way; in
-    front of it, an admin who has a device is asked twice.
+    Behind the built-in second-factor step, the block's credential condition sees the OTP that step
+    already asked for and stays out of the way; in front of it, an admin who has a device is asked
+    twice. Where Keycloak lists priorities, the block gets one above the highest: a "lower priority"
+    step swaps two priorities, which moves nothing when they are equal.
     """
     for _ in range(50):
-        entries = siblings(executions_of(kc, block.parent))
-        names = [entry.get("displayName") for entry in entries]
-        if block.name not in names or names[-1] == block.name:
+        executions = executions_of(kc, block.parent)
+        entries = siblings(executions)
+        found = next((e for e in entries if e.get("displayName") == block.name), None)
+        if found is None or block_is_last(executions, block):
             return
-        found = entries[names.index(block.name)]
-        kc.post(
-            f"authentication/executions/{quote(found['id'], safe='')}/lower-priority",
-            {},
-            f"'{block.name}' one place later in '{block.parent}'",
-        )
+        if all("priority" in entry for entry in entries):
+            kc.put(
+                f"authentication/flows/{quote(block.parent, safe='')}/executions",
+                {
+                    "id": found["id"],
+                    "requirement": found.get("requirement"),
+                    "priority": max(entry["priority"] for entry in entries) + 1,
+                },
+                f"'{block.name}' behind the other entries of '{block.parent}'",
+            )
+        else:
+            kc.post(
+                f"authentication/executions/{quote(found['id'], safe='')}/lower-priority",
+                {},
+                f"'{block.name}' one place later in '{block.parent}'",
+            )
         if kc.dry_run:
             return
 
 
 def block_is_last(executions: list[dict], block: Block) -> bool:
-    """Whether the block is the last entry of its parent."""
-    names = [entry.get("displayName") for entry in siblings(executions)]
-    return bool(names) and names[-1] == block.name
+    """Whether the block is the last entry of its parent, and by priority where Keycloak lists one.
+
+    Two entries of the same priority are listed in database order, so a tie is not last.
+    """
+    entries = siblings(executions)
+    if not entries or entries[-1].get("displayName") != block.name:
+        return False
+    priority = entries[-1].get("priority")
+    return priority is None or all(
+        entry.get("priority") is not None and entry["priority"] < priority for entry in entries[:-1]
+    )
 
 
 def block_problems(kc: HardenKcadm, block: Block, role: str) -> list[str]:
@@ -324,10 +351,15 @@ def block_problems(kc: HardenKcadm, block: Block, role: str) -> list[str]:
 
 
 def set_requirement(kc: HardenKcadm, parent_alias: str, execution: dict, requirement: str) -> None:
-    """Set the requirement of one execution of a flow."""
+    """Set the requirement of one execution of a flow and keep its place.
+
+    Keycloak 26 sets the priority from the same body, 0 when it names none, which ties the
+    execution with the first one of the flow and leaves their order to the database.
+    """
+    priority = {"priority": execution["priority"]} if "priority" in execution else {}
     kc.put(
         f"authentication/flows/{quote(parent_alias, safe='')}/executions",
-        {"id": execution["id"], "requirement": requirement},
+        {"id": execution["id"], "requirement": requirement, **priority},
         f"'{execution.get('displayName')}' -> {requirement}",
     )
 
@@ -478,6 +510,208 @@ def ensure_required_action(kc: HardenKcadm) -> None:
             f"enable {TOTP_ACTION}",
             merge=True,
         )
+
+
+def otp_reference() -> dict[str, str]:
+    """The OTP Form config that makes the AMR mapper emit `otp` for the active SSO session maximum.
+
+    Keycloak drops a reference from `amr` once its execution completed longer ago than the max age
+    (seconds), so an OTP proven at login stays in the claim for as long as the session may last.
+    """
+    max_age = load_windows("active")["ssoSessionMaxLifespan"]
+    return {AMR_REFERENCE_KEY: OTP_REFERENCE, AMR_MAX_AGE_KEY: str(max_age)}
+
+
+def with_parents(executions: list[dict], top: str) -> list[tuple[str, dict]]:
+    """Each entry of a flow's execution list with the alias of the flow that holds it.
+
+    Keycloak lists a sub-flow's own entries right after it, one `level` deeper, and names a sub-flow
+    by its alias.
+    """
+    parents = [top]
+    out = []
+    for execution in executions:
+        level = min(execution.get("level", 0), len(parents) - 1)
+        del parents[level + 1 :]
+        out.append((parents[level], execution))
+        if execution.get("authenticationFlow"):
+            parents.append(str(execution.get("displayName", "")))
+    return out
+
+
+def otp_forms(kc: HardenKcadm, flow_alias: str) -> list[tuple[str, dict]]:
+    """Every OTP Form of a flow at any depth with the flow holding it; empty for a missing flow."""
+    try:
+        executions = executions_of(kc, flow_alias)
+    except KcadmError:
+        return []
+    return [
+        (parent, execution)
+        for parent, execution in with_parents(executions, flow_alias)
+        if execution.get("providerId") == OTP_PROVIDER
+    ]
+
+
+def carries_reference(config: dict[str, str], wanted: dict[str, str]) -> bool:
+    """Whether an OTP Form's config already carries the wanted amr reference."""
+    return all(str(config.get(key)) == value for key, value in wanted.items())
+
+
+def otp_reference_problems(kc: HardenKcadm, flow_alias: str, wanted: dict[str, str]) -> list[str]:
+    """Every OTP Form of a flow whose config does not carry the wanted amr reference."""
+    problems = []
+    for parent, execution in otp_forms(kc, flow_alias):
+        live = config_of(kc, execution)
+        if carries_reference(live, wanted):
+            continue
+        state = (
+            f"names {live.get(AMR_REFERENCE_KEY) or '<nothing>'} for "
+            f"{live.get(AMR_MAX_AGE_KEY) or '0'} s"
+            if execution.get("authenticationConfig")
+            else "has no amr reference"
+        )
+        problems.append(
+            f"the OTP Form in '{parent}' {state}, wanted {wanted[AMR_REFERENCE_KEY]} for "
+            f"{wanted[AMR_MAX_AGE_KEY]} s"
+        )
+    return problems
+
+
+def ensure_otp_reference(kc: HardenKcadm, execution: dict, wanted: dict[str, str]) -> None:
+    """Give one OTP Form the amr reference, merged into the config it already has.
+
+    A new config is named after the execution, because Keycloak refuses a second config of the same
+    alias in a realm.
+    """
+    config_id = execution.get("authenticationConfig")
+    alias = f"{OTP_REFERENCE_ALIAS_PREFIX}{execution['id']}"
+    if not config_id:
+        kc.post(
+            f"authentication/executions/{quote(execution['id'], safe='')}/config",
+            {"alias": alias, "config": wanted},
+            "amr reference of an OTP Form",
+        )
+        return
+    live = kc.get(f"authentication/config/{quote(config_id, safe='')}") or {}
+    kc.put(
+        f"authentication/config/{quote(config_id, safe='')}",
+        {
+            "id": config_id,
+            "alias": live.get("alias") or alias,
+            "config": {**(live.get("config") or {}), **wanted},
+        },
+        "amr reference of an OTP Form",
+    )
+
+
+def ensure_otp_references(kc: HardenKcadm, flow_aliases: list[str], wanted: dict[str, str]) -> None:
+    """Give every OTP Form of the flows the amr reference it lacks, reading them as they are now."""
+    for flow_alias in flow_aliases:
+        for _parent, execution in otp_forms(kc, flow_alias):
+            if not carries_reference(config_of(kc, execution), wanted):
+                ensure_otp_reference(kc, execution, wanted)
+
+
+def plan_otp_references(
+    kc: HardenKcadm, flows: list[tuple[str, str]], blocks_change: bool
+) -> list[Change]:
+    """The amr-reference lines of step 11 and the write that runs after the blocks are built.
+
+    `flows` pairs each flow alias with the label the plan shows; `blocks_change` says a block is
+    built or repaired in this run, which can add an OTP Form that has no reference yet.
+    """
+    wanted = otp_reference()
+    changes = [
+        Change(f"+ {label}: {problem}", lambda: None)
+        for alias, label in flows
+        for problem in otp_reference_problems(kc, alias, wanted)
+    ]
+    if changes or blocks_change:
+        changes.append(
+            Change(
+                "  (set the amr reference on every OTP Form of these flows)",
+                lambda: ensure_otp_references(kc, [alias for alias, _ in flows], wanted),
+            )
+        )
+    return changes
+
+
+def otp_reference_snapshot(kc: HardenKcadm) -> list[dict]:
+    """Every OTP Form of the two flows with its config as it is now: the rollback basis."""
+    entries = []
+    for flow_alias in (BROWSER_FLOW, POST_BROKER_FLOW):
+        for parent, execution in otp_forms(kc, flow_alias):
+            config_id = execution.get("authenticationConfig")
+            config = (
+                kc.get(f"authentication/config/{quote(config_id, safe='')}") if config_id else None
+            )
+            entries.append(
+                {
+                    "flow": flow_alias,
+                    "parent": parent,
+                    "execution": execution["id"],
+                    "config": None
+                    if config is None
+                    else {"alias": config.get("alias"), "config": config.get("config") or {}},
+                }
+            )
+    return entries
+
+
+def rollback_otp_references(kc: HardenKcadm, entries: list[dict]) -> list[Change]:
+    """The writes that give each recorded OTP Form its config from the rollback file back.
+
+    An OTP Form that had no config loses the one it has now; an OTP Form the file does not list, as
+    in a block this script built later, keeps its config.
+    """
+    changes: list[Change] = []
+    live_by_flow: dict[str, dict[str, dict]] = {}
+    for entry in entries:
+        flow_alias = entry["flow"]
+        if flow_alias not in live_by_flow:
+            live_by_flow[flow_alias] = {e["id"]: e for _, e in otp_forms(kc, flow_alias)}
+        execution = live_by_flow[flow_alias].get(entry["execution"])
+        if execution is None:
+            continue
+        where = f"the OTP Form in '{entry['parent']}'"
+        before = entry.get("config")
+        config_id = execution.get("authenticationConfig")
+        if before is None:
+            if config_id:
+                changes.append(
+                    Change(
+                        f"- {where}: its config removed (it had none)",
+                        lambda cid=config_id, w=where: kc.delete(
+                            f"authentication/config/{quote(cid, safe='')}", f"config of {w}"
+                        ),
+                    )
+                )
+            continue
+        if not config_id:
+            changes.append(
+                Change(
+                    f"~ {where}: its config put back",
+                    lambda eid=execution["id"], b=before, w=where: kc.post(
+                        f"authentication/executions/{quote(eid, safe='')}/config",
+                        {"alias": b["alias"], "config": b["config"]},
+                        f"config of {w}",
+                    ),
+                )
+            )
+            continue
+        live = kc.get(f"authentication/config/{quote(config_id, safe='')}") or {}
+        if (live.get("config") or {}) != before["config"]:
+            changes.append(
+                Change(
+                    f"~ {where}: its config put back",
+                    lambda cid=config_id, b=before, w=where: kc.put(
+                        f"authentication/config/{quote(cid, safe='')}",
+                        {"id": cid, "alias": b["alias"], "config": b["config"]},
+                        f"config of {w}",
+                    ),
+                )
+            )
+    return changes
 
 
 def plan_forgot_password(kc: HardenKcadm, args: argparse.Namespace) -> Plan:
@@ -673,6 +907,7 @@ def plan_admin_otp(kc: HardenKcadm, args: argparse.Namespace) -> Plan:
         idp = kc.get(idp_path)
     except KcadmError:
         idp = None
+    pb_problems: list[str] = []
     if idp is None:
         plan.notes.append(
             f"identity provider '{args.idp_alias}' not found: the post-broker half "
@@ -713,6 +948,16 @@ def plan_admin_otp(kc: HardenKcadm, args: argparse.Namespace) -> Plan:
                     ),
                 )
             )
+    reference_flows = [(BROWSER_FLOW, "browser flow")]
+    if idp is not None:
+        reference_flows.append((POST_BROKER_FLOW, "post-broker flow"))
+    plan.changes += plan_otp_references(kc, reference_flows, bool(browser_problems or pb_problems))
+    wanted = otp_reference()
+    plan.notes.append(
+        f"Every OTP Form of these flows names '{wanted[AMR_REFERENCE_KEY]}' for "
+        f"{wanted[AMR_MAX_AGE_KEY]} s (the active SSO session maximum), so the access token's amr "
+        f"claim proves the second factor for the whole session"
+    )
     plan.notes.append(
         "Keep a second admin session open in another browser while this runs; "
         "after the bind an admin account cannot authenticate to kcadm any more"
@@ -748,6 +993,8 @@ def verify(kc: HardenKcadm, steps: set[str], args: argparse.Namespace) -> list[s
                 f"browser flow: {p}"
                 for p in block_problems(kc, browser_block(forms_alias), args.admin_role)
             ]
+        wanted = otp_reference()
+        problems += [f"browser flow: {p}" for p in otp_reference_problems(kc, BROWSER_FLOW, wanted)]
         try:
             idp = kc.get(f"identity-provider/instances/{quote(args.idp_alias, safe='')}")
         except KcadmError:
@@ -760,6 +1007,10 @@ def verify(kc: HardenKcadm, steps: set[str], args: argparse.Namespace) -> list[s
             problems += [
                 f"post-broker flow: {p}"
                 for p in block_problems(kc, post_broker_block(), args.admin_role)
+            ]
+            problems += [
+                f"post-broker flow: {p}"
+                for p in otp_reference_problems(kc, POST_BROKER_FLOW, wanted)
             ]
     return problems
 
@@ -781,11 +1032,16 @@ def snapshot(kc: HardenKcadm, args: argparse.Namespace) -> dict:
             "alias": args.idp_alias,
             "postBrokerLoginFlowAlias": idp.get("postBrokerLoginFlowAlias"),
         },
+        "otpReferences": otp_reference_snapshot(kc),
     }
 
 
 def plan_rollback(kc: HardenKcadm, backup: dict, args: argparse.Namespace) -> list[Plan]:
-    """Put every value of the rollback file back; flows the script created stay, unbound."""
+    """Put every value of the rollback file back; flows the script created stay, unbound.
+
+    The OTP Forms recorded in the file get their configs back; a file written before the script
+    managed them lists none, and their configs stay.
+    """
     plan = Plan("rollback - values from the rollback file")
     realm = kc.get_realm()
     wanted = {
@@ -826,6 +1082,13 @@ def plan_rollback(kc: HardenKcadm, backup: dict, args: argparse.Namespace) -> li
                     ),
                 )
             )
+    references = backup.get("otpReferences")
+    if references is None:
+        plan.notes.append(
+            "The rollback file records no OTP Form configs: the amr references stay as they are"
+        )
+    else:
+        plan.changes += rollback_otp_references(kc, references)
     plan.notes.append(
         f"The flows '{BROWSER_FLOW}' and '{POST_BROKER_FLOW}' are left in the realm, "
         f"unbound; delete them in the console when they are no longer wanted"
@@ -941,6 +1204,56 @@ class FakeKeycloak:
                     return execution
         raise KcadmError(f"no execution {execution_id}")
 
+    def flow_of(self, execution_id: str) -> str:
+        """The alias of the flow that holds an execution."""
+        for alias, executions in self.flows.items():
+            if any(execution["id"] == execution_id for execution in executions):
+                return alias
+        raise KcadmError(f"no execution {execution_id}")
+
+    def next_priority(self, alias: str) -> int:
+        """The priority Keycloak 26 gives a new entry: one above the last, 0 in an empty flow."""
+        return max((e["priority"] for e in self.flows[alias]), default=-1) + 1
+
+    def resort(self, alias: str) -> None:
+        """Order a flow's entries as Keycloak lists them: by priority, ties in stored order."""
+        self.flows[alias].sort(key=lambda execution: execution["priority"])
+
+    def move_first(self, alias: str, name: str) -> None:
+        """Give one entry a priority below every other of its flow, as a hand edit could."""
+        entry = next(e for e in self.flows[alias] if e.get("displayName") == name)
+        entry["priority"] = min(e["priority"] for e in self.flows[alias]) - 1
+        self.resort(alias)
+
+    def flattened(self, alias: str, level: int = 0) -> list[dict]:
+        """A flow's executions as Keycloak lists them: a sub-flow's own follow it, one level deeper."""
+        out = []
+        for execution in self.flows[alias]:
+            out.append({**execution, "level": level})
+            if execution.get("authenticationFlow") and execution["displayName"] in self.flows:
+                out += self.flattened(execution["displayName"], level + 1)
+        return out
+
+    def otp_configs(self) -> list[dict | None]:
+        """The config of each OTP Form of the two flows, in listing order; None where it has none."""
+        return [
+            self.configs[execution["authenticationConfig"]]["config"]
+            if execution.get("authenticationConfig")
+            else None
+            for alias in (BROWSER_FLOW, POST_BROKER_FLOW)
+            if alias in self.flows
+            for execution in self.flattened(alias)
+            if execution.get("providerId") == OTP_PROVIDER
+        ]
+
+    def otp_form(self, parent: str) -> dict:
+        """The OTP Form among the direct entries of one flow."""
+        return next(e for e in self.flows[parent] if e.get("providerId") == OTP_PROVIDER)
+
+    def drop_config(self, execution: dict) -> None:
+        """Remove an execution's config the way Keycloak's delete does: the reference goes too."""
+        del self.configs[execution.pop("authenticationConfig")]
+
     def brokered_login(self, flow: str, is_admin: bool) -> str:
         """How Keycloak 26.8 ends a top-level flow of this realm: 'allowed', 'otp' or 'failed'.
 
@@ -995,9 +1308,12 @@ class FakeKcadm(HardenKcadm):
             alias = path[len("authentication/flows/") : -len("/executions")]
             if alias not in fake.flows:
                 raise KcadmError(f"no flow {alias}")
-            return json.loads(json.dumps(fake.flows[alias]))
+            return json.loads(json.dumps(fake.flattened(alias)))
         if path.startswith("authentication/config/"):
-            return fake.configs[path.rsplit("/", 1)[1]]
+            config_id = path.rsplit("/", 1)[1]
+            if config_id not in fake.configs:
+                raise KcadmError(f"no config {config_id}")
+            return json.loads(json.dumps(fake.configs[config_id]))
         if path.startswith("authentication/required-actions/"):
             alias = path.rsplit("/", 1)[1]
             if alias not in fake.required_actions:
@@ -1032,6 +1348,7 @@ class FakeKcadm(HardenKcadm):
                     "displayName": f"{alias} forms",
                     "authenticationFlow": True,
                     "requirement": "ALTERNATIVE",
+                    "priority": 30,
                 }
             ]
             fake.flows[f"{alias} forms"] = [
@@ -1040,8 +1357,31 @@ class FakeKcadm(HardenKcadm):
                     "displayName": "Username Password Form",
                     "providerId": "auth-username-password-form",
                     "requirement": "REQUIRED",
-                    "level": 0,
-                }
+                    "priority": 10,
+                },
+                {
+                    "id": fake.next_id(),
+                    "displayName": f"{alias} Browser - Conditional 2FA",
+                    "authenticationFlow": True,
+                    "requirement": "CONDITIONAL",
+                    "priority": 20,
+                },
+            ]
+            fake.flows[f"{alias} Browser - Conditional 2FA"] = [
+                {
+                    "id": fake.next_id(),
+                    "displayName": "Condition - user configured",
+                    "providerId": "conditional-user-configured",
+                    "requirement": "REQUIRED",
+                    "priority": 10,
+                },
+                {
+                    "id": fake.next_id(),
+                    "displayName": "OTP Form",
+                    "providerId": OTP_PROVIDER,
+                    "requirement": "ALTERNATIVE",
+                    "priority": 20,
+                },
             ]
         elif verb == "create" and path == "authentication/register-required-action":
             fake.required_actions[payload["providerId"]] = {
@@ -1057,25 +1397,28 @@ class FakeKcadm(HardenKcadm):
             fake.required_actions[path.rsplit("/", 1)[1]].update(payload)
         elif verb == "create" and path.endswith("/lower-priority"):
             execution_id = path.split("/")[2]
-            for entries in fake.flows.values():
-                ids = [entry["id"] for entry in entries]
-                if execution_id in ids and ids.index(execution_id) < len(ids) - 1:
-                    index = ids.index(execution_id)
-                    entries[index], entries[index + 1] = entries[index + 1], entries[index]
-                    break
+            alias = fake.flow_of(execution_id)
+            entries = fake.flows[alias]
+            index = [entry["id"] for entry in entries].index(execution_id)
+            if index < len(entries) - 1:
+                current, following = entries[index], entries[index + 1]
+                current["priority"], following["priority"] = (
+                    following["priority"],
+                    current["priority"],
+                )
+                fake.resort(alias)
         elif verb == "create" and path == "authentication/flows":
             fake.flows[payload["alias"]] = []
         elif verb == "create" and path.endswith("/executions/flow"):
             parent = path[len("authentication/flows/") : -len("/executions/flow")]
-            fake.flows[parent].insert(
-                0,
+            fake.flows[parent].append(
                 {
                     "id": fake.next_id(),
                     "displayName": payload["alias"],
                     "authenticationFlow": True,
                     "requirement": "DISABLED",
-                    "level": 0,
-                },
+                    "priority": fake.next_priority(parent),
+                }
             )
             fake.flows[payload["alias"]] = []
         elif verb == "create" and path.endswith("/executions/execution"):
@@ -1086,17 +1429,39 @@ class FakeKcadm(HardenKcadm):
                     "providerId": payload["provider"],
                     "displayName": payload["provider"],
                     "requirement": "DISABLED",
-                    "level": 0,
+                    "priority": fake.next_priority(parent),
                 }
             )
         elif verb == "create" and path.endswith("/config"):
             execution = fake.execution_by_id(path.split("/")[2])
+            if any(config.get("alias") == payload.get("alias") for config in fake.configs.values()):
+                raise KcadmError(
+                    f"exit 1: Authentication execution configuration {payload.get('alias')} "
+                    f"already exists"
+                )
             config_id = fake.next_id()
             fake.configs[config_id] = {"id": config_id, **payload}
             execution["authenticationConfig"] = config_id
         else:
             raise KcadmError(f"stub: unexpected write {verb} {path}")
         print(f"  {verb} {path} - {what}")
+
+    def delete(self, path: str, what: str, payload=None) -> None:
+        path = unquote(path)
+        if self.dry_run:
+            print(f"  [dry-run] delete {path} - {what}")
+            return
+        fake = self.fake
+        fake.writes.append(f"delete {path}")
+        config_id = path.rsplit("/", 1)[1]
+        if not path.startswith("authentication/config/") or config_id not in fake.configs:
+            raise KcadmError(f"stub: unexpected delete {path}")
+        for executions in fake.flows.values():
+            for execution in executions:
+                if execution.get("authenticationConfig") == config_id:
+                    del execution["authenticationConfig"]
+        del fake.configs[config_id]
+        print(f"  delete {path} - {what}")
 
     def put(self, path: str, payload: dict, what: str) -> None:
         path = unquote(path)
@@ -1107,7 +1472,10 @@ class FakeKcadm(HardenKcadm):
         if path.startswith("authentication/config/"):
             self.fake.configs[path.rsplit("/", 1)[1]].update(payload)
         else:
-            self.fake.execution_by_id(payload["id"])["requirement"] = payload["requirement"]
+            execution = self.fake.execution_by_id(payload["id"])
+            execution["requirement"] = payload["requirement"]
+            execution["priority"] = payload.get("priority", 0)
+            self.fake.resort(self.fake.flow_of(payload["id"]))
         print(f"  update {path} - {what}")
 
 
@@ -1194,6 +1562,16 @@ def selftest() -> int:
         fake.brokered_login(POST_BROKER_FLOW, is_admin=True) == "otp",
         "a brokered login of an admin is asked for the code",
     )
+    wanted = otp_reference()
+    check(
+        fake.otp_configs() == [wanted, wanted, wanted],
+        "every OTP Form of both flows, the built-in one two levels down included, names otp",
+    )
+    check(
+        wanted[AMR_MAX_AGE_KEY] == str(load_windows("active")["ssoSessionMaxLifespan"])
+        and wanted[AMR_MAX_AGE_KEY] != str(load_windows("proposal")["ssoSessionMaxLifespan"]),
+        "the reference lasts the active SSO session maximum, whatever --windows step 12 applies",
+    )
 
     print("a second run finds nothing to do")
     writes_before = len(fake.writes)
@@ -1217,11 +1595,33 @@ def selftest() -> int:
         code == 0 and len(fake.flows[BROWSER_BLOCK]) == 3,
         "the OTP form is required again and nothing was added twice",
     )
+    check(
+        len({entry["priority"] for entry in fake.flows[BROWSER_BLOCK]}) == 3,
+        "a requirement change keeps the entry's priority, so no two entries of the block tie",
+    )
+
+    print("a block tied with 'Allow access' is given a priority of its own")
+    pb = fake.flows[POST_BROKER_FLOW]
+    pb[-1]["priority"] = pb[0]["priority"]
+    code = run(
+        FakeKcadm(fake, dry_run=True), arguments("--windows", "proposal", "--reset-password", "off")
+    )
+    check(code == 2, "a dry run reports the tie, though the block is listed last")
+    code = run(
+        FakeKcadm(fake, dry_run=True),
+        arguments("--apply", "--windows", "proposal", "--reset-password", "off"),
+    )
+    check(
+        code == 0
+        and pb[-1]["displayName"] == POST_BROKER_BLOCK
+        and pb[-1]["priority"] > pb[0]["priority"],
+        "apply puts the block above 'Allow access'",
+    )
 
     print("a block that moved in front of the second-factor step is moved back")
     forms = fake.flows[f"{BROWSER_FLOW} forms"]
     check(forms[-1]["displayName"] == BROWSER_BLOCK, "the block starts behind the other entries")
-    forms.insert(0, forms.pop())
+    fake.move_first(f"{BROWSER_FLOW} forms", BROWSER_BLOCK)
     code = run(
         FakeKcadm(fake, dry_run=True), arguments("--windows", "proposal", "--reset-password", "off")
     )
@@ -1257,6 +1657,60 @@ def selftest() -> int:
         "apply adds it in front of the block; members pass, admins are asked for the code",
     )
 
+    print("a missing or wrong amr reference is repaired in place")
+    block_otp = fake.otp_form(BROWSER_BLOCK)
+    builtin_otp = fake.otp_form(f"{BROWSER_FLOW} Browser - Conditional 2FA")
+    broker_otp = fake.otp_form(POST_BROKER_BLOCK)
+
+    def form_config(execution: dict) -> dict | None:
+        config_id = execution.get("authenticationConfig")
+        return fake.configs[config_id]["config"] if config_id else None
+
+    form_config(block_otp)[AMR_MAX_AGE_KEY] = "60"
+    fake.configs[builtin_otp["authenticationConfig"]]["config"] = {
+        **wanted,
+        AMR_REFERENCE_KEY: "pwd",
+        "kept.key": "kept",
+    }
+    fake.drop_config(broker_otp)
+    kept_ids = (block_otp["authenticationConfig"], builtin_otp["authenticationConfig"])
+    writes_before = len(fake.writes)
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        code = run(
+            FakeKcadm(fake, dry_run=True),
+            arguments("--windows", "proposal", "--reset-password", "off"),
+        )
+    check(
+        code == 2 and len(fake.writes) == writes_before,
+        "a dry run reports the drifted references and writes nothing",
+    )
+    check(
+        f"'{BROWSER_BLOCK}' names otp for 60 s" in printed.getvalue()
+        and "names pwd for" in printed.getvalue()
+        and f"'{POST_BROKER_BLOCK}' has no amr reference" in printed.getvalue(),
+        "the plan names each OTP Form and what its config says",
+    )
+    code = run(
+        FakeKcadm(fake, dry_run=True),
+        arguments("--apply", "--windows", "proposal", "--reset-password", "off"),
+    )
+    check(
+        code == 0
+        and form_config(block_otp) == wanted
+        and block_otp["authenticationConfig"] == kept_ids[0],
+        "a wrong max age is corrected in the same config",
+    )
+    check(
+        form_config(builtin_otp) == {**wanted, "kept.key": "kept"}
+        and builtin_otp["authenticationConfig"] == kept_ids[1],
+        "a wrong reference is corrected and the config's other keys stay",
+    )
+    check(form_config(broker_otp) == wanted, "a missing config is created again")
+    code = run(
+        FakeKcadm(fake, dry_run=True), arguments("--windows", "proposal", "--reset-password", "off")
+    )
+    check(code == 0, "the repaired realm plans nothing")
+
     print("rollback puts the bound values back and deletes nothing")
     code = run(FakeKcadm(fake, dry_run=True), arguments("--apply", "--rollback", str(backup_path)))
     check(
@@ -1268,6 +1722,51 @@ def selftest() -> int:
     check(
         BROWSER_FLOW in fake.flows and POST_BROKER_FLOW in fake.flows,
         "the created flows are left in place",
+    )
+    check(
+        fake.otp_configs() == [form_config(builtin_otp), wanted, wanted],
+        "the OTP Forms of the flows the run created keep their references",
+    )
+
+    print("a rollback puts the OTP Forms' configs back as the run found them")
+    fake = FakeKeycloak()
+    backup_path = Path(tempfile.mkdtemp()) / "built.json"
+    run(FakeKcadm(fake, dry_run=True), arguments("--apply", "--step", "11"))
+    block_otp = fake.otp_form(BROWSER_BLOCK)
+    builtin_otp = fake.otp_form(f"{BROWSER_FLOW} Browser - Conditional 2FA")
+    broker_otp = fake.otp_form(POST_BROKER_BLOCK)
+    fake.drop_config(block_otp)
+    fake.drop_config(broker_otp)
+    earlier = {AMR_REFERENCE_KEY: "pwd", AMR_MAX_AGE_KEY: "60"}
+    fake.configs[builtin_otp["authenticationConfig"]]["config"] = dict(earlier)
+    backup_path = backup_path.with_name("amr.json")
+    code = run(FakeKcadm(fake, dry_run=True), arguments("--apply", "--step", "11"))
+    check(
+        code == 0 and fake.otp_configs() == [wanted, wanted, wanted],
+        "a run on a realm whose flows were built earlier sets every reference",
+    )
+    check(
+        len(json.loads(backup_path.read_text(encoding="utf-8"))["otpReferences"]) == 3,
+        "its rollback file records the three OTP Forms",
+    )
+    code = run(FakeKcadm(fake, dry_run=True), arguments("--apply", "--rollback", str(backup_path)))
+    check(
+        code == 0 and form_config(block_otp) is None and form_config(broker_otp) is None,
+        "the rollback removes the configs the run created",
+    )
+    check(form_config(builtin_otp) == earlier, "and puts the changed config back")
+    check(fake.realm["browserFlow"] == BROWSER_FLOW, "the flow bound before the run stays bound")
+    code = run(FakeKcadm(fake, dry_run=True), arguments("--rollback", str(backup_path)))
+    check(code == 0, "a second rollback finds nothing to put back")
+    run(FakeKcadm(fake, dry_run=True), arguments("--apply", "--step", "11"))
+    legacy = json.loads(backup_path.read_text(encoding="utf-8"))
+    legacy.pop("otpReferences")
+    legacy_path = backup_path.with_name("legacy.json")
+    legacy_path.write_text(json.dumps(legacy), encoding="utf-8")
+    code = run(FakeKcadm(fake, dry_run=True), arguments("--apply", "--rollback", str(legacy_path)))
+    check(
+        code == 0 and fake.otp_configs() == [wanted, wanted, wanted],
+        "a rollback file without OTP Form configs leaves the references alone",
     )
 
     print("the active windows are the provisioner's")

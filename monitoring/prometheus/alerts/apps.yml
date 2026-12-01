@@ -227,7 +227,16 @@ groups:
           severity: warning
         annotations:
           summary: "The backend logs in to its database as a PostgreSQL superuser"
-          description: "The backend's database login carries the superuser attribute (REQ-DATA-050), so a compromised backend could create roles, read the cluster's other databases and run COPY ... TO PROGRAM inside db-backend. Either BACKEND_DB_USER in /etc/basetool/basetool.env names the bootstrap superuser of POSTGRES_USER, which is the documented rollback, or the owner role was given SUPERUSER. Point BACKEND_DB_USER at the owner role, run scripts/db-owner-migration.sql in report mode and redeploy (docs/deployment.md, Service database logins). The gauge is read once at startup, so the alert clears only after the backend restarts."
+          description: "The backend's database login carries the superuser attribute (REQ-DATA-050), so a compromised backend could create roles, read the cluster's other databases and run COPY ... TO PROGRAM inside db-backend. Either BACKEND_DB_APP_USER in /etc/basetool/basetool.env names the bootstrap superuser of POSTGRES_USER, or the runtime role was given SUPERUSER. Point BACKEND_DB_APP_USER at the runtime role, run scripts/db-runtime-role.sql in report mode and redeploy (docs/deployment.md, Backend runtime login and migration step). The gauge is read once at startup, so the alert clears only after the backend restarts."
+
+      - alert: DatabaseLoginOwnsSchema
+        expr: max by (application) (basetool_database_login_owns_schema{application="basetool-backend"}) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The backend serves requests with a database login that may change its schema"
+          description: "The backend's runtime database login owns, or may act as the owner of, its database, the public schema or a table in it (REQ-DATA-051), so a compromised backend could alter or drop the schema. Either BACKEND_DB_APP_USER in /etc/basetool/basetool.env names the owner role of BACKEND_DB_USER, which is the documented rollback, or the runtime role was made a member of the owner role or handed an object. Run scripts/db-runtime-role.sql in report mode, point BACKEND_DB_APP_USER at the runtime role and redeploy (docs/deployment.md, Backend runtime login and migration step). The gauge is read once at startup, so the alert clears only after the backend restarts."
 
   - name: caches
     rules:

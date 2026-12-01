@@ -64,6 +64,16 @@ public final class Roles {
    */
   public static final String PENDING_APPROVAL_MARKER = ROLE_PREFIX + "PENDING_APPROVAL";
 
+  /**
+   * The marker authority of a member who holds the stored {@link #ADMIN} role but signed in without
+   * a second factor the identity provider attests in the token (REQ-SEC-082); the {@code ADMIN}
+   * role and its permissions are withheld for that token.
+   *
+   * <p>Not {@code ROLE_}-prefixed and not in the role hierarchy, so no {@code hasRole(...)} gate
+   * matches it; it only tells the caller's own views that a step-up sign-in restores the role.
+   */
+  public static final String ADMIN_SECOND_FACTOR_REQUIRED_MARKER = "ADMIN_SECOND_FACTOR_REQUIRED";
+
   public static final String LOGISTICIAN = "LOGISTICIAN";
   public static final String MISSION_MANAGER = "MISSION_MANAGER";
 

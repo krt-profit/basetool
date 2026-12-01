@@ -45,7 +45,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * {@link DatabaseBankActors} reads the actor from the stored roles with the hierarchy applied; the
- * exchange path drops the Admin role before the hierarchy (REQ-XCH-009, ADR-0352).
+ * exchange path and a web caller whose token withholds Admin drop the Admin role before the
+ * hierarchy (REQ-XCH-009, REQ-SEC-082, ADR-0352).
  */
 @ExtendWith(MockitoExtension.class)
 class DatabaseBankActorsTest {
@@ -82,11 +83,40 @@ class DatabaseBankActorsTest {
         .contains(Roles.ADMIN, Roles.BANK_MANAGEMENT, Roles.BANK_EMPLOYEE, Roles.KRT_MEMBER);
   }
 
+  /**
+   * A web caller whose token withholds their stored Admin role acts in the bank without it and
+   * without the bank roles it implied (REQ-SEC-082).
+   */
+  @Test
+  void callerActor_whoseTokenWithholdsAdmin_holdsNoAdminAndNoBankRoleItImplied() {
+    storeUser(ApprovalStatus.ACTIVE, Roles.ADMIN, Roles.KRT_MEMBER);
+
+    BankActor actor = actors.ofCaller(userId, true);
+
+    assertThat(actor.roles()).containsExactly(Roles.KRT_MEMBER);
+  }
+
+  /** A web caller whose token attests the second factor keeps every stored role. */
+  @Test
+  void callerActor_whoseTokenUnlocksAdmin_reachesTheBankRolesThroughTheHierarchy() {
+    storeUser(ApprovalStatus.ACTIVE, Roles.ADMIN, Roles.KRT_MEMBER);
+
+    BankActor actor = actors.ofCaller(userId, false);
+
+    assertThat(actor.roles()).contains(Roles.ADMIN, Roles.BANK_MANAGEMENT, Roles.BANK_EMPLOYEE);
+  }
+
+  @Test
+  void callerActor_ofNoCaller_isNobodyWithoutAnyRead() {
+    assertThat(actors.ofCaller(null, true)).isSameAs(BankActor.NOBODY);
+    verifyNoInteractions(userRepository, membershipRepository, grantRepository);
+  }
+
   @Test
   void exchangeActor_ofAnAdmin_holdsNoAdminAndNoBankRoleItImplied() {
     storeUser(ApprovalStatus.ACTIVE, Roles.ADMIN, Roles.KRT_MEMBER);
 
-    BankActor actor = actors.forExchange(userId);
+    BankActor actor = actors.withoutAdmin(userId);
 
     assertThat(actor.roles()).containsExactly(Roles.KRT_MEMBER);
   }
@@ -95,7 +125,7 @@ class DatabaseBankActorsTest {
   void exchangeActor_ofAnAdminWhoIsBankleitung_keepsTheStoredBankRole() {
     storeUser(ApprovalStatus.ACTIVE, Roles.ADMIN, Roles.BANK_MANAGEMENT);
 
-    BankActor actor = actors.forExchange(userId);
+    BankActor actor = actors.withoutAdmin(userId);
 
     assertThat(actor.roles()).containsExactlyInAnyOrder(Roles.BANK_MANAGEMENT, Roles.BANK_EMPLOYEE);
   }

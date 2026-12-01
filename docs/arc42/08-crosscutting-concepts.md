@@ -12,9 +12,12 @@ an OAuth2 **resource server**, the frontend an OAuth2 **client**. Authorisation 
 `@PreAuthorize` so the permission model can be read off the code, and ArchUnit tests enforce the
 invariants that keep it that way. The four application roles are assigned in the Basetool and held
 in `user_roles` with a per-user role-set counter; the backend and the frontend read them from there
-alone, and Keycloak keeps authentication and holds none of them (REQ-SEC-088, ADR-0355). Those tests select by role and class literal rather than by
-package or name, assert a selection floor and are each proven able to fail on a planted fixture,
-so moving or renaming a class fails the build instead of quietly leaving a gate (REQ-SEC-073).
+alone, and Keycloak keeps authentication and holds none of them (REQ-SEC-088, ADR-0355). The
+stored `Admin` confers only to a token whose `amr` claim attests the OTP step, which ties the one
+role Keycloak's flows guard to what the login actually proved (REQ-SEC-082, ADR-0427). The
+ArchUnit tests select by role and class literal rather than by package or name, assert a selection
+floor and are each proven able to fail on a planted fixture, so moving or renaming a class fails
+the build instead of quietly leaving a gate (REQ-SEC-073).
 Where a gate can still live in more than one place — a `SecurityConfig` URL rule, a controller
 annotation, a service annotation — the backend's authorization matrix pins all three for every
 operation in one reviewed file, so a move that drops one shows up as a diff (REQ-SEC-074).
@@ -178,10 +181,14 @@ what it maps deliberately, and a cache holds the mapped record, never the entity
 backend builds in code (`JsonColumnFormatConfig`), not by whichever mapper Hibernate finds on the
 class path; instants are stored as ISO-8601 strings (`REQ-DATA-049`, ADR-0417).
 
-The backend and Keycloak log in to their databases as non-superuser owner roles that own their
-schema, so Flyway and Liquibase migrate inside one database and a compromised service cannot create
-roles or run programs in the database container; the bootstrap superuser only administers, and a
-superuser login is alerted on (`REQ-DATA-050`, ADR-0428).
+Each service database is owned by a non-superuser owner role, so Flyway and Liquibase migrate
+inside one database and a compromised service cannot create roles or run programs in the database
+container; the bootstrap superuser only administers, and a superuser login is alerted on
+(`REQ-DATA-050`, ADR-0428). Keycloak logs in as its owner role. The backend's owner role logs in only
+in the one-shot `backend-migrate` step, which runs Flyway before every start of the backend; the
+serving backend is a runtime role that owns nothing, holds data privileges only and validates the
+schema instead of migrating it, and a login that owns the schema is alerted on (`REQ-DATA-051`,
+ADR-0429).
 
 Authority: [`data-persistence.md`](../specs/data-persistence.md) (`REQ-DATA-*`),
 [`db/migration/README.md`](../../backend/src/main/resources/db/migration/README.md).

@@ -156,7 +156,8 @@ check_mode() {
   sh /etc/nginx/edge/render-and-run.sh
   nginx -t -c /etc/nginx/edge/nginx.conf
   echo "@@@CONFIG-DUMP@@@"
-  nginx -T -c /etc/nginx/edge/nginx.conf
+  # -q keeps the test verdict off stderr, which the caller merges into this dump.
+  nginx -T -q -c /etc/nginx/edge/nginx.conf
   echo "@@@RUNTIME@@@"
   nginx -g "daemon off;" -c /etc/nginx/edge/nginx.conf > /tmp/runtime.log 2>&1 &
   npid=$!

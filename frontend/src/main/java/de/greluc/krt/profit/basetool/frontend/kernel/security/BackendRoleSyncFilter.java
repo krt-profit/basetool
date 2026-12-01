@@ -244,6 +244,19 @@ public class BackendRoleSyncFilter extends OncePerRequestFilter {
   }
 
   /**
+   * Drops the stamp of the last role sync, so the next request reads the backend roles at once; a
+   * login inside an existing session calls it, since the new authentication starts without them.
+   *
+   * @param session the caller's session, or {@code null}, which is a no-op
+   */
+  public static void forgetRoleSync(@Nullable HttpSession session) {
+    if (session == null) {
+      return;
+    }
+    session.removeAttribute(ROLES_SYNCED_AT_FLAG);
+  }
+
+  /**
    * Checks whether a periodically refreshed session value must be re-read.
    *
    * @param stamp the epoch-millis stamp of the last successful read; anything not a {@link Number}

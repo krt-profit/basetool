@@ -415,7 +415,7 @@ release before 1.26.0 is wanted, delete `/var/lib/basetool/redis/users.acl` and 
 
 `docker-compose.yml` and `docker-compose.monitoring.yml` remain the **source**: the local and test
 stacks run them directly, and [`scripts/generate-quadlet.py`](../scripts/generate-quadlet.py)
-translates them into `quadlet/systemd/` (20 `.container`, 19 `.network`, 3 `.volume`) and
+translates them into `quadlet/systemd/` (21 `.container`, 19 `.network`, 3 `.volume`) and
 `quadlet/env.d/<svc>.env.tmpl`. Both are committed.
 
 ```bash
@@ -457,7 +457,7 @@ that is when every container of the service user has stopped, at the latest at t
 |---|---|---|
 | `/opt/basetool/` | `deploy.sh` (bundle) | compose files, `docker/{edge,acme,maintenance}`, `keycloak-theme/`, `monitoring/`, `quadlet/` |
 | `/opt/basetool/scripts/` | the role | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`, `lib/*.sh`, `render-env-d.py` with `env_file.py`, `host_companions.py` and `host-companions.json`, `render-redis-acl.py` and its two ACL templates, `mint-internal-tls.sh`, the two collectors and `host-updates-metrics.sh` — `root:root 0755`, so `deploy` cannot rewrite its own deployer |
-| `/etc/containers/systemd/users/<basetool-uid>/` | `deploy.sh` | the 42 units, plus `<svc>.container.d/10-digest-pin.conf` (the release's digest) and the role's host drop-ins |
+| `/etc/containers/systemd/users/<basetool-uid>/` | `deploy.sh` | the 43 units, plus `<svc>.container.d/10-digest-pin.conf` (the release's digest; `backend-migrate` carries the backend's) and the role's host drop-ins |
 | `/etc/basetool/env.d/` | `deploy.sh` via `render-env-d.py` | one rendered environment file per service |
 | `/var/lib/basetool/deploy/` | `deploy.sh` | digest-pin record and its predecessor, `last-deployed.digests`, backoff records (`failed.digests` for a release, `reapply-failed.digests` for a re-apply of the deployed release, `health-restart.digests` for the heal), `config-stage/`, `config-previous/`, `config-blocked.marker`, `config-apply.incomplete` (only while a config apply is unfinished or could not be undone), `edge/` and `monitoring-reload/` snapshots |
 
@@ -673,6 +673,11 @@ protection for a host that has not got the check yet, and it is how the first in
 > split, Rocky 10.3 with Podman 6, both hosts) →
 > [`RELEASE_1.26.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.26.0_PRODUCTION_RUNBOOK.md).
 
+> [!warning] The first release with ADR-0427 waits for the realm
+> It grants `Admin` only to a token that attests the OTP, so it is promoted only after the
+> provisioner and hardening run that adds the AMR mapper, and after the token check of
+> [*Admin needs the second factor in the token*](#admin-needs-the-second-factor-in-the-token-adr-0427).
+
 ```bash
 gh workflow run promote.yml -f version=1.9.3
 gh workflow run promote.yml -f version=1.9.3 -f host_scripts_installed=true   # after the role run, when the host-scripts job asked for it
@@ -785,7 +790,10 @@ Within about five minutes the timer fires `deploy.sh`, which:
    acme` as far as the host has them — the frontend before ingest, which it does not require, so
    members do not wait for ingest's start (`redis` is the single instance a rollback to a release before
    ADR-0388 brings back), and an installed unit one of them `Requires=` right before
-   the first unit that requires it; every other installed unit is a monitoring unit. Keycloak
+   the first unit that requires it; every other installed unit is a monitoring unit. A
+   `Type=oneshot` unit — `backend-migrate`, the backend's migration step (REQ-DATA-051) — is
+   neither stopped nor started on its own: the `start` of the backend runs it first, and a failed
+   migration fails that start (`did not come up, in start order: [backend-migrate backend …]`). Keycloak
    comes up on the new JAR before backend starts, and one health gate covers everything (ADR-0213,
    since 2026-09-25 — until then the JAR was swapped only after this gate, and its keycloak restart
    took the app down a second time; see [Keycloak provider JAR](#keycloak-provider-jar));
@@ -888,7 +896,12 @@ for a production origin, and the reset refuses a host whose `basetool.env` lacks
    it in the password manager. It goes into no host `basetool.env`. The client carries the
    `kc-admin-api` default scope; without it Keycloak answers the seed's first account lookup with
    `401`. A seed client created before the provisioner assigned that scope gets it from the same
-   `--seed-client` dry run and `--apply`.
+   `--seed-client` dry run and `--apply`. The client also carries the mapper `amr-hardcoded-otp`,
+   a hardcoded `amr: ["otp"]` in its access tokens: the password grant runs no OTP Form, so without
+   it `seed-admin` could not prove the second factor an admin's token is checked for (REQ-SEC-082).
+   It exists only on this client, and so only on the testing host; a seed client created before the
+   mapper gets it from the same dry run and `--apply`
+   (`+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`).
 2. Let the testing backend accept the client: set
    `BASETOOL_BACKEND_ACCEPTED_CLIENT_IDS=basetool-frontend,basetool-ingest-gateway,basetool-seed` in
    `/etc/basetool/basetool.env`, render `env.d/` and restart the backend as in
@@ -956,9 +969,10 @@ install -m 0600 lib/common.sh lib/container-runtime.sh /root/testing-reset/lib/
 ```
 
 It takes the deploy lock, stops `frontend`, `ingest` and `backend`, drops and recreates the Basetool
-database, runs the database's init scripts on it again — which hand it to `BACKEND_DB_USER` and create
-the extensions (REQ-DATA-050) — and starts them again; Flyway rebuilds the schema on the backend's
-start, as the owner role. A failed hand-over leaves the writers stopped. Keycloak, Redis
+database, runs the database's init scripts on it again — which hand it to `BACKEND_DB_USER`, create
+the extensions and grant `BACKEND_DB_APP_USER` its default privileges (REQ-DATA-050, REQ-DATA-051) —
+and starts them again; the `backend-migrate` step rebuilds the schema as the owner role before the
+backend starts. A failed hand-over leaves the writers stopped. Keycloak, Redis
 and every other volume stay. Then delete the seed accounts from the workstation:
 
 ```powershell
@@ -1082,7 +1096,8 @@ ${UPOD} exec -it db-backend sh                       # a shell in a running cont
 > ```
 
 The application stack, in start order, is `edge db-backend db-keycloak redis-session redis-shared keycloak backend
-frontend ingest`, plus `acme`. The monitoring units are `prometheus loki tempo grafana alertmanager
+frontend ingest`, plus `acme`; `backend-migrate` runs inside every start of `backend` and is never
+started on its own. The monitoring units are `prometheus loki tempo grafana alertmanager
 blackbox-exporter postgres-exporter-backend postgres-exporter-keycloak redis-session-exporter redis-shared-exporter`; `alloy` and
 `prometheus-node-exporter` are system services (`systemctl restart alloy.service`).
 
@@ -1626,15 +1641,18 @@ failure back, but catching it in review is cheaper.
 
 ### Service database logins
 
-The backend and Keycloak log in to their databases as owner roles that are not superusers
-(REQ-DATA-050, ADR-0428): `BACKEND_DB_USER` owns `krt_basetool` on `db-backend`, `KEYCLOAK_DB_USER`
-owns `keycloak` on `db-keycloak`, each with its database, its `public` schema and every object in
-it. The superuser of `POSTGRES_USER` / `KC_POSTGRES_USER` stays for administration — the backup's
-`pg_dump`, a restore, a major upgrade, the `monitoring` role — and no service logs in with it.
+The services' databases are owned by roles that are not superusers (REQ-DATA-050, ADR-0428):
+`BACKEND_DB_USER` owns `krt_basetool` on `db-backend`, `KEYCLOAK_DB_USER` owns `keycloak` on
+`db-keycloak`, each with its database, its `public` schema and every object in it. Keycloak logs in
+as its owner role; on `db-backend` only the one-shot migration step does, and the serving backend
+logs in as a runtime role that owns nothing ([Backend runtime login and migration
+step](#backend-runtime-login-and-migration-step)). The superuser of `POSTGRES_USER` /
+`KC_POSTGRES_USER` stays for administration — the backup's `pg_dump`, a restore, a major upgrade,
+the `monitoring` role — and no service logs in with it.
 
 | `basetool.env` | Read by | Notes |
 |---|---|---|
-| `BACKEND_DB_USER`, `BACKEND_DB_PASSWORD` | backend (`SPRING_DATASOURCE_*`), `db-backend` (`DB_OWNER_*`) | required; the suggested name is `basetool_backend` |
+| `BACKEND_DB_USER`, `BACKEND_DB_PASSWORD` | backend-migrate (`SPRING_DATASOURCE_*`), `db-backend` (`DB_OWNER_*`) | required; the suggested name is `basetool_backend` |
 | `KEYCLOAK_DB_USER`, `KEYCLOAK_DB_PASSWORD` | keycloak (`KC_DB_*`), `db-keycloak` (`DB_OWNER_*`) | required; the suggested name is `basetool_keycloak` |
 
 The databases use their pair only in `docker/postgres/initdb/` (mounted read-only at
@@ -1690,23 +1708,107 @@ a checkout of the release tag on the workstation; from PowerShell, strip the car
 7. **Name the logins in `/etc/basetool/basetool.env`** (keep it LF, owner `deploy`):
    `BACKEND_DB_USER=basetool_backend`, `BACKEND_DB_PASSWORD=<step 5>`,
    `KEYCLOAK_DB_USER=basetool_keycloak`, `KEYCLOAK_DB_PASSWORD=<step 5>`.
-8. **Deploy:** promote the release, or — when it was promoted before step 7 and the ticks were
-   refused — `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. Expect
+8. **Deploy:** first do steps 3–6 of [Backend runtime login and migration
+   step](#backend-runtime-login-and-migration-step) on a host that lacks the runtime role — the
+   release requires its variables as well, and one deploy applies both. Then promote the release,
+   or — when it was promoted before and the ticks were refused —
+   `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. Expect
    `env.d: db-backend.env differs from the one it replaced` (and `db-keycloak`, `backend`,
    `keycloak`): both databases restart once in the window. It ends with `deploy successful`.
 9. **Verify:**
    - `python scripts/check-conformance.py --ssh greluc@<host> --sudo --only database-logins-unprivileged`
-     passes and names `backend as basetool_backend; keycloak as basetool_keycloak`;
+     passes and names `backend as basetool_backend_app; keycloak as basetool_keycloak`;
    - the backend logs `The backend's database login is not a superuser.`, and
      `basetool_database_login_superuser` reads `0` (`DatabaseLoginSuperuser` silent);
    - step 3 once more reports `summary|pending=0|foreign=0` for both databases, which also catches an
      object the previous release created between steps 4 and 8.
 
-**Rollback.** Point a service back at the superuser: set its `*_DB_USER` / `*_DB_PASSWORD` to the
-values of `POSTGRES_USER` / `POSTGRES_PASSWORD` (or the `KC_POSTGRES_*` pair) and run
+**Rollback.** Point a login back at the superuser: set `KEYCLOAK_DB_USER` / `KEYCLOAK_DB_PASSWORD`
+to the `KC_POSTGRES_*` pair, or for the backend `BACKEND_DB_USER` / `BACKEND_DB_PASSWORD` (the
+migration step) and `BACKEND_DB_APP_USER` / `BACKEND_DB_APP_PASSWORD` (the serving backend) to the
+values of `POSTGRES_USER` / `POSTGRES_PASSWORD`, and run
 `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply`. The objects stay with the owner
 role, which the superuser does not need; `DatabaseLoginSuperuser` fires until the login points at
-the owner role again. Promoting the previous release works too: it ignores the new variables.
+an ordinary role again. Promoting the previous release works too: it ignores the new variables.
+
+### Backend runtime login and migration step
+
+The serving backend logs in to `db-backend` as `BACKEND_DB_APP_USER`, a runtime role that owns
+nothing: it reads and writes rows and sequences of the owner role's objects, and default privileges
+extend that to every object a later migration creates (REQ-DATA-051, ADR-0429). It may not create,
+alter, truncate or drop anything, and it only validates the schema at startup — a schema that misses
+a migration of its release stops it with `the backend-migrate step must run first`.
+
+Flyway runs in `backend-migrate`: the backend image with the argument `migrate`, logged in as the
+owner role of `BACKEND_DB_USER`. The unit is a `Type=oneshot` that `backend.container` `Requires=`,
+so **every start of the backend runs it first** — a deploy, the runtime-health heal, a reboot, the
+testing reset — and the start of the backend fails when a migration fails. `deploy.sh` pins it to the
+backend's digest and never starts or stops it on its own; a failed run reads
+`health gate: the migration step backend-migrate failed, so the backend never started` and rolls
+the release back. Its log is the container's journal (`sudo journalctl CONTAINER_NAME=backend-migrate
+-n 50`, in Loki `{app="backend-migrate-stdout"}`); its start timeout is 600 s.
+
+| `basetool.env` | Read by | Notes |
+|---|---|---|
+| `BACKEND_DB_APP_USER`, `BACKEND_DB_APP_PASSWORD` | backend (`SPRING_DATASOURCE_*`), `db-backend` (`DB_APP_*`) | required; the suggested name is `basetool_backend_app` |
+
+`db-backend` uses the pair only in `docker/postgres/initdb/30-backend-runtime-role.sql`, which on an
+empty data directory creates the role, sets its password and grants it `CONNECT`, `USAGE` on
+`public` and the default privileges. On a **fresh host** that is all. An unset variable refuses the
+deploy exactly like the owner roles' variables above, stopping nothing.
+
+**Existing hosts — once, testing host first, then production.** The owner roles of [Service
+database logins](#service-database-logins) come first; on a host without them, do its steps 1–7,
+then these steps 3–6, then the one deploy. Steps 1, 2, 4, 5, 6 and 7 are writes and need the
+owner's per-action approval; steps 3 and 8 only read. Run the SQL from a checkout of the release
+tag; from PowerShell strip the carriage returns first, as above.
+
+1. **The host scripts.** The release changes `scripts/deploy.sh` and `scripts/lib/container-runtime.sh`,
+   so [the host scripts comparison](#before-a-promotion-the-host-scripts) shows them and the role's
+   `deploy,scripts` tags run from the tag first.
+2. **A fresh backup**, as in step 2 of *Service database logins*.
+3. **Dry run**, read-only:
+
+   ```sh
+   ssh <host> 'cd / && sudo -n -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -v owner=basetool_backend -v app=basetool_backend_app -f -"' \
+       < scripts/db-runtime-role.sql
+   ```
+
+   It prints `pending|role|basetool_backend_app|missing`, the database's `CONNECT`, the schema's
+   `USAGE`, one `pending|<kind>|<object>|<privileges>` line per table, view, sequence and routine,
+   the three `default privileges` lines, then `summary|pending=<n>|foreign=0` and
+   `password|role|basetool_backend_app|unset: …`. A `foreign|…` line is an object the runtime role
+   owns or an indirect membership in the owner role: stop and find out why before going on.
+4. **Grant:** the same command with `-v mode=apply`. It prints a `changed|…` line per item and
+   `summary|changed=<n>|foreign=0` with the `<n>` of step 3, in one transaction (`lock_timeout`
+   10 s). The running release keeps working; it does not use the role yet.
+5. **Set the role's password** interactively, as in step 5 of *Service database logins*:
+   `SET pg_stat_statements.track_utility = off;` then `\password basetool_backend_app`.
+6. **Name the login in `/etc/basetool/basetool.env`:** `BACKEND_DB_APP_USER=basetool_backend_app`,
+   `BACKEND_DB_APP_PASSWORD=<step 5>`.
+7. **Deploy:** promote the release, or — when it was promoted before step 6 and the ticks were
+   refused — `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. Expect `env.d:
+   db-backend.env differs` and `env.d: backend.env differs`, and the new unit among
+   `quadlet units: … installed/updated`; `db-backend` restarts once in the window. It ends with
+   `deploy successful`.
+8. **Verify:**
+   - step 3 reports `summary|pending=0|foreign=0` and no `password|` line;
+   - the journal of `backend-migrate` ends with `The migration step applied <n> migration(s)`, and
+     `systemctl --user status backend-migrate.service` as the service user shows
+     `inactive (dead)` with `status=0/SUCCESS`;
+   - the backend logs `The schema holds all <n> migrations of this release` and
+     `The backend's database login owns nothing of its schema.`, and
+     `basetool_database_login_owns_schema` reads `0` (`DatabaseLoginOwnsSchema` silent);
+   - `python scripts/check-conformance.py --ssh greluc@<host> --sudo --only database-logins-unprivileged`
+     passes and names `backend as basetool_backend_app`.
+
+**Rollback.** Set `BACKEND_DB_APP_USER` / `BACKEND_DB_APP_PASSWORD` to the values of
+`BACKEND_DB_USER` / `BACKEND_DB_PASSWORD` and run
+`cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply`: the backend then serves as the
+owner role again, the step keeps running before it, and `DatabaseLoginOwnsSchema` fires until the
+login points at the runtime role again. Promoting the previous release works too: it ignores the new
+variables, retires `backend-migrate` and migrates inside the backend as before. The runtime role and
+its grants stay; they cost nothing while no login uses them.
 
 ### Keycloak provider JAR
 
@@ -1914,6 +2016,122 @@ fix the cause (Keycloak unreachable, `backend-service` lost `manage-users`, the 
 missing) and press *Jetzt synchronisieren* on the member page; `basetool_admin_otp_marker_drift`
 returns to 0 once every mismatch is repaired. The one-time switch to the role model is recorded in
 [`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md).
+
+#### Admin needs the second factor in the token (ADR-0427)
+
+The backend grants the stored `Admin` only to an access token whose `amr` claim lists `otp`
+(REQ-SEC-082). Keycloak writes that claim only once the realm carries the AMR mapper on
+`basetool-frontend` and the OTP references of the hardened admin flows, which the provisioner and
+hardening run adds ([*Admin OTP in the access token*](#admin-otp-in-the-access-token-amr)).
+**The first release carrying ADR-0427 reaches production only after that run.** Promoted before it, every admin keeps their member rights but
+loses `Admin` and sees the step-up notice until the run is done; nothing else breaks.
+
+Before promoting, verify that tokens carry the claim:
+
+1. Read-only, on production: the frontend client's mappers list the AMR mapper with the access-token
+   claim on —
+   `kcadm.sh get clients -r basetool -q clientId=basetool-frontend --fields id`, then
+   `kcadm.sh get clients/<id>/protocol-mappers/models -r basetool --fields name,protocolMapper,config`;
+   expected: one entry with `"protocolMapper" : "oidc-amr-mapper"` and
+   `"access.token.claim" : "true"`.
+2. On the testing host, with the release promoted to testing first: sign in as a test admin with the
+   OTP. The admin menu is there and no *Mit zweitem Faktor anmelden* notice shows — the backend saw
+   `"amr":["otp"]`. A notice after an OTP sign-in means the token lacks the claim: fix the realm
+   before promoting.
+
+**After promoting**, sign in on production with the OTP and check the same: admin menu, no notice.
+The panel *Admin role withheld for want of a second factor/hour* (Basetool operations dashboard,
+`basetool_admin_second_factor_withheld_total`) stays flat while admins sign in with the OTP.
+**Rollback:** the change carries no migration, so promoting the previous release restores the old
+behaviour; running the realm step is the fix forward.
+
+### Admin OTP in the access token (`amr`)
+
+The realm puts a login's second factor into the access token's `amr` claim (REQ-SEC-082, ADR-0202
+*Amendment 12*): the provisioner gives `basetool-frontend` the `amr` mapper, and hardening step 11
+marks every OTP Form of `browser-admin-otp` and `post-broker-admin-otp` with the reference `otp`
+for the SSO session's maximum lifespan. **Both run on the testing host and on production before the
+release whose backend grants Admin only to an access token naming `otp` in `amr`**; without them
+that release takes every admin's rights. On the testing host the same provisioner run, with
+`--seed-client`, gives the seed client its hardcoded claim. Nothing is written without `--apply`, and
+on production each `--apply` is a gated write that needs @greluc's yes for that write.
+
+1. **Session and scripts.** Open a kcadm session as `basetool-provisioner` (`manage-clients`,
+   `manage-realm`, the `kc-admin-api` default scope):
+   [`keycloak/README.md` → *a kcadm session on the production container*](keycloak/README.md#runbook--a-kcadm-session-on-the-production-container),
+   steps 1–2. Copy the release's `scripts/provision-keycloak-realm.py`,
+   `scripts/harden-keycloak-realm.py` and `scripts/keycloak_kcadm.py` to `/root/kc-amr/` on the
+   host, and `scripts/keycloak/session-windows.json` and `scripts/keycloak/external-clients.json` to
+   `/root/kc-amr/keycloak/`; keep the directory `0700`.
+2. **The provisioner**, dry run, then apply. Production:
+
+   ```bash
+   python3 /root/kc-amr/provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
+       --kcadm-command "$KCADM" --frontend-client confidential
+   python3 /root/kc-amr/provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
+       --kcadm-command "$KCADM" --frontend-client confidential --apply
+   ```
+
+   On the testing host the same two commands carry its own `--public-origin` and its frontend
+   client type, and add `--seed-client`. The dry run plans
+   `+ basetool-frontend: mapper 'amr' -> oidc-amr-mapper` (on the testing host also
+   `+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`) and exits `2`;
+   anything else it plans is drift to understand before the apply. The apply ends with
+   `Applied. A second run reports no changes.`
+3. **Step 11**, dry run, then apply, with a **new** rollback file. `--apply` keeps an existing
+   rollback file as it is, and the one from the first step-11 run records no OTP Form configs:
+
+   ```bash
+   python3 /root/kc-amr/harden-keycloak-realm.py --realm basetool --kcadm-command "$KCADM" --step 11 \
+       --backup-file /root/kc-amr/hardening-amr.before.json
+   python3 /root/kc-amr/harden-keycloak-realm.py --realm basetool --kcadm-command "$KCADM" --step 11 \
+       --backup-file /root/kc-amr/hardening-amr.before.json --apply
+   ```
+
+   On a realm whose step 11 is in place, the dry run plans one line per OTP Form and exits `2`; the
+   seconds are the `active` profile's `ssoSessionMaxLifespan`, and the first line names the
+   second-factor sub-flow the copy brought along:
+
+   ```text
+     + browser flow: the OTP Form in 'browser-admin-otp Browser - Conditional OTP' has no amr reference, wanted otp for 15552000 s
+     + browser flow: the OTP Form in 'Admin OTP (browser)' has no amr reference, wanted otp for 15552000 s
+     + post-broker flow: the OTP Form in 'Admin OTP (post-broker)' has no amr reference, wanted otp for 15552000 s
+   ```
+
+   It may also plan `+ post-broker flow: sub-flow 'Admin OTP (post-broker)' is not the last entry
+   of 'post-broker-admin-otp': …` when the first step-11 run left the block tied in priority with
+   *Allow access*; the apply gives it a priority of its own.
+
+   **Stop if it prints `identity provider 'discord' not found`**: the post-broker half is skipped
+   then, its OTP Form keeps no reference, and an admin's Discord login would prove no second
+   factor. The session cannot read the provider; give `basetool-provisioner` the
+   `realm-management` role `view-identity-providers` and run the dry run again. The apply writes the
+   rollback file and ends with `[verify]` and `the selected steps are in shape`; a second dry run
+   prints `No changes: the selected steps are in shape.`
+4. **Clean up** as in the README's step 4 (`kcadm.config` holds a token), remove the scripts and
+   `/root/kc-amr/keycloak/`, and disable or delete `basetool-provisioner`. Keep
+   `/root/kc-amr/hardening-amr.before.json` (mode `0600`, no secret in it) until no rollback is
+   wanted any more; the rollback below needs it.
+
+**What an admin's token carries afterwards.** `otp` after a login that asked for the code, for the
+rest of that SSO session: a later login by cookie and every refresh keep it. The login at which an
+admin sets a device up carries none, because the required action completes no OTP Form; signing out
+and in again gives the next one. The Admin Console shows no settings for an OTP Form; kcadm reads
+them (`get authentication/flows/browser-admin-otp/executions`, then
+`get authentication/config/<authenticationConfig>`).
+
+**Rollback.** Step 11's references, with a session and the scripts as in step 1:
+
+```bash
+python3 /root/kc-amr/harden-keycloak-realm.py --realm basetool --kcadm-command "$KCADM" \
+    --rollback /root/kc-amr/hardening-amr.before.json --apply
+```
+
+It removes the configs the run created and puts changed ones back; the bindings stay as they were
+before the run. The provisioner deletes no mapper of `basetool-frontend`: remove `amr` in the console
+(*Clients → `basetool-frontend` → Client scopes → `basetool-frontend-dedicated` → `amr` → Delete*).
+Roll back neither while a release that grants Admin only with `otp` in `amr` is live: that takes
+every admin's rights.
 
 ### Updating the operational scripts and units
 

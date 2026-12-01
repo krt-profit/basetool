@@ -4,6 +4,7 @@ services:
       - basetool-e2e-db-backend:/var/lib/postgresql/data
       - ./docker/postgres/initdb/10-service-owner.sql:/docker-entrypoint-initdb.d/10-service-owner.sql:ro
       - ./docker/postgres/initdb/20-backend-extensions.sql:/docker-entrypoint-initdb.d/20-backend-extensions.sql:ro
+      - ./docker/postgres/initdb/30-backend-runtime-role.sql:/docker-entrypoint-initdb.d/30-backend-runtime-role.sql:ro
   db-keycloak-dev:
     volumes: !override
       - basetool-e2e-db-keycloak:/var/lib/postgresql/data

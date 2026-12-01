@@ -834,7 +834,9 @@ rule — no blanket "everything is masked" claim:
   JSON file sinks, PII-masked **at the source** (REQ-OBS-003/-004); the shipper adds no further
   masking. These carry the `level` label.
 - **backend / frontend / ingest container stdout/stderr** (`app="backend-stdout"` /
-  `"frontend-stdout"` / `"ingest-stdout"`; ADR-0095) — the raw container console, shipped via
+  `"frontend-stdout"` / `"ingest-stdout"`; ADR-0095), and `app="backend-migrate-stdout"` for the
+  backend's one-shot migration step, whose console is its only log (REQ-DATA-051) — the raw
+  container console, shipped via
   the container-stdout source **in addition to** the JSON file above and kept under a **distinct** `app`
   label so a mixed masked-JSON / raw-stdout label never muddies the JSON stream's
   `{app="backend",level="error"}` queries. Motive: JVM/glibc native errors (`pthread_create failed` /
@@ -1009,7 +1011,8 @@ the second line of defence and produce the same `?***`, so a line passes them un
   terse strips the `HINT`, and Postgres' default `%m [%p] ` prefix identifies no sender, which
   left a bare `ERROR: column "…" does not exist at character N` indistinguishable between the
   application, `postgres_exporter` and an interactive `podman exec … psql` forensics session.
-  `%u` tells the service's owner role (REQ-DATA-050), `monitoring` and the superuser apart;
+  `%u` tells the backend's runtime role (REQ-DATA-051), the services' owner roles (REQ-DATA-050),
+  `monitoring` and the superuser apart;
   `%a` (`application_name`) is the
   discriminator: `psql` for an ad-hoc session, `PostgreSQL JDBC Driver` for the backend's Hikari
   pool, `postgres_exporter` for the scraper. `%q` suppresses the session fields for
@@ -1699,10 +1702,17 @@ nothing, so the alert stays silent on a host without one.
   does not.
 
 - `basetool_database_login_superuser` gauge (untagged, `DatabaseLoginSuperuserMetric`): `1` while the
-  backend's database login is a PostgreSQL superuser, `0` while it is the owner role REQ-DATA-050
-  asks for. Read once at startup, like `basetool_tracing_enabled`, because the login is fixed for the
-  process; a failed read fails the startup instead of publishing a guess. It backs
-  `DatabaseLoginSuperuser` (warning, 5 minutes at `1`), covered by `database_login_superuser_test`.
+  backend's database login is a PostgreSQL superuser, `0` while it is not (REQ-DATA-050). Read once,
+  when the application is ready, because the login is fixed for the process and the image's AOT
+  training run refreshes the context without a database; a failed read fails the startup instead
+  of publishing a guess. It backs `DatabaseLoginSuperuser` (warning, 5 minutes at `1`), covered by
+  `database_login_superuser_test`.
+- `basetool_database_login_owns_schema` gauge (untagged, `DatabaseLoginOwnershipMetric`): `1` while
+  the backend's database login is, or is a member of, the owner of its database, `public` or an
+  object in it — a superuser included — and `0` while it is the runtime role REQ-DATA-051 asks for.
+  Read once when the application is ready, like its sibling above; a failed read fails the startup.
+  It backs
+  `DatabaseLoginOwnsSchema` (warning, 5 minutes at `1`), covered by `database_login_owns_schema_test`.
 - `basetool_sync_events_total{source,event_type}` counter at the three `SyncReportService`
   `log*Event` write sites (`source` = `SyncSourceSystem`, `event_type` = `SyncEventType`; both
   bounded enums — never the external asset name/uuid/detail).
@@ -3155,6 +3165,23 @@ navigation preferences (REQ-AUDIT-001, „Deliberately not audited").
 target". The count is a usage trend, so no alert reads it.
 
 **Enforced by:** `ActiveOrgUnitChoiceMetricsTest`, `ActiveOrgUnitChoicesTest`
+
+#### Amendment (ADR-0427)
+
+The authority assembly counts every time it withholds a member's stored Admin role because the
+access token's `amr` claim does not list `otp` (REQ-SEC-082).
+
+- `basetool_admin_second_factor_withheld_total` counter in the `scope` module (name in
+  `ScopeMetricNames`, counted by `CustomJwtGrantedAuthoritiesConverter`), one increment per
+  assembly — a cached answer counts nothing — unlabelled; neither the member nor the session
+  reaches it. Registered at zero.
+
+**Dashboard.** `07-basetool-operations.json` carries the panel „Admin role withheld for want of a
+second factor/hour". Once the realm carries the AMR mapper and every admin holds the realm role, a
+count means an admin who signed in without the OTP step or a realm that lost the mapper; the
+release check of `deployment.md` reads it, and no alert does yet.
+
+**Enforced by:** `CustomJwtGrantedAuthoritiesConverterTest`
 
 ### REQ-OBS-012 — Edge posture assertions (deny / redirect / HSTS probes)
 

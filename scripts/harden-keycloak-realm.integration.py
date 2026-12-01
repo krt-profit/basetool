@@ -14,6 +14,9 @@ script against it through `docker exec ... kcadm.sh`, and then logs in over HTTP
     login, a member never is, a wrong code is refused, the post login flow is bound onto a disabled
     stand-in identity provider named `discord` (kept as an `oidc` provider) and unbound again, and
     the rollback gives the admin back a plain password login;
+  * step 11's amr references: with the provisioner's `amr` mapper on `basetool-frontend` in place of
+    the test realm's hardcoded claim, an admin's access token names `otp` after a login that asked
+    for the code, keeps it on a later cookie login and a refresh, and a member's never does;
   * step 12: the SSO session windows of the chosen profile are on the realm;
   * step 2: "Forgot password" mails a reset link through the realm's SMTP sender to a sink inside
     the container (a single-file Java program on its loopback).
@@ -22,12 +25,14 @@ Needs Docker and a free port; touches nothing else. Run it locally:
 
     python scripts/harden-keycloak-realm.integration.py --image <sandbox keycloak image>
 
-The image is the one the E2E stack builds from docker/sandbox/keycloak/Dockerfile.
+The image is the one the E2E stack builds from docker/sandbox/keycloak/Dockerfile, with the realm
+of this checkout.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import secrets
@@ -38,16 +43,37 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from types import ModuleType
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 HARDEN = SCRIPT_DIR / "harden-keycloak-realm.py"
 sys.path.insert(0, str(SCRIPT_DIR / "keycloak"))
-from hardening_probe import Browser, Outcome, parse_forms
+from hardening_probe import Browser, Outcome, access_token_claims, parse_forms
 
 REALM = "basetool"
 CLIENT = "hardening-probe"
 REDIRECT = "http://127.0.0.1:9/callback"
+FRONTEND = "basetool-frontend"
+FRONTEND_REDIRECT = "http://localhost:18081/login/oauth2/code/keycloak"
 MEMBER = ("sandbox-member", "sandbox-member-pw-do-not-use-in-prod")
+OTP_FORMS = {"browser-admin-otp": 2, "post-broker-admin-otp": 1}
+
+
+def load_provisioner() -> ModuleType:
+    """Import scripts/provision-keycloak-realm.py for its mappers and session windows."""
+    name = "provision_keycloak_realm"
+    spec = importlib.util.spec_from_file_location(name, SCRIPT_DIR / "provision-keycloak-realm.py")
+    if spec is None or spec.loader is None:
+        raise SystemExit("FATAL: cannot load scripts/provision-keycloak-realm.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def amr_of(tokens: dict) -> list[str]:
+    """The `amr` claim of the access token in a token response; empty when it has none."""
+    return list(access_token_claims(tokens).get("amr") or [])
 
 
 SINK_SOURCE = """
@@ -215,10 +241,14 @@ class Stack:
         """The kcadm invocation the hardening script is given."""
         return ["docker", "exec", "-i", self.name, "/opt/keycloak/bin/kcadm.sh"]
 
-    def kcadm(self, *args: str) -> str:
-        """Run kcadm inside the container; returns stdout."""
+    def kcadm(self, *args: str, stdin: str | None = None) -> str:
+        """Run kcadm inside the container, fed `stdin` for a `-f -` body; returns stdout."""
         completed = subprocess.run(
-            self.kcadm_prefix() + list(args), capture_output=True, text=True, check=False
+            self.kcadm_prefix() + list(args),
+            capture_output=True,
+            text=True,
+            check=False,
+            input=stdin,
         )
         if completed.returncode != 0:
             raise SystemExit(f"FATAL: kcadm {' '.join(args)}: {completed.stderr.strip()}")
@@ -269,11 +299,107 @@ class Stack:
         """A fresh browser for the probe client."""
         return Browser(self.base, REALM, CLIENT, REDIRECT)
 
+    def client_uuid(self, client_id: str) -> str:
+        """The internal id of a client of the realm."""
+        found = json.loads(self.kcadm("get", "clients", "-r", REALM, "-q", f"clientId={client_id}"))
+        return next(client["id"] for client in found if client.get("clientId") == client_id)
+
+    def frontend_browser(self) -> Browser:
+        """A fresh browser for the confidential `basetool-frontend`, which redeems its codes."""
+        secret = self.get_json(f"clients/{self.client_uuid(FRONTEND)}/client-secret")["value"]
+        return Browser(self.base, REALM, FRONTEND, FRONTEND_REDIRECT, secret)
+
     def check(self, condition: bool, message: str) -> None:
         """Record and print one assertion."""
         print(f"  {'ok  ' if condition else 'FAIL'} {message}")
         if not condition:
             self.failures.append(message)
+
+
+def check_amr_references(stack: Stack, password: str) -> None:
+    """Step 11's amr references: on the OTP Forms, and in `basetool-frontend`'s access tokens.
+
+    `probe-admin-amr` holds the realm role Admin and has no OTP device yet.
+    """
+    provisioner = load_provisioner()
+    max_age = str(provisioner.SESSION_WINDOWS["ssoSessionMaxLifespan"])
+    for flow, count in OTP_FORMS.items():
+        forms = [
+            execution
+            for execution in stack.get_json(f"authentication/flows/{flow}/executions")
+            if execution.get("providerId") == "auth-otp-form"
+        ]
+        configs = [
+            stack.get_json(f"authentication/config/{form['authenticationConfig']}")["config"]
+            if form.get("authenticationConfig")
+            else {}
+            for form in forms
+        ]
+        stack.check(
+            len(forms) == count
+            and all(
+                config.get("default.reference.value") == "otp"
+                and config.get("default.reference.maxAge") == max_age
+                for config in configs
+            ),
+            f"each of the {count} OTP Form(s) of '{flow}' names otp for the active session maximum",
+        )
+
+    member = stack.frontend_browser()
+    stack.check(
+        member.login(*MEMBER) == Outcome.CODE and amr_of(member.redeem()) == ["otp"],
+        "the test realm's hardcoded claim gives a member's frontend token amr [otp]",
+    )
+    frontend = stack.client_uuid(FRONTEND)
+    for mapper in stack.get_json(f"clients/{frontend}/protocol-mappers/models"):
+        if mapper.get("protocolMapper") == "oidc-amr-mapper" or (
+            (mapper.get("config") or {}).get("claim.name") == "amr"
+        ):
+            stack.kcadm(
+                "delete", f"clients/{frontend}/protocol-mappers/models/{mapper['id']}", "-r", REALM
+            )
+    stack.kcadm(
+        "create",
+        f"clients/{frontend}/protocol-mappers/models",
+        "-r",
+        REALM,
+        "-f",
+        "-",
+        stdin=json.dumps({"protocol": "openid-connect", **provisioner.AMR_MAPPER}),
+    )
+
+    setup = stack.frontend_browser()
+    stack.check(
+        setup.login("probe-admin-amr", password) == Outcome.OTP_SETUP,
+        "an admin without a device signing in to the frontend is made to set one up",
+    )
+    device = setup.setup_secret()
+    stack.check(setup.finish_setup() == Outcome.CODE, "setting it up completes the login")
+    stack.check(
+        "otp" not in amr_of(setup.redeem()),
+        "that login's token names no otp: the required action completes no OTP Form",
+    )
+    browser = stack.frontend_browser()
+    stack.check(
+        browser.login("probe-admin-amr", password) == Outcome.OTP_CODE
+        and browser.answer_otp(device) == Outcome.CODE,
+        "the admin's next login asks for the code",
+    )
+    tokens = browser.redeem()
+    stack.check("otp" in amr_of(tokens), "its access token's amr names otp")
+    browser.start()
+    stack.check(
+        browser.outcome() == Outcome.CODE, "a later login in the same SSO session asks for nothing"
+    )
+    stack.check("otp" in amr_of(browser.redeem()), "and its access token still names otp")
+    stack.check(
+        "otp" in amr_of(browser.refresh(tokens)), "a refreshed access token still names otp"
+    )
+    member = stack.frontend_browser()
+    stack.check(
+        member.login(*MEMBER) == Outcome.CODE and "otp" not in amr_of(member.redeem()),
+        "a member without a device signs in with the password alone and gets no otp",
+    )
 
 
 def run(stack: Stack, sink: SmtpSink, workdir: Path) -> None:
@@ -297,6 +423,7 @@ def run(stack: Stack, sink: SmtpSink, workdir: Path) -> None:
     stack.kcadm("create", "roles", "-r", REALM, "-s", "name=Admin")
     stack.create_user("probe-admin", admin_pw, "Admin")
     stack.create_user("probe-admin-rollback", admin_pw, "Admin")
+    stack.create_user("probe-admin-amr", admin_pw, "Admin")
     stack.create_user("probe-forgetful", admin_pw, None)
     stack.kcadm(
         "create",
@@ -427,6 +554,39 @@ def run(stack: Stack, sink: SmtpSink, workdir: Path) -> None:
         and post_broker[-1].get("requirement") == "CONDITIONAL",
         "the Admin OTP block is the last entry of the post-broker flow",
     )
+    allow = next(e for e in post_broker if e.get("providerId") == "allow-access-authenticator")
+    block = next(e for e in post_broker if e.get("displayName") == "Admin OTP (post-broker)")
+    stack.kcadm(
+        "update",
+        "authentication/flows/post-broker-admin-otp/executions",
+        "-r",
+        REALM,
+        "-n",
+        "-f",
+        "-",
+        stdin=json.dumps(
+            {"id": block["id"], "requirement": "CONDITIONAL", "priority": allow["priority"]}
+        ),
+    )
+    stack.check(
+        stack.harden(*flags).returncode == 2,
+        "a dry run reports the block tied with 'Allow access' in priority",
+    )
+    repaired = stack.harden("--apply", *flags)
+    post_broker = [
+        entry
+        for entry in stack.get_json("authentication/flows/post-broker-admin-otp/executions")
+        if entry.get("level", 0) == 0
+    ]
+    stack.check(
+        repaired.returncode == 0
+        and post_broker[-1].get("displayName") == "Admin OTP (post-broker)"
+        and post_broker[-1]["priority"] > post_broker[0]["priority"],
+        "apply gives the block a priority above it",
+    )
+
+    print("step 11: the access token proves the second factor (amr)")
+    check_amr_references(stack, admin_pw)
 
     print("step 2: forgot password")
     before = len(sink.messages())

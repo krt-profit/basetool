@@ -56,8 +56,9 @@ the exporters' `monitoring` role.
   and `DatabaseLoginSuperuser` fires while it is 1. Keycloak's login is checked by the conformance
   suite's `database-logins-unprivileged`, which reads `pg_stat_activity` in both database
   containers; `postgres_exporter`'s custom queries are deprecated, so the check stays on demand.
-- **Next step.** A second change gives the backend a DML-only runtime role and runs Flyway as a
-  separate one-shot step with the owner role; until then the owner role is also the runtime login.
+- **Next step.** [ADR-0429](0429-the-backend-serves-as-a-dml-only-runtime-role-and-migrates-in-a-one-shot-step.md)
+  gives the backend a DML-only runtime role and runs Flyway as a separate one-shot step with the
+  owner role; from then on only that step logs in to `db-backend` as the owner role.
 
 ## Consequences
 
