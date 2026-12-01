@@ -90,29 +90,58 @@ dieser Skill schreibt auf dem Host nichts und darf es auch nicht.
 
 ### Die Gegenprobe ist bindend
 
-Ganz unten steht für Bank und KRT-Konto jeweils „Anfang + Bewegungen = Ende".
+Ganz unten stehen fünf Gegenproben: für Bank und KRT-Konto jeweils „Anfang +
+Bewegungen = Ende", dazu „Umbuchungen bankweit = −Transfergebühren", die Zerlegung der
+KRT-Umbuchungen und „KRT-Abgänge = Auszahlungen + ausgehende Umbuchungen".
 **Steht dort `FEHLER`, wird nichts veröffentlicht** — dann stimmt eine Annahme nicht,
 und das ist zu klären, nicht zu glätten. Das Skript beendet sich in dem Fall selbst
 mit Fehler.
 
 ### Was die Zahlen bedeuten
 
+Grundlage ist das Kontenbuch `bank_posting` (REQ-BANK-004). Die Halterbeine in
+`bank_holder_posting` sind Verwahrung, kein Kontostand, und kommen im Bericht nicht vor.
+
 - **Einzahlungen / Auszahlungen** sind die echten Zu- und Abflüsse (`DEPOSIT` /
   `WITHDRAWAL`). Sie sind die **Hauptzahlen** des Berichts.
-- **Umbuchungen** (`TRANSFER`, `HOLDER_TRANSFER`) verschieben nur zwischen Konten und
-  sind bankweit netto null. **Stornierungen** (`REVERSAL`) sind Korrekturen.
-  Beide erscheinen im Bericht **nur, wenn sie ungleich null sind** — sonst stattdessen
-  der Satz, dass es keine gab (siehe Textbaustein unten).
+- **Eine im selben Monat stornierte Buchung ist schon herausgerechnet.** Das Skript
+  ordnet die Stornierung der Art der Buchung zu, die sie korrigiert, und zählt beide
+  nicht mit. Die Liste `STORNIERUNGEN` nennt sie als „verrechnet".
+- **Umbuchungen** (`TRANSFER`) verschieben Geld zwischen Konten, **Halter-Umbuchungen**
+  (`HOLDER_TRANSFER`) nur zwischen Haltern. Bankweit bleibt von beiden nur die
+  **Transfergebühr** als echter Abfluss übrig; die Gebühr einer Halter-Umbuchung trägt
+  immer das KRT-Konto (REQ-BANK-031, REQ-BANK-033). Für das KRT-Konto sind Umbuchungen
+  echte Bewegungen; das Skript zerlegt sie in eingehend, ausgehend und Halter-Gebühren.
+- **Storno aus Vormonaten** (`REVERSAL` einer Buchung aus einem früheren Monat) und
+  **Wipe-Reset** (`WIPE_RESET`) sind eigene Zeilen.
 - **Eine Einzahlung kann auf viele Konten gebucht sein.** Eine Split-Einzahlung
   verteilt einen Anteil über alle aktiven Staffelkonten; die Buchungsbeine summieren
   sich aber **exakt** auf den Bruttobetrag, weil der Anteil des benannten Kontos per
   Subtraktion entsteht. 13 Einzahlungen mit 41 Buchungsbeinen sind deshalb **keine**
   Doppelzählung. Näheres in [`docs/specs/bank.md`](../../../docs/specs/bank.md).
-- **Die Transfergebühr steckt in der Auszahlung drin**, sie kommt nicht obendrauf. Im
-  Text also „darin X aUEC Transfergebühren", nie „zuzüglich".
+- **Die Transfergebühr steckt in der Auszahlung drin**, sie kommt nicht obendrauf: Das
+  Kontobein trägt Betrag plus Gebühr (REQ-BANK-033). Im Text also „darin X aUEC
+  Transfergebühren", nie „zuzüglich".
+- **Autorisierungen** (Anträge vom Typ `AUTHORISATION`) bewegen kein Geld und kommen im
+  Bericht nicht vor.
 - Das **KRT-Konto** ist das Konto vom Typ `CARTEL`. Nie über die Kontonummer
   ansprechen — das Skript löst es über den Typ auf und bricht ab, wenn es nicht
   genau eines gibt.
+
+### Was die Abruf-Listen bedeuten
+
+- **`ABGAENGE VOM KRT-KONTO`** listet jede Auszahlung und jede ausgehende Umbuchung des
+  Monats mit dem Betrag beim Empfänger, der Gebühr und der Herkunft: `Antrag` (ein
+  bestätigter Buchungsantrag) oder `direkt` (von der Bank ohne Antrag gebucht). Die
+  Summen davon stehen in der Tabelle; Antragszahlen allein erklären sie nicht.
+- **`OFFENE ANTRAEGE AUF DEM KRT-KONTO AM {Stand}`** sind Anträge, die am Stichtag noch
+  nicht entschieden waren. „freigegeben" heißt: Die Kontoverantwortlichen haben
+  zugestimmt (REQ-BANK-041), die Bank hat aber noch nicht gebucht — der Antrag ist
+  weder abgelehnt noch Teil der Summen. Eine offene Umbuchung erscheint nach der Buchung
+  als Umbuchung, nicht als Auszahlung.
+- **`ABGELEHNT ODER ZURUECKGEZOGEN`** zählt nach dem Entscheidungsdatum.
+  „zurückgezogen" haben der Antragsteller, der Eigentümer des Antragszwecks oder ein
+  Patchwechsel ausgelöst, nicht die Bank.
 
 ## Schritt 2 — Die drei stehenden Festlegungen
 
@@ -126,7 +155,8 @@ Diese sind entschieden und werden **nicht jeden Monat neu gefragt**:
 2. **Keine Star-Citizen-Version.** Ältere Berichte schrieben „in der Alpha 4.1". Die
    Version steht in keiner Datenquelle; sie wird weggelassen, nicht geraten.
 3. **Summen = externe Zu-/Abflüsse.** Umbuchungen zwischen Konten blähen beide Summen
-   auf und werden deshalb nicht hineingerechnet, sondern separat genannt.
+   auf und werden deshalb nicht hineingerechnet, sondern separat genannt. Eine im
+   selben Monat stornierte Buchung zählt gar nicht.
 
 Nachfragen musst du nur, wenn es **besondere Vorkommnisse** gab, die die Zahlen nicht
 erklären — eine große Aktion hinter einer Einzahlung, ein geplantes Vorhaben für den
@@ -145,9 +175,9 @@ waren werblich („wäre es lobenswert", „Jeder aUEC zählt hier", Smiley). So
 
 ## Schritt 4 — Das Fragment schreiben
 
-Schreib den Beitrag als **HTML-Fragment** in eine Datei im Scratchpad (z. B.
-`post.html`). Das Ziel ist derselbe CKEditor 5 im WoltLab-Forum wie beim
-[`release-notes`](../release-notes/SKILL.md)-Skill, und **die Formatregeln sind
+Schreib den Beitrag als **HTML-Fragment** in eine Datei im Temp-Ordner der Aufgabe
+(`D:\Coding\Agents\Temp\<agent>\<task>`, siehe `AGENTS.md`; z. B. `post.html`). Das Ziel ist
+derselbe CKEditor 5 im WoltLab-Forum wie beim [`release-notes`](../release-notes/SKILL.md)-Skill, und **die Formatregeln sind
 dieselben** — bleib mit ihm in Gleichschritt, wenn sich dort etwas ändert.
 
 - **Erlaubte Tags:** `<h2>`, `<h3>`, `<p>`, `<ul>`, `<li>`, `<strong>`, `<em>`, `<a>`
@@ -231,17 +261,39 @@ und „verbessere" sie nicht.
 Der **Ausblick** ist der einzige Baustein, der sich ändert: Nennt der Nutzer ein
 Vorhaben, ersetzt es den Satz; sonst bleibt er stehen.
 
+### Zusätzliche Tabellenzeilen
+
+**Die Tabelle muss in beiden Spalten aufgehen:** Kontostand am Anfang plus alle Zeilen
+ergibt den Kontostand am Ende. Ist eine der Zeilen `Umbuchungen (netto)`,
+`Storno aus Vormonaten` oder `Wipe-Reset` in **einer** der beiden Spalten ungleich null,
+steht sie zwischen „Auszahlungen" und „Saldo" in der Tabelle, mit den Werten des Skripts
+in beiden Spalten (eine Null als `0`):
+
+```html
+<tr><th>Umbuchungen (netto)</th><td>−60.000</td><td>−9.055.000</td></tr>
+```
+
+Sind alle drei null, bleibt die Tabelle beim Gerüst.
+
 ### Sätze, die von den Zahlen abhängen
 
 - **Gab es keine Umbuchungen und keine Stornierungen** (Normalfall): „Umbuchungen
   zwischen Konten und Stornierungen gab es im {Monat} keine, die Zahlen oben sind also
   durchweg echte Zu- und Abflüsse."
-- **Gab es welche:** nenn sie in einem eigenen Satz mit Betrag und sag, dass sie in
-  den Summen oben **nicht** enthalten sind, im Kontostand aber sehr wohl.
-- **Abrufe:** Anzahl bestätigter Auszahlungsanträge, davon die auf dem KRT-Konto mit
-  Betrag; abgelehnte gesondert. Gab es keine: „Anfragen bezüglich Abrufe gab es keine."
-  Gab es Materialeinkäufe (Zeile „davon Materialeinkauf"), nenn sie in einem Satz mit
-  Betrag und Rückfluss; keine Partner, keine Namen.
+- **Im selben Monat storniert** (Liste `STORNIERUNGEN`, „verrechnet"): ein Satz mit
+  Art und Betrag und dem Hinweis, dass die Buchung oben herausgerechnet ist. Dass sie
+  neu gebucht wurde, schreibst du nur, wenn die Zahlen es zeigen oder der Nutzer es sagt.
+- **Umbuchungen:** bankweit ist die Zeile nur die Summe der Transfergebühren, also ein
+  echter Abfluss; für das KRT-Konto nenn eingehend und ausgehend mit Betrag.
+- **Storno aus Vormonaten / Wipe-Reset:** ein eigener Satz mit Betrag und mit der
+  Buchung, die korrigiert wurde (Art und Datum aus der Liste).
+- **Abrufe** (aus `ABGAENGE`, `OFFENE ANTRAEGE`, `ABGELEHNT ODER ZURUECKGEZOGEN`): wie
+  viele Abgänge vom KRT-Konto über einen Antrag liefen und wie viele die Bank direkt
+  gebucht hat, mit Beträgen beim Empfänger; offene Anträge am Stichtag mit Art, Betrag
+  und Freigabestand („freigegeben, noch nicht gebucht"); abgelehnte gesondert.
+  Zurückgezogene nennst du nicht. Gab es nichts davon: „Anfragen bezüglich Abrufe gab
+  es keine." Gab es Materialeinkäufe (`MATERIALEINKAUF`), nenn sie in einem Satz mit
+  Betrag und Rückfluss; keine Partner, keine Namen, keine Antragstexte.
 
 ## Schritt 5 — Seite bauen und ausliefern
 
@@ -284,11 +336,14 @@ nicht abgeschlossen und muss regulär noch einmal drankommen.
 ## Schnell-Checkliste vor dem Abschluss
 
 - [ ] Voller Kalendermonat, Stichtag = Erster des Folgemonats.
-- [ ] Gegenprobe des Hilfsskripts steht auf `OK` — bei `FEHLER` nichts veröffentlicht.
-- [ ] Keine Namen, keine Handles, keine Alpha-Version im Text.
-- [ ] Tabelle mit beiden Spalten: Gesamte Kartellbank **und** davon KRT-Konto.
+- [ ] Alle Gegenproben des Hilfsskripts stehen auf `OK` — bei `FEHLER` nichts veröffentlicht.
+- [ ] Keine Namen, keine Handles, keine Antragstexte, keine Alpha-Version im Text.
+- [ ] Tabelle mit beiden Spalten: Gesamte Kartellbank **und** davon KRT-Konto; sie geht
+      in beiden Spalten auf, Zusatzzeilen nur, wenn ungleich null.
 - [ ] Gebühren als „darin enthalten" formuliert, nicht als Aufschlag.
 - [ ] Satz zu Umbuchungen/Stornierungen passt zu den tatsächlichen Zahlen.
+- [ ] Abrufe nach Herkunft (Antrag / direkt), offene Anträge mit Freigabestand, nichts
+      Offenes als abgelehnt bezeichnet.
 - [ ] Abschnitte 3, 4 und Grußzeile wörtlich übernommen, nichts umformuliert.
 - [ ] Genau ein `<h2>` (der Titel), Abschnitte als `<h3>`, **kein `<h1>`**, kein `<h4>`+.
 - [ ] Nur erlaubte Tags; keine Styles, Klassen, `<div>`; echte UTF-8-Umlaute statt Entities.
