@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.migration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -51,9 +53,8 @@ class V381JobOrderUnitReadingMigrationTest {
     try (Connection connection = dataSource.getConnection()) {
       connection.setAutoCommit(false);
       try (Statement sql = connection.createStatement()) {
-        String schema = "s03_" + UUID.randomUUID().toString().replace("-", "");
-        sql.execute("CREATE SCHEMA " + schema);
-        sql.execute("SET LOCAL search_path TO " + schema);
+        sql.execute("CREATE SCHEMA v381_fixture");
+        sql.execute("SET LOCAL search_path TO v381_fixture");
         sql.execute("CREATE TABLE org_unit (id UUID PRIMARY KEY)");
         sql.execute(
             "CREATE TABLE job_order (id UUID PRIMARY KEY, responsible_org_unit_id UUID,"
@@ -61,32 +62,25 @@ class V381JobOrderUnitReadingMigrationTest {
         sql.execute(
             "CREATE TABLE material_claim (job_order_id UUID, claiming_org_unit_id UUID,"
                 + " ended_at TIMESTAMP WITH TIME ZONE)");
-        for (UUID unit : Set.of(responsible, requester, activeClaim, endedClaim, unrelated)) {
-          sql.execute("INSERT INTO org_unit VALUES ('" + unit + "')");
-        }
-        sql.execute(
-            "INSERT INTO job_order VALUES ('"
-                + order
-                + "', '"
-                + responsible
-                + "', '"
-                + requester
-                + "')");
-        sql.execute(
-            "INSERT INTO material_claim VALUES ('"
-                + order
-                + "', '"
-                + activeClaim
-                + "', NULL), ('"
-                + order
-                + "', '"
-                + endedClaim
-                + "', CURRENT_TIMESTAMP), ('"
-                + order
-                + "', '"
-                + responsible
-                + "', NULL)");
       }
+      insert(
+          connection,
+          "INSERT INTO org_unit VALUES (?), (?), (?), (?), (?)",
+          responsible,
+          requester,
+          activeClaim,
+          endedClaim,
+          unrelated);
+      insert(connection, "INSERT INTO job_order VALUES (?, ?, ?)", order, responsible, requester);
+      insert(
+          connection,
+          "INSERT INTO material_claim VALUES (?, ?, NULL), (?, ?, CURRENT_TIMESTAMP), (?, ?, NULL)",
+          order,
+          activeClaim,
+          order,
+          endedClaim,
+          order,
+          responsible);
 
       ScriptUtils.executeSqlScript(
           connection,
@@ -108,6 +102,24 @@ class V381JobOrderUnitReadingMigrationTest {
         assertThat(rows.getInt(1)).isEqualTo(4);
       }
       connection.rollback();
+    }
+  }
+
+  /**
+   * Runs one fixed insert of the fixture, its values bound in order.
+   *
+   * @param connection the fixture's connection
+   * @param sql the insert
+   * @param values the values of its parameters
+   * @throws SQLException when the insert fails
+   */
+  private static void insert(Connection connection, String sql, UUID... values)
+      throws SQLException {
+    try (PreparedStatement insert = connection.prepareStatement(sql)) {
+      for (int i = 0; i < values.length; i++) {
+        insert.setObject(i + 1, values[i]);
+      }
+      insert.executeUpdate();
     }
   }
 }

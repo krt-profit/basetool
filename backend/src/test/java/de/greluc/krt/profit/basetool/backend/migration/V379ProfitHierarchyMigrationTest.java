@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.Statement;
-import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -148,10 +147,9 @@ class V379ProfitHierarchyMigrationTest {
   private Connection fixture() throws Exception {
     Connection connection = dataSource.getConnection();
     connection.setAutoCommit(false);
-    String schema = "s02_" + UUID.randomUUID().toString().replace("-", "");
     try (Statement sql = connection.createStatement()) {
-      sql.execute("CREATE SCHEMA " + schema);
-      sql.execute("SET LOCAL search_path TO " + schema);
+      sql.execute("CREATE SCHEMA v379_fixture");
+      sql.execute("SET LOCAL search_path TO v379_fixture");
       sql.execute(
           "CREATE TABLE org_unit (id UUID PRIMARY KEY, kind TEXT, department TEXT, active BOOLEAN,"
               + " is_profit_eligible BOOLEAN, parent_org_unit_id UUID)");

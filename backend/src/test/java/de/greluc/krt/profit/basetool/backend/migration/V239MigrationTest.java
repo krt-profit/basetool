@@ -153,7 +153,7 @@ class V239MigrationTest {
     assertThat(rolesOf(seededUserId))
         .as("a guest-only account is left with NO role — not promoted to member")
         .isZero();
-    assertThat(count("SELECT count(*) FROM app_user WHERE id = '" + seededUserId + "'"))
+    assertThat(count("SELECT count(*) FROM app_user WHERE id = ?", seededUserId))
         .as("and the account itself survives; only its assignment is gone")
         .isOne();
   }
@@ -204,10 +204,11 @@ class V239MigrationTest {
    * Runs a scalar count query.
    *
    * @param sql the query, returning exactly one numeric column
+   * @param args the values bound to the query's parameters
    * @return the count, or {@code 0} when the query returned {@code null}
    */
-  private int count(String sql) {
-    Integer n = jdbcTemplate.queryForObject(sql, Integer.class);
+  private int count(String sql, Object... args) {
+    Integer n = jdbcTemplate.queryForObject(sql, Integer.class, args);
     return n == null ? 0 : n;
   }
 }

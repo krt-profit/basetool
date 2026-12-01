@@ -39,6 +39,8 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.support.JobOrderHandover;
+import de.greluc.krt.profit.basetool.backend.support.StoredName;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -81,25 +83,21 @@ class JobOrderNameRetentionTest {
 
     assertThat(retention.removeNamesBefore(CUTOFF)).isGreaterThanOrEqualTo(6);
 
-    assertThat(text("job_order", "handle", old)).isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "recipient_handle", oldHandover)).isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "handing_over_handle", oldHandover)).isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "recipient_handle", oldHandoverWithoutGiver))
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, old)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, oldHandover)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, oldHandover)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, oldHandoverWithoutGiver))
         .isEqualTo(SENTINEL);
-    assertThat(text("job_order_handover", "handing_over_handle", oldHandoverWithoutGiver)).isNull();
-    assertThat(text("job_order_item_handover", "recipient_handle", oldItemHandover))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_item_handover", "handing_over_handle", oldItemHandover))
-        .isEqualTo(SENTINEL);
-    assertThat(text("job_order_item_handover", "handing_over_handle", oldItemHandoverWithoutGiver))
-        .isNull();
-    assertThat(text("job_order_money_holder", "accountless_name", oldHolder)).isEqualTo(SENTINEL);
-    assertThat(text("job_order", "handle", recent)).isEqualTo("Recent Requester");
-    assertThat(text("job_order_handover", "recipient_handle", recentHandover))
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, oldHandoverWithoutGiver)).isNull();
+    assertThat(text(StoredName.ITEM_HANDOVER_RECIPIENT, oldItemHandover)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, oldItemHandover)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, oldItemHandoverWithoutGiver)).isNull();
+    assertThat(text(StoredName.MONEY_HOLDER_NAME, oldHolder)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, recent)).isEqualTo("Recent Requester");
+    assertThat(text(StoredName.MATERIAL_HANDOVER_RECIPIENT, recentHandover))
         .isEqualTo("Recent Recipient");
-    assertThat(text("job_order_handover", "handing_over_handle", recentHandover))
-        .isEqualTo("Recent Giver");
-    assertThat(text("job_order_item_handover", "handing_over_handle", recentItemHandover))
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, recentHandover)).isEqualTo("Recent Giver");
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, recentItemHandover))
         .isEqualTo("Recent Item Giver");
     assertThat(retention.removeNamesBefore(CUTOFF)).isZero();
   }
@@ -113,8 +111,8 @@ class JobOrderNameRetentionTest {
 
     assertThat(retention.removeNamesBefore(CUTOFF)).isGreaterThanOrEqualTo(2);
 
-    assertThat(text("job_order_handover", "handing_over_handle", materialRow)).isEqualTo(SENTINEL);
-    assertThat(text("job_order_item_handover", "handing_over_handle", itemRow)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.MATERIAL_HANDOVER_GIVER, materialRow)).isEqualTo(SENTINEL);
+    assertThat(text(StoredName.ITEM_HANDOVER_GIVER, itemRow)).isEqualTo(SENTINEL);
   }
 
   @Test
@@ -127,7 +125,7 @@ class JobOrderNameRetentionTest {
 
     retention.removeNamesBefore(CUTOFF);
 
-    assertThat(text("job_order", "handle", open)).isEqualTo("Open Requester");
+    assertThat(text(StoredName.JOB_ORDER_REQUESTER, open)).isEqualTo("Open Requester");
   }
 
   private UUID closedOrder(String handle, Instant lastChange) {
@@ -141,26 +139,11 @@ class JobOrderNameRetentionTest {
   }
 
   private UUID materialHandover(UUID order, String recipient, @Nullable String handingOverHandle) {
-    return handover("job_order_handover", order, recipient, handingOverHandle);
+    return JobOrderHandover.MATERIAL.insert(jdbc, order, recipient, null, handingOverHandle);
   }
 
   private UUID itemHandover(UUID order, String recipient, @Nullable String handingOverHandle) {
-    return handover("job_order_item_handover", order, recipient, handingOverHandle);
-  }
-
-  private UUID handover(
-      String table, UUID order, String recipient, @Nullable String handingOverHandle) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO "
-            + table
-            + " (id, job_order_id, handover_time, recipient_handle, handing_over_handle,"
-            + " created_at, updated_at, version) VALUES (?, ?, now(), ?, ?, now(), now(), 0)",
-        id,
-        order,
-        recipient,
-        handingOverHandle);
-    return id;
+    return JobOrderHandover.ITEM.insert(jdbc, order, recipient, null, handingOverHandle);
   }
 
   private UUID accountlessHolder(UUID order, String name) {
@@ -174,9 +157,8 @@ class JobOrderNameRetentionTest {
     return id;
   }
 
-  private String text(String table, String column, UUID id) {
-    return jdbc.queryForObject(
-        "SELECT " + column + " FROM " + table + " WHERE id = ?", String.class, id);
+  private String text(StoredName column, UUID id) {
+    return column.read(jdbc, id);
   }
 
   private UUID order(String handle) {

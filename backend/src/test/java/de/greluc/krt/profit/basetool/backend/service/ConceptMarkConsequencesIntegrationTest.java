@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.mission.internal.MissionUnitReposit
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.ShipColumn;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
@@ -330,7 +331,7 @@ class ConceptMarkConsequencesIntegrationTest {
   }
 
   private ShipOrigin origin(@NotNull Ship ship) {
-    return ShipOrigin.valueOf(column(ship, "origin", String.class));
+    return ShipOrigin.valueOf(column(ship, ShipColumn.ORIGIN));
   }
 
   /**
@@ -348,20 +349,20 @@ class ConceptMarkConsequencesIntegrationTest {
   }
 
   private boolean fitted(@NotNull Ship ship) {
-    return Boolean.TRUE.equals(column(ship, "fitted", Boolean.class));
+    return Boolean.TRUE.equals(column(ship, ShipColumn.FITTED));
   }
 
   private boolean originLocked(@NotNull Ship ship) {
-    return Boolean.TRUE.equals(column(ship, "origin_locked", Boolean.class));
+    return Boolean.TRUE.equals(column(ship, ShipColumn.ORIGIN_LOCKED));
   }
 
   private long version(@NotNull Ship ship) {
-    return column(ship, "version", Long.class);
+    return column(ship, ShipColumn.VERSION);
   }
 
-  private <T> T column(@NotNull Ship ship, @NotNull String column, @NotNull Class<T> type) {
+  private <T> T column(@NotNull Ship ship, @NotNull ShipColumn<T> column) {
     entityManager.flush();
-    return jdbc.queryForObject("SELECT " + column + " FROM ship WHERE id = ?", type, ship.getId());
+    return column.read(jdbc, ship.getId());
   }
 
   private UUID shipOf(@NotNull UUID unit) {

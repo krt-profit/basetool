@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItem;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
+import de.greluc.krt.profit.basetool.backend.support.LockGate;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -74,13 +75,11 @@ class JobOrderItemCompletionRaceIntegrationTest extends MaterialContributionTest
   void concurrentLastLineHandoversCompleteExactlyOnceWithoutLosingEitherDelivery()
       throws Exception {
     RaceFixture fixture = seedFinishedLines();
-    String gate = "item_delivery_gate_" + UUID.randomUUID().toString().replace("-", "");
-    String firstTable = gate + "_a";
-    String secondTable = gate + "_b";
     String firstPayload = payload(fixture.actor(), fixture.firstLine());
     String secondPayload = payload(fixture.actor(), fixture.secondLine());
-    try {
-      createGates(gate, firstTable, secondTable, fixture);
+    try (LockGate gate =
+        LockGate.open(
+            jdbc, LockGate.Kind.ITEM_DELIVERY, fixture.firstLine(), fixture.secondLine())) {
       AtomicInteger firstPid = new AtomicInteger();
       AtomicInteger secondPid = new AtomicInteger();
       MvcResult firstResult;
@@ -90,8 +89,7 @@ class JobOrderItemCompletionRaceIntegrationTest extends MaterialContributionTest
         control.setAutoCommit(false);
         int controlPid;
         try (Statement sql = control.createStatement()) {
-          sql.execute(
-              "LOCK TABLE " + firstTable + ", " + secondTable + " IN ACCESS EXCLUSIVE MODE");
+          gate.holdLanes(sql);
           try (ResultSet row = sql.executeQuery("SELECT pg_backend_pid()")) {
             assertThat(row.next()).isTrue();
             controlPid = row.getInt(1);
@@ -134,13 +132,7 @@ class JobOrderItemCompletionRaceIntegrationTest extends MaterialContributionTest
       assertThat(current.path("itemHandovers")).hasSize(2);
       assertThat(current.path("status").asString()).isEqualTo("COMPLETED");
     } finally {
-      try {
-        jdbc.execute("DROP TRIGGER IF EXISTS " + gate + " ON job_order_item");
-        jdbc.execute("DROP FUNCTION IF EXISTS " + gate + "()");
-        jdbc.execute("DROP TABLE IF EXISTS " + firstTable + ", " + secondTable);
-      } finally {
-        cleanup(fixture);
-      }
+      cleanup(fixture);
     }
   }
 
@@ -209,41 +201,6 @@ class JobOrderItemCompletionRaceIntegrationTest extends MaterialContributionTest
             first,
             second)
         > 0;
-  }
-
-  private void createGates(
-      String gate, String firstTable, String secondTable, RaceFixture fixture) {
-    jdbc.execute("CREATE TABLE " + firstTable + " (id integer)");
-    jdbc.execute("CREATE TABLE " + secondTable + " (id integer)");
-    jdbc.execute(
-        """
-        CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $gate$
-        BEGIN
-          IF NEW.job_order_id = '%s'::uuid AND NEW.delivered_amount > OLD.delivered_amount THEN
-            IF NEW.id = '%s'::uuid THEN
-              LOCK TABLE %s IN ACCESS SHARE MODE;
-            ELSIF NEW.id = '%s'::uuid THEN
-              LOCK TABLE %s IN ACCESS SHARE MODE;
-            END IF;
-          END IF;
-          RETURN NEW;
-        END;
-        $gate$
-        """
-            .formatted(
-                gate,
-                fixture.base().orderId(),
-                fixture.firstLine(),
-                firstTable,
-                fixture.secondLine(),
-                secondTable));
-    jdbc.execute(
-        "CREATE TRIGGER "
-            + gate
-            + " BEFORE UPDATE ON job_order_item"
-            + " FOR EACH ROW EXECUTE FUNCTION "
-            + gate
-            + "()");
   }
 
   private RaceFixture seedFinishedLines() {

@@ -67,6 +67,23 @@ class V383MaterialReceiptMigrationTest {
       new PostgreSQLContainer(
           DockerImageName.parse(TestImages.POSTGRES).asCompatibleSubstituteFor("postgres"));
 
+  /** Inserts a provision credit without a supplied quantity and quality, binding its id. */
+  private static final String CREDIT =
+      "INSERT INTO material_provision_credit (id, job_order_id, claim_id, participation_id,"
+          + " claiming_org_unit_id, material_id, quality_tier_id, source_row_id, amount)"
+          + " VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),"
+          + " gen_random_uuid(), gen_random_uuid(), (SELECT id FROM quality_tier"
+          + " WHERE min_quality = 650 ORDER BY id LIMIT 1), gen_random_uuid(), 3)";
+
+  /** Inserts a provision credit with its supplied quantity and quality, binding its id. */
+  private static final String EXTENDED_CREDIT =
+      "INSERT INTO material_provision_credit (id, job_order_id, claim_id, participation_id,"
+          + " claiming_org_unit_id, material_id, quality_tier_id, source_row_id, amount,"
+          + " quantity_amount, supplied_quality)"
+          + " VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),"
+          + " gen_random_uuid(), gen_random_uuid(), (SELECT id FROM quality_tier"
+          + " WHERE min_quality = 650 ORDER BY id LIMIT 1), gen_random_uuid(), 3, 3, 650)";
+
   @TempDir Path directory;
 
   @Test
@@ -383,18 +400,8 @@ class V383MaterialReceiptMigrationTest {
 
   private static void insertCredit(Connection connection, UUID receipt, boolean extended)
       throws SQLException {
-    String extraColumns = extended ? ", quantity_amount, supplied_quality" : "";
-    String extraValues = extended ? ", 3, 650" : "";
     try (PreparedStatement insert =
-        connection.prepareStatement(
-            "INSERT INTO material_provision_credit (id, job_order_id, claim_id, participation_id,"
-                + " claiming_org_unit_id, material_id, quality_tier_id, source_row_id, amount"
-                + extraColumns
-                + ") VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),"
-                + " gen_random_uuid(), gen_random_uuid(), (SELECT id FROM quality_tier"
-                + " WHERE min_quality = 650 ORDER BY id LIMIT 1), gen_random_uuid(), 3"
-                + extraValues
-                + ")")) {
+        connection.prepareStatement(extended ? EXTENDED_CREDIT : CREDIT)) {
       insert.setObject(1, receipt);
       assertThat(insert.executeUpdate()).isEqualTo(1);
     }

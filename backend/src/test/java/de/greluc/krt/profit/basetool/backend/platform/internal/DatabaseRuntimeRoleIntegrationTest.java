@@ -36,6 +36,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeAll;
@@ -132,7 +133,7 @@ class DatabaseRuntimeRoleIntegrationTest {
   @Test
   void aTableALaterMigrationCreatesIsCoveredAndAnOlderReleaseStillValidates(@TempDir Path later)
       throws Exception {
-    String url = freshDatabase("later_release");
+    String url = freshDatabase(FreshDatabase.LATER_RELEASE);
     Files.writeString(
         later.resolve("V9999__runtime_role_later.sql"),
         "CREATE TABLE runtime_role_later (id bigint GENERATED ALWAYS AS IDENTITY, label text);\n");
@@ -162,7 +163,7 @@ class DatabaseRuntimeRoleIntegrationTest {
 
   @Test
   void theRuntimeRoleRefusesToStartOnASchemaTheStepHasNotMigrated() throws Exception {
-    String url = freshDatabase("not_migrated");
+    String url = freshDatabase(FreshDatabase.NOT_MIGRATED);
 
     assertThatThrownBy(() -> DatabaseMigrationMode.VALIDATE.apply(flyway(url, APP, APP_PASSWORD)))
         .isInstanceOf(IllegalStateException.class)
@@ -261,10 +262,11 @@ class DatabaseRuntimeRoleIntegrationTest {
         urlOf(database), POSTGRES.getUsername(), POSTGRES.getPassword());
   }
 
-  private static String freshDatabase(String database) throws Exception {
+  private static String freshDatabase(FreshDatabase fresh) throws Exception {
+    String database = fresh.databaseName;
     try (Connection superuser = superuser(POSTGRES.getDatabaseName());
         Statement sql = superuser.createStatement()) {
-      sql.execute("CREATE DATABASE " + database);
+      sql.execute(fresh.create);
     }
     for (String script : InitScriptPostgres.BACKEND_INIT_SCRIPTS) {
       ExecResult result =
@@ -370,5 +372,18 @@ class DatabaseRuntimeRoleIntegrationTest {
       assertThat(row.next()).as(query).isTrue();
       return row.getString(1);
     }
+  }
+
+  /** A database a test creates empty, by its name and its fixed create statement. */
+  @RequiredArgsConstructor
+  private enum FreshDatabase {
+    LATER_RELEASE("later_release", "CREATE DATABASE later_release"),
+    NOT_MIGRATED("not_migrated", "CREATE DATABASE not_migrated");
+
+    /** The database's name. */
+    private final String databaseName;
+
+    /** The statement creating it. */
+    private final String create;
   }
 }
