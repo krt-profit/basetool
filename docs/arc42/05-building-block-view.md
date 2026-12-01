@@ -264,8 +264,8 @@ a module must stay acyclic. The module is whole since P4-5 part 3: the 21 contro
 `AuthHelperService`.
 
 The inventory (the Lager) moved since P4-1: `InventoryItemController` sits in `inventory.web`, and
-`inventory.internal` holds the Lager services (item, aggregation, checkout, org-unit change, stolen
-mark), `InventoryAccessPolicy` (also the `BookInPolicy`), `InventoryStockCommands` (the `StockCommands`
+`inventory.internal` holds the Lager services (item, aggregation, allocation, checkout, org-unit
+change, stolen mark), `InventoryAccessPolicy` (also the `BookInPolicy`), `InventoryStockCommands` (the `StockCommands`
 implementation), `InventoryStockReads` (the `StockReads` implementation), `InventoryEarmarkTargetCache`,
 `StockViewerAccessService`, `InventoryStockDecisions` (each stock rule of a book-out, an Umbuchung, a
 split and a lot rebooking as a pure function returning a refusal value, which the web services and the

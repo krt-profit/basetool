@@ -68,6 +68,7 @@ public class InventoryPoolEntryCommands implements PoolEntryCommands {
 
   private final InventoryItemRepository inventoryRepository;
   private final InventoryItemService itemService;
+  private final InventoryAllocationService allocationService;
   private final InventoryCheckoutService checkoutService;
   private final InventoryStolenMarkService stolenMarkService;
   private final InventoryPoolChangeService poolChangeService;
@@ -495,7 +496,7 @@ public class InventoryPoolEntryCommands implements PoolEntryCommands {
             allocation.amount(),
             row.getVersion(),
             null);
-    itemService.writeAllocationForPool(row, write, allocation.change());
+    allocationService.writeAllocationForPool(row, write, allocation.change());
     return PoolOutcome.applied(
         List.of(new PoolEntryChange(before, stateOf(row))), StockChangeEffects.NONE);
   }
