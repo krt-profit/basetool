@@ -31,11 +31,13 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nimbusds.jose.jwk.ECKey;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
+import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
@@ -53,6 +55,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -262,6 +265,29 @@ class ExchangeRefineryOrderRouteTest {
   }
 
   @Test
+  void aPessimisticLockIsNotReplayedSoTheRetryUnderTheSameKeyReachesTheBackend() throws Exception {
+    ExchangeTestSupport.storeAnswersInMemory(idempotency);
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
+        .thenReturn(
+            new ExchangeRelay.Result(
+                HttpStatus.CONFLICT.value(), null, "PESSIMISTIC_LOCK", "Retry the change set."))
+        .thenReturn(ok(RESULT));
+    String changeSet = example("change-set--refineryOrderChangeSet/valid/update-finances.json");
+    String idempotencyKey = "retry-" + UUID.randomUUID();
+
+    post(changeSet, idempotencyKey)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PESSIMISTIC_LOCK"));
+    post(changeSet, idempotencyKey)
+        .andExpect(status().isOk())
+        .andExpect(header().doesNotExist(ExchangeIdempotencyFilter.REPLAYED))
+        .andExpect(jsonPath("$.applied").value(3));
+
+    verify(relay, times(2)).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any());
+    verify(idempotency, times(1)).store(anyString(), any());
+  }
+
+  @Test
   void aChangeSetCountsOnceAgainstTheWriteQuotaWhateverItsOpCount() throws Exception {
     when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
 
@@ -325,5 +351,19 @@ class ExchangeRefineryOrderRouteTest {
   private ResultActions post(@NotNull String json) throws Exception {
     return ExchangeTestSupport.call(
         mockMvc, key, TOKEN, HttpMethod.POST, CHANGES, json, "VerseKit/2.1.0");
+  }
+
+  /**
+   * Posts a change set to the write route with a fresh DPoP proof under the given idempotency key.
+   *
+   * @param json the change set
+   * @param idempotencyKey the idempotency key
+   * @return the result
+   * @throws Exception if the request fails
+   */
+  private ResultActions post(@NotNull String json, @NotNull String idempotencyKey)
+      throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc, key, TOKEN, HttpMethod.POST, CHANGES, json, "VerseKit/2.1.0", idempotencyKey);
   }
 }
