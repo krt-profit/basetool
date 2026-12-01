@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OrderMaterialScope;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderAuditLabel;
@@ -82,7 +82,7 @@ class JobOrderParticipationCommands {
     JobOrderParticipation active =
         participation.isNew() ? participations.save(participation) : participation;
     audit.record(
-        AuditEventType.JOB_ORDER_PARTICIPATION_ENROLLED,
+        JobOrderAuditEventType.JOB_ORDER_PARTICIPATION_ENROLLED,
         order.getId(),
         JobOrderAuditLabel.of(order),
         null,
@@ -153,7 +153,7 @@ class JobOrderParticipationCommands {
     JobOrder order = row.getJobOrder();
     var unitId = row.getClaimingOrgUnit().getId();
     audit.record(
-        AuditEventType.JOB_ORDER_PARTICIPATION_ENDED,
+        JobOrderAuditEventType.JOB_ORDER_PARTICIPATION_ENDED,
         order.getId(),
         JobOrderAuditLabel.of(order),
         null,

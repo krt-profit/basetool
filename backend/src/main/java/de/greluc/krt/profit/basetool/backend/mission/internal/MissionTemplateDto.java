@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * @param objectives the ordered goals
  * @param steps the ordered procedure
  * @param units the ordered unit plan
+ * @param refusedShipTypes the ship types the units name that missions refuse (REQ-P4K-080), ordered
+ *     by name, each with the catalogue state its chip shows (REQ-MISSION-035)
  */
 public record MissionTemplateDto(
     UUID id,
@@ -58,4 +61,5 @@ public record MissionTemplateDto(
     List<MissionTemplatePlan.Frequency> frequencies,
     List<MissionTemplatePlan.Objective> objectives,
     List<MissionTemplatePlan.Step> steps,
-    List<MissionTemplatePlan.Unit> units) {}
+    List<MissionTemplatePlan.Unit> units,
+    List<ShipTypeDto> refusedShipTypes) {}

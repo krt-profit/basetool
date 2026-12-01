@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeys;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository.ExchangeBlueprintKeyRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository.ExchangeItemKeyRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -34,7 +35,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAlias
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialNameCanonicalizer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeLinks;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatch;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatcher;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
@@ -45,9 +50,6 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResol
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Result;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Status;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Warning;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeLinks;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeMatch;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipTypeMatcher;
 import de.greluc.krt.profit.basetool.backend.kernel.FuzzyNameMatcher;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Counter;
@@ -641,14 +643,19 @@ public class ExchangeResolveService {
   }
 
   /**
-   * Maps a ship type to its entry.
+   * Maps a ship type to its entry, with whether a member may hold it and its status, read through
+   * the catalogue's one rule for each (REQ-XCH-012, REQ-P4K-081).
    *
    * @param shipType the ship type
    * @return the entry keyed by the ship type id, its name cut to the published limit
    */
   @NotNull
   private static Entry toEntry(@NotNull ShipType shipType) {
-    return new Entry(shipType.getId().toString(), ExchangeNames.cut(shipType.getName()));
+    return Entry.shipType(
+        shipType.getId().toString(),
+        ExchangeNames.cut(shipType.getName()),
+        OfferedShipTypes.isHoldable(shipType),
+        ConceptShips.typeStatus(shipType));
   }
 
   /**

@@ -27,6 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
+import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
@@ -39,7 +41,10 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -80,6 +85,7 @@ class ExchangeShipControllerTest {
   @Autowired private ExchangeClientRepository clientRepository;
   @Autowired private ExchangeSettingsRepository settingsRepository;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private MeterRegistry meterRegistry;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -118,6 +124,7 @@ class ExchangeShipControllerTest {
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
     for (UUID id : List.of(member, other)) {
       jdbc.update("DELETE FROM ship WHERE owner_id = ?", id);
+      jdbc.update("DELETE FROM notification WHERE recipient_user_id = ?", id);
       jdbc.update("DELETE FROM org_unit_membership WHERE user_id = ?", id);
       jdbc.update("DELETE FROM user_roles WHERE user_id = ?", id);
       jdbc.update("DELETE FROM app_user WHERE id = ?", id);
@@ -365,6 +372,129 @@ class ExchangeShipControllerTest {
   }
 
   @Test
+  void everyShipCarriesTheStatusOfItsTypeWhetherTheTypeIsHiddenOrNot() throws Exception {
+    UUID cutlass = shipType("Cutlass Black", UUID.randomUUID());
+    UUID javelin = shipType("Javelin", UUID.randomUUID());
+    jdbc.update("UPDATE ship_type SET concept_override = 'CONCEPT_SHIP' WHERE id = ?", javelin);
+    UUID hullD = shipType("Hull D", null);
+    jdbc.update(
+        "UPDATE ship_type SET concept_override = 'CONCEPT_SHIP', hidden = TRUE WHERE id = ?",
+        hullD);
+    UUID prototype = shipType("Prototype", null);
+    UUID flown = ship(member, "Flown", cutlass, "LTI", null, false);
+    UUID held = ship(member, "Held", javelin, "LTI", null, false);
+    UUID hidden = ship(member, "Hidden", hullD, "LTI", null, false);
+    UUID listedNowhere = ship(member, "Listed nowhere", prototype, "LTI", null, false);
+
+    String body =
+        read(relayed(get(PATH)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(typeStatusOf(body, flown)).containsExactly("FLIGHT_READY");
+    assertThat(typeStatusOf(body, held)).containsExactly("CONCEPT_SHIP");
+    assertThat(typeStatusOf(body, hidden)).containsExactly("CONCEPT_SHIP");
+    assertThat(typeStatusOf(body, listedNowhere)).containsExactly("NOT_IN_GAME");
+    ExchangePublishedSchemas.assertMatches("page.schema.json#/$defs/shipPage", body, PATH);
+  }
+
+  @Test
+  void aConceptMarkBringsEveryShipOfTheTypeOfEveryMemberIntoTheFeedAndLiftingItAgain()
+      throws Exception {
+    UUID javelin = shipType("Javelin", UUID.randomUUID());
+    UUID cutlass = shipType("Cutlass Black", UUID.randomUUID());
+    UUID bought = ship(member, "Bought", javelin, "LTI", null, false);
+    jdbc.update("UPDATE ship SET origin = 'IN_GAME' WHERE id = ?", bought);
+    UUID pledged = ship(member, "Pledged", javelin, "LTI", null, false);
+    ship(member, "Other type", cutlass, "LTI", null, false);
+    UUID foreign = ship(other, "Foreign", javelin, "LTI", null, false);
+    jdbc.update("UPDATE ship SET origin = 'PLEDGE' WHERE id IN (?, ?)", pledged, foreign);
+    String mine = snapshotEnd(member);
+    String theirs = snapshotEnd(other);
+
+    markConcept(javelin, "CONCEPT_SHIP", 0);
+
+    String body =
+        read(relayed(get(PATH).param("cursor", mine)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.removed.length()").value(0))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(JsonPath.<List<String>>read(body, "$.items[*].shipId"))
+        .containsExactlyInAnyOrder(bought.toString(), pledged.toString());
+    assertThat(JsonPath.<List<String>>read(body, "$.items[*].typeStatus"))
+        .containsOnly("CONCEPT_SHIP");
+    assertThat(JsonPath.<List<String>>read(body, "$.items[*].origin")).containsOnly("PLEDGE");
+    read(relayedFor(get(PATH).param("cursor", theirs), other))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].shipId").value(foreign.toString()))
+        .andExpect(jsonPath("$.items[0].typeStatus").value("CONCEPT_SHIP"));
+    String afterMark = JsonPath.read(body, "$.nextCursor");
+
+    markConcept(javelin, "AUTOMATIC", 1);
+
+    String lifted =
+        read(relayed(get(PATH).param("cursor", afterMark)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(JsonPath.<List<String>>read(lifted, "$.items[*].shipId"))
+        .containsExactlyInAnyOrder(bought.toString(), pledged.toString());
+    assertThat(JsonPath.<List<String>>read(lifted, "$.items[*].typeStatus"))
+        .containsOnly("FLIGHT_READY");
+  }
+
+  @Test
+  void aGuidArrivingOrLeavingBringsTheTypesShipsIntoTheFeedAndNoOtherTypeEditDoes()
+      throws Exception {
+    UUID newcomer = shipType("Newcomer", null);
+    UUID ship = ship(member, "New", newcomer, "LTI", null, false);
+    ship(member, "Elsewhere", shipType("Cutlass Black", UUID.randomUUID()), "LTI", null, false);
+    String cursor = snapshotEnd(member);
+
+    jdbc.update("UPDATE ship_type SET scu = 12, hidden = TRUE WHERE id = ?", newcomer);
+
+    String unchanged = emptyFeedFrom(cursor);
+
+    jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), newcomer);
+
+    String arrived =
+        read(relayed(get(PATH).param("cursor", unchanged)))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].shipId").value(ship.toString()))
+            .andExpect(jsonPath("$.items[0].typeStatus").value("FLIGHT_READY"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), newcomer);
+
+    String swapped = emptyFeedFrom(JsonPath.read(arrived, "$.nextCursor"));
+
+    jdbc.update("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?", newcomer);
+
+    read(relayed(get(PATH).param("cursor", swapped)))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].shipId").value(ship.toString()))
+        .andExpect(jsonPath("$.items[0].typeStatus").value("NOT_IN_GAME"));
+  }
+
+  @Test
+  void everyPageServedCountsAsAHangarReadOfTheClient() throws Exception {
+    ship(member, "Counted", shipType("Cutlass Black", UUID.randomUUID()), "LTI", null, false);
+    double before = hangarReads();
+
+    String cursor = snapshotEnd(member);
+    read(relayed(get(PATH).param("cursor", cursor))).andExpect(status().isOk());
+
+    assertThat(hangarReads() - before).isEqualTo(2.0);
+  }
+
+  @Test
   void withoutTheReadCapabilityTheFeedIsRefused() throws Exception {
     read(relayedWith(get(PATH), "exchange.connect")).andExpect(status().isForbidden());
   }
@@ -376,8 +506,89 @@ class ExchangeShipControllerTest {
    * @throws Exception if the request fails
    */
   private @NotNull String snapshotEnd() throws Exception {
-    String body = read(relayed(get(PATH))).andReturn().getResponse().getContentAsString();
+    return snapshotEnd(member);
+  }
+
+  /**
+   * Reads one member's snapshot to its end.
+   *
+   * @param who the member
+   * @return the feed cursor it ends with
+   * @throws Exception if the request fails
+   */
+  private @NotNull String snapshotEnd(@NotNull UUID who) throws Exception {
+    String body = read(relayedFor(get(PATH), who)).andReturn().getResponse().getContentAsString();
     return JsonPath.read(body, "$.nextCursor");
+  }
+
+  /**
+   * Reads the member's feed from a cursor and checks that it holds no change.
+   *
+   * @param cursor the feed cursor an earlier page ended with
+   * @return the cursor the empty page ends with
+   * @throws Exception if the request fails
+   */
+  private @NotNull String emptyFeedFrom(@NotNull String cursor) throws Exception {
+    String body =
+        read(relayed(get(PATH).param("cursor", cursor)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(0))
+            .andExpect(jsonPath("$.removed.length()").value(0))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(body, "$.nextCursor");
+  }
+
+  /**
+   * Reads the type status a page gives one ship.
+   *
+   * @param body the page
+   * @param ship the ship's id
+   * @return its {@code typeStatus}, once per entry of the ship
+   */
+  private static @NotNull List<String> typeStatusOf(@NotNull String body, @NotNull UUID ship) {
+    return JsonPath.read(body, "$.items[?(@.shipId == '" + ship + "')].typeStatus");
+  }
+
+  /**
+   * Sets a ship type's concept-ship override through the catalogue's own route, with {@link #other}
+   * as the administrator.
+   *
+   * @param shipType the ship type's id
+   * @param state the override wanted
+   * @param version the override counter sent
+   * @throws Exception if the request fails
+   */
+  private void markConcept(@NotNull UUID shipType, @NotNull String state, long version)
+      throws Exception {
+    mockMvc
+        .perform(
+            put("/api/v1/ship-types/{id}/concept-override", shipType)
+                .with(
+                    jwt()
+                        .jwt(t -> t.subject(other.toString()))
+                        .authorities(
+                            new SimpleGrantedAuthority("ROLE_KRT_MEMBER"),
+                            new SimpleGrantedAuthority("ROLE_ADMIN")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"state\":\"" + state + "\",\"version\":" + version + "}"))
+        .andExpect(status().isOk());
+  }
+
+  /**
+   * Reads how many ship-feed pages the test's client was served.
+   *
+   * @return the count of {@code basetool_exchange_hangar_reads_total{route="ships"}}
+   */
+  private double hangarReads() {
+    Counter counter =
+        meterRegistry
+            .find(ExchangeMetricNames.EXCHANGE_HANGAR_READS)
+            .tag(MetricNames.TAG_CLIENT_ID, client)
+            .tag(ExchangeMetricNames.TAG_ROUTE, "ships")
+            .counter();
+    return counter == null ? 0 : counter.count();
   }
 
   /**
@@ -461,8 +672,20 @@ class ExchangeShipControllerTest {
    * @return its id
    */
   private @NotNull UUID shipType(@NotNull String name) {
+    return shipType(name, null);
+  }
+
+  /**
+   * Seeds a ship type with or without a P4K GUID.
+   *
+   * @param name the name before the id that makes it unique
+   * @param guid the P4K GUID, or {@code null} for a type the game files do not list
+   * @return the new type's id
+   */
+  private @NotNull UUID shipType(@NotNull String name, @Nullable UUID guid) {
     UUID id = UUID.randomUUID();
-    jdbc.update("INSERT INTO ship_type (id, name) VALUES (?, ?)", id, name + " " + id);
+    jdbc.update(
+        "INSERT INTO ship_type (id, name, p4k_uuid) VALUES (?, ?, ?)", id, name + " " + id, guid);
     shipTypes.add(id);
     return id;
   }
@@ -504,11 +727,23 @@ class ExchangeShipControllerTest {
    */
   private @NotNull MockHttpServletRequestBuilder relayed(
       @NotNull MockHttpServletRequestBuilder request) {
-    return relayedWith(request, "exchange.hangar.read");
+    return relayedFor(request, member);
   }
 
   /**
-   * Adds the gateway's identity and the relay headers.
+   * Adds the gateway's identity and the relay headers with the read capability for one member.
+   *
+   * @param request the request to relay
+   * @param who the member the client acts for
+   * @return the same request, relayed
+   */
+  private @NotNull MockHttpServletRequestBuilder relayedFor(
+      @NotNull MockHttpServletRequestBuilder request, @NotNull UUID who) {
+    return relayedWith(request, "exchange.hangar.read", who);
+  }
+
+  /**
+   * Adds the gateway's identity and the relay headers for the member.
    *
    * @param request the request
    * @param capabilities the relayed capabilities
@@ -516,9 +751,24 @@ class ExchangeShipControllerTest {
    */
   private @NotNull MockHttpServletRequestBuilder relayedWith(
       @NotNull MockHttpServletRequestBuilder request, @NotNull String capabilities) {
+    return relayedWith(request, capabilities, member);
+  }
+
+  /**
+   * Adds the gateway's identity and the relay headers.
+   *
+   * @param request the request to relay
+   * @param capabilities the relayed capabilities
+   * @param who the member the client acts for
+   * @return the same request, relayed
+   */
+  private @NotNull MockHttpServletRequestBuilder relayedWith(
+      @NotNull MockHttpServletRequestBuilder request,
+      @NotNull String capabilities,
+      @NotNull UUID who) {
     return request
         .with(jwt().jwt(t -> t.subject(GATEWAY).claim("azp", "test-ingest-gateway")))
-        .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, member.toString())
+        .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, who.toString())
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, client)
         .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, capabilities)
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);

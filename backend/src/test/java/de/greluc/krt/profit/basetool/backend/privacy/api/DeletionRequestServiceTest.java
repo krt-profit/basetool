@@ -35,8 +35,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -139,7 +139,8 @@ class DeletionRequestServiceTest {
     assertThat(raised.getStatus()).isEqualTo(DeletionRequestStatus.PENDING);
     assertThat(raised.isEraseHistoryRequested()).isTrue();
     verify(auditService)
-        .record(eq(AuditEventType.ACCOUNT_DELETION_REQUESTED), eq(USER), any(), eq(USER), any());
+        .record(
+            eq(RoleAuditEventType.ACCOUNT_DELETION_REQUESTED), eq(USER), any(), eq(USER), any());
     verify(eventPublisher).publishEvent(any(AccountDeletionRequestedEvent.class));
     verifyNoInteractions(userDeletionService, keycloakService, handleAnonymisationService);
   }
@@ -233,7 +234,7 @@ class DeletionRequestServiceTest {
     assertThat(withdrawn.get().getDecidedAt()).isNotNull();
     verify(auditService)
         .record(
-            eq(AuditEventType.ACCOUNT_DELETION_REQUEST_WITHDRAWN),
+            eq(RoleAuditEventType.ACCOUNT_DELETION_REQUEST_WITHDRAWN),
             eq(USER),
             any(),
             eq(USER),
@@ -360,7 +361,7 @@ class DeletionRequestServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditService)
         .record(
-            eq(AuditEventType.ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED),
+            eq(RoleAuditEventType.ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED),
             eq(USER),
             isNull(),
             isNull(),
@@ -386,6 +387,10 @@ class DeletionRequestServiceTest {
         0.0, meterRegistry.counter(PrivacyMetricNames.ACCOUNT_DELETION_KEYCLOAK_FAILURES).count());
     verify(auditService, never())
         .record(
-            eq(AuditEventType.ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED), any(), any(), any(), any());
+            eq(RoleAuditEventType.ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED),
+            any(),
+            any(),
+            any(),
+            any());
   }
 }

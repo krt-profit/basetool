@@ -113,6 +113,7 @@ public class ExchangeChangeSetRunner {
               outcome.patchChange()));
     }
     if (!dryRun && applied > 0) {
+      execution.complete();
       execution.announce();
     }
     ExchangeChangeSetAdapter.Effects effects = execution.effects();
@@ -125,7 +126,9 @@ public class ExchangeChangeSetRunner {
         effects.offersReduced(),
         effects.offersRemoved(),
         orders.isEmpty() ? null : List.copyOf(orders),
-        effects.detachedFromMissions());
+        effects.detachedFromMissions(),
+        effects.loanersAdded(),
+        effects.loanersRemoved());
   }
 
   /**

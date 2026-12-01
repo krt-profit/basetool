@@ -346,19 +346,30 @@ public enum LiveSyncTopicClass {
       Set.of(Roles.authority(Roles.ADMIN))),
 
   /**
-   * Global admin room for {@code /admin/starmap}, {@code /admin/shops}, {@code /admin/items} and
-   * {@code /admin/p4k-import} with sections {@code starmap} (the objects, their visibility and
-   * storage places, and the UEX links), {@code shops} (the shops and their terminal links), {@code
-   * items} (the game items and their obtainability), {@code runs} (the applied runs and the
-   * import-due banner) and {@code review} (the open review cases), authorized locally by {@code
-   * ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it after an admin's change,
-   * a review resolution and an APPLY (REQ-P4K-035, REQ-P4K-038, REQ-P4K-043, REQ-P4K-048,
-   * REQ-FE-015).
+   * Global admin room for {@code /admin/starmap}, {@code /admin/shops}, {@code /admin/items},
+   * {@code /admin/p4k-import} and {@code /admin/loaner-matrix} with sections {@code starmap} (the
+   * objects, their visibility and storage places, and the UEX links), {@code shops} (the shops and
+   * their terminal links), {@code items} (the game items and their obtainability), {@code runs}
+   * (the applied runs and the import-due banner), {@code review} (the open review cases), {@code
+   * loaner-revisions} (the loaner matrix revisions and the last read), {@code loaner-texts} (the
+   * matrix's texts and their mappings) and {@code loaner-pairs} (the pair overrides), authorized
+   * locally by {@code ROLE_ADMIN} ({@link #requiredAnyRole}). The backend publishes into it after
+   * an admin's change, a review resolution, an APPLY and every loaner matrix read, mapping and
+   * override (REQ-P4K-035, REQ-P4K-038, REQ-P4K-043, REQ-P4K-048, REQ-HANGAR-026, REQ-HANGAR-029,
+   * REQ-HANGAR-038, REQ-FE-015).
    */
   CATALOGUE_ADMIN(
       "catalogue-admin",
       false,
-      Set.of("starmap", "shops", "items", "runs", "review"),
+      Set.of(
+          "starmap",
+          "shops",
+          "items",
+          "runs",
+          "review",
+          "loaner-revisions",
+          "loaner-texts",
+          "loaner-pairs"),
       false,
       "catalogue_admin",
       null,
@@ -366,11 +377,15 @@ public enum LiveSyncTopicClass {
       null,
       Set.of(Roles.authority(Roles.ADMIN))),
 
-  /** Shared source-catalogue changes, restricted to the catalogue read roles. */
+  /**
+   * Shared source-catalogue changes, restricted to the catalogue read roles: {@code catalogue}
+   * after a committed source write, {@code loaners} after a change of what grants what
+   * (REQ-ADMIN-001).
+   */
   CATALOGUE(
       "catalogue",
       false,
-      Set.of("catalogue"),
+      Set.of("catalogue", "loaners"),
       false,
       "catalogue",
       null,

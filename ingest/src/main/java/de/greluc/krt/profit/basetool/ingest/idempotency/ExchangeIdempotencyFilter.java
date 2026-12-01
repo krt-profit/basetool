@@ -82,10 +82,15 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
   /**
    * The refusal codes whose answer is never cached although their status is: a staged mass change,
-   * and a lock conflict or a pending relocation the client is told to retry under the same key.
+   * a lock conflict or a pending relocation the client is told to retry under the same key, and
+   * {@code HANGAR_LOANERS_BUSY}, which ends with the catalogue update (REQ-HANGAR-036).
    */
   static final Set<String> NOT_CACHED_CODES =
-      Set.of("MASS_CHANGE_CONFIRMATION_REQUIRED", "PESSIMISTIC_LOCK", "RELOCATION_PENDING");
+      Set.of(
+          "MASS_CHANGE_CONFIRMATION_REQUIRED",
+          "PESSIMISTIC_LOCK",
+          "RELOCATION_PENDING",
+          "HANGAR_LOANERS_BUSY");
 
   /** The shape of an idempotency key. */
   private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9._~-]{8,128}$");

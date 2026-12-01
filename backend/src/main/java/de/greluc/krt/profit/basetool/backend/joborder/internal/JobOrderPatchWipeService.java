@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderPatchWipe;
 import java.util.Collection;
 import java.util.HashSet;
@@ -47,7 +47,7 @@ public class JobOrderPatchWipeService implements JobOrderPatchWipe {
   public void recordStockLoss(
       @NotNull Collection<UUID> orderIds, @NotNull UUID patchChangeId, @NotNull String patchLabel) {
     auditRecorder.record(
-        AuditEventType.JOB_ORDERS_STOCK_WIPED_BY_PATCH,
+        JobOrderAuditEventType.JOB_ORDERS_STOCK_WIPED_BY_PATCH,
         patchChangeId,
         patchLabel,
         null,

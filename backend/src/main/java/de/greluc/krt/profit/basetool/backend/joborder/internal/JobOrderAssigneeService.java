@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -116,8 +116,8 @@ public class JobOrderAssigneeService {
     }
     auditRecorder.record(
         isExternal(saved, userId)
-            ? AuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED
-            : AuditEventType.JOB_ORDER_ASSIGNEE_ADDED,
+            ? JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED
+            : JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_ADDED,
         saved.getId(),
         JobOrderAuditLabel.of(saved),
         userId,
@@ -145,8 +145,8 @@ public class JobOrderAssigneeService {
           JobOrderNotices.assigneeRemoved(saved.getId(), userId, userService.currentActor()));
       auditRecorder.record(
           isExternal(saved, userId)
-              ? AuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED
-              : AuditEventType.JOB_ORDER_ASSIGNEE_REMOVED,
+              ? JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED
+              : JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_REMOVED,
           saved.getId(),
           JobOrderAuditLabel.of(saved),
           userId,
@@ -233,14 +233,14 @@ public class JobOrderAssigneeService {
     JobOrder saved = jobOrderRepository.saveAndFlush(jobOrder);
     if (trimmed != null) {
       auditRecorder.record(
-          AuditEventType.JOB_ORDER_ASSIGNEE_NOTE_SET,
+          JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_NOTE_SET,
           saved.getId(),
           JobOrderAuditLabel.of(saved),
           userId,
           AuditDetails.of("assignee", userId).with("noteLength", trimmed.length()));
     } else {
       auditRecorder.record(
-          AuditEventType.JOB_ORDER_ASSIGNEE_NOTE_CLEARED,
+          JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_NOTE_CLEARED,
           saved.getId(),
           JobOrderAuditLabel.of(saved),
           userId,

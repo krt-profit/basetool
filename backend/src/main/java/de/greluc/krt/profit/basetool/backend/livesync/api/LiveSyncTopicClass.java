@@ -42,7 +42,11 @@ public enum LiveSyncTopicClass {
    */
   INVENTORY_ALL("inventory", false, "inventory_all"),
 
-  /** Shared member-readable catalogue enrichment and reference-data room. */
+  /**
+   * Shared member-readable catalogue enrichment and reference-data room: the backend pokes {@code
+   * catalogue} after a committed source write and {@code loaners} after a change of what grants
+   * what (REQ-ADMIN-001).
+   */
   CATALOGUE("catalogue", false, "catalogue"),
 
   /**
@@ -84,6 +88,12 @@ public enum LiveSyncTopicClass {
 
   /** The template list of one manageable org unit. */
   MISSION_TEMPLATES("mission-templates", true, "mission_templates"),
+
+  /**
+   * A mission's detail page, keyed by the mission's id; the backend pokes {@code crew} when a ship
+   * left one of its units (REQ-HANGAR-006).
+   */
+  MISSION("mission", true, "mission"),
 
   /** Global Materialbörse room; the backend pokes {@code board} when a book-out changed offers. */
   MATERIALBOARD("materialboard", false, "materialboard"),
@@ -133,7 +143,15 @@ public enum LiveSyncTopicClass {
   private static final Set<String> BLUEPRINTS_OWN_SECTIONS = Set.of("list");
   private static final Set<String> MATERIALBOARD_SECTIONS = Set.of("board");
   private static final Set<String> CATALOGUE_ADMIN_SECTIONS =
-      Set.of("starmap", "shops", "items", "runs", "review");
+      Set.of(
+          "starmap",
+          "shops",
+          "items",
+          "runs",
+          "review",
+          "loaner-revisions",
+          "loaner-texts",
+          "loaner-pairs");
   private static final Set<String> ADMIN_DASHBOARD_SECTIONS =
       Set.of(
           AdminDashboardLiveSync.DELETION_REQUESTS,
@@ -174,7 +192,7 @@ public enum LiveSyncTopicClass {
   public Set<String> allowedSections() {
     return switch (this) {
       case INVENTORY_ALL -> INVENTORY_ALL_SECTIONS;
-      case CATALOGUE -> Set.of("catalogue");
+      case CATALOGUE -> Set.of("catalogue", "loaners");
       case CATALOGUE_ADMIN -> CATALOGUE_ADMIN_SECTIONS;
       case ORDER ->
           Set.of(
@@ -200,6 +218,7 @@ public enum LiveSyncTopicClass {
       case HANGAR_OWN, HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case MISSION_TEMPLATES -> Set.of("list");
+      case MISSION -> Set.of("crew");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
       case REFINERY_ORDER -> Set.of("order", "store", "deleted");

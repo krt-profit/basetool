@@ -84,6 +84,57 @@ groups:
           summary: "External sync stale >48h ({{ $labels.task }})"
           description: "The {{ $labels.task }} catalogue sync last succeeded more than 48 hours ago."
 
+      - alert: LoanerMatrixReadStale
+        expr: ((time() - (basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"} > 0)) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1)) or (absent(basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1))
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner matrix read stale >8d"
+          description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The applied revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
+
+      - alert: LoanerMatrixRevisionWaiting
+        expr: max by (reason) (basetool_loaner_matrix_revision_waiting_age_seconds) > 604800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner matrix revision waiting >7d ({{ $labels.reason }})"
+          description: "A kept revision of the RSI loaner article has waited more than 7 days since it was first read ({{ $labels.reason }}: open_texts means texts still wait for a confirmation, row_threshold means it drops more than half of the applied revision's rows and waits for an administrator). The applied revision stays in force. Confirm the open texts, or check the drop and apply the revision, on the loaner matrix page."
+
+      - alert: LoanerMassRemoval
+        expr: sum(increase(basetool_loaner_changes_total{change="removed",trigger=~"concept_mark|revision|mapping|override|pair_override|ship_type_merge"}[1h])) > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner mass removal (>20 in 1h)"
+          description: "Catalogue triggers (a concept mark, a concept-ship or pair override, an applied or rolled-back revision, a mapping edit or a ship-type merge) removed more than 20 loaners within an hour; a member whose removed loaner sat in a mission unit got a gap notice. Members' own writes, account merges and account erasures do not count. Check the latest CATALOGUE_* events and HANGAR_LOANERS_RECONCILED in the audit log and the loaner matrix page, and correct the mapping, the concept-ship override or the pair override if the removal was not intended."
+
+      - alert: LoanerDriftRepaired
+        expr: sum by (change) (increase(basetool_loaner_repairs_total[24h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner drift repaired ({{ $labels.change }})"
+          description: "The daily loaner repair run (loaner_reconcile) found members whose loaners did not match their ships under the applied loaner matrix within the last 24 hours and repaired them ({{ $labels.change }} loaners). Every trigger reconciles in its own transaction, so a difference is a defect: a write path that changes a member's ships without reconciling, or a reconcile that failed. Filter the audit log by HANGAR_LOANERS_RECONCILED with trigger=REPAIR for the members and types, then find the write that preceded it on those members."
+
+      - alert: P4kLoanerSettlementMissed
+        expr: sum by (source) (increase(basetool_p4k_loaner_settlements_total{outcome="failed"}[24h])) > 0 or sum by (source) (increase(basetool_p4k_loaner_settlements_total{source="repair",outcome="succeeded"}[24h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "P4K loaner settlement missed ({{ $labels.source }})"
+          description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
+
+      - alert: LoanerWritesRefused
+        expr: sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[15m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loaner writes refused (>5 in 15m)"
+          description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s the writes wait. Nothing was written; the members saw the catalogue-update message. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* audit events."
+
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3
         for: 30m
@@ -103,13 +154,13 @@ groups:
           description: "The latest {{ $labels.source }} {{ $labels.aggregate }} attempt is {{ $labels.status }}. The sync-report page records actual start/end, source build, row counters and cleanup refusal even when no anomaly event was emitted. Absence-based cleanup is refused when its source census or required writes are incomplete. Check that attempt before retrying; a later complete attempt clears this state."
 
       - alert: CatalogueAttemptRunningTooLong
-        expr: (basetool_catalogue_attempt_active{aggregate="CATALOGUE"} == 1) and on (source, aggregate) (time() - basetool_catalogue_attempt_started_timestamp_seconds{aggregate="CATALOGUE"} > 7200)
+        expr: (basetool_catalogue_attempt_active{aggregate=~"CATALOGUE|LOANER_MATRIX"} == 1) and on (source, aggregate) (time() - basetool_catalogue_attempt_started_timestamp_seconds{aggregate=~"CATALOGUE|LOANER_MATRIX"} > 7200)
         for: 10m
         labels:
           severity: warning
         annotations:
-          summary: "Catalogue sync still running after two hours ({{ $labels.source }})"
-          description: "The {{ $labels.source }} source sweep has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
+          summary: "Catalogue sync still running after two hours ({{ $labels.source }} / {{ $labels.aggregate }})"
+          description: "The {{ $labels.source }} {{ $labels.aggregate }} attempt (CATALOGUE: a source sweep; LOANER_MATRIX: the RSI loaner article read) has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
 
       - alert: KeycloakSyncFetchFailing
         expr: sum(increase(basetool_keycloak_sync_fetch_failures_total[6h])) > 0
@@ -183,7 +234,7 @@ groups:
           description: "For two days no game item has a row in game_item_stat from either source, neither source=\"P4K\" nor source=\"SCWIKI\", so the blueprint recipe view in Mein Inventar shows only the quality factors instead of the crafted item's values (REQ-P4K-030, REQ-OBS-023, ADR-0342). The P4K import writes the values of every catalogue item from the item's stats; the SC-Wiki item sync fills the items the catalogue does not cover. Check that a P4K APPLY ran and that its catalogue still carries stats blocks (P4kItemStatExtractor); for the Wiki, fetch one blueprint output with GET https://api.star-citizen.wiki/api/items/{uuid} and compare its fields with ScWikiItemStatExtractor."
 
       - alert: ScheduledJobStale
-        expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task=~"notification_retention|default_blueprint_provisioning|rejected_registration_retention|audit_retention|exchange_change_retention|exchange_connection_retention|name_retention|erasure_register|job_order_exchange_window"} > 0)) > 93600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="notification_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="notification_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="default_blueprint_provisioning"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="default_blueprint_provisioning"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="rejected_registration_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="rejected_registration_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="audit_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="audit_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_change_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_change_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_connection_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_connection_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="name_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="name_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="erasure_register"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="erasure_register"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_window"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_window"} == 1))
+        expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task=~"notification_retention|default_blueprint_provisioning|rejected_registration_retention|audit_retention|exchange_change_retention|exchange_connection_retention|name_retention|erasure_register|job_order_exchange_window|loaner_reconcile"} > 0)) > 93600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="notification_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="notification_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="default_blueprint_provisioning"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="default_blueprint_provisioning"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="rejected_registration_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="rejected_registration_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="audit_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="audit_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_change_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_change_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_connection_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_connection_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="name_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="name_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="erasure_register"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="erasure_register"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_window"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_window"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_reconcile"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="loaner_reconcile"} == 1))
         for: 10m
         labels:
           severity: warning

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -106,8 +107,8 @@ public class MissionTemplateService {
     MissionTemplate template = new MissionTemplate(owner, request.name().strip(), plan);
     templates.save(template);
     flush();
-    recordChange(template, AuditEventType.MISSION_TEMPLATE_CREATED);
-    return mapper.toDto(template);
+    recordChange(template, MissionAuditEventType.MISSION_TEMPLATE_CREATED);
+    return toDto(template);
   }
 
   /**
@@ -118,7 +119,7 @@ public class MissionTemplateService {
    */
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public MissionTemplateDto get(UUID id) {
-    return mapper.toDto(requireTemplate(templates.findById(id)));
+    return toDto(requireTemplate(templates.findById(id)));
   }
 
   /**
@@ -136,9 +137,9 @@ public class MissionTemplateService {
     MissionTemplatePlan plan = normalize(request.plan(), shipTypeIdsOf(template.getUnits()));
     if (template.replace(request.name().strip(), plan)) {
       flush();
-      recordChange(template, AuditEventType.MISSION_TEMPLATE_UPDATED);
+      recordChange(template, MissionAuditEventType.MISSION_TEMPLATE_UPDATED);
     }
-    return mapper.toDto(template);
+    return toDto(template);
   }
 
   /**
@@ -153,7 +154,7 @@ public class MissionTemplateService {
     OptimisticLock.checkRequired(template.getVersion(), version, MissionTemplate.class, id);
     templates.delete(template);
     flush();
-    recordChange(template, AuditEventType.MISSION_TEMPLATE_DELETED);
+    recordChange(template, MissionAuditEventType.MISSION_TEMPLATE_DELETED);
   }
 
   /**
@@ -180,7 +181,7 @@ public class MissionTemplateService {
     if (owner == null || !owner.isActive()) {
       throw new NotFoundException(TEMPLATE_NOT_FOUND);
     }
-    return mapper.toDto(
+    return toDto(
         Entities.require(
             templates.findByIdAndOwningOrgUnitId(id, owner.getId()), TEMPLATE_NOT_FOUND));
   }
@@ -281,6 +282,26 @@ public class MissionTemplateService {
                     row.highValueUnit(),
                     MissionUnitFrequency.normalize(row.frequency())))
             .toList());
+  }
+
+  /**
+   * Maps a template with the ship types its units name that missions refuse, so the editor names
+   * each with its chip and the create form takes such a unit without its type (REQ-MISSION-035,
+   * REQ-MISSION-037).
+   *
+   * @param template the saved template
+   * @return the response of the template
+   */
+  private MissionTemplateDto toDto(MissionTemplate template) {
+    Set<UUID> held = shipTypeIdsOf(template.getUnits());
+    List<ShipType> refused =
+        held.isEmpty()
+            ? List.of()
+            : shipTypes.findAllById(held).stream()
+                .filter(shipType -> !OfferedShipTypes.isOffered(shipType))
+                .sorted(Comparator.comparing(ShipType::getName).thenComparing(ShipType::getId))
+                .toList();
+    return mapper.toDto(template, refused);
   }
 
   private static Set<UUID> shipTypeIdsOf(List<MissionTemplatePlan.Unit> units) {

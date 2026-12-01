@@ -99,6 +99,7 @@ class ExchangeRoutesContractTest {
             "/exchange/v1/me/blueprints/changes",
             "/exchange/v1/me/drafts/blueprints",
             "/exchange/v1/me/drafts/refinery-orders",
+            "/exchange/v1/me/loaners/changes",
             "/exchange/v1/me/patch-change/home-location",
             "/exchange/v1/me/refinery-orders/changes",
             "/exchange/v1/me/ships/changes",

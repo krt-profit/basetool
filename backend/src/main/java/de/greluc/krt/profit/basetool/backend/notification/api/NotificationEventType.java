@@ -436,8 +436,8 @@ public enum NotificationEventType {
   ORG_MEMBER_DEPARTED,
 
   /**
-   * A ship was assigned to a mission unit by somebody other than its owner (REQ-HANGAR-005). The
-   * default rule notifies the ship's owner.
+   * A ship or loaner was assigned to a mission unit by somebody other than its owner
+   * (REQ-HANGAR-005). The default rule notifies the owner.
    */
   HANGAR_SHIP_ASSIGNED_TO_UNIT,
 
@@ -448,11 +448,11 @@ public enum NotificationEventType {
   HANGAR_SHIP_UNASSIGNED_FROM_UNIT,
 
   /**
-   * A ship that was assigned to a mission unit of a mission that is not finished was deleted
-   * (REQ-HANGAR-006). The default rule notifies the mission leadership and the unit's responsible
-   * member.
+   * A ship that was assigned to a mission unit of a mission that is not finished left it, for the
+   * cause its {@code causeCode} names (REQ-HANGAR-006). The default rule notifies the mission
+   * leadership and the unit's responsible member.
    */
-  HANGAR_SHIP_DELETED_FROM_MISSION,
+  HANGAR_SHIP_LEFT_MISSION,
 
   /**
    * The fitted marks of a member's ships were reset in bulk (REQ-HANGAR-007). The default rule
@@ -477,6 +477,38 @@ public enum NotificationEventType {
    * default rule notifies that member.
    */
   HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN,
+
+  /**
+   * An admin hid or showed several of a member's loaners in one action (REQ-HANGAR-008,
+   * REQ-HANGAR-044). The default rule notifies that member.
+   */
+  HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+
+  /**
+   * A catalogue trigger made ship types a member holds concept ships or flight ready
+   * (REQ-HANGAR-030). The default rule notifies that member.
+   */
+  HANGAR_CHANGED_BY_CATALOGUE,
+
+  /**
+   * A reconcile outside the member's own import gave a member loaners of types they own
+   * import-locked ships of without a pledge id (REQ-HANGAR-043). The default rule notifies that
+   * member, the actor included.
+   */
+  HANGAR_POSSIBLE_FORMER_LOANERS,
+
+  /**
+   * A kept revision of the loaner matrix started waiting for text confirmations or for an
+   * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
+   * notifies the admins; the event clears the earlier waiting notice.
+   */
+  LOANER_MATRIX_REVISION_WAITING,
+
+  /**
+   * A revision of the loaner matrix was applied (REQ-HANGAR-033). Creates no notification; clears
+   * the waiting notice.
+   */
+  LOANER_MATRIX_REVISION_APPLIED,
 
   /**
    * An admin added, changed, deleted or imported blueprints of a member (REQ-HANGAR-008). The
@@ -733,7 +765,7 @@ public enum NotificationEventType {
           ORG_MEMBER_DEPARTED,
           HANGAR_SHIP_ASSIGNED_TO_UNIT,
           HANGAR_SHIP_UNASSIGNED_FROM_UNIT,
-          HANGAR_SHIP_DELETED_FROM_MISSION,
+          HANGAR_SHIP_LEFT_MISSION,
           SUPPLY_DONATION_PLEDGED,
           SUPPLY_DONATION_RECEIVED,
           SUPPLY_DONATION_DECLINED,

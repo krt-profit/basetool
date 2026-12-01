@@ -34,7 +34,6 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.OrderLinkedStockWrite
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeObserver;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.CheckoutType;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryCheckoutService;
-import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryEarmarkLookup;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItem;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemBookOutDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemMapper;
@@ -76,7 +75,6 @@ class InventoryItemServiceVersionFlushTest {
   @Mock private MaterialRepository materialRepository;
   @Mock private LocationRepository locationRepository;
   @Mock private JobOrderRepository jobOrderRepository;
-  @Mock private InventoryEarmarkLookup earmarkTargets;
   @Mock private MissionFinanceEntryRepository missionFinanceEntryRepository;
   @Mock private MissionParticipantRepository missionParticipantRepository;
   @Mock private MaterialExchangeOfferRepository materialExchangeOfferRepository;
@@ -122,7 +120,6 @@ class InventoryItemServiceVersionFlushTest {
             null,
             null,
             locationRepository,
-            earmarkTargets,
             inventoryItemMapper,
             requestScopeResolver,
             orgUnitStampingService,
@@ -140,8 +137,8 @@ class InventoryItemServiceVersionFlushTest {
                 null,
                 null,
                 null),
-            null,
             auditService,
+            null,
             null,
             realCheckoutService,
             new de.greluc.krt.profit.basetool.backend.inventory.api.InventoryProperties(false),

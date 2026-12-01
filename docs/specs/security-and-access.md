@@ -3808,6 +3808,35 @@ with its order and cut, the emptied account's rows removed), `UserReassignmentOr
 target's tab bar, start pages and dashboards in `NavigationUserReassignmentTest` · **Related:** REQ-UI-032, REQ-UI-034, REQ-DATA-021,
 ADR-0298, ADR-0299
 
+#### Amendment (REQ-HANGAR-041)
+
+The member's loaners follow the ships (`HangarUserReassignment`, position 20, a
+`PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared and both accounts'
+loaner locks before the merge locks the account rows, as every hangar write that can change a
+member's loaners does, so a merge that meets a catalogue update holding the grants lock past 1.5 s
+is refused with `409 HANGAR_LOANERS_BUSY` and changes nothing (REQ-HANGAR-036). A loaner only the source held moves with its location, fitted mark, unit
+and mission assignment. Where both held one of a type, the partial unique index would refuse the
+move, so the target's stays and the source's goes first, releasing its mission units with the gap
+notice (`LOANER_ENDED`) and recorded in `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`
+against the source. Since the unit responsibilities move only at position 90
+(`MissionUserReassignment`), a unit the source is responsible for addresses that notice to the
+target. The target's loaners are reconciled once the ships moved. `USER_MERGED`
+reports the own ships under `ship.owner_id` and the loaners moved and dropped under
+`ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`. After the commit both accounts' own
+hangars and the overviews of the units holding a moved ship refresh in place (REQ-HANGAR-041 names
+the rooms).
+
+The loaner hide marks (REQ-HANGAR-044) follow the loaners by the same rule: before they move
+under `hangar_loaner_hidden.owner_id`, the source's mark on a type the target holds a loaner
+of goes, and the target's mark on a type only the source holds a loaner of goes when the
+source's loaner is shown; the marks of types neither holds a loaner of are united, a mark the
+target already carries kept. `USER_MERGED` counts them under
+`hangar_loaner_hidden.owner_id`.
+
+**Enforced by:** `LoanerAccountMergeIntegrationTest`, `AccountMergeHangarLiveSyncIntegrationTest`,
+`UserAccountMergeEndStateTest`, `UserReassignmentOrderTest` · **Related:** REQ-HANGAR-035,
+REQ-HANGAR-036, ADR-0421
+
 ### REQ-SEC-047 — A client is told its authorisation, never left to derive it
 
 > **Status: shipped** (ADR-0300, ADR-0301, map #2800). The officer flags and the
@@ -5160,6 +5189,8 @@ Beyond the sections above, the export therefore carries:
 
 | Section | Rows | Selected |
 |---|---|---|
+| `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
+| `hangarLoanerHideMarks` | the loaner types the member hid (REQ-HANGAR-044), held or not | loaner type, when hidden |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
 | `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |

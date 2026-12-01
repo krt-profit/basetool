@@ -1,0 +1,63 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: fires - a revision has waited for confirmations more than 7 days
+    interval: 1h
+    input_series:
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="open_texts"}'
+        values: "0+3600x240"
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="row_threshold"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 170h
+        alertname: LoanerMatrixRevisionWaiting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              reason: open_texts
+            exp_annotations:
+              summary: "Loaner matrix revision waiting >7d (open_texts)"
+              description: "A kept revision of the RSI loaner article has waited more than 7 days since it was first read (open_texts: open_texts means texts still wait for a confirmation, row_threshold means it drops more than half of the applied revision's rows and waits for an administrator). The applied revision stays in force. Confirm the open texts, or check the drop and apply the revision, on the loaner matrix page."
+
+  - name: fires - a revision has waited past the half-rows threshold more than 7 days
+    interval: 1h
+    input_series:
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="open_texts"}'
+        values: "0x240"
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="row_threshold"}'
+        values: "0+3600x240"
+    alert_rule_test:
+      - eval_time: 170h
+        alertname: LoanerMatrixRevisionWaiting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              reason: row_threshold
+            exp_annotations:
+              summary: "Loaner matrix revision waiting >7d (row_threshold)"
+              description: "A kept revision of the RSI loaner article has waited more than 7 days since it was first read (row_threshold: open_texts means texts still wait for a confirmation, row_threshold means it drops more than half of the applied revision's rows and waits for an administrator). The applied revision stays in force. Confirm the open texts, or check the drop and apply the revision, on the loaner matrix page."
+
+  - name: silent - a revision waiting less than 7 days
+    interval: 1h
+    input_series:
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="open_texts"}'
+        values: "0+3600x240"
+    alert_rule_test:
+      - eval_time: 160h
+        alertname: LoanerMatrixRevisionWaiting
+        exp_alerts: []
+
+  - name: silent - no revision waits
+    interval: 1h
+    input_series:
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="open_texts"}'
+        values: "0x240"
+      - series: 'basetool_loaner_matrix_revision_waiting_age_seconds{reason="row_threshold"}'
+        values: "0x240"
+    alert_rule_test:
+      - eval_time: 230h
+        alertname: LoanerMatrixRevisionWaiting
+        exp_alerts: []

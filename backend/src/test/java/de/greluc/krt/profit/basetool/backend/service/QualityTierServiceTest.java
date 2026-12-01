@@ -28,8 +28,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTier;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTierMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTierRepository;
@@ -175,7 +175,8 @@ class QualityTierServiceTest {
 
     assertThat(dto.labelDe()).isEqualTo("Exzellent");
     verify(auditService)
-        .record(eq(AuditEventType.QUALITY_TIER_CREATED), any(), eq("EXCELLENT"), any(), any());
+        .record(
+            eq(JobOrderAuditEventType.QUALITY_TIER_CREATED), any(), eq("EXCELLENT"), any(), any());
   }
 
   @Test
@@ -234,7 +235,8 @@ class QualityTierServiceTest {
 
     assertThat(good.isActive()).isFalse();
     verify(auditService)
-        .record(eq(AuditEventType.QUALITY_TIER_DEACTIVATED), any(), eq("GOOD"), any(), any());
+        .record(
+            eq(JobOrderAuditEventType.QUALITY_TIER_DEACTIVATED), any(), eq("GOOD"), any(), any());
   }
 
   @Test
@@ -265,7 +267,7 @@ class QualityTierServiceTest {
     verify(repository).delete(unused);
     verify(auditService)
         .record(
-            eq(AuditEventType.QUALITY_TIER_DELETED),
+            eq(JobOrderAuditEventType.QUALITY_TIER_DELETED),
             eq(unused.getId()),
             eq("EXCELLENT"),
             any(),

@@ -100,10 +100,10 @@ class MissionStructureShipNoticeTest {
         .when(missionRepository.findById(mission.getId()))
         .thenReturn(Optional.of(mission));
     org.mockito.Mockito.lenient()
-        .when(shipRepository.findById(ship.getId()))
+        .when(shipRepository.lockForAssignment(ship.getId()))
         .thenReturn(Optional.of(ship));
     org.mockito.Mockito.lenient()
-        .when(shipRepository.findById(otherShip.getId()))
+        .when(shipRepository.lockForAssignment(otherShip.getId()))
         .thenReturn(Optional.of(otherShip));
     for (Ship s : Set.of(ship, otherShip)) {
       org.mockito.Mockito.lenient()

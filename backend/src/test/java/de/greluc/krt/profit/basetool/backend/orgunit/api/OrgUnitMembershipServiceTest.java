@@ -37,8 +37,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.MembershipDeltaRequest;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -261,7 +261,7 @@ class OrgUnitMembershipServiceTest {
     assertEquals(scId, saved.getId().getOrgUnitId());
     verify(membershipRepository).save(any(OrgUnitMembership.class));
     verify(auditService)
-        .record(eq(AuditEventType.MEMBERSHIP_GRANTED), eq(scId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.MEMBERSHIP_GRANTED), eq(scId), any(), eq(userId), any());
   }
 
   @Test
@@ -359,10 +359,10 @@ class OrgUnitMembershipServiceTest {
 
     verify(membershipRepository).delete(membership);
     verify(auditService, never())
-        .record(eq(AuditEventType.ROLE_REVOKED), eq(scId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_REVOKED), eq(scId), any(), eq(userId), any());
     verifyNoInteractions(seatNotifier);
     verify(auditService)
-        .record(eq(AuditEventType.MEMBERSHIP_REVOKED), eq(scId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.MEMBERSHIP_REVOKED), eq(scId), any(), eq(userId), any());
   }
 
   @Test
@@ -380,7 +380,7 @@ class OrgUnitMembershipServiceTest {
     ordered
         .verify(auditService)
         .record(
-            eq(AuditEventType.ROLE_REVOKED),
+            eq(RoleAuditEventType.ROLE_REVOKED),
             eq(scId),
             eq("ALF"),
             eq(userId),
@@ -439,7 +439,8 @@ class OrgUnitMembershipServiceTest {
     assertTrue(updated.isLogistician());
     assertTrue(updated.isMissionManager());
     verify(auditService)
-        .record(eq(AuditEventType.CAPABILITY_FLAGS_CHANGED), eq(scId), any(), eq(userId), any());
+        .record(
+            eq(RoleAuditEventType.CAPABILITY_FLAGS_CHANGED), eq(scId), any(), eq(userId), any());
   }
 
   @Test
@@ -498,7 +499,7 @@ class OrgUnitMembershipServiceTest {
     verify(seatNotifier)
         .seatChanged(eq(userId), any(), eq(MembershipRole.SK_LEAD), eq(true), isNull());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_GRANTED), eq(scId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_GRANTED), eq(scId), any(), eq(userId), any());
   }
 
   @Test
@@ -517,7 +518,7 @@ class OrgUnitMembershipServiceTest {
     verify(seatNotifier)
         .seatChanged(eq(userId), any(), eq(MembershipRole.SK_LEAD), eq(false), isNull());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_REVOKED), eq(scId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_REVOKED), eq(scId), any(), eq(userId), any());
   }
 
   @Test
@@ -563,7 +564,7 @@ class OrgUnitMembershipServiceTest {
 
     verify(membershipRepository).save(any(OrgUnitMembership.class));
     verify(auditService)
-        .record(eq(AuditEventType.MEMBERSHIP_GRANTED), eq(squadronA), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.MEMBERSHIP_GRANTED), eq(squadronA), any(), eq(userId), any());
     verify(firstMembershipObserver).onUserGainedFirstOrgUnit(userId, sqA);
   }
 
@@ -671,7 +672,7 @@ class OrgUnitMembershipServiceTest {
 
     verify(membershipRepository).deleteAll(List.of(rowA));
     verify(auditService)
-        .record(eq(AuditEventType.MEMBERSHIP_REVOKED), eq(squadronA), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.MEMBERSHIP_REVOKED), eq(squadronA), any(), eq(userId), any());
     verify(firstMembershipObserver).onUserLostLastOrgUnit(userId);
   }
 
@@ -695,7 +696,7 @@ class OrgUnitMembershipServiceTest {
     ordered
         .verify(auditService)
         .record(
-            eq(AuditEventType.ROLE_REVOKED),
+            eq(RoleAuditEventType.ROLE_REVOKED),
             eq(squadronId),
             eq("ALP"),
             eq(userId),
@@ -728,7 +729,11 @@ class OrgUnitMembershipServiceTest {
     verify(membershipRepository, never()).save(any());
     verify(auditService)
         .record(
-            eq(AuditEventType.CAPABILITY_FLAGS_CHANGED), eq(squadronA), any(), eq(userId), any());
+            eq(RoleAuditEventType.CAPABILITY_FLAGS_CHANGED),
+            eq(squadronA),
+            any(),
+            eq(userId),
+            any());
   }
 
   @Test
@@ -750,7 +755,7 @@ class OrgUnitMembershipServiceTest {
 
     assertEquals(MembershipRole.BEREICHSKOORDINATOR, m.getRole());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_GRANTED), eq(bereichId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_GRANTED), eq(bereichId), any(), eq(userId), any());
     verify(seatNotifier)
         .seatChanged(eq(userId), any(), eq(MembershipRole.BEREICHSKOORDINATOR), eq(true), isNull());
   }
@@ -776,7 +781,7 @@ class OrgUnitMembershipServiceTest {
     membershipService.addBereichLeader(bereichId, userId, BereichLeadershipRole.KOORDINATOR);
 
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_CHANGED), eq(bereichId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_CHANGED), eq(bereichId), any(), eq(userId), any());
   }
 
   @Test
@@ -937,7 +942,7 @@ class OrgUnitMembershipServiceTest {
 
     assertEquals(MembershipRole.OL_MEMBER, m.getRole());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_GRANTED), eq(olId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_GRANTED), eq(olId), any(), eq(userId), any());
     verify(seatNotifier)
         .seatChanged(eq(userId), any(), eq(MembershipRole.OL_MEMBER), eq(true), isNull());
   }
@@ -971,7 +976,7 @@ class OrgUnitMembershipServiceTest {
     assertEquals(userId, ol.getGrandAdmiralUserId());
     verify(membershipRepository, never()).saveAndFlush(any());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_CHANGED), eq(olId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_CHANGED), eq(olId), any(), eq(userId), any());
   }
 
   @Test
@@ -986,7 +991,7 @@ class OrgUnitMembershipServiceTest {
 
     assertNull(ol.getGrandAdmiralUserId());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_CHANGED), eq(olId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_CHANGED), eq(olId), any(), eq(userId), any());
   }
 
   /** A Staffel membership row for {@link #userId} on the given squadron with the given rank. */
@@ -1014,7 +1019,7 @@ class OrgUnitMembershipServiceTest {
 
     assertEquals(MembershipRole.STAFFELLEITER, saved.getRole());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_GRANTED), eq(squadronId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_GRANTED), eq(squadronId), any(), eq(userId), any());
     verify(seatNotifier)
         .seatChanged(eq(userId), any(), eq(MembershipRole.STAFFELLEITER), eq(true), isNull());
   }
@@ -1122,7 +1127,7 @@ class OrgUnitMembershipServiceTest {
     assertEquals(MembershipRole.KOMMANDOLEITER, saved.getRole());
     assertSame(group, saved.getKommandoGroup());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_GRANTED), eq(squadronId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_GRANTED), eq(squadronId), any(), eq(userId), any());
   }
 
   @Test
@@ -1158,7 +1163,7 @@ class OrgUnitMembershipServiceTest {
 
     assertEquals(MembershipRole.MEMBER, saved.getRole());
     verify(auditService)
-        .record(eq(AuditEventType.ROLE_REVOKED), eq(squadronId), any(), eq(userId), any());
+        .record(eq(RoleAuditEventType.ROLE_REVOKED), eq(squadronId), any(), eq(userId), any());
     verify(seatNotifier)
         .seatChanged(eq(userId), any(), eq(MembershipRole.STAFFELLEITER), eq(false), isNull());
   }

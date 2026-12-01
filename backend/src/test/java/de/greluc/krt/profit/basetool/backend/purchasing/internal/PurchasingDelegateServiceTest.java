@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -183,7 +183,7 @@ class PurchasingDelegateServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DELEGATE_APPOINTED),
+            eq(PurchasingAuditEventType.DELEGATE_APPOINTED),
             eq(delegateId),
             eq("Handelsbeauftragte"),
             eq(memberId),
@@ -225,7 +225,7 @@ class PurchasingDelegateServiceTest {
     assertThat(expired.getRevokedBy()).isEqualTo(actor);
     verify(delegateRepository, times(2)).saveAndFlush(any(PurchasingDelegate.class));
     verify(auditRecorder)
-        .record(eq(AuditEventType.DELEGATE_APPOINTED), any(), any(), eq(memberId), any());
+        .record(eq(PurchasingAuditEventType.DELEGATE_APPOINTED), any(), any(), eq(memberId), any());
   }
 
   @Test
@@ -300,7 +300,7 @@ class PurchasingDelegateServiceTest {
     assertThat(dto.active()).isFalse();
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DELEGATE_REVOKED),
+            eq(PurchasingAuditEventType.DELEGATE_REVOKED),
             eq(delegate.getId()),
             eq("Handelsbeauftragte"),
             eq(memberId),
@@ -326,7 +326,11 @@ class PurchasingDelegateServiceTest {
 
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DELEGATE_REVOKED), eq(delegate.getId()), any(), isNull(), isNull());
+            eq(PurchasingAuditEventType.DELEGATE_REVOKED),
+            eq(delegate.getId()),
+            any(),
+            isNull(),
+            isNull());
     verifyNoInteractions(eventPublisher);
   }
 
@@ -374,7 +378,7 @@ class PurchasingDelegateServiceTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.DELEGATE_LIMIT_CHANGED),
+            eq(PurchasingAuditEventType.DELEGATE_LIMIT_CHANGED),
             eq(delegate.getId()),
             eq("Handelsbeauftragte"),
             eq(memberId),

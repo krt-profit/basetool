@@ -29,8 +29,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
@@ -160,7 +160,8 @@ class InventoryPoolCommandsTest {
     assertThat(saved.getValue().getAmount()).isEqualTo(3.5);
     assertThat(rowId).isEqualTo(saved.getValue().getId());
     verify(auditRecorder)
-        .record(eq(AuditEventType.INVENTORY_ITEM_CREATED), any(), any(), eq(HOLDER), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ITEM_CREATED), any(), any(), eq(HOLDER), any());
   }
 
   @Test
@@ -216,7 +217,12 @@ class InventoryPoolCommandsTest {
     assertThat(saved.getValue().getPersonal()).isFalse();
     verify(stockChangeObserver).lower(source.getId(), 6.0, StockChangeReason.TRANSFER);
     verify(auditRecorder)
-        .record(eq(AuditEventType.INVENTORY_ITEM_TRANSFERRED), any(), any(), eq(HOLDER), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ITEM_TRANSFERRED),
+            any(),
+            any(),
+            eq(HOLDER),
+            any());
   }
 
   @Test
@@ -279,7 +285,8 @@ class InventoryPoolCommandsTest {
     assertThat(row.donationReserved()).isEqualTo(6.0);
     verify(inventoryRepository).saveAndFlush(row);
     verify(auditRecorder)
-        .record(eq(AuditEventType.INVENTORY_ALLOCATION_ADDED), any(), any(), eq(DONOR), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ALLOCATION_ADDED), any(), any(), eq(DONOR), any());
   }
 
   @Test
@@ -317,7 +324,12 @@ class InventoryPoolCommandsTest {
 
     assertThat(row.getDonationAllocations()).isEmpty();
     verify(auditRecorder)
-        .record(eq(AuditEventType.INVENTORY_ALLOCATION_REMOVED), any(), any(), eq(DONOR), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_ALLOCATION_REMOVED),
+            any(),
+            any(),
+            eq(DONOR),
+            any());
   }
 
   @Test

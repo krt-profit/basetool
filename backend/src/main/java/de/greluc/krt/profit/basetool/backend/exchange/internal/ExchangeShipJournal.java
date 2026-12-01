@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
@@ -57,7 +57,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
 
   private final ShipRepository shipRepository;
   private final ShipTypeRepository shipTypeRepository;
-  private final LocationRepository locationRepository;
+  private final ExchangeRestorablePlaces places;
   private final ShipCommands shipCommands;
   private final ExchangeShipLinkRepository linkRepository;
   private final ExchangeChangeRepository changeRepository;
@@ -137,7 +137,10 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * Removes, updates or recreates a ship to match its earlier state, including its earlier org unit
    * while it is one of the member's stampable units; a recreated ship gets a new id and does not
    * rejoin mission units, and one whose unit is not restored is stamped like a client's create. The
-   * earlier origin is restored unless an import has since locked the ship.
+   * earlier origin is restored unless an import has since locked the ship; a ship restored with a
+   * concept type reads {@code PLEDGE} whatever its earlier origin was (REQ-P4K-080). The undo takes
+   * the member's loaner locks first and brings the loaners in line after a restore
+   * (REQ-HANGAR-036).
    *
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id
@@ -145,6 +148,25 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @return whether the ship could be restored
    */
   private boolean restoreShip(
+      @NotNull UndoScope scope, @NotNull String rawId, @Nullable State before) {
+    UUID member = scope.member();
+    shipCommands.lockLoaners(member);
+    boolean restored = restoreShipOf(scope, rawId, before);
+    if (restored) {
+      shipCommands.settleLoaners(member);
+    }
+    return restored;
+  }
+
+  /**
+   * Sets the ship back as {@link #restoreShip} describes, the member's loaner locks held.
+   *
+   * @param scope the member and the member's stampable units
+   * @param rawId the ship's id
+   * @param before the state before the client's first write, or {@code null} when it was absent
+   * @return whether the ship could be restored
+   */
+  private boolean restoreShipOf(
       @NotNull UndoScope scope, @NotNull String rawId, @Nullable State before) {
     UUID member = scope.member();
     UUID shipId = UUID.fromString(rawId);
@@ -158,24 +180,25 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       }
       return true;
     }
-    UUID shipType = before.shipType();
+    UUID shipTypeId = before.shipType();
     UUID locationId = before.location();
-    if (shipType == null
+    Optional<ShipType> shipType =
+        shipTypeId == null ? Optional.empty() : restorableType(shipTypeId, ship.orElse(null));
+    if (shipType.isEmpty()
         || before.insurance() == null
-        || !restorableType(shipType, ship.orElse(null))
-        || (locationId != null && !restorablePlace(locationId, ship.orElse(null)))) {
+        || (locationId != null && !places.allows(locationId, ship.orElse(null)))) {
       return false;
     }
     ShipRequestDto dto =
         new ShipRequestDto(
             before.name(),
-            shipType,
+            shipType.get().getId(),
             before.insurance(),
             locationId,
             before.fitted(),
             ship.map(Ship::getVersion).orElse(null),
             null,
-            ship.filter(Ship::isOriginLocked).isPresent() ? null : before.origin());
+            restoredOrigin(before, shipType.get(), ship.orElse(null)));
     RecordedOrgUnit unit = before.orgUnit();
     if (unit != null && unit.id() != null && !scope.stampableUnits().get().contains(unit.id())) {
       unit = null;
@@ -189,7 +212,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       return true;
     }
     Ship current = ship.get();
-    UUID currentUnit = orgUnitIdOf(current);
+    UUID currentUnit = current.owningOrgUnitId();
     long unitVersion = current.getOwningOrgUnitVersion();
     shipCommands.updateShip(member, shipId, dto);
     if (unit != null && !Objects.equals(unit.id(), currentUnit)) {
@@ -199,35 +222,36 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   }
 
   /**
-   * Whether an undo may give a ship back a ship type: the type still exists and is the ship's
-   * current one or one the pickers offer (REQ-P4K-080).
+   * Returns the ship type an undo may give a ship back: it still exists and is the ship's current
+   * one or one a member may hold (REQ-P4K-080).
    *
    * @param shipTypeId the ship type the earlier state names
    * @param current the ship as it is now, or {@code null} when it is gone
-   * @return {@code true} when the hangar would accept the ship type
+   * @return the ship type, or empty when the hangar would refuse it
    */
-  private boolean restorableType(@NotNull UUID shipTypeId, @Nullable Ship current) {
+  private @NotNull Optional<ShipType> restorableType(
+      @NotNull UUID shipTypeId, @Nullable Ship current) {
     if (current != null && shipTypeId.equals(current.getShipType().getId())) {
-      return true;
+      return Optional.of(current.getShipType());
     }
-    return shipTypeRepository.findById(shipTypeId).filter(OfferedShipTypes::isOffered).isPresent();
+    return shipTypeRepository.findById(shipTypeId).filter(OfferedShipTypes::isHoldable);
   }
 
   /**
-   * Whether an undo may put a ship back on a place: the place still exists and is the ship's
-   * current one or one the pickers offer (REQ-P4K-039).
+   * Returns the origin an undo gives a ship back: {@code PLEDGE} for a concept type, nothing for a
+   * ship an import has since locked, else the earlier one.
    *
-   * @param locationId the place the earlier state names
+   * @param before the state before the client's first write
+   * @param shipType the ship type the undo restores
    * @param current the ship as it is now, or {@code null} when it is gone
-   * @return {@code true} when the hangar would accept the place
+   * @return the origin, or {@code null} to keep the stored one
    */
-  private boolean restorablePlace(@NotNull UUID locationId, @Nullable Ship current) {
-    if (current != null
-        && current.getLocation() != null
-        && locationId.equals(current.getLocation().getId())) {
-      return true;
+  private static @Nullable ShipOrigin restoredOrigin(
+      @NotNull State before, @NotNull ShipType shipType, @Nullable Ship current) {
+    if (ConceptShips.isConceptShip(shipType)) {
+      return ShipOrigin.PLEDGE;
     }
-    return locationRepository.findById(locationId).filter(OfferedLocations::isOffered).isPresent();
+    return current != null && current.isOriginLocked() ? null : before.origin();
   }
 
   /**
@@ -276,16 +300,6 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   }
 
   /**
-   * Reads a ship's org unit id without initialising a lazy reference.
-   *
-   * @param ship the ship
-   * @return its org unit's id, or {@code null} for none
-   */
-  static @Nullable UUID orgUnitIdOf(@NotNull Ship ship) {
-    return ship.getOwningOrgUnit() == null ? null : ship.getOwningOrgUnit().getId();
-  }
-
-  /**
    * What the journal holds of a ship: its synced fields and its org unit.
    *
    * @param shipType the ship type, or {@code null} when the state names none
@@ -319,7 +333,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
           ship.getLocation() == null ? null : ship.getLocation().getId(),
           ship.isFitted(),
           ship.effectiveOrigin(),
-          new RecordedOrgUnit(orgUnitIdOf(ship)));
+          new RecordedOrgUnit(ship.owningOrgUnitId()));
     }
 
     /**

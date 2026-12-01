@@ -23,8 +23,12 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ConceptLoanerGrants;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipForm;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipListQuery;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalogListLoader;
@@ -90,6 +94,9 @@ public class MemberHangarPageController {
   /** Reads the cached reference catalogues behind the ship form. */
   private final CachedCatalogListLoader catalogListLoader;
 
+  /** Reads the loaners the concept ship types of the type picker grant (REQ-HANGAR-042). */
+  private final LoanerGrantsLoader loanerGrantsLoader;
+
   /**
    * Renders the member's hangar, paginated, with the ship form's catalogues and the member's org
    * units for the add dialog's owner picker; {@code fragment=results} renders only the ship list.
@@ -97,9 +104,16 @@ public class MemberHangarPageController {
    * @param userId the member whose hangar is shown
    * @param page zero-based page index; negatives are clamped to 0
    * @param size page size, validated against {@link #PAGE_SIZES}
+   * @param search optional ship-type/manufacturer filter of „Meine Schiffe" (REQ-HANGAR-002),
+   *     applied by the backend; blank means none
+   * @param kind optional kind filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042); an unknown value
+   *     means every entry
+   * @param hidden {@code true} while the switch „Ausgeblendete Loaner zeigen" lists the hidden
+   *     loaners too (REQ-HANGAR-044); anything else leaves them out
    * @param fragment {@code "results"} renders only the ship-list fragment (REQ-FE-005)
-   * @param model model populated with the member, the ship page, the form catalogues and the
-   *     member's hangar live-sync room
+   * @param model model populated with the member, the ship page, the search, whether any filter is
+   *     active, the kind and hidden-loaner counts, the form catalogues and the member's hangar
+   *     live-sync room
    * @return the {@code hangar/member-hangar} view, or its {@code memberHangarResults} fragment
    */
   @NotNull
@@ -108,16 +122,43 @@ public class MemberHangarPageController {
       @PathVariable @NotNull UUID userId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
+      @RequestParam(required = false) String search,
+      @RequestParam(required = false) String kind,
+      @RequestParam(required = false) String hidden,
       @RequestParam(required = false) String fragment,
       Model model) {
     int effectiveSize = size != null && PAGE_SIZES.contains(size) ? size : DEFAULT_PAGE_SIZE;
     int effectivePage = page == null || page < 0 ? 0 : page;
-    String baseUrl = "/admin/members/" + userId + "/hangar";
+    HangarListFilter filter = HangarListFilter.of(search, null, null, kind, hidden);
+    ShipListQuery listed = filter.query();
+    final String baseUrl = filter.baseUrl("/admin/members/" + userId + "/hangar");
 
-    PageResponse<ShipDto> ships = loadShips(userId, effectivePage, effectiveSize, model);
+    CompletableFuture<Long> listedTotal = new CompletableFuture<>();
+    HangarEntryCounter counter =
+        new HangarEntryCounter(
+            parallelPageLoader, query -> memberShips(userId, 0, 1, query), listed, listedTotal);
+    CompletableFuture<Long> shownFuture =
+        counter.count(listed.withKind(null).withVisibility(null), "shown entries");
+    final CompletableFuture<Long> hiddenFuture =
+        counter.count(ShipListQuery.ALL.withVisibility(LoanerVisibility.HIDDEN), "hidden loaners");
+    final CompletableFuture<Long> shipKindFuture =
+        counter.count(listed.withKind(HangarEntryKind.SHIP), "own ships");
+    final CompletableFuture<Long> loanerKindFuture =
+        counter.count(listed.withKind(HangarEntryKind.LOANER), "loaners");
+    PageResponse<ShipDto> ships = loadShips(userId, effectivePage, effectiveSize, listed, model);
+    listedTotal.complete(model.containsAttribute("error") ? null : ships.totalElements());
+    Long shown = shownFuture.join();
     model.addAttribute("memberId", userId);
     model.addAttribute("ships", ships.content() != null ? ships.content() : List.of());
     model.addAttribute("shipsPage", ships);
+    model.addAttribute("shownCount", shown != null ? shown : ships.totalElements());
+    model.addAttribute("search", filter.search());
+    model.addAttribute("kind", filter.kindParam());
+    model.addAttribute("shipKindCount", shipKindFuture.join());
+    model.addAttribute("loanerKindCount", loanerKindFuture.join());
+    model.addAttribute("showHidden", filter.showHidden());
+    model.addAttribute("filtered", filter.active());
+    model.addAttribute("hiddenLoanerCount", hiddenFuture.join());
     model.addAttribute("pageSizes", PAGE_SIZES);
     model.addAttribute("pageSize", effectiveSize);
     model.addAttribute("paginationBaseUrl", baseUrl);
@@ -147,7 +188,7 @@ public class MemberHangarPageController {
     CompletableFuture<List<ShipTypeDto>> shipTypesFuture =
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(
-                CachedCatalog.SHIP_TYPES, SHIP_TYPE_PAGE_TYPE, "ship types"));
+                CachedCatalog.SHIP_TYPES_HOLDABLE, SHIP_TYPE_PAGE_TYPE, "ship types"));
     CompletableFuture<List<LocationDto>> locationsFuture =
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(
@@ -156,8 +197,14 @@ public class MemberHangarPageController {
         parallelPageLoader.loadAsync(() ->
             catalogListLoader.loadPageContent(
                 CachedCatalog.MANUFACTURERS, MANUFACTURER_PAGE_TYPE, "manufacturers"));
+    CompletableFuture<ConceptLoanerGrants> loanerGrantsFuture = loanerGrantsLoader.load();
     CompletableFuture.allOf(
-            memberFuture, unitsFuture, shipTypesFuture, locationsFuture, manufacturersFuture)
+            memberFuture,
+            unitsFuture,
+            shipTypesFuture,
+            locationsFuture,
+            manufacturersFuture,
+            loanerGrantsFuture)
         .join();
 
     List<ShipTypeDto> shipTypes = shipTypesFuture.join();
@@ -173,6 +220,7 @@ public class MemberHangarPageController {
     model.addAttribute("shipTypes", shipTypes);
     model.addAttribute("locations", locations);
     model.addAttribute("manufacturers", manufacturers);
+    model.addAttribute("loanerGrants", loanerGrantsFuture.join());
     model.addAttribute("memberHangarLiveSyncTopic", "hangar:" + userId);
     return "hangar/member-hangar";
   }
@@ -183,18 +231,39 @@ public class MemberHangarPageController {
    * @param userId the member
    * @param page zero-based page index
    * @param size page size
+   * @param query the search, the kind of entry and the hide marks of the listed page
    * @param model model that receives the {@code error} key on failure
    * @return the page, never {@code null}
    */
   private @NotNull PageResponse<ShipDto> loadShips(
-      @NotNull UUID userId, int page, int size, @NotNull Model model) {
+      @NotNull UUID userId,
+      int page,
+      int size,
+      @NotNull ShipListQuery query,
+      @NotNull Model model) {
     AtomicReference<PageResponse<ShipDto>> ships = new AtomicReference<>();
     if (!SectionFallback.run(
-        log, "member-ships", () -> ships.set(hangarClient.memberShips(userId, page, size)))) {
+        log, "member-ships", () -> ships.set(memberShips(userId, page, size, query)))) {
       model.addAttribute("error", "error.hangar.ships.load");
     }
     PageResponse<ShipDto> loaded = ships.get();
     return loaded != null ? loaded : new PageResponse<>(List.of(), page, size, 0L, 0, List.of());
+  }
+
+  /**
+   * Reads one page of the member's entries under the filters the admin member hangar offers: the
+   * search, the kind of entry and the hide marks.
+   *
+   * @param userId the member
+   * @param page zero-based page index
+   * @param size page size
+   * @param query the filters; its fitted state and origin are not offered on this page
+   * @return the page, or {@code null} when the backend sent no body
+   */
+  private @Nullable PageResponse<ShipDto> memberShips(
+      @NotNull UUID userId, int page, int size, @NotNull ShipListQuery query) {
+    return hangarClient.memberShips(
+        userId, page, size, query.kind(), query.visibility(), query.search());
   }
 
   /**

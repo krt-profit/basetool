@@ -29,14 +29,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -87,6 +86,8 @@ class HangarImportServiceTest {
   @Mock private OrgUnitStampingService orgUnitStampingService;
   @Mock private AuditService auditService;
   @Mock private HangarUnitLiveSync unitLiveSync;
+  @Mock private MemberLoaners memberLoaners;
+  @Mock private ImportLoaners importLoaners;
 
   private HangarImportService hangarImportService;
 
@@ -102,7 +103,16 @@ class HangarImportServiceTest {
             objectMapper,
             orgUnitStampingService,
             auditService,
-            unitLiveSync);
+            unitLiveSync,
+            memberLoaners,
+            importLoaners);
+    lenient()
+        .when(importLoaners.setAside(any(), any(), any()))
+        .thenAnswer(inv -> PossibleLoanerEntries.none(inv.getArgument(1)));
+    lenient()
+        .when(importLoaners.findings(any(), any(), any(), any(), any()))
+        .thenReturn(new ImportLoaners.Findings(List.of(), List.of(), List.of(), 0));
+    lenient().when(memberLoaners.settle(any(), any())).thenReturn(LoanerReconcile.NONE);
     de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron stubSquadron =
         squadron(UUID.randomUUID());
     org.mockito.Mockito.lenient()
@@ -142,7 +152,7 @@ class HangarImportServiceTest {
     verify(shipRepository, times(2)).save(any(Ship.class));
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_IMPORTED),
+            eq(HangarAuditEventType.HANGAR_IMPORTED),
             isNull(),
             isNull(),
             eq(userId),
@@ -764,7 +774,9 @@ class HangarImportServiceTest {
         hangarImportService.importShips(
             userId,
             multipartFile(json),
-            List.of(new HangarImportChoiceDto(" f7c-m super hornet ", mkI.getId())));
+            new HangarImportChoicesDto(
+                List.of(new HangarImportChoiceDto(" f7c-m super hornet ", mkI.getId())),
+                List.of()));
 
     assertThat(result.importedCount()).isEqualTo(2);
     assertThat(result.ambiguousShips()).isEmpty();
@@ -773,7 +785,7 @@ class HangarImportServiceTest {
     assertThat(captor.getAllValues()).extracting(Ship::getShipType).containsOnly(mkI);
     verify(auditService)
         .record(
-            eq(AuditEventType.HANGAR_IMPORTED),
+            eq(HangarAuditEventType.HANGAR_IMPORTED),
             isNull(),
             isNull(),
             eq(userId),
@@ -795,7 +807,9 @@ class HangarImportServiceTest {
             userId,
             multipartFile(
                 "[{\"name\":\"F7C-M Super Hornet\",\"shipname\":\"\",\"type\":\"ship\"}]"),
-            List.of(new HangarImportChoiceDto("F7C-M Super Hornet", other.getId())));
+            new HangarImportChoicesDto(
+                List.of(new HangarImportChoiceDto("F7C-M Super Hornet", other.getId())),
+                List.of()));
 
     assertThat(result.importedCount()).isZero();
     assertThat(result.ambiguousShips())
@@ -1614,7 +1628,7 @@ class HangarImportServiceTest {
 
   /** Imports a file without choices, as a first import does. */
   private FleetviewImportResponseDto importShips(UUID userId, MultipartFile file) {
-    return hangarImportService.importShips(userId, file, List.of());
+    return hangarImportService.importShips(userId, file, HangarImportChoicesDto.NONE);
   }
 
   /**
@@ -1768,7 +1782,7 @@ class HangarImportServiceTest {
   }
 
   @Test
-  void importShips_hangarExtensionJson_createsShipsWithStatusAndOwnInsurance() {
+  void importShips_hangarExtensionJson_createsShipsWithOwnInsurance() {
     UUID userId = UUID.randomUUID();
     User user = userWithId(userId);
     ShipType cat = shipTypeWithName("Caterpillar");
@@ -1797,23 +1811,20 @@ class HangarImportServiceTest {
     ArgumentCaptor<Ship> captor = ArgumentCaptor.forClass(Ship.class);
     verify(shipRepository, times(3)).save(captor.capture());
     assertThat(captor.getAllValues())
-        .extracting(Ship::getInsurance, Ship::getProductionStatus)
-        .containsExactly(
-            tuple("LTI", ShipProductionStatus.FLIGHT_READY),
-            tuple("6", ShipProductionStatus.FLIGHT_READY),
-            tuple("120", ShipProductionStatus.IN_CONCEPT));
+        .extracting(Ship::getInsurance)
+        .containsExactly("LTI", "6", "120");
   }
 
   @Test
-  void importShips_hangarExtensionJson_existingShip_updatesStatusWithoutCreating() {
+  void importShips_hangarExtensionJson_importedShip_aChangedStatusUpdatesNothing() {
     UUID userId = UUID.randomUUID();
     User user = userWithId(userId);
     ShipType cat = shipTypeWithName("Caterpillar");
-    List<Ship> hangar = owned(cat, 1);
+    List<Ship> hangar = imported(owned(cat, 1));
 
     String json =
         """
-        [{"matrix":"Caterpillar","status":"Flight-Ready","insurance":"LTI","name":"Caterpillar"}]
+        [{"matrix":"Caterpillar","status":"In-Concept","insurance":"LTI","name":"Caterpillar"}]
         """;
 
     when(userRepository.findPlainById(userId)).thenReturn(Optional.of(user));
@@ -1824,18 +1835,11 @@ class HangarImportServiceTest {
 
     assertThat(result.importedCount()).isZero();
     assertThat(result.duplicateCount()).isEqualTo(1);
-    assertThat(result.updatedCount()).isEqualTo(1);
-    assertThat(hangar.getFirst().getProductionStatus())
-        .isEqualTo(ShipProductionStatus.FLIGHT_READY);
+    assertThat(result.updatedCount()).isZero();
     assertThat(hangar.getFirst().getInsurance()).isEqualTo("0");
     verify(shipRepository, never()).save(any(Ship.class));
-    verify(auditService)
-        .record(
-            eq(AuditEventType.HANGAR_IMPORTED),
-            isNull(),
-            isNull(),
-            eq(userId),
-            argThat(d -> d.toString().contains("updated=1")));
+    verify(auditService, never())
+        .record(eq(HangarAuditEventType.HANGAR_IMPORTED), any(), any(), any(), any());
   }
 
   @Test

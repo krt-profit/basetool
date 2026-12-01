@@ -15,7 +15,7 @@ Authentifizierter User mit IRIDIUM-Mitgliedschaft.
 - Eingeloggte Session (UC-01).
 - IRIDIUM-Mitgliedschaft geseedet (`ensureIridiumMembership`).
 - Ein RAW-Eingangsmaterial „E2E Import Material" geseedet (`ensureRefineryMaterial`, get-or-create); der Name ist bewusst klassen-eindeutig, weil `RefineryOrderCreateE2eTest` auf demselben Stack bereits „E2E Refinery Material" anlegt. Zusätzlich seedet die Klasse das Material der Schwesterklasse mit — siehe Lehren.
-- UEX-Katalog per JDBC geseedet (`seedCatalog`): Location „E2E Refinery Hub" (refinery-fähig) und Refining Method „E2E Refining Method".
+- UEX-Katalog per JDBC geseedet (`uex-catalog-seed.sql`): Location „E2E Refinery Hub" (refinery-fähig) und Refining Method „E2E Refining Method".
 - Fixture [`refinery-extract-e2e.json`](../../frontend/src/e2e/resources/refinery-extract-e2e.json): ein quotierter SETUP-Auftrag mit einer exakt matchbaren Zeile („E2E IMPORT MATERIAL") und einer absichtlich vertippten Zeile („E2E IMPRT MATERAIL"), die unter dem Fuzzy-Accept-Threshold bleibt und nur als Vorschlag erscheint.
 
 ## Auslöser

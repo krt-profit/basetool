@@ -64,9 +64,11 @@ The exchange API is served by the ingest gateway at `/exchange/v1/**`
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |
 | `POST /exchange/v1/catalog/resolve` | any exchange scope | resolve item references (REQ-XCH-012) |
 | `GET /exchange/v1/catalog/locations` | any exchange scope | the Lager's non-hidden locations (REQ-XCH-018) |
+| `GET /exchange/v1/loaner-matrix` | `exchange.hangar.read` | the loaner pairs the Basetool grants and the possible loaners (REQ-XCH-059) |
 | `GET /exchange/v1/me/blueprints` · `POST …/changes` | `exchange.blueprints.read` / `.write` | REQ-XCH-015 |
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
 | `GET /exchange/v1/me/ships` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-017 |
+| `GET /exchange/v1/me/loaners` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-058, REQ-XCH-060 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |
 | `GET /exchange/v1/me/org-demand` | `exchange.demand.read` (+ `exchange.demand.details`) | REQ-XCH-018, REQ-XCH-047 |
@@ -901,6 +903,20 @@ P4K import from `variantOf`), it resolves to the ship type of its group base. Va
 merged. Narrowing what `name` resolves is a behaviour change within `v1` that changes no schema;
 `docs/exchange/changelog.md` records it (REQ-XCH-026, ADR-0219).
 
+**A ship-type entry tells whether a member may hold it and its status.** Every `SHIP_TYPE` entry
+the resolver answers, as `ref` and as each candidate, carries `holdable` and `typeStatus`, for every
+exchange scope as `resolve` itself; an entry of another kind carries neither. Each reads the
+catalogue's one rule: `holdable` is `OfferedShipTypes#isHoldable` (offered, or a concept ship that
+is not hidden, REQ-P4K-080), `typeStatus` is `ConceptShips#typeStatus` (REQ-P4K-081), whose values
+the ship feed carries too (REQ-XCH-017). `resolve` still answers `resolved` for every ship type,
+holdable or not. The published enum of `typeStatus` is `FLIGHT_READY`, `IN_CONCEPT`,
+`IN_PRODUCTION`, `CONCEPT_SHIP` and `NOT_IN_GAME`: `IN_CONCEPT` and `IN_PRODUCTION` name a concept
+ship whose RSI production status the Basetool holds, `CONCEPT_SHIP` one without it, so while the
+catalogue holds no production status every concept ship reads `CONCEPT_SHIP`. A client reads the
+Basetool's mark here in place of UEX's `is_concept`, which decides nothing (ADR-0420). Additive in
+`v1` (REQ-XCH-026): two optional `item-ref` fields, `item-ref.schema.json#/$defs/typeStatus`
+holding the enum.
+
 A blueprint reference carries `guid`: the DataForge GUID of the produced item, the key of a
 personal blueprint (REQ-INV-070), never a Wiki UUID. It is the first field tried, matched against
 the products' keys; the other catalogues ignore it. Every blueprint entry the resolver answers
@@ -917,9 +933,14 @@ gateway reports unknown request fields as `UNKNOWN_FIELD` warnings (WP 3.2).
 - [x] The `bt` of a material or ship type merged into another resolves to the one it was merged
   into, and a stock op naming a merged material books onto that material
   (`ExchangeResolveServiceTest`, `ExchangeStockWriteControllerTest`).
+- [x] A ship-type entry, resolved or a candidate, carries `holdable` and `typeStatus` for a
+  flight-ready, a hidden, a retired, a concept, a hidden concept and a not-in-game type, and an
+  entry of another kind carries neither; the answer matches the published schema.
+  *`ExchangeResolveControllerTest`, `ExchangeSchemasTest` (fixtures `resolve-response/*`).*
 
 **Enforced by:** `ExchangeResolveCorpusTest`, `ExchangeResolveServiceTest`,
-`ExchangeResolveControllerTest`, `ExchangeStockWriteControllerTest`, `ShipTypeMatcherTest` · **Status:** backend built — WP 3.1 (#2083);
+`ExchangeResolveControllerTest`, `ExchangeStockWriteControllerTest`, `ShipTypeMatcherTest`,
+`ExchangeSchemasTest` · **Status:** backend built — WP 3.1 (#2083);
 served by the gateway with WP 3.2 (#2082); ship-type order of ADR-0341 built (#3042)
 
 ### REQ-XCH-013 — Each resource has a snapshot and a database-sequenced change feed
@@ -1325,6 +1346,41 @@ applies.
 - [x] A create without `orgUnit` counts only the member's active units and only while the member
   holds `KRT Member`: a deactivated second unit leaves the other one stamped, and a member without
   the role gets the ship without a unit. *`OrgUnitStampingStampableUnitsTest`.*
+- [x] Every ship carries its type's `typeStatus` — flight ready, concept ship (hidden or not), not
+  in the game — and the answer matches the published schema. *`ExchangeShipControllerTest`,
+  `ExchangeSchemasTest` (fixtures `ship/*`).*
+- [x] A concept mark set and lifted through the override brings every ship of the type, of every
+  member, into the feed with its new `typeStatus`, and no ship of another type; a P4K GUID arriving
+  and leaving does the same, while a GUID replaced by another, a hidden type and another edit of the
+  type announce nothing. *`ExchangeShipControllerTest`.*
+- [x] `V462` writes every ship into the feed once. *`V462ShipTypeStatusMigrationTest`.*
+- [x] A re-announcement after a client's write makes the undo skip that ship as
+  `CHANGED_AFTERWARDS`. *`ExchangeUndoControllerTest`.*
+- [x] Every ship page served counts on `basetool_exchange_hangar_reads_total{route="ships"}`.
+  *`ExchangeShipControllerTest`.*
+- [x] A create or retype to a concept type that is not hidden applies and stores `PLEDGE`, also
+  without `origin` and over a stored `UNKNOWN` or `IN_GAME`; a create or retype to a type no member
+  may hold (a hidden concept type, a type without a P4K GUID that is no concept ship) is `rejected
+  / SHIP_TYPE_NOT_HOLDABLE`, and an upsert keeping such a current type applies.
+  *`ExchangeShipWriteControllerTest`.*
+- [x] `IN_GAME` or `UNKNOWN` for a ship of a concept type, on a create, an update or a retype to
+  one, is `rejected / ORIGIN_SET_BY_TYPE`, also on an import-locked ship; the rest of the batch
+  still applies; a ship retyped away keeps `PLEDGE` and takes another origin again.
+  *`ExchangeShipWriteControllerTest`.*
+- [x] A retype of an assigned ship to a concept type releases it from the units of unfinished
+  missions and counts them in `detachedFromMissions`; a `dryRun` reports 0 and writes nothing.
+  *`ExchangeShipWriteControllerTest`.*
+- [x] A `link`, an `upsert` with `shipId` and a `remove` naming a loaner are `rejected /
+  IS_LOANER` and leave it as it is; the guard's denominator counts no loaner; the ship feed and its
+  change log carry none. *`ExchangeShipWriteControllerTest`, `LoanerReconcileIntegrationTest`.*
+- [x] The mass-change guard's denominator counts the member's concept ships, and an upsert
+  renaming a ship to a concept type counts as a removal. *`ExchangeShipWriteControllerTest`.*
+- [x] The undo restores a ship with its current or a holdable type; one restored with a concept
+  type reads `PLEDGE` whatever its journaled origin held and counts as restored.
+  *`ExchangeJournalStateTest`, `ExchangeUndoControllerTest`.*
+- [x] A batch creating a ship that grants loaners counts them in `loanersAdded`; one removing the
+  granting ship counts them in `loanersRemoved` and the mission unit a removed loaner left in
+  `detachedFromMissions`; a `dryRun` reports 0 for each. *`ExchangeShipLoanerCountsIntegrationTest`.*
 
 The ship feed keys a ship by its id and sends its `version`, the ship type's id as `shipType.bt`,
 insurance as `LTI` or a number of months, and the location when it has one. A ship stored without
@@ -1335,6 +1391,28 @@ not. A change of the ship's unit is a ship change in the feed; a change of a uni
 shorthand re-announces every ship of that unit, attributed to whoever renamed it (trigger
 `trg_org_unit_exchange_change`, V293, ADR-0261), so a client never keeps a stale unit. The unit is
 the ship's as it is now, not necessarily one of the member's memberships (REQ-XCH-048).
+
+**Every ship carries its type's `typeStatus`, never stale.** The feed sends the status of the
+ship's type (`ConceptShips#typeStatus`, REQ-P4K-081) with the values of REQ-XCH-012, read for all
+types of a page in one query; the server always sends it, it stays optional in `v1`, and hiding a
+type does not change it. A ship whose type is merged away between the two reads of a page goes out
+without it, and the merge's move of the ship brings it into the feed again (REQ-DATA-042). A ship of a
+concept type is an ordinary entry and reads `PLEDGE`: the Hangar stores it so (REQ-HANGAR-017,
+REQ-P4K-081). A change of a type's status brings every ship of that type, of every member, into
+the feed again, in the transaction of the change:
+
+- a concept mark set or lifted, by the override and by every later catalogue trigger that moves
+  it, reaches the exchange through `catalogue.api.ShipTypeStatusObserver`, which
+  `ExchangeShipTypeStatusFeed` implements;
+- a P4K GUID arriving on a type or leaving it, which moves it between `NOT_IN_GAME` and
+  `FLIGHT_READY`, re-announces through the trigger `trg_ship_type_exchange_change` (V462), whatever
+  path writes the GUID; another edit of the type, its hiding included, announces nothing.
+
+Both call `exchange_record_ship_type_ships`, which announces a ship at most once per writing
+transaction and is attributed like every change of the feed (REQ-XCH-013). `V462` writes every ship
+into the feed once, so a client holding a cursor learns the statuses without a new snapshot. A
+re-announcement is a change of the ship's entry like a unit rename, so the undo of a client write
+made before it skips the ship as `CHANGED_AFTERWARDS` (REQ-XCH-022).
 
 The backend applies a change set at `POST /api/v1/exchange/me/ships/changes`
 (`exchange.hangar.write`) in one transaction; the feed carries each ship's `externalId` for the
@@ -1356,8 +1434,52 @@ area with the client and journaled. Only the member's own ships are row-locked
 unknown one, is `unmatched` and its row is never locked, so a batch cannot hold up other members'
 web edits.
 
+**Concept ships in a change set** (REQ-P4K-080, REQ-P4K-081, ADR-0420). The plan reads the
+resolver's own `holdable` and `typeStatus` of each `shipType` (`ExchangeShipTypeResolution`), so a
+change set refuses exactly the types `catalog/resolve` answers `holdable: false`:
+
+- *Types.* A create, or a retype, may name a concept type that is not hidden. One that names a type
+  no member may hold (a hidden concept type, a stale twin, an edition or module, a hidden or retired
+  type) is `rejected / SHIP_TYPE_NOT_HOLDABLE`; an upsert keeping the ship's current type applies,
+  whatever that type has become.
+- *Origin.* An upsert without `origin` stores `PLEDGE` for a concept type, also when it retypes a
+  ship to one. `IN_GAME` or `UNKNOWN` for a ship of a concept type (a create, an update, or a retype
+  to one) is `rejected / ORIGIN_SET_BY_TYPE`, decided before the import lock, so it wins over
+  `ORIGIN_LOCKED`, which stays for the import lock alone (REQ-XCH-057). Retyping away from a concept
+  type keeps `PLEDGE`, editable again. A ship of a concept type is never fitted (REQ-HANGAR-016), so
+  a `fitted: true` for it changes nothing.
+- *Retype of an assigned ship.* It applies; the Hangar's update releases the ship from the units of
+  planned and active missions with the gap notice (REQ-HANGAR-006, `HangarService#updateShip`
+  returns how many it released), and `detachedFromMissions` counts them beside the units the
+  removals detached; a `dryRun` reports 0.
+- *Mass-change guard.* The denominator counts the member's own ships, concept ships included,
+  loaners excluded (`ShipRepository#countOwnedBy`). The rule for an upsert changing both name and
+  type is unchanged, also to or from a concept type.
+- *Loaners.* A loaner (REQ-HANGAR-035) is no ship of the member: the ship feed, its change log and
+  its snapshot never carry one, and a `link`, an `upsert` with `shipId` or a `remove` naming a
+  loaner's id is `rejected / IS_LOANER`; no ship op locks (`lockOwnedById`), changes or counts a
+  `LOANER` row. A change set's creates, retypes and removals change the member's loaners once,
+  after the batch (REQ-HANGAR-036); so does its undo, and a loaner that returns starts afresh with a
+  new `loanerId`; no undo restores a loaner itself. A client reads the loaners from their own feed,
+  `GET /exchange/v1/me/loaners` (REQ-XCH-058), and changes them through their own change sets
+  (REQ-XCH-060).
+- *Result.* Two optional counters, `loanersAdded` and `loanersRemoved`, count the loaners the
+  batch's reconcile added and removed (`ShipCommands#settleLoaners`), and `detachedFromMissions`
+  also counts the mission units a loaner left because the batch removed or retyped its granting
+  ship. Each counts only what is written: a `dryRun` reports 0. A loaner that leaves as a
+  consequence of the batch is no removal for the mass-change guard.
+- *Undo.* The undo restores a ship with its current or a holdable type. A ship restored with a
+  concept type reads `PLEDGE`, whatever its journaled origin held, and counts as restored.
+
+Additive in `v1` (REQ-XCH-026): three per-op reasons, two optional result counters, and `rejected
+/ SHIP_TYPE_NOT_HOLDABLE` in place of `unmatched / UNMATCHED` for a type no member may hold,
+recorded in the Exchange changelog.
+A client never sends the loaners it reads from the RSI hangar as ships: the server cannot tell a
+pushed loaner from a bought ship, so each would become an own ship of the member. The member's
+loaners come from `GET /exchange/v1/me/loaners` (REQ-XCH-058).
+
 **Status:** built in the backend, and the gateway's read route (`GET /exchange/v1/me/ships`) —
-WP 4.4 (#2086), and its write route (`POST …/changes`)
+WP 4.4 (#2086), and its write route (`POST …/changes`); concept ships in change sets (#3725)
 
 ### REQ-XCH-018 — Org demand is anonymised and membership-scoped; locations are the non-hidden list
 
@@ -1511,8 +1633,9 @@ write routes they take an `Idempotency-Key` and count against the daily quota.
 The web blueprint import reads the same `basetool.blueprints` envelope as an upload, so a client's
 offline file and its draft end in the same review (owner decision 2026-09-27, REQ-INV-014).
 
-**Status:** built in the backend and the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1
-(#2088)
+**Code:** `ExchangeDraftController` (backend and gateway), `ExchangeDraftService`,
+`ExchangeHandoffStaging`, `HandoffStagingService#stageDraft` · **Status:** built in the backend and
+the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1 (#2088)
 
 ### REQ-XCH-020 — Writes are idempotent per client and member
 
@@ -1596,9 +1719,11 @@ staged and answered with `MASS_CHANGE_CONFIRMATION_REQUIRED` and a confirmation 
 accumulated to ≥ 90 % within the window, and a ship update that changes name and type; a move
 within one batch is not a removal. Only the member's browser session can confirm. The org stock
 counts per client, writer and pool instead, with its own removals (REQ-XCH-046). For refinery
-orders only a `delete` is a removal; `cancel` and `good-remove` never count (REQ-XCH-055). No
-job-order write counts for the guard: each is a single route on one order and none removes it
-(REQ-OXCH-005).
+orders only a `delete` is a removal; `cancel` and `good-remove` never count (REQ-XCH-055). For
+loaners a `hide` is a removal, counted against the member's shown loaners, and an `update` or a
+`show` never is (REQ-XCH-060); a held-back loaner batch is confirmed like a ship batch, under the
+resource name `loaners`. No job-order write counts for the guard: each is a single route on one
+order and none removes it (REQ-OXCH-005).
 
 **Acceptance**
 
@@ -1687,7 +1812,10 @@ client not disconnected by the member at or after `stagedAt`, the installation n
 then previews the batch as a dry run and, on „Bestätigen", applies it without asking the guard
 again, in one transaction recorded in the change log as the installation's own write and audited as
 `EXCHANGE_MASS_CHANGE_CONFIRMED` (`POST /api/v1/connected-apps/mass-changes/preview|confirm`,
-member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone.
+member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone. The preview
+of a loaner batch lists the loaner types it hides in a chip line „Blendet aus" below its summary,
+one data chip per type with the number of the member's loaners of it, in name order
+(`hiddenLoaners`, REQ-XCH-060).
 
 The preview and the confirmation run as long as the gateway's relay of the same batch may take:
 the frontend calls both within a 30-second budget (`ExchangeBackendClient.MASS_CHANGE_RESPONSE_BUDGET`,
@@ -1735,6 +1863,10 @@ action and preserves the existing public skip reasons.
 - [x] An undo started while a client write of the same lot runs waits for it and skips the lot as
   `CHANGED_AFTERWARDS`. *`ExchangeStockWriteConcurrencyIntegrationTest` (PostgreSQL). Corrected
   2026-09-28: the undo checked before it locked, and set the lot back over the write.*
+- [x] A loaner goes back to its location, fitted mark, unit and hide mark while the member still
+  holds it and nothing changed it since; one changed afterwards is `CHANGED_AFTERWARDS`, one no
+  longer held `GONE`; the admin's bulk undo limited to `LOANER` shows a hidden loaner again.
+  *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
 - [x] An entry without a change-log entry is skipped, the reach follows the configured retention, a
   removed ship of a member of several units comes back without a unit, and a replaced link is not
   put back on another member's ship. *`ExchangeUndoControllerTest`.*
@@ -1750,12 +1882,25 @@ The journal is `exchange_journal`: one row per written entry with the client, in
 set, resource, key, action, whether it counts as a removal, the entry before and after as JSON, the
 writing transaction's id and the time. Each resource's state is a typed record that one class per
 resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
-`ExchangeShipJournal`, `ExchangeOrgStockJournal`; ADR-0285), in the same JSON keys for every version
+`ExchangeShipJournal`, `ExchangeOrgStockJournal`, `ExchangeRefineryOrderJournal`,
+`ExchangeLoanerJournal`; ADR-0285), in the same JSON keys for every version
 of the writer. It is written in the write's own transaction, purged with the
 change feed after 90 days by `exchange_change_retention`, exported under Art. 15, stays with the
 source account on a merge, and its states are searched by the Personensuche.
-The journaled resources are `ExchangeResource` — blueprints, stock, ships and org stock — the same ones the mass-change guard
-and the undo cover; a bank booking request has a feed but no journal and no undo (ADR-0354).
+The journaled resources are `ExchangeResource` — blueprints, stock, ships, org stock, refinery
+orders and loaners — the same ones the mass-change guard and the undo cover; a bank booking request
+has a feed but no journal and no undo (ADR-0354).
+
+A loaner (`LOANER`, keyed by its `loanerId`, REQ-XCH-060) journals its type, location, fitted mark,
+unit and hide mark (`LOANER_UPDATE`, `LOANER_HIDE`, `LOANER_SHOW`). Its undo takes the member's
+loaner locks (REQ-HANGAR-036) and puts the location and fitted mark back through the Hangar's loaner
+edit, the unit through the unit change behind its counter (only to one of the member's stampable
+units or none) and the hide mark, while the member still holds the loaner and those four fields read
+as the client's last write left them; one whose location, fitted mark, unit or hide mark changed
+since is `CHANGED_AFTERWARDS`, one no longer held, or whose earlier place is gone, is `GONE`. A
+change of the loaner's granting types (REQ-HANGAR-036), which brings it into the loaner feed, does
+not block the undo. No undo creates or removes a loaner: a ship undo brings the
+loaners in line with the restored ships, and a loaner that returns gets a new `loanerId`.
 
 The member undoes from „Verbundene Anwendungen" with `POST /api/v1/connected-apps/{clientId}/undo
 {since}` (member session only), reaching back at most as far as the configured journal and
@@ -2015,6 +2160,13 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 `Exchange-Client-Agent` with ADR-0303
 
 ### REQ-XCH-025 — Errors are problem+json with a stable code
+
+> [!note] Amended 2026-11-30 (REQ-HANGAR-036) — `HANGAR_LOANERS_BUSY` passes through, never cached
+> A ship or loaner change set whose shared loaner-grants lock a catalogue update holds for longer
+> than the backend's 1.5 s bound is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written;
+> the relay passes the code with its fixed detail (`ExchangeRelay.DETAILS`), the idempotency filter
+> never caches it, so the same request under the same key runs again
+> (`ExchangeIdempotencyFilter.NOT_CACHED_CODES`), and the registry names it.
 
 > [!note] Amended 2026-11-23 (REQ-OXCH-007) — the target that is too low
 > A client's target change of a job order to an amount at or below its net handover is refused by
@@ -2381,6 +2533,29 @@ with the Logistician flag; an in-progress aUEC order of IRIDIUM with a requester
 assignee note of `sandbox-member`; an aUEC order closed relative to the seed time, which every seed
 run moves along so it stays inside the 7-day window; and both job-order switches on.
 
+The seed carries a concept ship as well: the ship type Sandbox Concept Cruiser, without a P4K GUID
+and marked by the administrator's override „Konzeptschiff", and the ship SBX Concept Cruiser One of
+`sandbox-member`, stored `PLEDGE`, so `catalog/resolve` answers `holdable` and `typeStatus` for a
+concept type beside a flight-ready one and the ship feed carries `CONCEPT_SHIP` (REQ-XCH-012,
+REQ-XCH-017). Its scenario in `sandbox.md` moves the mark on `/ship-data` and reads the
+re-announced ship; a second one creates a ship of the concept type, answers `ORIGIN_SET_BY_TYPE`
+to `IN_GAME` for SBX Concept Cruiser One and, with the mark lifted, `SHIP_TYPE_NOT_HOLDABLE` to the
+create (`SandboxSeedConceptShipTest`).
+
+The seed carries the loaner family too: the flight-ready loaner type Sandbox Loaner Fighter, an
+applied loaner matrix revision with one pair of Sandbox Concept Cruiser and one row of the
+flight-ready Sandbox Hauler, which grants nothing, and `sandbox-member` holding the concept ship's
+loaner as the reconciler keeps it, so the loaner feed answers it with `grantedBy` Sandbox Concept
+Cruiser (REQ-XCH-058). Its scenario in `sandbox.md` reads the loaner, hides and shows it, and ends
+and regrants it through the concept-ship setting (`SandboxSeedLoanerTest`); a second one changes it
+through the loaner change sets, refuses a ship's id as `IS_SHIP` and reads the loaner counters of
+a ship change set (REQ-XCH-060, REQ-XCH-017).
+
+The same revision serves the loaner matrix (REQ-XCH-059): `items` holds Sandbox Concept Cruiser
+with Sandbox Loaner Fighter, `possibleLoaners` that pair and the Sandbox Hauler row, so the two
+lists differ. Its scenario in `sandbox.md` reads both and lifts the concept mark, which empties
+`items` and leaves `possibleLoaners` as it is (`SandboxSeedLoanerTest`).
+
 The E2E stack runs the same Keycloak image and the ingest gateway (ADR-0225): the same generator
 writes the E2E realm (`frontend/src/e2e/resources/realm-export.e2e.json`) from the same base with the
 E2E accounts, production's realm settings and login theme, and the third-party client
@@ -2475,8 +2650,10 @@ admin suspension), `ExchangeSyncE2eTest` (corpus round trip, confirmed mass chan
       job-order scopes since it holds every capability. *`SandboxSeedJobOrdersTest` applies the seed
       to the migrated schema in a rolled-back transaction and checks the create options, the aUEC
       read, the assignee's own note, the window, two refusals and a second run;
-      `SandboxSeedCapabilitiesTest` checks both switches; `build-sandbox-realm.py --check` holds the
-      realm to its generator, which lists the account among the device-grant accounts.*
+      `SandboxSeedCapabilitiesTest` checks both switches; the backend `test` task declares the seed
+      as an input, so a change to the seed alone reruns these tests;
+      `build-sandbox-realm.py --check` holds the realm to its generator, which lists the account
+      among the device-grant accounts.*
 
 **Status:** built — local sandbox, the image pipeline, its smoke job and the E2E stack with the
 gateway, WP 2.3 (#2099); the job-order account, seed and switches (#3653)
@@ -2492,7 +2669,9 @@ gateway, WP 2.3 (#2099); the job-order account, seed and switches (#3653)
 
 After each committed exchange write the backend publishes live-sync frames on the topics and
 sections the web pages and the app listen on (Lager, Blueprints, Hangar, and the Materialbörse when
-offers changed) — `ExchangeLiveSync`, see REQ-XCH-013.
+offers changed) — `ExchangeLiveSync`, see REQ-XCH-013. The member's own Hangar room is built
+only by the hangar module: `ExchangeLiveSync` announces it through `hangar.api.HangarLiveSync`, as
+every hangar write does (`HangarOwnLiveSyncTest`, `ExchangeLiveSyncTest`).
 
 **Refinery orders** (ADR-0351, epic #3163). A committed refinery-order write — every op
 of REQ-XCH-052…055, its confirmation and its undo — publishes, after the commit, into the rooms the
@@ -2689,8 +2868,8 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
   first, audited as `EXCHANGE_CLIENT_SUSPENDED`), then undoes every member's writes in scope with the
   member's undo semantics: an entry changed afterwards is skipped as `CHANGED_AFTERWARDS` and listed.
   *`ExchangeBulkUndoControllerTest`.*
-- [x] A run can be limited to one installation and/or one resource; the rest stays untouched.
-  *`ExchangeBulkUndoControllerTest`.*
+- [x] A run can be limited to one installation and/or one resource, the loaners included; the rest
+  stays untouched. *`ExchangeBulkUndoControllerTest`.*
 - [x] A member that cannot be undone rolls back only its own transaction; the run ends `FAILED`, the
   other members stay undone, and `ExchangeBulkUndoFailed` alerts. *`ExchangeBulkUndoControllerTest`,
   `exchange_write_alerts_test.yml`.*
@@ -2709,7 +2888,8 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 (`ADMIN`, answers `202` with the run) undoes the client's journal entries recorded at or after
 `since`, clamped to the configured retention (`app.exchange.change-retention.max-age`), that are not
 undone yet, the org-stock writes of every writer included (REQ-XCH-046); `resource` is `BLUEPRINT`,
-`STOCK`, `SHIP`, `ORG_STOCK` or `REFINERY_ORDER`, `installationId` one installation of that client. A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
+`STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER` or `LOANER` (REQ-XCH-060), `installationId` one
+installation of that client. A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
 and whether the client is still active, writing nothing; `…/undo/installations?since=` lists the
 client's installations with writes in the span (member name, last seen, disconnected, count — never
 the member-given label), at most 500, for choosing one. `GET /api/v1/connected-apps/admin/undo-runs` lists
@@ -2812,7 +2992,7 @@ succeeding, never succeeded).
 ### REQ-XCH-036 — The frozen exchange is pinned at build time
 
 The exchange contract and the backend surface the gateway relays to keep their behaviour
-byte-identical (D-05 of the domain modularisation plan): the 39 relay operations on 36 backend
+byte-identical (D-05 of the domain modularisation plan): the 41 relay operations on 38 backend
 paths (with the refinery-order feed, change set and store choices of REQ-XCH-051…056, the three
 bank reads of REQ-BXCH-002, the own requests of REQ-BXCH-003, their writes of REQ-BXCH-004,
 the staff queue of REQ-BXCH-005, the job-order snapshot of REQ-OXCH-003, the job-order create
@@ -2891,9 +3071,9 @@ Every identifier the modules exchange on the relay seam is declared once, in
 `test-support`'s `ExchangeSeam`, and each module's parity test asserts its own declarations against
 it, so a rename on one side alone fails that side's build:
 
-- the 39 relay operations with their gateway route, backend path, capability, paging and published
-  schemas — against the backend's eighteen exchange controllers and their `@exchangeGate`
-  expressions, `ActingMemberFilter`'s 36 paths (each exact but for a whole `{id}` segment, as in
+- the 41 relay operations with their gateway route, backend path, capability, paging and published
+  schemas — against the backend's twenty exchange controllers and their `@exchangeGate`
+  expressions, `ActingMemberFilter`'s 38 paths (each exact but for a whole `{id}` segment, as in
   the bank reads), the gateway's `ExchangeRoutes` and its relay
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
@@ -2965,7 +3145,7 @@ never served to a client. The external contract stays the gateway's `exchange-v1
   reach. A component both reach is in both, identical. The runtime `/v3/api-docs` is unchanged: it
   still describes the full model, ADMIN-only, and is switched off in production.
 - **Its own assertions.** Before writing, the generator requires of the relay document exactly the
-  39 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
+  41 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
   requirement, and no dangling reference; of `openapi.json` no relay path and no dangling reference
   (REQ-API-018).
 - **Its own staleness check.** Each document is compared with its committed file, line ends
@@ -2978,7 +3158,7 @@ never served to a client. The external contract stays the gateway's `exchange-v1
 
 **Acceptance**
 
-- [x] The relay document holds exactly the 39 relay operations and 165 schemas; `openapi.json` holds
+- [x] The relay document holds exactly the 41 relay operations and 168 schemas; `openapi.json` holds
   none of them and the 129 schemas only they reach left it; the union of both is the generated
   model. *`ExchangeFenceTest`, `OpenApiDocumentAssertionsTest`.*
 - [x] A stale relay document fails the generator in CI and is rewritten outside it — proven by
@@ -3309,9 +3489,9 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 
 **Code:** `ExchangeOrgStockWriteService`, `ExchangeOrgStockRoster`, `ExchangeOrgStockTargets`,
 `ExchangeLotCatalogue`, `PoolEntryCommands` / `InventoryPoolEntryCommands`,
-`InventoryItemService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
-`#orgStockMembers` / `#orgStockTargets`, `ExchangeController#orgStockChanges` / `#orgStockMembers`
-/ `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
+`InventoryAllocationService#writeAllocationForPool`, `ExchangeOrgStockController#orgStockChanges` /
+`#orgStockMembers` / `#orgStockTargets`, `ExchangeChangeSetController#orgStockChanges`,
+`ExchangeController#orgStockMembers` / `#orgStockTargets`, `ExchangeQuotas#countFurtherOps`, `V298`, `V299`, `V301` · **Status:** the
 capability, the roster, `book-in` and `book-out` built (#2589); `sell`, the moves, `note` and
 `stolen` built (#2590); the earmark ops and the targets built (#2591)
 
@@ -3563,6 +3743,16 @@ The job-order read (REQ-OXCH-002) is under all three guards: its schemas per kin
 the ratchet, its materials and items carry their display names only, and an answer that put a field
 of another kind on an order — a contact on an aUEC order, say — fails closed at the gateway.
 
+The loaner feed (REQ-XCH-058) is under all three guards: `loanerId`, `version` and
+`orgUnitVersion` are identifiers, `fitted` and `hidden` fact values, and its ship types, granting
+types, location and unit are classified through the leaves of `item-ref`, `location-ref` and
+`org-unit`. A loaner answer carrying a ship field such as `origin`, `insurance` or `name` fails
+closed at the gateway.
+
+The loaner matrix (REQ-XCH-059) is under all three guards: it holds nothing but `item-ref` leaves,
+its ship types' `bt` and `name`, and no text of the RSI article. A matrix answer carrying a source,
+a setting or a stamp beside a pair fails closed at the gateway.
+
 The Wiki/UEX catalogue evidence follows the same rule: `game_item_redirect.retired_snapshot` and
 `game_item.wiki_metadata` are on no exchange or relay surface, and a material's `miningData` travels
 only on the backend relay of a refinery draft preview, which the ingest stages for the member and
@@ -3788,7 +3978,8 @@ the order) (REQ-XCH-030).
 **Enforced by:** `ExchangeRefineryOrderWriteControllerTest`, `ExchangeRefineryOrderRouteTest`,
 `ExchangeWireContractTest`, `ExchangeGoldenAnswerTest` · **Code:**
 ``ExchangeRefineryOrderWriteService`, `ExchangeRefineryOrderRun`, `ExchangeRefineryOrderState`,
-`ExchangeRefineryOrderReferences`, `RefineryExchangeWriter`/`RefineryExchangeWrites`, `V370`, `V374` · **Status:** implemented
+`ExchangeRefineryOrderReferences`, `RefineryExchangeWriter`/`RefineryExchangeWrites`,
+`ExchangeChangeSetController` (gateway), `V370`, `V374` · **Status:** implemented
 for `create`, `update` and the goods ops — #3168, `cancel` and `delete` — #3169, and `pickup`
 without store lines — #3170
 
@@ -4071,16 +4262,20 @@ exception to "purchase data is never sent" (REQ-XCH-017) is this one value: a pl
 date or a price never leaves the Basetool (ADR-0386, which narrows ADR-0295).
 
 - **Write.** An `upsert` may send `origin`. Leaving it out keeps the stored origin, and a create
-  without it stores `UNKNOWN` (#3250). A change of the origin goes through the Hangar's own update,
+  without it stores `UNKNOWN` (#3250); for a concept type, and a retype to one, it stores `PLEDGE`
+  (REQ-XCH-017). A change of the origin goes through the Hangar's own update,
   is part of the ship's `version` like a web edit, and is audited as `HANGAR_SHIP_UPDATED` with the
   field name `origin` and the client, never the value (REQ-HANGAR-004).
 - **Lock.** On a locked ship another value than `PLEDGE` rejects that op with `ORIGIN_LOCKED`; the
-  rest of the batch still applies. `PLEDGE` changes nothing.
+  rest of the batch still applies. `PLEDGE` changes nothing. `IN_GAME` or `UNKNOWN` for a ship of a
+  concept type is `ORIGIN_SET_BY_TYPE` instead, also on a locked ship: the type rule's reason wins.
 - **Feed.** The lock is written outside the ship's `version` (ADR-0295), but the import's write
   brings the ship into the feed, so a client learns the new `PLEDGE` without a new snapshot.
-  `V418` writes every ship once, so each ship is in the feed again with its origin.
+  `V418` writes every ship once, so each ship is in the feed again with its origin. A ship of a
+  concept type reads `PLEDGE`, and its `typeStatus` says so (REQ-XCH-017).
 - **Journal and undo.** The ship journal state records the origin (REQ-XCH-022); an undo restores
   it, except on a ship an import locked since, and an older state without it keeps the stored one.
+  A ship restored with a concept type reads `PLEDGE` whatever the state recorded.
 - **Scope.** No new scope: `exchange.hangar.read` reads it and `exchange.hangar.write` writes it.
   Additive in `v1` (REQ-XCH-026), with one dated entry in the Exchange changelog.
 
@@ -4105,6 +4300,226 @@ date or a price never leaves the Basetool (ADR-0386, which narrows ADR-0295).
 [`docs/exchange/resources/ships.md`](../exchange/resources/ships.md) · **Issues:** #3329 (epic
 #3328), decisions #3250 and #3255
 
+### REQ-XCH-058 — A client reads the member's loaners as a feed of their own
+
+`GET /exchange/v1/me/loaners` answers the member's loaners (REQ-HANGAR-035): without `cursor` a
+snapshot, with one the changes since it, with the same cursor, `limit`, paging and tombstones as
+the ships (REQ-XCH-013, REQ-XCH-017). Only the member's own loaners; a loaner is never in the ship
+feed (REQ-XCH-017).
+
+- **Entry.** `loanerId` (the loaner row's id), `version`, `shipType` `{bt, name}` (always a
+  flight-ready game type), `grantedBy` `[{bt, name}]`, `location` (when set), `fitted`, `orgUnit`
+  (when set) with `orgUnitVersion`, and `hidden`. `grantedBy` holds the distinct types of the
+  member's own ships that grant the loaner, sorted by name, never a ship id or a ship's name. No
+  name, insurance, origin or purchase data; the Exchange `origin` enum gains no `LOANER`
+  (ADR-0386 unchanged).
+- **Hidden loaners** are served with `hidden: true`, as the own hangar shows them behind its
+  switch (REQ-HANGAR-044).
+- **Change log.** The loaners have a change-log resource of their own, `LOANER`
+  ([`data-persistence.md`](data-persistence.md)):
+  - the ship trigger logs a loaner row under `LOANER` and an own ship under `SHIP`;
+  - a rename or a new shorthand of the loaner's unit and a change of its location's `name`, `uex`
+    or `guid` log it, as for a ship;
+  - setting, clearing or moving a hide mark logs the member's loaner of that type when one is held.
+- **`grantedBy` is never stale.** The reconciler keeps each loaner's granting types on its row
+  and, after every trigger (REQ-HANGAR-036), rewrites the ones that changed, which logs the loaner.
+  The rewrite moves no `version`.
+- **Tombstones.** A loaner that stops being held is a tombstone; one that returns is a new entry
+  with a new `loanerId`. An account merge moving a loaner gives the source a tombstone and the
+  target an entry (REQ-HANGAR-041); a ship-type merge carrying a loaner over brings it with the
+  survivor's `shipType`.
+- **Scope.** `exchange.hangar.read`, no new capability; its label reads „Schiffe und Loaner im
+  Hangar lesen" / "Read the ships and loaners in the hangar". Existing consents keep covering it:
+  the loaners reveal nothing beyond the concept ships the ship feed already carries. Every page
+  served counts on `basetool_exchange_hangar_reads_total{route="loaners"}`; reads are not audited.
+- **Compatibility.** Additive in `v1` (REQ-XCH-026): a new route, with one dated entry in the
+  Exchange changelog.
+
+**Acceptance**
+
+- [x] The snapshot carries the member's loaners in the contract shape, hidden ones with their
+  mark, and never another member's; it pages by loaner and ends at the feed.
+  *`ExchangeLoanerControllerTest`.*
+- [x] The feed answers an edited loaner, a tombstone for one no longer held and a new entry for one
+  that returns; a rename of its place or unit and a hide or show bring it in; a move to another
+  account is a tombstone for one and an entry for the other; a ship-type merge brings the
+  survivor's type. *`ExchangeLoanerControllerTest`.*
+- [x] Loaners stay out of the ship feed and ships out of the loaner feed.
+  *`ExchangeLoanerControllerTest`.*
+- [x] A new loaner keeps its granting types; a ship write, a mapping edit, an account merge and a
+  ship-type merge that change them rewrite them and log only that loaner.
+  *`LoanerReconcileIntegrationTest`, `LoanerAccountMergeIntegrationTest`,
+  `ShipTypeMergeLoanersIntegrationTest`.*
+- [x] The gateway relays the page with its cursor, needs `exchange.hangar.read` and answers `502`
+  for a loaner its schema does not allow. *`ExchangeLoanerRouteTest`, `ExchangeGoldenAnswerTest`.*
+- [x] A read counts against the member's per-minute bucket (REQ-XCH-023): past it the gateway
+  answers `429 RATE_LIMITED` with `Retry-After` without relaying. *`ExchangeLimitFilterTest`.*
+- [x] Every page served counts on `basetool_exchange_hangar_reads_total{route="loaners"}`.
+  *`ExchangeLoanerControllerTest`.*
+
+**Enforced by:** `ExchangeLoanerControllerTest`, `LoanerReconcileIntegrationTest`,
+`LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
+`ExchangeChangeFeedTriggerIntegrationTest`, `ExchangeLoanerRouteTest`, `ExchangeLimitFilterTest`,
+`ExchangeFieldRatchetTest`
+· **Code:** `ExchangeLoanerFeedService`, `ExchangeLoanerController`,
+`LoanerExchangeRepository`, `LoanerPlanner`, `LoanerHoldings`, `loaner.schema.json`,
+`V469__exchange_loaner_feed.sql` · **Docs:**
+[`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3726,
+decisions #3678, #3681 and #3684
+
+### REQ-XCH-059 — A client reads the loaner matrix
+
+`GET /exchange/v1/loaner-matrix` answers the loaner matrix the Basetool applies
+([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md), REQ-HANGAR-032), the same for every member:
+no member data and no paging. It holds two lists of the same shape.
+
+- **`items`** are the effective pairs (REQ-HANGAR-038), exactly what a member sees in the loaner
+  column of `/ship-data` (REQ-ADMIN-001): the applied revision's pairs without those set to *Do not
+  grant*, plus those set to *Grant*, under the grant rule (REQ-HANGAR-034). No source per pair, no
+  resting or switched-off pair, no row of a flight-ready ship and no raw article text. Hidden
+  types are in it, since hiding governs only the pickers. The route reads the effective pairs of
+  every concept ship through `LoanerGrants`, as the reconciler reads them.
+- **`possibleLoaners`** are every resolved pair of the applied revision as the Fleetview import
+  reads it (`PossibleLoanerTypes`, REQ-HANGAR-032, REQ-HANGAR-015): rows of flight-ready ships and
+  hidden types are in it; the grant rule, resting mappings and the pair overrides do not apply.
+  They serve to recognise loaner entries in third-party exports before writing ships. The member's
+  held loaners come only from `GET /exchange/v1/me/loaners` (REQ-XCH-058); the docs say so.
+- **Shape.** Each list groups its pairs by granting type, `{shipType: {bt, name}, loaners:
+  [{bt, name}]}`; both levels are sorted by name ignoring case, then by `bt`, and a list holds only
+  types with at least one pair. `loaner-matrix.schema.json` sets `maxItems` 1000 on both levels.
+  Names are cut to the 200 characters `item-ref` allows (REQ-XCH-026). Both lists are empty before
+  the first applied revision. The entries carry no `typeStatus`: a client looks a type up through
+  `catalog/resolve` (REQ-XCH-012).
+- **No stamp, no `ETag`.** Neither the article's "Last Updated" date nor an `updatedAt`: an
+  administrator's correction changes the matrix between two article revisions, so a stamp would
+  claim a source and a freshness it does not have. The docs say the matrix changes rarely and one
+  read per session is enough; the per-minute buckets of REQ-XCH-023 bound polling.
+- **Scope.** `exchange.hangar.read` only; a token without it is `403 SCOPE_MISSING`. The path sits
+  beside `me/` and `catalog/`: not under `me/`, which holds the member's own data, and not under
+  `catalog/`, whose routes are open to any exchange scope. Every read counts on
+  `basetool_exchange_hangar_reads_total{route="loaner_matrix"}`; reads are not audited.
+- **Compatibility.** Additive in `v1` (REQ-XCH-026): a new route and the schema `loaner-matrix`,
+  with one dated entry in the Exchange changelog. ADR-0386 is unchanged.
+
+**Acceptance**
+
+- [x] `items` holds the effective pairs: a pair set to *Do not grant* leaves it, one set to *Grant*
+  joins it, a resting pair and a flight-ready ship's row grant nothing, and hidden types are in it;
+  `possibleLoaners` holds every resolved pair, the flight-ready row and the resting pair included,
+  with no override applied. *`ExchangeLoanerMatrixControllerTest`.*
+- [x] Both levels are sorted by name ignoring case, names are cut to 200 characters, both lists are
+  empty before the first applied revision, and the answer matches `loaner-matrix.schema.json` and
+  carries no `ETag`. *`ExchangeLoanerMatrixControllerTest`.*
+- [x] The backend refuses a relay without `exchange.hangar.read`; the gateway answers
+  `403 SCOPE_MISSING` without relaying, and `502` for a list above `maxItems` or a pair with an
+  undeclared field. *`ExchangeLoanerMatrixControllerTest`, `ExchangeLoanerMatrixRouteTest`.*
+- [x] On the sandbox seed, `items` holds the concept type's pair and `possibleLoaners` the Sandbox
+  Hauler row as well; lifting the concept mark empties `items` only. *`SandboxSeedLoanerTest`.*
+- [x] Every read counts on `basetool_exchange_hangar_reads_total{route="loaner_matrix"}`.
+  *`ExchangeLoanerMatrixControllerTest`.*
+
+**Enforced by:** `ExchangeLoanerMatrixControllerTest`, `ExchangeLoanerMatrixRouteTest`,
+`SandboxSeedLoanerTest`, `ExchangeGoldenAnswerTest`, `ExchangeFieldRatchetTest` · **Code:**
+`ExchangeLoanerMatrixService`, `ExchangeLoanerMatrixController` (backend and gateway),
+`AppliedLoanerMatrix`, `loaner-matrix.schema.json` · **Docs:**
+[`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3728,
+decisions #3680, #3683 and #3684
+
+### REQ-XCH-060 — A client changes the member's loaners in a change set of their own
+
+`POST /exchange/v1/me/loaners/changes` changes the member's loaners (REQ-HANGAR-042,
+REQ-HANGAR-044) with an `Idempotency-Key`, 1 to 500 ops and `dryRun`, decided in order in one
+transaction through the same runner as the other change sets (`ExchangeChangeSetRunner`); a batch
+changes a loaner only once, a later op on it is `rejected / VERSION_CONFLICT`. No op creates,
+retypes or removes a loaner: the member holds them by the grant rule alone (REQ-HANGAR-034).
+
+- **Ops.** `loanerId` is the only key; the loaner entry carries no `externalId` and there are no
+  links.
+  - `update` carries the loaner's `version` and optionally `location`, `fitted`, `orgUnit` and
+    `orgUnitVersion`. `location` is written as sent (absent clears it), `fitted` is kept when
+    absent, and the unit changes as for a ship (REQ-XCH-017): absent keeps it, a change needs
+    `orgUnitVersion` and goes through the Hangar's unit change, which does not move `version`. An
+    update that changes nothing is `unchanged`. It writes through the Hangar's loaner edit
+    (`LoanerCommands#updateLoaner`), audited `HANGAR_SHIP_UPDATED` / `HANGAR_SHIP_ORG_UNIT_CHANGED`
+    with `loaner=true` and the client.
+  - `hide` and `show` set or clear the member's hide mark of the loaner's type, `unchanged` when it
+    already is so; they carry no `version`, since the mark lies outside the row's version. They
+    write through the Hangar's hide marks (`LoanerCommands#setLoanerHidden`), audited
+    `HANGAR_LOANER_VISIBILITY_CHANGED` with the client. Hiding an assigned loaner releases its
+    mission units with the gap notice (`LOANER_HIDDEN`, REQ-HANGAR-006), counted in the result's
+    `detachedFromMissions`; a `dryRun` reports 0.
+- **Reasons.** A `loanerId` the member never held, another member's, or no id at all is
+  `unmatched / UNMATCHED`, and its row is never locked. One the member no longer holds (a
+  tombstone in the member's loaner feed) is `rejected / REMOVED_ELSEWHERE`, naming the patch change
+  when one ended it (REQ-PATCH-053), with no `override`. An id of one of the member's own ships is
+  `rejected / IS_SHIP`. As for a ship: `VERSION_CONFLICT` (naming the patch change behind the
+  loaner's last change, REQ-PATCH-054), `LOCATION_UNKNOWN`, `ORG_UNIT_NOT_ALLOWED` and
+  `ORG_UNIT_VERSION_CONFLICT`. The relocation lock holds a loaner from before the open phase's live
+  time as it holds a ship (REQ-PATCH-023): an `update` of such a loaner refuses the whole change set
+  with `409 RELOCATION_PENDING`.
+- **Locks.** The plan takes the member's loaner locks first (REQ-HANGAR-036,
+  `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then locks each
+  named loaner of the member (`ShipRepository#lockLoanerOf`). A catalogue update that holds the
+  loaner-grants lock past the 1.5 s bound refuses the whole set with `409 HANGAR_LOANERS_BUSY`, as
+  it does a ship change set.
+- **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal
+  class, `ExchangeLoanerJournal`, kept 90 days and undone from „Verbundene Anwendungen" and by the
+  administrator's bulk undo (REQ-XCH-034). A `hide` is journaled as a removal. The undo judges a
+  loaner changed afterwards by the fields it restores (location, fitted mark, unit, hide mark), so
+  a rewrite of the loaner's granting types alone does not block it (REQ-XCH-022).
+- **Mass-change guard.** A `hide` counts as a removal against the member's shown loaners
+  (`ShipRepository#countShownLoanersOf`); an `update` and a `show` never count. A held-back batch is
+  staged under the resource `loaners` and confirmed by the member like a ship batch (REQ-XCH-021);
+  its preview and confirmation name the loaner types the batch hides, in name order
+  (`hiddenLoaners`).
+- **Scope.** `exchange.hangar.write`, no new capability; its label reads „Schiffe und Loaner im
+  Hangar ändern" / "Change the ships and loaners in the hangar", on the consent page as well.
+  Existing consents keep covering it: a loaner write can do less than a ship write already may.
+  Rate limits, quotas and the Redis budget hold as for every exchange write (REQ-XCH-023); a set
+  counts once against the daily write quota. The member's hangar pages refresh live (REQ-XCH-030).
+- **Monitoring.** The write, undo, removal and mass-change metrics carry `resource="loaner"`
+  (REQ-XCH-028); the Exchange dashboard's writes by resource show it.
+- **Compatibility.** Additive in `v1` (REQ-XCH-026): a new route and the reason `IS_SHIP`, with
+  one dated entry in the Exchange changelog.
+
+**Acceptance**
+
+- [x] An `update` writes the location as sent, keeps an absent fitted mark, moves `version` and is
+  audited with `loaner=true`; a unit change moves only the unit counter; an update that changes
+  nothing is `unchanged`. *`ExchangeLoanerWriteControllerTest`.*
+- [x] A stale `version`, an unknown place, a foreign unit, a stale unit counter and a second op on
+  the same loaner reject only their own op; an `update` without `version` is `400`.
+  *`ExchangeLoanerWriteControllerTest`.*
+- [x] `hide` and `show` set and clear the mark, `unchanged` when it already is so; hiding an
+  assigned loaner releases its unit and counts it, a `dryRun` reports 0 and writes nothing.
+  *`ExchangeLoanerWriteControllerTest`.*
+- [x] An own ship's id is `IS_SHIP`, another member's loaner and an unknown id are `UNMATCHED`, a
+  loaner no longer held is `REMOVED_ELSEWHERE`. *`ExchangeLoanerWriteControllerTest`.*
+- [x] The guard holds back a batch of hides against the shown loaners, never one of updates; the
+  member previews it with the hidden loaner types and confirms it under `loaners`.
+  *`ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`.*
+- [x] The undo puts a loaner back, skips one changed afterwards and one no longer held; a rewrite
+  of its granting types does not block it. *`ExchangeLoanerWriteControllerTest`,
+  `ExchangeBulkUndoControllerTest`.*
+- [x] The relocation lock refuses the exchange's edit and unit change of a loaner from before the
+  live time; the member on the web may write. *`HomeLocationRelocationIntegrationTest`.*
+- [x] The gateway relays the change set to its backend route under `exchange.hangar.write`, refuses
+  an `update` without `version` before the relay and stages a held-back batch under `loaners`.
+  *`ExchangeChangeRouteTest`, `ExchangeGoldenAnswerTest`.*
+- [x] A change set counts against the member's per-minute bucket and, whatever its number of ops,
+  once against the daily write quota (REQ-XCH-023): past them the gateway answers
+  `429 RATE_LIMITED` or `429 QUOTA_EXCEEDED` with `Retry-After` without relaying.
+  *`ExchangeLimitFilterTest`, `ExchangeChangeRouteTest`.*
+
+**Enforced by:** `ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`,
+`ExchangeBulkUndoControllerTest`, `HomeLocationRelocationIntegrationTest`, `ExchangeChangeRouteTest`,
+`ExchangeLimitFilterTest`, `ExchangeFieldRatchetTest`, `ExchangeResourceTest` · **Code:**
+`ExchangeLoanerWriteService`, `ExchangeLoanerJournal`, `ExchangeLoanerController`,
+`ExchangeChangeSetController` (gateway),
+`LoanerCommands`, `HangarLoanerCommands`, `change-set.schema.json#/$defs/loanerChangeSet`, `V470__exchange_loaner_write.sql` · **Docs:**
+[`docs/exchange/resources/loaners.md`](../exchange/resources/loaners.md) · **Issues:** #3727,
+decisions #3679, #3681 and #3683
+
 ## Threat model
 
 | Threat | Countered by |
@@ -4128,6 +4543,13 @@ date or a price never leaves the Basetool (ADR-0386, which narrows ADR-0295).
 | Members' names and notes on a third-party program's PC | only for a Logistician of the pool, under `exchange.orgstock.details`, membership-only scope, 7-day client cache; each member can withhold their name; a per-client pseudonym instead of the user id (REQ-XCH-043/-044) — accepted (ADR-0257) |
 | A faulty or malicious client release changing other members' shared stock | only a Logistician of the pool, only shared rows of that pool, through the Lager's services with web rules; journal, the writer's and the admin's undo, the guard per writer and pool, audit naming writer and client (REQ-XCH-045/-046) — accepted (ADR-0257) |
 | A client learning which of the member's ships were bought with real money | only the coarse `origin`, never a pledge id, date or price; the member's own ships under their own capability and consent (REQ-XCH-057) — accepted (ADR-0386) |
+| A client reading other members' ships through a loaner's granting ship | `grantedBy` carries only ship types derived from the member's own hangar, never a ship id or name; the loaner feed is the member's own, under the same capability and consent as the ships (REQ-XCH-058) — accepted |
+| A client treating a loaner as an owned purchase | a loaner is never in the ship feed and has a schema of its own with no origin, insurance or purchase data (REQ-XCH-017/-058) |
+| Bulk scraping of the loaner matrix, or redistributing RSI's article through it | public data of a few KB, readable only under consent to `exchange.hangar.read` and bounded by the per-minute buckets; no raw article text and no stamp leave the Basetool, only its own type references (REQ-XCH-059) — accepted |
+| A client deriving loaners from the matrix and pushing them as ships | the docs point to `GET /exchange/v1/me/loaners` for held loaners and name `possibleLoaners` as pairs the Basetool does not grant; whatever is pushed becomes an own ship the member can see and remove (REQ-XCH-017/-059) — accepted |
+| A mirroring client hiding the member's loaners in bulk | a ship op naming a loaner is `IS_LOANER`; a bulk `hide` asks the mass-change guard against the shown loaners; every loaner write is journaled and undoable (REQ-XCH-017/-060) |
+| Hiding an assigned loaner to dodge a mission | the unit is released with the gap notice as for a deleted ship, and the hide is audited (REQ-XCH-060, REQ-HANGAR-006) |
+| Another member's loaner or a forged loaner id | `UNMATCHED` without locking the row; no op creates, retypes or removes a loaner (REQ-XCH-060) |
 | A client learning which units a member belongs to | the member's own direct memberships only, under their own capability and the member's consent; unit names and kinds, no other member, no roles or flags (REQ-XCH-048) — accepted |
 | Correlating members across clients | the holder `ref` is an HMAC under a per-client salt that never leaves the backend (REQ-XCH-043) |
 | Silent removal of Materialbörse offers by a sync book-out | reported and audited, not undoable — accepted (REQ-XCH-016/-022) |

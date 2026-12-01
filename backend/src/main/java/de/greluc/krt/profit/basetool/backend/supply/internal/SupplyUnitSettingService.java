@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.supply.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
@@ -125,7 +125,7 @@ public class SupplyUnitSettingService implements SupplyRaisingUnits {
     setting.setAcceptsDonations(request.acceptsDonations());
     SupplyUnitSetting saved = settingRepository.saveAndFlush(setting);
     auditRecorder.record(
-        AuditEventType.SUPPLY_UNIT_SETTING_CHANGED,
+        SupplyAuditEventType.SUPPLY_UNIT_SETTING_CHANGED,
         orgUnitId,
         unit.getName(),
         null,

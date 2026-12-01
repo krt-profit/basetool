@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import java.math.BigDecimal;
@@ -97,8 +97,8 @@ class JobOrderMoneyAccountEffects {
     return JobOrderEdit.audited(
         order,
         delivers || returning
-            ? AuditEventType.JOB_ORDER_MONEY_MOVED
-            : AuditEventType.JOB_ORDER_MONEY_PROVIDED,
+            ? JobOrderAuditEventType.JOB_ORDER_MONEY_MOVED
+            : JobOrderAuditEventType.JOB_ORDER_MONEY_PROVIDED,
         AuditDetails.of("operationId", attempt.getOperationId())
             .with("attemptId", attempt.getId())
             .with("kind", attempt.getKind())

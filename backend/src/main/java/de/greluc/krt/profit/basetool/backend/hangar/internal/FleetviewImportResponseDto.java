@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import java.util.List;
 
 /**
@@ -33,9 +34,15 @@ import java.util.List;
  * @param duplicateCount upload entries matched to a ship already in the hangar
  * @param skippedShips those ship names
  * @param duplicateShips reserved, always empty
- * @param updatedCount matched ships whose production status or pledge data changed
+ * @param updatedCount matched ships newly locked to {@code PLEDGE} or whose pledge data changed
  * @param ambiguousShips the distinct ship names that may mean several ships and carried no choice,
  *     with the ships to choose from (REQ-HANGAR-019)
+ * @param possibleLoaners the entries of a CCU Game Fleetview upload set aside as possible loaners,
+ *     one per type, in name order; they count in no other figure (REQ-HANGAR-015)
+ * @param formerLoaners the member's import-locked ships without a pledge id that the upload leaves
+ *     unexplained, of a possible loaner type it set aside or of a loaner type its reconcile added,
+ *     by type and name (REQ-HANGAR-015)
+ * @param loanersAdded the names of the loaner types the import's reconcile added, in name order
  */
 public record FleetviewImportResponseDto(
     int importedCount,
@@ -44,4 +51,7 @@ public record FleetviewImportResponseDto(
     List<String> skippedShips,
     List<String> duplicateShips,
     int updatedCount,
-    List<AmbiguousShipDto> ambiguousShips) {}
+    List<AmbiguousShipDto> ambiguousShips,
+    List<PossibleLoanerDto> possibleLoaners,
+    List<ShipDto> formerLoaners,
+    List<String> loanersAdded) {}

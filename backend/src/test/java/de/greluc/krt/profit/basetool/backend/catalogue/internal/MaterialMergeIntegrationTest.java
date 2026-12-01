@@ -33,6 +33,7 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -134,21 +135,17 @@ class MaterialMergeIntegrationTest {
     assertThat(count("SELECT count(*) FROM material WHERE id = ?", pair.twin())).isZero();
     for (Reference reference :
         List.of(
-            new Reference("inventory_item", "material_id", stock),
-            new Reference("supply_need", "material_id", need),
-            new Reference("supply_donation", "material_id", donation),
-            new Reference("purchasing_deal", "material_id", deal),
-            new Reference("material_exchange_request", "requested_material_id", request),
-            new Reference("blueprint_ingredient", "material_id", ingredient),
-            new Reference("material_external_alias", "material_id", alias),
-            new Reference("material", "refined_material_id", ore.getId()),
-            new Reference("material_redirect", "canonical_id", olderAlias))) {
-      assertThat(
-              jdbc.queryForObject(
-                  "SELECT " + reference.column() + " FROM " + reference.table() + " WHERE id = ?",
-                  UUID.class,
-                  reference.id()))
-          .as(reference.table())
+            new Reference(MaterialReference.INVENTORY_ITEM, stock),
+            new Reference(MaterialReference.SUPPLY_NEED, need),
+            new Reference(MaterialReference.SUPPLY_DONATION, donation),
+            new Reference(MaterialReference.PURCHASING_DEAL, deal),
+            new Reference(MaterialReference.EXCHANGE_REQUEST, request),
+            new Reference(MaterialReference.BLUEPRINT_INGREDIENT, ingredient),
+            new Reference(MaterialReference.EXTERNAL_ALIAS, alias),
+            new Reference(MaterialReference.REFINED_ORE, ore.getId()),
+            new Reference(MaterialReference.REDIRECT, olderAlias))) {
+      assertThat(jdbc.queryForObject(reference.kind().materialQuery, UUID.class, reference.id()))
+          .as(reference.kind().name())
           .isEqualTo(pair.survivor());
     }
     assertThat(sellPrice(pair.survivor(), shared)).containsExactly(1d);
@@ -365,11 +362,27 @@ class MaterialMergeIntegrationTest {
   /**
    * A row that referenced the merged material.
    *
-   * @param table the row's table
-   * @param column the column naming the material
+   * @param kind the column naming the material
    * @param id the row's id
    */
-  private record Reference(String table, String column, UUID id) {}
+  private record Reference(MaterialReference kind, UUID id) {}
+
+  /** A column that names a material, read through a fixed query by row id. */
+  @RequiredArgsConstructor
+  private enum MaterialReference {
+    INVENTORY_ITEM("SELECT material_id FROM inventory_item WHERE id = ?"),
+    SUPPLY_NEED("SELECT material_id FROM supply_need WHERE id = ?"),
+    SUPPLY_DONATION("SELECT material_id FROM supply_donation WHERE id = ?"),
+    PURCHASING_DEAL("SELECT material_id FROM purchasing_deal WHERE id = ?"),
+    EXCHANGE_REQUEST("SELECT requested_material_id FROM material_exchange_request WHERE id = ?"),
+    BLUEPRINT_INGREDIENT("SELECT material_id FROM blueprint_ingredient WHERE id = ?"),
+    EXTERNAL_ALIAS("SELECT material_id FROM material_external_alias WHERE id = ?"),
+    REFINED_ORE("SELECT refined_material_id FROM material WHERE id = ?"),
+    REDIRECT("SELECT canonical_id FROM material_redirect WHERE id = ?");
+
+    /** The query selecting the material the row whose id it binds names. */
+    private final String materialQuery;
+  }
 
   /**
    * A twin and the material it merges into.

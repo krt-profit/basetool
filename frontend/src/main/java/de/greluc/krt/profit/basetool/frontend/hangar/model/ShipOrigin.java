@@ -33,7 +33,9 @@ public enum ShipOrigin {
   /** Bought with in-game currency. */
   IN_GAME,
   /** Not chosen yet. */
-  UNKNOWN;
+  UNKNOWN,
+  /** A loaner the system keeps from the member's ships (REQ-HANGAR-035); never a choice. */
+  LOANER;
 
   /**
    * Reads a request value leniently, so a crafted value means "none" instead of an error.
@@ -57,7 +59,13 @@ public enum ShipOrigin {
    */
   public static @Nullable ShipOrigin choiceOf(@Nullable String raw) {
     ShipOrigin origin = parse(raw);
-    return origin == UNKNOWN ? null : origin;
+    if (origin == null) {
+      return null;
+    }
+    return switch (origin) {
+      case PLEDGE, IN_GAME -> origin;
+      case UNKNOWN, LOANER -> null;
+    };
   }
 
   /**

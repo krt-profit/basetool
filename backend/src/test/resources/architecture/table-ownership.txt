@@ -50,6 +50,7 @@ game_item catalogue
 game_item_price catalogue
 game_item_redirect catalogue
 game_item_stat catalogue
+hangar_loaner_hidden hangar
 inventory_item inventory
 inventory_item_donation_allocation inventory
 inventory_item_job_order_allocation inventory
@@ -82,6 +83,13 @@ job_order_unit_read_history joborder
 job_type catalogue
 jurisdiction catalogue
 kommando_group orgunit
+loaner_matrix_application catalogue
+loaner_matrix_revision catalogue
+loaner_matrix_row catalogue
+loaner_matrix_row_loaner catalogue
+loaner_matrix_text catalogue
+loaner_matrix_text_ship_type catalogue
+loaner_pair_override catalogue
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue
@@ -142,6 +150,7 @@ orbit catalogue
 org_unit orgunit
 org_unit_membership orgunit
 outpost catalogue
+p4k_concept_mark_pending catalogue
 p4k_import_job catalogue
 p4k_import_job_payload catalogue
 p4k_import_change catalogue

@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.supply.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTier;
@@ -200,7 +200,7 @@ public class SupplyNeedService {
     need.setCreatedBy(authHelperService.currentUserId().orElse(null));
     SupplyNeed saved = needRepository.save(need);
     auditRecorder.record(
-        AuditEventType.NEED_RAISED,
+        SupplyAuditEventType.NEED_RAISED,
         saved.getId(),
         label(saved),
         null,
@@ -245,7 +245,7 @@ public class SupplyNeedService {
     }
     SupplyNeed saved = needRepository.saveAndFlush(need);
     auditRecorder.record(
-        AuditEventType.NEED_UPDATED,
+        SupplyAuditEventType.NEED_UPDATED,
         saved.getId(),
         label(saved),
         null,
@@ -274,7 +274,8 @@ public class SupplyNeedService {
     requireOpenOrPaused(need);
     need.setStatus(NeedStatus.WITHDRAWN);
     SupplyNeed saved = needRepository.saveAndFlush(need);
-    auditRecorder.record(AuditEventType.NEED_WITHDRAWN, saved.getId(), label(saved), null, null);
+    auditRecorder.record(
+        SupplyAuditEventType.NEED_WITHDRAWN, saved.getId(), label(saved), null, null);
     lifecycleObservers.orderedStream().forEach(observer -> observer.onWithdrawn(saved.getId()));
     eventPublisher.publishEvent(SupplyNotices.needClosed(saved.getId()));
     count("withdrawn");
@@ -297,7 +298,7 @@ public class SupplyNeedService {
     }
     need.setStatus(NeedStatus.PAUSED);
     SupplyNeed saved = needRepository.saveAndFlush(need);
-    auditRecorder.record(AuditEventType.NEED_PAUSED, saved.getId(), label(saved), null, null);
+    auditRecorder.record(SupplyAuditEventType.NEED_PAUSED, saved.getId(), label(saved), null, null);
     count("paused");
     return mapper.toDto(saved, mapper.needContext(List.of(saved)));
   }
@@ -318,7 +319,8 @@ public class SupplyNeedService {
     }
     need.setStatus(NeedStatus.OPEN);
     SupplyNeed saved = needRepository.saveAndFlush(need);
-    auditRecorder.record(AuditEventType.NEED_RESUMED, saved.getId(), label(saved), null, null);
+    auditRecorder.record(
+        SupplyAuditEventType.NEED_RESUMED, saved.getId(), label(saved), null, null);
     count("resumed");
     return mapper.toDto(saved, mapper.needContext(List.of(saved)));
   }
@@ -365,7 +367,7 @@ public class SupplyNeedService {
 
   private void recordFulfilled(@NotNull SupplyNeed need) {
     auditRecorder.record(
-        AuditEventType.NEED_FULFILLED,
+        SupplyAuditEventType.NEED_FULFILLED,
         need.getId(),
         label(need),
         null,

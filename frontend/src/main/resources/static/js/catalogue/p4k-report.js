@@ -43,6 +43,7 @@ const TYPES = [
     'UNKNOWN_VALUE',
     'SWEEP_SKIPPED',
     'LOADOUT_ISSUES',
+    'CONCEPT_OVERRIDE_CONTRADICTED',
 ];
 
 /** @type {P4kReportTarget | null} */
@@ -251,8 +252,9 @@ function fieldLabel(row) {
 }
 
 /**
- * The value column of a report row: old → new, the counts of a skipped sweep, or the unresolved
- * ports and issue codes of an incomplete loadout.
+ * The value column of a report row: old → new, the counts of a skipped sweep, the unresolved ports
+ * and issue codes of an incomplete loadout, or the sources' status and the override of a
+ * contradicting concept-ship override.
  *
  * @param {P4kChange} row the row
  * @returns {string} the text
@@ -267,6 +269,11 @@ function valueChange(row) {
         return t('loadoutIssues')
             .replace('{0}', row.newValue || '0')
             .replace('{1}', row.oldValue || '–');
+    }
+    if (row.changeType === 'CONCEPT_OVERRIDE_CONTRADICTED') {
+        return t('conceptContradiction')
+            .replace('{0}', t(`status.${row.oldValue}`))
+            .replace('{1}', t(`override.${row.newValue}`));
     }
     if (row.oldValue == null && row.newValue == null) return '';
     return `${row.oldValue == null ? '∅' : row.oldValue} → ${row.newValue == null ? '∅' : row.newValue}`;

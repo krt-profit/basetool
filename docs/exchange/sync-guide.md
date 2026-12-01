@@ -49,6 +49,59 @@ snapshot and send a `link` for each match before any `upsert` without `shipId`; 
 matched ship is created twice. Links belong to one installation, so a second installation links its
 own ids. See [ships](resources/ships.md#links).
 
+## Ships: the Basetool's type status
+
+Show whether a ship type is flight ready from the Basetool's `typeStatus`, not from UEX's
+`is_concept`, which decides nothing in the Basetool. Every ship of the feed carries the status of its
+type and is in the feed again when that status changes; for a type the member holds no ship of,
+`catalog/resolve` answers `typeStatus` and `holdable` on each ship type it returns. See
+[ships](resources/ships.md#a-ship) and [the catalogue](resources/catalog.md).
+
+Before you create a ship or change its type, resolve the type: a change set takes exactly the types
+`catalog/resolve` answers `holdable: true` and refuses the others with `SHIP_TYPE_NOT_HOLDABLE`.
+Keep a refused ship local and resolve its type again on a later sync. Send `origin: PLEDGE`, or no
+`origin`, for a ship of a concept type; `IN_GAME` or `UNKNOWN` for it is refused with
+`ORIGIN_SET_BY_TYPE`.
+
+## Ships: loaners are not ships
+
+Never send the loaners you read from the RSI hangar as ships. The server cannot tell a loaner from a
+ship the member bought, so every one you push becomes an own ship in the member's hangar. See
+[ships](resources/ships.md#changing-ships--post-exchangev1meshipschanges).
+
+The Basetool keeps the member's loaners itself, from the ships the member holds, and serves them in
+a feed of their own, [`GET /exchange/v1/me/loaners`](resources/loaners.md). Follow it like the ship
+feed: a snapshot once, then the changes with the cursor. Loaners appear and disappear without any
+write of yours, when the member's ships, the concept marks or the loaner matrix change, so hold
+them as the feed says and match them against the loaners of the RSI hangar by their type. A loaner
+that ends arrives as a tombstone; one granted again later is a new entry with a new `loanerId`.
+Show hidden loaners only where the member asks for them, as the Basetool does.
+
+Change a loaner's location, fitted mark, unit or hide mark through
+[the loaner change sets](resources/loaners.md#changing-loaners--post-exchangev1meloanerschanges),
+and only when the member asks for it, for example when they hide a loaner in your client. We
+recommend not mirroring the RSI hangar's view of the loaners into the Basetool: the member may have
+hidden or placed them there on purpose, and a bulk `hide` asks the member to confirm it. No change
+set creates or removes a loaner; it ends only when the member stops holding it.
+
+## Ships: loaner entries in third-party exports
+
+Some exports list the member's loaners as ordinary ships without marking them; CCU Game's Fleetview
+export does. Before you write ships from such a file, read
+[`GET /exchange/v1/loaner-matrix`](resources/loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix)
+once per session and recognise the loaner entries with its `possibleLoaners`, as the Basetool's own
+import does:
+
+- Only the file's own ship types grant: an entry is a possible loaner when its type is among the
+  `loaners` of a `possibleLoaners` entry whose `shipType` the file holds as well.
+- Set aside at most one entry per loaner type, preferring one without a name of its own; every
+  further entry of that type is a ship the member bought.
+- Let the member decide what an entry set aside is; never push one as a ship on your own.
+
+Show the loaners a type grants with `items`, and the member's own loaners from
+[`GET /exchange/v1/me/loaners`](resources/loaners.md), never with `possibleLoaners`: it holds pairs
+the Basetool does not grant.
+
 ## Refinery orders: your own key
 
 Give every order your client creates a `clientKey` of your own and keep it with the order. A
@@ -202,7 +255,8 @@ What counts as a removal:
 | Resource | Removal |
 | --- | --- |
 | Blueprints | an applied `remove` |
-| Ships | a `remove`, and an `upsert` that changes both the name and the ship type |
+| Ships | a `remove`, and an `upsert` that changes both the name and the ship type; a loaner that ends because of the batch never counts |
+| Loaners | a `hide`, against the member's shown loaners; an `update` and a `show` never count |
 | Stock | a lot set to 0, or cut to at most a tenth of what it held before your client's first change to it within the 24 hours — unless the batch's rises of the same material or item cover the fall (a move) |
 | Org stock | a `book-out`, `sell`, `move-pool` or `move-holder` into another pool, counted per pool instead of per resource, against the pool's entries ([org stock](resources/org-stock.md#the-mass-change-guard)) |
 | Refinery orders | a `delete` of an order of the member that exists and is not stored, once per order; a `delete` that names no such order, a `cancel`, a `good-remove` and a `pickup` never count |

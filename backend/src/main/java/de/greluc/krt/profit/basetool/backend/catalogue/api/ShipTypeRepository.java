@@ -57,6 +57,40 @@ public interface ShipTypeRepository
   @NotNull
   ShipType getReferenceById(@NotNull UUID id);
 
+  /** The advisory-lock space of the global loaner-grants lock, {@code LOAN} in ASCII. */
+  int LOANER_GRANTS_LOCK_SPACE = 0x4C4F414E;
+
+  /**
+   * Takes the global loaner-grants lock exclusively for the transaction (REQ-HANGAR-031,
+   * REQ-HANGAR-036): every catalogue trigger that changes what grants loaners or which types are
+   * concept ships takes it at its start, through the catalogue's {@code LoanerGrantsLock}, which
+   * also notes what the catalogue holds for the loaners when the trigger starts (REQ-HANGAR-013,
+   * REQ-HANGAR-040), so keeping a revision, a text's mapping, applying a revision, a concept-ship
+   * override, a ship-type merge and the settlement of a P4K import run one after another, each on
+   * the state the one before committed, and no member-side reconcile reads a matrix or a mark that
+   * is changing.
+   *
+   * @return always {@code 1}
+   */
+  @Query(
+      value = "SELECT 1 FROM pg_advisory_xact_lock(" + LOANER_GRANTS_LOCK_SPACE + ", 0)",
+      nativeQuery = true)
+  int lockLoanerGrants();
+
+  /**
+   * Takes the global loaner-grants lock in shared mode for the transaction (REQ-HANGAR-036): every
+   * hangar write that can change a member's loaners takes it at its start and waits while a
+   * catalogue trigger holds it, so it reads the ship types and the matrix as that trigger commits
+   * them; such writes do not wait for each other. A member's write bounds the wait with a
+   * transaction-local {@code lock_timeout}, which fails this statement once it runs out.
+   *
+   * @return always {@code 1}
+   */
+  @Query(
+      value = "SELECT 1 FROM pg_advisory_xact_lock_shared(" + LOANER_GRANTS_LOCK_SPACE + ", 0)",
+      nativeQuery = true)
+  int shareLoanerGrants();
+
   /** Derived Spring-Data query - returns entities matching {@code NameIgnoreCase}. */
   Optional<ShipType> findByNameIgnoreCase(String name);
 
@@ -70,6 +104,91 @@ public interface ShipTypeRepository
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM ShipType s WHERE s.id IN :ids ORDER BY s.id")
   List<ShipType> lockMergeRows(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Sets a ship type's concept-ship override and bumps its counter in one conditional statement,
+   * leaving the row {@code @Version} alone, so the check and the write cannot interleave with a
+   * concurrent override change (REQ-P4K-081, ADR-0420). A {@code 0} result is a stale counter.
+   *
+   * @param id the ship type
+   * @param override the new override
+   * @param expectedVersion the override counter the caller last saw
+   * @return {@code 1} when the override was changed, {@code 0} when the counter did not match
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      "UPDATE ShipType s SET s.conceptOverride = :override,"
+          + " s.conceptOverrideVersion = s.conceptOverrideVersion + 1"
+          + " WHERE s.id = :id AND s.conceptOverrideVersion = :expectedVersion")
+  int changeConceptOverrideIfVersionMatches(
+      @Param("id") UUID id,
+      @Param("override") ConceptOverride override,
+      @Param("expectedVersion") long expectedVersion);
+
+  /**
+   * Lists the ship types whose concept-ship override an administrator set to force the mark, in
+   * name order (REQ-P4K-081).
+   *
+   * @return every ship type whose override is not {@link ConceptOverride#AUTOMATIC}
+   */
+  @Query(
+      "SELECT s FROM ShipType s WHERE s.conceptOverride <>"
+          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.AUTOMATIC"
+          + " ORDER BY s.name")
+  List<ShipType> findWithForcedConceptOverride();
+
+  /**
+   * Lists the ids of every concept ship type ({@link ConceptShips#isConceptShip(ShipType)}), the
+   * types that may grant loaners (REQ-HANGAR-034).
+   *
+   * @return the ids of the concept ship types
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.id IN" + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<UUID> findConceptShipIds();
+
+  /**
+   * Lists the ship types the applied loaner matrix revision marks today (REQ-HANGAR-032).
+   *
+   * @return the ids of every ship type whose {@code loaner_matrix_grants} is set
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.loanerMatrixGrants = true")
+  List<UUID> findIdsWithLoanerMatrixGrants();
+
+  /**
+   * Lists the ship types holding a P4K GUID, which a P4K write notes before and after it moves
+   * GUIDs (REQ-P4K-081, REQ-HANGAR-036).
+   *
+   * @return the ids of every ship type whose {@code p4k_uuid} is set
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.p4kUuid IS NOT NULL")
+  List<UUID> findIdsWithP4kUuid();
+
+  /**
+   * Lists every ship type as the loaner pages show it beside its concept mark, which a catalogue
+   * trigger notes at its start and compares at its settlement (REQ-HANGAR-040, ADR-0421 amendment
+   * 3).
+   *
+   * @return every ship type with its name, its P4K GUID's presence and whether it is retired
+   */
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.ShownShipType(s.id, s.name,"
+          + " CASE WHEN s.p4kUuid IS NULL THEN false ELSE true END,"
+          + " CASE WHEN s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL THEN false ELSE true END)"
+          + " FROM ShipType s")
+  List<ShownShipType> findShownShipTypes();
+
+  /**
+   * Sets or clears the loaner matrix's share of the concept mark on ship types, leaving the row
+   * {@code @Version} alone so no catalogue sync's check fails on it (REQ-HANGAR-032). It leaves the
+   * persistence context as it is: the caller refreshes the rows it holds.
+   *
+   * @param ids the ship types
+   * @param grants whether the applied revision now marks them
+   * @return how many rows changed
+   */
+  @Modifying(flushAutomatically = true)
+  @Query("UPDATE ShipType s SET s.loanerMatrixGrants = :grants WHERE s.id IN :ids")
+  int changeLoanerMatrixGrants(@Param("ids") Collection<UUID> ids, @Param("grants") boolean grants);
 
   /**
    * Resolution-chain step 1 (R2): match an inbound UEX vehicle DTO to an existing ship_type row via
@@ -267,6 +386,31 @@ public interface ShipTypeRepository
           + "AND LOWER(s.name) LIKE LOWER(CONCAT('%', :#{escape([0])}, '%'))"
           + " ESCAPE :#{escapeCharacter()}")
   Page<ShipType> searchOfferedByName(String name, Pageable pageable);
+
+  /**
+   * Pages the ship types a member may hold: the offered ones and the concept ships that are not
+   * hidden (REQ-P4K-080, REQ-P4K-081).
+   *
+   * @param pageable page request
+   * @return paged holdable ship types
+   */
+  @Query("SELECT s FROM ShipType s WHERE" + OfferedShipTypeJpql.HOLDABLE_SHIP)
+  Page<ShipType> findHoldable(Pageable pageable);
+
+  /**
+   * Pages the holdable ship types whose name contains {@code name} case-insensitively; LIKE
+   * wildcards in {@code name} match literally.
+   *
+   * @param name the search fragment
+   * @param pageable page request
+   * @return paged matching ship types a member may hold (REQ-P4K-080)
+   */
+  @Query(
+      "SELECT s FROM ShipType s WHERE"
+          + OfferedShipTypeJpql.HOLDABLE_SHIP
+          + "AND LOWER(s.name) LIKE LOWER(CONCAT('%', :#{escape([0])}, '%'))"
+          + " ESCAPE :#{escapeCharacter()}")
+  Page<ShipType> searchHoldableByName(String name, Pageable pageable);
 
   /**
    * The UEX vehicle id and local id of every ship type that carries one, in one query — the item

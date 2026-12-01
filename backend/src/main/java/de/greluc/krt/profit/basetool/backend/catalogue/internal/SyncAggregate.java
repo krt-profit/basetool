@@ -62,5 +62,7 @@ public enum SyncAggregate {
   /** Refinery processing methods. */
   REFINING_METHOD,
   /** Refinery yield matrix. */
-  REFINERY_YIELD
+  REFINERY_YIELD,
+  /** The RSI article's loaner matrix, read as kept revisions (REQ-HANGAR-023). */
+  LOANER_MATRIX
 }

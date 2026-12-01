@@ -77,6 +77,18 @@ public enum ScheduledJob {
   SCWIKI_SYNC("scwiki_sync"),
 
   /**
+   * The weekly read of the RSI loaner article ({@code LoanerMatrixScheduler}); an admin's "read
+   * now" records under the same job (REQ-HANGAR-024, REQ-HANGAR-025).
+   */
+  LOANER_MATRIX_SYNC("loaner_matrix_sync"),
+
+  /**
+   * The daily loaner repair run ({@code LoanerRepairTask}, REQ-HANGAR-036); its items are the
+   * members it checked.
+   */
+  LOANER_RECONCILE("loaner_reconcile"),
+
+  /**
    * The 60-second approval/work-queue depth sampler ({@code BusinessMetricsCollector#refresh}).
    * Wrapped so a wedged sampler surfaces (its {@code last_success} freezes) rather than silently
    * feeding every {@code *ApprovalOverdue} alert stale queue gauges.

@@ -32,6 +32,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCommands;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces;
@@ -214,7 +216,14 @@ class ExchangeJournalStateTest {
     private final ShipCommands commands = mock(ShipCommands.class);
     private final ExchangeShipLinkRepository links = mock(ExchangeShipLinkRepository.class);
     private final ExchangeShipJournal journal =
-        new ExchangeShipJournal(ships, types, locations, commands, links, changeRepository, mapper);
+        new ExchangeShipJournal(
+            ships,
+            types,
+            new ExchangeRestorablePlaces(locations),
+            commands,
+            links,
+            changeRepository,
+            mapper);
 
     private final UUID typeId = UUID.randomUUID();
     private final UUID locationId = UUID.randomUUID();
@@ -223,6 +232,7 @@ class ExchangeJournalStateTest {
     private Ship ship(UUID unit) {
       ShipType type = mock(ShipType.class);
       when(type.getId()).thenReturn(typeId);
+      when(type.getConceptOverride()).thenReturn(ConceptOverride.AUTOMATIC);
       Location location = mock(Location.class);
       when(location.getId()).thenReturn(locationId);
       Ship ship = new Ship();
@@ -383,6 +393,76 @@ class ExchangeJournalStateTest {
       verify(commands, never()).addShipForClient(any(), any());
     }
 
+    @Test
+    void aShipSetBackToATypeThatBecameAConceptShipReadsPledgeWhateverItsJournaledOriginHeld() {
+      latestChangeIsTheClients(ExchangeResource.SHIP);
+      UUID shipId = UUID.randomUUID();
+      Ship current = ship(null);
+      ShipType retypedTo = mock(ShipType.class);
+      when(retypedTo.getId()).thenReturn(UUID.randomUUID());
+      current.setShipType(retypedTo);
+      when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.of(current));
+      when(types.findById(typeId)).thenReturn(Optional.of(conceptType(false)));
+      Ship earlier = ship(null);
+      earlier.setOrigin(ShipOrigin.IN_GAME);
+      String before = json(ExchangeShipJournal.State.of(earlier).toJournal());
+
+      String reason =
+          journal.restore(
+              scope(Set.of()),
+              List.of(entry(ExchangeJournalAction.SHIP_UPSERT, shipId.toString(), before, "{}")));
+
+      assertThat(reason).isNull();
+      verify(commands)
+          .updateShip(
+              MEMBER,
+              shipId,
+              new ShipRequestDto(
+                  "Kestrel", typeId, "LTI", locationId, true, null, null, ShipOrigin.PLEDGE));
+    }
+
+    @Test
+    void aRemovedShipOfAHoldableConceptTypeIsRecreatedPledged() {
+      latestChangeIsTheClients(ExchangeResource.SHIP);
+      UUID shipId = UUID.randomUUID();
+      when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
+      when(ships.existsById(shipId)).thenReturn(false);
+      when(types.findById(typeId)).thenReturn(Optional.of(conceptType(false)));
+      when(locations.findById(locationId)).thenReturn(Optional.of(place(false, false)));
+      String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
+
+      String reason =
+          journal.restore(
+              scope(Set.of()),
+              List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
+
+      assertThat(reason).isNull();
+      verify(commands)
+          .addShipForClientInOrgUnit(
+              MEMBER,
+              new ShipRequestDto(
+                  "Kestrel", typeId, "LTI", locationId, true, null, null, ShipOrigin.PLEDGE),
+              null);
+    }
+
+    @Test
+    void aRemovedShipWhoseEarlierTypeIsAHiddenConceptShipIsGone() {
+      latestChangeIsTheClients(ExchangeResource.SHIP);
+      UUID shipId = UUID.randomUUID();
+      when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.empty());
+      when(ships.existsById(shipId)).thenReturn(false);
+      when(types.findById(typeId)).thenReturn(Optional.of(conceptType(true)));
+      String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
+
+      String reason =
+          journal.restore(
+              scope(Set.of()),
+              List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
+
+      assertThat(reason).isEqualTo(ExchangeUndoService.GONE);
+      verify(commands, never()).addShipForClient(any(), any());
+    }
+
     /**
      * A ship type with the journal's ship type id.
      *
@@ -393,6 +473,19 @@ class ExchangeJournalStateTest {
       ShipType shipType = new ShipType();
       shipType.setId(typeId);
       shipType.setP4kUuid(inGame ? UUID.randomUUID() : null);
+      return shipType;
+    }
+
+    /**
+     * A concept ship type with the journal's ship type id and no P4K GUID (REQ-P4K-081).
+     *
+     * @param hidden whether an administrator hid it, so no member may hold it
+     * @return the concept ship type, hidden or not
+     */
+    private ShipType conceptType(boolean hidden) {
+      ShipType shipType =
+          ConceptOverrideFixtures.withOverride(shipType(false), ConceptOverride.CONCEPT_SHIP);
+      shipType.setHidden(hidden);
       return shipType;
     }
 

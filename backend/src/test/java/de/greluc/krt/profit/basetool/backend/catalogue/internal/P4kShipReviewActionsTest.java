@@ -57,7 +57,9 @@ class P4kShipReviewActionsTest {
     ships = mock(ShipTypeRepository.class);
     variants = mock(ShipTypeP4kVariantRepository.class);
     cases = mock(P4kReviewCaseRepository.class);
-    actions = new P4kShipReviewActions(ships, variants, cases, mock(P4kShipClassAliases.class));
+    actions =
+        new P4kShipReviewActions(
+            ships, variants, cases, mock(P4kShipClassAliases.class), mock(P4kConceptMarks.class));
     incoming = UUID.randomUUID();
     ship = wikiShip(incoming, CLASS);
     when(ships.findByExternalUuid(incoming)).thenReturn(Optional.of(ship));

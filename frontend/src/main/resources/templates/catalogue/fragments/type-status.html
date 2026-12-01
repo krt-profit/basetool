@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+<!--/* A ship type's status chip (REQ-P4K-081): a concept ship and a type the game files do not list carry one, a flight-ready type none. */-->
+<th:block th:fragment="chip(shipType)" th:if="${shipType != null and shipType.typeStatus != null}"
+          th:switch="${shipType.typeStatus.name()}"><span th:case="'CONCEPT_SHIP'"
+          class="chip chip--warning" data-testid="type-status-concept-ship"
+          th:title="#{catalogue.typeStatus.CONCEPT_SHIP.title}"
+          th:text="#{catalogue.typeStatus.CONCEPT_SHIP}">Konzeptschiff</span><span th:case="'NOT_IN_GAME'"
+          class="chip chip--warning" data-testid="type-status-not-in-game"
+          th:text="#{catalogue.notInGame}">Nicht im Spiel</span></th:block>
+
+<!--/* The chips a ship type shows after its name (REQ-P4K-080, REQ-P4K-081): „Nicht mehr im Spiel" for a retired type, then its status chip, which a retired type shows only as a concept ship. */-->
+<th:block th:fragment="chips(shipType)" th:if="${shipType != null}">
+    <span th:if="${shipType.noLongerInGame}" class="chip chip--warning" data-testid="no-longer-in-game" th:text="#{catalogue.noLongerInGame}">Nicht mehr im Spiel</span>
+    <th:block th:if="${shipType.conceptShip() or !shipType.noLongerInGame}">
+        <th:block th:replace="~{catalogue/fragments/type-status :: chip(${shipType})}"></th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -41,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.patchchange.api.MemberRelocationSta
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchKind;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.RelocationPendingException;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
+import de.greluc.krt.profit.basetool.backend.support.ShipColumn;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -95,6 +98,8 @@ class HomeLocationRelocationIntegrationTest {
   @Autowired private HomeLocationPhaseEnd phaseEnd;
   @Autowired private InventoryItemService inventory;
   @Autowired private HangarService hangar;
+  @Autowired private LoanerCommands loanerCommands;
+  @Autowired private ShipCommands shipCommands;
   @Autowired private UserRepository userRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private JdbcTemplate jdbc;
@@ -216,16 +221,16 @@ class HomeLocationRelocationIntegrationTest {
 
     assertThat(result.rows()).isEqualTo(3);
     assertThat(result.ships()).isEqualTo(2);
-    assertThat(locationOf("inventory_item", own)).isEqualTo(home);
-    assertThat(locationOf("inventory_item", pooled)).isEqualTo(home);
-    assertThat(locationOf("inventory_item", elsewhere)).isEqualTo(home);
-    assertThat(locationOf("inventory_item", later)).isEqualTo(port);
-    assertThat(versionOf("inventory_item", own)).isEqualTo(1L);
-    assertThat(versionOf("inventory_item", atHome)).isZero();
-    assertThat(locationOf("ship", shipAtPort)).isEqualTo(home);
-    assertThat(locationOf("ship", shipWithoutPlace)).isEqualTo(home);
-    assertThat(locationOf("ship", laterShip)).isEqualTo(station);
-    assertThat(versionOf("ship", shipAtPort)).isEqualTo(1L);
+    assertThat(locationOf(own)).isEqualTo(home);
+    assertThat(locationOf(pooled)).isEqualTo(home);
+    assertThat(locationOf(elsewhere)).isEqualTo(home);
+    assertThat(locationOf(later)).isEqualTo(port);
+    assertThat(versionOf(own)).isEqualTo(1L);
+    assertThat(versionOf(atHome)).isZero();
+    assertThat(ShipColumn.LOCATION.read(jdbc, shipAtPort)).isEqualTo(home);
+    assertThat(ShipColumn.LOCATION.read(jdbc, shipWithoutPlace)).isEqualTo(home);
+    assertThat(ShipColumn.LOCATION.read(jdbc, laterShip)).isEqualTo(station);
+    assertThat(ShipColumn.VERSION.read(jdbc, shipAtPort)).isEqualTo(1L);
     assertThat(
             jdbc.queryForObject(
                 "SELECT chosen_by FROM patch_change_relocation WHERE user_id = ?",
@@ -254,7 +259,7 @@ class HomeLocationRelocationIntegrationTest {
             HomeLocationChoiceRefusedException.class,
             refused -> assertThat(refused.getReason()).isEqualTo(Reason.ALREADY_CHOSEN))
         .hasMessage("error.patch_change.already_relocated");
-    assertThat(versionOf("inventory_item", own)).isEqualTo(1L);
+    assertThat(versionOf(own)).isEqualTo(1L);
   }
 
   @Test
@@ -318,6 +323,36 @@ class HomeLocationRelocationIntegrationTest {
                 member))
         .isEqualTo("ADMIN");
     assertThat(preferences.homeLocationOf(member).homeLocationId()).isEqualTo(home);
+  }
+
+  @Test
+  void theLockHoldsALoanerFromBeforeTheLiveTimeForTheExchangeAsItHoldsAShip() {
+    UUID lockedLoaner = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, version, ship_type_id, owner_id, location_id, origin, created_at)"
+            + " VALUES (?, 0, ?, ?, ?, 'LOANER', ?)",
+        lockedLoaner,
+        shipType,
+        member,
+        port,
+        Timestamp.from(BEFORE));
+    trigger("0.1", LIVE_AT);
+    TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
+    SecurityContextHolder.getContext().setAuthentication(new Relayed(member));
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(
+                _ -> loanerCommands.updateLoaner(member, lockedLoaner, station, true, 0L)))
+        .isInstanceOf(RelocationPendingException.class);
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(
+                _ -> shipCommands.changeShipOrgUnit(member, lockedLoaner, squadron, 0L)))
+        .isInstanceOf(RelocationPendingException.class);
+
+    authenticate(member, false);
+    transaction.executeWithoutResult(
+        _ -> loanerCommands.updateLoaner(member, lockedLoaner, station, true, 0L));
+    assertThat(ShipColumn.LOCATION.read(jdbc, lockedLoaner)).isEqualTo(station);
   }
 
   @Test
@@ -399,11 +434,11 @@ class HomeLocationRelocationIntegrationTest {
             HomeLocationChoiceRefusedException.class,
             refused -> assertThat(refused.getReason()).isEqualTo(Reason.PHASE_CHANGED))
         .hasMessage("error.patch_change.phase_changed");
-    assertThat(locationOf("inventory_item", own)).isEqualTo(port);
+    assertThat(locationOf(own)).isEqualTo(port);
     assertThat(phases.mustChoose(member)).isTrue();
 
     relocations.relocate(member, second.id(), home, RelocationChooser.SELF);
-    assertThat(locationOf("inventory_item", own)).isEqualTo(home);
+    assertThat(locationOf(own)).isEqualTo(home);
   }
 
   @Test
@@ -501,7 +536,9 @@ class HomeLocationRelocationIntegrationTest {
    */
   private @NotNull Set<UUID> memberShipsPending() {
     return hangar.relocationPendingShips(
-        hangar.getMyShips(member, PageRequest.of(0, 50)).getContent());
+        hangar
+            .getMyShipsFiltered(member, null, null, null, null, null, PageRequest.of(0, 50))
+            .getContent());
   }
 
   /**
@@ -608,7 +645,7 @@ class HomeLocationRelocationIntegrationTest {
    * @return its version
    */
   private @Nullable Long versionOf(@NotNull UUID row) {
-    return versionOf("inventory_item", row);
+    return jdbc.queryForObject("SELECT version FROM inventory_item WHERE id = ?", Long.class, row);
   }
 
   /**
@@ -695,26 +732,14 @@ class HomeLocationRelocationIntegrationTest {
   }
 
   /**
-   * Reads a row's or ship's location.
+   * Reads a stock row's location.
    *
-   * @param table the table
-   * @param id the row
+   * @param row the row
    * @return its location
    */
-  private @Nullable UUID locationOf(@NotNull String table, @NotNull UUID id) {
+  private @Nullable UUID locationOf(@NotNull UUID row) {
     return jdbc.queryForObject(
-        "SELECT location_id FROM " + table + " WHERE id = ?", UUID.class, id);
-  }
-
-  /**
-   * Reads a row's or ship's version.
-   *
-   * @param table the table
-   * @param id the row
-   * @return its version
-   */
-  private @Nullable Long versionOf(@NotNull String table, @NotNull UUID id) {
-    return jdbc.queryForObject("SELECT version FROM " + table + " WHERE id = ?", Long.class, id);
+        "SELECT location_id FROM inventory_item WHERE id = ?", UUID.class, row);
   }
 
   /**
@@ -782,10 +807,9 @@ class HomeLocationRelocationIntegrationTest {
                   new TransactionTemplate(transactionManager)
                       .executeWithoutResult(_ -> {
                         jdbc.queryForObject(
-                            "SELECT 1 FROM pg_advisory_xact_lock("
-                                + PatchChangeRepository.HISTORY_LOCK_SPACE
-                                + ", 0)",
-                            Integer.class);
+                            "SELECT 1 FROM pg_advisory_xact_lock(?, 0)",
+                            Integer.class,
+                            PatchChangeRepository.HISTORY_LOCK_SPACE);
                         held.countDown();
                         awaitQuietly(release);
                       }));

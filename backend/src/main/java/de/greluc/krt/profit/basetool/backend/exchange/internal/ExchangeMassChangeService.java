@@ -20,12 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNameDto;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
@@ -40,9 +42,11 @@ import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -78,6 +82,7 @@ public class ExchangeMassChangeService {
   private final ExchangeShipWriteService shipWriteService;
   private final ExchangeOrgStockWriteService orgStockWriteService;
   private final ExchangeRefineryOrderWriteService refineryOrderWriteService;
+  private final ExchangeLoanerWriteService loanerWriteService;
   private final AuditRecorder auditRecorder;
   private final ExchangeActingMemberScope actingMemberScope;
   private final MeterRegistry meterRegistry;
@@ -105,7 +110,7 @@ public class ExchangeMassChangeService {
     ExchangeCaller caller =
         new ExchangeCaller(member, request.clientId(), request.installationKey());
     ExchangeChangeResultDto result = run(caller, client, request, true);
-    return toDto(client, request.resource(), result);
+    return toDto(client, request, result, hiddenLoaners(member, request, result));
   }
 
   /**
@@ -136,7 +141,7 @@ public class ExchangeMassChangeService {
                 transaction.execute(_ -> {
                   ExchangeChangeResultDto applied = run(caller, client, request, false);
                   auditRecorder.record(
-                      AuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
+                      ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
                       client.getId(),
                       client.getClientId(),
                       member,
@@ -148,7 +153,7 @@ public class ExchangeMassChangeService {
       throw new IllegalStateException("The confirmed change set returned no result");
     }
     counter(client.getClientId(), resourceOf(request)).increment();
-    return toDto(client, request.resource(), result);
+    return toDto(client, request, result, hiddenLoaners(member, request, result));
   }
 
   /**
@@ -186,7 +191,7 @@ public class ExchangeMassChangeService {
       throw new BadRequestException("The staged change set's staging time lies in the future");
     }
     if (auditRecorder.recordedSince(
-        AuditEventType.EXCHANGE_CLIENT_SUSPENDED, client.getId(), stagedAt)) {
+        ConnectedAppsAuditEventType.EXCHANGE_CLIENT_SUSPENDED, client.getId(), stagedAt)) {
       throw new AccessDeniedException("The client was suspended after the batch was staged");
     }
     boolean clientRevoked =
@@ -280,6 +285,13 @@ public class ExchangeMassChangeService {
             ? refineryOrderWriteService.apply(caller, changeSet)
             : refineryOrderWriteService.applyConfirmed(caller, changeSet);
       }
+      case LOANER -> {
+        ExchangeLoanerChangeSet read = read(request, ExchangeLoanerChangeSet.class);
+        ExchangeLoanerChangeSet changeSet = new ExchangeLoanerChangeSet(read.ops(), dryRun);
+        yield dryRun
+            ? loanerWriteService.apply(caller, changeSet)
+            : loanerWriteService.applyConfirmed(caller, changeSet);
+      }
     };
   }
 
@@ -320,24 +332,47 @@ public class ExchangeMassChangeService {
   }
 
   /**
+   * Names the loaner types a staged loaner change set hides, for the member's preview and
+   * confirmation (REQ-XCH-060).
+   *
+   * @param member the member the change set was staged for
+   * @param request the staged change set
+   * @param result what it does, or did
+   * @return the hidden loaner types in name order, or {@code null} for another resource
+   */
+  private @Nullable List<ShipTypeNameDto> hiddenLoaners(
+      @NotNull UUID member,
+      @NotNull ConnectedAppMassChangeRequestDto request,
+      @NotNull ExchangeChangeResultDto result) {
+    if (resourceOf(request) != ExchangeResource.LOANER) {
+      return null;
+    }
+    return loanerWriteService.hiddenTypes(
+        member, read(request, ExchangeLoanerChangeSet.class), result);
+  }
+
+  /**
    * Maps a result for the page.
    *
    * @param client the client
-   * @param resource the resource
+   * @param request the staged change set
    * @param result the result
+   * @param hiddenLoaners the loaner types a loaner change set hides, or {@code null}
    * @return the page's result
    */
   private static @NotNull ConnectedAppMassChangeResultDto toDto(
       @NotNull ExchangeClient client,
-      @NotNull String resource,
-      @NotNull ExchangeChangeResultDto result) {
+      @NotNull ConnectedAppMassChangeRequestDto request,
+      @NotNull ExchangeChangeResultDto result,
+      @Nullable List<ShipTypeNameDto> hiddenLoaners) {
     return new ConnectedAppMassChangeResultDto(
         client.getDisplayName(),
-        resource,
+        request.resource(),
         result.dryRun(),
         result.applied(),
         result.unchanged(),
-        result.notApplied());
+        result.notApplied(),
+        hiddenLoaners);
   }
 
   /**

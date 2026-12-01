@@ -53,6 +53,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderTargetChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWithTargetDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWrittenDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgDemandDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
@@ -121,9 +124,11 @@ class ExchangeFieldRatchetTest {
           Map.entry(ExchangeResolveRequest.class, "resolve-request.schema.json"),
           Map.entry(ExchangeResolveResponse.class, "resolve-response.schema.json"),
           Map.entry(ExchangeLocationListDto.class, "location-list.schema.json"),
+          Map.entry(ExchangeLoanerMatrixDto.class, "loaner-matrix.schema.json"),
           Map.entry(ExchangeBlueprintPageDto.class, "page.schema.json#/$defs/blueprintPage"),
           Map.entry(ExchangeStockPageDto.class, "page.schema.json#/$defs/stockPage"),
           Map.entry(ExchangeShipPageDto.class, "page.schema.json#/$defs/shipPage"),
+          Map.entry(ExchangeLoanerPageDto.class, "page.schema.json#/$defs/loanerPage"),
           Map.entry(ExchangeOrgStockPageDto.class, "page.schema.json#/$defs/orgStockPage"),
           Map.entry(
               ExchangeRefineryOrderPageDto.class, "page.schema.json#/$defs/refineryOrderPage"),
@@ -163,6 +168,7 @@ class ExchangeFieldRatchetTest {
               ExchangeBlueprintChangeSet.class, "change-set.schema.json#/$defs/blueprintChangeSet"),
           Map.entry(ExchangeStockChangeSet.class, "change-set.schema.json#/$defs/stockChangeSet"),
           Map.entry(ExchangeShipChangeSet.class, "change-set.schema.json#/$defs/shipChangeSet"),
+          Map.entry(ExchangeLoanerChangeSet.class, "change-set.schema.json#/$defs/loanerChangeSet"),
           Map.entry(
               ExchangeOrgStockChangeSet.class, "change-set.schema.json#/$defs/orgStockChangeSet"),
           Map.entry(

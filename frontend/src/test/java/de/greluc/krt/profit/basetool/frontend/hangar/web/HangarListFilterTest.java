@@ -21,38 +21,64 @@ package de.greluc.krt.profit.basetool.frontend.hangar.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.frontend.hangar.model.HangarEntryKind;
+import de.greluc.krt.profit.basetool.frontend.hangar.model.LoanerVisibility;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipOrigin;
 import org.junit.jupiter.api.Test;
 
 /**
- * The hangar tabs' list filters (REQ-HANGAR-002, REQ-HANGAR-017): a crafted query value filters
- * nothing, and the pagination links keep exactly the active filters.
+ * The hangar tabs' list filters (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-044): a crafted query
+ * value filters nothing, the switch lists the hidden loaners too, and the pagination links keep
+ * exactly the active filters.
  */
 class HangarListFilterTest {
 
   @Test
   void theQueryIsReadLeniently() {
-    assertThat(HangarListFilter.of("  Cutlass ", "TRUE", "IN_GAME"))
-        .isEqualTo(new HangarListFilter("Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME));
-    assertThat(HangarListFilter.of(" ", "maybe", "RENTED")).isEqualTo(HangarListFilter.NONE);
-    assertThat(HangarListFilter.of(null, "false", null).fitted()).isFalse();
+    assertThat(HangarListFilter.of("  Cutlass ", "TRUE", "IN_GAME", "LOANER", "TRUE"))
+        .isEqualTo(
+            new HangarListFilter(
+                "Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME, HangarEntryKind.LOANER, true));
+    assertThat(HangarListFilter.of(" ", "maybe", "RENTED", "BOAT", "yes"))
+        .isEqualTo(HangarListFilter.NONE);
+    assertThat(HangarListFilter.of(null, "false", null, null, null).fitted()).isFalse();
   }
 
   @Test
   void theFilterControlsHoldTheActiveValuesOrNothing() {
-    HangarListFilter filter = new HangarListFilter(null, Boolean.FALSE, ShipOrigin.PLEDGE);
+    HangarListFilter filter =
+        new HangarListFilter(null, Boolean.FALSE, ShipOrigin.PLEDGE, HangarEntryKind.SHIP, false);
 
     assertThat(filter.fittedParam()).isEqualTo("false");
     assertThat(filter.originParam()).isEqualTo("PLEDGE");
+    assertThat(filter.kindParam()).isEqualTo("SHIP");
+    assertThat(HangarListFilter.NONE.kindParam()).isEmpty();
     assertThat(HangarListFilter.NONE.fittedParam()).isEmpty();
     assertThat(HangarListFilter.NONE.originParam()).isEmpty();
+    assertThat(filter.visibility()).as("the shown entries are the backend's default").isNull();
+    assertThat(HangarListFilter.of(null, null, null, null, "true").visibility())
+        .isEqualTo(LoanerVisibility.ALL);
+  }
+
+  @Test
+  void everyFilterAndTheHiddenLoanerSwitchMakeTheListFiltered() {
+    assertThat(HangarListFilter.NONE.active()).isFalse();
+    assertThat(HangarListFilter.of(" ", "maybe", "RENTED", "BOAT", "yes").active()).isFalse();
+    assertThat(HangarListFilter.searchOnly("Hull").active()).isTrue();
+    assertThat(HangarListFilter.of(null, "false", null, null, null).active()).isTrue();
+    assertThat(HangarListFilter.of(null, null, "UNKNOWN", null, null).active()).isTrue();
+    assertThat(HangarListFilter.of(null, null, null, "SHIP", null).active()).isTrue();
+    assertThat(HangarListFilter.of(null, null, null, null, "true").active()).isTrue();
   }
 
   @Test
   void thePaginationLinkKeepsTheActiveFilters() {
     assertThat(HangarListFilter.NONE.baseUrl("/hangar")).isEqualTo("/hangar");
-    assertThat(new HangarListFilter("Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME).baseUrl("/hangar"))
-        .isEqualTo("/hangar?search=Cutlass&fitted=true&origin=IN_GAME");
+    assertThat(
+            new HangarListFilter(
+                    "Cutlass", Boolean.TRUE, ShipOrigin.IN_GAME, HangarEntryKind.LOANER, true)
+                .baseUrl("/hangar"))
+        .isEqualTo("/hangar?search=Cutlass&fitted=true&origin=IN_GAME&kind=LOANER&hidden=true");
     assertThat(HangarListFilter.searchOnly(" Hull ").baseUrl("/hangar/squadron"))
         .isEqualTo("/hangar/squadron?search=Hull");
   }

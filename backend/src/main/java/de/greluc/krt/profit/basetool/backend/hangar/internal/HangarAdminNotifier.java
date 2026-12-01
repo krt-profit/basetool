@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
@@ -45,7 +46,7 @@ public class HangarAdminNotifier {
   private final ApplicationEventPublisher eventPublisher;
 
   /**
-   * Announces an admin's change of one ship.
+   * Announces an admin's change of one ship, in the loaner wording for a loaner (REQ-HANGAR-042).
    *
    * @param memberId the ship's owner
    * @param changeCode what the admin did
@@ -53,14 +54,13 @@ public class HangarAdminNotifier {
    */
   void shipChanged(
       @NotNull UUID memberId, @NotNull HangarChangeCode changeCode, @NotNull Ship ship) {
+    String shipType =
+        ship.getShipType() == null ? ActorRef.UNKNOWN_NAME : ship.getShipType().getName();
     tell(
         memberId,
         actor ->
             HangarNotices.hangarChanged(
-                memberId,
-                changeCode.name(),
-                ship.getShipType() == null ? ActorRef.UNKNOWN_NAME : ship.getShipType().getName(),
-                actor));
+                memberId, changeCode.name(), shipType, ShipKind.of(ship).name(), actor));
   }
 
   /**

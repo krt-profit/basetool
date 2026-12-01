@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeWrites;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
@@ -130,7 +130,11 @@ public class PatchChangeTrigger {
     record.recordCounts(counts);
     repository.flush();
     auditRecorder.record(
-        AuditEventType.PATCH_CHANGE_TRIGGERED, id, label.value(), null, details(record, counts));
+        PatchChangeAuditEventType.PATCH_CHANGE_TRIGGERED,
+        id,
+        label.value(),
+        null,
+        details(record, counts));
     liveSync.historyChanged();
     return history.toDto(record);
   }

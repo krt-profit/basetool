@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipKind;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.events.MissionNotices;
 import de.greluc.krt.profit.basetool.backend.notification.api.Notification;
+import de.greluc.krt.profit.basetool.backend.notification.api.NotificationMuteService;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
@@ -42,10 +45,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The hangar and blueprint notices end to end against Postgres (REQ-HANGAR-005…008): the seeded
- * rules reach the ship's owner, the unit's responsible member and a member whose data an admin
- * changed, never the actor, and unassigning a ship clears the owner's notice. Runs in a rolled-back
- * transaction.
+ * The hangar and blueprint notices end to end against Postgres (REQ-HANGAR-005…008, -030): the
+ * seeded rules reach the ship's owner, the unit's responsible member and a member whose data an
+ * admin or the catalogue changed, never the actor or a member who muted the type, and unassigning a
+ * ship clears the owner's notice. Runs in a rolled-back transaction.
  */
 @SpringBootTest
 @Transactional
@@ -57,6 +60,7 @@ class HangarNoticeIntegrationTest {
   private static final ActorRef ACTING = new ActorRef(ACTOR, "Ada");
 
   @Autowired private NotificationCreationService creationService;
+  @Autowired private NotificationMuteService muteService;
   @Autowired private NotificationRepository notificationRepository;
   @Autowired private UserRepository userRepository;
 
@@ -91,7 +95,14 @@ class HangarNoticeIntegrationTest {
   private void assign() {
     creationService.createFromEvent(
         MissionNotices.shipAssigned(
-            unitId, OWNER, "Cutlass Black", "Op Aurora", "Alpha", Instant.now(), ACTING));
+            unitId,
+            OWNER,
+            "Cutlass Black",
+            ShipKind.SHIP,
+            "Op Aurora",
+            "Alpha",
+            Instant.now(),
+            ACTING));
   }
 
   @Test
@@ -119,20 +130,40 @@ class HangarNoticeIntegrationTest {
     assertThat(inbox(OWNER)).isEmpty();
   }
 
+  private void shipLeft() {
+    creationService.createFromEvent(
+        MissionNotices.shipLeftMission(
+            missionId,
+            RESPONSIBLE,
+            "Cutlass Black",
+            "Op Aurora",
+            "Alpha",
+            ShipLeaveCause.DELETED,
+            ACTING));
+  }
+
   @Test
   void aDeletedShipTellsTheUnitsResponsibleMemberButNotTheActor() {
-    creationService.createFromEvent(
-        HangarNotices.shipDeleted(
-            missionId, RESPONSIBLE, "Cutlass Black", "Op Aurora", "Alpha", ACTING));
+    shipLeft();
 
     assertThat(inbox(RESPONSIBLE)).containsExactly(NotificationType.HANGAR_SHIP_REMOVED_FROM_UNIT);
     assertThat(inbox(ACTOR)).isEmpty();
   }
 
   @Test
+  void aMemberWhoMutedTheGapNoticeStillHearsNothing() {
+    muteService.setMuted(RESPONSIBLE, NotificationType.HANGAR_SHIP_REMOVED_FROM_UNIT, true);
+
+    shipLeft();
+
+    assertThat(inbox(RESPONSIBLE)).isEmpty();
+  }
+
+  @Test
   void aFittedResetAndAnAdminsChangesReachTheMemberOnly() {
     creationService.createFromEvent(HangarNotices.fittedReset(OWNER, 3, ACTING));
-    creationService.createFromEvent(HangarNotices.hangarChanged(OWNER, "ADDED", "Carrack", ACTING));
+    creationService.createFromEvent(
+        HangarNotices.hangarChanged(OWNER, "ADDED", "Carrack", "SHIP", ACTING));
     creationService.createFromEvent(HangarNotices.shipsOrgUnitChanged(OWNER, 4, ACTING));
     creationService.createFromEvent(
         HangarNotices.blueprintsChanged(OWNER, "IMPORTED", "5×", ACTING));
@@ -146,5 +177,18 @@ class HangarNoticeIntegrationTest {
             NotificationType.BLUEPRINT_CHANGED_BY_ADMIN,
             NotificationType.BLUEPRINT_PURGED_BY_ADMIN);
     assertThat(inbox(ACTOR)).isEmpty();
+  }
+
+  @Test
+  void aCatalogueChangeOfAHangarReachesItsOwnerButNeverTheActor() {
+    creationService.createFromEvent(
+        HangarNotices.hangarChangedByCatalogue(
+            OWNER, List.of("Javelin"), List.of(), List.of("Idris-P"), List.of(), ACTING));
+    creationService.createFromEvent(
+        HangarNotices.hangarChangedByCatalogue(
+            ACTOR, List.of(), List.of("Javelin"), List.of(), List.of(), ACTING));
+
+    assertThat(inbox(OWNER)).containsExactly(NotificationType.HANGAR_CHANGED_BY_CATALOGUE);
+    assertThat(inbox(ACTOR)).as("the member who set the mark hears nothing").isEmpty();
   }
 }

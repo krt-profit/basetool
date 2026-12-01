@@ -36,6 +36,21 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditReportService;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.MarketAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.OperationAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.PersonalInventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocuments;
 import de.greluc.krt.profit.basetool.backend.platform.internal.pdf.TaggedKrtPdfDocuments;
@@ -82,22 +97,26 @@ class AuditReportServiceTest {
    */
   private static final Map<AuditDomain, AuditEventType> EXPECTED_EXPORT_TYPE =
       Map.ofEntries(
-          Map.entry(AuditDomain.INVENTORY, AuditEventType.INVENTORY_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.JOB_ORDER, AuditEventType.JOB_ORDER_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.REFINERY, AuditEventType.REFINERY_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.INVENTORY, InventoryAuditEventType.INVENTORY_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.JOB_ORDER, JobOrderAuditEventType.JOB_ORDER_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.REFINERY, RefineryAuditEventType.REFINERY_AUDIT_EXPORTED),
           Map.entry(
-              AuditDomain.PERSONAL_INVENTORY, AuditEventType.PERSONAL_INVENTORY_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.MISSION, AuditEventType.MISSION_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.OPERATION, AuditEventType.OPERATION_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.ROLE, AuditEventType.ROLE_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.MARKET, AuditEventType.MARKET_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.HANGAR, AuditEventType.HANGAR_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.BLUEPRINT, AuditEventType.BLUEPRINT_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.CONNECTED_APPS, AuditEventType.CONNECTED_APPS_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.SUPPLY, AuditEventType.SUPPLY_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.PURCHASING, AuditEventType.PURCHASING_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.CATALOGUE, AuditEventType.CATALOGUE_AUDIT_EXPORTED),
-          Map.entry(AuditDomain.PATCH_CHANGE, AuditEventType.PATCH_CHANGE_AUDIT_EXPORTED));
+              AuditDomain.PERSONAL_INVENTORY,
+              PersonalInventoryAuditEventType.PERSONAL_INVENTORY_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.MISSION, MissionAuditEventType.MISSION_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.OPERATION, OperationAuditEventType.OPERATION_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.ROLE, RoleAuditEventType.ROLE_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.MARKET, MarketAuditEventType.MARKET_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.HANGAR, HangarAuditEventType.HANGAR_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.BLUEPRINT, BlueprintAuditEventType.BLUEPRINT_AUDIT_EXPORTED),
+          Map.entry(
+              AuditDomain.CONNECTED_APPS,
+              ConnectedAppsAuditEventType.CONNECTED_APPS_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.SUPPLY, SupplyAuditEventType.SUPPLY_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.PURCHASING, PurchasingAuditEventType.PURCHASING_AUDIT_EXPORTED),
+          Map.entry(AuditDomain.CATALOGUE, CatalogueAuditEventType.CATALOGUE_AUDIT_EXPORTED),
+          Map.entry(
+              AuditDomain.PATCH_CHANGE, PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_EXPORTED));
 
   @Test
   void export_rendersEventsAndRecordsExportEvent() throws IOException {
@@ -110,7 +129,7 @@ class AuditReportServiceTest {
         AuditEvent.builder()
             .occurredAt(Instant.now())
             .domain(AuditDomain.INVENTORY)
-            .eventType(AuditEventType.INVENTORY_ITEM_CREATED)
+            .eventType(InventoryAuditEventType.INVENTORY_ITEM_CREATED)
             .actorHandle("logi_jo")
             .subjectLabel("Quantanium @ Port Olisar")
             .details("qty=5.0")
@@ -125,7 +144,12 @@ class AuditReportServiceTest {
     assertTrue(compact.contains("logi_jo"), "actor handle present");
     assertTrue(compact.contains("Quantanium@PortOlisar"), "subject label present");
     verify(auditService)
-        .record(eq(AuditEventType.INVENTORY_AUDIT_EXPORTED), isNull(), isNull(), isNull(), any());
+        .record(
+            eq(InventoryAuditEventType.INVENTORY_AUDIT_EXPORTED),
+            isNull(),
+            isNull(),
+            isNull(),
+            any());
   }
 
   @Test
@@ -135,14 +159,14 @@ class AuditReportServiceTest {
     AuditEvent event =
         AuditEvent.builder()
             .domain(AuditDomain.JOB_ORDER)
-            .eventType(AuditEventType.JOB_ORDER_CREATED)
+            .eventType(JobOrderAuditEventType.JOB_ORDER_CREATED)
             .build();
     AuditEventDto dto =
         new AuditEventDto(
             null,
             Instant.now(),
             AuditDomain.JOB_ORDER,
-            AuditEventType.JOB_ORDER_CREATED,
+            JobOrderAuditEventType.JOB_ORDER_CREATED,
             "logi_jo",
             null,
             "#7 'X'",
@@ -158,7 +182,12 @@ class AuditReportServiceTest {
 
     org.junit.jupiter.api.Assertions.assertEquals(List.of(dto), result);
     verify(auditService)
-        .record(eq(AuditEventType.JOB_ORDER_AUDIT_EXPORTED), isNull(), isNull(), isNull(), any());
+        .record(
+            eq(JobOrderAuditEventType.JOB_ORDER_AUDIT_EXPORTED),
+            isNull(),
+            isNull(),
+            isNull(),
+            any());
   }
 
   @Test
@@ -202,7 +231,12 @@ class AuditReportServiceTest {
     byte[] pdf = auditReportService.generateAuditLogPdf(AuditDomain.REFINERY, from, to, null);
     org.junit.jupiter.api.Assertions.assertNotNull(pdf);
     verify(auditService)
-        .record(eq(AuditEventType.REFINERY_AUDIT_EXPORTED), isNull(), isNull(), isNull(), any());
+        .record(
+            eq(RefineryAuditEventType.REFINERY_AUDIT_EXPORTED),
+            isNull(),
+            isNull(),
+            isNull(),
+            any());
   }
 
   @ParameterizedTest

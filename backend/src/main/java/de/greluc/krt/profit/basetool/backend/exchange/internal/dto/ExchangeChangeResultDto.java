@@ -40,8 +40,13 @@ import org.jetbrains.annotations.Unmodifiable;
  *     resources
  * @param orders the order each applied refinery-order op wrote, or {@code null} when no op wrote
  *     one, always for other resources and in a dry run
- * @param detachedFromMissions the mission units the removed ships were detached from, or {@code
- *     null} for other resources
+ * @param detachedFromMissions the mission units the removed or retyped ships, the loaners their
+ *     reconcile removed and the hidden loaners were detached from, or {@code null} for other
+ *     resources
+ * @param loanersAdded the loaners a ship batch's reconcile added, or {@code null} for other
+ *     resources
+ * @param loanersRemoved the loaners a ship batch's reconcile removed, or {@code null} for other
+ *     resources
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExchangeChangeResultDto(
@@ -53,7 +58,9 @@ public record ExchangeChangeResultDto(
     @Nullable Integer offersReduced,
     @Nullable Integer offersRemoved,
     @Nullable @Unmodifiable List<OrderResult> orders,
-    @Nullable Integer detachedFromMissions) {
+    @Nullable Integer detachedFromMissions,
+    @Nullable Integer loanersAdded,
+    @Nullable Integer loanersRemoved) {
 
   /**
    * The outcome of one op that was not applied.

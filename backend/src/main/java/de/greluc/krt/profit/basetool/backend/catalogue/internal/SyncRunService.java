@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -258,7 +258,7 @@ public class SyncRunService {
    */
   private void recordSummary(@NotNull ExternalSyncRun run) {
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SYNC_RUN_FINISHED,
+        CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED,
         run.getId(),
         run.getSourceSystem().name() + " " + run.getAggregate().name(),
         null,

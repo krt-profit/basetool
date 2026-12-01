@@ -143,7 +143,11 @@ class E2ePrebuiltImageParityTest {
         Pattern.compile("(?ms)^  backend-dev:\\R(.*?)(?=^  [a-z][\\w-]*:|\\z)").matcher(compose);
     assertThat(backend.find()).as("the E2E backend service must exist").isTrue();
     final Map<String, Object> sourceEnvironment = new LinkedHashMap<>();
-    for (String flag : List.of("KRT_UEX_SCHEDULER_ENABLED", "KRT_SCWIKI_SCHEDULER_ENABLED")) {
+    for (String flag :
+        List.of(
+            "KRT_UEX_SCHEDULER_ENABLED",
+            "KRT_SCWIKI_SCHEDULER_ENABLED",
+            "KRT_LOANER_MATRIX_SCHEDULER_ENABLED")) {
       Matcher setting =
           Pattern.compile("(?m)^ {6}" + flag + ":\\s*(\\S+)\\s*$").matcher(backend.group(1));
       assertThat(setting.find()).as("the E2E backend must explicitly disable %s", flag).isTrue();
@@ -156,13 +160,16 @@ class E2ePrebuiltImageParityTest {
     MockEnvironment environment =
         new MockEnvironment()
             .withProperty("krt.uex.scheduler-enabled", "true")
-            .withProperty("krt.scwiki.scheduler-enabled", "true");
+            .withProperty("krt.scwiki.scheduler-enabled", "true")
+            .withProperty("krt.loaner-matrix.scheduler-enabled", "true");
     environment
         .getPropertySources()
         .addFirst(new SystemEnvironmentPropertySource("e2e-catalogue", sourceEnvironment));
 
     assertThat(environment.getProperty("krt.uex.scheduler-enabled", Boolean.class)).isFalse();
     assertThat(environment.getProperty("krt.scwiki.scheduler-enabled", Boolean.class)).isFalse();
+    assertThat(environment.getProperty("krt.loaner-matrix.scheduler-enabled", Boolean.class))
+        .isFalse();
   }
 
   /**

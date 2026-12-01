@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.mission.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.withBackendStatus;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.StringNormalization.blankToNull;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LayoutContextLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -33,9 +34,14 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionObjectiveKind
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionTemplateOwnerDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionTemplatePlan;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionTemplateSummaryDto;
+import de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
@@ -141,14 +147,29 @@ public class MissionTemplatePageController {
    *
    * @param owner a currently manageable destination
    * @param source the visible mission detail
-   * @return the independent draft with the mission's times as instants
+   * @return the independent draft with the mission's times as instants and the ship types its units
+   *     name that missions refuse
    */
   private static MissionTemplateDraft draft(UUID owner, MissionDto source) {
     return new MissionTemplateDraft(
         template(owner, source),
+        refusedShipTypes(source),
         source.meetingTime(),
         source.plannedStartTime(),
         source.plannedEndTime());
+  }
+
+  private static List<ShipTypeDto> refusedShipTypes(MissionDto source) {
+    Map<UUID, ShipTypeDto> refused =
+        Stream.ofNullable(source.assignedUnits())
+            .flatMap(List::stream)
+            .map(MissionUnitDto::shipType)
+            .filter(Objects::nonNull)
+            .filter(ShipTypeDto::refusedByMissions)
+            .collect(
+                Collectors.toMap(
+                    ShipTypeDto::id, type -> type, (first, _) -> first, LinkedHashMap::new));
+    return List.copyOf(refused.values());
   }
 
   private static CreateMissionTemplateRequest template(UUID owner, MissionDto source) {

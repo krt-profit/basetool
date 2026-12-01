@@ -43,6 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * @param descriptionInEnglish whether its description is the English source variant (REQ-P4K-023)
  * @param notInGame whether the game files do not list it; a ship of the type then shows the "not in
  *     the game" notice (REQ-P4K-080)
+ * @param typeStatus the status its chip shows (REQ-P4K-081)
+ * @param conceptOverride the administrator's concept-ship override (REQ-P4K-081)
  */
 @DtoMirror
 public record ShipTypeDto(
@@ -56,7 +58,9 @@ public record ShipTypeDto(
     boolean noLongerInGame,
     @Nullable String nameDe,
     boolean descriptionInEnglish,
-    boolean notInGame) {
+    boolean notInGame,
+    ShipTypeStatus typeStatus,
+    ConceptOverrideDto conceptOverride) {
 
   /** Creates a summary of a type still in the game, without source-owned vehicle facts. */
   public ShipTypeDto(
@@ -70,7 +74,7 @@ public record ShipTypeDto(
   }
 
   /**
-   * Creates a ship type the game files list, without a German name.
+   * Creates a flight-ready ship type the game files list, without a German name or an override.
    *
    * @param id the ship type's id
    * @param name its name
@@ -101,7 +105,9 @@ public record ShipTypeDto(
         noLongerInGame,
         null,
         description != null,
-        false);
+        false,
+        ShipTypeStatus.FLIGHT_READY,
+        ConceptOverrideDto.AUTOMATIC);
   }
 
   /**
@@ -122,5 +128,26 @@ public record ShipTypeDto(
   @Nullable
   public String displayDescription() {
     return descriptionInEnglish ? StringNormalization.blankToNull(description) : null;
+  }
+
+  /**
+   * Whether the type is a concept ship: held, always pledged, never fitted and counted in no
+   * readiness (REQ-P4K-081, REQ-HANGAR-017).
+   *
+   * @return {@code true} when its status is {@link ShipTypeStatus#CONCEPT_SHIP}
+   */
+  public boolean conceptShip() {
+    return typeStatus == ShipTypeStatus.CONCEPT_SHIP;
+  }
+
+  /**
+   * Whether a mission or template write refuses the type as a new choice, so the pickers do not
+   * offer it (REQ-P4K-080, REQ-P4K-081).
+   *
+   * @return {@code true} when an admin hid it, the game files do not list it, the P4K retired it or
+   *     it is a concept ship
+   */
+  public boolean refusedByMissions() {
+    return hidden || notInGame || noLongerInGame || conceptShip();
   }
 }

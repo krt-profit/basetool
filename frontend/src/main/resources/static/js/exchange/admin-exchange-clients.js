@@ -570,6 +570,7 @@ function initAdminExchangeClients() {
                     SHIP: text(data, 'resourceShip'),
                     ORG_STOCK: text(data, 'resourceOrgStock'),
                     REFINERY_ORDER: text(data, 'resourceRefineryOrder'),
+                    LOANER: text(data, 'resourceLoaner'),
                 },
             };
         }

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+
+<!--/* The column „Loaner" of a ship-type row (REQ-ADMIN-001): the loaners a granting type grants, the types a loaner type is a loaner for, „–" otherwise; empty while the pairs could not be read. */-->
+<td th:fragment="cell(loaners, shipTypeId)" data-testid="ship-type-loaners"
+    th:attr="data-label=#{shipdata.loaners}"
+    th:with="granted=${loaners.grants(shipTypeId)}, lentFor=${loaners.loanerFor(shipTypeId)}">
+    <span th:unless="${#lists.isEmpty(granted)}" class="chip-line" data-testid="ship-type-loaners-grants">
+        <span class="chip-line__key" th:text="#{shipdata.loaners.grants}">Gew&auml;hrt</span>
+        <th:block th:each="pair : ${granted}"><span th:replace="~{catalogue/fragments/ship-data-loaners :: chip(${pair.loanerType}, ${pair.mark})}"></span></th:block>
+    </span>
+    <span th:unless="${#lists.isEmpty(lentFor)}" class="chip-line" data-testid="ship-type-loaners-for">
+        <span class="chip-line__key" th:text="#{shipdata.loaners.loanerFor}">Loaner f&uuml;r</span>
+        <th:block th:each="pair : ${lentFor}"><span th:replace="~{catalogue/fragments/ship-data-loaners :: chip(${pair.shipType}, ${pair.mark})}"></span></th:block>
+    </span>
+    <span th:if="${loaners.available() and #lists.isEmpty(granted) and #lists.isEmpty(lentFor)}"
+          class="text-muted" data-testid="ship-type-loaners-none">&ndash;</span>
+</td>
+
+<!--/* One type of a pair; for an administrator with its mark, a pair that grants nothing now dimmed and a switched-off one struck through. */-->
+<span th:fragment="chip(type, mark)" class="chip chip--data" data-testid="ship-type-loaner"
+      th:classappend="${mark == null} ? '' : (${mark.idle()} ? (${mark.name() == 'SWITCHED_OFF'} ? 'chip--off' : 'chip--idle') : (${mark.name() == 'OWN_ENTRY'} ? 'chip--primary' : ''))"
+      th:attr="data-mark=${mark}">
+    <strong th:text="${type.name}">Polaris</strong>
+    <span th:if="${mark != null}" data-testid="ship-type-loaner-mark"
+          th:text="#{${'shipdata.loaners.mark.' + mark}}">Artikel</span>
+</span>
+
+</body>
+</html>

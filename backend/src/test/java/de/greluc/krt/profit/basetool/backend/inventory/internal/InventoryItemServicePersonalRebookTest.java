@@ -33,8 +33,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
@@ -69,9 +69,9 @@ import org.springframework.security.access.AccessDeniedException;
  * all of a row into a new row with the opposite {@code personal} flag.
  *
  * <p>The direction follows the source row: a personal source is de-personalised onto the picked
- * org-unit pool ({@link AuditEventType#INVENTORY_ITEM_DEPERSONALIZED}); a shared source is
+ * org-unit pool ({@link InventoryAuditEventType#INVENTORY_ITEM_DEPERSONALIZED}); a shared source is
  * personalised, dropping its job-order and mission links ({@link
- * AuditEventType#INVENTORY_ITEM_PERSONALIZED}).
+ * InventoryAuditEventType#INVENTORY_ITEM_PERSONALIZED}).
  */
 @ExtendWith({
   MockitoExtension.class,
@@ -263,7 +263,7 @@ class InventoryItemServicePersonalRebookTest {
 
       verify(auditService)
           .record(
-              eq(AuditEventType.INVENTORY_ITEM_DEPERSONALIZED),
+              eq(InventoryAuditEventType.INVENTORY_ITEM_DEPERSONALIZED),
               eq(ITEM_ID),
               any(),
               eq(OWNER_ID),
@@ -311,7 +311,7 @@ class InventoryItemServicePersonalRebookTest {
       verify(inventoryItemRepository, never()).saveAndFlush(any());
       verify(auditService)
           .record(
-              eq(AuditEventType.INVENTORY_ITEM_DEPERSONALIZED),
+              eq(InventoryAuditEventType.INVENTORY_ITEM_DEPERSONALIZED),
               eq(ITEM_ID),
               any(),
               eq(OWNER_ID),
@@ -352,7 +352,7 @@ class InventoryItemServicePersonalRebookTest {
 
       verify(auditService)
           .record(
-              eq(AuditEventType.INVENTORY_ITEM_PERSONALIZED),
+              eq(InventoryAuditEventType.INVENTORY_ITEM_PERSONALIZED),
               eq(ITEM_ID),
               any(),
               eq(OWNER_ID),

@@ -252,7 +252,7 @@ rejects a frontend session token that carries only `basetool-backend`), `scripts
 no ingest config, env template or runbook pairs `expected-audiences` / `BASETOOL_INGEST_EXPECTED_AUDIENCES`
 with `basetool-backend`), `ExchangeDpopGateTest` (an unauthenticated or unbound caller is refused,
 nothing relayed), `ArchitectureTest` (every REST surface is authorization-annotated) · **Code:**
-`SecurityConfig`, `ExchangeController`, `HandoffStagingService` (per-`sub` Redis key); the public
+`SecurityConfig`, `ExchangeDraftController`, `HandoffStagingService` (per-`sub` Redis key); the public
 `basetool-sc-extractor`
 device-grant client per [`INGEST_KEYCLOAK_SETUP.md`](../archive/INGEST_KEYCLOAK_SETUP.md) · **Issues:** #641, #642
 

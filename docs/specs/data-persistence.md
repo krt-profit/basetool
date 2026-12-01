@@ -550,12 +550,12 @@ Concrete handling, in order:
   open Materialbörse offer go with the row; `job_order_handover_item.inventory_item_id` is
   `ON DELETE SET NULL` (V58) so the handover history survives with its snapshot. Mission units
   survive without their ship: before the ships go, `HangarUserErasure` calls
-  `ShipDeletionObserver#beforeOwnerShipsDelete`, and the mission module clears `mission_unit.ship_id`
-  on every unit that carries one of them in one statement that bumps the unit's `version`, records
-  `MISSION_UNIT_UPDATED` per unit and tells an unfinished mission's leadership (REQ-HANGAR-006). It
-  reads the units as a projection and loads no ship or unit, because a managed entity that references
-  the member aborts the deletion's flush. The column's `ON DELETE SET NULL` (V51) stays as the
-  database's own guarantee. **Consequence, accepted deliberately:** `inventory_item.personal = false` is the shared
+  `ShipLeavesMissionsObserver#beforeOwnerShipsDelete`, and the mission module clears
+  `mission_unit.ship_id` on every unit that carries one of them in one statement that bumps the
+  unit's `version`, records `MISSION_UNIT_UPDATED` per unit and tells an unfinished mission's
+  leadership (REQ-HANGAR-006). It reads the units as a projection and loads no ship or unit,
+  because a managed entity that references the member aborts the deletion's flush. The column's
+  `ON DELETE SET NULL` (V51) stays as the database's own guarantee. **Consequence, accepted deliberately:** `inventory_item.personal = false` is the shared
   squadron pool, in which `user_id` marks only the contributor — so this removes stock the org unit
   may still physically hold. That is the intended semantics as of this release; a member's
   contribution is not inherited by the squadron.
@@ -700,7 +700,7 @@ the `UserErasureParticipant` implementations (`platform.api`),
 `MissionOwnershipRepository.updateOwner`, `MaterialClaimRepository.unlinkClaimedByUser`,
 `db/migration/V63` (companion table without auto-cascade on `owner_id`),
 `OrgUnitMembershipRepository.findOrgUnitIdsByUserId` (projection-only snapshot seam),
-`ShipDeletionObserver#beforeOwnerShipsDelete` with `MissionUnitRepository.findShipReleasesByShipOwnerId`
+`ShipLeavesMissionsObserver#beforeOwnerShipsDelete` with `MissionUnitRepository.findShipReleasesByShipOwnerId`
 (projection) and `#releaseShipsOfOwner` (set-based release of the member's ships),
 `GdprParticipantCoverageTest` (every non-cascading foreign key to `app_user` is a step the
 deletion is checked to call, REQ-DATA-021).
@@ -802,7 +802,8 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   changed, and every review resolution that hides a row or assigns a resource group or material
   (REQ-P4K-016, REQ-P4K-024, REQ-P4K-025) evict the P4K set after the commit and then publish the
   global `CATALOGUE` live-sync event, on which the frontend evicts its catalogue caches and open
-  views refresh; a keep and a rolled-back write announce nothing.
+  views refresh; a keep and a rolled-back write announce nothing. An administrator's concept-ship
+  override (REQ-P4K-081) evicts the ship-type cache and publishes the same event after its commit.
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a
@@ -1211,14 +1212,14 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 58 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
+| `catalogue` | 66 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |
 | `dashboard` | 1 | `announcement` |
 | `personalinventory` | 1 | `personal_inventory_item` |
 | `navigation` | 8 | `navigation_appearance`, `navigation_dashboard_layout`, `navigation_dashboard_widget`, `navigation_favourite`, `navigation_hidden`, `navigation_order`, `navigation_preferences`, `navigation_tab_bar` |
-| `hangar` | 1 | `ship` |
+| `hangar` | 2 | `hangar_loaner_hidden`, `ship` |
 | `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
 | `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
 | `mission` | 18 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
@@ -1240,10 +1241,12 @@ The listed crossings:
 | The V293 change-feed trigger `trg_org_unit_exchange_change` on `org_unit` | `exchange_change` (write), `app_user`, `ship`, `inventory_item` (read) | A renamed unit re-announces its ships and, since V296, the lots of its pool in the exchange's key log (REQ-XCH-017, REQ-XCH-042, ADR-0261) |
 | The V296 org-stock triggers on `inventory_item` (extended), both allocation tables and `org_unit_membership` | `exchange_change` (write), `org_unit`, `inventory_item` (read) | A change of a pool's shared rows, an earmark or a join is written to the org-stock feed keyed by unit (REQ-XCH-042, ADR-0257) |
 | The V297 org-stock triggers on `app_user`, `exchange_name_withholding` and `mission` | `exchange_change` (write), `inventory_item`, `inventory_item_mission_allocation`, `org_unit` (read) | A holder's rename or name withholding, or the rename of an earmarked mission, re-announces the lots whose entries show it (REQ-XCH-043, REQ-XCH-044) |
+| The V462 change-feed trigger `trg_ship_type_exchange_change` on `ship_type` | `exchange_change` (write), `app_user`, `ship` (read) | A ship type gaining or losing its P4K GUID changes its `typeStatus`, so every ship of the type is re-announced to its owner through `exchange_record_ship_type_ships`, which the exchange's `ShipTypeStatusObserver` calls for a concept mark too; V462 runs it once for every type, so every ship is in the feed once (REQ-XCH-017) |
 | The V359 change-feed triggers on `location`, `city`, `space_station` and `starmap_object` | `exchange_change` (write), `app_user`, `ship`, `inventory_item`, `org_unit`, since V367 `refinery_order` (read) | A change of what a place's location reference serialises to re-announces the ships, stock lots, refinery orders and org-stock lots at that place (REQ-XCH-018, REQ-XCH-051) |
 | The V445 dirty-mark triggers `trg_<table>_exchange_dirty` on `job_order`, its material and item lines, assignees, support, claims and order-money tables, on `inventory_item_job_order_allocation` and `inventory_item`, and on `org_unit` | `exchange_job_order_dirty` (write), `job_order`, `exchange_job_order_fingerprint` (read) | A source write marks its job order for the exchange fingerprint worker; a Profit hierarchy change marks every order of the client set (REQ-OXCH-003, ADR-0406) |
 | The V447 job-order log triggers on `exchange_job_order_fingerprint` and `job_order_assignees`, and the V447 extensions of the change-feed triggers on `org_unit_membership`, `org_unit`, `app_user` and `exchange_name_withholding` | `exchange_change` (write), `job_order`, `job_order_participation`, `job_order_assignees`, `exchange_job_order_fingerprint`, `org_unit`, `app_user` (read) | A changed fingerprint announces its order per unit and per assignee, old and new; a membership, a unit's activation, a unit's or an assignee's name, a name withholding and an assignee's own note announce the job orders they touch (REQ-OXCH-003, ADR-0406) |
 | The V367 change-feed triggers on `refinery_order` and `refinery_good` | `exchange_change` (write), `app_user` (read) | An order and its goods announce the order to its owner, once per writing transaction (REQ-XCH-051) |
+| The V469 change-feed trigger `trg_hangar_loaner_hidden_exchange_change` on `hangar_loaner_hidden` | `exchange_change` (write), `app_user`, `ship` (read) | A hide mark that is set, cleared or moved announces the member's loaner of its type under `LOANER` when one is held (REQ-XCH-058) |
 | The V296/V297 org-stock trigger functions as V429 replaced them | `exchange_change` (write), `org_unit`, `inventory_item`, `inventory_item_mission_allocation` (read) | A shared row's own write, or the write of its earmarks, names the row in `exchange_change.org_entry_id` (partial index `idx_exchange_change_org_entry`, only the row id, purged with the feed); a lot-level re-announce leaves it `NULL` (REQ-PATCH-057) |
 | `InventoryItemRepository#findExchangeLots`, `#findExchangeLotsByKeys`, `#findExchangeOrgLots`, `#findExchangeOrgLotsByKeys` | `city`, `game_item`, `location`, `material`, `space_station`, `starmap_object` (read) | Catalogue names and the place's starmap GUID joined into the exchange's stock lots |
 | `PersonalBlueprintRepository#grantDefaultBlueprintsToAllUsers` | `app_user` (read) | Grants the default set to every active account in one statement |
@@ -1265,6 +1268,33 @@ The listed crossings:
   repository and SQL caller are all reported. The selection floors, the fewest tables, triggers and
   native statements a sweep must see, are `TableOwnershipTest`'s `TABLE_FLOOR`, `TRIGGER_FLOOR` and
   `NATIVE_STATEMENT_FLOOR`.
+
+**Loaner rows in `ship`** (V465, REQ-HANGAR-035). `ck_ship_origin` admits `PLEDGE`, `IN_GAME`,
+`UNKNOWN` and `LOANER`; `ck_ship_loaner_fields` keeps a `LOANER` row without name, insurance,
+pledge data or origin lock; the partial unique index `uq_ship_loaner_per_owner_and_type` on
+`(owner_id, ship_type_id) WHERE origin = 'LOANER'` holds one loaner of each type per member. The
+change-feed functions V465 replaces (`exchange_ship_changed`, `exchange_record_ship_type_ships`,
+`exchange_record_location_entries`, `exchange_org_unit_changed`) leave `LOANER` rows out of the
+ship resource, so the exchange's ship feed never names a loaner (REQ-XCH-017).
+
+**The loaner change log** (V469, REQ-XCH-058). `ck_exchange_change_resource` admits `LOANER`.
+`exchange_ship_feed(origin)` names the resource of a `ship` row — `LOANER` for a loaner, `SHIP`
+for an own ship, which never changes since a row's origin never does — and the ship trigger, the
+location re-announcement (`exchange_record_location_entries`) and the unit re-announcement
+(`exchange_org_unit_changed`) log each row under it. `exchange_record_ship_type_ships` stays on
+`SHIP` only: a loaner carries no `typeStatus`. `ship.loaner_granting_types uuid[]` holds the
+distinct types of the owner's own ships that grant the loaner, as the reconciler last computed
+them; `ck_ship_granting_types_of_loaner` keeps it empty on every other row. Only the reconciler
+writes it, by its own statement outside the row `version`, and a rewrite logs the loaner through
+the ship trigger (REQ-HANGAR-036).
+
+**Loaner hide marks** (V468, REQ-HANGAR-044). `hangar_loaner_hidden (owner_id, ship_type_id,
+hidden_at)`, keyed by both ids, is the only source of a member's mark on a loaner type; it is
+not keyed by the loaner's row, so it outlives the loaner. Both foreign keys cascade: the
+account erasure removes a member's marks with the account, the deletion of a ship type its
+marks. The account merge and the ship-type merge move the marks (REQ-SEC-046, REQ-DATA-042).
+V469's trigger announces the member's loaner of the mark's type in the loaner feed whenever a mark
+is set, cleared or moved (REQ-XCH-058).
 
 **Enforced by:** `TableOwnershipTest`, `TableOwnershipSpecTableTest`,
 `TriggerColumnResolutionTest` · **Code:**
@@ -1871,7 +1901,9 @@ the first new attempt is recorded; a refresh-only cache-training context makes n
 An aggregate success cannot conceal a failed source sweep.
 
 The run view displays outcomes, counters and the last fully successful source sweep separately
-from the most recent attempt. Existing anomalies stay queryable. Metrics, alerts and dashboards
+from the most recent attempt; a source's sweep is the aggregate its whole read is recorded under,
+`CATALOGUE` for UEX, SC Wiki and P4K and `LOANER_MATRIX` for the RSI loaner article
+(REQ-HANGAR-023). Existing anomalies stay queryable. Metrics, alerts and dashboards
 follow the same bounded source/aggregate/status vocabulary. A clean run without events and a
 failed run before the first event both appear in history.
 
@@ -1947,6 +1979,28 @@ managed rows, so every changed row keeps its optimistic lock, and audits it in i
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
 references. The open hangar and template views hear of the change through live sync.
 
+The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
+a text that maps to the merged type maps to the survivor instead, once even when it named both, and
+its own counter moves, so an administrator's stale edit of it is refused with `409`. The moved texts
+count among the merge's references, and the open matrix page hears of the change through live sync.
+Its pair overrides move too (`LoanerPairOverrideShipTypeReferences`, REQ-HANGAR-038): an override
+naming the merged type on either side names the survivor instead; where the survivor carries a
+setting other than *Automatic* for the same pair, the survivor's stays and the merged one's goes,
+and a pair that would name the survivor on both sides goes. Every changed or removed override counts
+among the merge's references.
+
+A merge is a loaner catalogue trigger (REQ-HANGAR-041): it takes the loaner-grants lock
+exclusively before it locks the two rows, and a P4K APPLY that will merge twins takes it before its
+first ship-type write. A loaner of the merged type moves onto the survivor with
+its state and assignment (`HANGAR_SHIP_CATALOGUE_REASSIGNED` with `loaner=true`); where its member
+already holds a loaner of the survivor, the partial unique index `uq_ship_loaner_per_owner_and_type`
+would refuse the move, so that one stays and the moving one goes first, with the gap notice when it
+was assigned. Once every reference moved, the revision in force is read through the moved mappings,
+the survivor takes the merged type's `loaner_matrix_grants` (REQ-HANGAR-032) and the members'
+loaners are reconciled; `CATALOGUE_SHIP_TYPE_MERGED` carries their totals. The loaner hide
+marks of the merged type move onto the survivor by the rule of the loaners, before the ships
+move, and count among the merge's `references` (REQ-HANGAR-044).
+
 The survivor takes the Wiki identity of the merged row when the merged row's Wiki UUID is the P4K
 GUID the survivor holds once the caller's run is through, or when it has none and the merged row is
 no vanished edition (`EDITION_OF_BASE`); it takes the UEX identity when it has none and the merged
@@ -1958,8 +2012,10 @@ resolvable through `findById`, `existsById`, `findAllById` and `getReferenceById
 the append-only journal keeps the merged id. A row holding a P4K GUID is merged away only when its
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
-**Enforced by:** `ShipTypeMergeServiceTest` · **Code:** `ShipTypeMergeService`,
-`ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its implementations · **ADR:**
+**Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest`,
+`ShipTypeMergeLoanersIntegrationTest` · **Code:**
+`ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
+implementations · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-DATA-043 — a ship UEX lists twice keeps one listing

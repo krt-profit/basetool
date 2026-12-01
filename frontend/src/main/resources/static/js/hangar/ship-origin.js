@@ -18,6 +18,7 @@
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { showFormHint } from '/js/kernel/krt-form-hint.js';
 import { reportBulkUnitOutcome } from '/js/hangar/ship-unit-change.js';
 
 /**
@@ -27,6 +28,8 @@ import { reportBulkUnitOutcome } from '/js/hangar/ship-unit-change.js';
  * @property {() => void} reset prepares an add: nothing chosen, a choice required
  * @property {(origin: string, locked: boolean) => void} show prepares an edit with the ship's
  *     origin; a locked ship shows PLEDGE fixed, an unknown one nothing chosen
+ * @property {(fixed: boolean) => void} fixByType fixes the origin on PLEDGE while a concept type
+ *     is chosen; released again, PLEDGE stays chosen and editable
  * @property {() => string | null} read the chosen origin, or null to keep the stored one
  */
 
@@ -43,38 +46,67 @@ export function bindOriginField(form) {
     const lockedHint = /** @type {HTMLElement | null} */ (
         form.querySelector('[data-origin-locked-hint]')
     );
+    const conceptHint = /** @type {HTMLElement | null} */ (
+        form.querySelector('[data-origin-concept-hint]')
+    );
     const unknownHint = /** @type {HTMLElement | null} */ (
         form.querySelector('[data-origin-unknown-hint]')
     );
+    const choice = form.querySelector('[data-origin-field] [data-segmented]');
+    let adding = false;
+    let locked = false;
+    let typeFixed = false;
 
     /**
-     * Sets the radios and the hints.
+     * Ticks one origin.
      *
      * @param {string} chosen the origin to tick, empty for none
-     * @param {boolean} locked whether the origin is fixed
-     * @param {boolean} required whether a choice is required
      */
-    function apply(chosen, locked, required) {
+    function choose(chosen) {
         radios.forEach((radio) => {
             radio.checked = radio.value === chosen;
-            radio.disabled = locked;
-            radio.required = required;
+        });
+    }
+
+    /** Enables the radios and shows the hints for the field's state. */
+    function render() {
+        const fixed = locked || typeFixed;
+        radios.forEach((radio) => {
+            radio.disabled = fixed;
+            radio.required = adding;
         });
         if (lockedHint) lockedHint.hidden = !locked;
-        if (unknownHint) unknownHint.hidden = locked || chosen !== '';
+        if (conceptHint && choice) showFormHint(choice, conceptHint, typeFixed);
+        if (unknownHint) {
+            unknownHint.hidden = adding || fixed || radios.some((radio) => radio.checked);
+        }
     }
 
     return {
         reset() {
-            apply('', false, true);
-            if (unknownHint) unknownHint.hidden = true;
+            adding = true;
+            locked = false;
+            typeFixed = false;
+            choose('');
+            render();
         },
-        show(origin, locked) {
+        show(origin, isLocked) {
+            adding = false;
+            locked = isLocked;
+            typeFixed = false;
             let chosen = origin === 'UNKNOWN' ? '' : origin;
-            if (locked) chosen = 'PLEDGE';
-            apply(chosen, locked, false);
+            if (isLocked) chosen = 'PLEDGE';
+            choose(chosen);
+            render();
+        },
+        fixByType(fixed) {
+            if (fixed === typeFixed) return;
+            typeFixed = fixed;
+            if (fixed) choose('PLEDGE');
+            render();
         },
         read() {
+            if (typeFixed) return 'PLEDGE';
             const chosen = radios.find((radio) => radio.checked && !radio.disabled);
             return chosen ? chosen.value : null;
         },

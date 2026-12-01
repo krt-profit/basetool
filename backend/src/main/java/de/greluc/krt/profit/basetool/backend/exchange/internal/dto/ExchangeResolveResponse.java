@@ -21,9 +21,11 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -62,19 +64,56 @@ public record ExchangeResolveResponse(List<Result> results, @Nullable List<Warni
    *     for every other entry
    * @param bt the Basetool's own key, deprecated for blueprints in favour of {@code guid}
    * @param name the entry's display name
+   * @param holdable for a ship type whether a member may hold a ship of it, {@code null} for every
+   *     other entry
+   * @param typeStatus a ship type's status, {@code null} for every other entry
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
-  public record Entry(@Nullable UUID guid, String bt, String name) {
+  public record Entry(
+      @Nullable UUID guid,
+      String bt,
+      String name,
+      @Nullable Boolean holdable,
+      @Nullable ShipTypeStatus typeStatus) {
 
     /**
-     * Creates an entry without a produced-item GUID: an item, material or ship type, or a blueprint
-     * product still keyed by its name.
+     * Creates the entry of a blueprint product, an item or a material.
+     *
+     * @param guid a blueprint product's produced-item GUID, or {@code null}
+     * @param bt the Basetool's own key
+     * @param name the entry's display name
+     */
+    public Entry(@Nullable UUID guid, String bt, String name) {
+      this(guid, bt, name, null, null);
+    }
+
+    /**
+     * Creates an entry without a produced-item GUID: an item or a material, or a blueprint product
+     * still keyed by its name.
      *
      * @param bt the Basetool's own key
      * @param name the entry's display name
      */
     public Entry(String bt, String name) {
       this(null, bt, name);
+    }
+
+    /**
+     * Creates the entry of a ship type, which tells whether a member may hold it and its status
+     * (REQ-XCH-012).
+     *
+     * @param bt the ship type's id
+     * @param name its display name
+     * @param holdable whether a member may hold a ship of it
+     * @param typeStatus its status
+     * @return the entry
+     */
+    public static @NotNull Entry shipType(
+        @NotNull String bt,
+        @NotNull String name,
+        boolean holdable,
+        @NotNull ShipTypeStatus typeStatus) {
+      return new Entry(null, bt, name, holdable, typeStatus);
     }
   }
 

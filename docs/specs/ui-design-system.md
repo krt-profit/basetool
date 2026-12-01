@@ -1720,7 +1720,7 @@ of equal specificity still wins the tie. A computed-style diff of every page rou
 | `main .form-group select` (0,1,2) | chevron room in the padding | a page's `.form-group select` (0,1,1); stays below `.krt-personal-inventory .form-group select` (0,2,1) |
 | `.krt-combobox .krt-combobox__input` | right padding for the dropdown chevron | a page's padding on the combobox textbox |
 | `.form-row > .form-group.datetime-split-group`, `.form-row:has(> …datetime-split-group)` | minimum width, `row-gap: 0` | the mission pages' generic `.form-row` rules |
-| `.master-row.is-active` | fill and orange left edge | a page's reset of `.master-row` |
+| `.master-row.is-active` | fill and orange left edge | a page's own rules on its `.master-row` (left bar, fill) |
 | `div.filters-container > .form-group` (≤ 768 px) | full-row filter groups on phones | page filter layouts |
 | `div.page-wrapper` (≤ 768 px) | no bottom room reserved for the scrolling footer (REQ-UI-009) | a page's bottom padding |
 | `.btn.btn-xs2` (≤ 1024 px) | 44 px touch floor (REQ-UI-009) | the page-local 32 px `.btn-xs2` |
@@ -2194,7 +2194,11 @@ krt-profit/design-system#6), and every work page follows one of three patterns.
    `.cell-actions` (and a control a page lifts the same way) catch a click themselves, and a
    control whose popup is open stacks above the following rows. The chevron is Grau 1 at rest; on
    row hover outside a control and on keyboard focus of the row link it turns house orange and the
-   `.cell-title` is underlined in house orange.
+   `.cell-title` is underlined in house orange. On a phone the row's actions follow the meta line at
+   its end, never beside the title, which wraps only between words. A table whose rows carry
+   different numbers of icon actions takes `.data-table--wrap-actions`: on the tablet class
+   (769–1024 px) the actions wrap at two 44 px targets per line, so one row with three does not
+   widen every row's action column past the box.
 7. **Filters** sit in a `.toolbar` (DS-5): the search always visible, a `.krt-segmented` control for two
    to four exclusive options (DS-6, REQ-UI-028), further filters behind „Filter" with a square `.filter-count`, active
    filters as `.filter-chips` with „Alle zurücksetzen". Filters apply live through `krtFetch`, never
@@ -2400,6 +2404,10 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    Selected = tint, orange border and a 3px underline, never a filled orange block.
    Each segment is as wide as its label plus the segment padding; the toggle keeps no gap between
    segments and does not grow in a flex row, also when it is a `<nav>` in the page head.
+   A setting of three or more options whose labels do not share one phone row (a loaner pair's
+   setting, a ship type's concept override) carries `.krt-segmented--stack`: on the phone class its
+   segments stand in one column at the full width of their line, so none is left alone on a
+   wrapped line.
    On/off options are `label.krt-switch` with `role="switch"`.
 4. **Lists.** The page head uses `.count-badge` for its count. A toolbar, filter chips, table
    and pagination share one `section.list-panel` with the Design 3.0 box radius. The toolbar

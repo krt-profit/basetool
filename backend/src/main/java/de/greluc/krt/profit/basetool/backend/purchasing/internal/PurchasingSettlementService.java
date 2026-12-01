@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurpose;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.FundingAccounts;
@@ -149,7 +149,7 @@ public class PurchasingSettlementService {
     }
     PurchasingDealSettlement saved = settlementRepository.saveAndFlush(settlement);
     auditRecorder.record(
-        AuditEventType.DEAL_SETTLEMENT_RECORDED,
+        PurchasingAuditEventType.DEAL_SETTLEMENT_RECORDED,
         dealId,
         PurchasingDealService.label(deal),
         null,
@@ -191,7 +191,7 @@ public class PurchasingSettlementService {
     settlement.setRemainderRequestId(null);
     settlementRepository.saveAndFlush(settlement);
     auditRecorder.record(
-        AuditEventType.DEAL_SETTLEMENT_RECORDED,
+        PurchasingAuditEventType.DEAL_SETTLEMENT_RECORDED,
         deal.getId(),
         PurchasingDealService.label(deal),
         null,
@@ -204,7 +204,7 @@ public class PurchasingSettlementService {
     deal.setStatus(DealStatus.SETTLED);
     dealRepository.saveAndFlush(deal);
     auditRecorder.record(
-        AuditEventType.DEAL_SETTLED,
+        PurchasingAuditEventType.DEAL_SETTLED,
         deal.getId(),
         PurchasingDealService.label(deal),
         null,

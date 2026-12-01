@@ -82,6 +82,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -159,8 +160,8 @@ class UserDeletionEndStateTest {
     entityManager.flush();
     entityManager.clear();
 
-    assertThat(count("inventory_item", "user_id", leaver.getId())).isEqualTo(2);
-    assertThat(count("notification", "recipient_user_id", leaver.getId())).isEqualTo(3);
+    assertThat(count(UserRows.INVENTORY_ITEMS, leaver.getId())).isEqualTo(2);
+    assertThat(count(UserRows.NOTIFICATIONS, leaver.getId())).isEqualTo(3);
 
     Instant before = Instant.now();
     userDeletionService.deleteUser(leaver.getId());
@@ -169,16 +170,16 @@ class UserDeletionEndStateTest {
 
     UUID leaverId = leaver.getId();
     assertThat(userRepository.findById(leaverId)).isEmpty();
-    assertThat(count("inventory_item", "user_id", leaverId)).isZero();
-    assertThat(count("ship", "owner_id", leaverId)).isZero();
-    assertThat(count("personal_inventory_item", "owner_user_id", leaverId)).isZero();
-    assertThat(count("personal_blueprint", "owner_user_id", leaverId)).isZero();
-    assertThat(count("notification", "recipient_user_id", leaverId)).isZero();
-    assertThat(count("notification_rule_selector", "user_id", leaverId)).isZero();
-    assertThat(count("material_exchange_offer", "owner_id", leaverId)).isZero();
-    assertThat(count("job_order_assignees", "user_id", leaverId)).isZero();
-    assertThat(count("mission_managers", "user_id", leaverId)).isZero();
-    assertThat(count("mission_participant", "user_id", leaverId)).isZero();
+    assertThat(count(UserRows.INVENTORY_ITEMS, leaverId)).isZero();
+    assertThat(count(UserRows.SHIPS, leaverId)).isZero();
+    assertThat(count(UserRows.PERSONAL_INVENTORY_ITEMS, leaverId)).isZero();
+    assertThat(count(UserRows.PERSONAL_BLUEPRINTS, leaverId)).isZero();
+    assertThat(count(UserRows.NOTIFICATIONS, leaverId)).isZero();
+    assertThat(count(UserRows.NOTIFICATION_RULE_SELECTORS, leaverId)).isZero();
+    assertThat(count(UserRows.EXCHANGE_OFFERS, leaverId)).isZero();
+    assertThat(count(UserRows.JOB_ORDER_ASSIGNMENTS, leaverId)).isZero();
+    assertThat(count(UserRows.MISSION_MANAGERS, leaverId)).isZero();
+    assertThat(count(UserRows.MISSION_PARTICIPATIONS, leaverId)).isZero();
 
     UUID newOwner =
         jdbc.queryForObject("SELECT owner_id FROM mission WHERE id = ?", UUID.class, missionId);
@@ -224,16 +225,16 @@ class UserDeletionEndStateTest {
         .isNull();
 
     UUID stayerId = stayer.getId();
-    assertThat(count("inventory_item", "user_id", stayerId)).isEqualTo(1);
-    assertThat(count("ship", "owner_id", stayerId)).isEqualTo(1);
-    assertThat(count("personal_inventory_item", "owner_user_id", stayerId)).isEqualTo(1);
-    assertThat(count("personal_blueprint", "owner_user_id", stayerId)).isEqualTo(1);
-    assertThat(count("notification", "recipient_user_id", stayerId)).isEqualTo(1);
-    assertThat(count("notification_rule_selector", "user_id", stayerId)).isEqualTo(1);
-    assertThat(count("material_exchange_offer", "owner_id", stayerId)).isEqualTo(1);
-    assertThat(count("job_order_assignees", "user_id", stayerId)).isEqualTo(1);
-    assertThat(count("mission_managers", "user_id", stayerId)).isEqualTo(1);
-    assertThat(count("mission_participant", "user_id", stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.INVENTORY_ITEMS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.SHIPS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.PERSONAL_INVENTORY_ITEMS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.PERSONAL_BLUEPRINTS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.NOTIFICATIONS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.NOTIFICATION_RULE_SELECTORS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.EXCHANGE_OFFERS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.JOB_ORDER_ASSIGNMENTS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.MISSION_MANAGERS, stayerId)).isEqualTo(1);
+    assertThat(count(UserRows.MISSION_PARTICIPATIONS, stayerId)).isEqualTo(1);
     assertThat(
             jdbc.queryForObject(
                 "SELECT comment FROM mission_participant WHERE user_id = ?",
@@ -299,10 +300,8 @@ class UserDeletionEndStateTest {
     return UUID.fromString(details.substring(details.lastIndexOf('=') + 1));
   }
 
-  private int count(String table, String column, UUID userId) {
-    Integer rows =
-        jdbc.queryForObject(
-            "SELECT count(*) FROM " + table + " WHERE " + column + " = ?", Integer.class, userId);
+  private int count(UserRows table, UUID userId) {
+    Integer rows = jdbc.queryForObject(table.countQuery, Integer.class, userId);
     return rows == null ? 0 : rows;
   }
 
@@ -594,5 +593,25 @@ class UserDeletionEndStateTest {
   /** The ids a seeding created that the test reads back. */
   private static final class Seeded {
     private final List<UUID> refineryOrders = new ArrayList<>();
+  }
+
+  /** The rows that point at an account, each counted through a fixed query that binds its id. */
+  @RequiredArgsConstructor
+  private enum UserRows {
+    INVENTORY_ITEMS("SELECT count(*) FROM inventory_item WHERE user_id = ?"),
+    NOTIFICATIONS("SELECT count(*) FROM notification WHERE recipient_user_id = ?"),
+    SHIPS("SELECT count(*) FROM ship WHERE owner_id = ?"),
+    PERSONAL_INVENTORY_ITEMS(
+        "SELECT count(*) FROM personal_inventory_item WHERE owner_user_id = ?"),
+    PERSONAL_BLUEPRINTS("SELECT count(*) FROM personal_blueprint WHERE owner_user_id = ?"),
+    NOTIFICATION_RULE_SELECTORS(
+        "SELECT count(*) FROM notification_rule_selector WHERE user_id = ?"),
+    EXCHANGE_OFFERS("SELECT count(*) FROM material_exchange_offer WHERE owner_id = ?"),
+    JOB_ORDER_ASSIGNMENTS("SELECT count(*) FROM job_order_assignees WHERE user_id = ?"),
+    MISSION_MANAGERS("SELECT count(*) FROM mission_managers WHERE user_id = ?"),
+    MISSION_PARTICIPATIONS("SELECT count(*) FROM mission_participant WHERE user_id = ?");
+
+    /** The query counting the rows of the account whose id it binds. */
+    private final String countQuery;
   }
 }

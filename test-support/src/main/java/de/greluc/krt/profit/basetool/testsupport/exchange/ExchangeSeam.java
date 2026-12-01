@@ -66,7 +66,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 39 relay operations on 36 backend paths, each with the gateway route that relays it, the
+   * The 42 relay operations on 39 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -114,6 +114,14 @@ public final class ExchangeSeam {
               "location-list.schema.json"),
           new RelayOperation(
               "GET",
+              "/loaner-matrix",
+              "/loaner-matrix",
+              "exchange.hangar.read",
+              false,
+              null,
+              "loaner-matrix.schema.json"),
+          new RelayOperation(
+              "GET",
               "/me/blueprints",
               "/me/blueprints",
               "exchange.blueprints.read",
@@ -159,6 +167,22 @@ public final class ExchangeSeam {
               "exchange.hangar.write",
               false,
               "change-set.schema.json#/$defs/shipChangeSet",
+              "change-result.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/me/loaners",
+              "/me/loaners",
+              "exchange.hangar.read",
+              true,
+              null,
+              "page.schema.json#/$defs/loanerPage"),
+          new RelayOperation(
+              "POST",
+              "/me/loaners/changes",
+              "/me/loaners/changes",
+              "exchange.hangar.write",
+              false,
+              "change-set.schema.json#/$defs/loanerChangeSet",
               "change-result.schema.json"),
           new RelayOperation(
               "GET",
@@ -483,6 +507,7 @@ public final class ExchangeSeam {
           "SCHEMA_INVALID",
           "VERSION_CONFLICT",
           "PESSIMISTIC_LOCK",
+          "HANGAR_LOANERS_BUSY",
           "CURSOR_EXPIRED",
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "RELOCATION_PENDING",

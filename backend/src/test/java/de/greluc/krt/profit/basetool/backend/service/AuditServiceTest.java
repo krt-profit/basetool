@@ -33,9 +33,11 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventMapper;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditMetricNames;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.IngestGatewayProperties;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientDirectory;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
@@ -113,7 +115,7 @@ class AuditServiceTest {
   private AuditEvent recordAndCapture() {
     when(auditEventRepository.save(any(AuditEvent.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
-    auditService.record(AuditEventType.INVENTORY_ITEM_CREATED, null, null, null, null);
+    auditService.record(InventoryAuditEventType.INVENTORY_ITEM_CREATED, null, null, null, null);
     ArgumentCaptor<AuditEvent> saved = ArgumentCaptor.forClass(AuditEvent.class);
     verify(auditEventRepository).save(saved.capture());
     return saved.getValue();
@@ -163,7 +165,7 @@ class AuditServiceTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     auditService.record(
-        AuditEventType.INVENTORY_ITEM_CREATED,
+        InventoryAuditEventType.INVENTORY_ITEM_CREATED,
         subjectId,
         "Quantanium @ Port Olisar",
         null,
@@ -173,7 +175,7 @@ class AuditServiceTest {
     verify(auditEventRepository).save(saved.capture());
     AuditEvent row = saved.getValue();
     assertEquals(AuditDomain.INVENTORY, row.getDomain());
-    assertEquals(AuditEventType.INVENTORY_ITEM_CREATED, row.getEventType());
+    assertEquals(InventoryAuditEventType.INVENTORY_ITEM_CREATED, row.getEventType());
     assertEquals(actorId, row.getActorUserId());
     assertEquals("logi_jo", row.getActorHandle());
     assertEquals(subjectId, row.getSubjectId());
@@ -196,7 +198,11 @@ class AuditServiceTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     auditService.record(
-        AuditEventType.REFINERY_METHODS_SYNCED, null, null, null, "source=UEX added=2 updated=1");
+        RefineryAuditEventType.REFINERY_METHODS_SYNCED,
+        null,
+        null,
+        null,
+        "source=UEX added=2 updated=1");
 
     ArgumentCaptor<AuditEvent> saved = ArgumentCaptor.forClass(AuditEvent.class);
     verify(auditEventRepository).save(saved.capture());
@@ -213,7 +219,8 @@ class AuditServiceTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
     String overlong = "x".repeat(400);
 
-    auditService.record(AuditEventType.JOB_ORDER_CREATED, UUID.randomUUID(), overlong, null, "d");
+    auditService.record(
+        JobOrderAuditEventType.JOB_ORDER_CREATED, UUID.randomUUID(), overlong, null, "d");
 
     ArgumentCaptor<AuditEvent> saved = ArgumentCaptor.forClass(AuditEvent.class);
     verify(auditEventRepository).save(saved.capture());
@@ -236,7 +243,7 @@ class AuditServiceTest {
     ArgumentCaptor<AuditEvent> saved = ArgumentCaptor.forClass(AuditEvent.class);
     verify(auditEventRepository).save(saved.capture());
     AuditEvent marker = saved.getValue();
-    assertEquals(AuditEventType.REFINERY_AUDIT_PURGED, marker.getEventType());
+    assertEquals(RefineryAuditEventType.REFINERY_AUDIT_PURGED, marker.getEventType());
     assertEquals(AuditDomain.REFINERY, marker.getDomain());
     assertTrue(marker.getDetails().contains("deleted=7"), "details carry the deleted count");
     assertTrue(marker.getDetails().contains("before="), "details carry the cutoff");

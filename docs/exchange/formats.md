@@ -39,6 +39,9 @@ name key a client stored earlier, for 90 days from the release that added `guid`
 [changelog](changelog.md) announces the removal with its date. A blueprint still known only by
 its name carries no `guid` until the Basetool resolves it; keep its `bt` until then.
 
+A ship type the server answers in `catalog/resolve` also carries `holdable` and `typeStatus`
+([catalogue](resources/catalog.md)); a reference you send ignores both.
+
 `POST /exchange/v1/catalog/resolve` resolves up to 500 references of one `kind` (`BLUEPRINT`,
 `ITEM`, `MATERIAL`, `SHIP_TYPE`) at a time. A reference with a `locKey` whose key fields, the
 `locKey` included, did not resolve to exactly one entry falls through to the name and adds a

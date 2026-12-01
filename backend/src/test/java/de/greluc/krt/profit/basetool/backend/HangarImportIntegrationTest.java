@@ -22,13 +22,14 @@ package de.greluc.krt.profit.basetool.backend;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipProductionStatus;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.FleetviewImportResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipTypeOptionDto;
@@ -546,7 +547,6 @@ class HangarImportIntegrationTest {
     shipRepository.flush();
     assertEquals(2, shipRepository.findByOwnerId(user1.getId()).size());
     Ship zeus = shipRepository.findById(zeusId).orElseThrow();
-    assertEquals(ShipProductionStatus.IN_CONCEPT, zeus.getProductionStatus());
     assertEquals("6", zeus.getInsurance());
     assertEquals("500", zeus.getPledgeId());
     assertEquals(LocalDate.of(2026, 10, 14), zeus.getPledgeDate());
@@ -555,6 +555,31 @@ class HangarImportIntegrationTest {
     assertEquals(Boolean.TRUE, zeus.getMeltable());
     assertEquals(Boolean.FALSE, zeus.getGiftable());
     assertEquals(versionBefore, zeus.getVersion());
+  }
+
+  @Test
+  void importHangarExtension_jsonStatus_isNotReadAndTheShipCarriesNone() throws Exception {
+    String concept =
+        """
+        [{"matrix":"Zeus Mk II MR","status":"In-Concept","insurance":"6MI","name":"Zeus Mk II MR"}]
+        """;
+    FleetviewImportResponseDto first = upload("my-fleet.json", "application/json", concept);
+    assertEquals(1, first.importedCount());
+
+    String flightReady = concept.replace("In-Concept", "Flight-Ready");
+    FleetviewImportResponseDto second = upload("my-fleet.json", "application/json", flightReady);
+    assertEquals(0, second.importedCount());
+    assertEquals(1, second.duplicateCount());
+    assertEquals(0, second.updatedCount());
+
+    mockMvc
+        .perform(
+            get("/api/v1/hangar/my-ships")
+                .with(jwt().jwt(builder -> builder.subject(user1.getId().toString()))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].shipType.id").value(typeZeus.getId().toString()))
+        .andExpect(jsonPath("$.content[0].productionStatus").doesNotExist());
   }
 
   private FleetviewImportResponseDto upload(String name, String type, String body)

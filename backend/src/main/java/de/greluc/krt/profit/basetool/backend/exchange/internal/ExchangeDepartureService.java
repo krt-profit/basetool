@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
@@ -141,7 +141,7 @@ public class ExchangeDepartureService {
         () ->
             requiresNew.executeWithoutResult(_ ->
                 auditRecorder.record(
-                    AuditEventType.EXCHANGE_MEMBER_DEPARTED,
+                    ConnectedAppsAuditEventType.EXCHANGE_MEMBER_DEPARTED,
                     null,
                     null,
                     member,

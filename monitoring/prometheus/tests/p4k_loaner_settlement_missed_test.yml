@@ -1,0 +1,84 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - the settlement after an APPLY failed
+    interval: 1m
+    input_series:
+      - series: 'basetool_p4k_loaner_settlements_total{source="apply",outcome="failed"}'
+        values: "0x10 1x60"
+      - series: 'basetool_p4k_loaner_settlements_total{source="apply",outcome="succeeded"}'
+        values: "0x70"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="failed"}'
+        values: "0x70"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="succeeded"}'
+        values: "0x70"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: P4kLoanerSettlementMissed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: apply
+            exp_annotations:
+              summary: "P4K loaner settlement missed (apply)"
+              description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
+
+  - name: fires - the repair run settled marks an APPLY left pending
+    interval: 1m
+    input_series:
+      - series: 'basetool_p4k_loaner_settlements_total{source="apply",outcome="failed"}'
+        values: "0x70"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="failed"}'
+        values: "0x70"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="succeeded"}'
+        values: "0x10 1x60"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: P4kLoanerSettlementMissed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: repair
+            exp_annotations:
+              summary: "P4K loaner settlement missed (repair)"
+              description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
+
+  - name: silent - every settlement after an APPLY succeeded
+    interval: 1m
+    input_series:
+      - series: 'basetool_p4k_loaner_settlements_total{source="apply",outcome="failed"}'
+        values: "0x70"
+      - series: 'basetool_p4k_loaner_settlements_total{source="apply",outcome="succeeded"}'
+        values: "0x10 1x30 2x30"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="failed"}'
+        values: "0x70"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="succeeded"}'
+        values: "0x70"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: P4kLoanerSettlementMissed
+        exp_alerts: []
+
+  - name: resolves - a failure more than a day ago
+    interval: 10m
+    input_series:
+      - series: 'basetool_p4k_loaner_settlements_total{source="apply",outcome="failed"}'
+        values: "0x6 1x300"
+      - series: 'basetool_p4k_loaner_settlements_total{source="repair",outcome="succeeded"}'
+        values: "0x306"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: P4kLoanerSettlementMissed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source: apply
+            exp_annotations:
+              summary: "P4K loaner settlement missed (apply)"
+              description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
+      - eval_time: 26h
+        alertname: P4kLoanerSettlementMissed
+        exp_alerts: []

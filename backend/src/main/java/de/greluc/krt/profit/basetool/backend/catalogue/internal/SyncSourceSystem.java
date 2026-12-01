@@ -20,21 +20,32 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasSource;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * External catalogue that produced an {@link ExternalSyncReport} event. Independent of {@link
  * MaterialExternalAliasSource}, which covers only commodity aliases.
  */
+@Getter
+@RequiredArgsConstructor
 public enum SyncSourceSystem {
 
   /** Event emitted by a UEX sync service. */
-  UEX,
+  UEX(SyncAggregate.CATALOGUE),
 
   /** Event emitted by an SC Wiki sync service. */
-  SCWIKI,
+  SCWIKI(SyncAggregate.CATALOGUE),
 
   /**
    * Event emitted by the KRT P4K Reader catalog import (admin upload of {@code Game2.dcb} data).
    */
-  P4K
+  P4K(SyncAggregate.CATALOGUE),
+
+  /** Event emitted by the read of the RSI loaner article (REQ-HANGAR-021). */
+  RSI(SyncAggregate.LOANER_MATRIX);
+
+  /** The aggregate under which one complete read of this source is recorded. */
+  private final @NotNull SyncAggregate sweep;
 }

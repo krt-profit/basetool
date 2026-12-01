@@ -35,18 +35,22 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OptimisticLock;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -75,10 +79,10 @@ public class Ship extends AbstractEntity<UUID> {
   @ToString.Exclude
   private ShipType shipType;
 
-  @NotBlank(message = "{validation.insurance.required}")
   @Pattern(
       regexp = "^(0|([1-9]|[1-9][0-9]|1[0-1][0-9]|120)|LTI)$",
       message = "{validation.insurance.pattern}")
+  @Nullable
   private String insurance;
 
   @ManyToOne(fetch = FetchType.LAZY)
@@ -115,16 +119,6 @@ public class Ship extends AbstractEntity<UUID> {
   @Column(name = "owning_org_unit_version", nullable = false)
   @OptimisticLock(excluded = true)
   private long owningOrgUnitVersion;
-
-  /**
-   * RSI production status reported by the last hangar import, or {@code null} when none was
-   * imported. Written only by the import and outside the row {@code @Version} (REQ-HANGAR-015).
-   */
-  @Enumerated(EnumType.STRING)
-  @Column(name = "production_status", length = 16)
-  @OptimisticLock(excluded = true)
-  @Nullable
-  private ShipProductionStatus productionStatus;
 
   /** RSI pledge id the ship belongs to, from a hangar import (REQ-HANGAR-015). */
   @Column(name = "pledge_id", length = 32)
@@ -181,6 +175,24 @@ public class Ship extends AbstractEntity<UUID> {
   private boolean originLocked;
 
   /**
+   * The distinct types of the owner's own ships that grant this loaner, as the reconciler last
+   * computed them (REQ-HANGAR-036); empty for a ship that is no loaner. Only the reconciler writes
+   * them, through its own statements, so the entity reads them and never writes them.
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(
+      name = "loaner_granting_types",
+      nullable = false,
+      insertable = false,
+      updatable = false,
+      columnDefinition = "uuid[]")
+  @OptimisticLock(excluded = true)
+  @ToString.Exclude
+  @Setter(AccessLevel.NONE)
+  @Nullable
+  private List<UUID> loanerGrantingTypes;
+
+  /**
    * Returns the origin the ship reads as everywhere: {@link ShipOrigin#PLEDGE} while it is locked,
    * the chosen origin otherwise.
    *
@@ -188,5 +200,35 @@ public class Ship extends AbstractEntity<UUID> {
    */
   public ShipOrigin effectiveOrigin() {
     return ShipOrigin.effective(origin, originLocked);
+  }
+
+  /**
+   * Whether the row is a loaner the system keeps from the member's ships, which no member writes
+   * into existence, retypes or deletes (REQ-HANGAR-035).
+   *
+   * @return {@code true} for the origin {@link ShipOrigin#LOANER}
+   */
+  public boolean isLoaner() {
+    return origin == ShipOrigin.LOANER;
+  }
+
+  /**
+   * Reads the owning org unit's id without initialising the lazy reference.
+   *
+   * @return the unit's id, or {@code null} for a ship in no unit
+   */
+  public @Nullable UUID owningOrgUnitId() {
+    return owningOrgUnit == null ? null : owningOrgUnit.getId();
+  }
+
+  /**
+   * Whether the stored insurance fits the row, checked by Bean Validation on every write: a loaner
+   * has none, every other ship a non-blank one.
+   *
+   * @return {@code true} when a loaner has no insurance or another ship a non-blank one
+   */
+  @AssertTrue(message = "{validation.insurance.required}")
+  public boolean isInsuranceFitting() {
+    return isLoaner() ? insurance == null : insurance != null && !insurance.isBlank();
   }
 }

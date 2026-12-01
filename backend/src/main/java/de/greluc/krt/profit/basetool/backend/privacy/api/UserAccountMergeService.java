@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.privacy.api;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -175,7 +175,7 @@ public class UserAccountMergeService {
         details = details.with(column.column() + ".dropped", column.dropped());
       }
     }
-    auditRecorder.record(AuditEventType.USER_MERGED, null, null, targetUserId, details);
+    auditRecorder.record(RoleAuditEventType.USER_MERGED, null, null, targetUserId, details);
 
     log.info(
         "Merged account {} into {}: {} row(s) moved across {} table(s) (acting admin {})",

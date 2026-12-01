@@ -44,8 +44,18 @@ import org.junit.jupiter.api.Test;
 class LiveSyncSectionMapParityTest {
 
   @Test
+  void shipDataSeamMap_matchesTheCatalogueTopicWhitelist() throws IOException {
+    String module = "/static/js/catalogue/ship-data.js";
+    assertThat(readResource(module)).contains("topicClass: 'CATALOGUE'", "topic: 'catalogue'");
+    assertThat(seamMapKeys(module, "sections"))
+        .as("sections keys in ship-data.js vs LiveSyncTopicClass.CATALOGUE whitelist")
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.CATALOGUE.allowedSections());
+  }
+
+  @Test
   void sourceCatalogueViews_shareTheRoleGatedCatalogueRefreshContract() throws IOException {
-    assertThat(LiveSyncTopicClass.CATALOGUE.allowedSections()).containsExactly("catalogue");
+    assertThat(LiveSyncTopicClass.CATALOGUE.allowedSections())
+        .containsExactlyInAnyOrder("catalogue", "loaners");
     for (String module :
         List.of(
             "/static/js/catalogue/material-detail.js",
@@ -471,7 +481,8 @@ class LiveSyncSectionMapParityTest {
   @Test
   void adminCatalogueSeamMaps_coverTheCatalogueAdminTopicWhitelist() throws IOException {
     Set<String> jsKeys = new LinkedHashSet<>();
-    for (String page : List.of("starmap.js", "shops.js", "admin-items.js", "p4k-report.js")) {
+    for (String page :
+        List.of("starmap.js", "shops.js", "admin-items.js", "p4k-report.js", "loaner-matrix.js")) {
       String path = "/static/js/catalogue/" + page;
       assertThat(readResource(path))
           .contains("topicClass: 'CATALOGUE_ADMIN'", "topic: 'catalogue-admin'");

@@ -60,5 +60,48 @@ tests:
               aggregate: CATALOGUE
               severity: warning
             exp_annotations:
-              summary: "Catalogue sync still running after two hours (SCWIKI)"
-              description: "The SCWIKI source sweep has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
+              summary: "Catalogue sync still running after two hours (SCWIKI / CATALOGUE)"
+              description: "The SCWIKI CATALOGUE attempt (CATALOGUE: a source sweep; LOANER_MATRIX: the RSI loaner article read) has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
+
+  - name: the RSI loaner article read active for over two hours alerts
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_attempt_active{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "1x180"
+      - series: 'basetool_catalogue_attempt_started_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "0x180"
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: CatalogueAttemptRunningTooLong
+        exp_alerts:
+          - exp_labels:
+              source: RSI
+              aggregate: LOANER_MATRIX
+              severity: warning
+            exp_annotations:
+              summary: "Catalogue sync still running after two hours (RSI / LOANER_MATRIX)"
+              description: "The RSI LOANER_MATRIX attempt (CATALOGUE: a source sweep; LOANER_MATRIX: the RSI loaner article read) has remained active for more than two hours. Inspect its durable run history and outbound request timing; avoid starting another apply while it holds the catalogue coordinator."
+
+  - name: an RSI loaner article read that ended stays silent
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_attempt_active{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "1x5 0x175"
+      - series: 'basetool_catalogue_attempt_started_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
+        values: "0x180"
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: CatalogueAttemptRunningTooLong
+        exp_alerts: []
+
+  - name: a long slice attempt other than a sweep or the loaner read stays silent
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_attempt_active{source="UEX",aggregate="ITEM_PRICE"}'
+        values: "1x180"
+      - series: 'basetool_catalogue_attempt_started_timestamp_seconds{source="UEX",aggregate="ITEM_PRICE"}'
+        values: "0x180"
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: CatalogueAttemptRunningTooLong
+        exp_alerts: []

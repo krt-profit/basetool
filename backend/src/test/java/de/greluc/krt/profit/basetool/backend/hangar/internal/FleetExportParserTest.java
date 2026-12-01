@@ -31,7 +31,6 @@ import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.testsupport.logging.LogLines;
 import java.io.IOException;
-import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -133,11 +132,11 @@ class FleetExportParserTest {
 
   @Test
   void aWellFormedUploadParsesWithoutALogLine() {
-    List<FleetExportParser.FleetImportEntry> entries =
+    FleetExportParser.FleetExport export =
         FleetExportParser.parse(
             mapper, upload("[{\"pledge_id\": 1, \"name\": \"Cutter\", \"lti\": true}]"));
 
-    assertThat(entries).hasSize(1);
+    assertThat(export.entries()).hasSize(1);
     assertThat(appender.list).isEmpty();
   }
 

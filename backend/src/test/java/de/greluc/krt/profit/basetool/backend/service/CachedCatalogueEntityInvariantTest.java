@@ -93,6 +93,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
+import lombok.RequiredArgsConstructor;
 import org.hibernate.Hibernate;
 import org.hibernate.proxy.HibernateProxy;
 import org.jetbrains.annotations.NotNull;
@@ -963,7 +964,7 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private FrequencyType trackFrequencyType(FrequencyType frequency) {
-    cleanup.push(() -> deleteRow("frequency_type", frequency.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.FREQUENCY_TYPE, frequency.getId()));
     return frequency;
   }
 
@@ -979,13 +980,13 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private JobType trackJobType(JobType jobType) {
-    cleanup.push(() -> deleteRow("job_type", jobType.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.JOB_TYPE, jobType.getId()));
     return jobType;
   }
 
   private Location newLocation() {
     UUID node = TestPlaces.visibleNode(new JdbcTemplate(dataSource));
-    cleanup.push(() -> deleteRow("starmap_object", node));
+    cleanup.push(() -> deleteRow(SeededTable.STARMAP_OBJECT, node));
     Location location = new Location();
     location.setName("G19 location " + UUID.randomUUID());
     location.setStarmapObjectId(node);
@@ -997,7 +998,7 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private Location trackLocation(Location location) {
-    cleanup.push(() -> deleteRow("location", location.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.LOCATION, location.getId()));
     return location;
   }
 
@@ -1021,7 +1022,7 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private Material trackMaterial(Material material) {
-    cleanup.push(() -> deleteRow("material", material.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.MATERIAL, material.getId()));
     return material;
   }
 
@@ -1037,7 +1038,7 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private RefiningMethod trackRefiningMethod(RefiningMethod method) {
-    cleanup.push(() -> deleteRow("refining_method", method.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.REFINING_METHOD, method.getId()));
     return method;
   }
 
@@ -1063,7 +1064,7 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private Squadron trackSquadron(Squadron squadron) {
-    cleanup.push(() -> deleteRow("org_unit", squadron.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.ORG_UNIT, squadron.getId()));
     return squadron;
   }
 
@@ -1078,11 +1079,27 @@ class CachedCatalogueEntityInvariantTest {
   }
 
   private StarSystem trackStarSystem(StarSystem starSystem) {
-    cleanup.push(() -> deleteRow("star_system", starSystem.getId()));
+    cleanup.push(() -> deleteRow(SeededTable.STAR_SYSTEM, starSystem.getId()));
     return starSystem;
   }
 
-  private void deleteRow(String table, UUID id) {
-    new JdbcTemplate(dataSource).update("DELETE FROM " + table + " WHERE id = ?", id);
+  private void deleteRow(SeededTable table, UUID id) {
+    new JdbcTemplate(dataSource).update(table.delete, id);
+  }
+
+  /** A table a test seeds committed rows into, each cleaned through a fixed delete by id. */
+  @RequiredArgsConstructor
+  private enum SeededTable {
+    FREQUENCY_TYPE("DELETE FROM frequency_type WHERE id = ?"),
+    JOB_TYPE("DELETE FROM job_type WHERE id = ?"),
+    STARMAP_OBJECT("DELETE FROM starmap_object WHERE id = ?"),
+    LOCATION("DELETE FROM location WHERE id = ?"),
+    MATERIAL("DELETE FROM material WHERE id = ?"),
+    REFINING_METHOD("DELETE FROM refining_method WHERE id = ?"),
+    ORG_UNIT("DELETE FROM org_unit WHERE id = ?"),
+    STAR_SYSTEM("DELETE FROM star_system WHERE id = ?");
+
+    /** The delete binding the row's id. */
+    private final String delete;
   }
 }

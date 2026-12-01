@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.operation.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.OperationAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -227,7 +227,7 @@ public class OperationService {
     }
     Operation saved = operationRepository.save(operation);
     auditRecorder.record(
-        AuditEventType.OPERATION_CREATED,
+        OperationAuditEventType.OPERATION_CREATED,
         operation.getId(),
         operation.getName(),
         null,
@@ -273,7 +273,7 @@ public class OperationService {
       operationPayoutService.announceCompletion(saved);
     }
     auditRecorder.record(
-        AuditEventType.OPERATION_UPDATED,
+        OperationAuditEventType.OPERATION_UPDATED,
         operation.getId(),
         operation.getName(),
         null,
@@ -298,7 +298,8 @@ public class OperationService {
 
     String deletedOperationName = operation.getName();
     operationRepository.delete(operation);
-    auditRecorder.record(AuditEventType.OPERATION_DELETED, id, deletedOperationName, null, null);
+    auditRecorder.record(
+        OperationAuditEventType.OPERATION_DELETED, id, deletedOperationName, null, null);
     log.info("Successfully deleted operation with ID: {}", id);
   }
 }

@@ -31,9 +31,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.SquadronShipOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.MyHomeLocationResponse;
@@ -87,7 +89,7 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
@@ -118,7 +120,19 @@ class HangarPageControllerMvcTest {
     UUID typeId = UUID.randomUUID();
     ShipTypeDto concept =
         new ShipTypeDto(
-            typeId, "Kraken", null, null, BigDecimal.ZERO, false, null, false, null, false, true);
+            typeId,
+            "Kraken",
+            null,
+            null,
+            BigDecimal.ZERO,
+            false,
+            null,
+            false,
+            null,
+            false,
+            true,
+            ShipTypeStatus.NOT_IN_GAME,
+            ConceptOverrideDto.AUTOMATIC);
     ShipDto ship =
         new ShipDto(
             UUID.randomUUID(),
@@ -133,7 +147,7 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
@@ -147,7 +161,7 @@ class HangarPageControllerMvcTest {
             .getContentAsString();
 
     assertThat(html)
-        .contains("data-testid=\"not-in-game\"", "Nicht im Spiel")
+        .contains("data-testid=\"type-status-not-in-game\"", "Nicht im Spiel")
         .contains("data-type=\"" + typeId + "\"", "data-type-name=\"Kraken\"")
         .doesNotContain("data-testid=\"no-longer-in-game\"");
   }
@@ -184,7 +198,7 @@ class HangarPageControllerMvcTest {
 
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(ships);
-    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES), anyTypeRef()))
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
         .thenReturn(shipTypes);
     when(backendApiClient.getCached(eq(CachedCatalog.LOCATIONS), anyTypeRef()))
         .thenReturn(locations);
@@ -195,10 +209,12 @@ class HangarPageControllerMvcTest {
         .andExpect(view().name("hangar/hangar"));
   }
 
-  /** The ship dialog's manufacturer filter offers only makers of offered ships (REQ-HANGAR-020). */
+  /**
+   * The ship dialog's manufacturer filter offers only makers of holdable ships (REQ-HANGAR-020).
+   */
   @Test
   @WithMockUser
-  void theShipDialogOffersOnlyManufacturersOfOfferedShipTypes() throws Exception {
+  void theShipDialogOffersOnlyManufacturersOfHoldableShipTypes() throws Exception {
     ManufacturerDto drake =
         new ManufacturerDto(
             UUID.randomUUID(), "Drake Interplanetary", "DRAK", null, null, null, false);
@@ -208,7 +224,7 @@ class HangarPageControllerMvcTest {
         new ShipTypeDto(UUID.randomUUID(), "Cutlass Black", drake, null, BigDecimal.ZERO, false);
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 1, List.of()));
-    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES), anyTypeRef()))
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(cutlass), 0, 1000, 1, 1, List.of()));
     when(backendApiClient.getCached(eq(CachedCatalog.MANUFACTURERS), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(weaponsOnly, drake), 0, 1000, 2, 1, List.of()));
@@ -293,7 +309,7 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     PageResponse<ShipDto> ships = new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of());
 
@@ -334,7 +350,7 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     PageResponse<ShipDto> ships = new PageResponse<>(List.of(ship), 0, 1000, 1, 1, List.of());
 
@@ -376,7 +392,7 @@ class HangarPageControllerMvcTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     PageResponse<ShipDto> ships = new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of());
 
@@ -411,7 +427,7 @@ class HangarPageControllerMvcTest {
     ShipTypeDto shipType =
         new ShipTypeDto(
             UUID.randomUUID(), "Cutlass Black", manufacturer, null, new BigDecimal("0"), false);
-    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, List.of());
+    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, 0L, List.of());
     PageResponse<SquadronShipOverviewDto> page =
         new PageResponse<>(List.of(overview), 0, 50, 12, 1, List.of());
 
@@ -448,7 +464,7 @@ class HangarPageControllerMvcTest {
   void viewSquadron_FragmentResults_RendersOnlyTheTreeFragment() throws Exception {
     ShipTypeDto shipType =
         new ShipTypeDto(UUID.randomUUID(), "Cutlass Black", null, null, new BigDecimal("0"), false);
-    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, List.of());
+    SquadronShipOverviewDto overview = new SquadronShipOverviewDto(shipType, 3L, 1L, 0L, List.of());
     PageResponse<SquadronShipOverviewDto> page =
         new PageResponse<>(List.of(overview), 0, 50, 1, 1, List.of());
     when(backendApiClient.get(eq("/api/v1/hangar/squadron-overview?page=0&size=50"), anyTypeRef()))

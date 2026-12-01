@@ -462,3 +462,8 @@ declare const SC_MSG: KrtI18nDict;
 
 /** Injected by the page bootstrap (declared in sync-reports.html). */
 declare const SYNC_MSG: KrtI18nDict;
+
+/** Injected by the page bootstrap (declared in loaner-matrix.html). */
+declare const LOANER_MATRIX_MSG: KrtI18nDict;
+/** Injected by the page bootstrap (declared in loaner-matrix.html). */
+declare const LOANER_MATRIX_CONFLICT: KrtConflictStrings;

@@ -23,14 +23,18 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeLoanerBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerForm;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipDataLoaners;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeForm;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages.CompleteCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import java.util.ArrayList;
@@ -55,8 +59,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * Spring MVC controller for the ship-data admin page ({@code /ship-data}): the manufacturer and
- * ship-type catalogs including hidden entries, visibility toggles, and a squadron-wide reset of
- * every ship's {@code fitted} flag.
+ * ship-type catalogs including hidden entries with the column „Loaner", visibility toggles, and a
+ * squadron-wide reset of every ship's {@code fitted} flag; the concept-ship override is {@link
+ * ShipTypeConceptOverrideRelayController}.
  */
 @Controller
 @UsesLayoutModel
@@ -68,11 +73,38 @@ public class ShipDataPageController {
   /** The page path, also the base of the pagination links. */
   private static final String PATH = "/ship-data";
 
+  /** The fragment value of the administrators' banner „Loaner-Matrix wartet" alone. */
+  private static final String LOANER_BANNER_FRAGMENT = "loaner-banner";
+
+  /** The fragment value of the manufacturer table alone. */
+  private static final String MANUFACTURERS_FRAGMENT = "manufacturers";
+
+  /** The section name of the page's catalogue reads in the fallback log line. */
+  private static final String SECTION = "ship-data";
+
+  /** The model attribute of the error key a failed catalogue read sets. */
+  private static final String ERROR_ATTRIBUTE = "error";
+
+  /** The error key a failed catalogue read sets. */
+  private static final String LOAD_ERROR = "error.shipdata.load";
+
+  /** The model attribute of the column „Loaner". */
+  private static final String LOANERS = "loaners";
+
   /** Reads and writes the manufacturer and ship-type catalogues. */
   private final CatalogueBackendClient catalogueClient;
 
   /** Reads the displayed page of the paginated catalogue list. */
   private final CatalogueListBackendClient listClient;
+
+  /** Reads the waiting loaner matrix revision for the administrators' banner. */
+  private final LoanerMatrixBackendClient loanerMatrixClient;
+
+  /** Reads the loaner pairs of the column „Loaner", shaped by the viewer's role. */
+  private final ShipTypeLoanerBackendClient loanerClient;
+
+  /** Tells whether the viewer is an administrator, who alone sees the banner. */
+  private final FrontendAuthHelperService authHelper;
 
   /**
    * Renders one page of the ship types, narrowed by a server-side name search, and the complete
@@ -80,14 +112,16 @@ public class ShipDataPageController {
    *
    * <p>A backend failure sets an error key; a page walk that hits its safety cap sets {@code
    * catalogTruncated} so the template warns (REQ-ADMIN-002). The results fragment loads the ship
-   * type page only.
+   * type page only, the manufacturers fragment the manufacturers only.
    *
    * @param query ship-type name fragment to search for, may be {@code null}
    * @param page zero-based ship-type page index, may be {@code null}
    * @param size ship-type page size out of 25, 50 and 100, may be {@code null}
-   * @param fragment {@code results} to render only the swapped ship-type list fragment
+   * @param fragment {@code results} to render only the swapped ship-type list fragment, {@code
+   *     manufacturers} only the manufacturer table, {@code loaner-banner} only the administrators'
+   *     banner
    * @param model Thymeleaf model populated with both forms, both lists and the optional error key
-   * @return the {@code ship-data} view, or its ship-type results fragment
+   * @return the {@code ship-data} view, or its ship-type results, manufacturer or banner fragment
    */
   @NotNull
   @GetMapping
@@ -102,13 +136,23 @@ public class ShipDataPageController {
     CatalogueListPaging paging = CatalogueListPaging.of(page, size, query);
     paging.addTo(model, "shipTypes", paging.orEmpty(null), PATH);
     model.addAttribute("shipTypes", List.of());
-    boolean resultsOnly = CatalogueListPaging.wantsResults(fragment);
-    if (resultsOnly) {
-      if (!SectionFallback.run(log, "ship-data", () -> addShipTypePage(model, paging))) {
-        model.addAttribute("error", "error.shipdata.load");
+    if (LOANER_BANNER_FRAGMENT.equals(fragment)) {
+      addLoanerBanner(model);
+      return "catalogue/ship-data :: loanerBanner";
+    }
+    if (CatalogueListPaging.wantsResults(fragment)) {
+      if (!SectionFallback.run(log, SECTION, () -> addShipTypePage(model, paging))) {
+        model.addAttribute(ERROR_ATTRIBUTE, LOAD_ERROR);
       }
       return "catalogue/ship-data :: shipTypesResults";
     }
+    if (MANUFACTURERS_FRAGMENT.equals(fragment)) {
+      if (!SectionFallback.run(log, SECTION, () -> addManufacturers(model))) {
+        model.addAttribute(ERROR_ATTRIBUTE, LOAD_ERROR);
+      }
+      return "catalogue/ship-data :: manufacturersResults";
+    }
+    addLoanerBanner(model);
 
     if (!model.containsAttribute("manufacturerForm")) {
       model.addAttribute("manufacturerForm", new ManufacturerForm("", "", "", "", ""));
@@ -117,15 +161,31 @@ public class ShipDataPageController {
       model.addAttribute("shipTypeForm", new ShipTypeForm("", null, ""));
     }
 
-    if (!SectionFallback.run(log, "ship-data", () -> addCatalogs(model, paging))) {
-      model.addAttribute("error", "error.shipdata.load");
+    if (!SectionFallback.run(log, SECTION, () -> addCatalogs(model, paging))) {
+      model.addAttribute(ERROR_ATTRIBUTE, LOAD_ERROR);
     }
 
     return "catalogue/ship-data";
   }
 
   /**
-   * Adds the displayed ship-type page.
+   * Adds the waiting loaner matrix revision for an administrator's banner (REQ-HANGAR-033); a
+   * member sees no banner, and an unreachable backend shows none.
+   *
+   * @param model the ship-data model
+   */
+  private void addLoanerBanner(@NotNull Model model) {
+    model.addAttribute(
+        AdminLoanerMatrixPageController.WAITING,
+        authHelper.isAdmin()
+            ? SectionFallback.load(log, "loaner-waiting", loanerMatrixClient::waiting, null)
+            : null);
+  }
+
+  /**
+   * Adds the displayed ship-type page and its column „Loaner" from one read of the pairs
+   * (REQ-ADMIN-001); a failed pair read leaves the column unavailable, which the list warns about
+   * (REQ-ADMIN-002).
    *
    * @param model the ship-data model
    * @param paging the requested page, size and search
@@ -135,6 +195,13 @@ public class ShipDataPageController {
         paging.orEmpty(listClient.shipTypes(paging.query(), paging.page(), paging.size()));
     paging.addTo(model, "shipTypes", shipTypesPage, PATH);
     model.addAttribute("shipTypes", shipTypesPage.content());
+    model.addAttribute(
+        LOANERS,
+        SectionFallback.load(
+            log,
+            "ship-data-loaners",
+            () -> ShipDataLoaners.of(loanerClient.pairs()),
+            ShipDataLoaners.UNAVAILABLE));
   }
 
   /**
@@ -146,12 +213,7 @@ public class ShipDataPageController {
    */
   private void addCatalogs(@NotNull Model model, @NotNull CatalogueListPaging paging) {
     addShipTypePage(model, paging);
-
-    CompleteCatalog<ManufacturerDto> manufacturersCatalog =
-        CatalogPages.fetchAll(catalogueClient::manufacturerPage);
-    List<ManufacturerDto> manufacturers = new ArrayList<>(manufacturersCatalog.items());
-    manufacturers.sort(Comparator.comparing(ManufacturerDto::name, String.CASE_INSENSITIVE_ORDER));
-    model.addAttribute("manufacturers", manufacturers);
+    boolean manufacturersTruncated = addManufacturers(model);
 
     CompleteCatalog<ShipTypeDto> shipTypesCatalog =
         CatalogPages.fetchAll(catalogueClient::shipTypePage);
@@ -163,8 +225,22 @@ public class ShipDataPageController {
             .sorted(String.CASE_INSENSITIVE_ORDER)
             .toList());
 
-    model.addAttribute(
-        "catalogTruncated", manufacturersCatalog.truncated() || shipTypesCatalog.truncated());
+    model.addAttribute("catalogTruncated", manufacturersTruncated || shipTypesCatalog.truncated());
+  }
+
+  /**
+   * Adds every manufacturer, hidden ones included, sorted by name (REQ-ADMIN-001).
+   *
+   * @param model the ship-data model
+   * @return {@code true} when the page walk hit its safety cap, so the list is incomplete
+   */
+  private boolean addManufacturers(@NotNull Model model) {
+    CompleteCatalog<ManufacturerDto> catalog =
+        CatalogPages.fetchAll(catalogueClient::manufacturerPage);
+    List<ManufacturerDto> manufacturers = new ArrayList<>(catalog.items());
+    manufacturers.sort(Comparator.comparing(ManufacturerDto::name, String.CASE_INSENSITIVE_ORDER));
+    model.addAttribute("manufacturers", manufacturers);
+    return catalog.truncated();
   }
 
   /**

@@ -197,7 +197,8 @@ public class ScWikiScheduler {
               CATEGORY,
               ITEM_PRICE,
               REFINING_METHOD,
-              REFINERY_YIELD ->
+              REFINERY_YIELD,
+              LOANER_MATRIX ->
               throw new IllegalArgumentException("Unsupported SC Wiki catalogue slice");
         };
     if (!enabled) {

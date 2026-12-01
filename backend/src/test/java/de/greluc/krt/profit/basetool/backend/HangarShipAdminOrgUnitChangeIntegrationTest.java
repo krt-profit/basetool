@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -125,7 +126,7 @@ class HangarShipAdminOrgUnitChangeIntegrationTest {
         .andExpect(jsonPath("$.owningOrgUnitVersion").value(1));
 
     assertThat(unitOf(ship)).isEqualTo(membersCommand.getId());
-    AuditEvent event = onlyEvent(AuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED);
+    AuditEvent event = onlyEvent(HangarAuditEventType.HANGAR_SHIP_ORG_UNIT_CHANGED);
     assertThat(event.getActorUserId()).isEqualTo(admin.getId());
     assertThat(event.getSubjectId()).isEqualTo(ship);
     assertThat(event.getTargetUserId()).isEqualTo(member.getId());
@@ -247,7 +248,7 @@ class HangarShipAdminOrgUnitChangeIntegrationTest {
     assertThat(notice.contextRecipientUserId()).isEqualTo(member.getId());
     assertThat(notice.renderParams()).containsEntry("count", "2");
 
-    AuditEvent event = onlyEvent(AuditEventType.HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED);
+    AuditEvent event = onlyEvent(HangarAuditEventType.HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED);
     assertThat(event.getActorUserId()).isEqualTo(admin.getId());
     assertThat(event.getTargetUserId()).isEqualTo(member.getId());
     assertThat(event.getDetails()).contains("changed=2").doesNotContain("Alpha");

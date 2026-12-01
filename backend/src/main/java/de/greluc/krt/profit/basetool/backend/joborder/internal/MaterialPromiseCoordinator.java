@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.JobOrderAuditEventType;
 import de.greluc.krt.profit.basetool.backend.inventory.api.OrderMaterialScope;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderAuditLabel;
@@ -281,7 +282,7 @@ public class MaterialPromiseCoordinator {
     double previous = claim.getAmount();
     claim.setAmount(0.0);
     claim.setEndedAt(Instant.now());
-    record(claim, reason, previous, 0.0, null, AuditEventType.JOB_ORDER_CLAIM_WITHDRAWN);
+    record(claim, reason, previous, 0.0, null, JobOrderAuditEventType.JOB_ORDER_CLAIM_WITHDRAWN);
   }
 
   /**
@@ -315,7 +316,13 @@ public class MaterialPromiseCoordinator {
       double previous,
       double creditDelta,
       @Nullable UUID creditId) {
-    record(claim, reason, previous, creditDelta, creditId, AuditEventType.JOB_ORDER_CLAIM_UPSERTED);
+    record(
+        claim,
+        reason,
+        previous,
+        creditDelta,
+        creditId,
+        JobOrderAuditEventType.JOB_ORDER_CLAIM_UPSERTED);
   }
 
   private void record(

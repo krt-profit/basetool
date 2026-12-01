@@ -20,12 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -41,21 +43,26 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Merges a ship type created a second time into the ship type of the same game ship (REQ-DATA-042):
  * every module's references move onto the survivor, the survivor takes the source identities it
- * lacks, the merged id stays resolvable through a redirect, and both rows are kept as JSON.
+ * lacks, the merged id stays resolvable through a redirect, and both rows are kept as JSON. A merge
+ * is a loaner catalogue trigger (REQ-HANGAR-041): it takes the loaner-grants lock before any row,
+ * and once the references moved, the matrix's concept marks and the members' loaners follow.
  */
 @Service
 @RequiredArgsConstructor
 class ShipTypeMergeService {
 
   private final ShipTypeRepository shipTypes;
+  private final LoanerGrantsLock grantsLock;
   private final ShipTypeRedirectRepository redirects;
   private final List<ShipTypeReassignmentParticipant> participants;
+  private final LoanerMatrixApplications loanerMatrix;
   private final AuditRecorder auditRecorder;
 
   /**
    * Merges one ship type into another inside the caller's transaction. A row that holds a P4K GUID
    * is merged away only when the evidence is that its record left the catalogue; otherwise its
-   * record's identity stays with it (REQ-P4K-007).
+   * record's identity stays with it (REQ-P4K-007). The caller then holds the loaner-grants lock for
+   * the rest of its transaction.
    *
    * @param retiredId the ship type to merge away
    * @param survivorId the ship type that stays
@@ -74,6 +81,7 @@ class ShipTypeMergeService {
     if (retiredId.equals(survivorId)) {
       return false;
     }
+    grantsLock.lock();
     List<ShipType> locked = shipTypes.lockMergeRows(List.of(retiredId, survivorId));
     ShipType retired = find(locked, retiredId);
     ShipType survivor = find(locked, survivorId);
@@ -99,14 +107,16 @@ class ShipTypeMergeService {
         survivorId,
         snapshot,
         leftUex == null || leftUex.equals(survivor.getUexVehicleId()) ? null : leftUex);
+    LoanerGrantOutcome loaners = loanerMatrix.shipTypesMerged();
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SHIP_TYPE_MERGED,
+        CatalogueAuditEventType.CATALOGUE_SHIP_TYPE_MERGED,
         survivorId,
         survivor.getName(),
         null,
-        AuditDetails.of("retiredShipType", retiredId)
-            .with("reason", reason.name())
-            .with("references", references));
+        loaners.addTo(
+            AuditDetails.of("retiredShipType", retiredId)
+                .with("reason", reason.name())
+                .with("references", references)));
     return true;
   }
 

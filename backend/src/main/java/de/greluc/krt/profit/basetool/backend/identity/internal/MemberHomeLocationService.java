@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.identity.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedLocations;
@@ -30,9 +30,14 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -41,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Reads and writes a member's profile setting "my home location" (REQ-PATCH-030…032): the member
  * chooses from the curated home locations, and a patch-change relocation overwrites the choice.
- * Every change is audited as {@link AuditEventType#HOME_LOCATION_PREFERENCE_SET}.
+ * Every change is audited as {@link PatchChangeAuditEventType#HOME_LOCATION_PREFERENCE_SET}.
  */
 @Service
 @RequiredArgsConstructor
@@ -105,6 +110,19 @@ public class MemberHomeLocationService implements HomeLocationPreference {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull @Unmodifiable Map<UUID, UUID> homeLocationsOf(@NotNull Collection<UUID> members) {
+    if (members.isEmpty()) {
+      return Map.of();
+    }
+    return repository.findAllById(Set.copyOf(members)).stream()
+        .filter(row -> row.getLocationId() != null)
+        .collect(
+            Collectors.toUnmodifiableMap(
+                MemberHomeLocation::getId, MemberHomeLocation::getLocationId));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public void followRelocation(@NotNull UUID member, @NotNull UUID locationId) {
     if (repository.follow(member, locationId) > 0) {
       recordChange(
@@ -142,7 +160,7 @@ public class MemberHomeLocationService implements HomeLocationPreference {
       @NotNull String locationName,
       @NotNull HomeLocationPreferenceSource source) {
     auditRecorder.record(
-        AuditEventType.HOME_LOCATION_PREFERENCE_SET,
+        PatchChangeAuditEventType.HOME_LOCATION_PREFERENCE_SET,
         member,
         null,
         member,

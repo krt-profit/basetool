@@ -30,9 +30,14 @@ import java.util.List;
  * @param duplicateCount how many entries were already in the hangar
  * @param skippedShips the names of the skipped entries
  * @param duplicateShips the names of the duplicate entries
- * @param updatedCount how many matched ships took a new production status or pledge data
+ * @param updatedCount how many matched ships were newly locked to Pledge or took new pledge data
  * @param ambiguousShips the names that may mean several ships, with the ships to choose from
  *     (REQ-HANGAR-019)
+ * @param possibleLoaners the entries of a CCU Game Fleetview upload set aside as possible loaners
+ *     (REQ-HANGAR-015)
+ * @param formerLoaners the member's import-locked ships without a pledge id that are probably
+ *     former loaners
+ * @param loanersAdded the names of the loaner types the import's reconcile added
  */
 @DtoMirror
 public record FleetviewImportResponseDto(
@@ -42,4 +47,7 @@ public record FleetviewImportResponseDto(
     List<String> skippedShips,
     List<String> duplicateShips,
     int updatedCount,
-    List<AmbiguousShipDto> ambiguousShips) {}
+    List<AmbiguousShipDto> ambiguousShips,
+    List<PossibleLoanerDto> possibleLoaners,
+    List<ShipDto> formerLoaners,
+    List<String> loanersAdded) {}

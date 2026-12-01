@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.admin.api.events;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -29,20 +30,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The notices that tell a member somebody else changed their hangar or blueprints in bulk or on
- * their behalf (REQ-HANGAR-007, -008), built from scalars so they can be delivered after the
- * commit.
+ * The notices that tell a member somebody else or the catalogue changed their hangar or blueprints
+ * in bulk or on their behalf (REQ-HANGAR-007, -008, -030, -043), built from scalars so they can be
+ * delivered after the commit.
  */
 public final class HangarNotices {
-
-  /** Loose entity-type tag of the notices about one mission. */
-  public static final String MISSION_ENTITY_TYPE = "MISSION";
 
   /** Loose entity-type tag of the hangar notices; the entity id is the member. */
   public static final String HANGAR_ENTITY_TYPE = "HANGAR";
 
   /** Loose entity-type tag of the blueprint notices; the entity id is the member. */
   public static final String BLUEPRINT_ENTITY_TYPE = "PERSONAL_BLUEPRINTS";
+
+  /** What separates the ship type names a notice lists in one parameter. */
+  private static final String NAME_SEPARATOR = ", ";
 
   private HangarNotices() {}
 
@@ -54,44 +55,6 @@ public final class HangarNotices {
         .entityType(entityType)
         .entityId(memberId)
         .contextRecipientUserId(memberId);
-  }
-
-  /**
-   * A ship assigned to a unit of a mission that is not finished was deleted.
-   *
-   * @param missionId the mission, the {@code MISSION_LEADERSHIP} selector input
-   * @param responsibleId the unit's responsible member, or {@code null}
-   * @param shipType the ship's type name (never the ship's own name)
-   * @param missionName the mission's name
-   * @param unitName the unit's name
-   * @param actor who deleted the ship
-   * @return the event
-   */
-  @NotNull
-  public static NoticeEvent shipDeleted(
-      @NotNull UUID missionId,
-      @Nullable UUID responsibleId,
-      @Nullable String shipType,
-      @Nullable String missionName,
-      @Nullable String unitName,
-      @NotNull ActorRef actor) {
-    Map<String, String> params = new LinkedHashMap<>();
-    params.put("shipType", name(shipType));
-    params.put("mission", name(missionName));
-    params.put("unit", name(unitName));
-    return NoticeEvent.builder()
-        .eventType(NotificationEventType.HANGAR_SHIP_DELETED_FROM_MISSION)
-        .actorSub(actor.id())
-        .entityType(MISSION_ENTITY_TYPE)
-        .entityId(missionId)
-        .contextMissionId(missionId)
-        .contextRecipientUserId(responsibleId)
-        .renderParams(params)
-        .build();
-  }
-
-  private static String name(@Nullable String value) {
-    return value == null || value.isBlank() ? ActorRef.UNKNOWN_NAME : value.trim();
   }
 
   /**
@@ -117,11 +80,15 @@ public final class HangarNotices {
   }
 
   /**
-   * An admin added, changed, deleted or changed the org unit of a ship in a member's hangar.
+   * An admin added, changed, deleted or changed the org unit of a ship or a loaner in a member's
+   * hangar. The leading coded {@code kindCode} picks the loaner wording for a loaner
+   * (REQ-HANGAR-008, REQ-HANGAR-042).
    *
    * @param memberId the hangar's owner, the single recipient
-   * @param changeCode {@code ADDED}, {@code UPDATED}, {@code DELETED} or {@code ORG_UNIT_CHANGED}
+   * @param changeCode {@code ADDED}, {@code UPDATED}, {@code DELETED}, {@code ORG_UNIT_CHANGED}, or
+   *     for a loaner {@code HIDDEN} or {@code SHOWN} (REQ-HANGAR-044)
    * @param shipType the ship's type name
+   * @param kindCode {@code SHIP} or {@code LOANER}, the name of the row's {@code ShipKind}
    * @param actor the admin
    * @return the event
    */
@@ -130,8 +97,10 @@ public final class HangarNotices {
       @NotNull UUID memberId,
       @NotNull String changeCode,
       @NotNull String shipType,
+      @NotNull String kindCode,
       @NotNull ActorRef actor) {
     Map<String, String> params = new LinkedHashMap<>();
+    params.put("kindCode", kindCode);
     params.put("actor", actor.name());
     params.put("changeCode", changeCode);
     params.put("shipType", shipType);
@@ -186,6 +155,144 @@ public final class HangarNotices {
             actor)
         .renderParams(params)
         .build();
+  }
+
+  /**
+   * An admin hid or showed several loaners of a member in one action (REQ-HANGAR-008,
+   * REQ-HANGAR-044).
+   *
+   * @param memberId the loaners' holder, the single recipient
+   * @param changeCode {@code HIDDEN} or {@code SHOWN}
+   * @param count how many of their loaners changed
+   * @param actor the admin
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent loanersVisibilityChanged(
+      @NotNull UUID memberId, @NotNull String changeCode, long count, @NotNull ActorRef actor) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("actor", actor.name());
+    params.put("changeCode", changeCode);
+    params.put("count", Long.toString(count));
+    return builder(
+            NotificationEventType.HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
+            HANGAR_ENTITY_TYPE,
+            memberId,
+            actor)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * A catalogue trigger made ship types the member holds concept ships, whose ships it set to
+   * {@code PLEDGE} and whose fitted marks it cleared, or flight ready, or gave or took loaners
+   * (REQ-HANGAR-030, REQ-HANGAR-036). The {@code markCode} says which lists the notice names: the
+   * types' part {@code CONCEPT_SHIP}, {@code FLIGHT_READY} or {@code BOTH} and the loaners' part
+   * {@code LOANERS_ADDED}, {@code LOANERS_REMOVED} or {@code LOANERS}, joined by {@code _} when the
+   * notice carries both parts.
+   *
+   * @param memberId the hangar's owner, the single recipient
+   * @param conceptShips the names of the member's types now concept ships, in display order
+   * @param flightReady the names of the member's types now flight ready, in display order
+   * @param loanersAdded the names of the loaner types the member newly holds, in display order
+   * @param loanersRemoved the names of the loaner types the member no longer holds, in display
+   *     order
+   * @param actor who started the trigger
+   * @return the event
+   * @throws IllegalArgumentException when every list is empty
+   */
+  @NotNull
+  public static NoticeEvent hangarChangedByCatalogue(
+      @NotNull UUID memberId,
+      @NotNull Collection<String> conceptShips,
+      @NotNull Collection<String> flightReady,
+      @NotNull Collection<String> loanersAdded,
+      @NotNull Collection<String> loanersRemoved,
+      @NotNull ActorRef actor) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("markCode", markCode(conceptShips, flightReady, loanersAdded, loanersRemoved));
+    params.put("conceptShips", String.join(NAME_SEPARATOR, conceptShips));
+    params.put("flightReady", String.join(NAME_SEPARATOR, flightReady));
+    params.put("loanersAdded", String.join(NAME_SEPARATOR, loanersAdded));
+    params.put("loanersRemoved", String.join(NAME_SEPARATOR, loanersRemoved));
+    return builder(
+            NotificationEventType.HANGAR_CHANGED_BY_CATALOGUE, HANGAR_ENTITY_TYPE, memberId, actor)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * A reconcile outside the member's own import gave the member loaners of types they own ships of
+   * that an import locked and that carry no pledge id, probably loaners an earlier import created
+   * as ships (REQ-HANGAR-043).
+   *
+   * @param memberId the hangar's owner, the single recipient
+   * @param loanerTypes the names of those loaner types, in display order
+   * @param actor who started the reconcile
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent possibleFormerLoaners(
+      @NotNull UUID memberId, @NotNull Collection<String> loanerTypes, @NotNull ActorRef actor) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("loanerTypes", String.join(NAME_SEPARATOR, loanerTypes));
+    return builder(
+            NotificationEventType.HANGAR_POSSIBLE_FORMER_LOANERS,
+            HANGAR_ENTITY_TYPE,
+            memberId,
+            actor)
+        .renderParams(params)
+        .build();
+  }
+
+  /**
+   * Names which lists a catalogue notice carries.
+   *
+   * @param conceptShips the types now concept ships
+   * @param flightReady the types now flight ready
+   * @param loanersAdded the loaner types newly held
+   * @param loanersRemoved the loaner types no longer held
+   * @return the types' part, the loaners' part, or both joined by {@code _}
+   * @throws IllegalArgumentException when every list is empty
+   */
+  @NotNull
+  private static String markCode(
+      @NotNull Collection<String> conceptShips,
+      @NotNull Collection<String> flightReady,
+      @NotNull Collection<String> loanersAdded,
+      @NotNull Collection<String> loanersRemoved) {
+    String types = part(conceptShips, flightReady, "CONCEPT_SHIP", "FLIGHT_READY", "BOTH");
+    String loaners =
+        part(loanersAdded, loanersRemoved, "LOANERS_ADDED", "LOANERS_REMOVED", "LOANERS");
+    if (types == null) {
+      if (loaners == null) {
+        throw new IllegalArgumentException("A catalogue notice names at least one ship type");
+      }
+      return loaners;
+    }
+    return loaners == null ? types : types + "_" + loaners;
+  }
+
+  /**
+   * Names which of two lists a part of a catalogue notice carries.
+   *
+   * @param first the first list
+   * @param second the second list
+   * @param onlyFirst the part's name when only the first list has names
+   * @param onlySecond the part's name when only the second list has names
+   * @param both the part's name when both have names
+   * @return the part's name, or {@code null} when both lists are empty
+   */
+  private static @Nullable String part(
+      @NotNull Collection<String> first,
+      @NotNull Collection<String> second,
+      @NotNull String onlyFirst,
+      @NotNull String onlySecond,
+      @NotNull String both) {
+    if (first.isEmpty()) {
+      return second.isEmpty() ? null : onlySecond;
+    }
+    return second.isEmpty() ? onlyFirst : both;
   }
 
   /**

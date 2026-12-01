@@ -19,39 +19,15 @@
 
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
-import java.util.List;
-import java.util.Map;
+import de.greluc.krt.profit.basetool.testsupport.e2e.E2eStackSeed;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The roles each account of {@code realm-export.e2e.json} holds in the backend's {@code user_roles}
- * (REQ-SEC-088); the realm itself carries no application role. {@code test-norole} holds none.
+ * Signs the accounts of {@link E2eStackSeed#ACCOUNT_ROLES} in and stores their roles in the
+ * backend's {@code user_roles} (REQ-SEC-088), with the passwords {@code realm-export.e2e.json}
+ * gives them.
  */
 final class E2eUserRoles {
-
-  private static final String KRT_MEMBER = "KRT_MEMBER";
-
-  /** Role codes by Keycloak username; an account missing here holds no role. */
-  static final Map<String, List<String>> ROLES =
-      Map.ofEntries(
-          Map.entry("test-admin", List.of("ADMIN", KRT_MEMBER)),
-          Map.entry("test-officer", List.of(KRT_MEMBER)),
-          Map.entry("test-member", List.of(KRT_MEMBER)),
-          Map.entry("test-order-writer", List.of(KRT_MEMBER)),
-          Map.entry("test-order-reader", List.of(KRT_MEMBER)),
-          Map.entry("test-sk", List.of(KRT_MEMBER)),
-          Map.entry("test-none", List.of(KRT_MEMBER)),
-          Map.entry("test-both", List.of(KRT_MEMBER)),
-          Map.entry("test-bereich", List.of(KRT_MEMBER)),
-          Map.entry("test-bank-employee", List.of("BANK_EMPLOYEE", KRT_MEMBER)),
-          Map.entry("test-bank-management", List.of("BANK_MANAGEMENT", KRT_MEMBER)),
-          Map.entry("test-bank-member", List.of("BANK_EMPLOYEE", KRT_MEMBER)),
-          Map.entry("test-appoint-bl", List.of(KRT_MEMBER)),
-          Map.entry("test-appoint-tgt", List.of(KRT_MEMBER)),
-          Map.entry("test-exchange", List.of(KRT_MEMBER)),
-          Map.entry("test-exchange-2", List.of(KRT_MEMBER)),
-          Map.entry("test-exchange-3", List.of(KRT_MEMBER)),
-          Map.entry("test-exchange-departed", List.of(KRT_MEMBER)));
 
   private E2eUserRoles() {}
 
@@ -71,7 +47,7 @@ final class E2eUserRoles {
    * @param seeder the seeder that signs the accounts in and writes {@code user_roles}
    */
   static void seed(BackendSeeder seeder) {
-    ROLES.forEach(
+    E2eStackSeed.ACCOUNT_ROLES.forEach(
         (username, roles) -> seeder.grantStoredRoles(username, password(username), roles));
   }
 }

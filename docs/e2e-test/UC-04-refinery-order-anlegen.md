@@ -15,7 +15,7 @@ Authentifizierter User mit IRIDIUM-Mitgliedschaft.
 - Eingeloggte Session (UC-01).
 - IRIDIUM-Mitgliedschaft geseedet (`ensureIridiumMembership`).
 - Ein RAW-Eingangsmaterial geseedet (`createRefineryMaterial`, `isManualRawMaterial=true`).
-- UEX-Katalog per JDBC geseedet (`seedCatalog`): eine refinery-fähige Location „E2E Refinery Hub" und eine Refining Method „E2E Refining Method".
+- UEX-Katalog per JDBC geseedet (`uex-catalog-seed.sql`): eine refinery-fähige Location „E2E Refinery Hub" und eine Refining Method „E2E Refining Method".
 
 ## Auslöser
 

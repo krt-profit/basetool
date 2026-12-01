@@ -24,11 +24,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDto;
 import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Data transfer record carrying Ship payload.
+ * Data transfer record carrying Ship payload; a list projection replaces the per-page fields with
+ * the {@code with…} copies Lombok generates.
  *
  * @param id the ship's id
  * @param name the ship's own name, or {@code null}
@@ -40,14 +41,20 @@ import org.jetbrains.annotations.Nullable;
  * @param owningSquadron the owning org unit, or {@code null} for none
  * @param version the row version, echoed on an edit of the ship's fields
  * @param owningOrgUnitVersion the unit counter, echoed on an org-unit change (ADR-0258)
- * @param productionStatus the imported RSI production status, or {@code null} when none was
- *     imported
  * @param pledge the imported pledge data, or {@code null} when none was imported or the caller is
  *     neither the owner nor an admin (REQ-HANGAR-015)
  * @param origin the ship's origin, or {@code null} when the caller is neither the owner nor an
  *     admin (REQ-HANGAR-017)
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023); set on an
  *     admin's view of a member's hangar, {@code false} everywhere else
+ * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035); every caller sees
+ *     it, since a loaner carries no pledge data or origin to withhold
+ * @param loanerLinks how the entry relates to the member's loaners (REQ-HANGAR-042); set on the
+ *     lists of „Meine Schiffe" and the admin member hangar for a loaner and a granting ship, {@code
+ *     null} everywhere else
+ * @param loanerHidden whether the entry is a loaner its holder hid (REQ-HANGAR-044); set on the
+ *     lists of „Meine Schiffe" and the admin member hangar, {@code false} everywhere else, where a
+ *     hidden loaner is never offered
  */
 public record ShipDto(
     UUID id,
@@ -60,33 +67,9 @@ public record ShipDto(
     @Nullable SquadronReferenceDto owningSquadron,
     Long version,
     long owningOrgUnitVersion,
-    @Nullable ShipProductionStatus productionStatus,
     @Nullable ShipPledgeDto pledge,
     @Nullable ShipOriginDto origin,
-    boolean relocationPending) {
-
-  /**
-   * Returns a copy of this projection with {@link #relocationPending} replaced.
-   *
-   * @param pending whether a pending relocation locks the ship
-   * @return a copy of this DTO carrying {@code pending}
-   */
-  @NotNull
-  public ShipDto withRelocationPending(boolean pending) {
-    return new ShipDto(
-        id,
-        name,
-        shipType,
-        insurance,
-        location,
-        fitted,
-        owner,
-        owningSquadron,
-        version,
-        owningOrgUnitVersion,
-        productionStatus,
-        pledge,
-        origin,
-        pending);
-  }
-}
+    @With boolean relocationPending,
+    boolean loaner,
+    @With @Nullable ShipLoanerLinksDto loanerLinks,
+    @With boolean loanerHidden) {}

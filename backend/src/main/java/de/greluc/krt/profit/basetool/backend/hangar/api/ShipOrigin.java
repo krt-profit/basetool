@@ -20,8 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 /**
- * Whether a ship was pledged, bought in-game, or is of unknown origin (REQ-HANGAR-017). A wipe can
- * remove only {@link #IN_GAME} ships; {@link #UNKNOWN} counts like {@link #PLEDGE} there.
+ * Whether a ship was pledged, bought in-game, or is of unknown origin (REQ-HANGAR-017), or is a
+ * loaner the system keeps (REQ-HANGAR-035). A wipe can remove only {@link #IN_GAME} ships; {@link
+ * #UNKNOWN} counts like {@link #PLEDGE} there.
  */
 public enum ShipOrigin {
   /** Bought with real money on the RSI website; survives every wipe. */
@@ -29,7 +30,9 @@ public enum ShipOrigin {
   /** Bought with in-game currency; a wipe can remove it. */
   IN_GAME,
   /** Not chosen yet; treated like a pledge. */
-  UNKNOWN;
+  UNKNOWN,
+  /** A loaner the member's ships grant; only the reconciler sets it, and it never changes. */
+  LOANER;
 
   /**
    * Whether an owner may choose this origin for a new ship in the web form, which offers only the
@@ -38,7 +41,10 @@ public enum ShipOrigin {
    * @return {@code true} for {@link #PLEDGE} and {@link #IN_GAME}
    */
   public boolean isChoice() {
-    return this != UNKNOWN;
+    return switch (this) {
+      case PLEDGE, IN_GAME -> true;
+      case UNKNOWN, LOANER -> false;
+    };
   }
 
   /**

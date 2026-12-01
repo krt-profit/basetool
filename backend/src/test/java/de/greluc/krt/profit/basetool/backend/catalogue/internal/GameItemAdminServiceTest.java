@@ -25,8 +25,8 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductService;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
@@ -278,7 +278,7 @@ class GameItemAdminServiceTest {
             null,
             null,
             null,
-            AuditEventType.CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED,
+            CatalogueAuditEventType.CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED,
             null,
             PageRequest.of(0, 50))
         .getContent()

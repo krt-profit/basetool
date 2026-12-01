@@ -203,8 +203,15 @@ public final class ExchangeMetricNames {
       "basetool.exchange.job.order.dirty.oldest.age";
 
   /**
+   * Counter {@code basetool_exchange_hangar_reads_total{client_id,route}} — hangar reads served
+   * through the exchange, by registered client and hangar route (REQ-XCH-017, REQ-XCH-058,
+   * REQ-XCH-059, REQ-OBS-011).
+   */
+  public static final String EXCHANGE_HANGAR_READS = "basetool.exchange.hangar.reads";
+
+  /**
    * Tag key: the bank route on {@link #EXCHANGE_BANK_READS}, the job-order route on {@link
-   * #EXCHANGE_JOB_ORDER_READS}.
+   * #EXCHANGE_JOB_ORDER_READS}, the hangar route on {@link #EXCHANGE_HANGAR_READS}.
    */
   public static final String TAG_ROUTE = "route";
 

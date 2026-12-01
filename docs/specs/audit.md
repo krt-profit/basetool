@@ -1,6 +1,6 @@
 # Activity audit logs — the unified admin audit trail
 
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-08.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
 
 Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-BANK-012),
 [`observability.md`](observability.md) (the log-stream PII rule), [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md).
@@ -318,7 +318,9 @@ web, naming its client (REQ-AUDIT-005):
 - **Hangar** (`Ship`, `AuditDomain.HANGAR`, every channel — web, app and the exchange) — ship
   create (`HANGAR_SHIP_CREATED`), edit (`HANGAR_SHIP_UPDATED`, only when a field changed; the
   details name the changed fields, never their values — an origin change names `origin`,
-  REQ-HANGAR-017), origin change of a selection (`HANGAR_SHIPS_BULK_ORIGIN_CHANGED`,
+  REQ-HANGAR-017; a ship whose type became a concept ship writes it too, with `changed=` the
+  origin set to `PLEDGE` and the cleared fitted mark and `cause=CONCEPT_MARK`, the actor of the
+  catalogue trigger and the owner as target, REQ-P4K-081), origin change of a selection (`HANGAR_SHIPS_BULK_ORIGIN_CHANGED`,
   REQ-HANGAR-018, one summary only when a ship changed; the `changed` / `skipped` counts, never the
   origin), org-unit change
   (`HANGAR_SHIP_ORG_UNIT_CHANGED`, REQ-HANGAR-009, only when the unit changed; `from` / `to` as
@@ -326,18 +328,36 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_SHIPS_BULK_ORG_UNIT_CHANGED`, REQ-HANGAR-010, one summary only when a ship moved; the
   `changed` / `skipped` counts, the distinct `from` units and `to`, never a name) — both also when an
   admin changes a member's ships (REQ-HANGAR-012: the admin is the actor, the member the target
-  user) —, delete (`HANGAR_SHIP_DELETED`, with the
+  user) —; an edit or a unit change of a loaner writes these ship events with the detail
+  `loaner=true`, its subject the loaner's row labelled by its type, and a selection holding loaners
+  adds `loaners=n` to the bulk summary (REQ-HANGAR-042); delete (`HANGAR_SHIP_DELETED`, with the
   number of mission units detached), empty own hangar (`HANGAR_EMPTIED`), import of a hangar or
   Fleetview export (`HANGAR_IMPORTED`, only when it created or updated ships; created / updated /
-  already present / unmatched / ambiguous counts, never pledge values or names — REQ-HANGAR-015,
-  REQ-HANGAR-019), the officer's fitted reset (`HANGAR_FITTED_RESET`, only when it cleared a
-  flag; count and whether all units were in scope) and a member's home location for every ship
-  (`HANGAR_HOME_LOCATION_SET`, subject the location). The admin paths on another member's hangar
-  write the same events. The subject is the ship, labelled by its **ship-type name** — never the
-  ship's own name, which is free text — and the owner is the target. Detaching a deleted ship
-  from a mission unit additionally writes `MISSION_UNIT_UPDATED` in the **Missionen** area, one
-  per unit, which closed a gap in that area's coverage; the account deletion writes the same row
-  for every unit it releases from the departing member's ships (REQ-DATA-008).
+  already present / unmatched / ambiguous counts and the loaner counts `possibleLoaners`,
+  `possibleLoanersOwned`, `formerLoaners` and `loanersAdded`, never pledge values or names —
+  REQ-HANGAR-015, REQ-HANGAR-019), the officer's fitted reset (`HANGAR_FITTED_RESET`, only when it cleared a
+  flag; count and whether all units were in scope), a member's home location for every ship
+  (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
+  loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
+  `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
+  `MAPPING`, `PAIR_OVERRIDE`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE` or `REPAIR` (the daily repair
+  run) — and `added` / `removed` as ship-type ids and `detachedUnits`; the actor is whoever
+  started the trigger, `system` for an automatically applied revision and for the repair run; a
+  merge records the duplicate loaner it drops the same way, against the account whose row it was,
+  REQ-HANGAR-041), a loaner type hidden or shown (`HANGAR_LOANER_VISIBILITY_CHANGED`,
+  REQ-HANGAR-044: subject the loaner type, labelled by its name, target the member, details
+  `hidden=true|false`, a hide also `detachedUnits`) and a selection of loaners hidden or shown
+  (`HANGAR_LOANERS_BULK_VISIBILITY_CHANGED`: target the member, no subject, details `hidden`,
+  `changed`, `skipped`, a hide also `detachedUnits`). The admin paths on another member's hangar
+  write the same events, and so does a connected application's loaner change set (REQ-XCH-060):
+  an `update` as `HANGAR_SHIP_UPDATED` / `HANGAR_SHIP_ORG_UNIT_CHANGED` with `loaner=true`, a
+  `hide` or `show` as `HANGAR_LOANER_VISIBILITY_CHANGED`, each naming the client. The subject is the ship, labelled by its **ship-type name** — never the
+  ship's own name, which is free text — and the owner is the target. Detaching a ship that leaves
+  a mission unit, deleted, of a type that became a concept ship or retyped to a concept type
+(REQ-HANGAR-006), additionally
+  writes `MISSION_UNIT_UPDATED` in the **Missionen** area, one per unit, which closed a gap in that
+  area's coverage; the account deletion writes the same row for every unit it releases from the
+  departing member's ships (REQ-DATA-008).
 - **Blueprints** (`PersonalBlueprint`, `DefaultBlueprint`, `AuditDomain.BLUEPRINT`, every channel) —
   add (`BLUEPRINT_ADDED`), batch add (`BLUEPRINT_BATCH_ADDED`, only when it added one), edit of the
   acquisition date or note (`BLUEPRINT_UPDATED`, only when a field changed; the details name the
@@ -543,11 +563,24 @@ non-bank tab offers is still produced, so a removed type leaves the filter in th
 **Enforced by:** `AuditServiceTest`, `AuditQueryIntegrationTest`, `AuditAdminControllerSecurityTest`,
 `RoleServiceTest`, `AdminAuditLogPageControllerTest`,
 per-domain emission assertions in the service tests (for the external assignee
-`JobOrderServiceAssigneeAndListTest` `externalAssignee_*` and `JobOrderAssigneeGrantIntegrationTest`)
+`JobOrderServiceAssigneeAndListTest` `externalAssignee_*` and `JobOrderAssigneeGrantIntegrationTest`),
+`AuditEventTypeTest`, `AuditAdminControllerEventTypeBindingTest`
 · **Code:** `audit/api/AuditRecorder`,
-`audit/api/AuditService`, `audit/api/AuditEvent`, `audit/api/AuditDomain`, `audit/api/AuditEventType`,
-`audit/web/AuditAdminController`,
-`db/migration/V179` · **Decision:** [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md)
+`audit/api/AuditService`, `audit/api/AuditEvent`, `audit/api/AuditDomain`, `audit/api/AuditEventType`
+with the area enums `audit/api/*AuditEventType`, `audit/api/AuditEventTypeConverter`,
+`audit/web/AuditEventTypeFormatter`,
+`audit/web/AuditEventTypeOpenApi`, `audit/web/AuditAdminController`,
+`db/migration/V179` · **Decision:** [ADR-0037](../adr/0037-shared-multi-domain-activity-audit-log.md),
+[ADR-0430](../adr/0430-the-audit-event-types-are-one-enum-per-audited-area-behind-a-sealed-interface.md)
+
+#### Amendment (ADR-0430) — one enum per area
+
+The event types are one closed vocabulary, `AuditEventType`, declared area by area: each
+`AuditDomain` has its own enum (`InventoryAuditEventType` … `PatchChangeAuditEventType`), and the
+enum fixes the domain of every type it declares. A new type goes into its area's enum. A row stores
+the type's constant name, which is unique across all areas; the viewer's `eventType` filter, the
+JSON export, `AuditEventDto.eventType` and the string enum of `openapi.json` carry the same names.
+An empty `eventType` filters on nothing, and a name no area declares is a 400.
 
 #### Amendment (ADR-0298, ADR-0300, ADR-0302)
 
@@ -590,8 +623,14 @@ The coverage list holds the **Katalog** area
     an admin uploads a catalogue (subject the PREVIEW job, label the Build version, details
     `branch` and `change`), and `CATALOGUE_P4K_APPLIED` in the APPLY's own transaction (subject the
     run, label the Build version, details `branch`, `change`, `createItemsAndShips`, the counts per
-    kind and `ingredientsResolved`). The background job acts under the enqueuing admin's
-    authentication, so the APPLY names that admin as actor;
+    kind, `ingredientsResolved` and `conceptMarksPending`, the concept marks it left for its
+    settlement). The background job acts under the enqueuing admin's authentication, so the APPLY
+    names that admin as actor. `CATALOGUE_P4K_LOANERS_SETTLED` records the settlement of those marks
+    and of the members' loaners in its own transaction after the APPLY's commit (REQ-HANGAR-036,
+    ADR-0421 amendment 1): subject the run, label its Build version, details `settledBy` (`APPLY`
+    under the APPLY's admin, `REPAIR` as `system` when the daily loaner repair run makes up for a
+    failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
+    and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
     marking anyway" override, with the kind, the rows to stamp and their share in percent; and the
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
@@ -619,13 +658,48 @@ The coverage list holds the **Katalog** area
     obtainable in the game or offers it again (subject the item, label its name,
     `obtainable=true|false`); an unchanged state records nothing;
   - `CATALOGUE_SYNC_REPORTS_DELETED`, the manual delete of sync reports, with `source` (`UEX`,
-    `SCWIKI`, `P4K` or `ALL`), `olderThanDays` and the `deleted` count (the automatic `pruneRuns`
-    stays a log line);
-  - `CATALOGUE_SYNC_RUN_FINISHED`, one summary per finished UEX or SC Wiki sync run (each durable
-    `external_sync_run` attempt of a source and catalogue slice), actor `system`, subject the run
+    `SCWIKI`, `P4K`, `RSI` or `ALL`), `olderThanDays` and the `deleted` count (the automatic
+    `pruneRuns` stays a log line);
+  - `CATALOGUE_SYNC_RUN_FINISHED`, one summary per finished UEX, SC Wiki or RSI loaner article sync
+    run (each durable `external_sync_run` attempt of a source and catalogue slice; the RSI read is
+    `source=RSI`, `aggregate=LOANER_MATRIX`, REQ-HANGAR-023), actor `system` for a scheduled run and
+    the administrator for a "read now", subject the run
     id, recorded in the transaction that stores the run's outcome, with `source`, `aggregate`,
     `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`; the
     detail stays in `external_sync_report`;
+  - `CATALOGUE_LOANER_MATRIX_READ_REQUESTED`, an administrator's "read now" of the RSI loaner
+    article (REQ-HANGAR-025), no target user, recorded after the read with `outcome`
+    (`NEW_REVISION`, `UNCHANGED`, `RESHAPED` or `FAILED`); when the read kept or confirmed a
+    revision, the subject is that revision, labelled by its "Last Updated" stamp (plain text from the
+    article, at most 200 characters), and the details add `revision` and `rows`. A "read now" the
+    sync coordinator refuses records nothing;
+  - `CATALOGUE_LOANER_TEXT_CONFIRMED`, `CATALOGUE_LOANER_TEXT_REMAPPED`,
+    `CATALOGUE_LOANER_TEXT_IGNORED` and `CATALOGUE_LOANER_TEXT_UNIGNORED`, an administrator's act on
+    a text of the loaner matrix (REQ-HANGAR-027, REQ-HANGAR-028): confirming an open text, changing
+    a confirmed one's ship types, setting a text to ignore and mapping an ignored one. One event per
+    text, a confirmation by selection included; no target user; the subject is the text, labelled by
+    its RSI text (plain text from the article, at most 200 characters, never an administrator's free
+    text); the details carry `kind` (`SHIP` or `LOANER`), `from` (the ship type ids it mapped to
+    before, absent for none) and `to` (the ids it maps to after, absent for none), each list sorted
+    and comma-separated. A write that changes nothing records nothing;
+  - `CATALOGUE_LOANER_REVISION_APPLIED`, a kept loaner matrix revision coming into force
+    (REQ-HANGAR-031), no target user, subject the revision, labelled by its "Last Updated" stamp;
+    details `mode` (`AUTOMATIC`, `PAST_THRESHOLD` or `ROLLBACK`, REQ-HANGAR-039), `rows`, `added`
+    and `dropped` (the row counts against the revision in force before) and `previous` (that
+    revision's id, absent for the first), then the loaner totals `members`, `loanersAdded` and
+    `loanersRemoved` of the reconcile the apply runs (REQ-HANGAR-036); the mapping writes'
+    `CATALOGUE_LOANER_TEXT_*` events, the pair overrides' `CATALOGUE_LOANER_PAIR_OVERRIDE_*`
+    events, the override's `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` and
+    `CATALOGUE_P4K_LOANERS_SETTLED` end with the same three totals, every text of one confirmation by
+    selection with the totals of its one reconcile. The actor is `system` for an automatic apply,
+    also when an administrator's last confirmation or "read now" started it, and the administrator
+    for a release past the half-rows threshold and a rollback;
+  - `CATALOGUE_LOANER_PAIR_OVERRIDE_SET` and `CATALOGUE_LOANER_PAIR_OVERRIDE_CLEARED`, an
+    administrator setting a loaner pair to *Grant* or *Do not grant*, or back to *Automatic*
+    (REQ-HANGAR-038), no target user; the subject is the pair's override row, labelled like
+    „Kraken → Polaris" from the two ship type names; the details carry `shipType` and `loanerType`
+    (the ids), `from` and `to` (the settings) and the loaner totals `members`, `loanersAdded` and
+    `loanersRemoved` of its reconcile. A write that repeats the pair's setting records nothing;
   - `CATALOGUE_MANUFACTURER_MERGED`, one event per manufacturer row only UEX created that the UEX
     sync merges into the row of its brand holding the P4K GUID (REQ-DATA-045), actor `system`,
     subject the surviving row, labelled by its name, recorded in the merge's transaction with
@@ -649,7 +723,17 @@ The coverage list holds the **Katalog** area
     by its name, `retiredMaterial=`, `rule=UEX_WIKI_KEY`, `uexCommodityId=`, `references=`,
     REQ-DATA-046); manufacturer,
     ship-type and terminal visibility
-    (`*_VISIBILITY_CHANGED`, `hidden=`); the admin choice of a manufacturer's primary SC Wiki entry
+    (`*_VISIBILITY_CHANGED`, `hidden=`); a ship type's concept-ship override
+    (`CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED` with `from=` and `to=` the override,
+    REQ-P4K-081) and, when it moves the type's concept mark,
+    `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=OVERRIDE`, `from=` and `to=` the type
+    status and the counts `shipsSetToPledge=` and `fittedCleared=` of the type's ships the mark
+    changed, both with the administrator as actor. A mark the loaner matrix moves records
+    `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with `cause=MATRIX` and the same details, one per
+    type, under the trigger's actor: the administrator for a mapping edit of the revision in force
+    and for a release past the threshold, `system` for an automatic apply (REQ-HANGAR-031,
+    REQ-HANGAR-032); a mark a P4K GUID moves, in an import or a review resolution, records it with
+    `cause=P4K` under the import's or the resolving administrator's actor (REQ-P4K-081); the admin choice of a manufacturer's primary SC Wiki entry
     among its Wiki duplicates (`CATALOGUE_MANUFACTURER_WIKI_PRIMARY_CHANGED` with `from=` and `to=`
     the Wiki UUIDs, ADR-0361); locations (`CATALOGUE_LOCATION_*`); the loading-dock
     overrides on terminals, cities, outposts, POIs and space stations
@@ -683,8 +767,21 @@ counts them (REQ-OBS-011).
   `SyncRunServiceTest`, `ManufacturerWikiIdentityServiceTest`).
 - [x] Every `CATALOGUE` event type is offered by the Katalog tab and carries a label
   (`AdminAuditLogPageControllerTest`).
+- [x] A concept-ship override change records its event, and a concept mark it moves its own
+  (`ShipTypeConceptOverrideControllerTest`).
 - [x] Each finished UEX or SC Wiki sync run records one `CATALOGUE_SYNC_RUN_FINISHED` summary with
-  its committed outcome (`SyncRunServiceTest`).
+  its committed outcome (`SyncRunServiceTest`); so does each read of the RSI loaner article, with
+  `source=RSI` (`LoanerMatrixReaderIntegrationTest`).
+- [x] An administrator's "read now" of the RSI loaner article records one
+  `CATALOGUE_LOANER_MATRIX_READ_REQUESTED` with its outcome, and a refused one records nothing
+  (`LoanerMatrixReadNowTest`).
+- [x] Confirming, remapping, ignoring and mapping an ignored loaner matrix text each record their
+  own event with the types before and after, one per text in a confirmation by selection
+  (`LoanerTextMappingsIntegrationTest`).
+- [x] Setting and clearing a loaner pair override record their events with the settings and the
+  loaner totals, and a repeated setting records nothing (`LoanerPairOverridesIntegrationTest`); a
+  rollback records `CATALOGUE_LOANER_REVISION_APPLIED` with `mode=ROLLBACK` under the
+  administrator (`LoanerMatrixRollbackIntegrationTest`).
 - [x] Each merged UEX manufacturer twin records one `CATALOGUE_MANUFACTURER_MERGED` event with the
   moved references (`ManufacturerUexTwinSyncIntegrationTest`).
 - [x] Each merged UEX commodity twin records one `CATALOGUE_MATERIAL_MERGED` event, and each moved
@@ -704,8 +801,8 @@ The coverage list holds the **Patchwechsel** area
   `PATCH_CHANGE_LABEL_CORRECTED` with `from` and `to`; `PATCH_CHANGE_PHASE_ENDED` when an admin ends
   a home-location phase early (subject the patch change; details `pending`, the members still to
   relocate); `PATCH_CHANGE_RELOCATED` per member after the home-location choice (subject and target
-  the member; details `patchChange`, `label`, `location`, `rows`, `ships` and `chosenBy` `SELF`,
-  `ADMIN` or `CLIENT`, REQ-PATCH-027); `HOME_LOCATION_PREFERENCE_SET` when the member's profile
+  the member; details `patchChange`, `label`, `location`, `rows`, `ships` (the own ships), `loaners`
+  (REQ-PATCH-025, REQ-HANGAR-042) and `chosenBy` `SELF`, `ADMIN` or `CLIENT`, REQ-PATCH-027); `HOME_LOCATION_PREFERENCE_SET` when the member's profile
   setting "my home location" changes (subject and target the member; details `location` and
   `source` `PROFILE` or `RELOCATION`, REQ-PATCH-032); `PATCH_CHANGE_AUDIT_EXPORTED` and
   `PATCH_CHANGE_AUDIT_PURGED` as every area records its export and purge. Only the relocation and
@@ -1081,10 +1178,14 @@ copied into details. Unchanged rows and rolled-back attempts emit no mutation ev
 owner-domain events do not implement or replace the planned catalogue-admin audit domain.
 
 A ship-type merge (REQ-DATA-042) works the same way: `HANGAR_SHIP_CATALOGUE_REASSIGNED` per hangar
-ship and `MISSION_CATALOGUE_REASSIGNED` per mission unit or mission template, with the retired and
-surviving ship-type ids and a fixed subject token; the catalogue records the merge itself as
-`CATALOGUE_SHIP_TYPE_MERGED`, with the retired id, the evidence token and the number of moved
-references.
+ship, with `loaner=true` for a loaner it carries over, and `MISSION_CATALOGUE_REASSIGNED` per
+mission unit or mission template, with the retired and surviving ship-type ids and a fixed subject
+token; the catalogue records the merge itself as `CATALOGUE_SHIP_TYPE_MERGED`, with the retired id,
+the evidence token, the number of moved references and the loaner totals `members`,
+`loanersAdded` and `loanersRemoved` of the reconcile that follows it. A loaner it drops because the
+member holds one of the survivor is in `HANGAR_LOANERS_RECONCILED` with `trigger=SHIP_TYPE_MERGE`
+(REQ-HANGAR-041). The account merge's `USER_MERGED` counts the loaners it moves and drops under
+`ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
 
 The merge of an item UEX lists twice (REQ-DATA-044) moves the twin's references through the same
 owner-domain events and records the merge itself as `CATALOGUE_ITEM_MERGED`, actor `system`,

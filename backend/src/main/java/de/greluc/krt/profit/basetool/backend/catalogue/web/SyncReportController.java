@@ -108,8 +108,9 @@ public class SyncReportController {
   @Operation(
       summary = "Count sync runs in a range",
       description =
-          "Admin-only. Returns, per source system (UEX / SCWIKI / P4K), how many runs finished "
-              + "inside the last N days and when the newest did. Only runs still retained count.")
+          "Admin-only. Returns, per source system (UEX / SCWIKI / P4K / RSI), how many runs"
+              + " finished inside the last N days and when the newest did. Only runs still retained"
+              + " count.")
   @ApiResponses({@ApiResponse(responseCode = "200", description = "Run summaries returned")})
   @GetMapping("/runs")
   public List<SyncRunSummaryDto> runSummaries(@RequestParam(required = false) Integer days) {

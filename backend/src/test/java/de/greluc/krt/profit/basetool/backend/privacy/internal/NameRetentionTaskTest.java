@@ -30,8 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.platform.api.NameRetentionParticipant;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import java.time.Duration;
@@ -65,7 +65,7 @@ class NameRetentionTaskTest {
     ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.NAME_RETENTION_APPLIED),
+            eq(RoleAuditEventType.NAME_RETENTION_APPLIED),
             isNull(),
             isNull(),
             isNull(),
@@ -92,7 +92,7 @@ class NameRetentionTaskTest {
 
     verify(names).removeNamesBefore(CUTOFF);
     verify(auditRecorder)
-        .record(eq(AuditEventType.NAME_RETENTION_APPLIED), any(), any(), any(), any());
+        .record(eq(RoleAuditEventType.NAME_RETENTION_APPLIED), any(), any(), any(), any());
   }
 
   private NameRetentionTask task() {

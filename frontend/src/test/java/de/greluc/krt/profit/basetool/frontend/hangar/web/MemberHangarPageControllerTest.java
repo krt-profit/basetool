@@ -39,8 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitRequestDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOrgUnitResultDto;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipBulkOriginRequestDto;
@@ -125,7 +127,7 @@ class MemberHangarPageControllerTest {
             0L,
             null,
             null,
-            null,
+            false,
             false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
@@ -171,7 +173,7 @@ class MemberHangarPageControllerTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void shipDialogOffersOnlyManufacturersOfOfferedShipTypes() throws Exception {
+  void shipDialogOffersOnlyManufacturersOfHoldableShipTypes() throws Exception {
     ManufacturerDto drake =
         new ManufacturerDto(
             UUID.randomUUID(), "Drake Interplanetary", "DRAK", null, null, null, false);
@@ -181,7 +183,7 @@ class MemberHangarPageControllerTest {
         new ShipTypeDto(UUID.randomUUID(), "Cutlass Black", drake, null, BigDecimal.ZERO, false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
-    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES), anyTypeRef()))
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(cutlass), 0, 1000, 1, 1, List.of()));
     when(backendApiClient.getCached(eq(CachedCatalog.MANUFACTURERS), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(weaponsOnly, drake), 0, 1000, 2, 1, List.of()));
@@ -212,6 +214,91 @@ class MemberHangarPageControllerTest {
         .andExpect(content().string(not(containsString("<html"))));
   }
 
+  /**
+   * The search of „Meine Schiffe" narrows the member's list, the head count and the kind counts,
+   * fills the search box and stays in the paging links beside the kind filter (REQ-HANGAR-011).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theSearchNarrowsTheListAndItsCounts_andStaysInThePagingLinks() throws Exception {
+    String ships = "/api/v1/hangar/admin/users/{userId}/ships";
+    ShipDto ship =
+        new ShipDto(
+            SHIP,
+            "Iron Mule",
+            null,
+            "LTI",
+            null,
+            true,
+            null,
+            null,
+            3L,
+            0L,
+            null,
+            null,
+            false,
+            false);
+    when(backendApiClient.get(
+            eq(ships + "?page=0&size=50&kind=LOANER&search={search}"),
+            anyTypeRef(),
+            eq(MEMBER),
+            eq("Cutlass")))
+        .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 120, 3, List.of()));
+    when(backendApiClient.get(
+            eq(ships + "?page=0&size=1&search={search}"), anyTypeRef(), eq(MEMBER), eq("Cutlass")))
+        .thenReturn(new PageResponse<>(List.of(), 0, 1, 130, 130, List.of()));
+    when(backendApiClient.get(
+            eq(ships + "?page=0&size=1&kind=SHIP&search={search}"),
+            anyTypeRef(),
+            eq(MEMBER),
+            eq("Cutlass")))
+        .thenReturn(new PageResponse<>(List.of(), 0, 1, 10, 10, List.of()));
+
+    mockMvc
+        .perform(get(BASE).param("search", " Cutlass ").param("kind", "LOANER"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    matchesPattern(
+                        "(?s).*<input type=\"search\" id=\"member-hangar-ship-filter\""
+                            + " name=\"search\" value=\"Cutlass\".*")))
+        .andExpect(
+            content().string(containsString(BASE + "?search=Cutlass&amp;kind=LOANER&amp;page=1")))
+        .andExpect(content().string(matchesPattern("(?s).*id=\"member-hangar-count\"[^>]*>130<.*")))
+        .andExpect(content().string(containsString("data-kind-ship=\"10\"")))
+        .andExpect(content().string(containsString("data-kind-loaner=\"120\"")))
+        .andExpect(content().string(containsString("Iron Mule")));
+  }
+
+  /** A search without a match offers to clear the filter instead of the empty hangar's text. */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aSearchWithoutAMatchOffersToClearTheFilter() throws Exception {
+    mockMvc
+        .perform(get(BASE).param("search", "Nothing").param("fragment", "results"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-testid=\"empty-state-action\"")))
+        .andExpect(content().string(containsString("href=\"" + BASE + "?size=50\"")));
+  }
+
+  /**
+   * The switch „Ausgeblendete Loaner zeigen" counts as a filter, as on „Meine Schiffe": an empty
+   * list under it offers to clear the filter instead of the empty hangar's text (REQ-HANGAR-011,
+   * REQ-HANGAR-044).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theHiddenLoanerSwitchCountsAsAFilterWhenTheListIsEmpty() throws Exception {
+    mockMvc
+        .perform(get(BASE).param("hidden", "true").param("fragment", "results").param("lang", "en"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("No results for this search.")))
+        .andExpect(content().string(containsString("data-testid=\"empty-state-action\"")))
+        .andExpect(content().string(containsString("href=\"" + BASE + "?size=50\"")))
+        .andExpect(content().string(not(containsString("No ships in this hangar"))));
+  }
+
   @Test
   @WithMockUser(roles = "ADMIN")
   void aShipAPendingRelocationLocksCarriesTheChipAndKeepsTheAdminsActions() throws Exception {
@@ -225,7 +312,20 @@ class MemberHangarPageControllerTest {
             false);
     ShipDto ship =
         new ShipDto(
-            SHIP, "Iron Mule", type, "LTI", null, true, null, null, 3L, 0L, null, null, null, true);
+            SHIP,
+            "Iron Mule",
+            type,
+            "LTI",
+            null,
+            true,
+            null,
+            null,
+            3L,
+            0L,
+            null,
+            null,
+            true,
+            false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
     when(backendApiClient.get(eq("/api/v1/users/{id}"), eq(UserDto.class), eq(MEMBER)))
@@ -237,6 +337,50 @@ class MemberHangarPageControllerTest {
         .andExpect(content().string(containsString("data-testid=\"relocation-pending-chip\"")))
         .andExpect(content().string(containsString("data-trigger=\"member-hangar-edit\"")))
         .andExpect(content().string(containsString("data-trigger=\"member-hangar-change-unit\"")));
+  }
+
+  /**
+   * The admin's ship dialog offers concept ships in their own group with the concept hints, and a
+   * concept ship's row carries its chip, „–" for its status and its type status for the dialog
+   * (REQ-HANGAR-011, REQ-HANGAR-017).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aConceptShipIsOfferedAndShownAsOnMyShips() throws Exception {
+    ShipTypeDto kraken =
+        new ShipTypeDto(
+            UUID.randomUUID(),
+            "Kraken",
+            null,
+            null,
+            BigDecimal.ZERO,
+            false,
+            null,
+            false,
+            null,
+            false,
+            true,
+            ShipTypeStatus.CONCEPT_SHIP,
+            ConceptOverrideDto.AUTOMATIC);
+    ShipDto ship =
+        new ShipDto(
+            SHIP, "Kraken", kraken, "LTI", null, false, null, null, 3L, 0L, null, null, false,
+            false);
+    when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
+        .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
+    when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_HOLDABLE), anyTypeRef()))
+        .thenReturn(new PageResponse<>(List.of(kraken), 0, 1000, 1, 1, List.of()));
+
+    mockMvc
+        .perform(get(BASE))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-testid=\"ship-type-group-concept\"")))
+        .andExpect(content().string(containsString("data-testid=\"ship-concept-hint\"")))
+        .andExpect(content().string(containsString("id=\"member-ship-fitted-row\"")))
+        .andExpect(content().string(containsString("data-testid=\"ship-origin-concept-hint\"")))
+        .andExpect(content().string(containsString("data-testid=\"type-status-concept-ship\"")))
+        .andExpect(content().string(containsString("data-testid=\"hangar-ship-no-readiness\"")))
+        .andExpect(content().string(containsString("data-type-status=\"CONCEPT_SHIP\"")));
   }
 
   @Test
@@ -395,7 +539,7 @@ class MemberHangarPageControllerTest {
             4L,
             null,
             null,
-            null,
+            false,
             false);
     when(backendApiClient.get(eq(SHIPS_READ), anyTypeRef(), eq(MEMBER)))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));

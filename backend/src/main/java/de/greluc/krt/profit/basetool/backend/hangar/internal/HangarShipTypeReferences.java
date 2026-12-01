@@ -20,16 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
@@ -45,8 +42,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The hangar's ship type references: the ship types a member's ship is of (REQ-P4K-052), moved onto
- * the ship type that stays when two are merged (REQ-DATA-042).
+ * The hangar's ship type references: the ship types a member's ship or loaner is of (REQ-P4K-052),
+ * moved onto the ship type that stays when two are merged (REQ-DATA-042, REQ-HANGAR-041).
  */
 @Component
 @RequiredArgsConstructor
@@ -56,8 +53,9 @@ public class HangarShipTypeReferences
   private final EntityManager entityManager;
   private final ShipRepository shipRepository;
   private final AuditRecorder auditRecorder;
-  private final LiveSyncPublisher liveSync;
+  private final HangarOwnLiveSync ownLiveSync;
   private final HangarUnitLiveSync unitLiveSync;
+  private final LoanerMerges loanerMerges;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -73,34 +71,44 @@ public class HangarShipTypeReferences
             .getResultList());
   }
 
+  /**
+   * Moves the merged type's ships onto the survivor, its loaners with their state, assignment and
+   * hide mark; a loaner whose member already holds one of the survivor goes instead, and so does
+   * its mark ({@link LoanerMerges}). The merge holds the loaner-grants lock.
+   *
+   * @param retiredId the ship type merged away
+   * @param survivorId the ship type that stays
+   * @return how many ships and hide marks referenced the merged type, the dropped loaners included
+   */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public int reassignShipType(@NotNull UUID retiredId, @NotNull UUID survivorId) {
     List<Ship> ships = shipRepository.lockAllByShipTypeId(retiredId);
+    int marks = loanerMerges.moveShipTypeMarks(ships, retiredId, survivorId);
     if (ships.isEmpty()) {
-      return 0;
+      return marks;
     }
+    List<Ship> moving = loanerMerges.beforeShipTypeMove(ships, survivorId);
     ShipType survivor = entityManager.getReference(ShipType.class, survivorId);
     Set<UUID> owners = new HashSet<>();
     List<OrgUnit> units = new ArrayList<>();
-    for (Ship ship : ships) {
+    for (Ship ship : moving) {
       ship.setShipType(survivor);
       UUID owner = ship.getOwner().getId();
       owners.add(owner);
       units.add(ship.getOwningOrgUnit());
+      AuditDetails details =
+          AuditDetails.of("retiredShipType", retiredId).with("survivorShipType", survivorId);
       auditRecorder.record(
-          AuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
+          HangarAuditEventType.HANGAR_SHIP_CATALOGUE_REASSIGNED,
           ship.getId(),
           survivor.getName(),
           owner,
-          AuditDetails.of("retiredShipType", retiredId).with("survivorShipType", survivorId));
+          ship.isLoaner() ? details.with("loaner", true) : details);
     }
     entityManager.flush();
-    owners.forEach(owner ->
-        liveSync.publishAfterCommit(
-            LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, owner),
-            List.of(HangarUnitLiveSync.SHIPS)));
+    owners.forEach(ownLiveSync::shipsChanged);
     unitLiveSync.shipsChanged(units);
-    return ships.size();
+    return ships.size() + marks;
   }
 }

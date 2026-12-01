@@ -57,6 +57,10 @@ final class NotificationTargets {
   private static final String BANK_REQUEST_QUEUE = "/bank/requests";
   private static final String CONNECTED_APPS = "/connected-apps";
   private static final String ADMIN_EXCHANGE_CLIENTS = "/admin/exchange-clients";
+
+  /** The page „Loaner-Matrix" a waiting revision's notice opens (REQ-HANGAR-033). */
+  private static final String ADMIN_LOANER_MATRIX = "/admin/loaner-matrix";
+
   private static final String MY_LAGER = "/inventory?storage=my";
   private static final String STOCK_LEVELS = "/inventory/stock-levels";
   private static final String HANGAR = "/hangar";
@@ -193,6 +197,12 @@ final class NotificationTargets {
           Map.entry("HANGAR_CHANGED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_SHIPS_ORG_UNIT_CHANGED_BY_ADMIN", page(HANGAR)),
           Map.entry("HANGAR_SHIPS_ORIGIN_CHANGED_BY_ADMIN", page(HANGAR)),
+          Map.entry("HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN", page(HANGAR)),
+          Map.entry("HANGAR_CHANGED_BY_CATALOGUE", page(HANGAR)),
+          Map.entry("HANGAR_POSSIBLE_FORMER_LOANERS", page(HANGAR)),
+          Map.entry(
+              "LOANER_MATRIX_REVISION_WAITING",
+              forViewer(Viewer::admin, page(ADMIN_LOANER_MATRIX))),
           Map.entry("BLUEPRINT_CHANGED_BY_ADMIN", page(BLUEPRINTS)),
           Map.entry("BLUEPRINT_PURGED_BY_ADMIN", page(BLUEPRINTS)),
           Map.entry(

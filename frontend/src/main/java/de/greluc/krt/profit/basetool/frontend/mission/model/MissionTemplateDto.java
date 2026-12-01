@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.mission.model;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.time.LocalTime;
 import java.util.List;
@@ -42,6 +43,8 @@ import java.util.UUID;
  * @param objectives the ordered goals
  * @param steps the ordered procedure
  * @param units the ordered unit slots
+ * @param refusedShipTypes the ship types the unit slots name that missions refuse, each with the
+ *     catalogue state its chip shows (REQ-MISSION-035)
  */
 @DtoMirror
 public record MissionTemplateDto(
@@ -58,4 +61,5 @@ public record MissionTemplateDto(
     List<MissionTemplatePlan.Frequency> frequencies,
     List<MissionTemplatePlan.Objective> objectives,
     List<MissionTemplatePlan.Step> steps,
-    List<MissionTemplatePlan.Unit> units) {}
+    List<MissionTemplatePlan.Unit> units,
+    List<ShipTypeDto> refusedShipTypes) {}

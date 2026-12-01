@@ -441,31 +441,29 @@ class NotificationCauseIntegrationTest {
         new NotificationCause(
             UUID.randomUUID(),
             List.of(RefineryNotices.ready(entity, recipient, "Synthetic Hub", "2 SCU Test Ore")));
-    String fault = "notice_fault_" + UUID.randomUUID().toString().replace("-", "");
-    jdbc.execute(
-        """
-        CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $fault$
-        BEGIN
-          IF NEW.entity_id = '%s'::uuid THEN
-            RAISE EXCEPTION 'Synthetic notification insert failure';
-          END IF;
-          RETURN NEW;
-        END;
-        $fault$
-        """
-            .formatted(fault, entity));
     try {
+      jdbc.execute("CREATE TABLE notice_fault_entity (entity_id uuid NOT NULL)");
+      jdbc.update("INSERT INTO notice_fault_entity (entity_id) VALUES (?)", entity);
       jdbc.execute(
-          "CREATE TRIGGER "
-              + fault
-              + " BEFORE INSERT ON notification FOR EACH ROW EXECUTE FUNCTION "
-              + fault
-              + "()");
+          """
+          CREATE FUNCTION notice_fault() RETURNS trigger LANGUAGE plpgsql AS $fault$
+          BEGIN
+            IF EXISTS (SELECT 1 FROM notice_fault_entity f WHERE f.entity_id = NEW.entity_id) THEN
+              RAISE EXCEPTION 'Synthetic notification insert failure';
+            END IF;
+            RETURN NEW;
+          END;
+          $fault$
+          """);
+      jdbc.execute(
+          "CREATE TRIGGER notice_fault BEFORE INSERT ON notification"
+              + " FOR EACH ROW EXECUTE FUNCTION notice_fault()");
       assertThatThrownBy(() -> notificationCreationService.createFromCause(cause))
           .isInstanceOf(RuntimeException.class);
     } finally {
-      jdbc.execute("DROP TRIGGER IF EXISTS " + fault + " ON notification");
-      jdbc.execute("DROP FUNCTION " + fault + "()");
+      jdbc.execute("DROP TRIGGER IF EXISTS notice_fault ON notification");
+      jdbc.execute("DROP FUNCTION IF EXISTS notice_fault()");
+      jdbc.execute("DROP TABLE IF EXISTS notice_fault_entity");
     }
     assertThat(inbox())
         .singleElement()

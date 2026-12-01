@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,8 +70,8 @@ class UexItemTwinMergeIntegrationTest {
         target,
         UexItemTwinRule.GAME_UUID);
 
-    assertThat(outputOf("blueprint", recipe)).isEqualTo(target);
-    assertThat(outputOf("personal_blueprint", personal)).isEqualTo(target);
+    assertThat(outputOf(Recipe.BLUEPRINT, recipe)).isEqualTo(target);
+    assertThat(outputOf(Recipe.PERSONAL_BLUEPRINT, personal)).isEqualTo(target);
     assertThat(count("SELECT count(*) FROM game_item WHERE id = ?", twin)).isZero();
     assertThat(items.findById(twin)).map(GameItem::getId).contains(target);
     assertThat(
@@ -105,7 +106,7 @@ class UexItemTwinMergeIntegrationTest {
         target,
         UexItemTwinRule.UNIQUE_NAME);
 
-    assertThat(outputOf("blueprint", recipe)).isEqualTo(target);
+    assertThat(outputOf(Recipe.BLUEPRINT, recipe)).isEqualTo(target);
     assertThat(redirects.isMergedUexItemId(twinUex)).isTrue();
   }
 
@@ -128,7 +129,7 @@ class UexItemTwinMergeIntegrationTest {
         gs,
         UexItemTwinRule.GS_RECORD);
 
-    assertThat(outputOf("blueprint", recipe)).isEqualTo(gs);
+    assertThat(outputOf(Recipe.BLUEPRINT, recipe)).isEqualTo(gs);
   }
 
   @Test
@@ -251,9 +252,8 @@ class UexItemTwinMergeIntegrationTest {
         modified);
   }
 
-  private UUID outputOf(String table, UUID id) {
-    return jdbc.queryForObject(
-        "SELECT output_item_id FROM " + table + " WHERE id = ?", UUID.class, id);
+  private UUID outputOf(Recipe table, UUID id) {
+    return jdbc.queryForObject(table.outputQuery, UUID.class, id);
   }
 
   private UUID insert(String sql, Object... values) {
@@ -307,5 +307,15 @@ class UexItemTwinMergeIntegrationTest {
         0L,
         0L,
         null);
+  }
+
+  /** A recipe table whose output item a merge repoints, read through a fixed query by id. */
+  @RequiredArgsConstructor
+  private enum Recipe {
+    BLUEPRINT("SELECT output_item_id FROM blueprint WHERE id = ?"),
+    PERSONAL_BLUEPRINT("SELECT output_item_id FROM personal_blueprint WHERE id = ?");
+
+    /** The query selecting the output item of the row whose id it binds. */
+    private final String outputQuery;
   }
 }

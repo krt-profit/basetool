@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -38,9 +39,6 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class ExchangeLiveSync {
-
-  /** The section of the member's own hangar room. */
-  static final String SHIPS = "ships";
 
   /** The section of the member's own blueprints room. */
   static final String BLUEPRINT_LIST = "list";
@@ -71,13 +69,16 @@ public class ExchangeLiveSync {
 
   private final LiveSyncPublisher publisher;
 
+  /** Builds the member's own hangar room, which only the hangar module names. */
+  private final HangarLiveSync hangarLiveSync;
+
   /**
-   * Refreshes the member's own hangar after the commit.
+   * Refreshes the member's own hangar after the commit, through the hangar module's room.
    *
    * @param member the member
    */
   public void hangarChanged(@NotNull UUID member) {
-    afterCommit(LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), SHIPS);
+    hangarLiveSync.shipsChanged(member);
   }
 
   /**

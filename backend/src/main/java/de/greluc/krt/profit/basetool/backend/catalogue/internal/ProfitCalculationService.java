@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
@@ -65,21 +66,25 @@ public class ProfitCalculationService {
 
   /**
    * Calculates the profit table for one ship across the chosen star systems. Materials without both
-   * a positive buy and sell price are dropped.
+   * a positive buy and sell price are dropped. Only a ship type the pickers offer is calculated, so
+   * a concept ship is refused (REQ-P4K-080).
    *
    * @param shipId chosen ship type's id; supplies the SCU capacity
    * @param starSystemNames optional star-system filter; null/empty means "all auto-load terminals"
    * @return profit rows, one per material with both buy and sell sides; alphabetically sorted
    * @throws IllegalArgumentException when {@code shipId} does not resolve to a ship type
+   * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException when
+   *     the ship type is hidden, retired, unknown to the game files or a concept ship
    */
   @NotNull
   public List<ProfitCalculationDto> calculateProfit(UUID shipId, List<String> starSystemNames) {
     log.debug("Calculating profit for shipId: {} and starSystems: {}", shipId, starSystemNames);
 
     ShipType ship =
-        shipTypeRepository
-            .findById(shipId)
-            .orElseThrow(() -> new IllegalArgumentException("ShipType not found: " + shipId));
+        OfferedShipTypes.requireOffered(
+            shipTypeRepository
+                .findById(shipId)
+                .orElseThrow(() -> new IllegalArgumentException("ShipType not found: " + shipId)));
 
     BigDecimal shipScu = ship.getScu() != null ? ship.getScu() : BigDecimal.ZERO;
     boolean isHullC =

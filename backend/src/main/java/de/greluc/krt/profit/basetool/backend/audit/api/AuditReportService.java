@@ -173,21 +173,21 @@ public class AuditReportService {
    */
   private static @NotNull AuditEventType exportEventType(@NotNull AuditDomain domain) {
     return switch (domain) {
-      case INVENTORY -> AuditEventType.INVENTORY_AUDIT_EXPORTED;
-      case JOB_ORDER -> AuditEventType.JOB_ORDER_AUDIT_EXPORTED;
-      case REFINERY -> AuditEventType.REFINERY_AUDIT_EXPORTED;
-      case PERSONAL_INVENTORY -> AuditEventType.PERSONAL_INVENTORY_AUDIT_EXPORTED;
-      case MISSION -> AuditEventType.MISSION_AUDIT_EXPORTED;
-      case OPERATION -> AuditEventType.OPERATION_AUDIT_EXPORTED;
-      case ROLE -> AuditEventType.ROLE_AUDIT_EXPORTED;
-      case MARKET -> AuditEventType.MARKET_AUDIT_EXPORTED;
-      case HANGAR -> AuditEventType.HANGAR_AUDIT_EXPORTED;
-      case BLUEPRINT -> AuditEventType.BLUEPRINT_AUDIT_EXPORTED;
-      case CONNECTED_APPS -> AuditEventType.CONNECTED_APPS_AUDIT_EXPORTED;
-      case SUPPLY -> AuditEventType.SUPPLY_AUDIT_EXPORTED;
-      case PURCHASING -> AuditEventType.PURCHASING_AUDIT_EXPORTED;
-      case CATALOGUE -> AuditEventType.CATALOGUE_AUDIT_EXPORTED;
-      case PATCH_CHANGE -> AuditEventType.PATCH_CHANGE_AUDIT_EXPORTED;
+      case INVENTORY -> InventoryAuditEventType.INVENTORY_AUDIT_EXPORTED;
+      case JOB_ORDER -> JobOrderAuditEventType.JOB_ORDER_AUDIT_EXPORTED;
+      case REFINERY -> RefineryAuditEventType.REFINERY_AUDIT_EXPORTED;
+      case PERSONAL_INVENTORY -> PersonalInventoryAuditEventType.PERSONAL_INVENTORY_AUDIT_EXPORTED;
+      case MISSION -> MissionAuditEventType.MISSION_AUDIT_EXPORTED;
+      case OPERATION -> OperationAuditEventType.OPERATION_AUDIT_EXPORTED;
+      case ROLE -> RoleAuditEventType.ROLE_AUDIT_EXPORTED;
+      case MARKET -> MarketAuditEventType.MARKET_AUDIT_EXPORTED;
+      case HANGAR -> HangarAuditEventType.HANGAR_AUDIT_EXPORTED;
+      case BLUEPRINT -> BlueprintAuditEventType.BLUEPRINT_AUDIT_EXPORTED;
+      case CONNECTED_APPS -> ConnectedAppsAuditEventType.CONNECTED_APPS_AUDIT_EXPORTED;
+      case SUPPLY -> SupplyAuditEventType.SUPPLY_AUDIT_EXPORTED;
+      case PURCHASING -> PurchasingAuditEventType.PURCHASING_AUDIT_EXPORTED;
+      case CATALOGUE -> CatalogueAuditEventType.CATALOGUE_AUDIT_EXPORTED;
+      case PATCH_CHANGE -> PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_EXPORTED;
     };
   }
 

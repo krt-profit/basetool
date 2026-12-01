@@ -342,11 +342,11 @@ class ExchangeDraftRouteTest {
 
   @Test
   void onlyTheMajorOneIsSupported() {
-    assertThat(ExchangeController.unsupportedFormatMajor(envelope("1.0"))).isNull();
-    assertThat(ExchangeController.unsupportedFormatMajor(envelope("1.12"))).isNull();
-    assertThat(ExchangeController.unsupportedFormatMajor(envelope("0.9"))).isNotNull();
-    assertThat(ExchangeController.unsupportedFormatMajor(envelope("10.0"))).isNotNull();
-    assertThat(ExchangeController.unsupportedFormatMajor(envelope("01.0"))).isNotNull();
+    assertThat(ExchangeDraftController.unsupportedFormatMajor(envelope("1.0"))).isNull();
+    assertThat(ExchangeDraftController.unsupportedFormatMajor(envelope("1.12"))).isNull();
+    assertThat(ExchangeDraftController.unsupportedFormatMajor(envelope("0.9"))).isNotNull();
+    assertThat(ExchangeDraftController.unsupportedFormatMajor(envelope("10.0"))).isNotNull();
+    assertThat(ExchangeDraftController.unsupportedFormatMajor(envelope("01.0"))).isNotNull();
   }
 
   @Test

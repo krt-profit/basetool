@@ -92,6 +92,58 @@
         font-family: var(--font-body);
         font-style: italic;
     }
+
+    .chip-picker {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+
+    .chip-picker__chips {
+        display: contents;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .chip-picker__chip {
+        gap: var(--space-1);
+        padding-block: 0;
+        padding-right: 0;
+    }
+
+    .chip-picker__remove {
+        all: unset;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        color: var(--color-gray-1);
+        cursor: pointer;
+    }
+
+    .chip-picker__remove:hover {
+        color: var(--color-white);
+        background-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+    }
+
+    .chip-picker__remove:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 0;
+    }
+
+    .chip-picker__remove .krt-icon {
+        width: 0.875rem;
+        height: 0.875rem;
+    }
+
+    .chip-picker .krt-combobox {
+        flex: 1 1 14rem;
+        min-width: min(14rem, 100%);
+        width: auto;
+    }
 }
 
 @layer page {

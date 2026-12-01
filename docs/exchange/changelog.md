@@ -11,6 +11,73 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
   again instead of getting the refusal back for an hour
   ([sync guide](sync-guide.md#idempotency-keys), [errors](errors.md)). No schema changes.
 
+## 2026-11-30
+
+- **New: the error `HANGAR_LOANERS_BUSY`.** A ship or loaner change set that meets a catalogue
+  update holding the member's loaners for longer than 1.5 seconds answers `409 HANGAR_LOANERS_BUSY`
+  and writes nothing. The answer is never cached for its `Idempotency-Key`: retry the same request
+  under the same key after a few seconds ([errors](errors.md#request-errors),
+  [ships](resources/ships.md), [loaners](resources/loaners.md)). Additive: a new code.
+- **New: loaner change sets.** `POST /exchange/v1/me/loaners/changes` under `exchange.hangar.write`,
+  whose label now reads "Change the ships and loaners in the hangar"; existing consents cover it.
+  An `update` writes a loaner's `location` as sent, its `fitted` mark and its unit; `hide` and
+  `show` set or clear the member's mark. A `loanerId` the member never held is `unmatched`, one no
+  longer held `rejected` with `REMOVED_ELSEWHERE`, and the id of an own ship `rejected` with the new
+  reason `IS_SHIP`; a `hide` counts for the mass-change guard, and every write is journaled and
+  undoable. Ship change sets gain two optional counters, `loanersAdded` and `loanersRemoved`, and
+  `detachedFromMissions` also counts the units loaners left because of the batch
+  ([loaners](resources/loaners.md#changing-loaners--post-exchangev1meloanerschanges),
+  [ships](resources/ships.md), [errors](errors.md)). Additive: a new route, the change-set
+  definition `loanerChangeSet` and two optional fields of `change-result`.
+- **New: the loaner matrix.** `GET /exchange/v1/loaner-matrix` answers, under
+  `exchange.hangar.read`, the loaner matrix the Basetool applies, the same for every member:
+  `items`, the pairs the Basetool grants, for showing which loaners a ship type grants, and
+  `possibleLoaners`, every pair of the RSI article as CCU Game's Fleetview export reads it, for
+  recognising loaner entries in third-party exports before writing ships. Both are grouped by
+  granting `shipType` with its `loaners`, sorted by name, without paging, a source per pair or a
+  date; read the matrix once per session. The member's held loaners still come only from
+  `/me/loaners` ([loaners](resources/loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix),
+  [sync guide](sync-guide.md#ships-loaner-entries-in-third-party-exports)). Additive: a new route
+  and the schema `loaner-matrix`; the sandbox serves it ([sandbox](sandbox.md)).
+- **New: the loaner feed.** `GET /exchange/v1/me/loaners` answers the member's loaners as a
+  snapshot and a change feed with tombstones, under `exchange.hangar.read`, whose label now reads
+  "Read the ships and loaners in the hangar"; existing consents cover it. Each loaner carries
+  `loanerId`, `version`, its `shipType`, the distinct types of the member's ships that grant it
+  (`grantedBy`), `location`, `fitted`, `orgUnit` with `orgUnitVersion` and `hidden`, and no name,
+  insurance, origin or purchase data. A loaner is in the feed again when its granting types, place,
+  unit or hide mark change; one that ends is a tombstone, and one granted again is a new entry
+  ([loaners](resources/loaners.md), [sync guide](sync-guide.md#ships-loaners-are-not-ships)).
+  Additive: a new route, the schema `loaner` and the page definition `loanerPage`; the sandbox seeds
+  a loaner ([sandbox](sandbox.md)).
+- **New: loaners stay out of ship change sets.** The Basetool now keeps the loaners a member's ships
+  grant. They are never in `GET /exchange/v1/me/ships`, and a `link`, an `upsert` with `shipId` or a
+  `remove` naming a loaner's id is `rejected` with the new reason `IS_LOANER`. The mass-change
+  guard counts only the member's own ships. A change set that creates, retypes or removes a ship can
+  change the member's loaners ([ships](resources/ships.md), [errors](errors.md)). No schema
+  changes.
+
+## 2026-11-29
+
+- **Changed: concept ships in ship change sets.** A create, or a change of a ship's type, may name
+  every ship type `catalog/resolve` answers with `holdable: true`, a concept ship the Basetool does
+  not hide included. One case moves: an `upsert` that would create a ship of, or change a ship to, a
+  type with `holdable: false` was `unmatched` `UNMATCHED` and is now `rejected` with the new reason
+  `SHIP_TYPE_NOT_HOLDABLE`. A ship of a concept type is always `PLEDGE`: an `upsert` without
+  `origin` stores `PLEDGE` for it, and `IN_GAME` or `UNKNOWN` for it is `rejected` with the new
+  reason `ORIGIN_SET_BY_TYPE`, which comes before `ORIGIN_LOCKED`. A change to a concept type
+  detaches the ship from the units of planned and active missions, counted in
+  `detachedFromMissions`. Never send loaners as ships ([ships](resources/ships.md),
+  [errors](errors.md)). No schema changes beyond descriptions.
+- **New: the status of a ship type.** A ship type that `catalog/resolve` answers, as `ref` and as
+  each candidate, carries `holdable` (whether a member may hold a ship of it) and `typeStatus`
+  (`FLIGHT_READY`, `IN_CONCEPT`, `IN_PRODUCTION`, `CONCEPT_SHIP` or `NOT_IN_GAME`), for every
+  exchange scope ([catalogue](resources/catalog.md)). Every ship of `GET /exchange/v1/me/ships`
+  carries its type's `typeStatus` and is in the feed again when that status changes; at this
+  release every ship is in the feed once, so a client holding a cursor learns the statuses without a
+  new snapshot ([ships](resources/ships.md#a-ship)). A ship of a concept type is an ordinary entry
+  and reads `PLEDGE`. Additive: two optional fields of `item-ref` and one of `ship`; the sandbox
+  seeds a concept ship type and a ship of it ([sandbox](sandbox.md)).
+
 ## 2026-11-24
 
 - **New: job orders.** The job orders of all three kinds that the member relates to, and writes on

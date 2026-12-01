@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.privacy.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.ErasedAccountRegister;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.platform.api.ClientDirectory;
@@ -44,7 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * restore or a re-created account brought back, deletes a Keycloak user a failed delete or a
  * restore left behind, and drops the entries older than {@code app.privacy.erasure-register
  * .max-age}. Runs at startup and then every {@code interval}; one {@link
- * AuditEventType#ERASURE_REGISTER_APPLIED} records the counts when anything changed.
+ * RoleAuditEventType#ERASURE_REGISTER_APPLIED} records the counts when anything changed.
  */
 @Component
 @ConditionalOnProperty(
@@ -109,7 +109,8 @@ public class ErasureRegisterTask {
               .with("expired", expired)
               .with("cutoff", cutoff);
       transactionTemplate.executeWithoutResult(_ ->
-          auditRecorder.record(AuditEventType.ERASURE_REGISTER_APPLIED, null, null, null, details));
+          auditRecorder.record(
+              RoleAuditEventType.ERASURE_REGISTER_APPLIED, null, null, null, details));
     }
     log.info(
         "Erasure register: {} account row(s) and {} Keycloak user(s) deleted again, {} entry(ies)"

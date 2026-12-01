@@ -74,6 +74,7 @@ class FrontendCacheSplitTest {
             CachedCatalog.LOCATIONS,
             CachedCatalog.SHIP_TYPES,
             CachedCatalog.SHIP_TYPES_SORTED,
+            CachedCatalog.SHIP_TYPES_HOLDABLE,
             CachedCatalog.REFINING_METHODS,
             CachedCatalog.FREQUENCY_TYPES_ACTIVE,
             CachedCatalog.TERMINALS,

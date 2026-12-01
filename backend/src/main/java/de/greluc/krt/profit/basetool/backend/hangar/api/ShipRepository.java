@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShipJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
@@ -28,6 +29,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,11 +43,28 @@ import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for Ship. */
 @Repository
-public interface ShipRepository extends JpaRepository<Ship, UUID> {
+public interface ShipRepository
+    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment {
+
+  /** The JPQL constructor of a {@link ShipTypeCounts} row. */
+  String SHIP_TYPE_COUNTS =
+      "de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository$ShipTypeCounts";
+
+  /** The JPQL path of the loaner origin, the one spelling every fragment uses. */
+  String LOANER_ORIGIN = " de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.LOANER ";
 
   /**
-   * A member's ships with their type, location and org unit, as the exchange reads them
-   * (REQ-XCH-017).
+   * The ship aliased {@code s} is no loaner the system keeps (REQ-HANGAR-035): the exchange's ship
+   * reads and writes and the hangar import see only the member's own ships.
+   */
+  String NOT_LOANER = " s.origin <>" + LOANER_ORIGIN;
+
+  /** The ship aliased {@code s} is a loaner the system keeps (REQ-HANGAR-035). */
+  String IS_LOANER = " s.origin =" + LOANER_ORIGIN;
+
+  /**
+   * A member's own ships with their type, location and org unit, as the exchange reads them; a
+   * loaner is never among them (REQ-XCH-017).
    */
   String EXCHANGE_SHIPS =
       """
@@ -55,8 +74,9 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       st.idSpaceStation, s.fitted, o, s.owningOrgUnitVersion, s.origin, s.originLocked)
       FROM Ship s JOIN s.shipType t LEFT JOIN s.location l
       LEFT JOIN l.city c LEFT JOIN l.spaceStation st LEFT JOIN s.owningOrgUnit o
-      WHERE s.owner.id = :member
-      """;
+      WHERE s.owner.id = :member AND
+      """
+          + NOT_LOANER;
 
   /**
    * Returns one snapshot page of a member's ships, ordered by id.
@@ -82,16 +102,40 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       @Param("member") UUID member, @Param("ids") Collection<UUID> ids);
 
   /**
-   * Locks one of a member's ships for an exchange write; another member's ship is neither returned
-   * nor locked.
+   * Locks one of a member's own ships for an exchange write; another member's ship and a loaner are
+   * neither returned nor locked.
    *
    * @param id the ship's id
    * @param owner the member
-   * @return the ship, locked for this transaction, if it exists and the member owns it
+   * @return the ship, locked for this transaction, if it exists, is no loaner and the member owns
+   *     it
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
+  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + NOT_LOANER)
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
+
+  /**
+   * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
+   * (REQ-XCH-017); nothing is locked.
+   *
+   * @param id the ship's id
+   * @param owner the member
+   * @return {@code true} when the member holds a loaner of that id
+   */
+  @Query("SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + IS_LOANER)
+  boolean isLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
+
+  /**
+   * Locks one of a member's loaners for an exchange loaner change set (REQ-XCH-060); another
+   * member's loaner and an own ship are neither returned nor locked.
+   *
+   * @param id the loaner's id
+   * @param owner the member
+   * @return the loaner, locked for this transaction, if the member holds a loaner of that id
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner AND" + IS_LOANER)
+  Optional<Ship> lockLoanerOf(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
    * Locks the ships with the given ids in ascending id order, so two writers over overlapping
@@ -125,6 +169,16 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM Ship s WHERE s.shipType.id = :shipTypeId ORDER BY s.id")
   List<Ship> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists every ship of a ship type without locking it, for the owners a change of the type's
+   * concept mark tells (REQ-HANGAR-030).
+   *
+   * @param shipTypeId the ship type
+   * @return its ships, ordered by id
+   */
+  @Query("SELECT s FROM Ship s WHERE s.shipType.id = :shipTypeId ORDER BY s.id")
+  List<Ship> findAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
 
   /**
    * The ships a patch wipe removes (REQ-PATCH-015): bought in-game by the owner's choice, never a
@@ -166,24 +220,121 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   List<Ship> lockPatchWipeable(@Param("cutoff") Instant cutoff);
 
   /**
-   * Counts a member's ships.
+   * Counts a member's own ships, the mass-change guard's denominator of the exchange's ship change
+   * sets (REQ-XCH-021); loaners are not counted.
    *
    * @param owner the member
-   * @return the number of ships the member owns
+   * @return the number of ships the member owns, concept ships included
    */
-  @Query("SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner")
+  @Query("SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner AND" + NOT_LOANER)
   long countOwnedBy(@Param("owner") UUID owner);
 
   /**
-   * Counts a member's ships and the fitted ones among them in one statement (REQ-HANGAR-016).
+   * The ship aliased {@code s} is a loaner its holder hid (REQ-HANGAR-044): a hide mark of its
+   * owner names its type. It is the one fragment every reader filters hidden loaners through; it
+   * reads ids only and names nothing of the query around it.
+   */
+  String HIDDEN_LOANER =
+      " ("
+          + IS_LOANER
+          + " AND EXISTS (SELECT hideMark FROM LoanerHideMark hideMark"
+          + " WHERE hideMark.ownerId = s.owner.id AND hideMark.shipTypeId = s.shipType.id)) ";
+
+  /**
+   * The ship aliased {@code s} counts and is offered: it is no loaner its holder hid
+   * (REQ-HANGAR-044).
+   */
+  String NOT_HIDDEN_LOANER = " NOT" + HIDDEN_LOANER;
+
+  /**
+   * The ship aliased {@code s} is of no concept type, which carries no fitted mark (REQ-HANGAR-002,
+   * -007, -016). The fragment reads the type's id only, so a bulk update can use it.
+   */
+  String NOT_CONCEPT_SHIP = " s.shipType.id NOT IN" + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS;
+
+  /**
+   * The ship aliased {@code s} counts in a readiness: it is of no concept type and no hidden loaner
+   * (REQ-HANGAR-002, -016, -044).
+   */
+  String COUNTS_FOR_READINESS = NOT_CONCEPT_SHIP + "AND" + NOT_HIDDEN_LOANER;
+
+  /**
+   * The fitted ships an officer's fitted reset clears (REQ-HANGAR-007): a concept ship is skipped,
+   * a hidden loaner is cleared with the rest; the fragment ends in {@code AND}, ready for the
+   * scope.
+   */
+  String FITTED_FOR_RESET = " s.fitted = true AND" + NOT_CONCEPT_SHIP + "AND ";
+
+  /**
+   * Whether a ship is a loaner its holder hid (REQ-HANGAR-044), for the unit write that refuses to
+   * assign one; nothing is locked.
+   *
+   * @param id the ship's id
+   * @return {@code true} when the ship is a hidden loaner
+   */
+  @Query("SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND" + HIDDEN_LOANER)
+  boolean isHiddenLoaner(@Param("id") UUID id);
+
+  /**
+   * Whether a ship is of a concept type (REQ-P4K-080), read from the database rather than from a
+   * ship type the persistence context holds, for the unit write that refuses to assign one; nothing
+   * is locked.
+   *
+   * @param id the ship's id
+   * @return {@code true} when the ship's type is a concept ship
+   */
+  @Query(
+      "SELECT COUNT(s) > 0 FROM Ship s WHERE s.id = :id AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  boolean isConceptShip(@Param("id") UUID id);
+
+  /**
+   * The name of a ship's type, read from the database rather than from a ship type the persistence
+   * context holds, for the notice that tells the owner of an assignment (REQ-HANGAR-005); nothing
+   * is locked.
+   *
+   * @param id the ship's id
+   * @return the name of the ship's type, or empty when the ship does not exist
+   */
+  @Query("SELECT t.name FROM Ship s JOIN s.shipType t WHERE s.id = :id")
+  Optional<String> findShipTypeName(@Param("id") UUID id);
+
+  /**
+   * Picks the hidden loaners out of the given hangar entries (REQ-HANGAR-044), for the marks of one
+   * page of the hangar lists and the selection of a hide or show; nothing is locked.
+   *
+   * @param ids the entries, not empty
+   * @return the ids of the hidden loaners among them
+   */
+  @Query("SELECT s.id FROM Ship s WHERE s.id IN :ids AND" + HIDDEN_LOANER)
+  List<UUID> findHiddenLoanerIds(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Counts a member's shown loaners, the mass-change guard's denominator of the exchange's loaner
+   * change sets, which count a hide as a removal (REQ-XCH-060).
    *
    * @param owner the member
-   * @return the totals; zero for a member without ships
+   * @return the number of loaners the member holds and has not hidden
+   */
+  @Query(
+      "SELECT COUNT(s) FROM Ship s WHERE s.owner.id = :owner AND"
+          + IS_LOANER
+          + " AND"
+          + NOT_HIDDEN_LOANER)
+  long countShownLoanersOf(@Param("owner") UUID owner);
+
+  /**
+   * Counts a member's ships that count in a readiness and the fitted ones among them in one
+   * statement (REQ-HANGAR-016); a concept ship counts in neither.
+   *
+   * @param owner the member
+   * @return the totals; zero for a member without such ships
    */
   @Query(
       "SELECT new de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto(COUNT(s),"
           + " COALESCE(SUM(CASE WHEN s.fitted = true THEN 1L ELSE 0L END), 0L))"
-          + " FROM Ship s WHERE s.owner.id = :owner")
+          + " FROM Ship s WHERE s.owner.id = :owner AND"
+          + COUNTS_FOR_READINESS)
   ShipReadinessDto readinessOf(@Param("owner") UUID owner);
 
   /**
@@ -230,7 +381,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    */
   @Modifying(clearAutomatically = true)
   @Query(
-      "UPDATE Ship s SET s.fitted = false WHERE s.fitted = true AND "
+      "UPDATE Ship s SET s.fitted = false WHERE"
+          + FITTED_FOR_RESET
           + ShipScope.TRIPLE
           + ShipRelocationScope.UNLOCKED)
   int resetAllFittedScoped(
@@ -252,7 +404,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return one row per owner with at least one fitted ship in scope
    */
   @Query(
-      "SELECT s.owner.id AS ownerId, COUNT(s) AS shipCount FROM Ship s WHERE s.fitted = true AND "
+      "SELECT s.owner.id AS ownerId, COUNT(s) AS shipCount FROM Ship s WHERE"
+          + FITTED_FOR_RESET
           + ShipScope.TRIPLE
           + ShipRelocationScope.UNLOCKED
           + " GROUP BY s.owner.id")
@@ -275,8 +428,8 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return the distinct org unit ids; ships without a unit are left out
    */
   @Query(
-      "SELECT DISTINCT s.owningOrgUnit.id FROM Ship s WHERE s.fitted = true"
-          + " AND s.owningOrgUnit IS NOT NULL AND "
+      "SELECT DISTINCT s.owningOrgUnit.id FROM Ship s WHERE s.owningOrgUnit IS NOT NULL AND"
+          + FITTED_FOR_RESET
           + ShipScope.TRIPLE
           + ShipRelocationScope.UNLOCKED)
   List<UUID> findFittedOrgUnitIdsScoped(
@@ -382,13 +535,6 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   List<Ship> findByOwnerId(UUID ownerId);
 
   /**
-   * Derived Spring-Data query - returns entities matching {@code OwnerId}. Eagerly fetches the
-   * configured relations via {@code @EntityGraph}.
-   */
-  @EntityGraph(attributePaths = {"shipType", "location", "owner", "owningOrgUnit"})
-  Page<Ship> findByOwnerId(UUID ownerId, Pageable pageable);
-
-  /**
    * The personal-hangar origin filter on the effective origin: a ship locked by an import reads as
    * {@code PLEDGE} whatever origin it stores (REQ-HANGAR-017).
    */
@@ -399,6 +545,13 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       OR (s.originLocked = true
       AND :origin = de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin.PLEDGE))
       """;
+
+  /**
+   * The personal-hangar segment „Alle · Bereit · Nicht bereit" (REQ-HANGAR-002): fitted or unfitted
+   * ships that count in a readiness; a concept ship is listed only without the filter.
+   */
+  String MY_SHIPS_FITTED_FILTER =
+      " AND (:fitted IS NULL OR (s.fitted = :fitted AND" + COUNTS_FOR_READINESS + ")) ";
 
   /**
    * The personal-hangar search on ship-type or manufacturer name (REQ-HANGAR-002); a type without a
@@ -412,35 +565,62 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       )
       """;
 
-  /** The personal-hangar order of REQ-HANGAR-002, with the row id as the stable tiebreaker. */
+  /**
+   * The personal-hangar filter „Alle · Schiffe · Loaner" (REQ-HANGAR-042): {@code true} lists the
+   * loaners only, {@code false} the member's own ships only, {@code null} both.
+   */
+  String MY_SHIPS_KIND_FILTER =
+      " AND (:loaners IS NULL OR (:loaners = true AND"
+          + IS_LOANER
+          + ") OR (:loaners = false AND"
+          + NOT_LOANER
+          + ")) ";
+
+  /**
+   * The personal-hangar switch „Ausgeblendete Loaner zeigen" (REQ-HANGAR-044): {@code false} leaves
+   * the hidden loaners out, {@code true} lists them only, {@code null} lists every entry.
+   */
+  String MY_SHIPS_VISIBILITY_FILTER =
+      " AND (:hidden IS NULL OR (:hidden = true AND"
+          + HIDDEN_LOANER
+          + ") OR (:hidden = false AND"
+          + NOT_HIDDEN_LOANER
+          + ")) ";
+
+  /**
+   * The personal-hangar order of REQ-HANGAR-002, a type's loaner after the member's own ships of
+   * that type (REQ-HANGAR-042), with the row id as the stable tiebreaker.
+   */
   String MY_SHIPS_ORDER =
-      """
-      ORDER BY
-      LOWER(COALESCE(m.name, '')) ASC,
-      LOWER(COALESCE(st.name, '')) ASC,
-      CASE WHEN s.insurance = 'LTI' THEN 1
-      WHEN s.insurance IS NULL OR s.insurance = '0' THEN 3
-      ELSE 2 END ASC,
-      CASE WHEN s.insurance IS NULL OR s.insurance = 'LTI' OR s.insurance = '0' THEN 0
-      ELSE cast(s.insurance as integer) END DESC,
-      LOWER(COALESCE(l.name, '')) ASC,
-      CASE WHEN s.fitted = true THEN 0 ELSE 1 END ASC,
-      LOWER(COALESCE(s.name, '')) ASC,
-      s.id ASC
-      """;
+      " ORDER BY LOWER(COALESCE(m.name, '')) ASC, LOWER(COALESCE(st.name, '')) ASC,"
+          + " CASE WHEN"
+          + IS_LOANER
+          + "THEN 1 ELSE 0 END ASC,"
+          + " CASE WHEN s.insurance = 'LTI' THEN 1"
+          + " WHEN s.insurance IS NULL OR s.insurance = '0' THEN 3 ELSE 2 END ASC,"
+          + " CASE WHEN s.insurance IS NULL OR s.insurance = 'LTI' OR s.insurance = '0' THEN 0"
+          + " ELSE cast(s.insurance as integer) END DESC,"
+          + " LOWER(COALESCE(l.name, '')) ASC,"
+          + " CASE WHEN s.fitted = true THEN 0 ELSE 1 END ASC,"
+          + " LOWER(COALESCE(s.name, '')) ASC,"
+          + " s.id ASC ";
 
   /**
    * One page of the calling user's own ships, ordered server-side by the hangar's multi-key
    * comparator and optionally filtered by a case-insensitive search term (REQ-HANGAR-002).
    *
-   * <p>Order: manufacturer, ship type, insurance tier (LTI, then numeric by amount descending, then
-   * unset), location, fitted first, ship name, id.
+   * <p>Order: manufacturer, ship type, own ships before the loaner, insurance tier (LTI, then
+   * numeric by amount descending, then unset), location, fitted first, ship name, id.
    *
    * @param ownerId the owning user id; only this user's ships are returned
    * @param search optional case-insensitive ship-type/manufacturer name filter; {@code null}/blank
    *     returns every ship the user owns
    * @param fitted optional fitted filter; {@code null} returns fitted and unfitted ships
    * @param origin optional filter on the effective origin; {@code null} returns every origin
+   * @param loaners optional kind filter: {@code true} the loaners only, {@code false} the own ships
+   *     only, {@code null} both
+   * @param hidden optional visibility filter: {@code false} leaves the hidden loaners out, {@code
+   *     true} lists them only, {@code null} lists every entry
    * @param pageable page and size only; the ordering lives in the query, so pass it unsorted
    * @return one ordered page of the user's ships
    */
@@ -454,9 +634,11 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           LEFT JOIN FETCH s.owner
           LEFT JOIN FETCH s.owningOrgUnit
           WHERE s.owner.id = :ownerId
-          AND (:fitted IS NULL OR s.fitted = :fitted)
           """
+              + MY_SHIPS_FITTED_FILTER
               + EFFECTIVE_ORIGIN_FILTER
+              + MY_SHIPS_KIND_FILTER
+              + MY_SHIPS_VISIBILITY_FILTER
               + MY_SHIPS_SEARCH
               + MY_SHIPS_ORDER,
       countQuery =
@@ -465,28 +647,34 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           LEFT JOIN s.shipType st
           LEFT JOIN st.manufacturer m
           WHERE s.owner.id = :ownerId
-          AND (:fitted IS NULL OR s.fitted = :fitted)
           """
+              + MY_SHIPS_FITTED_FILTER
               + EFFECTIVE_ORIGIN_FILTER
+              + MY_SHIPS_KIND_FILTER
+              + MY_SHIPS_VISIBILITY_FILTER
               + MY_SHIPS_SEARCH)
   Page<Ship> findByOwnerIdFiltered(
       @Param("ownerId") UUID ownerId,
       @Param("search") @Nullable String search,
       @Param("fitted") @Nullable Boolean fitted,
       @Param("origin") @Nullable ShipOrigin origin,
+      @Param("loaners") @Nullable Boolean loaners,
+      @Param("hidden") @Nullable Boolean hidden,
       Pageable pageable);
 
   /**
-   * Returns every ship owned by any of the given users, eagerly fetching the relations needed for
-   * DTO projection. Unlike the {@link ShipScope#TRIPLE} queries, this is intentionally NOT
+   * Returns every ship and shown loaner owned by any of the given users, eagerly fetching the
+   * relations needed for DTO projection; a loaner its holder hid is offered nowhere
+   * (REQ-HANGAR-044). Unlike the {@link ShipScope#TRIPLE} queries, this is intentionally NOT
    * OrgUnit-scoped: it surfaces the ships of a mission's participants regardless of which OrgUnit
    * each participant belongs to, so a cross-OrgUnit participant's ship can be assigned to a unit.
    *
-   * @param ownerIds the owner user ids to match; an empty collection yields an empty list
-   * @return ships owned by those users
+   * @param ownerIds the owner user ids to match, not empty
+   * @return the ships and shown loaners of those users
    */
   @EntityGraph(attributePaths = {"shipType", "location", "owner", "owningOrgUnit"})
-  List<Ship> findByOwnerIdIn(Collection<UUID> ownerIds);
+  @Query("SELECT s FROM Ship s WHERE s.owner.id IN :ownerIds AND" + NOT_HIDDEN_LOANER)
+  List<Ship> findShownByOwnerIdIn(@Param("ownerIds") Collection<UUID> ownerIds);
 
   /**
    * Lists every entity. Overridden here to attach an {@code @EntityGraph}. Eagerly fetches the
@@ -497,8 +685,23 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
   Page<Ship> findAll(Pageable pageable);
 
   /**
+   * The unit overview's search on ship-type or manufacturer name (REQ-HANGAR-001); a type without a
+   * manufacturer still matches on its own name. It reads the manufacturer joined as {@code m}.
+   */
+  String OVERVIEW_SEARCH =
+      """
+       AND (cast(:query as string) IS NULL
+      OR LOWER(s.shipType.name) LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\'
+      OR LOWER(m.name) LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\')
+      """;
+
+  /**
    * Aggregates the ships in scope by type for the squadron overview: rows of {@code [ShipType,
-   * totalCount, fittedCount]} ordered by ship-type name.
+   * totalCount, fittedCount, loanerCount]} ordered by ship-type name. A shown loaner counts as a
+   * ship of its type in its own org unit, and {@code loanerCount} says how many of a row's ships
+   * are loaners (REQ-HANGAR-001); a hidden loaner counts nowhere (REQ-HANGAR-044). Concept ships
+   * are left out of the rows and their counts; {@link #countConceptShipsByType} counts them
+   * (REQ-P4K-081).
    *
    * <p>The count query counts distinct ship types, so the page metadata reflects groups.
    *
@@ -508,20 +711,22 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @param query optional case-insensitive contains-filter on ship-type/manufacturer name; {@code
    *     null} returns every type in scope
    * @param pageable page request (sortable by {@code shipType.name})
-   * @return one row per ship type: {@code [ShipType, totalCount, fittedCount]}
+   * @return one row per ship type with its counts
    */
   @Query(
       value =
-          """
-          SELECT s.shipType, COUNT(s), SUM(CASE WHEN s.fitted = true THEN 1 ELSE 0 END)
-          FROM Ship s LEFT JOIN s.shipType.manufacturer m
-          WHERE
-          """
+          "SELECT new "
+              + SHIP_TYPE_COUNTS
+              + "(s.shipType, COUNT(s), SUM(CASE WHEN s.fitted = true THEN 1 ELSE 0 END),"
+              + " SUM(CASE WHEN"
+              + IS_LOANER
+              + "THEN 1 ELSE 0 END))"
+              + " FROM Ship s LEFT JOIN s.shipType.manufacturer m WHERE"
               + ShipScope.TRIPLE
-              + " AND (cast(:query as string) IS NULL  OR LOWER(s.shipType.name) LIKE"
-              + " LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\'  OR LOWER(m.name)"
-              + " LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\' ) GROUP BY"
-              + " s.shipType ORDER BY s.shipType.name ASC",
+              + " AND"
+              + COUNTS_FOR_READINESS
+              + OVERVIEW_SEARCH
+              + " GROUP BY s.shipType ORDER BY s.shipType.name ASC",
       countQuery =
           """
           SELECT COUNT(DISTINCT s.shipType)
@@ -529,10 +734,10 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
           WHERE
           """
               + ShipScope.TRIPLE
-              + " AND (cast(:query as string) IS NULL  OR LOWER(s.shipType.name) LIKE"
-              + " LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\'  OR LOWER(m.name)"
-              + " LIKE LOWER(CONCAT('%', cast(:query as string), '%')) ESCAPE '\\' )")
-  Page<Object[]> countShipsByType(
+              + " AND"
+              + COUNTS_FOR_READINESS
+              + OVERVIEW_SEARCH)
+  Page<ShipTypeCounts> countShipsByType(
       @Param("isAdminAllScope") boolean isAdminAllScope,
       @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
       @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds,
@@ -540,9 +745,81 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       Pageable pageable);
 
   /**
-   * Returns the ships of the given types within the caller's scope, for the squadron-overview
-   * drill-down; uses the same scope triple as {@link #countShipsByType} so the detail rows match
-   * the aggregated counts.
+   * Counts the held concept ships in scope per type for the unit overview's box „Nicht flugbereit"
+   * (REQ-HANGAR-001, REQ-P4K-081), under the scope and the search of {@link #countShipsByType}. The
+   * rows are bounded by the number of concept types, so the read is not paged.
+   *
+   * @param isAdminAllScope {@code true} iff the caller is an admin without an active selection
+   * @param activeOrgUnitId the pinned OrgUnit id, or {@code null} when no pin is active
+   * @param memberOrgUnitIds the union of OrgUnits the caller belongs to (non-admin, no-pin path)
+   * @param query optional case-insensitive contains-filter on ship-type/manufacturer name; {@code
+   *     null} returns every concept type in scope
+   * @return one row per concept type with ships in scope, ordered by ship-type name
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository$ShipTypeCount(
+      s.shipType, COUNT(s))
+      FROM Ship s LEFT JOIN s.shipType.manufacturer m
+      WHERE
+      """
+          + ShipScope.TRIPLE
+          + " AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS
+          + OVERVIEW_SEARCH
+          + " GROUP BY s.shipType ORDER BY s.shipType.name ASC")
+  List<ShipTypeCount> countConceptShipsByType(
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds,
+      @Param("query") @Nullable String query);
+
+  /**
+   * Lists the org units the ships of one type belong to, for the unit hangar live sync (ADR-0260).
+   *
+   * @param shipTypeId the ship type
+   * @return the distinct org unit ids, with one {@code null} entry when a ship of the type has no
+   *     unit; empty when no ship holds the type
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.shipType.id = :shipTypeId")
+  List<@Nullable UUID> findOrgUnitIdsByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists the org units that hold a concept ship (REQ-P4K-081) of one of the given types, for the
+   * unit hangar live sync of a catalogue trigger that changed what those types grant
+   * (REQ-HANGAR-013, ADR-0260).
+   *
+   * @param shipTypeIds the regranted ship types; a type that is no concept ship matches no ship
+   * @return the distinct org unit ids, with one {@code null} entry when such a ship has no unit;
+   *     empty when no member holds a concept ship of the types
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.shipType.id IN :shipTypeIds AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<@Nullable UUID> findOrgUnitIdsOfConceptShips(
+      @Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
+  /**
+   * Lists the org units that hold a concept ship (REQ-P4K-081) of one member, for the unit hangar
+   * live sync of a repair that changed the member's loaners (REQ-HANGAR-013, ADR-0260).
+   *
+   * @param ownerId the member
+   * @return the distinct org unit ids, with one {@code null} entry when such a ship has no unit;
+   *     empty when the member holds no concept ship
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.owner.id = :ownerId AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<@Nullable UUID> findOrgUnitIdsOfConceptShipsOwnedBy(@Param("ownerId") UUID ownerId);
+
+  /**
+   * Returns the ships and shown loaners of the given types within the caller's scope, for the
+   * squadron-overview drill-down; uses the same scope triple and the same hidden-loaner filter as
+   * {@link #countShipsByType} so the detail rows match the aggregated counts (REQ-HANGAR-044).
    *
    * @param shipTypes the ship types to include; an empty collection yields an empty list
    * @param isAdminAllScope {@code true} iff the caller is an admin without an active selection
@@ -552,7 +829,11 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
    * @return the scoped ships of those types
    */
   @EntityGraph(attributePaths = {"owner", "location", "owningOrgUnit"})
-  @Query("SELECT s FROM Ship s WHERE s.shipType IN :shipTypes AND " + ShipScope.TRIPLE)
+  @Query(
+      "SELECT s FROM Ship s WHERE s.shipType IN :shipTypes AND "
+          + ShipScope.TRIPLE
+          + " AND"
+          + NOT_HIDDEN_LOANER)
   List<Ship> findByShipTypeInScoped(
       @Param("shipTypes") List<ShipType> shipTypes,
       @Param("isAdminAllScope") boolean isAdminAllScope,
@@ -605,4 +886,22 @@ public interface ShipRepository extends JpaRepository<Ship, UUID> {
       return ShipOrigin.effective(origin, originLocked);
     }
   }
+
+  /**
+   * One row of {@link #countConceptShipsByType}: a ship type and how many ships in scope hold it.
+   *
+   * @param shipType the ship type
+   * @param count the number of its ships in scope, at least one
+   */
+  record ShipTypeCount(@NotNull ShipType shipType, long count) {}
+
+  /**
+   * One row of {@link #countShipsByType}: a ship type with its ships in scope.
+   *
+   * @param shipType the ship type
+   * @param total the number of its ships in scope, at least one
+   * @param fitted how many of them are fitted
+   * @param loaners how many of them are loaners
+   */
+  record ShipTypeCounts(@NotNull ShipType shipType, long total, long fitted, long loaners) {}
 }

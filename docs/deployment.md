@@ -671,7 +671,9 @@ protection for a host that has not got the check yet, and it is how the first in
 > **1.25.0** (the patch change, the ship origin, Grafana's Keycloak-only sign-in) →
 > [`RELEASE_1.25.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.25.0_PRODUCTION_RUNBOOK.md); **1.26.0** (the Redis
 > split, Rocky 10.3 with Podman 6, both hosts) →
-> [`RELEASE_1.26.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.26.0_PRODUCTION_RUNBOOK.md).
+> [`RELEASE_1.26.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.26.0_PRODUCTION_RUNBOOK.md); **1.28.0**
+> (the read-only query of the concept-ship override candidates before `V463` drops the per-ship
+> production status) → [`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](RELEASE_1.28.0_PRODUCTION_RUNBOOK.md).
 
 > [!warning] The first release with ADR-0427 waits for the realm
 > It grants `Admin` only to a token that attests the OTP, so it is promoted only after the

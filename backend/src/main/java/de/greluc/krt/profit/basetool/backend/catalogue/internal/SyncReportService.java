@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -61,6 +61,9 @@ public class SyncReportService {
 
   /** The aggregate of a P4K run's summary event. */
   private static final String P4K_RUN_AGGREGATE = "catalog";
+
+  /** The aggregate of every RSI loaner article finding. */
+  private static final String RSI_AGGREGATE = "loaner_matrix";
 
   private final ExternalSyncReportRepository repository;
   private final MeterRegistry meterRegistry;
@@ -195,18 +198,7 @@ public class SyncReportService {
       @Nullable UUID externalUuid,
       @Nullable String externalName,
       String detail) {
-    repository.save(
-        ExternalSyncReport.builder()
-            .runId(runId)
-            .ranAt(Instant.now())
-            .sourceSystem(SyncSourceSystem.SCWIKI)
-            .eventType(eventType)
-            .aggregate(aggregate)
-            .externalUuid(externalUuid)
-            .externalName(externalName)
-            .detail(detail)
-            .build());
-    countSyncEvent(SyncSourceSystem.SCWIKI, eventType);
+    store(SyncSourceSystem.SCWIKI, runId, eventType, aggregate, externalUuid, externalName, detail);
   }
 
   /**
@@ -227,18 +219,7 @@ public class SyncReportService {
       @Nullable UUID externalUuid,
       @Nullable String externalName,
       String detail) {
-    repository.save(
-        ExternalSyncReport.builder()
-            .runId(runId)
-            .ranAt(Instant.now())
-            .sourceSystem(SyncSourceSystem.UEX)
-            .eventType(eventType)
-            .aggregate(aggregate)
-            .externalUuid(externalUuid)
-            .externalName(externalName)
-            .detail(detail)
-            .build());
-    countSyncEvent(SyncSourceSystem.UEX, eventType);
+    store(SyncSourceSystem.UEX, runId, eventType, aggregate, externalUuid, externalName, detail);
   }
 
   /**
@@ -310,18 +291,57 @@ public class SyncReportService {
       @Nullable UUID externalUuid,
       @Nullable String externalName,
       String detail) {
+    store(SyncSourceSystem.P4K, runId, eventType, aggregate, externalUuid, externalName, detail);
+  }
+
+  /**
+   * Records one finding of the RSI loaner article read, stamping {@code source = RSI}, {@code
+   * aggregate = "loaner_matrix"} and {@code ran_at = now} (REQ-HANGAR-023).
+   *
+   * @param runId the current run's id (from {@link #beginRun()})
+   * @param eventType the kind of finding
+   * @param externalName the row's ship text, or {@code null}
+   * @param detail the finding's plain-text detail
+   */
+  public void logRsiEvent(
+      @NotNull UUID runId,
+      @NotNull SyncEventType eventType,
+      @Nullable String externalName,
+      @NotNull String detail) {
+    store(SyncSourceSystem.RSI, runId, eventType, RSI_AGGREGATE, null, externalName, detail);
+  }
+
+  /**
+   * Stores one finding and counts it on {@code basetool_sync_events_total}.
+   *
+   * @param source the sync source system
+   * @param runId the current run's id
+   * @param eventType the kind of finding
+   * @param aggregate the aggregate the event concerns
+   * @param externalUuid the external asset UUID the event concerns, or {@code null}
+   * @param externalName the external display name, or {@code null}
+   * @param detail free-form human-readable detail
+   */
+  private void store(
+      @NotNull SyncSourceSystem source,
+      UUID runId,
+      SyncEventType eventType,
+      String aggregate,
+      @Nullable UUID externalUuid,
+      @Nullable String externalName,
+      String detail) {
     repository.save(
         ExternalSyncReport.builder()
             .runId(runId)
             .ranAt(Instant.now())
-            .sourceSystem(SyncSourceSystem.P4K)
+            .sourceSystem(source)
             .eventType(eventType)
             .aggregate(aggregate)
             .externalUuid(externalUuid)
             .externalName(externalName)
             .detail(detail)
             .build());
-    countSyncEvent(SyncSourceSystem.P4K, eventType);
+    countSyncEvent(source, eventType);
   }
 
   /**
@@ -375,7 +395,7 @@ public class SyncReportService {
           source == null ? "ALL" : source);
     }
     auditRecorder.record(
-        AuditEventType.CATALOGUE_SYNC_REPORTS_DELETED,
+        CatalogueAuditEventType.CATALOGUE_SYNC_REPORTS_DELETED,
         null,
         null,
         null,
@@ -403,7 +423,8 @@ public class SyncReportService {
 
   /**
    * Counts, per source, the runs that finished at or after {@code now} minus {@code days}, next to
-   * when each source last attempted and completely applied a sync. Legacy sources without durable
+   * when each source last attempted and completely applied a sync; a run is an attempt of the
+   * source's {@link SyncSourceSystem#getSweep() sweep} aggregate. Legacy sources without durable
    * attempts retain their event-based summary.
    *
    * @param days the length of the range in days; at least 1
@@ -446,21 +467,22 @@ public class SyncReportService {
     if (attempts.isEmpty()) {
       return new SyncRunSummaryDto(source.name(), legacyCount, legacyLast);
     }
+    SyncAggregate sweep = source.getSweep();
     ExternalSyncRun latest =
         attempts.stream()
-            .filter(run -> run.getAggregate() == SyncAggregate.CATALOGUE)
+            .filter(run -> run.getAggregate() == sweep)
             .findFirst()
             .orElse(attempts.getFirst());
     List<ExternalSyncRun> complete =
         runRepository.findBySourceSystemAndAggregateAndStatusInOrderByFinishedAtDesc(
             source,
-            SyncAggregate.CATALOGUE,
+            sweep,
             List.of(SyncRunStatus.SUCCESS, SyncRunStatus.UNCHANGED),
             PageRequest.of(0, 1));
     return new SyncRunSummaryDto(
         source.name(),
         runRepository.countBySourceSystemAndAggregateAndStartedAtGreaterThanEqual(
-            source, SyncAggregate.CATALOGUE, since),
+            source, sweep, since),
         latest.getStartedAt(),
         complete.isEmpty() ? null : complete.getFirst().getFinishedAt(),
         latest.getStatus().name(),

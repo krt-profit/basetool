@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportStatus;
@@ -310,7 +310,7 @@ public class BlueprintImportService implements BlueprintImports {
 
     if (added + aliasesLearned + acquiredAtUpdated > 0) {
       auditRecorder.record(
-          AuditEventType.BLUEPRINT_IMPORTED,
+          BlueprintAuditEventType.BLUEPRINT_IMPORTED,
           null,
           null,
           ownerUserId,

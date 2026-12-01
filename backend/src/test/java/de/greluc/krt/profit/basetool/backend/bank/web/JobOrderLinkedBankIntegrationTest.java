@@ -46,6 +46,8 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
+import de.greluc.krt.profit.basetool.backend.support.AuditRefusal;
+import de.greluc.krt.profit.basetool.backend.support.AuditRefusal.Trail;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import jakarta.persistence.EntityManager;
@@ -1404,25 +1406,13 @@ class JobOrderLinkedBankIntegrationTest {
     assertThat(request.path("counterpartyHandle").asString())
         .isEqualTo("Actual accountless depositor");
     assertThat(request.path("requesterHandle").asString()).isEqualTo(world.username(Actor.MEMBER));
-    AuditTarget target =
+    try (var _ =
         switch (failure) {
           case ORDER ->
-              new AuditTarget("audit_event", "subject_id", order, "JOB_ORDER_MONEY_PROVIDED");
-          case BANK ->
-              new AuditTarget(
-                  "bank_audit_event", "account_id", account, "BOOKING_REQUEST_CONFIRMED");
-        };
-    String constraint = "linked_audit_" + target.id().toString().replace("-", "");
-    jdbc.execute(
-        """
-        ALTER TABLE %s ADD CONSTRAINT %s
-        CHECK (%s IS DISTINCT FROM '%s'::uuid OR event_type <> '%s') NOT VALID
-        """
-            .formatted(target.table(), constraint, target.column(), target.id(), target.event()));
-    try {
+              AuditRefusal.refuse(jdbc, Trail.ACTIVITY, order, "JOB_ORDER_MONEY_PROVIDED");
+          case BANK -> AuditRefusal.refuse(jdbc, Trail.BANK, account, "BOOKING_REQUEST_CONFIRMED");
+        }) {
       confirm(request, Actor.MANAGEMENT, custodian).andExpect(status().isConflict());
-    } finally {
-      jdbc.execute("ALTER TABLE %s DROP CONSTRAINT %s".formatted(target.table(), constraint));
     }
 
     assertThat(onlyOwnRequest()).isEqualTo(request);
@@ -1472,9 +1462,6 @@ class JobOrderLinkedBankIntegrationTest {
     ORDER,
     BANK
   }
-
-  /** The audit insert that the database refuses during one confirmation. */
-  private record AuditTarget(String table, String column, UUID id, String event) {}
 
   @Test
   void recordsAReportedDepositOutsideBankOnceWhenTheRejectedRequestWasUnnecessary()

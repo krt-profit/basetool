@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -32,16 +33,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSync;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerCatalogueSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyMetrics;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobRunner;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportResultDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlement;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kPreviewReportCodec;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -49,8 +55,13 @@ import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -87,6 +98,9 @@ class P4kImportJobRunnerTest {
   @Mock private MasterDataCacheEvictionService cacheEvictionService;
   @Mock private LiveSyncPublisher catalogueUpdates;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
+  @Mock private P4kLoanerSettlement loanerSettlement;
+
+  private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
   private final AuthHelperService authHelperService = new AuthHelperService(roleHierarchy());
 
@@ -119,7 +133,73 @@ class P4kImportJobRunnerTest {
             JsonMapper.builder().build(),
             authHelperService,
             syncCoordinator,
-            adminLiveSync);
+            adminLiveSync,
+            loanerSettlement,
+            new P4kApplyMetrics(meterRegistry));
+  }
+
+  @Test
+  void run_apply_settlesAfterItsCommit_againstTheGrantsBeforeIt_underTheSyncLock() {
+    UUID id = UUID.randomUUID();
+    byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
+    when(jobService.loadPayload(id)).thenReturn(bytes);
+    stubAdmin(id, false);
+    P4kImportResultDto result = someResult();
+    when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))
+        .thenReturn(result);
+    LoanerCatalogueSnapshot before =
+        new LoanerCatalogueSnapshot(
+            new ConceptShipGrants(Map.of(UUID.randomUUID(), Set.of())), Map.of());
+    when(loanerSettlement.beforeApply()).thenReturn(before);
+    AtomicBoolean syncCouldRun = new AtomicBoolean(true);
+    doAnswer(
+            _ -> {
+              syncCouldRun.set(
+                  onOtherThread(() -> syncCoordinator.runExclusively("UEX", () -> {})));
+              return null;
+            })
+        .when(loanerSettlement)
+        .afterApply(result.runId(), null, before);
+
+    runner.run(id, P4kImportJobKind.APPLY, ADMIN);
+
+    InOrder order = inOrder(importService, loanerSettlement, jobService);
+    order.verify(loanerSettlement).beforeApply();
+    order.verify(importService).applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class));
+    order.verify(loanerSettlement).afterApply(result.runId(), null, before);
+    order.verify(jobService).markSucceeded(eq(id), anyString());
+    assertThat(syncCouldRun).as("a sync could not run during the settlement").isFalse();
+    assertThat(applyTimer(MetricNames.OUTCOME_SUCCEEDED).count()).isEqualTo(1);
+  }
+
+  @Test
+  void run_apply_thatFails_isTimedAsFailed_andSettlesNothing() {
+    UUID id = UUID.randomUUID();
+    byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
+    when(jobService.loadPayload(id)).thenReturn(bytes);
+    stubAdmin(id, false);
+    when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))
+        .thenThrow(new IllegalStateException("deadlock detected"));
+
+    runner.run(id, P4kImportJobKind.APPLY, ADMIN);
+
+    verify(jobService).markFailed(eq(id), contains("deadlock detected"));
+    verify(loanerSettlement, never()).afterApply(any(), any(), any());
+    assertThat(applyTimer(MetricNames.OUTCOME_FAILED).count()).isEqualTo(1);
+    assertThat(applyTimer(MetricNames.OUTCOME_SUCCEEDED).count()).isZero();
+  }
+
+  /**
+   * Reads one outcome series of the APPLY timer.
+   *
+   * @param outcome the outcome label
+   * @return the timer
+   */
+  private Timer applyTimer(String outcome) {
+    return meterRegistry
+        .get(CatalogueMetricNames.P4K_APPLY_DURATION)
+        .tag(MetricNames.TAG_OUTCOME, outcome)
+        .timer();
   }
 
   @Test

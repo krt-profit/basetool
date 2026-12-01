@@ -45,7 +45,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Proposes ship identities corroborated by the SC Wiki and shows recorded P4K variants. */
+/**
+ * Proposes ship identities corroborated by the SC Wiki and shows recorded P4K variants; attaching a
+ * GUID is a catalogue trigger of its own when it moves a matrix-marked type's concept mark ({@link
+ * P4kConceptMarks}).
+ */
 @Component
 @RequiredArgsConstructor
 class P4kShipReviewActions implements P4kReviewActionProvider {
@@ -54,6 +58,7 @@ class P4kShipReviewActions implements P4kReviewActionProvider {
   private final ShipTypeP4kVariantRepository variants;
   private final P4kReviewCaseRepository cases;
   private final P4kShipClassAliases classAliases;
+  private final P4kConceptMarks conceptMarks;
 
   @Override
   public boolean supports(@NotNull P4kKind kind) {
@@ -302,8 +307,10 @@ class P4kShipReviewActions implements P4kReviewActionProvider {
           adminUserId);
       return;
     }
+    P4kConceptMarks.GuidHolders guids = conceptMarks.before();
     ship.setP4kUuid(review.guid());
     ships.saveAndFlush(ship);
+    conceptMarks.settle(guids);
   }
 
   /**

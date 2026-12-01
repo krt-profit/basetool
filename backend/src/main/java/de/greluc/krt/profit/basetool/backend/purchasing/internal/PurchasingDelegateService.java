@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.purchasing.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -118,7 +118,7 @@ public class PurchasingDelegateService {
     delegate.setMonthlyLimit(request.monthlyLimit());
     PurchasingDelegate saved = delegateRepository.saveAndFlush(delegate);
     auditRecorder.record(
-        AuditEventType.DELEGATE_APPOINTED,
+        PurchasingAuditEventType.DELEGATE_APPOINTED,
         saved.getId(),
         "Handelsbeauftragte",
         user.getId(),
@@ -153,7 +153,7 @@ public class PurchasingDelegateService {
     delegate.setRevokedBy(actor);
     PurchasingDelegate saved = delegateRepository.saveAndFlush(delegate);
     auditRecorder.record(
-        AuditEventType.DELEGATE_REVOKED,
+        PurchasingAuditEventType.DELEGATE_REVOKED,
         saved.getId(),
         "Handelsbeauftragte",
         saved.getUserId(),
@@ -182,7 +182,7 @@ public class PurchasingDelegateService {
     delegate.setMonthlyLimit(request.monthlyLimit());
     PurchasingDelegate saved = delegateRepository.saveAndFlush(delegate);
     auditRecorder.record(
-        AuditEventType.DELEGATE_LIMIT_CHANGED,
+        PurchasingAuditEventType.DELEGATE_LIMIT_CHANGED,
         saved.getId(),
         "Handelsbeauftragte",
         saved.getUserId(),

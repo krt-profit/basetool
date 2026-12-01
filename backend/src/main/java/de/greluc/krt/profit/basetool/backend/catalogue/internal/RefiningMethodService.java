@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.RefineryAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethod;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethodDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethodMapper;
@@ -94,7 +94,7 @@ public class RefiningMethodService {
   public RefiningMethod createRefiningMethod(@NotNull RefiningMethod refiningMethod) {
     RefiningMethod saved = refiningMethodRepository.save(refiningMethod);
     auditRecorder.record(
-        AuditEventType.REFINERY_METHOD_CREATED,
+        RefineryAuditEventType.REFINERY_METHOD_CREATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -122,7 +122,7 @@ public class RefiningMethodService {
 
     RefiningMethod saved = refiningMethodRepository.save(refiningMethod);
     auditRecorder.record(
-        AuditEventType.REFINERY_METHOD_UPDATED,
+        RefineryAuditEventType.REFINERY_METHOD_UPDATED,
         saved.getId(),
         saved.getName(),
         null,
@@ -142,6 +142,7 @@ public class RefiningMethodService {
     RefiningMethod refiningMethod = requireRefiningMethod(id);
     String name = refiningMethod.getName();
     refiningMethodRepository.delete(refiningMethod);
-    auditRecorder.record(AuditEventType.REFINERY_METHOD_DELETED, id, name, null, "name=" + name);
+    auditRecorder.record(
+        RefineryAuditEventType.REFINERY_METHOD_DELETED, id, name, null, "name=" + name);
   }
 }

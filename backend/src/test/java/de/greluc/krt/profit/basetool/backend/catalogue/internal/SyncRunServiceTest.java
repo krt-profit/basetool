@@ -33,8 +33,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -104,7 +104,7 @@ class SyncRunServiceTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_SYNC_RUN_FINISHED),
+            eq(CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED),
             eq(run.getId()),
             eq("UEX GAME_ITEM"),
             isNull(),
@@ -176,7 +176,7 @@ class SyncRunServiceTest {
     ArgumentCaptor<AuditDetails> details = ArgumentCaptor.forClass(AuditDetails.class);
     verify(auditRecorder)
         .record(
-            eq(AuditEventType.CATALOGUE_SYNC_RUN_FINISHED),
+            eq(CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED),
             any(),
             eq("SCWIKI CATALOGUE"),
             isNull(),

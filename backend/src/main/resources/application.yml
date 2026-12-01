@@ -275,12 +275,15 @@ management:
         "[http.server.requests]": true
         "[http.server.requests.active]": false
         "[basetool.scheduled.job.duration]": true
+        "[basetool.loaner.grants.wait]": true
       minimum-expected-value:
         "[http.server.requests]": 5ms
         "[basetool.scheduled.job.duration]": 10ms
+        "[basetool.loaner.grants.wait]": 1ms
       maximum-expected-value:
         "[http.server.requests]": 10s
         "[basetool.scheduled.job.duration]": 600s
+        "[basetool.loaner.grants.wait]": 2s
   tracing:
     export:
       otlp:

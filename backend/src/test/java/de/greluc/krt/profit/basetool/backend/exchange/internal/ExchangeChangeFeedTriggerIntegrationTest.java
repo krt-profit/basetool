@@ -63,6 +63,8 @@ class ExchangeChangeFeedTriggerIntegrationTest {
           "inventory_item_job_order_allocation",
           "inventory_item_mission_allocation",
           "ship",
+          "ship_type",
+          "hangar_loaner_hidden",
           "refinery_order",
           "refinery_good",
           "org_unit",

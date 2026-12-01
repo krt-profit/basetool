@@ -1,0 +1,227 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .loaner-matrix-tabs {
+        margin-bottom: var(--space-4);
+    }
+    .loaner-matrix-stack {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+    .loaner-matrix-card.card--flush > .card-head,
+    .loaner-open-texts > .card-head {
+        margin-top: var(--space-4);
+        margin-inline: var(--space-4);
+    }
+    .loaner-matrix-facts {
+        padding: 0 var(--space-4) var(--space-4);
+    }
+    .loaner-matrix-facts dd {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .loaner-matrix-report-link {
+        font-size: var(--fs-sm);
+    }
+    .loaner-matrix-history .cell-sub {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-1);
+    }
+    .loaner-matrix-more {
+        padding: var(--space-2) var(--space-4) var(--space-4);
+    }
+    .loaner-open-texts__hint {
+        margin: 0;
+        padding: var(--space-3) var(--space-4) 0;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .loaner-open-texts__foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        border-top: 1px solid var(--color-gray-3);
+    }
+    .loaner-open-texts__count {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .loaner-pick {
+        width: var(--touch-target);
+    }
+    .loaner-mapping,
+    .loaner-mapping-editor {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .loaner-mapping[hidden],
+    .loaner-mapping-editor[hidden],
+    .loaner-actions[hidden] {
+        display: none;
+    }
+    .loaner-mapping-editor {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .loaner-actions {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        gap: var(--space-2);
+    }
+    .loaner-texts-panel__none {
+        margin: 0;
+        padding: var(--space-4);
+        color: var(--color-gray-2-text);
+    }
+    .loaner-banner {
+        margin-bottom: var(--space-4);
+    }
+    .loaner-banner a {
+        margin-left: var(--space-1);
+    }
+    .loaner-pending .card-title,
+    .loaner-applied .card-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .loaner-pending__meta {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin: 0;
+        padding: 0 var(--space-4) var(--space-3);
+    }
+    /* The kernel styles .cell-title and .cell-sub only inside a .data-table. */
+    .loaner-pending__meta .cell-title {
+        color: var(--color-white);
+        font-weight: var(--fw-bold);
+    }
+    .loaner-pending .cell-sub,
+    .loaner-pairs__type .cell-sub {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+        font-weight: var(--fw-regular);
+    }
+    .loaner-pending__meta .cell-sub {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-1);
+    }
+    .loaner-pending .diff-box .cell-sub {
+        display: block;
+        margin-top: var(--space-1);
+    }
+    .loaner-pending > .diff-box {
+        margin-inline: var(--space-4);
+    }
+    .loaner-pending__hint {
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .loaner-pending__foot {
+        display: flex;
+        justify-content: flex-end;
+        padding: var(--space-3) var(--space-4);
+        border-top: 1px solid var(--color-gray-3);
+    }
+    .loaner-rollback__impact {
+        margin: var(--space-3) 0 0;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .loaner-pairs__hint {
+        margin: 0 0 var(--space-3);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .loaner-pairs__md {
+        grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+    }
+    .loaner-pairs__type {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-1);
+    }
+    .loaner-pair__loaner .chip,
+    .loaner-pair__flag {
+        white-space: normal;
+    }
+    .loaner-pairs__type-head,
+    .loaner-pairs__type-sub,
+    .loaner-pair__loaner,
+    .loaner-pairs__title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+    }
+    .loaner-pairs__title {
+        margin: 0 0 var(--space-3);
+        font-size: var(--fs-h3);
+    }
+    .loaner-pair__flags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1);
+        margin-top: var(--space-1);
+    }
+    .loaner-pairs__none {
+        margin: 0 0 var(--space-3);
+    }
+    .loaner-pairs__grant {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        margin-top: var(--space-3);
+        padding-top: var(--space-3);
+        border-top: 1px solid var(--color-gray-3);
+    }
+    .loaner-pairs__grant-pick {
+        min-width: 16rem;
+    }
+    @media (width <= 1024px) {
+        .loaner-pairs__md {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+    @media (width <= 768px) {
+        .loaner-pair__setting {
+            flex-basis: 100%;
+        }
+        .loaner-pairs__grant {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .loaner-pairs__grant-pick {
+            min-width: 0;
+        }
+        .loaner-open-texts__foot {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .loaner-pick {
+            width: auto;
+        }
+        .loaner-pending__foot {
+            justify-content: stretch;
+        }
+        .loaner-pending__foot .btn {
+            flex: 1;
+        }
+    }
+}
