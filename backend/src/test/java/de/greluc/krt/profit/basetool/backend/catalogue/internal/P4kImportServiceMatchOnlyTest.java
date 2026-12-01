@@ -44,9 +44,15 @@ import tools.jackson.databind.node.ObjectNode;
 @Transactional
 class P4kImportServiceMatchOnlyTest {
 
-  private static final List<String> TABLES =
+  /** The fixed queries counting the rows of each catalogue table an import may create in. */
+  private static final List<String> ROW_COUNTS =
       List.of(
-          "game_item", "ship_type", "manufacturer", "material", "material_category", "blueprint");
+          "SELECT count(*) FROM game_item",
+          "SELECT count(*) FROM ship_type",
+          "SELECT count(*) FROM manufacturer",
+          "SELECT count(*) FROM material",
+          "SELECT count(*) FROM material_category",
+          "SELECT count(*) FROM blueprint");
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -64,10 +70,10 @@ class P4kImportServiceMatchOnlyTest {
 
   private Map<String, Long> rowCounts() {
     entityManager.flush();
-    return TABLES.stream()
+    return ROW_COUNTS.stream()
         .collect(
             Collectors.toMap(
-                t -> t, t -> jdbcTemplate.queryForObject("SELECT count(*) FROM " + t, Long.class)));
+                query -> query, query -> jdbcTemplate.queryForObject(query, Long.class)));
   }
 
   private static byte[] withoutIngredients() {

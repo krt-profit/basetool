@@ -52,10 +52,11 @@ class P4kImportDueTest {
 
   @BeforeEach
   void startFromNoRunsAndNoSourceVersions() {
-    for (String table :
-        new String[] {"game_item", "ship_type", "manufacturer", "material", "blueprint"}) {
-      jdbcTemplate.update("UPDATE " + table + " SET p4k_seen_run_id = NULL");
-    }
+    jdbcTemplate.update("UPDATE game_item SET p4k_seen_run_id = NULL");
+    jdbcTemplate.update("UPDATE ship_type SET p4k_seen_run_id = NULL");
+    jdbcTemplate.update("UPDATE manufacturer SET p4k_seen_run_id = NULL");
+    jdbcTemplate.update("UPDATE material SET p4k_seen_run_id = NULL");
+    jdbcTemplate.update("UPDATE blueprint SET p4k_seen_run_id = NULL");
     jdbcTemplate.update("DELETE FROM p4k_review_case");
     jdbcTemplate.update("DELETE FROM p4k_import_run");
     jdbcTemplate.update("DELETE FROM external_sync_run");
