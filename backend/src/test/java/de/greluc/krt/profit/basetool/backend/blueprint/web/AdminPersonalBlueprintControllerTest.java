@@ -150,12 +150,13 @@ class AdminPersonalBlueprintControllerTest {
     BlueprintImportResolutionDto res =
         new BlueprintImportResolutionDto("Arclight Pistol", "arclight pistol", null, null);
     BlueprintImportApplyRequest req = new BlueprintImportApplyRequest(List.of(res));
-    when(importService.applyImport(TARGET, List.of(res)))
+    UUID admin = UUID.randomUUID();
+    when(importService.applyImport(TARGET, admin, List.of(res)))
         .thenReturn(new BlueprintImportResultDto(1, 0, 0, 0, 0));
 
-    BlueprintImportResultDto result = controller.applyImportForUser(TARGET, req);
+    BlueprintImportResultDto result = controller.applyImportForUser(TARGET, req, admin);
 
     assertEquals(1, result.added());
-    verify(importService).applyImport(TARGET, List.of(res));
+    verify(importService).applyImport(TARGET, admin, List.of(res));
   }
 }

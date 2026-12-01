@@ -2351,6 +2351,7 @@ nothing, so the alert stays silent on a host without one.
   `PurchasingSettlementOverdue` fires when a settlement has been overdue for 3 days (covered by a
   promtool test); the `PURCHASING` audit domain is excluded from `AuditDomainSilenceAnomaly` like
   `SUPPLY`, and the operations dashboard gains the purchasing panels.
+- `basetool_blueprint_alias_reviews_pending` gauge counts pending blueprint name proposals on the operations dashboard (REQ-INV-014). Each proposal awaits a human decision, so the queue has no time-based alert.
 - `basetool_blueprint_import_fuzzy_budget_exhausted_total` counter, no labels — blueprint import
   previews (an upload or the exchange's blueprint draft) in which more entries needed the fuzzy
   search than the per-import budget allows, so the later ones were left unmatched for the member to

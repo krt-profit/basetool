@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=true, pageNumbers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{admin.blueprintAliases.title}"></title>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='admin.blueprintaliases', eyebrowKey='nav.admin.group.masterdata', titleText=#{admin.blueprintAliases.title}, count=${total}, countId='alias-count', countFor='alias-results')}"></th:block>
+    <section class="list-panel" th:aria-label="#{admin.blueprintAliases.title}">
+        <div id="alias-results" class="card card--flush" th:data-load-error="#{admin.blueprintAliases.loadError}">
+            <th:block th:fragment="results">
+                <div th:data-list-total="${total}">
+                    <div class="table-responsive" th:if="${!#lists.isEmpty(reviews)}">
+                        <table class="data-table data-table--stack">
+                            <thead><tr>
+                                <th th:text="#{personalInventory.blueprints.import.col.external}"></th>
+                                <th th:text="#{admin.blueprintAliases.proposedProduct}"></th>
+                                <th th:text="#{admin.blueprintAliases.proposer}"></th>
+                                <th th:text="#{admin.blueprintAliases.members}"></th>
+                                <th class="cell-actions"><span class="visually-hidden" th:text="#{general.actions}"></span></th>
+                            </tr></thead>
+                            <tbody><tr th:each="r : ${reviews}">
+                                <td class="cell-title" th:data-label="#{personalInventory.blueprints.import.col.external}" th:text="${r.externalName}"></td>
+                                <td th:data-label="#{admin.blueprintAliases.proposedProduct}"><span th:text="${r.productName}"></span><small class="cell-sub" th:if="${r.productKey != r.productName}" th:text="${r.productKey}"></small></td>
+                                <td th:data-label="#{admin.blueprintAliases.proposer}" th:text="${@handles.display(r.proposerHandle) ?: (r.proposerId ?: #messages.msg('admin.blueprintAliases.unknown'))}"></td>
+                                <td th:data-label="#{admin.blueprintAliases.members}" th:text="${#numbers.formatInteger(r.memberCount,1,'DEFAULT')}"></td>
+                                <td class="cell-actions"><button type="button" class="btn btn-ghost"
+                                    th:data-decision-url="@{/admin/blueprint-alias-reviews/{id}/decision(id=${r.id})}"
+                                    th:data-version="${r.version}" th:data-name="${r.externalName}"
+                                    th:data-product="${r.productName}" th:data-product-key="${r.productKey}"
+                                    th:text="#{admin.blueprintAliases.review}"></button></td>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                    <th:block th:if="${#lists.isEmpty(reviews)}">
+                        <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='admin.blueprintAliases.empty', textKey='admin.blueprintAliases.emptyText')}"></th:block>
+                    </th:block>
+                    <nav class="list-foot" th:if="${pages > 1}" th:aria-label="#{general.pagination.aria}">
+                        <div class="pager">
+                            <a class="btn btn-ghost" data-swap th:if="${page > 0}" th:href="@{/admin/blueprint-alias-reviews(page=${page - 1})}" th:text="#{general.pagination.previous}"></a>
+                            <span th:text="#{general.pagination.status(${page + 1},${pages})}"></span>
+                            <a class="btn btn-ghost" data-swap th:if="${page + 1 < pages}" th:href="@{/admin/blueprint-alias-reviews(page=${page + 1})}" th:text="#{general.pagination.next}"></a>
+                        </div>
+                    </nav>
+                </div>
+            </th:block>
+        </div>
+    </section>
+</main>
+<th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='alias-dialog', titleKey='admin.blueprintAliases.review', body=~{::decisionBody})}">
+    <th:block th:ref="decisionBody">
+        <form id="alias-decision-form" class="no-track" th:data-conflict="#{admin.blueprintAliases.conflict}">
+            <div class="krt-modal-body">
+                <dl>
+                    <dt th:text="#{personalInventory.blueprints.import.col.external}"></dt><dd id="alias-name"></dd>
+                    <dt th:text="#{admin.blueprintAliases.proposedProduct}"></dt><dd id="alias-product"></dd>
+                </dl>
+                <div class="form-group">
+                    <label for="alias-decision" th:text="#{admin.blueprintAliases.decision}"></label>
+                    <select id="alias-decision" required>
+                        <option value="" th:text="#{general.select_placeholder}"></option>
+                        <option value="APPROVE" th:text="#{admin.blueprintAliases.approve}"></option>
+                        <option value="REJECT" th:text="#{admin.blueprintAliases.reject}"></option>
+                        <option value="RETARGET" th:text="#{admin.blueprintAliases.retarget}"></option>
+                    </select>
+                </div>
+                <div id="alias-target-group" class="form-group" hidden>
+                    <label for="alias-target" th:text="#{admin.blueprintAliases.target}"></label>
+                    <select id="alias-target" th:data-search-url="@{/admin/default-blueprints/search}" th:data-combobox-placeholder="#{personalInventory.blueprints.import.searchPlaceholder}" th:data-combobox-no-results="#{admin.defaultBlueprints.noResults}">
+                        <option value=""></option>
+                    </select>
+                </div>
+            </div>
+            <div class="krt-modal-foot">
+                <button class="btn btn-ghost" type="button" data-trigger="close-modal-display" data-modal-id="alias-dialog" th:text="#{general.cancel}"></button>
+                <button class="btn btn--cta" type="submit" id="alias-confirm" disabled th:text="#{general.confirm}"></button>
+            </div>
+        </form>
+    </th:block>
+</th:block>
+</th:block>
+<th:block th:fragment="pageTail">
+    <script type="module" th:src="@{/js/blueprint/admin-alias-reviews.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

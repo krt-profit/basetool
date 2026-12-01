@@ -30,7 +30,7 @@ public enum BlueprintImportStatus {
   /** The external name matched an existing product directly. */
   MATCHED,
 
-  /** The external name resolved through a curated SCMDB alias. */
+  /** The external name resolved through a personal or approved import alias. */
   MATCHED_BY_ALIAS,
 
   /** No exact / alias match, but fuzzy candidates were found — needs a manual pick. */

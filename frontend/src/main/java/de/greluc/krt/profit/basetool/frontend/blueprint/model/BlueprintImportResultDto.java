@@ -26,7 +26,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * as a toast.
  *
  * @param added number of new owned-blueprint rows created
- * @param aliasesLearned number of new aliases persisted
+ * @param aliasesLearned number of personal name mappings saved
  * @param skipped number of resolutions skipped (blank / unresolvable)
  * @param alreadyOwned number of resolutions whose product was already owned
  * @param acquiredAtUpdated number of already-owned rows whose acquisition time this import pulled

@@ -544,13 +544,14 @@ class DataExportEndStateTest {
           (member == subject ? other : subject).getId());
       jdbc.update(
           "INSERT INTO blueprint_external_alias (id, source_system, external_name, product_key,"
-              + " product_name, note, created_by) VALUES (?, 'SCMDB', ?, ?, 'Export Product', ?,"
-              + " ?)",
+              + " product_name, note, created_by, submitted_by) VALUES (?, 'SCMDB', ?, ?, 'Export"
+              + " Product', ?, ?, ?)",
           UUID.randomUUID(),
           "Fremdname von " + member.getUsername(),
           "export-" + member.getUsername(),
           "Gelernt mit " + OTHER,
-          member.getId().toString());
+          member.getId().toString(),
+          member.getId());
       jdbc.update(
           "INSERT INTO material_external_alias (id, material_id, source_system, external_name,"
               + " note, created_by) VALUES (?, ?, 'UEX', ?, ?, ?)",

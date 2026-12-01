@@ -50,9 +50,7 @@ public enum LiveSyncTopicClass {
   CATALOGUE("catalogue", false, "catalogue"),
 
   /**
-   * Global admin room of the starmap, shops, items and P4K import admin pages: the backend pokes
-   * {@code starmap}, {@code shops}, {@code items}, {@code runs} or {@code review} when an admin's
-   * change, a review resolution or an APPLY changed what the page lists.
+   * Publishes catalogue, P4K, blueprint alias review and loaner matrix changes to administrators.
    */
   CATALOGUE_ADMIN("catalogue-admin", false, "catalogue_admin"),
 
@@ -149,6 +147,7 @@ public enum LiveSyncTopicClass {
           "items",
           "runs",
           "review",
+          "blueprint-aliases",
           "loaner-revisions",
           "loaner-texts",
           "loaner-pairs");

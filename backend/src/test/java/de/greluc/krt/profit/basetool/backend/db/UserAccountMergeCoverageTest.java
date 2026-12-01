@@ -53,12 +53,12 @@ class UserAccountMergeCoverageTest {
 
   @Autowired private UserAccountMergeService mergeService;
 
-  /**
-   * Columns referencing {@code app_user} without a foreign key, added to the swept set by hand: the
-   * audit target columns (REQ-AUDIT-001).
-   */
+  /** Member references stored without a foreign key. */
   private static final List<String> FK_LESS_BY_DESIGN =
-      List.of("audit_event.target_user_id", "bank_audit_event.target_user_id");
+      List.of(
+          "audit_event.target_user_id",
+          "bank_audit_event.target_user_id",
+          "blueprint_external_alias.created_by");
 
   /**
    * Columns the sweep finds that do not reference a member, each excluded with a reason; currently

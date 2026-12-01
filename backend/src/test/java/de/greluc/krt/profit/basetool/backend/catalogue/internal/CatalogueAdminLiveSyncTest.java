@@ -118,6 +118,7 @@ class CatalogueAdminLiveSyncTest {
             CatalogueAdminLiveSync.ITEMS,
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW,
+            "blueprint-aliases",
             CatalogueAdminLiveSync.LOANER_REVISIONS,
             CatalogueAdminLiveSync.LOANER_TEXTS,
             CatalogueAdminLiveSync.LOANER_PAIRS);
