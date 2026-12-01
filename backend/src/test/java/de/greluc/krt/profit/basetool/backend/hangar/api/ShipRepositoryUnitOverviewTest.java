@@ -201,6 +201,20 @@ class ShipRepositoryUnitOverviewTest {
         .isEmpty();
   }
 
+  @Test
+  void theUnitsHoldingAMembersConceptShipsNameEveryOneAndANullForAShipWithoutOne() {
+    ship(kraken, alpha, false);
+    ship(odin, null, false);
+    ship(arrow, bravo, false);
+    seed.ship(seed.user("other"), kraken, HangarFixtures.ownedBy(bravo));
+    shipRepository.flush();
+
+    assertThat(shipRepository.findOrgUnitIdsOfConceptShipsOwnedBy(owner.getId()))
+        .as("the Arrow is no concept ship, and the other member's Kraken is not the owner's")
+        .containsExactlyInAnyOrder(alpha.getId(), null);
+    assertThat(shipRepository.findOrgUnitIdsOfConceptShipsOwnedBy(UUID.randomUUID())).isEmpty();
+  }
+
   /**
    * Reads the type rows of the unit overview.
    *

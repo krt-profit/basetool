@@ -144,7 +144,10 @@ and applies the difference to their loaner rows, synchronously in the transactio
   alerted (REQ-OBS-011). A removed assigned loaner leaves
   its unit with `LOANER_ENDED` as every removal does; the member gets no catalogue notice. A member
   whose repair fails, or a settlement of the pending marks that fails, is skipped and logged, and
-  the run fails after the others.
+  the run fails after the others. A member whose loaners it repairs also refreshes the overview of
+  every unit holding a concept ship of theirs (REQ-HANGAR-013): the run cannot tell what left the
+  loaners stale, a failed settlement of an import that moved no mark and so left nothing pending
+  included, so it names every unit whose box „Nicht flugbereit" names the member's grants.
 - **Locks.** Two advisory levels come before any ship row: the global loaner-grants lock (`LOAN`),
   taken exclusively by every catalogue trigger and in shared mode by every member-side write above,
   then the per-member loaner locks (`LNRM`), in ascending key order, the member's id hashed into
@@ -197,7 +200,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
 - **Live update.** Every member whose loaners changed, a rewrite of a kept loaner's granting types
   included, gets a refresh of `hangar:{member}` after the commit, and the units of the added and the
   ended loaners a refresh of their overviews, with `hangar-units` once per transaction (REQ-FE-001,
-  REQ-HANGAR-013).
+  REQ-HANGAR-013); a member the repair run repaired refreshes the units of their concept ships as
+  well.
 
 **Acceptance**
 
@@ -228,6 +232,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   unit with `LOANER_ENDED`, as the system actor with `trigger=REPAIR`, counted as repairs and as
   changes of the trigger `repair`, without a catalogue notice.
 - [x] The repair run writes, counts and notifies nothing for a member whose loaners match.
+- [x] After a failed settlement of an import that moved no mark, the repair run refreshes the unit
+  of every concept ship of a member whose loaners it repairs, beyond the units of the loaners it
+  adds and ends; a member whose loaners match refreshes none.
 - [x] A member whose repair fails is skipped; the others are repaired and counted, then the run
   fails.
 - [x] The run records as `loaner_reconcile` with the members it checked as items and publishes its
@@ -237,7 +244,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   ship of a type already granting changes nothing.
 
 **Enforced by:** `LoanerReconcileIntegrationTest`, `LoanerRepairRunIntegrationTest`,
-`LoanerRepairRunTest`, `LoanerRepairTaskTest`, `P4kConceptMarksIntegrationTest`,
+`LoanerRepairRunTest`, `LoanerRepairTaskTest`, `LoanerUnitOverviewLiveSyncIntegrationTest`,
+`HangarLoanerGrantsLiveSyncTest`, `P4kConceptMarksIntegrationTest`,
 `P4kConceptMarksLockOrderIntegrationTest`, `P4kLoanerSettlementIntegrationTest`,
 `P4kShipTwinsLockTest`, `P4kImportJobRunnerTest`, `DomainProblemContractTest`,
 `LoanerLocksIntegrationTest`, `LoanerMatrixApplyIntegrationTest`,
@@ -249,6 +257,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `hangar/internal/LoanerLocks`, `hangar/internal/MemberLoaners`,
 `hangar/api/LoanerGrantsBusyException`, `hangar/internal/HangarCatalogueLoaners`,
 `hangar/internal/LoanerRepairRun`, `hangar/internal/LoanerRepairTask`,
+`hangar/internal/HangarLoanerGrantsLiveSync`,
 `hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
 `catalogue/api/PendingConceptMarks`, `catalogue/internal/CatalogueTriggerEffects`,
 `catalogue/internal/P4kConceptMarks`, `catalogue/internal/P4kLoanerSettlement`,

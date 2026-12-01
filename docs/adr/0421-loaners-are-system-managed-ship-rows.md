@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; decision 4 and the P4K import's part of it are amended by Amendment 1
   below (a P4K APPLY settles after its commit, a member's write waits a bounded time), decision 5
-  by Amendment 2 (a trigger names the concept types it regranted)
+  by Amendment 2 (a trigger names the concept types it regranted), decision 3 by Amendment 3 (the
+  repair run announces what it repairs)
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** REQ-HANGAR-034 · REQ-HANGAR-035 · REQ-HANGAR-036 · REQ-HANGAR-037 · REQ-HANGAR-041 ·
@@ -224,3 +225,27 @@ signatures and leaves the follow-up settlements of a mapping write (a revision a
 same transaction) to thread it again. Noting the regranted types in a table for the P4K
 settlement adds a migration for a refresh hint the coarse fallback already covers. Announcing
 only the units of moved marks misses a concept type whose loaner type became flight ready.
+
+## Amendment 3 (2026-12-01) — the repair run announces what it repairs
+
+**Context.** An APPLY whose settlement fails and whose GUIDs moved no concept mark leaves nothing
+in `p4k_concept_mark_pending`, so the repair run's settlement never runs for it and no trigger
+hands its regranted types to the unit overviews; the run reconciled the members and announced only
+the units of the loaners it added and ended (#3881).
+
+**Decision.**
+
+1. **A repaired member refreshes the units of their concept ships.** When the daily repair run
+   changes a member's loaners, it also announces the room of every unit holding a concept ship of
+   that member, whose box „Nicht flugbereit" names what those ships grant
+   (`HangarLoanerGrantsLiveSync#memberRepaired`, REQ-HANGAR-013). The run cannot tell which
+   trigger left the loaners stale, so it names every such unit of the member.
+
+**Consequences.** Amendment 2's "never a missed one" holds for a failed settlement that left
+nothing pending, as far as a member's loaners show the regrant: a unit whose concept ships'
+grants changed but whose members' loaners did not stays a step behind until its next refresh. A
+repair is a defect being made up for, so its few extra frames cost nothing in the common case.
+
+**Alternatives considered.** Noting every APPLY in the pending table, also one that moved no mark,
+adds a row for a refresh hint. Announcing every unit holding a concept ship on every run refreshes
+every unit overview daily for nothing.

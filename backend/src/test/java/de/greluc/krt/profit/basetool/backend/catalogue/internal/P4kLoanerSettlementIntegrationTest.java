@@ -25,11 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
@@ -93,12 +90,8 @@ class P4kLoanerSettlementIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
   @Autowired private P4kLoanerSettlement settlement;
-  @Autowired private LoanerGrantsLock grantsLock;
   @Autowired private PendingConceptMarks pendingConceptMarks;
   @Autowired private P4kPendingConceptMarkRepository pendingRepository;
-  @Autowired private P4kImportRunRepository runRepository;
-  @Autowired private AuditRecorder auditRecorder;
-  @Autowired private P4kApplyMetrics applyMetrics;
   @Autowired private MeterRegistry meterRegistry;
   @Autowired private LoanerMatrixParser parser;
   @Autowired private LoanerMatrixRevisions revisions;
@@ -165,17 +158,7 @@ class P4kLoanerSettlementIntegrationTest {
   void aFailedSettlementLeavesTheCommittedApplyIntact_isCounted_andTheRepairSettlesIt() {
     ConceptShipGrants before = settlement.beforeApply();
     UUID run = applyGivingHullDItsGuid();
-    P4kConceptMarks failingMarks = mock(P4kConceptMarks.class);
-    when(failingMarks.settlePending()).thenThrow(new IllegalStateException("settlement failed"));
-    P4kLoanerSettlement failing =
-        new P4kLoanerSettlement(
-            transactions,
-            grantsLock,
-            failingMarks,
-            pendingRepository,
-            runRepository,
-            auditRecorder,
-            applyMetrics);
+    P4kLoanerSettlement failing = P4kLoanerSettlementFixtures.failing(context);
     double failedBefore = settlements(CatalogueMetricNames.SETTLED_BY_APPLY, false);
     double repairedBefore = settlements(CatalogueMetricNames.SETTLED_BY_REPAIR, true);
 

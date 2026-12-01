@@ -515,7 +515,9 @@ Authority: [REQ-HANGAR-031…033, REQ-HANGAR-038…040](../specs/hangar-loaner-m
    changed: the trigger compares the concept-ship grants it started from, noted with its lock, with
    those it leaves (REQ-HANGAR-013, ADR-0421 amendment 2).
 4. **The daily repair.** `loaner_reconcile` runs the same reconcile for every member who holds a
-   loaner or a granting ship and counts what it repairs.
+   loaner or a granting ship and counts what it repairs; a repaired member also refreshes the unit
+   overviews of their concept ships, since the run cannot tell what left the loaners stale
+   (ADR-0421 amendment 3).
 5. **Merges and the import.** The account and ship-type merges drop a loaner the member would hold
    twice; the hangar import sets aside the possible loaners its file lists and asks the member.
 

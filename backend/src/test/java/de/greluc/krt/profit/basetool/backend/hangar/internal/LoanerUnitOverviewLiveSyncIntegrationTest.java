@@ -28,6 +28,9 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlement;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlementFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
@@ -56,7 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
  * the unit overview the room of every unit where a loaner came or went, of every unit holding a
  * concept ship whose grants the trigger changed, which its box „Nicht flugbereit" names, and the
  * all-units room, while a unit the trigger leaves alone hears nothing; and the own hangar of a
- * member whose kept loaner changed its granting types.
+ * member whose kept loaner changed its granting types. The daily repair run, which makes up for a
+ * failed settlement, refreshes the units of a repaired member's concept ships.
  *
  * <p>Runs in a rolled-back transaction, so the frames are asserted as they are handed to the
  * publisher for the commit.
@@ -76,6 +80,8 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
+  @Autowired private P4kLoanerSettlement settlement;
+  @Autowired private LoanerRepairRun repairRun;
 
   @MockitoSpyBean private LiveSyncPublisher publisher;
 
@@ -94,6 +100,7 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
   private OrgUnit hullUnit;
   private OrgUnit odinUnit;
   private OrgUnit arrowUnit;
+  private User ada;
   private User bob;
 
   @BeforeEach
@@ -115,7 +122,8 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
     hullUnit = persistedSquadron(squadronRepository, TAG + "-H", null);
     odinUnit = persistedSquadron(squadronRepository, TAG + "-O", null);
     arrowUnit = persistedSquadron(squadronRepository, TAG + "-A", null);
-    seed.ship(seed.user("ada"), kraken, ownedBy(krakenUnit));
+    ada = seed.user("ada");
+    seed.ship(ada, kraken, ownedBy(krakenUnit));
     bob = seed.user("bob");
     seed.ship(bob, hullD, ownedBy(hullUnit));
     seed.ship(seed.user("carol"), odin, ownedBy(odinUnit));
@@ -189,6 +197,26 @@ class LoanerUnitOverviewLiveSyncIntegrationTest {
     assertThat(rooms())
         .as("the Mustang is a game ship, so its row grants nothing either way")
         .doesNotContain(room(krakenUnit), room(hullUnit), room(odinUnit), room(arrowUnit));
+  }
+
+  @Test
+  void aRepairAfterAFailedSettlementRefreshesTheUnitsOfTheRepairedMembersConceptShips() {
+    applyMatrix();
+    entityManager.flush();
+    jdbc.update(
+        "UPDATE ship SET owning_org_unit_id = NULL WHERE owner_id = ? AND origin = 'LOANER'",
+        ada.getId());
+    ConceptShipGrants before = settlement.beforeApply();
+    jdbc.update("UPDATE ship_type SET p4k_deleted_at = now() WHERE id = ?", polaris.getId());
+    entityManager.clear();
+    P4kLoanerSettlementFixtures.failing(context).afterApply(UUID.randomUUID(), TAG, before);
+    clearInvocations(publisher);
+
+    repairRun.repairAll();
+
+    assertThat(rooms())
+        .as("Ada's Kraken grants the Polaris no longer; her ended loaner was in no unit")
+        .contains(room(krakenUnit));
   }
 
   @Test
