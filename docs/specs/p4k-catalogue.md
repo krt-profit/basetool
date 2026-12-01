@@ -782,6 +782,8 @@ product by key are not refused: they carry observed game data or follow the blue
 - [x] A change while an APPLY or a Wiki or UEX sync holds the catalogue is refused with `409` and
   writes nothing.
 - [x] The admin page swaps the changed row in place and reloads its list on a peer admin's change.
+- [x] An APPLY that wrote an item reloads an open items page once after its commit; an APPLY that
+  wrote none does not.
 
 `/admin/items` is a tab of the P4K data-import tabs beside the starmap. It lists every item the P4K
 lists, searched by name, or only the hidden items, the retired among them. A change names the wanted
@@ -794,13 +796,17 @@ the blueprint-product search drops a product whose output item `findUnobtainable
 reads of existing entries keep `P4kRetirementJpql.LISTED_ITEM`. Each change announces the
 `catalogue-admin` room's `items` section (`CatalogueAdminLiveSync`, REQ-FE-015), the frontend proxy
 evicts the item-order picker's probe (`CacheDomain.ITEM_CATALOG`), and the gauge
-`basetool_catalogue_items_unobtainable` counts the hidden items (REQ-OBS-022).
+`basetool_catalogue_items_unobtainable` counts the hidden items (REQ-OBS-022). An APPLY that wrote
+an item — added, changed, retired or brought one back, its change report says — announces the same
+section once in its transaction, so it goes out after the commit and never for a rolled-back APPLY;
+an APPLY that wrote no item announces none (`P4kImportReport#wroteRowsOf`).
 
 **Enforced by:** `GameItemAdminServiceTest`, `AdminGameItemControllerTest`,
 `SelectableGameItemsTest`, `BlueprintProductServiceTest`, `InventoryBookableItemsTest`,
 `StockLevelIntegrationTest`, `JobOrderItemServiceTest`, `UnobtainableItemBusinessGaugesTest`,
-`AdminItemsControllerMvcTest`, `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `GameItemAdminService`,
-`SelectableGameItemJpql` · **ADR:** [ADR-0373](../adr/0373-an-admin-hides-a-game-item-as-not-obtainable-in-a-column-of-its-own.md)
+`CatalogueAdminLiveSyncTest`, `AdminItemsControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs`, `P4kApplyItemsLiveSyncTest`, `P4kImportReportTest` ·
+**Code:** `GameItemAdminService`, `SelectableGameItemJpql`, `P4kImportService` · **ADR:** [ADR-0373](../adr/0373-an-admin-hides-a-game-item-as-not-obtainable-in-a-column-of-its-own.md)
 
 ### REQ-P4K-054 — a row holding another listed item is no name candidate, and covers that item's copies
 

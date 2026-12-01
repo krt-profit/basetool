@@ -186,8 +186,9 @@ The building blocks are in §5.5; every rule is in
    domain's own services and journals each entry, all in one transaction; the feed triggers record
    the write as `client|<id>|<installation>`.
 6. **Live sync.** After the commit `ExchangeLiveSync` raises the frames the member's pages listen
-   on — Hangar, Blueprints, Lager, and the Materialbörse when an offer changed (§6.4). A ship write
-   also reaches the open unit overviews through `HangarUnitLiveSync` (ADR-0260).
+   on — Hangar, Blueprints, Lager, and the Materialbörse when an offer changed (§6.4); the Hangar
+   frame through the hangar's `HangarLiveSync`, which builds that room for every writer. A ship
+   write also reaches the open unit overviews through `HangarUnitLiveSync` (ADR-0260).
 
 **A refinery order, written directly** (ADR-0351, REQ-XCH-051…056). Beside the draft, a
 client reads the member's own orders from the refinery-order feed and writes them in one change
