@@ -102,6 +102,7 @@ public class BlueprintImportService implements BlueprintImports {
   private final GameItemRepository gameItemRepository;
   private final AuditRecorder auditRecorder;
   private final MeterRegistry meterRegistry;
+  private final BlueprintAliasReviews aliasReviews;
 
   /** Registers the counter of previews that spent their fuzzy-lookup budget at zero. */
   @PostConstruct
@@ -152,7 +153,7 @@ public class BlueprintImportService implements BlueprintImports {
     List<Resolution> resolutions = new ArrayList<>(parsed.size());
     Set<String> resolvedKeys = new HashSet<>();
     for (ParsedEntry entry : parsed) {
-      Resolution resolution = resolve(entry, products, tagIndex, fuzzy);
+      Resolution resolution = resolve(ownerUserId, entry, products, tagIndex, fuzzy);
       resolutions.add(resolution);
       if (resolution.product != null) {
         resolvedKeys.add(resolution.product.productKey());
@@ -234,7 +235,8 @@ public class BlueprintImportService implements BlueprintImports {
         new BlueprintFuzzySearch(fuzzyMatcher, productKeys, products.all(), names.size());
     List<NameResolution> resolutions = new ArrayList<>(names.size());
     for (String name : names) {
-      Resolution resolution = resolve(new ParsedEntry(name, null, null), products, Map.of(), fuzzy);
+      Resolution resolution =
+          resolve(null, new ParsedEntry(name, null, null), products, Map.of(), fuzzy);
       resolutions.add(
           new NameResolution(resolution.status, resolution.product, resolution.suggestions));
     }
@@ -255,6 +257,23 @@ public class BlueprintImportService implements BlueprintImports {
   @NotNull
   public BlueprintImportResultDto applyImport(
       @NotNull UUID ownerUserId, @NotNull List<BlueprintImportResolutionDto> resolutions) {
+    return applyImport(ownerUserId, ownerUserId, resolutions);
+  }
+
+  /**
+   * Applies reviewed choices on behalf of their owner, attributing new proposals to the submitter.
+   *
+   * @param ownerUserId account whose imports will use the personal mapping
+   * @param submitterId account making this choice
+   * @param resolutions submitted product choices
+   * @return counts of changes made by this import
+   */
+  @Transactional
+  @NotNull
+  public BlueprintImportResultDto applyImport(
+      @NotNull UUID ownerUserId,
+      @NotNull UUID submitterId,
+      @NotNull List<BlueprintImportResolutionDto> resolutions) {
     Products products = products();
     Map<String, ResolvedProduct> productByKey = products.byKey();
 
@@ -282,7 +301,8 @@ public class BlueprintImportService implements BlueprintImports {
         continue;
       }
 
-      if (learnAliasIfManual(ownerUserId, externalName, product, products, aliasNamesSeen)) {
+      if (learnAliasIfManual(
+          ownerUserId, submitterId, externalName, product, products, aliasNamesSeen)) {
         aliasesLearned++;
       }
 
@@ -308,6 +328,9 @@ public class BlueprintImportService implements BlueprintImports {
       added++;
     }
 
+    if (aliasesLearned > 0) {
+      aliasReviews.changed();
+    }
     if (added + aliasesLearned + acquiredAtUpdated > 0) {
       auditRecorder.record(
           AuditEventType.BLUEPRINT_IMPORTED,
@@ -334,43 +357,47 @@ public class BlueprintImportService implements BlueprintImports {
   }
 
   /**
-   * Persists an alias for a manual resolution unless one already exists for that name,
-   * case-insensitively (REQ-INV-020). A pick among the several products one name names is manual
-   * too, so the member's choice is learned (REQ-INV-070).
+   * Records an owner-scoped proposal when the chosen product differs from the effective mapping.
    *
-   * @param ownerUserId the {@code app_user.id} stamped as creator
+   * @param ownerUserId account whose imports use the mapping
+   * @param submitterId account making the choice
    * @param externalName the external name being resolved (trimmed)
    * @param product the chosen product
    * @param products the master products
    * @param aliasNamesSeen lower-cased names already aliased in this request (mutated)
-   * @return {@code true} if a new alias row was persisted
+   * @return whether the member's alias was created or changed
    */
   private boolean learnAliasIfManual(
       @NotNull UUID ownerUserId,
+      @NotNull UUID submitterId,
       @NotNull String externalName,
       @NotNull ResolvedProduct product,
       @NotNull Products products,
       @NotNull Set<String> aliasNamesSeen) {
     if (externalName.isEmpty()
-        || products.named(productKeys.nameKey(externalName)).equals(List.of(product))) {
+        || products.named(productKeys.nameKey(externalName)).size() == 1
+        || !aliasNamesSeen.add(externalName.toLowerCase(Locale.ROOT))) {
       return false;
     }
-    if (!aliasNamesSeen.add(externalName.toLowerCase(Locale.ROOT))
-        || aliasRepository
-            .findBySourceSystemAndExternalNameIgnoreCase(SOURCE, externalName)
-            .isPresent()) {
+    String owner = ownerUserId.toString();
+    if (aliasRepository
+        .findVisible(SOURCE, externalName, owner)
+        .map(BlueprintExternalAlias::getProductKey)
+        .filter(product.productKey()::equals)
+        .isPresent()) {
       return false;
     }
-    BlueprintExternalAlias alias = new BlueprintExternalAlias();
-    alias.setSourceSystem(SOURCE);
-    alias.setExternalName(externalName);
-    alias.setProductKey(product.productKey());
-    alias.setProductName(product.productName());
-    if (product.outputItemId() != null) {
-      alias.setOutputItem(gameItemRepository.getCanonicalReferenceById(product.outputItemId()));
+    if (aliasRepository.propose(
+            SOURCE.name(),
+            externalName,
+            owner,
+            submitterId,
+            product.productKey(),
+            product.productName(),
+            product.outputItemId())
+        == 0) {
+      return false;
     }
-    alias.setCreatedBy(ownerUserId.toString());
-    aliasRepository.save(alias);
     log.info(
         "Learned blueprint alias for productKey='{}' ownerUserId={}",
         product.productKey(),
@@ -385,6 +412,7 @@ public class BlueprintImportService implements BlueprintImports {
    * different GUIDs — is {@code SUGGESTED} with those products, unless an alias decides it
    * (REQ-INV-070).
    *
+   * @param ownerUserId member whose personal aliases apply, or null for a global lookup
    * @param entry the parsed name, tag and acquisition suggestion
    * @param products the master products
    * @param tagIndex lower-cased {@code scwiki_key} to product key
@@ -394,6 +422,7 @@ public class BlueprintImportService implements BlueprintImports {
    */
   @NotNull
   private Resolution resolve(
+      @Nullable UUID ownerUserId,
       @NotNull ParsedEntry entry,
       @NotNull Products products,
       @NotNull Map<String, String> tagIndex,
@@ -408,7 +437,7 @@ public class BlueprintImportService implements BlueprintImports {
     if (exact.size() == 1) {
       return matched(entry, BlueprintImportStatus.MATCHED, exact.getFirst());
     }
-    ResolvedProduct viaAlias = resolveViaAlias(entry.externalName(), products.byKey());
+    ResolvedProduct viaAlias = resolveViaAlias(ownerUserId, entry.externalName(), products.byKey());
     if (viaAlias != null) {
       return matched(entry, BlueprintImportStatus.MATCHED_BY_ALIAS, viaAlias);
     }
@@ -423,7 +452,7 @@ public class BlueprintImportService implements BlueprintImports {
       if (viaUntagged.size() == 1) {
         return matched(entry, BlueprintImportStatus.MATCHED, viaUntagged.getFirst());
       }
-      ResolvedProduct viaUntaggedAlias = resolveViaAlias(untagged, products.byKey());
+      ResolvedProduct viaUntaggedAlias = resolveViaAlias(ownerUserId, untagged, products.byKey());
       if (viaUntaggedAlias != null) {
         return matched(entry, BlueprintImportStatus.MATCHED_BY_ALIAS, viaUntaggedAlias);
       }
@@ -514,15 +543,19 @@ public class BlueprintImportService implements BlueprintImports {
    * Resolves a curated alias for the external name to a master product, falling back to the alias's
    * own snapshot when the product key is no longer in the master list.
    *
+   * @param ownerUserId owner of personal aliases, or null for global defaults only
    * @param externalName the raw external name
    * @param productByKey master products by normalized key
    * @return the resolved product, or {@code null} if no alias exists
    */
   @Nullable
   private ResolvedProduct resolveViaAlias(
-      @NotNull String externalName, @NotNull Map<String, ResolvedProduct> productByKey) {
+      @Nullable UUID ownerUserId,
+      @NotNull String externalName,
+      @NotNull Map<String, ResolvedProduct> productByKey) {
     Optional<BlueprintExternalAlias> alias =
-        aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(SOURCE, externalName);
+        aliasRepository.findVisible(
+            SOURCE, externalName, ownerUserId == null ? null : ownerUserId.toString());
     if (alias.isEmpty()) {
       return null;
     }

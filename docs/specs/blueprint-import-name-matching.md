@@ -28,7 +28,7 @@ uploaded export file's envelope.
 > while the P4K import has given it none. The match below compares names and resolves to that
 > key: a name that names one product is `MATCHED`; a name that names several — recipes of one
 > name producing items with different GUIDs — is `SUGGESTED` with every one of them, unless a
-> learned alias decides it, and the member's pick is learned as an alias.
+> personal or approved alias decides it. The member's pick applies to that member's imports.
 
 The blueprint import and product search match the in-game/log product name against the master
 list of `blueprint.output_name`s, comparing both sides through the single
@@ -114,6 +114,22 @@ broken envelope (owner decision 2026-09-28, REQ-XCH-019). *Until 2026-09-28 the 
 and any `<major>.<minor>` read as 1.0.*
 Every upload is at most 8 MiB: the frontend proxy (`PersonalBlueprintImportProxyController`) and
 `BlueprintExportParser` refuse a larger file before reading it.
+
+**Who can teach an import name.** An unambiguous name from the verified P4K or SC Wiki catalogue
+resolves for all members. When a spelling is unknown or ambiguous, the import first checks the
+owner's personal choice, then the global alias. Applying a choice saves it for that owner
+immediately. A name supplied alongside a valid tag in an upload has the same scope.
+
+Catalogue administrators review proposals under `/admin/blueprint-alias-reviews`. The queue
+shows who submitted the proposal (including an administrator importing on a member’s behalf), the
+proposed product and the number of distinct owners using that mapping. A legacy or deleted
+submitter is shown as unknown. Merging accounts carries the personal choices to the survivor;
+its own choice wins when both accounts mapped the same spelling. Approval
+publishes the proposed product. Retargeting publishes the selected catalogue product. Rejection
+closes the proposal. Each decision checks the version reviewed and writes a Blueprint audit event.
+Review decisions preserve personal choices. Older member-created aliases enter review and keep
+their personal effect where their owner can be identified. Curated system aliases retain global
+scope. See [ADR-0431](../adr/0431-global-blueprint-aliases-require-catalogue-evidence-or-review.md).
 
 **The matching work of one import is bounded.** File size and entry count do not bound the CPU
 the fuzzy search spends, so two further limits apply:
@@ -314,8 +330,8 @@ The match is deliberately robust and conservative:
   names REQ-INV-047 has to correct, or a cosmetic-variant spelling the name match would only
   fuzzy-suggest.
 - **Self-healing for future name imports.** A tag-resolved entry whose `name` does not normalize to
-  the resolved `product_key` still learns a `blueprint_external_alias` on apply (the existing
-  `learnAliasIfManual` path), so the next name-only import of that name auto-resolves.
+  the catalogue spelling learns a personal alias on apply, so that member's next name-only import
+  can resolve it.
 
 The tag match reuses the `MATCHED` status (it *is* an automatic match); no new status enum value and
 no API/`openapi.json` change are introduced.
@@ -344,35 +360,20 @@ tag-less no-op), `BlueprintProductServiceTest`
 
 ### REQ-INV-020 — Case-insensitive blueprint-alias uniqueness
 
-At most one `blueprint_external_alias` row may exist per `(source_system, LOWER(external_name))`. The
-uniqueness rule must match the resolution lookup (`findBySourceSystemAndExternalNameIgnoreCase`),
-which folds case because external systems drift casing across patch versions — and because the
-structural tag match (REQ-INV-019) now routes many name-mismatching display names through the
-alias-learning path, where two differently-cased names for the same product would otherwise each
-insert a row.
-
-*Why:* the original V127 constraint was case-sensitive while the lookup was not (the same defect
-V146 fixed for `material_external_alias`, REQ-REFINERY-010). Two rows differing only in case could
-legally coexist, making the `Optional`-returning lookup throw
-`IncorrectResultSizeDataAccessException` → HTTP 500 on the next import touching that name. V176
-de-duplicated existing case-variant rows (oldest row per group survives) and replaced the constraint
-with the functional unique index `uq_blueprint_external_alias_source_lower_name`.
+A source and case-folded external spelling identify at most one global mapping and one personal
+mapping per member. Case variants in the same apply request count once. Members can choose
+different products for the same spelling. A repeat choice of the same product is idempotent.
+A changed personal choice returns to the review queue.
 
 **Acceptance**
 
-- [ ] The DB rejects a second alias whose `(source_system, external_name)` differs from an existing
-  row only in case (V176 unique index on `(source_system, LOWER(external_name))`).
-- [ ] `BlueprintImportService` learns an alias at most once per `(source, LOWER(external_name))`: a
-  stored case-variant suppresses a new insert pre-emptively, and two case-only variants in one apply
-  request collapse to a single learned alias (no duplicate, no DB error).
-- [ ] The case-insensitive resolution lookup can never observe two candidate rows.
+- [ ] The database rejects duplicate global mappings and duplicate personal mappings within one
+  member's scope, including case variants.
+- [ ] Two members can use different personal mappings for the same spelling. Approving,
+  rejecting or retargeting a proposal preserves those choices.
+- [ ] Direct catalogue matches take precedence over either kind of alias.
 
-**Enforced by:** `BlueprintImportServiceTest` (`apply_doesNotDuplicateAliasWhenOneAlreadyExists`,
-`apply_doesNotDuplicateAliasWhenCaseVariantAlreadyExists`,
-`apply_suppressesCaseVariantDuplicateWithinSameRequest`) · **Code:**
-`BlueprintImportService#learnAliasIfManual`, `BlueprintExternalAliasRepository`,
-[`V176__make_blueprint_alias_uniqueness_case_insensitive.sql`](../../backend/src/main/resources/db/migration/V176__make_blueprint_alias_uniqueness_case_insensitive.sql)
-· **Precedent:** REQ-REFINERY-010 / V146 (material aliases)
+**Enforced by:** `BlueprintImportServiceTest`, `V127MigrationTest`.
 
 ### REQ-INV-021 — Localised client names: seeded aliases for the German capacity suffix
 
@@ -414,11 +415,11 @@ just enabled, and that reads like the tool failing to recognise ordinary ammunit
 
 **Known limit, accepted:** the seed is one-shot. Ammo added by a later SC-Wiki sync gets no alias and
 falls back to the fuzzy matcher — the same outcome as before the seed, for one item instead of
-thirteen. A rerun of the statement is safe and idempotent.
+thirteen. The reserved `system` provenance marks these catalogue-derived rows as global when inserted. A rerun of the statement is safe and idempotent.
 
 A genuinely different translated name (not just the suffix) is **out of scope**: it scores below
 threshold, the matcher correctly declines to suggest, and the user resolves it once — which the
-alias-learning path then persists for everyone.
+alias-learning path then persists for that member (REQ-INV-014).
 
 **Acceptance**
 
@@ -427,7 +428,7 @@ alias-learning path then persists for everyone.
 - [ ] Both the `(N cap)` and `(N Cap)` spellings the English catalogue itself uses are covered.
 - [ ] Several catalogue variants of one product yield exactly one alias row.
 - [ ] Products without a capacity suffix and soft-deleted rows are skipped.
-- [ ] The seed is idempotent and never overwrites a user- or admin-curated alias for the same
+- [ ] The seed is idempotent and never overwrites an approved global alias or a member's personal choice for the same
   spelling.
 - [ ] A German spelling the seed did not cover is still offered by the fuzzy matcher at rank 1.
 

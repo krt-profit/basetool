@@ -525,8 +525,9 @@ member data owns its participant: `MaterialExchangeOfferErasure`, `InventoryUser
 and `NotificationUserErasure` purge;
 `MissionOwnerReassignment` and `RefineryOwnerReassignment` hand shared aggregates to the
 fallback admin; `OperationPayoutMemberUnlink`, `MissionMemberUnlink`, `JobOrderMemberUnlink`,
-`BlueprintAliasAuthorUnlink`, `MaterialAliasAuthorUnlink` and `SupplyUserErasure` clear
-back-references. Every
+`MaterialAliasAuthorUnlink` and `SupplyUserErasure` clear back-references.
+`BlueprintAliasAuthorUnlink` deletes the account’s private import mappings and unlinks its
+attribution on choices it submitted for another account. Every
 participant is `MANDATORY` (an `@ObserverSpi`, REQ-AUDIT-007). The order of statements is part of
 the contract: the Materialbörse audits the offers on the member's Lager rows before those rows
 go, and two participants of a phase never share a position. The audit rows
@@ -608,10 +609,9 @@ Concrete handling, in order:
   and moves each such mark to `deleted_<participantId>` of the member's first participation in the
   operation's missions — the key the payout calculation gives that participation once the link is
   gone, so a paid mark stays on its row — or to `deleted_<statusId>` when the operation holds no
-  participation of the member. `blueprint_external_alias.created_by` and
-  `material_external_alias.created_by` hold the id of the account that taught the alias;
-  `BlueprintAliasAuthorUnlink` and `MaterialAliasAuthorUnlink` set it null, and the alias keeps
-  resolving.
+  participation of the member. `MaterialAliasAuthorUnlink` clears the account id in
+  `material_external_alias.created_by` so the alias keeps resolving. Personal blueprint choices
+  are deleted with the account. Approved global mappings have their own rows (REQ-INV-014).
 
 **The deleted-user placeholder.** A participant row whose `user_id` was nulled by `unlinkUser`
 carries no name: `guest_name` — the column that holds an **external** participant's free-text name

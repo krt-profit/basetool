@@ -746,6 +746,11 @@ public class NavigationRegistry {
                         "/admin/default-blueprints",
                         "nav.admin.defaultBlueprints")
                     .with(PALETTE_ONLY),
+                of(
+                        "admin.blueprintaliases",
+                        "/admin/blueprint-alias-reviews",
+                        "admin.blueprintAliases.title")
+                    .with(PALETTE_ONLY),
                 of("admin.p4kimport", "/admin/p4k-import", "nav.admin.p4kImport")
                     .with(PALETTE_ONLY),
                 of("admin.starmap", "/admin/starmap", "nav.admin.starmap").with(PALETTE_ONLY),
@@ -818,7 +823,8 @@ public class NavigationRegistry {
         NavigationPageTabs.of("admin.personsearch", "admin.deletionrequests"),
         NavigationPageTabs.of("admin.locations", "admin.uex"),
         NavigationPageTabs.of("admin.materials", "admin.materialaliases", "admin.qualitytiers"),
-        NavigationPageTabs.of("admin.blueprints", "admin.defaultblueprints"),
+        NavigationPageTabs.of(
+            "admin.blueprints", "admin.defaultblueprints", "admin.blueprintaliases"),
         NavigationPageTabs.of(
             "admin.p4kimport", "admin.starmap", "admin.items", "admin.syncreports"),
         NavigationPageTabs.of(

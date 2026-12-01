@@ -1147,6 +1147,21 @@ val testHomeLocationJs =
     )
   }
 
+val testOrderMoneyRecoveryJs =
+  registerNodeScriptTest(
+    "testOrderMoneyRecoveryJs",
+    "Checks order money retries against their staged identity and authoritative outcome.",
+    "scripts/order-money-recovery.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-money-recovery.js",
+      ),
+    )
+  }
+
 val testOrdersMoneyBankJs =
   registerNodeScriptTest(
     "testOrdersMoneyBankJs",
@@ -1486,6 +1501,7 @@ tasks.named("check").configure {
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,
+    testOrderMoneyRecoveryJs,
     testSearchJs,
     testNumberFormatJs,
     testLocalisedNameJs,

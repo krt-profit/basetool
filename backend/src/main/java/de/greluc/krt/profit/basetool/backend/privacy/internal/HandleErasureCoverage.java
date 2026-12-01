@@ -290,17 +290,16 @@ public final class HandleErasureCoverage {
           byHand("org_unit.description", "An organisational unit's prose."),
           byHand(
               "blueprint_external_alias.created_by",
-              "The id of the account that taught an alias, as text; the deletion clears the"
-                  + " member's own, and the alias outlives every author."),
+              "The account that owns the personal mapping; account deletion removes the row."),
           byHand(
               "blueprint_external_alias.note",
-              "Prose on a blueprint alias, which belongs to the catalogue and outlives whoever"
-                  + " wrote it."),
-          byHand("material_external_alias.created_by", "See blueprint_external_alias.created_by."),
+              "Provenance notes on catalogue and personal name mappings."),
+          byHand(
+              "material_external_alias.created_by",
+              "Account deletion clears the author of the material alias."),
           byHand(
               "material_external_alias.note",
-              "Prose on a material alias; see blueprint_external_alias.note, same catalogue"
-                  + " lifetime."));
+              "Catalogue provenance notes can outlive the account that wrote them."));
 
   /**
    * The disposition of one column.

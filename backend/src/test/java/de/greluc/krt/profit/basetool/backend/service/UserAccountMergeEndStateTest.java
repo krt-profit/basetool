@@ -203,6 +203,44 @@ class UserAccountMergeEndStateTest {
   }
 
   @Test
+  void personalAliasChoicesFollowTheSurvivorWhileTheSubmitterStaysWithTheAct() {
+    UUID source = member("alias-source");
+    UUID target = member("alias-target");
+    UUID admin = member("alias-admin");
+    entityManager.flush();
+    jdbc.update(
+        """
+        INSERT INTO blueprint_external_alias
+          (id, source_system, external_name, product_key, product_name, created_by, submitted_by)
+        VALUES (gen_random_uuid(), 'SCMDB', 'shared', 's', 'Source', ?, ?),
+               (gen_random_uuid(), 'SCMDB', 'SHARED', 't', 'Target', ?, ?),
+               (gen_random_uuid(), 'SCMDB', 'other', 'u', 'Unique', ?, ?)
+        """,
+        source.toString(),
+        source,
+        target.toString(),
+        target,
+        source.toString(),
+        source);
+
+    mergeService.merge(source, target, admin);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT product_key FROM blueprint_external_alias WHERE created_by = ? ORDER BY"
+                    + " product_key",
+                String.class,
+                target.toString()))
+        .containsExactly("t", "u");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT product_key FROM blueprint_external_alias WHERE submitted_by = ?",
+                String.class,
+                source))
+        .containsExactly("u");
+  }
+
+  @Test
   void merging_anAccountThatOwnsNothing_writesTheAuditRowWithZeroRows() {
     tag = UUID.randomUUID().toString().substring(0, 8);
     UUID source = member("merge-src-" + tag);

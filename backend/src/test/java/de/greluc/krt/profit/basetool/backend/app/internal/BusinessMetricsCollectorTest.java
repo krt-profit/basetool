@@ -27,6 +27,9 @@ import de.greluc.krt.profit.basetool.backend.bank.api.BankMetricNames;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRequestRepository;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRequestStatus;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintMetricNames;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintAliasBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintExternalAliasRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
@@ -94,6 +97,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class BusinessMetricsCollectorTest {
 
   @Mock private UserRepository userRepository;
+  @Mock private BlueprintExternalAliasRepository blueprintAliases;
   @Mock private BankBookingRequestRepository bankBookingRequestRepository;
   @Mock private JobOrderRepository jobOrderRepository;
   @Mock private DeletionRequestRepository deletionRequestRepository;
@@ -123,6 +127,7 @@ class BusinessMetricsCollectorTest {
             List.of(
                 new IdentityBusinessGauges(userRepository, erasedAccountRepository),
                 new DeletionRequestBusinessGauges(deletionRequestRepository),
+                new BlueprintAliasBusinessGauges(blueprintAliases),
                 new BankBusinessGauges(bankBookingRequestRepository),
                 new JobOrderBusinessGauges(jobOrderRepository),
                 new OperationBusinessGauges(operationRepository),
@@ -146,6 +151,7 @@ class BusinessMetricsCollectorTest {
 
   @Test
   void refresh_populatesQueueDepthAndOldestAgeGaugesFromRepositories() {
+    when(blueprintAliases.countPendingReviews()).thenReturn(6L);
     when(userRepository.countByApprovalStatus(ApprovalStatus.PENDING)).thenReturn(3L);
     when(userRepository.findOldestCreatedAtByApprovalStatus(ApprovalStatus.PENDING))
         .thenReturn(Instant.now().minusSeconds(120));
@@ -159,6 +165,7 @@ class BusinessMetricsCollectorTest {
 
     collector.refresh();
 
+    assertThat(gauge(BlueprintMetricNames.ALIAS_REVIEWS_PENDING)).isEqualTo(6.0d);
     assertThat(gauge(IdentityMetricNames.REGISTRATION_PENDING)).isEqualTo(3.0d);
     assertThat(gauge(IdentityMetricNames.REGISTRATION_PENDING_OLDEST_AGE))
         .isGreaterThanOrEqualTo(119.0d);

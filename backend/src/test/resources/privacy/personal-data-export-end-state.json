@@ -506,13 +506,16 @@
     "key" : "blueprintImportNames",
     "right" : "ART_15",
     "activity" : "OPERATIONS",
-    "retention" : "UNLINKED_ON_DELETION",
-    "sources" : [ "MEMBER" ],
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
     "rows" : [ {
       "source_system" : "SCMDB",
       "external_name" : "Fremdname von ZzzExportSubjectZzz",
       "product_key" : "export-ZzzExportSubjectZzz",
       "product_name" : "Export Product",
+      "review_status" : "PENDING",
+      "own_mapping" : true,
+      "submitted_by_you" : true,
       "note" : "Gelernt mit #OTHER_MEMBER#",
       "created_at" : "<instant>",
       "updated_at" : "<instant>"

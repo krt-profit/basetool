@@ -5318,6 +5318,55 @@
         }
       ],
       "description": "Blueprint import previews in which more entries needed the fuzzy search than the per-import budget allows; the later entries stay unmatched for the member to pick by hand (REQ-INV-014, REQ-OBS-011). Normally zero. A sustained rate points at crafted uploads or at client names the catalogue no longer knows; not an alert."
+    },
+    {
+      "id": 112,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 376
+      },
+      "type": "timeseries",
+      "title": "Blueprint name proposals awaiting review",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_blueprint_alias_reviews_pending)",
+          "refId": "A",
+          "legendFormat": "pending proposals",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Member-proposed blueprint import names awaiting a catalogue decision (REQ-INV-014)."
     }
   ]
 }

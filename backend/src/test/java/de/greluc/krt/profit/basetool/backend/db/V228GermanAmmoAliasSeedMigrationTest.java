@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
@@ -132,7 +133,7 @@ class V228GermanAmmoAliasSeedMigrationTest {
   private List<Map<String, Object>> seededAliases() {
     return jdbc.queryForList(
         """
-        SELECT external_name, product_key, product_name, source_system, created_by
+        SELECT external_name, product_key, product_name, source_system, created_by, review_status
           FROM blueprint_external_alias
          WHERE product_name LIKE 'V228 %'
          ORDER BY external_name
@@ -153,6 +154,7 @@ class V228GermanAmmoAliasSeedMigrationTest {
           assertThat(row.get("product_name")).isEqualTo("V228 S71 Rifle Magazine (30 cap)");
           assertThat(row.get("source_system")).isEqualTo("SCMDB");
           assertThat(row.get("created_by")).isEqualTo("system");
+          assertThat(row.get("review_status")).isEqualTo("GLOBAL");
         });
   }
 
@@ -200,14 +202,37 @@ class V228GermanAmmoAliasSeedMigrationTest {
   }
 
   @Test
+  void reseedingKeepsTheMembersDifferentChoiceForTheSameSpelling() {
+    insertBlueprint(LOWERCASE_CAP, "V228 Gallant Rifle Battery (45 cap)", "v228-a", false);
+    jdbc.update(
+        """
+        INSERT INTO blueprint_external_alias
+          (id, source_system, external_name, product_key, product_name, created_by)
+        VALUES (?, 'SCMDB', 'V228 Gallant Rifle Battery (45 Schuss)', 'personal-key',
+                'V228 personal', ?)
+        """,
+        UUID.randomUUID(),
+        UUID.randomUUID().toString());
+
+    runMigration();
+    runMigration();
+
+    assertThat(seededAliases())
+        .extracting(row -> row.get("product_key"), row -> row.get("review_status"))
+        .containsExactlyInAnyOrder(
+            tuple("personal-key", "PENDING"),
+            tuple("v228 gallant rifle battery (45 cap)", "GLOBAL"));
+  }
+
+  @Test
   void shouldNeverOverwriteACuratedAliasForTheSameSpelling() {
     insertBlueprint(LOWERCASE_CAP, "V228 Gallant Rifle Battery (45 cap)", "v228-a", false);
     jdbc.update(
         """
         INSERT INTO blueprint_external_alias
-              (id, source_system, external_name, product_key, product_name, created_by)
+              (id, source_system, external_name, product_key, product_name, review_status)
         VALUES (?, 'SCMDB', 'V228 Gallant Rifle Battery (45 Schuss)', 'curated-key',
-                'V228 curated', 'some-user-sub')
+                'V228 curated', 'GLOBAL')
         """,
         UUID.randomUUID());
 
@@ -217,7 +242,7 @@ class V228GermanAmmoAliasSeedMigrationTest {
         .singleElement()
         .satisfies(row -> {
           assertThat(row.get("product_key")).isEqualTo("curated-key");
-          assertThat(row.get("created_by")).isEqualTo("some-user-sub");
+          assertThat(row.get("review_status")).isEqualTo("GLOBAL");
         });
   }
 }

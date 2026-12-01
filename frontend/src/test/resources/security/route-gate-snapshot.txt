@@ -8,6 +8,8 @@
 /admin/bank-audit GET -> AdminBankPageController#bankAuditRedirect gate=class:hasRole('ADMIN') layout=yes
 /admin/bank/wipe-reset POST -> AdminBankPageController#wipeReset gate=class:hasRole('ADMIN') layout=yes
 /admin/bank/wipe-reset POST headers=[X-Requested-With=XMLHttpRequest] -> AdminBankPageController#wipeResetAjax gate=class:hasRole('ADMIN') layout=yes
+/admin/blueprint-alias-reviews GET -> AdminBlueprintAliasReviewController#queue gate=class:hasRole('ADMIN') layout=yes
+/admin/blueprint-alias-reviews/{id}/decision POST -> AdminBlueprintAliasReviewController#decide gate=class:hasRole('ADMIN') layout=yes
 /admin/blueprints GET -> AdminBlueprintsPageController#listBlueprints gate=class:hasRole('ADMIN') layout=yes
 /admin/default-blueprints GET -> AdminDefaultBlueprintsPageController#view gate=class:hasRole('ADMIN') layout=yes
 /admin/default-blueprints GET params=[fragment=rows] -> AdminDefaultBlueprintsPageController#rows gate=class:hasRole('ADMIN') layout=yes
@@ -575,6 +577,9 @@
 /orders/{id}/money/bank-accounts GET -> JobOrderMoneyProxyController#bankAccounts gate=class:isAuthenticated() layout=no
 /orders/{id}/money/corrections POST -> JobOrderMoneyProxyController#correct gate=class:isAuthenticated() layout=no
 /orders/{id}/money/corrections/preview POST -> JobOrderMoneyProxyController#previewCorrection gate=class:isAuthenticated() layout=no
+/orders/{id}/money/draft GET -> OrderMoneyDraftController#read gate=class:isAuthenticated() layout=no
+/orders/{id}/money/draft POST -> OrderMoneyDraftController#stage gate=class:isAuthenticated() layout=no
+/orders/{id}/money/draft/{reference} DELETE -> OrderMoneyDraftController#forget gate=class:isAuthenticated() layout=no
 /orders/{id}/money/holder-candidates GET -> JobOrderMoneyProxyController#holderCandidates gate=class:isAuthenticated() layout=no
 /orders/{id}/money/holders/identity-candidates GET -> JobOrderMoneyHolderProxyController#candidates gate=class:isAuthenticated() layout=no
 /orders/{id}/money/holders/{holder}/identity PATCH -> JobOrderMoneyHolderProxyController#change gate=class:isAuthenticated() layout=no

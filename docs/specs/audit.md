@@ -343,7 +343,9 @@ web, naming its client (REQ-AUDIT-005):
   acquisition date or note (`BLUEPRINT_UPDATED`, only when a field changed; the details name the
   fields, never the note), remove (`BLUEPRINT_REMOVED`), „delete all mine" (`BLUEPRINT_ALL_REMOVED`,
   REQ-INV-023), import apply (`BLUEPRINT_IMPORTED`, REQ-INV-049, only when it added a blueprint,
-  learned an alias or moved an acquisition date; counts only), the global-sharing opt-in
+  saved a personal alias or moved an acquisition date; counts only), catalogue review of proposed
+  import names (`BLUEPRINT_ALIAS_APPROVED`, `BLUEPRINT_ALIAS_REJECTED`, `BLUEPRINT_ALIAS_RETARGETED`,
+  REQ-INV-014; the proposal identifier, catalogue target and affected count, with no imported name), the global-sharing opt-in
   (`BLUEPRINT_SHARING_CHANGED`, REQ-INV-018, only when the value changed), the admin's purge of
   every member's set (`BLUEPRINT_PURGED_ALL_USERS`, REQ-INV-024), a default-set change
   (`BLUEPRINT_DEFAULT_ADDED` / `_REMOVED`, REQ-INV-017) and default-grant provisioning

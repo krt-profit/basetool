@@ -28,10 +28,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Removes a departing member's id from the blueprint aliases the member taught by resolving an
- * import name, for the account deletion; the aliases keep resolving (REQ-DATA-008).
- */
+/** Removes a departing member's private blueprint import choices (REQ-DATA-008). */
 @Component
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
@@ -40,6 +37,7 @@ public class BlueprintAliasAuthorUnlink implements UserErasureParticipant {
   static final int POSITION = 30;
 
   private final BlueprintExternalAliasRepository aliasRepository;
+  private final BlueprintAliasReviews reviews;
 
   @Override
   public @NotNull Phase phase() {
@@ -52,7 +50,7 @@ public class BlueprintAliasAuthorUnlink implements UserErasureParticipant {
   }
 
   /**
-   * Clears the author stamp on the member's aliases.
+   * Deletes the member's private choices.
    *
    * @param userId the departing member's {@code app_user.id}
    * @param fallbackAdminId unused
@@ -60,7 +58,11 @@ public class BlueprintAliasAuthorUnlink implements UserErasureParticipant {
    */
   @Override
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
-    aliasRepository.clearAuthor(userId.toString());
+    int removed = aliasRepository.deletePersonalAliases(userId.toString());
+    int unlinked = aliasRepository.unlinkSubmitter(userId);
+    if (removed + unlinked > 0) {
+      reviews.changed();
+    }
     return Map.of();
   }
 }

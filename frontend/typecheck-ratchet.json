@@ -32,6 +32,7 @@
       "bank/org-unit-bank.js"
     ],
     "blueprint": [
+      "blueprint/admin-alias-reviews.js",
       "blueprint/admin-blueprints.js",
       "blueprint/admin-default-blueprints.js",
       "blueprint/blueprint-overview.js"

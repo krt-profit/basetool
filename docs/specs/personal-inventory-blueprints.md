@@ -441,7 +441,7 @@ name was already shown (issue #824). Tying the checkbox to a resolved product, a
 suggestion to its top candidate, makes "ticked ⇒ will be imported as shown" always true. "Anwenden"
 still learns a `blueprint_external_alias` for every resolved pick (REQ-INV-020 in
 [`blueprint-import-name-matching.md`](blueprint-import-name-matching.md)), so a confirmed
-suggestion auto-matches on the next import.
+suggestion auto-matches on the same member's next import. Other members receive a global alias after catalogue review (REQ-INV-014).
 
 **Acceptance**
 
@@ -755,7 +755,7 @@ counts, never a Wiki UUID. A name is used only to resolve to that key.
 
 - **Game.log resolution.** The name chain stays — scmdb `tag`, normalised name, alias, pack-tag
   strip, fuzzy — and ends at a GUID. A name that resolves to several GUIDs is `SUGGESTED` with the
-  candidates; the member picks, and the pick is learned as an alias. No match stays `UNMATCHED` /
+  candidates; the member picks, and the pick is learned as a personal alias. No match stays `UNMATCHED` /
   `SUGGESTED`.
 - **Existing rows.** A backfill maps `product_key` → `blueprint.output_name` → produced-item GUID. A
   row that resolves to no GUID or to several keeps its name key as a fallback, goes on the review
@@ -773,7 +773,7 @@ counts, never a Wiki UUID. A name is used only to resolve to that key.
 **Acceptance**
 
 - [x] A name that resolves to one GUID is stored under that GUID; one that resolves to several is
-  `SUGGESTED` with the candidates, and the pick is learned as an alias.
+  `SUGGESTED` with the candidates, and the pick is learned as a personal alias.
 - [x] The backfill keys every resolvable row by GUID and keeps the name key, with a review case, for
   the others; a later run that resolves such a row upgrades it.
 - [x] A fallback row and a GUID row of the same product merge into one GUID row with the earliest

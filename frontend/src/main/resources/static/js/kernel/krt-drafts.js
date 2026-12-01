@@ -447,6 +447,18 @@ export function setDraftKey(form, formKey) {
     delete form.dataset.krtDraft;
 }
 
+/** Removes local money submissions that carry no trustworthy expiry time. */
+function clearLocalMoneySubmissions() {
+    try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (key?.startsWith('krt:order-provision:')) localStorage.removeItem(key);
+        }
+    } catch {
+        return;
+    }
+}
+
 /**
  * Tells whether a submitted form signs the member out.
  *
@@ -465,6 +477,7 @@ function isLogout(form) {
  * form whose offer still stands offers the draft again on the new form.
  */
 function initKrtDrafts() {
+    clearLocalMoneySubmissions();
     const scope = pageAttribute('data-krt-draft-scope');
     if (!scope) {
         return;
@@ -560,6 +573,7 @@ function initKrtDrafts() {
             }
             if (isLogout(form)) {
                 signingOut = true;
+                clearLocalMoneySubmissions();
                 removeDrafts(null);
                 return;
             }

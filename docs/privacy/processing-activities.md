@@ -76,6 +76,11 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Retention:** for the duration of the account; on deletion the account-owned rows are purged and
   the shared aggregates are reassigned (REQ-DATA-008).
 
+- **Unconfirmed order money commands (REQ-ORDERS-065):** the frontend's private session Redis
+  holds the submitted amount, account or recipient references and any entered holder name for
+  at most one hour after staging. Only the same account, login session and order can resume
+  the draft. Confirmation removes it and logout ends access. Browser storage holds no copy
+  of the submitted terms.
 - **Bank-linked aUEC attempts:** `job_order_linked_money_attempt` records submitted monetary terms,
   reported payment, participant links and the outcome. Accountless holder and depositor names can
   survive account deletion. A granted Art. 17 request clears the matching names while retaining
@@ -399,6 +404,7 @@ The single table every other statement about retention must agree with.
 | Keycloak realm events (login + admin)   | **30 days**                                                                    | Keycloak realm event expiration                                            | `events/config` + the `adminEventsExpiration` attribute |
 | Metrics (no personal data)              | 180 days                                                                       | Prometheus TSDB retention                                                  | `--storage.tsdb.retention.time` in `docker-compose.monitoring.yml` (→ `quadlet/systemd/prometheus.container`) |
 | Sessions                                | 30 days idle for an authenticated session                                      | Spring Session / `redis-session` (REQ-SEC-025, REQ-SEC-089)                | `app.session.authenticated-timeout`                     |
+| Unconfirmed order money draft | **1 hour** from initial staging, cleared after resolution | `redis-session` key expiry (REQ-ORDERS-065) | `OrderMoneyDraftStore.LIFETIME` |
 | Ingest handoff (companion import)       | **30 minutes**, single use                                                     | `redis-shared` key expiry (REQ-INGEST-003)                                 | `app.ingest.handoff-ttl`                                |
 | Exchange: disconnected installation with its label | **90 days** after the disconnection | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
 | Exchange: client revocation | **90 days** after the revocation | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |

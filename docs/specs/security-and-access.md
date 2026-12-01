@@ -5167,7 +5167,8 @@ Beyond the sections above, the export therefore carries:
 | `operationPayouts` | payout records keyed by the member's id as text | operation (scrubbed), paid out and when, settlement fee rate; not the officer |
 | `purchasingDealDeliveries`, `purchasingDealSettlements`, `purchasingDealTranches` | children of the member's deals as delegate | amounts, coded reasons, states, whether the member recorded the row; not the accepting member |
 | `bankCustodianPostings` | postings onto the member's custodian registration | booking type, amount, when |
-| `blueprintImportNames`, `materialImportNames` | aliases whose `created_by` holds the member's id as text | the foreign name, the mapped blueprint or material, the note (scrubbed) |
+| `blueprintImportNames` | personal import choices owned or submitted by the member | the mapped product, review status, own roles and scrubbed external name and note |
+| `materialImportNames` | material aliases whose `created_by` holds the member’s id | the foreign name, mapped material and scrubbed note |
 
 and the existing sections select the hangar's pledge details and origin, the amount of a booking per
 account (`postings`), the accounts and approval terms of the member's own booking requests, the
@@ -7073,8 +7074,8 @@ ingest gateway must therefore not share a process with the sessions (ADR-0388).
 state, the ingest handoff and the three pub/sub channels live in `redis-shared`.
 
 - **The frontend holds two connections.** `spring.data.redis.*` is the session store: Spring
-  Session, its startup keyspace step (REQ-SEC-068), the active-session gauge and the `redis`
-  readiness contributor use it. `app.shared-redis.*` is the shared Redis: live sync's publications
+  Session, its startup keyspace step (REQ-SEC-068), the active-session gauge, the `redis`
+  readiness contributor and short-lived order money drafts (REQ-ORDERS-065) use it. `app.shared-redis.*` is the shared Redis: live sync's publications
   and subscriptions and the handoff pickup use it (`SharedRedis`). The second connection is not a
   `RedisConnectionFactory` bean, so the auto-configuration and every unqualified injection keep the
   session store.

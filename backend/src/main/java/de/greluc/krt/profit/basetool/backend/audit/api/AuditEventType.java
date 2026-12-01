@@ -618,6 +618,12 @@ public enum AuditEventType {
   BLUEPRINT_ALL_REMOVED(AuditDomain.BLUEPRINT),
   /** A blueprint export was imported into a member's set (REQ-INV-049). */
   BLUEPRINT_IMPORTED(AuditDomain.BLUEPRINT),
+  /** A reviewer published a proposed blueprint alias for all importers. */
+  BLUEPRINT_ALIAS_APPROVED(AuditDomain.BLUEPRINT),
+  /** A reviewer declined to publish a proposed blueprint alias. */
+  BLUEPRINT_ALIAS_REJECTED(AuditDomain.BLUEPRINT),
+  /** A reviewer published a blueprint alias with a different target product. */
+  BLUEPRINT_ALIAS_RETARGETED(AuditDomain.BLUEPRINT),
   /** A member turned global blueprint sharing on or off (REQ-INV-018). */
   BLUEPRINT_SHARING_CHANGED(AuditDomain.BLUEPRINT),
   /** An admin removed every removable blueprint of every member (REQ-INV-024). */

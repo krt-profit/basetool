@@ -71,7 +71,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
@@ -113,7 +112,19 @@ class BlueprintImportServiceTest {
             personalBlueprintRepository,
             gameItemRepository,
             auditService,
-            meterRegistry);
+            meterRegistry,
+            mock(BlueprintAliasReviews.class));
+    org.mockito.Mockito.lenient()
+        .when(
+            aliasRepository.propose(
+                anyString(),
+                anyString(),
+                eq(SUB.toString()),
+                eq(SUB),
+                anyString(),
+                anyString(),
+                any()))
+        .thenReturn(1);
     service.registerCounters();
   }
 
@@ -169,7 +180,7 @@ class BlueprintImportServiceTest {
     alias.setExternalName("Arc-Light Pistol");
     alias.setProductKey("arclight pistol");
     alias.setProductName("Arclight Pistol");
-    when(aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(SCMDB, "Arc-Light Pistol"))
+    when(aliasRepository.findVisible(SCMDB, "Arc-Light Pistol", SUB.toString()))
         .thenReturn(Optional.of(alias));
 
     BlueprintImportPreviewDto preview =
@@ -191,7 +202,7 @@ class BlueprintImportServiceTest {
     alias.setExternalName("Gone Product");
     alias.setProductKey("gone-key");
     alias.setProductName("Gone Product");
-    when(aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(SCMDB, "Gone Product"))
+    when(aliasRepository.findVisible(SCMDB, "Gone Product", SUB.toString()))
         .thenReturn(Optional.of(alias));
 
     BlueprintImportPreviewDto preview =
@@ -236,10 +247,9 @@ class BlueprintImportServiceTest {
     alias.setExternalName("Arc-Light Pistol");
     alias.setProductKey("arclight pistol");
     alias.setProductName("Arclight Pistol");
-    when(aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(SCMDB, "Arc-Light Pistol"))
+    when(aliasRepository.findVisible(SCMDB, "Arc-Light Pistol", SUB.toString()))
         .thenReturn(Optional.of(alias));
-    when(aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(
-            SCMDB, "Mil/1/A Arc-Light Pistol"))
+    when(aliasRepository.findVisible(SCMDB, "Mil/1/A Arc-Light Pistol", SUB.toString()))
         .thenReturn(Optional.empty());
 
     BlueprintImportPreviewDto preview =
@@ -807,10 +817,8 @@ class BlueprintImportServiceTest {
 
     assertEquals(1, result.added());
     assertEquals(1, result.aliasesLearned());
-    ArgumentCaptor<BlueprintExternalAlias> alias =
-        ArgumentCaptor.forClass(BlueprintExternalAlias.class);
-    verify(aliasRepository).save(alias.capture());
-    assertEquals(HEAVY_GUID, alias.getValue().getProductKey());
+    verify(aliasRepository)
+        .propose(SCMDB.name(), "Twin Arms", SUB.toString(), SUB, HEAVY_GUID, "Twin Arms", null);
   }
 
   @Test
@@ -830,7 +838,9 @@ class BlueprintImportServiceTest {
     assertEquals(1, result.aliasesLearned());
     assertEquals(0, result.skipped());
     verify(personalBlueprintRepository, times(1)).save(any());
-    verify(aliasRepository, times(1)).save(any(BlueprintExternalAlias.class));
+    verify(aliasRepository)
+        .propose(
+            anyString(), anyString(), eq(SUB.toString()), eq(SUB), anyString(), anyString(), any());
     verify(auditService)
         .record(eq(AuditEventType.BLUEPRINT_IMPORTED), isNull(), isNull(), eq(SUB), any());
   }
@@ -850,7 +860,8 @@ class BlueprintImportServiceTest {
 
     assertEquals(1, result.added());
     assertEquals(0, result.aliasesLearned());
-    verify(aliasRepository, never()).save(any());
+    verify(aliasRepository, never())
+        .propose(anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
   }
 
   @Test
@@ -973,14 +984,19 @@ class BlueprintImportServiceTest {
     verify(personalBlueprintRepository, times(3)).save(any());
   }
 
+  private static BlueprintExternalAlias calicoAlias() {
+    BlueprintExternalAlias alias = new BlueprintExternalAlias();
+    alias.setProductKey("calico legs tactical");
+    return alias;
+  }
+
   @Test
   void apply_doesNotDuplicateAliasWhenOneAlreadyExists() {
     when(blueprintProductService.productsByNameKey())
         .thenReturn(byName(List.of(product("calico legs tactical", "Calico Legs Tactical"))));
     when(personalBlueprintRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(
-            SCMDB, "Calico Legs (Tactical)"))
-        .thenReturn(Optional.of(new BlueprintExternalAlias()));
+    when(aliasRepository.findVisible(SCMDB, "Calico Legs (Tactical)", SUB.toString()))
+        .thenReturn(Optional.of(calicoAlias()));
 
     BlueprintImportResultDto result =
         service.applyImport(
@@ -991,7 +1007,8 @@ class BlueprintImportServiceTest {
 
     assertEquals(1, result.added());
     assertEquals(0, result.aliasesLearned());
-    verify(aliasRepository, never()).save(any());
+    verify(aliasRepository, never())
+        .propose(anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
   }
 
   @Test
@@ -999,9 +1016,8 @@ class BlueprintImportServiceTest {
     when(blueprintProductService.productsByNameKey())
         .thenReturn(byName(List.of(product("calico legs tactical", "Calico Legs Tactical"))));
     when(personalBlueprintRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(aliasRepository.findBySourceSystemAndExternalNameIgnoreCase(
-            SCMDB, "CALICO LEGS (TACTICAL)"))
-        .thenReturn(Optional.of(new BlueprintExternalAlias()));
+    when(aliasRepository.findVisible(SCMDB, "CALICO LEGS (TACTICAL)", SUB.toString()))
+        .thenReturn(Optional.of(calicoAlias()));
 
     BlueprintImportResultDto result =
         service.applyImport(
@@ -1012,7 +1028,8 @@ class BlueprintImportServiceTest {
 
     assertEquals(1, result.added());
     assertEquals(0, result.aliasesLearned());
-    verify(aliasRepository, never()).save(any());
+    verify(aliasRepository, never())
+        .propose(anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
   }
 
   @Test
@@ -1032,7 +1049,9 @@ class BlueprintImportServiceTest {
 
     assertEquals(1, result.added());
     assertEquals(1, result.aliasesLearned());
-    verify(aliasRepository, times(1)).save(any(BlueprintExternalAlias.class));
+    verify(aliasRepository)
+        .propose(
+            anyString(), anyString(), eq(SUB.toString()), eq(SUB), anyString(), anyString(), any());
   }
 
   @Test
