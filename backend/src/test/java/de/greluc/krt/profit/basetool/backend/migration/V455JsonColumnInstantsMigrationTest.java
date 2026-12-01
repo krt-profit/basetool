@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.sql.DataSource;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -69,19 +70,17 @@ class V455JsonColumnInstantsMigrationTest {
       createShadowTables(connection);
       insert(
           connection,
-          "game_item",
-          "wiki_metadata",
+          JsonColumn.GAME_ITEM_WIKI_METADATA,
           1,
           """
           {"source":"SC_WIKI","sourceUpdatedAt":1796033730.000000000,
            "uexPriceEvidence":[{"priceBuy":1200.5,"updatedAt":1794560847.977685906},
              {"updatedAt":null},{"updatedAt":"2026-01-01T00:00:00Z"},{"priceSell":3}]}
           """);
-      insert(connection, "game_item", "wiki_metadata", 2, null);
+      insert(connection, JsonColumn.GAME_ITEM_WIKI_METADATA, 2, null);
       insert(
           connection,
-          "game_item",
-          "wiki_metadata",
+          JsonColumn.GAME_ITEM_WIKI_METADATA,
           3,
           """
           {"sourceUpdatedAt":"2026-11-30T10:15:30Z","uexPriceEvidence":[]}
@@ -89,7 +88,7 @@ class V455JsonColumnInstantsMigrationTest {
 
       migrate(connection);
 
-      Map<Integer, JsonNode> rows = read(connection, "game_item", "wiki_metadata");
+      Map<Integer, JsonNode> rows = read(connection, JsonColumn.GAME_ITEM_WIKI_METADATA);
       assertThat(rows.get(1))
           .isEqualTo(
               JSON.readTree(
@@ -116,18 +115,16 @@ class V455JsonColumnInstantsMigrationTest {
       createShadowTables(connection);
       insert(
           connection,
-          "material_claim",
-          "changes",
+          JsonColumn.MATERIAL_CLAIM_CHANGES,
           1,
           """
           [{"reason":"PROMISE_CHANGED","amount":14.0,"recordedAt":1794560847.977685906},
            {"reason":"PROVISION_CREDITED","amount":12.0,"recordedAt":1796033730.123456000}]
           """);
-      insert(connection, "material_claim", "changes", 2, "[]");
+      insert(connection, JsonColumn.MATERIAL_CLAIM_CHANGES, 2, "[]");
       insert(
           connection,
-          "material_provision_credit",
-          "fact_history",
+          JsonColumn.PROVISION_CREDIT_FACT_HISTORY,
           1,
           """
           [{"reason":"PROVISION_RECORDED","previous":null,"current":{"quantityAmount":3.0},
@@ -136,7 +133,7 @@ class V455JsonColumnInstantsMigrationTest {
 
       migrate(connection);
 
-      Map<Integer, JsonNode> claims = read(connection, "material_claim", "changes");
+      Map<Integer, JsonNode> claims = read(connection, JsonColumn.MATERIAL_CLAIM_CHANGES);
       assertThat(claims.get(1))
           .isEqualTo(
               JSON.readTree(
@@ -146,7 +143,7 @@ class V455JsonColumnInstantsMigrationTest {
                   """
                       .formatted(NANOS, MICROS)));
       assertThat(claims.get(2)).isEqualTo(JSON.readTree("[]"));
-      assertThat(read(connection, "material_provision_credit", "fact_history").get(1))
+      assertThat(read(connection, JsonColumn.PROVISION_CREDIT_FACT_HISTORY).get(1))
           .isEqualTo(
               JSON.readTree(
                   """
@@ -165,16 +162,15 @@ class V455JsonColumnInstantsMigrationTest {
       createShadowTables(connection);
       insert(
           connection,
-          "material_claim",
-          "changes",
+          JsonColumn.MATERIAL_CLAIM_CHANGES,
           1,
           "[{\"reason\":\"PROMISE_CHANGED\",\"recordedAt\":1794560847.977685906}]");
       migrate(connection);
-      Map<Integer, JsonNode> once = read(connection, "material_claim", "changes");
+      Map<Integer, JsonNode> once = read(connection, JsonColumn.MATERIAL_CLAIM_CHANGES);
 
       migrate(connection);
 
-      assertThat(read(connection, "material_claim", "changes")).isEqualTo(once);
+      assertThat(read(connection, JsonColumn.MATERIAL_CLAIM_CHANGES)).isEqualTo(once);
       connection.rollback();
     }
   }
@@ -191,15 +187,9 @@ class V455JsonColumnInstantsMigrationTest {
   }
 
   private static void insert(
-      @NotNull Connection connection,
-      @NotNull String table,
-      @NotNull String column,
-      int id,
-      @Nullable String json)
+      @NotNull Connection connection, @NotNull JsonColumn column, int id, @Nullable String json)
       throws SQLException {
-    try (PreparedStatement insert =
-        connection.prepareStatement(
-            "INSERT INTO " + table + " (id, " + column + ") VALUES (?, CAST(? AS jsonb))")) {
+    try (PreparedStatement insert = connection.prepareStatement(column.insert)) {
       insert.setInt(1, id);
       insert.setString(2, json);
       assertThat(insert.executeUpdate()).isEqualTo(1);
@@ -212,12 +202,10 @@ class V455JsonColumnInstantsMigrationTest {
 
   @NotNull
   private static Map<Integer, JsonNode> read(
-      @NotNull Connection connection, @NotNull String table, @NotNull String column)
-      throws SQLException {
+      @NotNull Connection connection, @NotNull JsonColumn column) throws SQLException {
     Map<Integer, JsonNode> rows = new LinkedHashMap<>();
     try (var sql = connection.createStatement();
-        ResultSet result =
-            sql.executeQuery("SELECT id, " + column + "::text FROM " + table + " ORDER BY id")) {
+        ResultSet result = sql.executeQuery(column.read)) {
       while (result.next()) {
         String json = result.getString(2);
         rows.put(result.getInt(1), json == null ? null : JSON.readTree(json));
@@ -243,5 +231,25 @@ class V455JsonColumnInstantsMigrationTest {
     try (var sql = connection.createStatement()) {
       sql.execute(statement);
     }
+  }
+
+  /** A JSON column of the shadow tables, written and read through fixed statements. */
+  @RequiredArgsConstructor
+  private enum JsonColumn {
+    GAME_ITEM_WIKI_METADATA(
+        "INSERT INTO game_item (id, wiki_metadata) VALUES (?, CAST(? AS jsonb))",
+        "SELECT id, wiki_metadata::text FROM game_item ORDER BY id"),
+    MATERIAL_CLAIM_CHANGES(
+        "INSERT INTO material_claim (id, changes) VALUES (?, CAST(? AS jsonb))",
+        "SELECT id, changes::text FROM material_claim ORDER BY id"),
+    PROVISION_CREDIT_FACT_HISTORY(
+        "INSERT INTO material_provision_credit (id, fact_history) VALUES (?, CAST(? AS jsonb))",
+        "SELECT id, fact_history::text FROM material_provision_credit ORDER BY id");
+
+    /** The insert binding a row's id and its JSON text. */
+    private final String insert;
+
+    /** The query reading every row's id and JSON text in id order. */
+    private final String read;
   }
 }
