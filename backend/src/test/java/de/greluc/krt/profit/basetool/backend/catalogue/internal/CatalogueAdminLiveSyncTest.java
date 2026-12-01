@@ -24,16 +24,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncFanout;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The admin starmap, shops and P4K import pages hear of a change through the admin catalogue room,
- * in the section of the page that lists it (REQ-FE-010, REQ-FE-015).
+ * The admin starmap, shops, items and P4K import pages hear of a change through the admin catalogue
+ * room, in the section of the page that lists it (REQ-FE-010, REQ-FE-015).
  */
 class CatalogueAdminLiveSyncTest {
 
@@ -72,7 +74,27 @@ class CatalogueAdminLiveSyncTest {
   }
 
   @Test
-  void anApply_announcesEveryAdminCatalogueSectionInOneFrame() {
+  void anItemsChange_announcesTheItemsSectionAfterCommit() {
+    liveSync.itemsChanged();
+
+    verify(publisher).publishAfterCommit(ROOM, List.of("items"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
+  void anItemsChange_reachesTheFanoutUnclipped() {
+    LiveSyncFanout fanout = mock(LiveSyncFanout.class);
+    CatalogueAdminLiveSync realPublishing =
+        new CatalogueAdminLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()));
+
+    realPublishing.itemsChanged();
+
+    verify(fanout).publish(ROOM, List.of("items"));
+    verifyNoMoreInteractions(fanout);
+  }
+
+  @Test
+  void anApply_announcesTheStarmapShopsRunsAndReviewSectionsInOneFrame() {
     liveSync.applied();
 
     verify(publisher).publishAfterCommit(ROOM, List.of("starmap", "shops", "runs", "review"));
@@ -93,6 +115,7 @@ class CatalogueAdminLiveSyncTest {
         .containsExactlyInAnyOrder(
             CatalogueAdminLiveSync.STARMAP,
             CatalogueAdminLiveSync.SHOPS,
+            CatalogueAdminLiveSync.ITEMS,
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW);
   }

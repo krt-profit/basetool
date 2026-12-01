@@ -797,7 +797,8 @@ evicts the item-order picker's probe (`CacheDomain.ITEM_CATALOG`), and the gauge
 **Enforced by:** `GameItemAdminServiceTest`, `AdminGameItemControllerTest`,
 `SelectableGameItemsTest`, `BlueprintProductServiceTest`, `InventoryBookableItemsTest`,
 `StockLevelIntegrationTest`, `JobOrderItemServiceTest`, `UnobtainableItemBusinessGaugesTest`,
-`AdminItemsControllerMvcTest`, `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `GameItemAdminService`,
+`CatalogueAdminLiveSyncTest`, `AdminItemsControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs` · **Code:** `GameItemAdminService`,
 `SelectableGameItemJpql` · **ADR:** [ADR-0373](../adr/0373-an-admin-hides-a-game-item-as-not-obtainable-in-a-column-of-its-own.md)
 
 ### REQ-P4K-054 — a row holding another listed item is no name candidate, and covers that item's copies
