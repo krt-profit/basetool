@@ -14,7 +14,7 @@ an und zählen nur diese, deshalb teilen sie sich den Hangar; kein anderer Hanga
 ## Vorbedingungen
 
 - Eingeloggte Session (UC-01).
-- UEX-Katalog per JDBC geseedet (`seedCatalog`) mit dem Hersteller „E2E Manufacturer".
+- UEX-Katalog per JDBC geseedet (`uex-catalog-seed.sql`) mit dem Hersteller „E2E Manufacturer".
 - `HangarImportChoiceE2eTest`: zwei Schiffstypen per `seedSql("/hangar-import-choice-seed.sql")`:
   „E2E Choice Hornet Mk I" und „E2E Choice Hornet Mk II". Ohne das Herstellerwort „E2E" passt der
   Name „Choice Hornet" auf beide (REQ-HANGAR-019).

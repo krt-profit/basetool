@@ -211,6 +211,13 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
+    .files(
+      fileTree(layout.settingsDirectory.dir("frontend/src/e2e/resources")) { include("*.sql") },
+    )
+    .withPropertyName("e2eSeedScripts")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
     .file(layout.settingsDirectory.file("scripts/db-owner-migration.sql"))
     .withPropertyName("dbOwnerMigration")
     .withPathSensitivity(PathSensitivity.RELATIVE)

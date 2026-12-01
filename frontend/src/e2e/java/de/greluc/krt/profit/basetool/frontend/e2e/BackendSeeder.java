@@ -23,6 +23,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.greluc.krt.profit.basetool.testsupport.e2e.E2eSeedScript;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -49,7 +50,6 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.jetbrains.annotations.Nullable;
@@ -123,37 +123,21 @@ public final class BackendSeeder {
   }
 
   /**
-   * Seeds UEX-owned catalog reference data (a refinery-hosting location, a ship type, a refining
-   * method) directly into the backend Postgres over JDBC, from the {@code /uex-catalog-seed.sql}
-   * classpath fixture. These rows are normally UEX-synced and cannot be created via the admin REST
-   * API on a fresh DB. Idempotent (fixed UUIDs + {@code ON CONFLICT}). Run once after the ephemeral
-   * stack is healthy.
-   */
-  public void seedCatalog() {
-    seedSql("/uex-catalog-seed.sql");
-  }
-
-  /**
-   * Runs an idempotent SQL fixture from the e2e classpath against the backend Postgres over JDBC,
-   * statement by statement.
+   * Runs an idempotent SQL fixture from the e2e classpath against the backend Postgres over JDBC as
+   * the database superuser, in autocommit, one statement of {@link E2eSeedScript#statements} after
+   * another; {@code E2eSeedSchemaTest} runs every fixture the same way on the migrated schema
+   * (REQ-OPS-067).
    *
    * @param resource absolute classpath path of the fixture (leading {@code /})
    * @throws IllegalStateException if the fixture is missing or a statement fails
    */
   public void seedSql(String resource) {
     try {
-      String body =
-          readResource(resource)
-              .lines()
-              .filter(line -> !line.strip().startsWith("--"))
-              .collect(Collectors.joining("\n"));
+      List<String> statements = E2eSeedScript.statements(readResource(resource));
       try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
           Statement statement = connection.createStatement()) {
-        for (String rawStatement : body.split(";")) {
-          String sql = rawStatement.strip();
-          if (!sql.isEmpty()) {
-            statement.execute(sql);
-          }
+        for (String sql : statements) {
+          statement.execute(sql);
         }
       }
     } catch (Exception e) {
