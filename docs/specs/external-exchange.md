@@ -2657,7 +2657,9 @@ gateway, WP 2.3 (#2099); the job-order account, seed and switches (#3653)
 
 After each committed exchange write the backend publishes live-sync frames on the topics and
 sections the web pages and the app listen on (Lager, Blueprints, Hangar, and the Materialbörse when
-offers changed) — `ExchangeLiveSync`, see REQ-XCH-013.
+offers changed) — `ExchangeLiveSync`, see REQ-XCH-013. The member's own Hangar room is built
+only by the hangar module: `ExchangeLiveSync` announces it through `hangar.api.HangarLiveSync`, as
+every hangar write does (`HangarOwnLiveSyncTest`, `ExchangeLiveSyncTest`).
 
 **Refinery orders** (ADR-0351, epic #3163). A committed refinery-order write — every op
 of REQ-XCH-052…055, its confirmation and its undo — publishes, after the commit, into the rooms the

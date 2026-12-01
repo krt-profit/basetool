@@ -25,6 +25,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -43,15 +44,15 @@ class ExchangeLiveSyncTest {
   private static final UUID MEMBER = UUID.fromString("0b7a3c6e-2f1d-4e8a-9c3b-5d6e7f809a1b");
 
   @Mock private LiveSyncPublisher publisher;
+  @Mock private HangarLiveSync hangarLiveSync;
   @InjectMocks private ExchangeLiveSync liveSync;
 
   @Test
-  void aShipWriteRefreshesOnlyTheMembersOwnHangar() {
+  void aShipWriteRefreshesOnlyTheMembersOwnHangarThroughTheHangarsHelper() {
     liveSync.hangarChanged(MEMBER);
 
-    verify(publisher)
-        .publishAfterCommit(
-            eq(LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, MEMBER)), eq(List.of("ships")));
+    verify(hangarLiveSync).shipsChanged(MEMBER);
+    verifyNoInteractions(publisher);
   }
 
   @Test

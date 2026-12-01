@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -31,20 +32,17 @@ import org.springframework.stereotype.Component;
 /**
  * Tells a member's open own hangar pages, „Meine Schiffe" and the admin member hangar, that their
  * ships changed (REQ-FE-015, ADR-0260): one {@link HangarUnitLiveSync#SHIPS} frame to the member's
- * room after the commit, never for a rolled-back write.
+ * room after the commit, never for a rolled-back write. Other modules reach it as {@link
+ * HangarLiveSync}.
  */
 @Component
 @RequiredArgsConstructor
-class HangarOwnLiveSync {
+class HangarOwnLiveSync implements HangarLiveSync {
 
   private final LiveSyncPublisher publisher;
 
-  /**
-   * Announces a change of the member's ships after the commit.
-   *
-   * @param member the member whose hangar changed
-   */
-  void shipsChanged(@NotNull UUID member) {
+  @Override
+  public void shipsChanged(@NotNull UUID member) {
     publisher.publishAfterCommit(
         LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), List.of(HangarUnitLiveSync.SHIPS));
   }
