@@ -64,7 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
  * (REQ-P4K-013), and no later match lifts it. Each resolution stores the admin and the time and
  * records one {@code CATALOGUE} audit event (REQ-P4K-046); a hide or an assignment changes what
  * catalogue readers see and is announced through {@link P4kCatalogueChange}, and every resolution
- * reaches the other admins' review lists (REQ-FE-015).
+ * reaches the other admins' review lists, a hidden item also their item lists (REQ-FE-015).
  */
 @Service
 @RequiredArgsConstructor
@@ -338,18 +338,23 @@ public class P4kReviewService {
   }
 
   /**
-   * Hides a row; a row that no longer exists leaves nothing to hide.
+   * Hides a row; a row that no longer exists leaves nothing to hide. A hidden item leaves the admin
+   * item list, so the hide announces that list's section after the commit (REQ-P4K-048).
    *
    * @param kind the kind
    * @param rowId the row
    * @param now the time of the hide
    */
   private void hide(@NotNull P4kKind kind, @NotNull UUID rowId, @NotNull Instant now) {
-    entityManager
-        .createQuery(P4kSweepTarget.of(kind).rowsByIdQuery(), P4kKeyedRow.class)
-        .setParameter("ids", List.of(rowId))
-        .getResultList()
-        .forEach(row -> row.setP4kHiddenAt(now));
+    List<P4kKeyedRow> rows =
+        entityManager
+            .createQuery(P4kSweepTarget.of(kind).rowsByIdQuery(), P4kKeyedRow.class)
+            .setParameter("ids", List.of(rowId))
+            .getResultList();
+    rows.forEach(row -> row.setP4kHiddenAt(now));
+    if (kind == P4kKind.ITEM && !rows.isEmpty()) {
+      adminLiveSync.itemsChanged();
+    }
   }
 
   /**

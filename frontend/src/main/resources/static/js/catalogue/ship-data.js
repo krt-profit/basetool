@@ -226,6 +226,43 @@ function changeConceptOverride(segment) {
 
 krtEvents.on('click', 'shipdata-concept-setting', changeConceptOverride);
 
+/**
+ * Hides or shows a ship type or a manufacturer from its toggle (REQ-ADMIN-001). The write goes
+ * through the section seam; after a success the manufacturer table or, for a ship type, the list on
+ * its page is re-rendered, so the page shows the new state without waiting for the `catalogue`
+ * frame the backend announces to the peers. A failure leaves the toggle as the page showed it.
+ *
+ * @param {HTMLFormElement} form the toggle's form, whose hidden input carries the flag to set
+ */
+function toggleVisibility(form) {
+    const hiddenInput = /** @type {HTMLInputElement | null} */ (
+        form.querySelector('input[name="hidden"]')
+    );
+    const desired = hiddenInput ? hiddenInput.value === 'true' : true;
+    const table = document.querySelector(MANUFACTURERS);
+    const inTable = !!table && table.contains(form);
+    sections
+        .write({
+            method: 'POST',
+            url: `${form.getAttribute('action')}?hidden=${desired}`,
+            submitter: form.querySelector('button[type="submit"]'),
+            toast: false,
+            errorMessage: shipDataI18n.toggleError,
+            conflict: shipDataConflict,
+        })
+        .then((result) => {
+            if (!result.ok) {
+                return;
+            }
+            showFrontendSuccessToast(shipDataI18n.saved);
+            if (inTable) {
+                refreshManufacturers();
+            } else {
+                sections.refresh('catalogue', { broadcast: false });
+            }
+        });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const shipTypesData = /** @type {HTMLDataListElement | null} */ (
         document.getElementById('shipTypeNames-data')
@@ -317,50 +354,7 @@ function initShipData() {
             return;
         }
         e.preventDefault();
-        const hiddenInput = /** @type {HTMLInputElement | null} */ (
-            form.querySelector('input[name="hidden"]')
-        );
-        const desired = hiddenInput ? hiddenInput.value === 'true' : true;
-        const btn = /** @type {HTMLButtonElement | null} */ (
-            form.querySelector('button[type="submit"]')
-        );
-        if (btn) {
-            btn.disabled = true;
-        }
-        krtFetch
-            .write({
-                method: 'POST',
-                url: `${form.getAttribute('action')}?hidden=${desired}`,
-                toast: false,
-                errorMessage: i18n.toggleError,
-                conflict,
-                onSuccess() {
-                    const row = form.closest('tr');
-                    if (row) {
-                        row.classList.toggle('is-hidden-entry', desired);
-                        const chip = /** @type {HTMLElement | null} */ (
-                            row.querySelector('.row-hidden-chip')
-                        );
-                        if (chip) {
-                            chip.hidden = !desired;
-                        }
-                    }
-                    if (hiddenInput) {
-                        hiddenInput.value = (!desired).toString();
-                    }
-                    if (btn) {
-                        btn.textContent = desired
-                            ? form.getAttribute('data-label-show')
-                            : form.getAttribute('data-label-hide');
-                    }
-                    showFrontendSuccessToast(i18n.saved);
-                },
-            })
-            .then(() => {
-                if (btn) {
-                    btn.disabled = false;
-                }
-            });
+        toggleVisibility(form);
     });
 
     krtEvents.on('click', 'shipdata-reset', (target) => {

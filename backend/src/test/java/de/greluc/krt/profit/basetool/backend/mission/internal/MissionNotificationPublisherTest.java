@@ -26,6 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -59,6 +60,7 @@ class MissionNotificationPublisherTest {
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private UserService userService;
   @Mock private MissionRecipientDirectoryImpl missionRecipients;
+  @Mock private ShipRepository shipRepository;
 
   private MissionNotificationPublisher publisher;
   private Mission mission;
@@ -66,7 +68,9 @@ class MissionNotificationPublisherTest {
 
   @BeforeEach
   void setUp() {
-    publisher = new MissionNotificationPublisher(eventPublisher, userService, missionRecipients);
+    publisher =
+        new MissionNotificationPublisher(
+            eventPublisher, userService, missionRecipients, shipRepository);
     lenient().when(userService.currentActor()).thenAnswer(invocation -> actor);
     mission = new Mission();
     mission.setId(UUID.randomUUID());

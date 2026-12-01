@@ -76,7 +76,10 @@ name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040).
 a manufacturer's visibility change announces `catalogue` in the same room after its commit, on
 which every open `/ship-data` page re-renders the list on its page and the manufacturer table
 (`GET /ship-data?fragment=manufacturers`) in place, with the manufacturer search applied again;
-while the focus is in either, the change waits behind the live-sync pill.
+while the focus is in either, the change waits behind the live-sync pill. The administrator who
+toggles re-renders the list on its page or the table in place after the write's success, so the
+own page shows the new state without the frame and the pressed toggle no longer holds the focus
+that would keep the frame behind the pill.
 
 **Acceptance**
 
@@ -94,6 +97,9 @@ while the focus is in either, the change waits behind the live-sync pill.
 - [x] Every catalogue trigger that can change the column announces `loaners` in the global
   catalogue room, and `/ship-data` re-renders its list on it; a P4K import's settlement that
   changed no grant and no ship type's name, P4K GUID or retirement announces nothing.
+- [x] After a successful visibility toggle the administrator's own `/ship-data` re-renders the list
+  or the manufacturer table at once, and the `catalogue` frame that follows does not wait behind
+  the pill; a peer's page follows the frame.
 
 **Enforced by:** `CatalogPagesTest`, `AdminMaterialsPageControllerTest`,
 `AdminLocationsPageControllerTest`, `AdminMissionDataPageControllerTest`,
@@ -102,7 +108,7 @@ Spezialkommando), `AdminSpecialCommandsPageControllerTest`,
 `AdminUexPageControllerTest`, `ShipDataPageControllerTest`, `ShipDataLoanerColumnMvcTest`,
 `ShipDataLoanerPairsIntegrationTest`, `ShipTypeConceptOverrideServiceTest`,
 `CatalogueTriggerEffectsTest`, `P4kLoanerSettlementIntegrationTest`,
-`LiveSyncSectionMapParityTest` · **Code:** `frontend support.CatalogPages` + the seven admin page
+`LiveSyncSectionMapParityTest`, `:frontend:testShipDataLiveSyncJs` · **Code:** `frontend support.CatalogPages` + the seven admin page
 controllers, `catalogue.model.ShipDataLoaners`, the backend `LoanerPairsService#shipDataPairs`,
 `CatalogueLoanersLiveSync`, `CatalogueTriggerEffects` and `LoanerCatalogueSnapshot` · **Issues:** —
 

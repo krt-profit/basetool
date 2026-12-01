@@ -546,8 +546,10 @@ multipart import goes through `krtFetch.submitForm` since FE-SEC-03, and refuses
 `data-max-bytes` before uploading it). Because the action + per-row
 edit buttons live inside the swapped `#hangar-results` fragment they are bound through `krtEvents`
 `data-trigger` delegation (and the live ship-type filter is a delegated document listener) so they
-survive every re-swap. **Ship-data** flips each visibility toggle in place (button label + secondary
-style + dimmed opacity, the hidden input updated so the next toggle sends the opposite value) and the
+survive every re-swap. **Ship-data** writes each visibility toggle through its `krtPageSections` seam
+to the header-gated twin and, after the success, re-renders the ship-type list on its page or the
+manufacturer table through the swaps a `catalogue` frame uses, so the toggling administrator's page
+shows the new state without waiting for that frame; the
 admin reset-all-fitted toasts + closes its modal, all without navigating; its ship-type list pages
 and searches through the `GET /ship-data?fragment=results` swap, like the admin material and
 location lists (`catalogue/catalogue-list.js`, REQ-ADMIN-004). The concept-ship override
