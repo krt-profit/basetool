@@ -1900,6 +1900,13 @@ nothing, so the alert stays silent on a host without one.
   it. The roster sync grants nothing, because it writes no role. Untagged because the callsign would be unbounded and PII (REQ-OBS-004);
   who it was is in the ROLE audit trail. Backs `AdminAccountAutoActivated` (any occurrence in
   24 h, warning; added 2026-09-17).
+- `basetool_admin_otp_marker_writes_total{action,outcome}` counter (`KeycloakAdminOtpMarker`,
+  `action` `grant` / `revoke` / `read`, `outcome` `success` / `failure`) counts every Keycloak call
+  that keeps the realm role `Admin`, the admin-OTP marker, in step with the Basetool's `Admin`
+  holders (REQ-SEC-082); `basetool_admin_otp_marker_drift` gauge holds the mismatches the last roster
+  sync could not repair. Both back `AdminOtpMarkerOutOfStep` (a failed write within 26 h or a
+  remaining mismatch, for 30 minutes, warning), because an admin without the marker is not asked
+  for a second factor.
 - `basetool_user_role_changes_total{role,action}` counter (`RoleChangeRecorder`, `role` bounded by the
   four assignable roles, `action` `assigned` / `withdrawn`) counts every role written in the Basetool,
   the bootstrap grant and the KRT Member an approval grants included (REQ-SEC-088); who and whom is in the ROLE audit trail. A panel on
@@ -2293,6 +2300,12 @@ nothing, so the alert stays silent on a host without one.
   `PurchasingSettlementOverdue` fires when a settlement has been overdue for 3 days (covered by a
   promtool test); the `PURCHASING` audit domain is excluded from `AuditDomainSilenceAnomaly` like
   `SUPPLY`, and the operations dashboard gains the purchasing panels.
+- `basetool_blueprint_import_fuzzy_budget_exhausted_total` counter, no labels — blueprint import
+  previews (an upload or the exchange's blueprint draft) in which more entries needed the fuzzy
+  search than the per-import budget allows, so the later ones were left unmatched for the member to
+  pick by hand (REQ-INV-014). Registered at zero and shown per hour on the operations dashboard. No
+  alert: the input is a member's own file, not a fault; a sustained rate points at crafted uploads
+  or at clients whose names the catalogue no longer knows.
 - The `CATALOGUE` audit domain (ADR-0346) is excluded from `AuditDomainSilenceAnomaly` as well;
   its admin mutations are rare, and a sync outage is reported by the sync monitoring instead
   (`audit_domain_silence_alerts_13_silent_catalogue_is_exempt_test.yml`).

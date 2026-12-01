@@ -11,8 +11,7 @@
 <main>
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.section.supply', titleText=#{purchasing.report.title}, count=null, actions=~{::report-actions})}">
         <th:block th:ref="report-actions">
-            <a class="btn btn-ghost" id="purchasing-report-csv" data-testid="purchasing-report-csv"
-               th:href="@{/api/proxy/purchasing/report/export(from=${from},to=${to})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-download"/></svg> <span th:text="#{purchasing.report.csv}">CSV</span></a>
+            <th:block th:replace="~{purchasing/fragments/purchasing-csv-download :: csvDownload(${from}, ${to})}"></th:block>
             <button type="button" class="btn btn-ghost" data-trigger="purchasing-forum-text" data-testid="purchasing-report-forum"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-clipboard-check"/></svg> <span th:text="#{purchasing.report.forum}">Forumtext</span></button>
         </th:block>
     </th:block>

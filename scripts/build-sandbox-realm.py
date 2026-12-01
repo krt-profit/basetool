@@ -13,8 +13,10 @@ roles are held in the Basetool, ADR-0355) and add what the production provisione
 the Basetool client scopes, the ingest gateway's service account and the approved third-party
 client template. The sandbox realm replaces the accounts with the sandbox members and instantiates
 the template as ``sandbox-client`` and ``sandbox-suspended-client``; the E2E realm keeps the E2E
-accounts and instantiates it as ``e2e-exchange-client``. Every secret and password in them is a
-throwaway committed on purpose.
+accounts and instantiates it as ``e2e-exchange-client``. Both give ``basetool-frontend`` the
+provisioner's hardcoded ``amr: ["otp"]`` claim instead of the AMR mapper: their admins have no OTP
+device, so no login of theirs could prove the second factor (REQ-SEC-082). Every secret and
+password in them is a throwaway committed on purpose.
 
 Usage::
 
@@ -295,6 +297,11 @@ def build_realm(
             spec = spec_by_id(provisioner, "backend-service")
             client["defaultClientScopes"] = list(spec.default_scopes)
             client["optionalClientScopes"] = list(spec.optional_scopes)
+        if client["clientId"] == "basetool-frontend":
+            client["protocolMappers"] = [
+                *client.get("protocolMappers", []),
+                mapper_representation(provisioner.HARDCODED_OTP_AMR_MAPPER),
+            ]
         clients.append(client)
     gateway = spec_by_id(provisioner, GATEWAY_CLIENT)
     clients.append(client_representation(gateway, target.secrets[GATEWAY_CLIENT]))
@@ -427,6 +434,13 @@ def problems(realm: dict, provisioner: ModuleType, target: Target) -> list[str]:
     )
     if provisioner.ROLES_SCOPE in frontend_scopes + frontend.get("optionalClientScopes", []):
         found.append("basetool-frontend has the roles scope, so the web login carries realm roles")
+    if mapper_representation(provisioner.HARDCODED_OTP_AMR_MAPPER) not in frontend.get(
+        "protocolMappers", []
+    ):
+        found.append(
+            "basetool-frontend lacks the hardcoded amr claim, so no test admin's token proves "
+            "the second factor"
+        )
     offline = provisioner.OFFLINE_ACCESS
     default_role = next(
         (
@@ -594,6 +608,15 @@ def selftest() -> int:
         client = next(c for c in broken["clients"] if c["clientId"] == "basetool-frontend")
         del client["defaultClientScopes"]
         expect(f"{prefix} a web login on the realm's default scopes is caught", caught(broken))
+
+        broken = copy.deepcopy(realm)
+        client = next(c for c in broken["clients"] if c["clientId"] == "basetool-frontend")
+        client["protocolMappers"] = [
+            m
+            for m in client["protocolMappers"]
+            if m["name"] != provisioner.HARDCODED_OTP_AMR_MAPPER["name"]
+        ]
+        expect(f"{prefix} a web login without the hardcoded amr claim is caught", caught(broken))
 
         broken = copy.deepcopy(realm)
         broken["defaultOptionalClientScopes"].append(provisioner.OFFLINE_ACCESS)

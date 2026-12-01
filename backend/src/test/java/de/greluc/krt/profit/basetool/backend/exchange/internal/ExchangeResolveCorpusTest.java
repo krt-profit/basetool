@@ -132,7 +132,8 @@ class ExchangeResolveCorpusTest {
             blueprintAliasRepository,
             personalBlueprintRepository,
             gameItemRepository,
-            auditService);
+            auditService,
+            new SimpleMeterRegistry());
     ExchangeResolveService exchange =
         new ExchangeResolveService(
             blueprintProductService,
