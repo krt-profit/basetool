@@ -558,7 +558,10 @@ the same swap with the opened override rows kept, and the backend announces the 
 frontend's ship-type caches are evicted; a stale counter opens the conflict confirm. Every
 catalogue trigger that can change what grants what announces `loaners` in the same room after its
 commit, on which every open `/ship-data` page re-renders the list with its column „Loaner"
-(REQ-ADMIN-001); the frontend's caches stay. **Personal-inventory**
+(REQ-ADMIN-001); the frontend's caches stay. A `catalogue` frame, which a ship type's or a
+manufacturer's visibility change sends too, also re-renders the manufacturer table through the
+`GET /ship-data?fragment=manufacturers` swap and applies its client-side search again; the focus
+inside it holds the frame back like the focus inside the list. **Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe

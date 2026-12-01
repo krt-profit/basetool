@@ -1348,6 +1348,28 @@ val testShipDataConceptJs =
     )
   }
 
+val testShipDataLiveSyncJs =
+  registerNodeScriptTest(
+    "testShipDataLiveSyncJs",
+    "Regression tests for the catalogue room on /ship-data: a catalogue frame re-renders the ship-type list and the manufacturer table, a loaners frame the list alone, and a frame waits while the table holds the focus.",
+    "scripts/ship-data-live-sync.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
+  }
+
 val testHiddenLoanersJs =
   registerNodeScriptTest(
     "testHiddenLoanersJs",
@@ -1570,6 +1592,7 @@ tasks.named("check").configure {
     testLoanerPairsJs,
     testLoanerTextsJs,
     testShipDataConceptJs,
+    testShipDataLiveSyncJs,
     testHiddenLoanersJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,

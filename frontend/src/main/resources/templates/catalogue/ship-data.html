@@ -165,7 +165,8 @@
             </datalist>
         </div>
 
-        <div class="card card--flush">
+        <div id="manufacturers-results" class="card card--flush">
+            <th:block th:fragment="manufacturersResults">
             <div class="table-responsive" th:unless="${#lists.isEmpty(manufacturers)}">
                 <table id="manufacturersTable" class="data-table data-table--stack">
                     <thead>
@@ -198,6 +199,7 @@
             </div>
             <th:block th:if="${error == null and #lists.isEmpty(manufacturers)}">
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='shipdata.manufacturers.empty', textKey='shipdata.empty.text')}"></th:block>
+            </th:block>
             </th:block>
         </div>
         </section>
