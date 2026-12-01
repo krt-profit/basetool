@@ -87,6 +87,16 @@ record HangarListFilter(
   }
 
   /**
+   * Tells whether the list departs from the tab's default, which decides between the empty hangar's
+   * text and „Keine Treffer" with „Filter zurücksetzen".
+   *
+   * @return {@code true} while any filter is set or the switch lists the hidden loaners too
+   */
+  boolean active() {
+    return search != null || fitted != null || origin != null || kind != null || showHidden;
+  }
+
+  /**
    * Returns which entries the hide marks let through the listed page.
    *
    * @return {@link LoanerVisibility#ALL} while the switch lists the hidden loaners, {@code null}
@@ -146,7 +156,7 @@ record HangarListFilter(
    */
   @NotNull
   String baseUrl(@NotNull String path) {
-    if (search == null && fitted == null && origin == null && kind == null && !showHidden) {
+    if (!active()) {
       return path;
     }
     UriComponentsBuilder uri = UriComponentsBuilder.fromPath(path);

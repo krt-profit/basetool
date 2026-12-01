@@ -487,7 +487,9 @@ member and loaner type.
   loaners dimmed with the chip „Ausgeblendet" (`chip--muted`) and the action „Einblenden", the
   dialog then „Einblenden" in its foot; the chip and the actions stay undimmed. With the switch on,
   the kind filter's counts include the hidden loaners; the tab count, the readiness counter and the
-  admin member hangar's head count do not. The selection bar gains „Ausblenden" and „Einblenden",
+  admin member hangar's head count do not. The switch counts as a filter: an empty list under it
+  shows „Keine Treffer für diese Suche." with „Filter zurücksetzen" on both pages, decided by
+  `HangarListFilter#active`. The selection bar gains „Ausblenden" and „Einblenden",
   each disabled while the selection holds no loaner it applies to. Every success toast says what
   changed and, on the admin member hangar, adds „Das Mitglied wird benachrichtigt."
 - **Notices.** An administrator's hide or show tells the member (REQ-HANGAR-008):
@@ -525,11 +527,13 @@ member and loaner type.
 - [x] The export carries the marks.
 - [x] Both pages render the switch with its count, the dimmed row with its chip and action, the bulk
   buttons and the dialog's toggle, and send the hides to their own backend paths.
+- [x] On both pages an empty list under the switch offers to clear the filter.
 
 **Enforced by:** `HangarLoanerVisibilityIntegrationTest`, `MissionLoanerIntegrationTest`,
 `LoanerAccountMergeIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
 `DataExportEndStateTest`, `UserReassignmentOrderTest`, `HangarLoanerPagesTest`,
-`HangarListFilterTest`, `LoanerChangedByAdminNoticeWordingTest`,
+`HangarListFilterTest`, `HangarPagePatternRenderTest`, `MemberHangarPageControllerTest`,
+`LoanerChangedByAdminNoticeWordingTest`,
 `ShipLeftMissionNoticeWordingTest` · **Code:** `hangar/internal/HangarLoanerVisibility`,
 `hangar/internal/LoanerHideMark`, `hangar/internal/LoanerHideMarkRepository`,
 `hangar/api/ShipRepository#HIDDEN_LOANER`, `hangar/api/LoanerVisibility`,

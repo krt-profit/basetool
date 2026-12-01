@@ -319,6 +319,7 @@ public class HangarPageController {
     model.addAttribute("origin", filter.originParam());
     model.addAttribute("kind", filter.kindParam());
     model.addAttribute("showHidden", filter.showHidden());
+    model.addAttribute("filtered", filter.active());
     model.addAttribute("hiddenLoanerCount", hiddenLoanerFuture.join());
     model.addAttribute("shipKindCount", shipKindFuture.join());
     model.addAttribute("loanerKindCount", loanerKindFuture.join());
