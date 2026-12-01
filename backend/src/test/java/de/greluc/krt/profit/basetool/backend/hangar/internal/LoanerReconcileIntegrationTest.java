@@ -191,6 +191,7 @@ class LoanerReconcileIntegrationTest {
     User ada = seed.user("ada");
     seed.ship(ada, kraken);
     User bob = seed.user("bob");
+    seed.ship(bob, hullD);
     loanerRows.insertLoaner(
         UUID.randomUUID(), bob.getId(), kraken.getId(), null, null, "{}", Instant.now());
     jdbc.update("UPDATE ship_type SET hidden = TRUE WHERE id = ?", kraken.getId());
@@ -201,8 +202,8 @@ class LoanerReconcileIntegrationTest {
         .as("hiding governs only the pickers")
         .containsExactlyInAnyOrder(polaris.getId(), mole.getId());
     assertThat(loanerTypes(bob))
-        .as("a loaner of a granting type grants nothing and ends")
-        .isEmpty();
+        .as("a loaner of a granting type grants nothing and ends; his Hull D grants the Hull C")
+        .containsExactly(hullC.getId());
   }
 
   @Test

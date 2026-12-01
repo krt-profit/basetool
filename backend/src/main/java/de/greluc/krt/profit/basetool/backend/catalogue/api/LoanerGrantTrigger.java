@@ -44,5 +44,18 @@ public enum LoanerGrantTrigger {
    * Two ship types of one game ship merged (REQ-DATA-042): the merged type's ships, loaners,
    * mappings and pair overrides now name the survivor.
    */
-  SHIP_TYPE_MERGE
+  SHIP_TYPE_MERGE;
+
+  /**
+   * Whether the trigger moves the members' ships to another ship type, which the comparison of the
+   * concept-ship grants before and after it cannot see (REQ-HANGAR-036, ADR-0421 amendment 3).
+   *
+   * @return {@code true} for {@link #SHIP_TYPE_MERGE}
+   */
+  public boolean retypesShips() {
+    return switch (this) {
+      case SHIP_TYPE_MERGE -> true;
+      case CONCEPT_MARK, OVERRIDE, REVISION, MAPPING, PAIR_OVERRIDE -> false;
+    };
+  }
 }

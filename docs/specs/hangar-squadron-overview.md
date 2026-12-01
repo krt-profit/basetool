@@ -221,7 +221,10 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   concept type counts. Besides the reconciler, the hangar's `HangarLoanerGrantsLiveSync` announces
   to the room of each unit that holds a concept ship of a regranted type, whose box names those
   grants, and once to `hangar-units`; a trigger that regrants no held concept type announces
-  nothing from it.
+  nothing from it. The daily loaner repair run (REQ-HANGAR-036) cannot tell which trigger left a
+  member's loaners stale, a failed settlement of a P4K import that moved no mark included, so a
+  member whose loaners it repairs announces to the room of each unit holding a concept ship of
+  theirs, and once to `hangar-units`.
 - **Receiver.** The tab re-pulls `#squadron-results`, the type rows and the box, with its current
   page, size and search, coalesced over 1.5 s like the own hangar.
 
@@ -241,10 +244,13 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   unit it leaves alone hears nothing.
 - [x] A catalogue trigger that changes no held concept ship's grants, a P4K import's settlement
   included, refreshes no unit overview for those grants.
+- [x] The repair run after a failed settlement of a P4K import that moved no mark refreshes the
+  open overview of every unit holding a concept ship of a member whose loaners it repairs.
 
 **Enforced by:** `HangarUnitLiveSyncTest`, `HangarTypeStatusLiveSyncTest`,
 `HangarLoanerGrantsLiveSyncTest`, `LoanerUnitOverviewLiveSyncIntegrationTest`,
 `ConceptShipGrantsTest`, `LoanerGrantsLockTest`, `P4kLoanerSettlementIntegrationTest`,
+`LoanerRepairRunTest`, `ShipRepositoryUnitOverviewTest`,
 `ShipTypeConceptOverrideServiceTest`, `HangarServiceTest`, `HangarShipOrgUnitServiceTest`,
 `HangarFittedResetServiceTest`, `HangarUserErasureTest`,
 `LiveSyncSubscriptionAuthorizerTest` (frontend),
@@ -252,7 +258,7 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
 `HangarPageControllerMvcTest`, `AuthorizationMatrixTest` · **Code:** `HangarUnitLiveSync`,
 `HangarTypeStatusLiveSync`, `HangarLoanerGrantsLiveSync`, `LoanerHoldings`,
 `LoanerGrantsLock`, `ConceptShipGrants`, `CatalogueTriggerEffects`,
-`P4kLoanerSettlement#beforeApply`,
+`P4kLoanerSettlement#beforeApply`, `LoanerRepairRun`,
 `catalogue.api.ShipTypeStatusObserver`, `catalogue.api.LoanerGrantsObserver`,
 `HangarAccessPolicy#canSeeUnitHangar`,
 `HangarController#unitOverviewAccess`, both `LiveSyncTopicClass` registries,

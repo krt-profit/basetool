@@ -38,8 +38,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * marks the APPLY left pending with their consequences and reconciles the affected members' loaners
  * from the committed state ({@link P4kConceptMarks#settlePending()}), then records {@code
  * CATALOGUE_P4K_LOANERS_SETTLED} with the loaner totals. The loaner observers hear the concept
- * types whose grants changed since the grants read right before the APPLY ({@link #beforeApply()},
- * REQ-HANGAR-013).
+ * types whose grants changed since the snapshot read right before the APPLY ({@link
+ * #beforeApply()}, REQ-HANGAR-013), and the loaner pages refresh only when that snapshot changed
+ * (REQ-HANGAR-040).
  *
  * <p>The lock comes after the APPLY's commit and before the settlement's first ship-type write, the
  * order of every catalogue trigger, so a concept-ship override that holds the lock and waits for a
@@ -61,12 +62,12 @@ public class P4kLoanerSettlement implements PendingConceptMarks {
   private final P4kApplyMetrics metrics;
 
   /**
-   * Reads the concept-ship grants right before an APPLY, which its settlement compares with the
-   * grants the APPLY leaves; called outside a transaction, before the APPLY's.
+   * Reads what the catalogue holds for the loaners right before an APPLY, which its settlement
+   * compares with what the APPLY leaves; called outside a transaction, before the APPLY's.
    *
-   * @return every concept ship type with the loaner types it grants
+   * @return the concept-ship grants and every ship type as the loaner pages show it
    */
-  public @NotNull ConceptShipGrants beforeApply() {
+  public @NotNull LoanerCatalogueSnapshot beforeApply() {
     return Objects.requireNonNull(transactions.execute(_ -> grantsLock.read()));
   }
 
@@ -78,10 +79,10 @@ public class P4kLoanerSettlement implements PendingConceptMarks {
    * @param runId the committed APPLY's run
    * @param buildVersion the APPLY's Build version, the audit event's label, or {@code null} to read
    *     the run's
-   * @param before the concept-ship grants {@link #beforeApply()} read
+   * @param before the snapshot {@link #beforeApply()} read
    */
   public void afterApply(
-      @NotNull UUID runId, @Nullable String buildVersion, @NotNull ConceptShipGrants before) {
+      @NotNull UUID runId, @Nullable String buildVersion, @NotNull LoanerCatalogueSnapshot before) {
     try {
       transactions.executeWithoutResult(_ -> {
         lockSince(runId, before);
@@ -117,16 +118,16 @@ public class P4kLoanerSettlement implements PendingConceptMarks {
   }
 
   /**
-   * Takes the loaner-grants lock for an APPLY's settlement with the grants it compares with: those
-   * before the APPLY, or none while an earlier APPLY's marks still wait, since the grants before
-   * this APPLY do not cover that one's changes. Only an APPLY notes marks, one at a time under the
-   * {@code SyncCoordinator} lock its settlement still holds, so reading them before the lock misses
-   * no earlier run's mark.
+   * Takes the loaner-grants lock for an APPLY's settlement with the snapshot it compares with: the
+   * one before the APPLY, or none while an earlier APPLY's marks still wait, since the snapshot
+   * before this APPLY does not cover that one's changes. Only an APPLY notes marks, one at a time
+   * under the {@code SyncCoordinator} lock its settlement still holds, so reading them before the
+   * lock misses no earlier run's mark.
    *
    * @param runId the committed APPLY's run
-   * @param before the concept-ship grants before the APPLY
+   * @param before the snapshot before the APPLY
    */
-  private void lockSince(@NotNull UUID runId, @NotNull ConceptShipGrants before) {
+  private void lockSince(@NotNull UUID runId, @NotNull LoanerCatalogueSnapshot before) {
     if (pending.anyNotedByOtherRun(runId)) {
       grantsLock.lockWithoutStart();
     } else {

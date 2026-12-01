@@ -121,6 +121,21 @@ class LoanerHoldings {
   }
 
   /**
+   * Brings the loaners in line of every member who holds a ship of one of the given types that is
+   * no loaner: for a catalogue trigger, the types whose grants or concept mark it changed, since a
+   * member's loaners follow only from the grants of their own ships' types.
+   *
+   * @param shipTypeIds the ship types; none reconciles nobody
+   * @param trigger the catalogue trigger
+   * @return what changed
+   */
+  @NotNull
+  LoanerReconcile reconcileHoldersOf(
+      @NotNull Collection<UUID> shipTypeIds, @NotNull LoanerTrigger trigger) {
+    return reconcile(planner.ownersOf(shipTypeIds), trigger);
+  }
+
+  /**
    * Lists every member whose loaners the applied matrix concerns: those who hold a loaner and those
    * who hold a ship that grants one. No other member's loaners can differ from the grant rule.
    *

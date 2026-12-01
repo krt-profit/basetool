@@ -792,6 +792,20 @@ public interface ShipRepository
       @Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /**
+   * Lists the org units that hold a concept ship (REQ-P4K-081) of one member, for the unit hangar
+   * live sync of a repair that changed the member's loaners (REQ-HANGAR-013, ADR-0260).
+   *
+   * @param ownerId the member
+   * @return the distinct org unit ids, with one {@code null} entry when such a ship has no unit;
+   *     empty when the member holds no concept ship
+   */
+  @Query(
+      "SELECT DISTINCT o.id FROM Ship s LEFT JOIN s.owningOrgUnit o"
+          + " WHERE s.owner.id = :ownerId AND s.shipType.id IN"
+          + ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS)
+  List<@Nullable UUID> findOrgUnitIdsOfConceptShipsOwnedBy(@Param("ownerId") UUID ownerId);
+
+  /**
    * Returns the ships and shown loaners of the given types within the caller's scope, for the
    * squadron-overview drill-down; uses the same scope triple and the same hidden-loaner filter as
    * {@link #countShipsByType} so the detail rows match the aggregated counts (REQ-HANGAR-044).

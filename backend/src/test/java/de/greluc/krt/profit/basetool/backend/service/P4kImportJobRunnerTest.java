@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerCatalogueSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyMetrics;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
@@ -145,7 +146,9 @@ class P4kImportJobRunnerTest {
     P4kImportResultDto result = someResult();
     when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))
         .thenReturn(result);
-    ConceptShipGrants before = new ConceptShipGrants(Map.of(UUID.randomUUID(), Set.of()));
+    LoanerCatalogueSnapshot before =
+        new LoanerCatalogueSnapshot(
+            new ConceptShipGrants(Map.of(UUID.randomUUID(), Set.of())), Map.of());
     when(loanerSettlement.beforeApply()).thenReturn(before);
     AtomicBoolean syncCouldRun = new AtomicBoolean(true);
     doAnswer(

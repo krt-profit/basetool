@@ -80,6 +80,17 @@ class LoanerPlanner {
   }
 
   /**
+   * Lists the members who hold a ship of one of the given types that is no loaner.
+   *
+   * @param shipTypeIds the ship types
+   * @return the member ids, empty for no type
+   */
+  @NotNull
+  Set<UUID> ownersOf(@NotNull Collection<UUID> shipTypeIds) {
+    return shipTypeIds.isEmpty() ? Set.of() : Set.copyOf(rows.findOwnersOfShipTypes(shipTypeIds));
+  }
+
+  /**
    * Compares the loaners the members' ships grant under a reading with the loaners they hold.
    *
    * @param members the members whose loaners are compared
