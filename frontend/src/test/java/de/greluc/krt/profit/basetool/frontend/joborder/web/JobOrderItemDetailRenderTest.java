@@ -878,7 +878,7 @@ class JobOrderItemDetailRenderTest extends JobOrderPageMvcTestBase {
             .getContentAsString();
 
     assertThat(html)
-        .as("coverage section omitted when the members-only endpoint is forbidden")
+        .as("coverage section omitted when the reader brought no coverage")
         .doesNotContain("data-testid=\"blueprint-owners-section\"");
   }
 

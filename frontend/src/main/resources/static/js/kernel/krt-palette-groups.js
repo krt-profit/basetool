@@ -31,29 +31,32 @@ import { KRT_SEARCH_PREFIXES, krtSearchFold, krtSearchRank } from '/js/kernel/kr
 const PAGE_MAX = 8;
 
 /**
- * The prefix help: one row per prefix, which puts the prefix into the input.
+ * The prefix help: one row per prefix the page offers, which puts the prefix into the input.
  *
  * @param {HTMLElement} paletteRoot the palette's root, which carries the prefix names
  * @returns {PaletteItem[]} the rows in the order of the prefix table
  */
 function buildHelp(paletteRoot) {
     const uiGerman = (document.documentElement.lang || '').toLowerCase().startsWith('de');
-    return KRT_SEARCH_PREFIXES.map((p) => {
+    return KRT_SEARCH_PREFIXES.flatMap((p) => {
         const holder = paletteRoot.querySelector(
             `.palette-source-prefixes [data-prefix-kind="${p.kind}"]`,
         );
+        if (!holder) return [];
         const words = p.words.map((w) => {
             return `${w}:`;
         });
         const tokens = p.symbol ? [p.symbol].concat(words) : words;
         const word = uiGerman ? words[0] : words[words.length - 1];
-        return makeItem({
-            label: textOf(holder),
-            crumb: tokens.join(CRUMB_SEPARATOR),
-            icon: 'search',
-            keywords: '',
-            fill: `${p.symbol || word} `,
-        });
+        return [
+            makeItem({
+                label: textOf(holder),
+                crumb: tokens.join(CRUMB_SEPARATOR),
+                icon: 'search',
+                keywords: '',
+                fill: `${p.symbol || word} `,
+            }),
+        ];
     });
 }
 

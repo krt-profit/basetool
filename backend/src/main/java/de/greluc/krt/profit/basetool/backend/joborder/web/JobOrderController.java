@@ -241,7 +241,10 @@ public class JobOrderController {
   @Transactional(readOnly = true)
   public JobOrderDto getJobOrderById(@PathVariable UUID id) {
     JobOrderDto dto = jobOrderQueryService.getJobOrderById(id);
-    JobOrderDto tiered = dto.withCanManageAssignees(jobOrderAccessPolicy.canManageAssignees(id));
+    JobOrderDto tiered =
+        dto.withDetailFlags(
+            jobOrderAccessPolicy.canManageAssignees(id),
+            jobOrderAccessPolicy.canSeeJobOrderBlueprintOwners(id));
     return tiered.withAssignees(toPeerShapedAssignees(tiered.assignees()));
   }
 

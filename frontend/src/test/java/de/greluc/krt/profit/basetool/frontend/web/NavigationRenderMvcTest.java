@@ -179,6 +179,7 @@ class NavigationRenderMvcTest {
         .doesNotContain("data-entries-url")
         .contains("data-entity-search-url=\"/quick-access/search\"")
         .contains("data-prefix-kind=\"mission\"")
+        .doesNotContain("data-prefix-kind=\"blueprint\"")
         .doesNotContain("data-testid=\"palette-action-create-order\"")
         .contains("data-testid=\"palette-action-create-mission\"")
         .contains("data-testid=\"palette-action-create-refinery\"")
@@ -197,6 +198,7 @@ class NavigationRenderMvcTest {
             "data-testid=\"palette-action-book-global\"",
             "data-testid=\"palette-action-create-order\"");
     assertThat(admin)
+        .contains("data-prefix-kind=\"blueprint\"")
         .doesNotContain("data-testid=\"palette-action-create-order\"")
         .contains("href=\"/admin/sync-reports/uex\"")
         .contains("href=\"/admin/sync-reports/scwiki\"");

@@ -39,11 +39,16 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Unit tests for the filter-level 401/403 problem responses and their logging. */
@@ -63,8 +68,9 @@ class SecurityProblemResponseHandlerTest {
               meterRegistry, org.mockito.Mockito.mock(ExchangeRegistryReader.class)));
 
   @AfterEach
-  void clearMdc() {
+  void clearThreadState() {
     MDC.clear();
+    SecurityContextHolder.clearContext();
   }
 
   private static MockHttpServletRequest request() {
@@ -184,7 +190,9 @@ class SecurityProblemResponseHandlerTest {
   }
 
   @Test
-  void accessDeniedGetsAProblemBodyAndIsLoggedAtWarn() throws Exception {
+  void anAuthenticatedCallersAccessDeniedGetsAProblemBodyAndIsLoggedAtWarn() throws Exception {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("member", null, "SCOPE_ingest"));
     MockHttpServletResponse response = new MockHttpServletResponse();
 
     List<ILoggingEvent> events =
@@ -199,6 +207,33 @@ class SecurityProblemResponseHandlerTest {
     assertThat(events).hasSize(1);
     assertThat(events.getFirst().getLevel()).isEqualTo(Level.WARN);
     assertThat(errorCount(MetricNames.CODE_ACCESS_DENIED)).isEqualTo(1.0d);
+  }
+
+  @Test
+  void anAnonymousCallersRefusalIsLoggedAtDebugAndStillCounted() throws Exception {
+    MockHttpServletResponse noContext = new MockHttpServletResponse();
+    List<ILoggingEvent> withoutAuthentication =
+        LogCapture.capture(
+            SecurityProblemResponseHandler.class,
+            Level.DEBUG,
+            () -> handler.handle(request(), noContext, new MissingCsrfTokenException(null)));
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new AnonymousAuthenticationToken(
+                "key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+    List<ILoggingEvent> anonymous =
+        LogCapture.capture(
+            SecurityProblemResponseHandler.class,
+            Level.DEBUG,
+            () ->
+                handler.handle(
+                    request(), new MockHttpServletResponse(), new AccessDeniedException("no")));
+
+    assertThat(noContext.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+    assertThat(withoutAuthentication.stream().map(ILoggingEvent::getLevel))
+        .containsExactly(Level.DEBUG);
+    assertThat(anonymous.stream().map(ILoggingEvent::getLevel)).containsExactly(Level.DEBUG);
+    assertThat(errorCount(MetricNames.CODE_ACCESS_DENIED)).isEqualTo(2.0d);
   }
 
   @Test

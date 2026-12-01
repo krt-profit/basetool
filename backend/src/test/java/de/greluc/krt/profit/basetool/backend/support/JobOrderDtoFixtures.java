@@ -118,6 +118,9 @@ public final class JobOrderDtoFixtures {
     /** The assignee-management flag, unresolved by default. */
     private Boolean canManageAssignees;
 
+    /** The blueprint-coverage flag, unresolved by default. */
+    private Boolean canSeeBlueprintOwners;
+
     /** Whether the responsibility is invalid, {@code false} by default. */
     private boolean responsibilityInvalid;
 
@@ -181,6 +184,7 @@ public final class JobOrderDtoFixtures {
           version,
           canEdit,
           canManageAssignees,
+          canSeeBlueprintOwners,
           responsibilityInvalid,
           originalProfitBoundaryUnknown,
           canTransferResponsibility,

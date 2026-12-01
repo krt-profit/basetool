@@ -329,12 +329,17 @@ class JobOrderHierarchyAuthorityIntegrationTest {
             .build());
     order = orders.saveAndFlush(order);
 
+    as(get("/api/v1/orders/" + order.getId()), null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.canSeeBlueprintOwners").value(true));
     as(get("/api/v1/orders/" + order.getId() + "/item-blueprint-owners"), null)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.requiredBlueprints[0].ownerCount").value(5))
         .andExpect(jsonPath("$.owners.length()").value(5));
     caller = globalOwner.getId();
-    as(get("/api/v1/orders/" + order.getId()), null).andExpect(status().isOk());
+    as(get("/api/v1/orders/" + order.getId()), null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.canSeeBlueprintOwners").value(false));
     as(get("/api/v1/orders/" + order.getId() + "/item-blueprint-owners"), null)
         .andExpect(status().isForbidden());
   }

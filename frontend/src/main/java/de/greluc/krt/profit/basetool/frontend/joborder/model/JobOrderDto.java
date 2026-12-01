@@ -57,6 +57,7 @@ public record JobOrderDto(
     Long version,
     Boolean canEdit,
     Boolean canManageAssignees,
+    Boolean canSeeBlueprintOwners,
     boolean responsibilityInvalid,
     boolean originalProfitBoundaryUnknown,
     Boolean canTransferResponsibility,
@@ -105,5 +106,15 @@ public record JobOrderDto(
    */
   public boolean callerMayManageAssignees() {
     return !responsibilityInvalid && Boolean.TRUE.equals(canManageAssignees);
+  }
+
+  /**
+   * Whether the backend lets the caller read the order's blueprint coverage: its {@code
+   * canSeeBlueprintOwners} flag, held by members of the responsible unit (REQ-ORDERS-016).
+   *
+   * @return {@code true} iff {@code canSeeBlueprintOwners} is {@code true}
+   */
+  public boolean callerMaySeeBlueprintOwners() {
+    return Boolean.TRUE.equals(canSeeBlueprintOwners);
   }
 }

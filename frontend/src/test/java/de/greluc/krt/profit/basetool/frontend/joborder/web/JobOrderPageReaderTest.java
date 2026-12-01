@@ -123,6 +123,7 @@ class JobOrderPageReaderTest {
         .canEdit(canEdit)
         .canTransferResponsibility(canEdit)
         .canEditAsRequester(canEditAsRequester)
+        .canSeeBlueprintOwners(true)
         .build();
   }
 
@@ -389,6 +390,20 @@ class JobOrderPageReaderTest {
     verify(client, times(1)).squadrons();
     verify(client, times(1)).activeOrgUnitsAllKinds();
     verify(client, never()).activeOrgUnits();
+  }
+
+  @Test
+  void aReaderOutsideTheResponsibleUnitIsNeverSentForTheBlueprintCoverage() {
+    when(client.order(ID))
+        .thenReturn(jobOrder().id(ID).type("ITEM").canSeeBlueprintOwners(false).build());
+
+    JobOrderPageReader.OrderDetailPage page = reader.readOrderDetail(ID, logistician(), null);
+    JobOrderPageReader.OrderDetailPage fragment =
+        reader.readOrderDetail(ID, logistician(), "blueprint-owners");
+
+    verify(client, never()).itemBlueprintOwners(ID);
+    assertThat(page.blueprintOwners().present()).isFalse();
+    assertThat(fragment.blueprintOwners().present()).isFalse();
   }
 
   @Test

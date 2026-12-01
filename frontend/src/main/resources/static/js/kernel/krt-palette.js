@@ -72,7 +72,11 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const pageIndex = createPageIndex(paletteRoot);
-    const search = createEntitySearch(data.entitySearchUrl, () => {
+    const offeredKinds = Array.from(
+        paletteRoot.querySelectorAll('.palette-source-prefixes [data-prefix-kind]'),
+        (holder) => holder.getAttribute('data-prefix-kind') || '',
+    ).filter(Boolean);
+    const search = createEntitySearch(data.entitySearchUrl, offeredKinds, () => {
         if (krtModal.isOpen(dialog)) view.render(true);
     });
     const groupsFor = createGroups({

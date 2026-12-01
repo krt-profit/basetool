@@ -171,6 +171,12 @@ public class UexItemSyncService {
     for (DeferredItem input : inputs) {
       upsertAndTally(input.dto(), input.category(), now, lookups, tally);
     }
+    if (tally.uuidMismatches > 0) {
+      log.warn(
+          "{} UEX item(s) carry a uuid that differs from the external_uuid their game_item row"
+              + " keeps; the item ids are logged at DEBUG",
+          tally.uuidMismatches);
+    }
     int twinsMerged =
         twinMerger.mergeTwins(inputs.stream().map(DeferredItem::dto).toList(), census, runId);
     Set<Integer> seenUexItemIds = census.ids();
@@ -204,13 +210,15 @@ public class UexItemSyncService {
 
     log.info(
         "Finished UEX item sync: {} categories visited, {} items upserted ({} new, {} updated), {}"
-            + " shared-uuid sibling(s) kept external_uuid null, {} reassigned UEX id(s) rebound by"
-            + " UUID, {} merged listing(s) skipped, {} twin(s) merged",
+            + " shared-uuid sibling(s) kept external_uuid null, {} uuid mismatch(es) kept the local"
+            + " external_uuid, {} reassigned UEX id(s) rebound by UUID, {} merged listing(s)"
+            + " skipped, {} twin(s) merged",
         categoriesProcessed,
         itemsProcessed,
         itemsCreated,
         itemsProcessed - itemsCreated,
         sharedUuidDeclined,
+        tally.uuidMismatches,
         tally.idsReassigned,
         tally.mergedListings,
         twinsMerged);
@@ -222,7 +230,7 @@ public class UexItemSyncService {
         null,
         null,
         ("categories=%d, upserted=%d, created=%d, updated=%d, uexDeleted=%d, sharedUuidDeclined=%d,"
-                + " idsReassigned=%d, mergedListings=%d, twinsMerged=%d")
+                + " uuidMismatches=%d, idsReassigned=%d, mergedListings=%d, twinsMerged=%d")
             .formatted(
                 categoriesProcessed,
                 itemsProcessed,
@@ -230,6 +238,7 @@ public class UexItemSyncService {
                 itemsProcessed - itemsCreated,
                 marked,
                 sharedUuidDeclined,
+                tally.uuidMismatches,
                 tally.idsReassigned,
                 tally.mergedListings,
                 twinsMerged));
@@ -287,8 +296,11 @@ public class UexItemSyncService {
       if (result.created()) {
         tally.itemsCreated++;
       }
-      if (item.getExternalUuid() == null && UexValues.parseUuid(dto.uuid()) != null) {
+      UUID uexUuid = UexValues.parseUuid(dto.uuid());
+      if (uexUuid != null && item.getExternalUuid() == null) {
         tally.sharedUuidDeclined++;
+      } else if (uexUuid != null && !uexUuid.equals(item.getExternalUuid())) {
+        tally.uuidMismatches++;
       }
     } catch (Exception e) {
       tally.failed++;
@@ -393,7 +405,7 @@ public class UexItemSyncService {
     } else if (item.getExternalUuid() != null
         && externalUuid != null
         && !item.getExternalUuid().equals(externalUuid)) {
-      log.warn(
+      log.debug(
           "UEX item {} carries uuid={} but local row already has external_uuid={}",
           dto.id(),
           externalUuid,
@@ -697,6 +709,9 @@ public class UexItemSyncService {
 
     /** Rows that kept {@code external_uuid} null because another row owns the UUID. */
     private int sharedUuidDeclined;
+
+    /** Rows that keep an {@code external_uuid} differing from the UUID UEX sends. */
+    private int uuidMismatches;
 
     /** UEX ids released from their old row because UEX moved them to another item. */
     private int idsReassigned;

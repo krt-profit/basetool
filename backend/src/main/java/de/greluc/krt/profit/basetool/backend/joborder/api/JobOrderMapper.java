@@ -125,6 +125,7 @@ public abstract class JobOrderMapper {
       target = "canManageAssignees",
       expression = "java(authority.get(jobOrder.getId()).canEdit())")
   @Mapping(target = "withCanManageAssignees", ignore = true)
+  @Mapping(target = "canSeeBlueprintOwners", ignore = true)
   @Mapping(
       target = "createdClient",
       expression = "java(clientNames.nameOf(jobOrder.getCreatedByClientId()))")
