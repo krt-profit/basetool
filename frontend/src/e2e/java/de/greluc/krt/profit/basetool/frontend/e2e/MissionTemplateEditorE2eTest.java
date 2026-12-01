@@ -40,6 +40,7 @@ import com.microsoft.playwright.options.SelectOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -420,7 +421,8 @@ class MissionTemplateEditorE2eTest {
 
   /**
    * Names a unit's type that left the game files with its chip in the editor, keeps it on save, and
-   * creates a mission that takes the unit without the type (REQ-MISSION-035, REQ-MISSION-037).
+   * creates a mission that takes the unit without the type and keeps its hint when a reload
+   * restores the create draft (REQ-MISSION-035, REQ-MISSION-037, REQ-FE-041).
    */
   @Test
   void aUnitOfATypeMissionsRefuseKeepsItsTypeInTheTemplateAndEntersAMissionWithoutIt() {
@@ -455,6 +457,7 @@ class MissionTemplateEditorE2eTest {
           new Browser.NewContextOptions().setIgnoreHTTPSErrors(true).setStorageStatePath(auth);
       try (BrowserContext context = browser.newContext(options)) {
         Page page = context.newPage();
+        page.onDialog(dialog -> dialog.accept());
         try {
           E2eSupport.navigate(page, STACK.baseUrl() + "/mission-templates");
           page.locator("#mission-template-scope").selectOption(iridium);
@@ -499,6 +502,18 @@ class MissionTemplateEditorE2eTest {
           assertThat(draft.locator("[data-plan-field='shipTypeId']")).hasValue("");
           assertThat(draft.locator("[data-plan-field='note']")).hasValue("Cargo");
           assertThat(draft.locator("[data-plan-field='highValueUnit']")).isChecked();
+          assertThat(draft.getByTestId("mission-create-unit-type-refused")).hasText(hint);
+          page.waitForFunction(
+              "names => Object.keys(sessionStorage).some((k) => k.startsWith('krt-draft:')"
+                  + " && k.includes('mission-create')"
+                  + " && names.every((n) => sessionStorage.getItem(k).includes(n)))",
+              List.of(mission, typeName));
+          page.reload();
+          page.waitForLoadState();
+          page.getByTestId("draft-restore").click();
+          assertThat(rows).hasCount(2);
+          assertThat(rows.nth(0).getByTestId("mission-create-unit-type-refused")).isHidden();
+          assertThat(draft.locator("[data-plan-field='shipTypeId']")).hasValue("");
           assertThat(draft.getByTestId("mission-create-unit-type-refused")).hasText(hint);
           assertEquals(201, E2eSupport.submitMissionDraft(page));
           page.waitForURL(url -> url.contains("?tab=verw"));
@@ -610,8 +625,8 @@ class MissionTemplateEditorE2eTest {
 
   /**
    * Starts a template from a mission whose units name a hidden type and a concept ship: both units
-   * enter the editor without a type, each with the hint naming it, and the save creates the
-   * template (REQ-MISSION-036).
+   * enter the editor without a type, each with the hint naming it, keep the hints when a reload
+   * restores the draft, and the save creates the template (REQ-MISSION-036, REQ-FE-041).
    */
   @Test
   void saveAsTemplateTakesAUnitOfATypeMissionsRefuseWithoutTheType() {
@@ -649,6 +664,7 @@ class MissionTemplateEditorE2eTest {
           new Browser.NewContextOptions().setIgnoreHTTPSErrors(true).setStorageStatePath(auth);
       try (BrowserContext context = browser.newContext(options)) {
         Page page = context.newPage();
+        page.onDialog(dialog -> dialog.accept());
         try {
           E2eSupport.navigate(page, STACK.baseUrl() + "/missions/" + missionId);
           page.getByTestId("mission-save-as-template").click();
@@ -676,6 +692,20 @@ class MissionTemplateEditorE2eTest {
 
           editor.locator("#mission-template-owner").selectOption(iridium);
           editor.locator("#mission-template-name").fill(templateName);
+          page.waitForFunction(
+              "names => Object.keys(sessionStorage).some((k) => k.startsWith('krt-draft:')"
+                  + " && k.includes('mission-template-create')"
+                  + " && names.every((n) => sessionStorage.getItem(k).includes(n)))",
+              List.of(templateName, hiddenName, conceptName));
+          page.reload();
+          page.waitForLoadState();
+          editor.getByTestId("draft-restore").click();
+          assertThat(editor.locator("#mission-template-name")).hasValue(templateName);
+          assertThat(hauler.locator("[name='shipTypeId']")).hasValue("");
+          assertThat(hauler.getByTestId("mission-template-unit-type-refused"))
+              .hasText(hint.replace("{0}", hiddenName));
+          assertThat(outpost.getByTestId("mission-template-unit-type-refused"))
+              .hasText(hint.replace("{0}", conceptName));
           editor.getByTestId("mission-template-save").click();
           assertThat(editor).isHidden();
 
