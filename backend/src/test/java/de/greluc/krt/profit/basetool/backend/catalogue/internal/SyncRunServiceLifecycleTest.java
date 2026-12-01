@@ -75,7 +75,13 @@ class SyncRunServiceLifecycleTest {
   void setUp() {
     service =
         new SyncRunService(
-            repository, progress, metrics, dashboard, catalogue, auditRecorder, transactions);
+            repository,
+            progress,
+            metrics,
+            dashboard,
+            new CatalogueLiveSync(catalogue),
+            auditRecorder,
+            transactions);
     context = new AnnotationConfigApplicationContext();
     context.registerBean(SyncRunService.class, () -> service);
     context.refresh();

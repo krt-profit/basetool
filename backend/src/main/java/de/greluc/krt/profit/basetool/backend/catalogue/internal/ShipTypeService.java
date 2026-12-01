@@ -129,7 +129,7 @@ public class ShipTypeService {
         null,
         AuditDetails.of("hidden", hidden));
     ShipType saved = shipTypeRepository.save(shipType);
-    catalogueLiveSync.visibilityChanged();
+    catalogueLiveSync.announceAfterCommit();
     return saved;
   }
 }

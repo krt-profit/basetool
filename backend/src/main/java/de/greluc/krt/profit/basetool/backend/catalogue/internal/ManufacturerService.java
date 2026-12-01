@@ -114,7 +114,7 @@ public class ManufacturerService {
         null,
         AuditDetails.of("hidden", hidden));
     Manufacturer saved = manufacturerRepository.save(manufacturer);
-    catalogueLiveSync.visibilityChanged();
+    catalogueLiveSync.announceAfterCommit();
     return saved;
   }
 }

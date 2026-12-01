@@ -27,21 +27,34 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells every frontend instance and the open catalogue pages that an admin changed which ship types
- * or manufacturers the pickers offer (REQ-FE-010, REQ-DATA-007): after the commit, one frame to the
- * global {@link LiveSyncTopicClass#CATALOGUE} room, on which each frontend evicts its source
- * catalogues; never for a rolled-back write.
+ * Tells every frontend instance and the open catalogue pages that the source catalogues changed
+ * (REQ-FE-010, REQ-DATA-007, REQ-DATA-011): one frame to the global {@link
+ * LiveSyncTopicClass#CATALOGUE} room, on which each frontend evicts its source catalogues. The
+ * visibility toggles and the sync runs announce after their commit; a P4K write announces at once
+ * from its own after-commit step, behind its cache eviction.
  */
 @Component
 @RequiredArgsConstructor
 public class CatalogueLiveSync {
 
+  /** The global catalogue room. */
+  private static final LiveSyncTopic ROOM = LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
+
+  /** The room's one section. */
+  private static final List<String> SECTIONS = List.of("catalogue");
+
   private final LiveSyncPublisher publisher;
 
-  /** Announces that a ship type or a manufacturer was hidden or shown again. */
-  public void visibilityChanged() {
-    publisher.publishAfterCommit(
-        LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE),
-        List.of(P4kCatalogueChange.CATALOGUE_SECTION));
+  /**
+   * Publishes the catalogue frame once the current transaction commits, at once outside one, and
+   * never for a rolled-back transaction.
+   */
+  public void announceAfterCommit() {
+    publisher.publishAfterCommit(ROOM, SECTIONS);
+  }
+
+  /** Publishes the catalogue frame at once, for a caller that already runs after its commit. */
+  public void announceNow() {
+    publisher.publish(ROOM, SECTIONS);
   }
 }
