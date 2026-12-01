@@ -8,6 +8,8 @@ x-db-owner-init: &db-owner-init ./docker/postgres/initdb/10-service-owner.sql:/d
 
 x-db-backend-extensions-init: &db-backend-extensions-init ./docker/postgres/initdb/20-backend-extensions.sql:/docker-entrypoint-initdb.d/20-backend-extensions.sql:ro
 
+x-db-backend-runtime-role-init: &db-backend-runtime-role-init ./docker/postgres/initdb/30-backend-runtime-role.sql:/docker-entrypoint-initdb.d/30-backend-runtime-role.sql:ro
+
 x-db-backend: &db-backend-template
   image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
   restart: unless-stopped
@@ -40,6 +42,8 @@ x-db-backend: &db-backend-template
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     DB_OWNER_USER: ${BACKEND_DB_USER:?BACKEND_DB_USER must be set in .env}
     DB_OWNER_PASSWORD: ${BACKEND_DB_PASSWORD:?BACKEND_DB_PASSWORD must be set in .env}
+    DB_APP_USER: ${BACKEND_DB_APP_USER:?BACKEND_DB_APP_USER must be set in .env}
+    DB_APP_PASSWORD: ${BACKEND_DB_APP_PASSWORD:?BACKEND_DB_APP_PASSWORD must be set in .env}
     PGPORT: 15432
     PGDATA: /var/lib/postgresql/data/pgdata
   healthcheck:
@@ -58,6 +62,7 @@ x-db-backend: &db-backend-template
     - /var/lib/basetool/db-backend:/var/lib/postgresql/data
     - *db-owner-init
     - *db-backend-extensions-init
+    - *db-backend-runtime-role-init
 
 x-db-keycloak: &db-keycloak-template
   image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
@@ -192,8 +197,9 @@ x-backend: &backend-template
     SPRING_PROFILES_ACTIVE: prod
     SERVER_PORT: 11261
     SPRING_DATASOURCE_URL: jdbc:postgresql://db-backend:15432/${POSTGRES_DB:?POSTGRES_DB must be set in .env}
-    SPRING_DATASOURCE_USERNAME: ${BACKEND_DB_USER:?BACKEND_DB_USER must be set in .env}
-    SPRING_DATASOURCE_PASSWORD: ${BACKEND_DB_PASSWORD:?BACKEND_DB_PASSWORD must be set in .env}
+    SPRING_DATASOURCE_USERNAME: ${BACKEND_DB_APP_USER:?BACKEND_DB_APP_USER must be set in .env}
+    SPRING_DATASOURCE_PASSWORD: ${BACKEND_DB_APP_PASSWORD:?BACKEND_DB_APP_PASSWORD must be set in .env}
+    APP_DATABASE_MIGRATION_MODE: validate
     KEYCLOAK_ISSUER_URI: ${BASETOOL_KEYCLOAK_ISSUER_URI:-${BASETOOL_KEYCLOAK_HOSTNAME:-https://profit-base.online/auth}/realms/basetool}
     APP_SECURITY_JWT_EXPECTED_AUDIENCES: ${BASETOOL_BACKEND_EXPECTED_AUDIENCES:-}
     APP_SECURITY_INGEST_GATEWAY_CLIENT_IDS: ${BASETOOL_INGEST_GATEWAY_CLIENT_IDS:-}
@@ -253,12 +259,38 @@ x-backend: &backend-template
     SERVER_SSL_KEY_STORE_PASSWORD: ${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}
     INTERNAL_TLS_TRUSTSTORE: ${INTERNAL_TLS_TRUSTSTORE:-file:/run/secrets/internal-truststore.p12}
     INTERNAL_TLS_TRUSTSTORE_PASSWORD: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}}
-    JAVA_TOOL_OPTIONS: -XX:+UseContainerSupport -XX:+UseG1GC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=57.0 -XX:InitialRAMPercentage=35.0 ${BASETOOL_EXTRA_JAVA_OPTS:-}
+    JAVA_TOOL_OPTIONS: &backend-java-options -XX:+UseContainerSupport -XX:+UseG1GC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=57.0 -XX:InitialRAMPercentage=35.0 ${BASETOOL_EXTRA_JAVA_OPTS:-}
   volumes:
     - /var/log/basetool/backend:/app/logs
     - ${BASETOOL_BACKEND_KEYSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/keystore.p12:ro
     - ${BASETOOL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/truststore.p12:ro
     - ${BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/internal-truststore.p12:ro
+
+x-backend-migrate: &backend-migrate-template
+  image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-backend:${BASETOOL_VERSION:-stable}
+  restart: "no"
+  command: ["migrate"]
+  init: true
+  logging: *default-logging
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  healthcheck:
+    disable: true
+  deploy:
+    resources:
+      limits:
+        memory: 768M
+        cpus: '2.0'
+        pids: 512
+  environment: &backend-migrate-env
+    SPRING_PROFILES_ACTIVE: prod
+    SPRING_DATASOURCE_URL: jdbc:postgresql://db-backend:15432/${POSTGRES_DB:?POSTGRES_DB must be set in .env}
+    SPRING_DATASOURCE_USERNAME: ${BACKEND_DB_USER:?BACKEND_DB_USER must be set in .env}
+    SPRING_DATASOURCE_PASSWORD: ${BACKEND_DB_PASSWORD:?BACKEND_DB_PASSWORD must be set in .env}
+    JAVA_TOOL_OPTIONS: *backend-java-options
+  tmpfs:
+    - /app/logs:mode=1777
 
 x-redis: &redis-template
   image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
@@ -479,6 +511,7 @@ services:
       - db-backend-dev-data:/var/lib/postgresql/data
       - *db-owner-init
       - *db-backend-extensions-init
+      - *db-backend-runtime-role-init
     ports:
       - "127.0.0.1:15432:15432"
     networks:
@@ -559,6 +592,16 @@ services:
         aliases:
           - keycloak
 
+  backend-migrate:
+    <<: *backend-migrate-template
+    profiles: ["prod"]
+    container_name: backend-migrate
+    depends_on:
+      db-backend:
+        condition: service_healthy
+    networks:
+      - net-db-backend
+
   backend:
     <<: *backend-template
     profiles: ["prod"]
@@ -582,6 +625,8 @@ services:
     depends_on:
       db-backend:
         condition: service_healthy
+      backend-migrate:
+        condition: service_completed_successfully
       keycloak:
         condition: service_healthy
     networks:
@@ -591,6 +636,18 @@ services:
       - net-backend-ingest
       - net-redis-backend
       - net-monitoring-scrape
+
+  backend-migrate-dev:
+    <<: *backend-migrate-template
+    profiles: ["dev"]
+    environment:
+      <<: *backend-migrate-env
+      SPRING_PROFILES_ACTIVE: dev
+    depends_on:
+      db-backend-dev:
+        condition: service_healthy
+    networks:
+      - net-db-backend
 
   backend-dev:
     <<: *backend-template
@@ -609,6 +666,8 @@ services:
     depends_on:
       db-backend-dev:
         condition: service_healthy
+      backend-migrate-dev:
+        condition: service_completed_successfully
       keycloak-dev:
         condition: service_healthy
       redis-shared-dev:

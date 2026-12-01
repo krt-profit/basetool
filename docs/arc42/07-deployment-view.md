@@ -57,7 +57,7 @@ are not backup artifacts; the storage, transaction and capacity contracts are ca
 [REQ-BANK-014/015](../specs/bank.md) and
 [ADR-0368](../adr/0368-bank-export-snapshots-and-rendering-have-separate-lifetimes.md).
 
-Quadlet `.container`, `.network` and `.volume` files — twenty containers, nineteen networks and
+Quadlet `.container`, `.network` and `.volume` files — twenty-one containers, nineteen networks and
 three volumes, plus one `env.d` template per container — are generated from the compose files by
 [`scripts/generate-quadlet.py`](../../scripts/generate-quadlet.py), committed under
 [`quadlet/`](../../quadlet/), kept honest by the `quadlet-drift` CI job — a Dependabot compose bump
@@ -123,11 +123,17 @@ Consequences worth stating:
   precheck trusts the backend through the internal truststore the generated unit mounts
   (REQ-SEC-022, ADR-0051 amendment), not through a drop-in, because a lost drop-in fails that guard
   open with no outage to notice it by.
-- **A restart travels along `Requires=`.** `backend` requires `db-backend` and `keycloak`,
-  `frontend` requires `backend`, `keycloak` and `redis-session`, `ingest` requires `backend` and
-  `redis-shared` — so restarting keycloak restarts the whole app (about two minutes, measured
-  2026-09-25), restarting `redis-session` restarts the frontend and restarting `redis-shared` the
-  gateway, while login keeps working.
+- **A restart travels along `Requires=`.** `backend` requires `db-backend`, `backend-migrate` and
+  `keycloak`, `frontend` requires `backend`, `keycloak` and `redis-session`, `ingest` requires
+  `backend` and `redis-shared` — so restarting keycloak restarts the whole app (about two minutes,
+  measured 2026-09-25), restarting `redis-session` restarts the frontend and restarting
+  `redis-shared` the gateway, while login keeps working.
+- **The backend's migration step is a one-shot unit.** `backend-migrate` runs the backend image with
+  the argument `migrate` as the database's owner role (`restart: "no"` becomes `Type=oneshot` with a
+  600-second start timeout and no `RemainAfterExit`). Because `backend` requires it, every start of
+  the backend runs Flyway first, and a failed migration fails that start; the deployer pins it to the
+  backend's digest and never starts or stops it on its own. The serving backend logs in as a runtime
+  role that owns nothing (REQ-DATA-051, ADR-0429).
 - **Podman features go through Quadlet keys, not raw arguments** — `RunInit=`, `Ulimit=` and the
   network's `Options=` since 2026-09-22. Only `--cpus` and `--oom-score-adj`, which have no Quadlet
   key, remain `PodmanArgs=`.

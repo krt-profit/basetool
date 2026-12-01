@@ -343,6 +343,11 @@ explain_gate_failure() {
     fi
     return 0
   fi
+  if [[ "${first}" == "backend-migrate" ]]; then
+    case " ${APP_IMAGES_CHANGED} " in *" backend "*) img=yes ;; esac
+    log "health gate: the migration step backend-migrate failed, so the backend never started (the backend image changed: ${img}); its journal names the failing migration (CONTAINER_NAME=backend-migrate)"
+    return 0
+  fi
   case " ${APP_IMAGES_CHANGED} " in *" ${first} "*) img=yes ;; esac
   if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" && " ${RT_FAILED_SERVICES} " != *" keycloak "* ]]; then
     log "health gate: keycloak is up on the new provider JAR; the first unit that did not come up is ${first} (its image changed: ${img}). A new app image and a new JAR fail the same gate, so this cannot tell which of them it was (ADR-0213) — both are rolled back"
@@ -401,6 +406,7 @@ on_pre_gate_exit() {
     elif [[ "${PIN_HAD_PREVIOUS}" != "true" ]]; then
       rm -f "${PIN_FILE_CURRENT}"
       rt_pin_clear backend
+      rt_pin_clear backend-migrate
       rt_pin_clear frontend
       rt_pin_clear ingest
       log "digest pin written by this run removed (there was none before it)"
@@ -909,8 +915,10 @@ if [[ "${REAPPLY}" == "true" ]]; then
 else
   rt_pin_save
 fi
+# The migration step runs the backend's image, so it is pinned to the backend's digest.
 rt_pin_apply \
   "backend=${BACKEND_IMAGE}@${BACKEND_DIGEST}" \
+  "backend-migrate=${BACKEND_IMAGE}@${BACKEND_DIGEST}" \
   "frontend=${FRONTEND_IMAGE}@${FRONTEND_DIGEST}" \
   "ingest=${INGEST_IMAGE}@${INGEST_DIGEST}"
 

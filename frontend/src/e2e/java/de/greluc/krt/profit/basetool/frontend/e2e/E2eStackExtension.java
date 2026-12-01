@@ -204,6 +204,12 @@ public final class E2eStackExtension implements BeforeAllCallback {
           "ingest-dev");
 
   /**
+   * The backend's one-shot migration step (REQ-DATA-051): {@code up} starts it as the backend's
+   * dependency and waits for it to exit successfully, and a failed bring-up captures its log.
+   */
+  private static final String MIGRATION_STEP = "backend-migrate-dev";
+
+  /**
    * The host ports the dev-profile services publish: Keycloak, frontend, backend, ingest, the two
    * databases, the shared Redis and the session store.
    */
@@ -694,8 +700,9 @@ public final class E2eStackExtension implements BeforeAllCallback {
   }
 
   /**
-   * Builds a {@code docker compose -f ... --profile dev <verb> ...} command line; {@code up} and
-   * {@code logs} get all services, {@code pull} only {@link #PULLED_SERVICES}.
+   * Builds a {@code docker compose -f ... --profile dev <verb> ...} command line; {@code up} gets
+   * all services, {@code logs} also {@link #MIGRATION_STEP}, which {@code up} starts as the
+   * backend's dependency, and {@code pull} only {@link #PULLED_SERVICES}.
    *
    * @param verbAndArgs the compose verb followed by its flags (e.g. {@code "up","-d","--build"})
    * @return the full argument vector to hand to {@link ProcessBuilder}
@@ -703,8 +710,11 @@ public final class E2eStackExtension implements BeforeAllCallback {
   private List<String> composeCommand(String... verbAndArgs) {
     java.util.ArrayList<String> cmd = new java.util.ArrayList<>(composeBaseCommand());
     cmd.addAll(List.of(verbAndArgs));
-    if ("up".equals(verbAndArgs[0]) || "logs".equals(verbAndArgs[0])) {
+    if ("up".equals(verbAndArgs[0])) {
       cmd.addAll(SERVICES);
+    } else if ("logs".equals(verbAndArgs[0])) {
+      cmd.addAll(SERVICES);
+      cmd.add(MIGRATION_STEP);
     } else if ("pull".equals(verbAndArgs[0])) {
       cmd.addAll(PULLED_SERVICES);
     }
@@ -742,6 +752,8 @@ public final class E2eStackExtension implements BeforeAllCallback {
     env.put("POSTGRES_PASSWORD", "basetool-e2e-pw-do-not-use-in-prod");
     env.put("BACKEND_DB_USER", "basetool_backend_e2e");
     env.put("BACKEND_DB_PASSWORD", "basetool-e2e-owner-pw-do-not-use-in-prod");
+    env.put("BACKEND_DB_APP_USER", "basetool_backend_app_e2e");
+    env.put("BACKEND_DB_APP_PASSWORD", "basetool-e2e-app-pw-do-not-use-in-prod");
     env.put("KC_POSTGRES_DB", "keycloak_e2e");
     env.put("KC_POSTGRES_USER", "keycloak_e2e");
     env.put("KC_POSTGRES_PASSWORD", "keycloak-e2e-pw-do-not-use-in-prod");

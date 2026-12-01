@@ -46,6 +46,10 @@ services:
       KRT_SCWIKI_SCHEDULER_ENABLED: "false"
     extra_hosts: !override []
 
+  backend-migrate-dev:
+    profiles: ["dev", "sandbox"]
+    image: ghcr.io/krt-profit/basetool-sandbox-backend:${BASETOOL_SANDBOX_VERSION:-edge}
+
   frontend-dev:
     profiles: ["dev", "sandbox"]
     image: ghcr.io/krt-profit/basetool-sandbox-frontend:${BASETOOL_SANDBOX_VERSION:-edge}
