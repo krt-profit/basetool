@@ -19,11 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
-/**
- * Identifies which external catalogue a {@link BlueprintExternalAlias} row maps onto. The unique
- * constraint on {@code (source_system, external_name)} keeps the alias namespace per-source,
- * leaving room for further sources should other blueprint exporters be added later.
- */
+/** Identifies the external catalogue that supplies an import spelling. */
 public enum BlueprintExternalAliasSource {
 
   /**

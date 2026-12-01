@@ -113,13 +113,13 @@ class ExchangeResolveCorpusTest {
     lynx.setProductName("Lynx Arms (Core)");
     lenient()
         .when(
-            blueprintAliasRepository.findBySourceSystemAndExternalNameIgnoreCase(
-                any(BlueprintExternalAliasSource.class), any(String.class)))
+            blueprintAliasRepository.findVisible(
+                any(BlueprintExternalAliasSource.class), any(String.class), any()))
         .thenReturn(Optional.empty());
     lenient()
         .when(
-            blueprintAliasRepository.findBySourceSystemAndExternalNameIgnoreCase(
-                eq(BlueprintExternalAliasSource.SCMDB), eq("Lynx Arms")))
+            blueprintAliasRepository.findVisible(
+                eq(BlueprintExternalAliasSource.SCMDB), eq("Lynx Arms"), any()))
         .thenReturn(Optional.of(lynx));
 
     JsonMapper mapper = JsonMapper.builder().build();
@@ -133,7 +133,8 @@ class ExchangeResolveCorpusTest {
             personalBlueprintRepository,
             gameItemRepository,
             auditService,
-            new SimpleMeterRegistry());
+            new SimpleMeterRegistry(),
+            null);
     ExchangeResolveService exchange =
         new ExchangeResolveService(
             blueprintProductService,

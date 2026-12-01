@@ -434,6 +434,7 @@ function harness(storageEntries = {}, dom = page(), readyState = 'complete') {
     const context = {
         document,
         sessionStorage: storage,
+        localStorage: fakeStorage(),
         location: { pathname: PATH, href: `https://example.test${PATH}` },
         URL,
         Event: FakeEvent,
@@ -849,6 +850,20 @@ test('a logout removes every draft and writes none afterwards', () => {
     h.fire('submit', { target: h.logout });
     h.windowFire('pagehide');
     assert.equal(h.storage.length, 0);
+});
+
+test('page entry and logout purge only money submissions from local storage', () => {
+    const h = harness({}, page(), 'loading');
+    const storage = h.context.localStorage;
+    const key = 'krt:order-provision:account:order';
+    storage.setItem(key, JSON.stringify({ amount: '100', recipient: 'holder' }));
+    storage.setItem('display', 'grid');
+    h.fire('DOMContentLoaded', {});
+    assert.equal(storage.getItem(key), null);
+    storage.setItem(key, JSON.stringify({ amount: '200', recipient: 'other' }));
+    h.fire('submit', { target: h.logout });
+    assert.equal(storage.getItem(key), null);
+    assert.equal(storage.getItem('display'), 'grid');
 });
 
 test('submitting the form past a standing offer drops the stored draft', () => {

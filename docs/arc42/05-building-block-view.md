@@ -287,9 +287,9 @@ projection rows. The other modules see a Lager row as `StockRow`, a read-only li
 seams lie in `inventory.api` as well: `StockViewerAccess` (inventory row authority, read by `InventoryItemMapper`), `OrderLinkedStockRows` (the material rows
 the job order's stock projection reads), and the records the job-order and mission repositories return, `JobOrderEarmark` and `MissionEarmark`.
 
-The blueprint moved in part since P4-2: the five controllers sit in `blueprint.web`, and
+The blueprint controllers, including the catalogue administrator’s alias review queue, sit in `blueprint.web`, and
 `blueprint.internal` holds the personal and default blueprint services, the command service behind
-`PersonalBlueprintCommands`, the import, the craftability, the product resolution and the variant
+`PersonalBlueprintCommands`, the import and its [alias review](../specs/blueprint-import-name-matching.md), the craftability, the product resolution and the variant
 families, `BlueprintAccessPolicy`, the default-blueprint grant observer and provisioning task, the two
 mappers, the default-blueprint and alias entities and repositories, the DTOs only the blueprint
 controllers use, and its four GDPR participants. No layer class names any of them, so the move closed

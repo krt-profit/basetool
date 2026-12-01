@@ -29,6 +29,12 @@ original client versions are now stale. Incompatible terms under the same submit
 conflict. A deliberate correction or replacement preserves lineage; a genuinely new payment is
 another operation. An authorised outcome lookup supports unknown browser results and reload.
 
+Before sending a monetary command, the frontend stages its exact terms for one hour in the
+private session Redis. The account, order and login session scope the draft. A signed-in
+browser uses its existing session cookie to retrieve the draft. Concurrent submissions claim
+the slot atomically, and resolving an attempt can only remove its own draft. Expiry and
+logout end draft access. They leave the backend's durable monetary history available for review.
+
 The first accepted, durable monetary submission also closes administrator hard-delete of the
 aUEC order. This includes a Bank-coupled request before approval and remains true if an attempt
 is later rejected, withdrawn or replaced. Empty balances or corrections do not reopen deletion;

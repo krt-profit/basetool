@@ -40,14 +40,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
-/**
- * Curated mapping of an external catalogue's blueprint name onto a local product, used by the
- * personal-blueprint import when a normalized exact match fails.
- *
- * <p>Points at a product by its {@link #productKey} rather than a single recipe. {@code
- * (source_system, LOWER(external_name))} is unique in the database, so a duplicate add, including a
- * case-only variant, returns HTTP 409 (REQ-INV-020).
- */
+/** A member choice or global default mapping an external blueprint name to a catalogue product. */
 @Entity
 @Table(name = "blueprint_external_alias")
 @Getter
@@ -92,14 +85,20 @@ public class BlueprintExternalAlias extends AbstractEntity<UUID> {
   @JoinColumn(name = "output_item_id")
   private GameItem outputItem;
 
+  /** Whether this choice is personal or may resolve a name for every caller. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "review_status", nullable = false, length = 16)
+  private BlueprintAliasReviewStatus reviewStatus = BlueprintAliasReviewStatus.PENDING;
+
   /** Free-form note explaining the alias provenance (e.g. who verified the in-game match). */
   @Column(columnDefinition = "TEXT")
   private String note;
 
-  /**
-   * Identifier of the alias creator: {@code "system"} for seeded rows, the JWT {@code sub} for
-   * user/admin-created rows.
-   */
+  /** Submitting account, if recorded and still present. */
+  @Column(name = "submitted_by")
+  private UUID submittedBy;
+
+  /** Owner of a personal choice, or the system provenance of a seeded global alias. */
   @Column(name = "created_by", length = 255)
   private String createdBy;
 }

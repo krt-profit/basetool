@@ -130,8 +130,8 @@ class V127MigrationTest {
   private void insertAlias(String externalName, String productKey) {
     jdbcTemplate.update(
         "INSERT INTO blueprint_external_alias "
-            + "(id, source_system, external_name, product_key, product_name) "
-            + "VALUES (?, 'SCMDB', ?, ?, ?)",
+            + "(id, source_system, external_name, product_key, product_name, review_status) "
+            + "VALUES (?, 'SCMDB', ?, ?, ?, 'GLOBAL')",
         UUID.randomUUID(),
         externalName,
         productKey,

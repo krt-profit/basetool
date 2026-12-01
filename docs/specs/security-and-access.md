@@ -2409,6 +2409,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/missions/*/finance-entries/**`, `/api/v1/operations/**` | ledgers and payouts |
 | `/api/v1/personal-inventory/**`, `/api/v1/personal-blueprints/**`, `/api/v1/inventory/**`, `/api/v1/hangar/**`, `/api/v1/refinery-orders/**` | holdings and profit figures |
 | `/api/v1/roles/**`, `/api/v1/settings/**`, `/api/v1/catalog/admin/**`, `/api/v1/blueprints/admin/**` | the administration of roles, of the raw key store (ADMIN-only reads, REQ-SEC-083), of the catalogue (imports, quality tiers, sync reports) and of the default blueprints; the other administration trees sit under `users`, `terms`, `personal-*`, `hangar`, `notifications` and `connected-apps`, which are `no-store` already |
+| `/api/v1/blueprint-alias-reviews/**` | personal import proposals and the accounts that submitted them (REQ-INV-014) |
 | `/api/v1/audit/**` | **new** — who did what, by actor |
 | `/api/v1/supply/**`, `/api/v1/purchasing/**` | the needs' purchase fields, donors, deals, partners and the delegates' limits |
 | `/api/v1/patch-changes/**` | the administration of patch changes (REQ-PATCH-008): the history with the triggering admins' names |
@@ -5198,7 +5199,8 @@ Beyond the sections above, the export therefore carries:
 | `operationPayouts` | payout records keyed by the member's id as text | operation (scrubbed), paid out and when, settlement fee rate; not the officer |
 | `purchasingDealDeliveries`, `purchasingDealSettlements`, `purchasingDealTranches` | children of the member's deals as delegate | amounts, coded reasons, states, whether the member recorded the row; not the accepting member |
 | `bankCustodianPostings` | postings onto the member's custodian registration | booking type, amount, when |
-| `blueprintImportNames`, `materialImportNames` | aliases whose `created_by` holds the member's id as text | the foreign name, the mapped blueprint or material, the note (scrubbed) |
+| `blueprintImportNames` | personal import choices owned or submitted by the member | the mapped product, review status, own roles and scrubbed external name and note |
+| `materialImportNames` | material aliases whose `created_by` holds the member’s id | the foreign name, mapped material and scrubbed note |
 
 and the existing sections select the hangar's pledge details and origin, the amount of a booking per
 account (`postings`), the accounts and approval terms of the member's own booking requests, the
@@ -7104,8 +7106,8 @@ ingest gateway must therefore not share a process with the sessions (ADR-0388).
 state, the ingest handoff and the three pub/sub channels live in `redis-shared`.
 
 - **The frontend holds two connections.** `spring.data.redis.*` is the session store: Spring
-  Session, its startup keyspace step (REQ-SEC-068), the active-session gauge and the `redis`
-  readiness contributor use it. `app.shared-redis.*` is the shared Redis: live sync's publications
+  Session, its startup keyspace step (REQ-SEC-068), the active-session gauge, the `redis`
+  readiness contributor and short-lived order money drafts (REQ-ORDERS-065) use it. `app.shared-redis.*` is the shared Redis: live sync's publications
   and subscriptions and the handoff pickup use it (`SharedRedis`). The second connection is not a
   `RedisConnectionFactory` bean, so the auto-configuration and every unqualified injection keep the
   session store.

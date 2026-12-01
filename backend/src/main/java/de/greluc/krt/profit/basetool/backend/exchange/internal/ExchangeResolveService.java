@@ -132,6 +132,23 @@ public class ExchangeResolveService {
   @NotNull
   @Transactional(readOnly = true)
   public ExchangeResolveResponse resolve(@NotNull ExchangeResolveRequest request) {
+    return resolveReferences(request, true);
+  }
+
+  /**
+   * Resolves the structural fields of a blueprint draft; the member's preview resolves its names.
+   *
+   * @param refs one chunk of blueprint references
+   * @return the structural outcomes in request order
+   */
+  @Transactional(readOnly = true)
+  ExchangeResolveResponse resolveBlueprintDraftKeys(@NotNull List<ExchangeItemRef> refs) {
+    return resolveReferences(
+        new ExchangeResolveRequest(ExchangeCatalogKind.BLUEPRINT, refs), false);
+  }
+
+  private ExchangeResolveResponse resolveReferences(
+      @NotNull ExchangeResolveRequest request, boolean includeNames) {
     List<ExchangeItemRef> refs = request.refs();
     if (request.kind() == ExchangeCatalogKind.BLUEPRINT) {
       long btRefs = refs.stream().filter(r -> r.bt() != null).count();
@@ -160,7 +177,7 @@ public class ExchangeResolveService {
         if (ref.locKey() != null && warnings.size() < ExchangeResolveResponse.MAX_WARNINGS) {
           warnings.add(new Warning("/refs/" + i + "/locKey", WARNING_LOC_KEY_UNRESOLVED));
         }
-        if (ref.name() != null) {
+        if (includeNames && ref.name() != null) {
           byNameIndexes.add(i);
           byNameNames.add(ref.name());
         }

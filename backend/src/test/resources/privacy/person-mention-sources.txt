@@ -121,6 +121,7 @@ exempt-column|blueprint_dismantle_return.wiki_name_snapshot
 exempt-column|blueprint_external_alias.external_name
 exempt-column|blueprint_external_alias.product_key
 exempt-column|blueprint_external_alias.product_name
+exempt-column|blueprint_external_alias.review_status
 exempt-column|blueprint_external_alias.source_system
 exempt-column|blueprint_ingredient.kind
 exempt-column|blueprint_ingredient.wiki_name_snapshot

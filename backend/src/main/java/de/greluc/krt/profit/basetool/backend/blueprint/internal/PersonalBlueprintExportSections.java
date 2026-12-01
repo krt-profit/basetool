@@ -57,17 +57,23 @@ public class PersonalBlueprintExportSections implements PersonalDataExportSectio
                 195,
                 "blueprintImportNames",
                 ART_15,
-                "Learned when one of the member's blueprint imports named a blueprint by a foreign"
-                    + " name; the name serves every later import and records the account that"
-                    + " taught it.",
+                "Personal name mappings from the member's imports or submitted by the member.",
                 """
-                SELECT source_system, external_name, product_key, product_name, note, created_at,
-                       updated_at
-                FROM blueprint_external_alias WHERE created_by = CAST(:userId AS VARCHAR)
+                SELECT source_system, external_name, product_key, product_name, review_status,
+                       created_by = CAST(:userId AS VARCHAR) AS own_mapping,
+                       COALESCE(submitted_by = :userId, false) AS submitted_by_you,
+                       note, created_at, updated_at
+                FROM blueprint_external_alias
+                WHERE (created_by = CAST(:userId AS VARCHAR) OR submitted_by = :userId)
+                  AND review_status <> 'GLOBAL'
                 ORDER BY created_at
                 """)
-            .processedAs(Activity.OPERATIONS, Retention.UNLINKED_ON_DELETION, Source.MEMBER)
-            .scrubbing("note"),
+            .processedAs(
+                Activity.OPERATIONS,
+                Retention.ACCOUNT_LIFETIME,
+                Source.MEMBER,
+                Source.OTHER_MEMBERS)
+            .scrubbing("note", "external_name"),
         new Section(
                 470,
                 "blueprintSharing",

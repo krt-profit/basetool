@@ -40,6 +40,12 @@ public enum BlueprintAuditEventType implements AuditEventType {
   BLUEPRINT_ALL_REMOVED,
   /** A blueprint export was imported into a member's set (REQ-INV-049). */
   BLUEPRINT_IMPORTED,
+  /** A reviewer published a proposed blueprint alias for all importers. */
+  BLUEPRINT_ALIAS_APPROVED,
+  /** A reviewer declined to publish a proposed blueprint alias. */
+  BLUEPRINT_ALIAS_REJECTED,
+  /** A reviewer published a blueprint alias with a different target product. */
+  BLUEPRINT_ALIAS_RETARGETED,
   /** A member turned global blueprint sharing on or off (REQ-INV-018). */
   BLUEPRINT_SHARING_CHANGED,
   /** An admin removed every removable blueprint of every member (REQ-INV-024). */
