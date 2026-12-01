@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.nimbusds.jose.jwk.ECKey;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffKind;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
+import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
@@ -60,6 +61,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -69,7 +71,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * The change routes through both gates, with the backend relay, the idempotency store and the
- * budget mocked (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-023).
+ * budget mocked (REQ-XCH-015…-017, REQ-XCH-020, REQ-XCH-021, REQ-XCH-023).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class ExchangeChangeRouteTest {
@@ -151,6 +153,32 @@ class ExchangeChangeRouteTest {
         .forward(eq(HttpMethod.POST), eq("/api/v1/exchange/me/stock/changes"), any(), any(), any());
     verify(relay)
         .forward(eq(HttpMethod.POST), eq("/api/v1/exchange/me/ships/changes"), any(), any(), any());
+  }
+
+  @Test
+  void aRelocationPendingIsNotReplayedSoTheRetryUnderTheSameKeyReachesTheBackend()
+      throws Exception {
+    ExchangeTestSupport.storeAnswersInMemory(idempotency);
+    when(relay.forward(
+            eq(HttpMethod.POST), eq("/api/v1/exchange/me/stock/changes"), any(), any(), any()))
+        .thenReturn(
+            new ExchangeRelay.Result(
+                HttpStatus.CONFLICT.value(), null, "RELOCATION_PENDING", "Choose a home first."))
+        .thenReturn(ok(RESULT));
+    String changeSet = example("change-set--stockChangeSet/valid/set.json");
+    String idempotencyKey = "retry-" + UUID.randomUUID();
+
+    post("/exchange/v1/me/stock/changes", changeSet, idempotencyKey)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("RELOCATION_PENDING"));
+    post("/exchange/v1/me/stock/changes", changeSet, idempotencyKey)
+        .andExpect(status().isOk())
+        .andExpect(header().doesNotExist(ExchangeIdempotencyFilter.REPLAYED))
+        .andExpect(jsonPath("$.applied").value(1));
+
+    verify(relay, times(2))
+        .forward(eq(HttpMethod.POST), eq("/api/v1/exchange/me/stock/changes"), any(), any(), any());
+    verify(idempotency, times(1)).store(anyString(), any());
   }
 
   @Test
@@ -533,6 +561,21 @@ class ExchangeChangeRouteTest {
   private ResultActions post(@NotNull String path, @NotNull String json) throws Exception {
     return ExchangeTestSupport.call(
         mockMvc, key, TOKEN, HttpMethod.POST, path, json, "VerseKit/2.1.0");
+  }
+
+  /**
+   * Posts a change set with a fresh DPoP proof under the given idempotency key.
+   *
+   * @param path the route
+   * @param json the change set
+   * @param idempotencyKey the idempotency key
+   * @return the result
+   * @throws Exception if the request fails
+   */
+  private ResultActions post(
+      @NotNull String path, @NotNull String json, @NotNull String idempotencyKey) throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc, key, TOKEN, HttpMethod.POST, path, json, "VerseKit/2.1.0", idempotencyKey);
   }
 
   /**

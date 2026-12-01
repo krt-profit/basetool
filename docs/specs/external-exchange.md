@@ -1520,9 +1520,9 @@ Every write carries an `Idempotency-Key` (`400 IDEMPOTENCY_KEY_MISSING`), kept 1
 (`app.exchange.store.idempotency-ttl`, owner decision 2026-11-07, ADR-0221 amendment 3) and keyed per
 (client, member, key); a retry under the key after that runs as a new write. Authentication, gates and rate limits run before the lookup; only results
 produced after them are cached — never `401`, `403`, `429`, `503`,
-`MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK` or a `5xx`. A duplicate in flight gets
-`409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request — another method, path or
-body — `422 IDEMPOTENCY_KEY_REUSED`.
+`MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK`, `RELOCATION_PENDING` or a `5xx`. A
+duplicate in flight gets `409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request —
+another method, path or body — `422 IDEMPOTENCY_KEY_REUSED`.
 These two and `400 IDEMPOTENCY_KEY_MISSING` are the filter's own answers about the key, written
 before anything is claimed, and are never cached; the cached statuses below are those of the route
 behind the filter (`ExchangeIdempotencyFilter.cacheable`). An answer above
@@ -1533,10 +1533,11 @@ The key is 8 to 128 characters of `[A-Za-z0-9._~-]` and is stored only as a hash
 `ingest:xch:idem:<client>:<member>:<sha256>`; a request's fingerprint is the SHA-256 of method, path
 and body. The same request under a known key is answered from the cache with `Idempotency-Replayed:
 true`. Cached are the answers `2xx`, `400`, `404`, `409`, `410` and `422`, and never a staged mass
-change or a `409 PESSIMISTIC_LOCK` (`ExchangeIdempotencyFilter.NOT_CACHED_CODES`): a lock conflict
-applied nothing and tells the client to retry the same change set, so the retry under its key must
-reach the backend again. Nor is the `400 SCHEMA_INVALID` for a body that is not a JSON document
-cached: `GlobalExceptionHandler` marks that request `ExchangeIdempotencyFilter.NOT_REPLAYABLE`,
+change, a `409 PESSIMISTIC_LOCK` or a `409 RELOCATION_PENDING`
+(`ExchangeIdempotencyFilter.NOT_CACHED_CODES`): a lock conflict and a pending relocation applied
+nothing and tell the client to retry the same change set — after a short wait, or once the member
+has chosen the home location — so the retry under its key must reach the backend again. Nor is
+the `400 SCHEMA_INVALID` for a body that is not a JSON document cached: `GlobalExceptionHandler` marks that request `ExchangeIdempotencyFilter.NOT_REPLAYABLE`,
 since a truncated body retried whole under its key must run, not meet `422`. A body of another
 media type is `415
 UNSUPPORTED_MEDIA_TYPE`, which is not cached either. The lock of a key in flight lives two minutes,
@@ -1570,9 +1571,12 @@ outlived the two minutes never frees the lock of the request that took the key a
   the write once per key, and an expired holder's token does not release the next holder's lock.*
 - [x] A `409 PESSIMISTIC_LOCK` is not cached: the same change set retried under the same key reaches
   the backend again and gets its new answer, not a replay. *`ExchangeRefineryOrderRouteTest`.*
+- [x] A `409 RELOCATION_PENDING` is not cached: the same stock change set retried under the same key
+  reaches the backend again and gets its new answer, not a replay. *`ExchangeChangeRouteTest`.*
 
 **Enforced by:** `ExchangeIdempotencyFilterTest`, `ExchangeStoreRedisIntegrationTest`,
-`ExchangeChangeRouteTest` (a body that is no JSON and one of another media type are never cached),
+`ExchangeChangeRouteTest` (a body that is no JSON, one of another media type and a pending
+relocation are never cached),
 `ExchangeRefineryOrderRouteTest` (a lock conflict is retried, not replayed) ·
 **Status:** built — WP 3.2 (#2082)
 

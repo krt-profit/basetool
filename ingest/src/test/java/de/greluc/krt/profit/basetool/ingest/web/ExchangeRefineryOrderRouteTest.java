@@ -26,7 +26,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -47,11 +46,9 @@ import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -269,13 +266,7 @@ class ExchangeRefineryOrderRouteTest {
 
   @Test
   void aPessimisticLockIsNotReplayedSoTheRetryUnderTheSameKeyReachesTheBackend() throws Exception {
-    Map<String, ExchangeIdempotency.Stored> cache = new ConcurrentHashMap<>();
-    when(idempotency.find(anyString()))
-        .thenAnswer(
-            invocation -> Optional.ofNullable(cache.get(invocation.<String>getArgument(0))));
-    doAnswer(invocation -> cache.put(invocation.getArgument(0), invocation.getArgument(1)))
-        .when(idempotency)
-        .store(anyString(), any());
+    ExchangeTestSupport.storeAnswersInMemory(idempotency);
     when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
         .thenReturn(
             new ExchangeRelay.Result(
