@@ -27,7 +27,7 @@ public enum BlueprintImportStatus {
   /** The external name normalized to an existing product key — an unambiguous direct match. */
   MATCHED,
 
-  /** The external name resolved through a curated {@code blueprint_external_alias} (SCMDB) row. */
+  /** The external name matched a personal choice or a catalogue-approved global alias. */
   MATCHED_BY_ALIAS,
 
   /** No exact / alias match, but one or more fuzzy candidates were found — needs a manual pick. */

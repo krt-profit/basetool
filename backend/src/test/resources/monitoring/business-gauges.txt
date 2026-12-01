@@ -1,5 +1,6 @@
 GAUGE|basetool.bank.booking.request.pending.count|{}|null
 GAUGE|basetool.bank.booking.request.pending.oldest.age|{}|seconds
+GAUGE|basetool.blueprint.alias.reviews.pending|{}|null
 GAUGE|basetool.catalogue.concept.overrides.contradicted|{}|null
 GAUGE|basetool.catalogue.items.unobtainable|{}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=P4K}|null

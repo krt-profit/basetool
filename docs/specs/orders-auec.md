@@ -408,7 +408,9 @@ operation identity. Only the valid active attempt can become effective.
 
 Provide an authorised outcome lookup that distinguishes recorded success, waiting/known failure
 and unknown outcome. An unknown browser response is not proof of failure; do not create a second
-operation until the original is resolved. Lookup by UUID alone confers no access. It may project
+operation until the original is resolved. A retry sends only the same staging reference for which lookup offered
+it. A changed or empty slot is checked again. A response with a missing or unrecognised state
+leaves the submission pending. Lookup by UUID alone confers no access. It may project
 only Bank information allowed by the integration contract. Bank request-level or connected-client
 idempotency is not proof of logical-operation idempotency.
 
@@ -419,10 +421,14 @@ idempotency is not proof of logical-operation idempotency.
 - [ ] Changing amount, recipient or purpose under one submitted identity fails rather than silently returning a misleading success.
 - [ ] Reload recovers the original submitted identity and outcome without another game payment.
 - [ ] An unauthorised caller cannot inspect an outcome by knowing its ID.
+- [ ] A reload within one hour resumes the same submitted terms. Expiry and logout end recovery
+  without leaving those terms in browser storage. A second tab cannot overwrite an outstanding
+  draft or remove its successor.
 
 **Enforced by:** `JobOrderMoneyIntegrationTest` covers durable provision replay, refusal, terms
 and current authority against PostgreSQL. `JobOrderMoneyE2eTest` covers actual committed response
-loss and recovery from a missed request followed by a stale retry.
+loss and recovery from a missed request followed by a stale retry. `OrderMoneyDraftIntegrationTest`
+covers resume, expiry, logout and conditional removal under the frontend's Redis ACL.
 Bank waiting and replacement attempts require their own checks.
 
 The Bank-free provision, movement and financial correction endpoints use the caller's operation
@@ -434,8 +440,14 @@ refused without a financial or audit effect. Refusal leaves the pre-submission
 deletion boundary open. The authorized
 `GET /api/v1/orders/{id}/money/operations/{operation}` returns the recorded effect,
 `409 MONEY_PROVISION_REFUSED` for that permanent refusal, or `404` for an unknown result.
-The browser keeps uncertain terms scoped to account and order. After a proven refusal it loads
-the current holding for review and requires a deliberate new operation.
+The frontend stages uncertain terms in the private session Redis before sending the command.
+One draft per authenticated account, login session and order expires one hour after staging.
+Reading or retrying never extends this window. Logout ends access even when the same member
+signs in again. The browser retrieves the draft through its opaque session cookie and keeps
+no amount, account, recipient reference or entered name in persistent browser storage.
+A matching resolution clears only its own draft. After a proven refusal the editor loads the current
+holding for review and requires a deliberate new operation. The durable ledger and outcome
+lookup remain available under their normal permissions after the draft expires.
 
 ### REQ-ORDERS-066 — Narrow edit scopes protect shared financial invariants
 

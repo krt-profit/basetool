@@ -59,7 +59,8 @@ class UserReassignmentOrderTest {
           "30:RefineryUserReassignment|refinery_order.owner_id|",
           "40:PersonalInventoryUserReassignment|personal_inventory_item.owner_user_id|",
           "50:PersonalBlueprintUserReassignment|personal_blueprint.owner_user_id[product_key]"
-              + "|member_blueprint_sharing.user_id",
+              + ",blueprint_external_alias.created_by[source_system+external_name]"
+              + "|member_blueprint_sharing.user_id,blueprint_external_alias.submitted_by",
           "60:OrgUnitMembershipUserReassignment|org_unit_membership.user_id[org_unit_id]|",
           "70:ActiveOrgUnitChoiceUserReassignment||member_active_org_unit.user_id",
           "80:OrgUnitGrandAdmiralReassignment|org_unit.grand_admiral_user_id|",
@@ -146,7 +147,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(94);
+    assertThat(all).doesNotHaveDuplicates().hasSize(96);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

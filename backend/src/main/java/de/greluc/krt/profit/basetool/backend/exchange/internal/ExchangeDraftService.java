@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPrevie
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImports;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ParsedEntry;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintDraftDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRef;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryDraftRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveRequest;
@@ -60,7 +59,7 @@ public class ExchangeDraftService {
   private final RefineryDraftBuilder refineryDraftBuilder;
 
   /**
-   * Previews a blueprint draft for the member: each reference resolved through {@code
+   * Previews a blueprint draft for the member: the structural fields resolved through {@code
    * catalog/resolve} is previewed under its product's name, any other under the name the client
    * sent, so the member reviews it as an upload's unmatched row.
    *
@@ -76,8 +75,7 @@ public class ExchangeDraftService {
       List<ExchangeBlueprintDraftDto.Item> chunk =
           items.subList(from, Math.min(items.size(), from + ExchangeResolveRequest.MAX_REFS));
       List<ExchangeItemRef> refs = chunk.stream().map(ExchangeBlueprintDraftDto.Item::ref).toList();
-      ExchangeResolveResponse response =
-          resolveService.resolve(new ExchangeResolveRequest(ExchangeCatalogKind.BLUEPRINT, refs));
+      ExchangeResolveResponse response = resolveService.resolveBlueprintDraftKeys(refs);
       for (ExchangeResolveResponse.Result result : response.results()) {
         ExchangeBlueprintDraftDto.Item item = chunk.get(result.index());
         String name = nameOf(item.ref(), result);

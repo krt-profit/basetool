@@ -362,7 +362,9 @@ record.
 5. A purpose reassignment or its correction locks both orders in PostgreSQL ID order. A linked
    correction appends revised effects without removing its original amounts. An actual requester
    return uses the same net handover projection as the lifecycle decision.
-6. A browser with an unknown outcome queries the same operation after reload. The order rechecks
+6. Before sending, the frontend stages the original command for one hour in Redis under the
+   member, login session and order. After reload the same login can query its outcome and retry
+   with its original operation ID. The order rechecks
    access and reconstructs exact amounts from the accepted monetary facts; current holder and actor
    labels follow the privacy rules.
 

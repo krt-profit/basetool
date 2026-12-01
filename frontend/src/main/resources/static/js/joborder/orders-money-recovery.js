@@ -39,7 +39,29 @@ import { joborderHooks } from '/js/joborder/joborder-hooks.js';
  */
 /** @typedef {ApiDto<'ReplaceJobOrderBankAttemptDto'>} RepairTerms */
 /** @typedef {{ command: 'bank-replacement', existingOperationId: string, terms: RepairTerms }} RepairDraft */
-/** @typedef {(Draft | RepairDraft) & { operationId: string }} Submission */
+/** @typedef {(Draft | Omit<RepairDraft, 'existingOperationId'>) & { operationId: string, reference: string }} Submission */
+
+/** @satisfies {Record<Exclude<NonNullable<MoneyOutcome['state']>, 'SUBMITTING'>, { show: (text: string) => void; message: string }>} */
+const outcomeNotices = {
+    WAITING: { show: showFrontendSuccessToast, message: 'bankWaiting' },
+    AUTHORISED: { show: showFrontendSuccessToast, message: 'bankAuthorised' },
+    POSTED: { show: showFrontendSuccessToast, message: 'recorded' },
+    REJECTED: { show: showFrontendErrorToast, message: 'bankRejected' },
+    CANCELLED: { show: showFrontendErrorToast, message: 'bankCancelled' },
+    REVERSED: { show: showFrontendErrorToast, message: 'bankReversed' },
+    CLARIFICATION: { show: showFrontendErrorToast, message: 'bankClarification' },
+};
+
+/**
+ * @param {MoneyOutcome | null} outcome a command or lookup response
+ * @returns the notice for a recognized outcome, or null until the state is known
+ */
+function outcomeNotice(outcome) {
+    const state = outcome?.state;
+    return state && state !== 'SUBMITTING' && Object.hasOwn(outcomeNotices, state)
+        ? outcomeNotices[state]
+        : null;
+}
 
 /**
  * Matches the exact accepted logical attempt, including a replacement's expected revision.
@@ -49,7 +71,8 @@ import { joborderHooks } from '/js/joborder/joborder-hooks.js';
  * @returns {boolean} whether the outcome matches the immutable submission
  */
 function matchesOutcome(terms, outcome) {
-    if (outcome?.operationId !== terms.operationId || outcome.state === 'SUBMITTING') return false;
+    if (!outcome || outcome.operationId !== terms.operationId || !outcomeNotice(outcome))
+        return false;
     if (terms.command !== 'bank-replacement') return true;
     return (
         outcome.amount === terms.terms.amount &&
@@ -79,39 +102,6 @@ function commandRequest(url, terms) {
 }
 
 /**
- * Announces the authoritative result of the accepted attempt.
- *
- * @param {HTMLElement} root the localized money workspace
- * @param {MoneyOutcome} outcome the accepted result
- */
-function announceOutcome(root, outcome) {
-    switch (outcome.state) {
-        case 'WAITING':
-            showFrontendSuccessToast(root.dataset.bankWaiting || '');
-            break;
-        case 'AUTHORISED':
-            showFrontendSuccessToast(root.dataset.bankAuthorised || '');
-            break;
-        case 'POSTED':
-            showFrontendSuccessToast(root.dataset.recorded || '');
-            break;
-        case 'REJECTED':
-        case 'CANCELLED':
-        case 'REVERSED':
-        case 'CLARIFICATION': {
-            const status = {
-                REJECTED: root.dataset.bankRejected,
-                CANCELLED: root.dataset.bankCancelled,
-                REVERSED: root.dataset.bankReversed,
-                CLARIFICATION: root.dataset.bankClarification,
-            };
-            showFrontendErrorToast(status[outcome.state] || '');
-            break;
-        }
-    }
-}
-
-/**
  * Identifies a permanently refused command from its authoritative outcome.
  *
  * @param {unknown} status the HTTP status
@@ -129,6 +119,30 @@ function definitivelyRefused(status, problem) {
 }
 
 /**
+ * Claims an existing local submission for the currently open account and order.
+ *
+ * @param {HTMLElement} root the workspace carrying the account and order ids
+ * @returns {Submission | null} immutable terms to transfer to the session store
+ */
+function takeLocalSubmission(root) {
+    if (!root.dataset.accountId || !root.dataset.orderId) return null;
+    const key = `krt:order-provision:${root.dataset.accountId}:${root.dataset.orderId}`;
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        localStorage.removeItem(key);
+        const saved = JSON.parse(raw);
+        if (!saved?.operationId) return null;
+        const { operationId, command, existingOperationId: _, ...rest } = saved;
+        return command
+            ? { command, operationId, ...rest, reference: crypto.randomUUID() }
+            : { command: 'provisions', operationId, terms: rest, reference: crypto.randomUUID() };
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Binds outcome recovery to the authenticated account and the current order.
  *
  * @param {HTMLElement} root the recovery controls and account scope
@@ -136,7 +150,8 @@ function definitivelyRefused(status, problem) {
  */
 export function bindMoneyRecovery(root, restoreRefused) {
     const url = `/orders/${root.dataset.orderId}/money`;
-    const key = `krt:order-provision:${root.dataset.accountId}:${root.dataset.orderId}`;
+    const draftUrl = `${url}/draft`;
+    let legacy = takeLocalSubmission(root);
     const banner = root.querySelector('[data-money-recovery]');
     const check = root.querySelector('[data-money-check]');
     const retry = root.querySelector('[data-money-retry]');
@@ -144,6 +159,8 @@ export function bindMoneyRecovery(root, restoreRefused) {
     let recovering = null;
     let sending = false;
     let opening = false;
+    /** @type {string | null} */
+    let retryReference = null;
 
     if (
         !(banner instanceof HTMLElement) ||
@@ -159,15 +176,31 @@ export function bindMoneyRecovery(root, restoreRefused) {
         banner.setAttribute('aria-busy', String(waiting));
     };
 
-    /** @returns {Submission | null} the submitted terms for this account and order */
-    function pending() {
-        const value = localStorage.getItem(key);
-        if (!value) return null;
-        const saved = JSON.parse(value);
-        if (saved.command) return saved;
-        const { operationId, ...terms } = saved;
-        return { command: 'provisions', operationId, terms };
-    }
+    /** @param {string | null} reference the attempt whose last lookup permits an explicit retry */
+    const offerRetry = (reference) => {
+        retryReference = reference;
+        retry.hidden = reference === null;
+    };
+
+    /** @returns {Promise<Submission | null>} the current session's unexpired submission */
+    const pending = () => krtFetch.getJson(draftUrl);
+
+    /**
+     * Changes the recovery slot without mutating the money ledger.
+     *
+     * @param {'POST' | 'DELETE'} method the draft operation
+     * @param {string} target the slot or its exact staging attempt
+     * @param {Submission} [payload] the original terms to stage
+     */
+    const changeDraft = (method, target, payload) =>
+        krtFetch.write({
+            method,
+            url: target,
+            payload,
+            toast: false,
+            onError: () => true,
+            onNetworkError: () => true,
+        });
 
     /**
      * Clears only this resolved operation from the account's current order slot.
@@ -175,19 +208,11 @@ export function bindMoneyRecovery(root, restoreRefused) {
      * @param {Submission} terms the resolved submission
      * @returns {Promise<boolean>} whether this operation still held the recovery slot
      */
-    const forget = (terms) =>
-        navigator.locks.request(key, () => {
-            const current = pending();
-            const matches =
-                current?.operationId === terms.operationId &&
-                current.command === terms.command &&
-                (terms.command !== 'bank-replacement' ||
-                    (current.command === 'bank-replacement' &&
-                        current.terms.revision === terms.terms.revision));
-            if (matches) localStorage.removeItem(key);
-            banner.hidden = pending() === null;
-            return matches;
-        });
+    const forget = async (terms) => {
+        const result = await changeDraft('DELETE', `${draftUrl}/${terms.reference}`);
+        banner.hidden = result.ok && !result.redirected;
+        return banner.hidden;
+    };
 
     /** Reads the current holder and order state after a resolved submission. */
     const refresh = () =>
@@ -203,9 +228,11 @@ export function bindMoneyRecovery(root, restoreRefused) {
      * @returns {Promise<boolean>} whether the money section was refreshed
      */
     const finish = async (terms, outcome) => {
-        if (await forget(terms)) announceOutcome(root, outcome);
+        const cleared = await forget(terms);
+        const notice = outcomeNotice(outcome);
+        if (cleared && notice) notice.show(root.dataset[notice.message] || '');
         const [moneyRefreshed] = (await refresh()) || [];
-        return moneyRefreshed === true;
+        return moneyRefreshed === true && (cleared || (await pending()) === null);
     };
 
     /**
@@ -216,14 +243,12 @@ export function bindMoneyRecovery(root, restoreRefused) {
     const refuse = async (terms) => {
         if (!(await forget(terms))) return;
         await refresh();
-        await navigator.locks.request(key, () => {
-            if (pending()) {
-                banner.hidden = false;
-                return;
-            }
-            restoreRefused(terms);
-            showFrontendErrorToast(root.dataset.refused || '');
-        });
+        if (await pending()) {
+            banner.hidden = false;
+            return;
+        }
+        restoreRefused(terms);
+        showFrontendErrorToast(root.dataset.refused || '');
     };
 
     /**
@@ -259,11 +284,11 @@ export function bindMoneyRecovery(root, restoreRefused) {
      * @param {Submission} terms the submitted terms
      */
     const lookup = async (terms) => {
-        retry.hidden = true;
+        offerRetry(null);
         try {
             /** @type {MoneyOutcome | null} */
             const outcome = await krtFetch.getJson(`${url}/operations/${terms.operationId}`);
-            if (outcome?.operationId !== terms.operationId) return false;
+            if (outcome?.operationId !== terms.operationId || !outcomeNotice(outcome)) return false;
             if (terms.command !== 'bank-replacement') {
                 return matchesOutcome(terms, outcome) && (await finish(terms, outcome));
             }
@@ -279,29 +304,48 @@ export function bindMoneyRecovery(root, restoreRefused) {
                 revision === submittedRevision &&
                 (outcome.state === 'REJECTED' || outcome.state === 'CANCELLED')
             ) {
-                retry.hidden = false;
+                offerRetry(terms.reference);
             }
         } catch (error) {
             if (error instanceof Error && 'status' in error) {
                 if ('problem' in error && definitivelyRefused(error.status, error.problem)) {
                     await refuse(terms);
                 } else {
-                    retry.hidden = error.status !== 404;
+                    offerRetry(error.status === 404 ? terms.reference : null);
                 }
             }
         }
         return false;
     };
 
+    /** Reads the slot and checks the authoritative result before allowing a new editor. */
+    const resolvePending = async () => {
+        try {
+            if (legacy) {
+                const result = await changeDraft('POST', draftUrl, legacy);
+                if ((!result.ok && result.status !== 409) || result.redirected) {
+                    banner.hidden = false;
+                    offerRetry(null);
+                    return false;
+                }
+                legacy = null;
+            }
+            const terms = await pending();
+            banner.hidden = !terms;
+            return terms ? await lookup(terms) : true;
+        } catch {
+            banner.hidden = false;
+            offerRetry(null);
+            return false;
+        }
+    };
+
     /** Shares the pending outcome lookup until its resulting state has refreshed. */
     const recover = () => {
         if (recovering) return recovering;
         if (sending) return Promise.resolve(false);
-        const terms = pending();
-        banner.hidden = !terms;
-        if (!terms) return Promise.resolve(false);
         showWaiting(true);
-        recovering = lookup(terms).finally(() => {
+        recovering = resolvePending().finally(() => {
             recovering = null;
             showWaiting(false);
         });
@@ -315,20 +359,16 @@ export function bindMoneyRecovery(root, restoreRefused) {
      */
     const openWhenRecovered = async (open) => {
         if (opening) return;
-        if (!recovering && !sending && !pending()) {
-            open();
-            return;
-        }
         opening = true;
         try {
-            if ((await recover()) && !pending()) open();
+            if (await recover()) open();
         } finally {
             opening = false;
         }
     };
 
     /**
-     * Sends the exact terms staged in browser storage for this identity.
+     * Sends the exact terms staged on the server for this identity.
      *
      * @param {Submission} terms the submitted terms
      * @param {HTMLElement | null} submitter the activated control
@@ -367,7 +407,7 @@ export function bindMoneyRecovery(root, restoreRefused) {
                 return false;
             }
             banner.hidden = false;
-            retry.hidden = true;
+            offerRetry(null);
             if (retrying && result.status >= 400 && result.status < 500) {
                 await lookup(terms);
             }
@@ -379,40 +419,51 @@ export function bindMoneyRecovery(root, restoreRefused) {
     };
 
     /**
-     * Stages a new identity before contacting the server.
+     * Stages the immutable terms before sending the financial command.
      *
      * @param {Draft | RepairDraft} draft the explicitly submitted terms
      * @param {HTMLElement | null} submitter the activated control
      * @returns {Promise<boolean>} whether the submitted form can close
      */
     const submit = async (draft, submitter) => {
-        let terms;
+        if (recovering || sending) return false;
+        const reference = crypto.randomUUID();
+        const submission =
+            draft.command === 'bank-replacement'
+                ? {
+                      command: draft.command,
+                      terms: draft.terms,
+                      operationId: draft.existingOperationId,
+                      reference,
+                  }
+                : { ...draft, operationId: crypto.randomUUID(), reference };
+        sending = true;
+        let result;
         try {
-            terms = await navigator.locks.request(key, () => {
-                if (recovering || sending || pending()) return null;
-                const operationId =
-                    draft.command === 'bank-replacement'
-                        ? draft.existingOperationId
-                        : crypto.randomUUID();
-                const submitted = { ...draft, operationId };
-                localStorage.setItem(key, JSON.stringify(submitted));
-                return submitted;
-            });
-        } catch {
-            showFrontendErrorToast(root.dataset.storageError || '');
-            return false;
+            result = await changeDraft('POST', draftUrl, submission);
+        } finally {
+            sending = false;
         }
-        if (!terms) {
+        if (!result.ok || result.redirected) {
+            showFrontendErrorToast(root.dataset.storageError || '');
             await recover();
             return false;
         }
-        return send(terms, submitter, false);
+        return send(submission, submitter, false);
     };
 
     check.addEventListener('click', () => void recover());
-    retry.addEventListener('click', () => {
-        const terms = pending();
-        if (terms) void send(terms, retry, true);
+    retry.addEventListener('click', async () => {
+        const reference = retryReference;
+        if (!reference || recovering || sending) return;
+        offerRetry(null);
+        try {
+            const terms = await pending();
+            if (terms?.reference === reference) await send(terms, retry, true);
+            else await recover();
+        } catch {
+            showFrontendErrorToast(root.dataset.storageError || '');
+        }
     });
     return { openWhenRecovered, recover, submit };
 }

@@ -46,6 +46,7 @@ public class PersonalBlueprintMentionSource implements PersonMentionSource {
         "blueprint_external_alias.external_name",
         "blueprint_external_alias.product_key",
         "blueprint_external_alias.product_name",
+        "blueprint_external_alias.review_status",
         "blueprint_external_alias.source_system",
         "default_blueprint.created_by",
         "default_blueprint.product_key",

@@ -100,7 +100,8 @@ class ExchangeResolveServiceTest {
             personalBlueprintRepository,
             gameItemRepository,
             auditService,
-            meterRegistry);
+            meterRegistry,
+            null);
     service =
         new ExchangeResolveService(
             blueprintProductService,
@@ -116,8 +117,8 @@ class ExchangeResolveServiceTest {
     service.registerCounters();
     lenient()
         .when(
-            blueprintAliasRepository.findBySourceSystemAndExternalNameIgnoreCase(
-                any(BlueprintExternalAliasSource.class), any(String.class)))
+            blueprintAliasRepository.findVisible(
+                any(BlueprintExternalAliasSource.class), any(String.class), any()))
         .thenReturn(Optional.empty());
   }
 
