@@ -25,11 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
@@ -55,6 +52,7 @@ import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -93,12 +91,8 @@ class P4kLoanerSettlementIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private P4kConceptMarks conceptMarks;
   @Autowired private P4kLoanerSettlement settlement;
-  @Autowired private LoanerGrantsLock grantsLock;
   @Autowired private PendingConceptMarks pendingConceptMarks;
   @Autowired private P4kPendingConceptMarkRepository pendingRepository;
-  @Autowired private P4kImportRunRepository runRepository;
-  @Autowired private AuditRecorder auditRecorder;
-  @Autowired private P4kApplyMetrics applyMetrics;
   @Autowired private MeterRegistry meterRegistry;
   @Autowired private LoanerMatrixParser parser;
   @Autowired private LoanerMatrixRevisions revisions;
@@ -117,6 +111,8 @@ class P4kLoanerSettlementIntegrationTest {
   private ShipType hullD;
   private ShipType hullC;
   private User ada;
+  private User erin;
+  private OrgUnit erinsUnit;
 
   @BeforeEach
   void setUp() {
@@ -126,6 +122,9 @@ class P4kLoanerSettlementIntegrationTest {
     hullC = seed.shipType("Hull C", true);
     ada = seed.user("ada");
     seed.ship(ada, hullD);
+    erinsUnit = squadron();
+    erin = seed.user("erin");
+    seed.ship(erin, hullD, ownedBy(erinsUnit));
     LoanerMatrixFixture matrix =
         new LoanerMatrixFixture(parser, revisions, texts, mappings, applications, entityManager);
     inTransaction(() ->
@@ -142,7 +141,7 @@ class P4kLoanerSettlementIntegrationTest {
   @Test
   void theSettlementAfterTheApplysCommitMovesTheMarkAndEndsTheLoaners() {
     assertThat(loaners()).containsExactly(hullC.getId());
-    ConceptShipGrants before = settlement.beforeApply();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
     UUID run = applyGivingHullDItsGuid();
     assertThat(loaners()).as("the APPLY itself reconciles nothing").containsExactly(hullC.getId());
     double settledBefore = settlements(CatalogueMetricNames.SETTLED_BY_APPLY, true);
@@ -163,19 +162,9 @@ class P4kLoanerSettlementIntegrationTest {
 
   @Test
   void aFailedSettlementLeavesTheCommittedApplyIntact_isCounted_andTheRepairSettlesIt() {
-    ConceptShipGrants before = settlement.beforeApply();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
     UUID run = applyGivingHullDItsGuid();
-    P4kConceptMarks failingMarks = mock(P4kConceptMarks.class);
-    when(failingMarks.settlePending()).thenThrow(new IllegalStateException("settlement failed"));
-    P4kLoanerSettlement failing =
-        new P4kLoanerSettlement(
-            transactions,
-            grantsLock,
-            failingMarks,
-            pendingRepository,
-            runRepository,
-            auditRecorder,
-            applyMetrics);
+    P4kLoanerSettlement failing = P4kLoanerSettlementFixtures.failing(context);
     double failedBefore = settlements(CatalogueMetricNames.SETTLED_BY_APPLY, false);
     double repairedBefore = settlements(CatalogueMetricNames.SETTLED_BY_REPAIR, true);
 
@@ -204,7 +193,7 @@ class P4kLoanerSettlementIntegrationTest {
   void aSettlementAfterAnApplyThatChangedNoGrantRefreshesNoUnitOverview() {
     OrgUnit unit = erinsHullDInAUnitWithHerLoanerOutsideIt();
     assertThat(pendingTypes()).as("no earlier APPLY's marks wait").isEmpty();
-    ConceptShipGrants before = settlement.beforeApply();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
     clearInvocations(publisher);
 
     settlement.afterApply(UUID.randomUUID(), BUILD, before);
@@ -215,9 +204,35 @@ class P4kLoanerSettlementIntegrationTest {
   }
 
   @Test
+  void aSettlementAfterAnApplyThatChangedNothingShownRefreshesNeitherTheMatrixNorTheLoanerColumn() {
+    assertThat(pendingTypes()).as("no earlier APPLY's marks wait").isEmpty();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
+    clearInvocations(publisher);
+
+    settlement.afterApply(UUID.randomUUID(), BUILD, before);
+
+    assertThat(loanerPageSections())
+        .as("the APPLY changed no grant, no ship type's name, GUID or retirement")
+        .isEmpty();
+  }
+
+  @Test
+  void aSettlementAfterAnApplyThatRenamedAShipTypeRefreshesTheMatrixAndTheLoanerColumn() {
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
+    jdbc.update("UPDATE ship_type SET name = ? WHERE id = ?", TAG + " Hull C MkII", hullC.getId());
+    clearInvocations(publisher);
+
+    settlement.afterApply(UUID.randomUUID(), BUILD, before);
+
+    assertThat(loanerPageSections())
+        .as("the matrix's pairs tab and the ship-data loaner column name the Hull C")
+        .contains("loaner-pairs", "loaners");
+  }
+
+  @Test
   void aSettlementAfterAnApplyThatRetiredAGrantedLoanerRefreshesTheUnitsOfItsConceptShips() {
     OrgUnit unit = erinsHullDInAUnitWithHerLoanerOutsideIt();
-    ConceptShipGrants before = settlement.beforeApply();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
     jdbc.update("UPDATE ship_type SET p4k_deleted_at = now() WHERE id = ?", hullC.getId());
     clearInvocations(publisher);
 
@@ -231,7 +246,7 @@ class P4kLoanerSettlementIntegrationTest {
   @Test
   void aSettlementThatFindsAnEarlierApplysMarksPendingRefreshesTheUnitOfEveryConceptShip() {
     OrgUnit unit = erinsHullDInAUnitWithHerLoanerOutsideIt();
-    ConceptShipGrants before = settlement.beforeApply();
+    LoanerCatalogueSnapshot before = settlement.beforeApply();
     inTransaction(() ->
         assertThat(pendingRepository.note(hullC.getId(), true, UUID.randomUUID(), Instant.now()))
             .isEqualTo(1));
@@ -246,17 +261,12 @@ class P4kLoanerSettlementIntegrationTest {
   }
 
   /**
-   * Gives Erin a Hull D in a unit of its own, lets an earlier APPLY's settlement grant her the Hull
-   * C loaner, and moves the loaner out of the unit, so only the unit overview's grant observer
-   * names the unit.
+   * Moves the Hull C loaner the applied revision granted Erin through the Hull D in her unit out of
+   * that unit, so only the unit overview's grant observer names the unit.
    *
    * @return the unit of Erin's Hull D
    */
   private OrgUnit erinsHullDInAUnitWithHerLoanerOutsideIt() {
-    OrgUnit unit = squadron();
-    User erin = seed.user("erin");
-    seed.ship(erin, hullD, ownedBy(unit));
-    settlement.afterApply(UUID.randomUUID(), BUILD, settlement.beforeApply());
     assertThat(
             jdbc.update(
                 "UPDATE ship SET owning_org_unit_id = NULL WHERE owner_id = ? AND origin ="
@@ -264,7 +274,7 @@ class P4kLoanerSettlementIntegrationTest {
                 erin.getId()))
         .as("Erin holds the Hull C loaner")
         .isEqualTo(1);
-    return unit;
+    return erinsUnit;
   }
 
   /**
@@ -373,6 +383,30 @@ class P4kLoanerSettlementIntegrationTest {
                 || topic.topicClass() == LiveSyncTopicClass.HANGAR_UNITS)
         .map(LiveSyncTopic::canonical)
         .toList();
+  }
+
+  /**
+   * Reads the sections the publisher was handed for the loaner matrix pages ({@code
+   * catalogue-admin}) and the column „Loaner" of {@code /ship-data} ({@code loaners} in the global
+   * catalogue room).
+   *
+   * @return the loaner sections, in order and with repeats
+   */
+  private List<String> loanerPageSections() {
+    ArgumentCaptor<LiveSyncTopic> topics = ArgumentCaptor.forClass(LiveSyncTopic.class);
+    ArgumentCaptor<List<String>> sections = ArgumentCaptor.captor();
+    verify(publisher, atLeast(0)).publishAfterCommit(topics.capture(), sections.capture());
+    List<String> loanerSections = new ArrayList<>();
+    for (int frame = 0; frame < topics.getAllValues().size(); frame++) {
+      LiveSyncTopicClass topicClass = topics.getAllValues().get(frame).topicClass();
+      if (topicClass == LiveSyncTopicClass.CATALOGUE_ADMIN
+          || topicClass == LiveSyncTopicClass.CATALOGUE) {
+        sections.getAllValues().get(frame).stream()
+            .filter(section -> section.startsWith("loaner"))
+            .forEach(loanerSections::add);
+      }
+    }
+    return loanerSections;
   }
 
   private static String room(@NotNull OrgUnit unit) {

@@ -38,7 +38,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * loaner locks, so it holds the loaner-grants lock for one member at a time and waits for a
  * catalogue trigger instead of being refused. Whatever it adds or removes is a difference no
  * trigger reconciled; it is counted in {@code basetool_loaner_repairs_total} once the member's
- * repair is committed.
+ * repair is committed. The run cannot tell what left a member's loaners stale, a failed settlement
+ * of an APPLY that moved no mark and so left nothing pending included, so a repaired member also
+ * refreshes the open overview of every unit holding a concept ship of theirs (REQ-HANGAR-013).
  */
 @Slf4j
 @Component
@@ -50,6 +52,7 @@ class LoanerRepairRun {
   private final LoanerMetrics metrics;
   private final TransactionTemplate transactions;
   private final PendingConceptMarks pendingConceptMarks;
+  private final HangarLoanerGrantsLiveSync grantsLiveSync;
 
   /**
    * Settles the pending concept marks, then repairs every concerned member's loaners; a failed
@@ -111,14 +114,19 @@ class LoanerRepairRun {
 
   /**
    * Takes the member's loaner locks, waiting for a catalogue trigger, and brings their loaners in
-   * line, inside the caller's transaction.
+   * line, inside the caller's transaction; a member whose loaners changed has the units of their
+   * concept ships refreshed after the commit.
    *
    * @param member the member whose loaners are repaired
    * @return what changed, empty when the member's loaners matched
    */
   private @NotNull LoanerReconcile repair(@NotNull UUID member) {
     memberLoaners.lockWaiting(member);
-    return memberLoaners.settle(member, LoanerTrigger.REPAIR);
+    LoanerReconcile reconciled = memberLoaners.settle(member, LoanerTrigger.REPAIR);
+    if (reconciled.byMember().containsKey(member)) {
+      grantsLiveSync.memberRepaired(member);
+    }
+    return reconciled;
   }
 
   /** What one run repaired and how many members failed. */

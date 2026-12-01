@@ -39,9 +39,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Refreshes the open unit overviews when a catalogue trigger changed what concept ships grant
  * (REQ-HANGAR-013): the box „Nicht flugbereit" names the loaners of each concept type, so every
  * unit holding a concept ship of a type the trigger regranted and the all-units room hear the
- * trigger once after the commit; a trigger that regranted no held concept type announces nothing.
- * The loaners a trigger adds or ends announce their own units through the reconcile ({@link
- * LoanerHoldings}).
+ * trigger once after the commit; a trigger that regranted no held concept type announces nothing. A
+ * member the daily repair run repaired announces the units of their concept ships ({@link
+ * LoanerRepairRun}). The loaners a trigger adds or ends announce their own units through the
+ * reconcile ({@link LoanerHoldings}).
  */
 @Component
 @RequiredArgsConstructor
@@ -56,13 +57,32 @@ public class HangarLoanerGrantsLiveSync implements LoanerGrantsObserver {
       @NotNull LoanerGrantTrigger trigger,
       @NotNull List<ShipTypeStatusChange> changes,
       @NotNull Set<UUID> regranted) {
-    if (regranted.isEmpty()) {
-      return LoanerGrantOutcome.NONE;
+    if (!regranted.isEmpty()) {
+      announce(shipRepository.findOrgUnitIdsOfConceptShips(regranted));
     }
-    List<@Nullable UUID> units = shipRepository.findOrgUnitIdsOfConceptShips(regranted);
+    return LoanerGrantOutcome.NONE;
+  }
+
+  /**
+   * Refreshes the open overview of every unit holding a concept ship of a member whose loaners the
+   * daily repair run changed, and the all-units room once; a member without a concept ship
+   * announces nothing from it. The run cannot tell which trigger left the member's loaners stale,
+   * so it names every unit whose box names the member's grants.
+   *
+   * @param member the repaired member
+   */
+  void memberRepaired(@NotNull UUID member) {
+    announce(shipRepository.findOrgUnitIdsOfConceptShipsOwnedBy(member));
+  }
+
+  /**
+   * Announces the given units and the all-units room after the commit; no unit announces nothing.
+   *
+   * @param units the units holding the concept ships, a {@code null} entry for a ship without one
+   */
+  private void announce(@NotNull List<@Nullable UUID> units) {
     if (!units.isEmpty()) {
       unitLiveSync.unitsChanged(units.stream().filter(Objects::nonNull).toList());
     }
-    return LoanerGrantOutcome.NONE;
   }
 }

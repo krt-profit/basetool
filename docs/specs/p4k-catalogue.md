@@ -1999,7 +1999,9 @@ Every write that sets a ship type anew refuses one it may not set with `400` and
 by the member or an admin; a mission unit given a type that is not offered without a ship, or a
 ship of a concept type; a mission template unit naming such a type the template did not hold; a
 profit calculation for a type that is not offered. A write that keeps an entry's current type
-passes, and a mission unit takes the type of the ship assigned to it. The Exchange
+passes, and a mission unit takes the type of the ship assigned to it as the ship reads after the
+unit write locked it, whatever its transaction loaded before; a type the write names must be that
+one, or the write is refused with `400`. The Exchange
 plans an `upsert` that would create a ship of a type that is not holdable, or change a ship to it,
 as `rejected / SHIP_TYPE_NOT_HOLDABLE` instead of failing the batch, reading the `holdable` that
 `catalog/resolve` answers (REQ-XCH-012, REQ-XCH-017); its undo restores a ship only with its
@@ -2035,6 +2037,9 @@ does a template unit of one in the template editor (REQ-MISSION-035).
   `MissionUnitShipOptionsTest`.*
 - [x] A mission unit write refuses a ship whose type was marked a concept ship after its
   transaction loaded the type. *`MissionUnitConceptMarkReadIntegrationTest`.*
+- [x] A mission unit write takes the type of a ship retyped after its transaction loaded the ship,
+  refuses the ship's former type and still makes a retype that comes second wait.
+  *`MissionUnitShipTypeReadIntegrationTest`.*
 - [x] The profit calculation refuses a concept type and a type that is not offered.
   *`ProfitCalculationServiceTest`.*
 - [x] A hangar write retyping an assigned ship to a concept type releases it from the units of

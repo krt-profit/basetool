@@ -23,36 +23,33 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.TransactionMemo;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
  * The exclusive loaner-grants lock every catalogue trigger takes at its start (REQ-HANGAR-031),
- * with the concept-ship grants the trigger starts from (REQ-HANGAR-013, ADR-0421 amendment 2): the
- * transaction's first lock reads them, and each settlement ({@link CatalogueTriggerEffects}) hears
- * the concept types regranted since, so the unit overviews hear only of the types whose loaners
- * changed. A transaction without a known start counts every concept type as regranted. The noted
- * grants live as long as the transaction; every caller runs inside one.
+ * with what the catalogue holds for the loaners when the trigger starts (REQ-HANGAR-013,
+ * REQ-HANGAR-040, ADR-0421 amendments 2 and 3): the transaction's first lock reads a {@link
+ * LoanerCatalogueSnapshot}, and each settlement ({@link CatalogueTriggerEffects}) hears the concept
+ * types regranted since and whether anything the loaner pages show from the catalogue changed, so
+ * the unit overviews hear only of the types whose loaners changed and the loaner pages only of a
+ * change they show. A transaction without a known start counts every concept type as regranted and
+ * everything as changed. The noted snapshot lives as long as the transaction; every caller runs
+ * inside one.
  */
 @Component
 @RequiredArgsConstructor
 public class LoanerGrantsLock {
 
-  /** The start of a transaction that cannot tell what it started from: no concept type. */
-  private static final ConceptShipGrants UNKNOWN = new ConceptShipGrants(Map.of());
-
   private final ShipTypeRepository shipTypes;
   private final LoanerGrants grants;
 
   /**
-   * Takes the loaner-grants lock exclusively for the transaction and, on its first lock, notes the
-   * concept-ship grants as they stand. A trigger calls it before it reads the matrix, a text or a
-   * mark, and before its first ship-type write.
+   * Takes the loaner-grants lock exclusively for the transaction and, on its first lock, notes what
+   * the catalogue holds for the loaners as it stands. A trigger calls it before it reads the
+   * matrix, a text or a mark, and before its first ship-type write.
    */
   public void lock() {
     shipTypes.lockLoanerGrants();
@@ -63,49 +60,52 @@ public class LoanerGrantsLock {
   }
 
   /**
-   * Takes the loaner-grants lock exclusively and notes earlier grants as the transaction's start:
-   * the grants before a committed P4K APPLY, for its settlement.
+   * Takes the loaner-grants lock exclusively and notes an earlier snapshot as the transaction's
+   * start: the one before a committed P4K APPLY, for its settlement.
    *
-   * @param before the grants the settlement compares with
+   * @param before the snapshot the settlement compares with
    */
-  void lockSince(@NotNull ConceptShipGrants before) {
+  void lockSince(@NotNull LoanerCatalogueSnapshot before) {
     shipTypes.lockLoanerGrants();
     start().note(before);
   }
 
   /**
    * Takes the loaner-grants lock exclusively for a settlement that cannot tell what it started
-   * from, so it counts every concept type as regranted.
+   * from, so it counts every concept type as regranted and everything as changed.
    */
   void lockWithoutStart() {
-    lockSince(UNKNOWN);
+    lockSince(LoanerCatalogueSnapshot.UNKNOWN);
   }
 
   /**
-   * Reads the concept-ship grants as they stand.
+   * Reads what the catalogue holds for the loaners as it stands.
    *
-   * @return every concept ship type with the loaner types it grants
+   * @return every concept ship type with the loaner types it grants, and every ship type as the
+   *     loaner pages show it
    */
   @NotNull
-  ConceptShipGrants read() {
+  LoanerCatalogueSnapshot read() {
     List<UUID> conceptTypes = shipTypes.findConceptShipIds();
-    return ConceptShipGrants.of(conceptTypes, grants.grantedBy(conceptTypes));
+    return LoanerCatalogueSnapshot.of(
+        ConceptShipGrants.of(conceptTypes, grants.grantedBy(conceptTypes)),
+        shipTypes.findShownShipTypes());
   }
 
   /**
-   * Lists the concept types regranted since the transaction's start or its last settlement, then
-   * makes the grants as they stand the start of its next settlement.
+   * Compares the catalogue with the transaction's start or its last settlement, then makes it as it
+   * stands the start of the next settlement.
    *
-   * @return the regranted concept types; every concept type when the start is unknown
+   * @return the regranted concept types and whether anything the loaner pages show changed; every
+   *     concept type and a change when the start is unknown
    */
   @NotNull
-  @Unmodifiable
-  Set<UUID> regranted() {
-    ConceptShipGrants now = read();
+  LoanerCatalogueChange compareWithStart() {
+    LoanerCatalogueSnapshot now = read();
     Start start = start();
-    Set<UUID> regranted = now.changedSince(start.grants);
+    LoanerCatalogueChange change = now.changeSince(start.snapshot);
     start.note(now);
-    return regranted;
+    return change;
   }
 
   /**
@@ -118,22 +118,22 @@ public class LoanerGrantsLock {
     return TransactionMemo.bound(this, Start.class, Start::new);
   }
 
-  /** The grants a transaction's next settlement compares with. */
+  /** The snapshot a transaction's next settlement compares with. */
   private static final class Start {
 
     /** Whether a lock noted the start; the first lock of a transaction notes it. */
     private boolean noted;
 
-    /** The grants compared with, {@link #UNKNOWN} until noted. */
-    private ConceptShipGrants grants = UNKNOWN;
+    /** The snapshot compared with, {@link LoanerCatalogueSnapshot#UNKNOWN} until noted. */
+    private LoanerCatalogueSnapshot snapshot = LoanerCatalogueSnapshot.UNKNOWN;
 
     /**
-     * Notes the grants the next settlement compares with.
+     * Notes the snapshot the next settlement compares with.
      *
-     * @param compared the grants
+     * @param compared the snapshot
      */
-    void note(@NotNull ConceptShipGrants compared) {
-      grants = compared;
+    void note(@NotNull LoanerCatalogueSnapshot compared) {
+      snapshot = compared;
       noted = true;
     }
   }

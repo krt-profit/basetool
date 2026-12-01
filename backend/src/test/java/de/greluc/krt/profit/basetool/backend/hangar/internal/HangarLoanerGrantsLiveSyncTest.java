@@ -48,7 +48,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * A catalogue trigger that changed what concept ships grant refreshes the open unit overviews whose
  * box „Nicht flugbereit" names those loaners (REQ-HANGAR-013): each unit holding a concept ship of
  * a regranted type and the all-units room, once per trigger; a trigger that regranted nothing
- * announces nothing.
+ * announces nothing. A member the repair run repaired announces the units of their concept ships.
  */
 @ExtendWith(MockitoExtension.class)
 class HangarLoanerGrantsLiveSyncTest {
@@ -57,6 +57,7 @@ class HangarLoanerGrantsLiveSyncTest {
   private static final UUID UNIT_B = UUID.fromString("5e1f0000-0000-4000-8000-00000000010b");
   private static final UUID KRAKEN = UUID.fromString("5e1f0000-0000-4000-8000-0000000001c1");
   private static final UUID JAVELIN = UUID.fromString("5e1f0000-0000-4000-8000-0000000001c2");
+  private static final UUID MEMBER = UUID.fromString("5e1f0000-0000-4000-8000-0000000001d1");
 
   @Mock private ShipRepository shipRepository;
   @Mock private LiveSyncPublisher publisher;
@@ -114,6 +115,25 @@ class HangarLoanerGrantsLiveSyncTest {
     when(shipRepository.findOrgUnitIdsOfConceptShips(Set.of(KRAKEN))).thenReturn(List.of());
 
     liveSync.loanerGrantsChanged(LoanerGrantTrigger.PAIR_OVERRIDE, List.of(), Set.of(KRAKEN));
+
+    verifyNoInteractions(publisher);
+  }
+
+  @Test
+  void aRepairedMemberAnnouncesTheUnitsOfTheirConceptShipsAndTheAllUnitsRoom() {
+    when(shipRepository.findOrgUnitIdsOfConceptShipsOwnedBy(MEMBER))
+        .thenReturn(Arrays.asList(UNIT_B, null));
+
+    liveSync.memberRepaired(MEMBER);
+
+    assertThat(publishedTopics()).containsExactly("hangar-unit:" + UNIT_B, "hangar-units");
+  }
+
+  @Test
+  void aRepairedMemberWithoutAConceptShipAnnouncesNothing() {
+    when(shipRepository.findOrgUnitIdsOfConceptShipsOwnedBy(MEMBER)).thenReturn(List.of());
+
+    liveSync.memberRepaired(MEMBER);
 
     verifyNoInteractions(publisher);
   }

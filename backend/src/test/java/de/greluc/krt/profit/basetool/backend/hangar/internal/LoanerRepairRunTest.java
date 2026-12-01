@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PendingConceptMarks;
@@ -47,7 +48,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * before the members, a member whose repair fails does not stop the others, whose repairs are
  * counted, a failed settlement does not stop the members either, and the run fails once they are
  * done, so the job records a failed run. The run waits for the loaner locks instead of being
- * refused.
+ * refused, and a member whose loaners it changed has the units of their concept ships refreshed
+ * (REQ-HANGAR-013).
  */
 @ExtendWith(MockitoExtension.class)
 class LoanerRepairRunTest {
@@ -60,6 +62,7 @@ class LoanerRepairRunTest {
   @Mock private MemberLoaners memberLoaners;
   @Mock private PlatformTransactionManager transactionManager;
   @Mock private PendingConceptMarks pendingConceptMarks;
+  @Mock private HangarLoanerGrantsLiveSync grantsLiveSync;
 
   private SimpleMeterRegistry registry;
   private LoanerRepairRun run;
@@ -73,7 +76,32 @@ class LoanerRepairRunTest {
             memberLoaners,
             new LoanerMetrics(registry),
             new TransactionTemplate(transactionManager),
-            pendingConceptMarks);
+            pendingConceptMarks,
+            grantsLiveSync);
+  }
+
+  @Test
+  void aRepairThatChangesAMembersLoanersRefreshesTheUnitsOfTheirConceptShips() {
+    when(holdings.affectedMembers()).thenReturn(Set.of(DRIFTED));
+    when(memberLoaners.settle(DRIFTED, LoanerTrigger.REPAIR))
+        .thenReturn(
+            new LoanerReconcile(
+                Map.of(DRIFTED, new MemberChange(Set.of(), Set.of(LOANER_TYPE), 0))));
+
+    run.repairAll();
+
+    verify(grantsLiveSync).memberRepaired(DRIFTED);
+  }
+
+  @Test
+  void aMemberWhoseLoanersMatchRefreshesNoUnitOverview() {
+    when(holdings.affectedMembers()).thenReturn(Set.of(DRIFTED));
+    when(memberLoaners.settle(DRIFTED, LoanerTrigger.REPAIR))
+        .thenReturn(new LoanerReconcile(Map.of()));
+
+    run.repairAll();
+
+    verifyNoInteractions(grantsLiveSync);
   }
 
   @Test
