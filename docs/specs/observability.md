@@ -3166,6 +3166,23 @@ target". The count is a usage trend, so no alert reads it.
 
 **Enforced by:** `ActiveOrgUnitChoiceMetricsTest`, `ActiveOrgUnitChoicesTest`
 
+#### Amendment (ADR-0427)
+
+The authority assembly counts every time it withholds a member's stored Admin role because the
+access token's `amr` claim does not list `otp` (REQ-SEC-082).
+
+- `basetool_admin_second_factor_withheld_total` counter in the `scope` module (name in
+  `ScopeMetricNames`, counted by `CustomJwtGrantedAuthoritiesConverter`), one increment per
+  assembly — a cached answer counts nothing — unlabelled; neither the member nor the session
+  reaches it. Registered at zero.
+
+**Dashboard.** `07-basetool-operations.json` carries the panel „Admin role withheld for want of a
+second factor/hour". Once the realm carries the AMR mapper and every admin holds the realm role, a
+count means an admin who signed in without the OTP step or a realm that lost the mapper; the
+release check of `deployment.md` reads it, and no alert does yet.
+
+**Enforced by:** `CustomJwtGrantedAuthoritiesConverterTest`
+
 ### REQ-OBS-012 — Edge posture assertions (deny / redirect / HSTS probes)
 
 > **Amended 2026-11-30 (ADR-0424).** `blackbox-edge-deny` and the external workflow's deny step

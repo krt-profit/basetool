@@ -496,6 +496,7 @@ access; the switches are a usage trend without an alert.
 | 95 Quick-access searches/hour | `basetool_quick_access_search_total` by `kind`, `outcome` | Entity searches per type; `error` failed closed, `timeout` missed the 2 s cap. |
 | 96 Quick-access search p95 | `http_server_requests_seconds_bucket` on `/quick-access/search` | 95th percentile of the entity search. |
 | 108 Active org unit switches/hour | `basetool_active_org_unit_choice_writes_total` by `target` | Stored changes of the active org unit, to one unit (`unit`) or to all of a member's units (`all`); counted, not audited. |
+| 111 Admin role withheld for want of a second factor/hour | `basetool_admin_second_factor_withheld_total` | Authority assemblies that left out a stored Admin role because the token's `amr` lacked `otp` (REQ-SEC-082); after the realm carries the AMR mapper, a count means an admin without the OTP step or a realm that lost the mapper. |
 
 ## Operating procedures
 

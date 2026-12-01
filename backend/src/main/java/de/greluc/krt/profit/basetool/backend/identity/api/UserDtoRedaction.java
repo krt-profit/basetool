@@ -19,6 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.identity.api;
 
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -134,5 +139,68 @@ public final class UserDtoRedaction {
         dto.version(),
         dto.joinDate(),
         dto.discordLinked());
+  }
+
+  /**
+   * Drops the stored {@code ADMIN} role from the caller's own DTO for a request whose token
+   * withholds it (REQ-SEC-082): {@code roles} and {@code permissions} are recomputed from the other
+   * stored roles, so the views show what the request is authorised for.
+   *
+   * @param dto the caller's own DTO
+   * @param user the caller's own entity, the source of the stored roles
+   * @return a copy of {@code dto} without the Admin role's name and without the permissions only it
+   *     grants
+   */
+  public static @NotNull UserDto withoutAdminRole(@NotNull UserDto dto, @NotNull User user) {
+    Set<Role> kept =
+        user.getRoles().stream()
+            .filter(role -> !Roles.ADMIN.equals(role.getCode()))
+            .collect(Collectors.toSet());
+    return new UserDto(
+        dto.id(),
+        dto.username(),
+        dto.displayName(),
+        dto.effectiveName(),
+        dto.email(),
+        dto.rank(),
+        dto.description(),
+        roleNames(kept),
+        permissions(kept),
+        dto.lastReadAnnouncementId(),
+        dto.isLogistician(),
+        dto.isMissionManager(),
+        dto.inKeycloak(),
+        dto.squadron(),
+        dto.squadrons(),
+        dto.version(),
+        dto.joinDate(),
+        dto.discordLinked());
+  }
+
+  /**
+   * The display names of the given roles, as {@link UserDto#roles()} carries them.
+   *
+   * @param roles the stored roles, or {@code null}
+   * @return the role names; empty for {@code null}
+   */
+  public static @NotNull Set<String> roleNames(@Nullable Collection<Role> roles) {
+    if (roles == null) {
+      return Collections.emptySet();
+    }
+    return roles.stream().map(Role::getName).collect(Collectors.toSet());
+  }
+
+  /**
+   * The grantable permissions of the given roles, merged, as {@link UserDto#permissions()} carries
+   * them.
+   *
+   * @param roles the stored roles, or {@code null}
+   * @return the in-vocabulary permissions; empty for {@code null}
+   */
+  public static @NotNull Set<String> permissions(@Nullable Collection<Role> roles) {
+    if (roles == null) {
+      return Collections.emptySet();
+    }
+    return roles.stream().flatMap(Role::effectivePermissions).collect(Collectors.toSet());
   }
 }

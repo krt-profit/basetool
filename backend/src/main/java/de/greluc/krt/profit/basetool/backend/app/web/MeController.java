@@ -168,7 +168,8 @@ public class MeController {
         purchasingTabs.report(),
         jobOrderWorkspaceAccess.canViewWorkspace(),
         jobOrderWorkspaceAccess.canViewUnitWork(),
-        jobOrderCreationOptions.canCreate());
+        jobOrderCreationOptions.canCreate(),
+        authHelperService.adminSecondFactorRequired());
   }
 
   /**
@@ -322,6 +323,9 @@ public class MeController {
    * @param canViewOrderWorkspace whether the shared permitted-order workspace is offered
    * @param canViewOrderUnitWork whether current units have a responsible or supporting work view
    * @param canCreateJobOrders whether the current context has at least one authorized create pair
+   * @param adminSecondFactorRequired whether the caller holds the stored {@code ADMIN} role but the
+   *     token withholds it for want of an attested second factor, so a sign-in with the second
+   *     factor would grant it (REQ-SEC-082)
    */
   public record CapabilitiesResponse(
       boolean canSeeBlueprintOverview,
@@ -347,7 +351,8 @@ public class MeController {
       boolean canViewPurchasingReport,
       boolean canViewOrderWorkspace,
       boolean canViewOrderUnitWork,
-      boolean canCreateJobOrders) {}
+      boolean canCreateJobOrders,
+      boolean adminSecondFactorRequired) {}
 
   /**
    * Response for {@code GET /api/v1/me/layout}: the four layout answers in one payload.

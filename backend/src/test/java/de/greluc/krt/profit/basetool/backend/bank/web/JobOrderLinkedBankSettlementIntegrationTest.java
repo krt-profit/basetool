@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
+import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -472,6 +473,7 @@ class JobOrderLinkedBankSettlementIntegrationTest {
         .header("alg", "none")
         .subject(world.user(actor).toString())
         .claim("preferred_username", world.username(actor))
+        .claims(SecondFactorClaims::attest)
         .build();
   }
 }

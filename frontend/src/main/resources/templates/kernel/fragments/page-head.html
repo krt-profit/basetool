@@ -24,6 +24,7 @@
   </div>
 </div>
 <th:block th:if="${tabsKey != null}"><th:block th:replace="~{kernel/fragments/nav-entries :: pageTabs(${tabsKey})}"></th:block></th:block>
+<th:block th:replace="~{kernel/fragments/admin-step-up :: notice}"></th:block>
 </th:block>
 </body>
 </html>
