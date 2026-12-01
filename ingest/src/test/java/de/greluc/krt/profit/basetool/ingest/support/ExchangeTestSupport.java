@@ -315,7 +315,7 @@ public final class ExchangeTestSupport {
 
   /**
    * Sends one DPoP-bound request: a first proof without a nonce fetches the nonce, the second one
-   * carries it.
+   * carries it. A {@code POST} carries a fresh random {@code Idempotency-Key}.
    *
    * @param mockMvc the client
    * @param key the DPoP key
@@ -336,6 +336,43 @@ public final class ExchangeTestSupport {
       @Nullable String json,
       @Nullable String userAgent)
       throws Exception {
+    return call(
+        mockMvc,
+        key,
+        token,
+        method,
+        path,
+        json,
+        userAgent,
+        method == HttpMethod.POST ? "test-" + UUID.randomUUID() : null);
+  }
+
+  /**
+   * Sends one DPoP-bound request under the given {@code Idempotency-Key}: a first proof without a
+   * nonce fetches the nonce, the second one carries it.
+   *
+   * @param mockMvc the client
+   * @param key the DPoP key
+   * @param token the access token
+   * @param method the method
+   * @param path the path, with a query string the proofs leave out of {@code htu}
+   * @param json the JSON body, or {@code null}
+   * @param userAgent the {@code User-Agent}, or {@code null}
+   * @param idempotencyKey the {@code Idempotency-Key} of the second request, or {@code null} for
+   *     none
+   * @return the second request's result
+   * @throws Exception if a request fails
+   */
+  public static @NotNull ResultActions call(
+      @NotNull MockMvc mockMvc,
+      @NotNull ECKey key,
+      @NotNull String token,
+      @NotNull HttpMethod method,
+      @NotNull String path,
+      @Nullable String json,
+      @Nullable String userAgent,
+      @Nullable String idempotencyKey)
+      throws Exception {
     int query = path.indexOf('?');
     String target = query < 0 ? path : path.substring(0, query);
     String nonce =
@@ -354,8 +391,8 @@ public final class ExchangeTestSupport {
     if (userAgent != null) {
       request.header(HttpHeaders.USER_AGENT, userAgent);
     }
-    if (method == HttpMethod.POST) {
-      request.header("Idempotency-Key", "test-" + UUID.randomUUID());
+    if (idempotencyKey != null) {
+      request.header("Idempotency-Key", idempotencyKey);
     }
     if (json != null) {
       request.contentType(MediaType.APPLICATION_JSON).content(json);

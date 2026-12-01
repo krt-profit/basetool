@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-01
+
+- **Fixed: a lock conflict is retried, not replayed.** `409 PESSIMISTIC_LOCK` is no longer cached
+  for its `Idempotency-Key`, so the same change set retried under the same key, as the answer asks,
+  runs again instead of getting the refusal back for an hour
+  ([sync guide](sync-guide.md#idempotency-keys), [errors](errors.md)). No schema changes.
+
 ## 2026-11-24
 
 - **New: job orders.** The job orders of all three kinds that the member relates to, and writes on
