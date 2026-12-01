@@ -57,7 +57,11 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipQueryService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -68,6 +72,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -99,6 +105,7 @@ class JobOrderItemHandoverServiceTest {
   @Mock private StockChangeObserver offerRatchet;
   @Mock private JobOrderService jobOrderService;
   @Mock private UserService userService;
+  @Mock private OrgUnitMembershipQueryService orgUnitMembershipQueryService;
   @Mock private OrgUnitRepository orgUnitRepository;
   @Mock private AuditService auditService;
   @Mock private JobOrderHandoverGivers givers;
@@ -173,7 +180,7 @@ class JobOrderItemHandoverServiceTest {
                 promises),
             jobOrderService,
             userService,
-            null,
+            orgUnitMembershipQueryService,
             orgUnitRepository,
             auditService,
             givers);
@@ -338,6 +345,34 @@ class JobOrderItemHandoverServiceTest {
             any(),
             eq(GIVER_ID),
             any());
+  }
+
+  /**
+   * The executing-unit snapshot records the unit the executor's Staffel lookup resolves only when
+   * it is a Staffel (REQ-DATA-013).
+   *
+   * @param kind the kind of the resolved unit
+   */
+  @ParameterizedTest
+  @EnumSource(OrgUnitKind.class)
+  void createItemHandoverRecordsOnlyAStaffelAsTheExecutingUnit(OrgUnitKind kind) {
+    OrgUnit unit = OrgUnitFixtures.unit(kind, UUID.randomUUID());
+    User executor = new User();
+    executor.setId(UUID.randomUUID());
+    when(userService.getCurrentUser()).thenReturn(Optional.of(executor));
+    when(orgUnitMembershipQueryService.findExecutingStaffelForOrder(eq(executor.getId()), any()))
+        .thenReturn(Optional.of(unit.getId()));
+    when(orgUnitRepository.findById(unit.getId())).thenReturn(Optional.of(unit));
+    when(jobOrderRepository.findById(orderId)).thenReturn(Optional.of(order));
+
+    service.createItemHandover(orderId, payload(lineId, 2));
+
+    ArgumentCaptor<JobOrderItemHandover> saved =
+        ArgumentCaptor.forClass(JobOrderItemHandover.class);
+    verify(jobOrderItemHandoverRepository).save(saved.capture());
+    assertThat(saved.getValue().getExecutingUser()).isSameAs(executor);
+    assertThat(saved.getValue().getExecutingSquadron())
+        .isSameAs(kind == OrgUnitKind.SQUADRON ? unit : null);
   }
 
   /**

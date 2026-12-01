@@ -58,14 +58,6 @@ public interface SquadronMapper {
   }
 
   /**
-   * Projects a squadron into the slim reference (id, name, shorthand) embedded in aggregate DTOs.
-   *
-   * @param entity the squadron to project; {@code null} maps to {@code null}
-   * @return the reference DTO
-   */
-  SquadronReferenceDto toReferenceDto(Squadron entity);
-
-  /**
    * Projects any {@link OrgUnit} (Staffel or Spezialkommando) into the slim {@code
    * SquadronReferenceDto} used for aggregate owner fields.
    *

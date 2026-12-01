@@ -45,6 +45,10 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderHandoverDto;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderHandoverMapper;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipQueryService;
+import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -52,6 +56,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -74,6 +80,7 @@ class JobOrderHandoverServiceTest {
   @Mock private JobOrderHandoverMapper jobOrderHandoverMapper;
   @Mock private JobOrderService jobOrderService;
   @Mock private UserService userService;
+  @Mock private OrgUnitMembershipQueryService orgUnitMembershipQueryService;
 
   @Mock
   private de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository orgUnitRepository;
@@ -124,7 +131,7 @@ class JobOrderHandoverServiceTest {
             jobOrderHandoverMapper,
             jobOrderService,
             userService,
-            null,
+            orgUnitMembershipQueryService,
             orgUnitRepository,
             auditService,
             givers);
@@ -197,6 +204,46 @@ class JobOrderHandoverServiceTest {
             any(),
             eq(GIVER_ID),
             any());
+  }
+
+  /**
+   * The executing-unit snapshot records the unit the executor's Staffel lookup resolves only when
+   * it is a Staffel (REQ-DATA-013).
+   *
+   * @param kind the kind of the resolved unit
+   */
+  @ParameterizedTest
+  @EnumSource(OrgUnitKind.class)
+  void createHandover_recordsOnlyAStaffelAsTheExecutingUnit(OrgUnitKind kind) {
+    OrgUnit unit = OrgUnitFixtures.unit(kind, UUID.randomUUID());
+    User executor = new User();
+    executor.setId(UUID.randomUUID());
+    when(userService.getCurrentUser()).thenReturn(Optional.of(executor));
+    when(orgUnitMembershipQueryService.findExecutingStaffelForOrder(eq(executor.getId()), any()))
+        .thenReturn(Optional.of(unit.getId()));
+    when(orgUnitRepository.findById(unit.getId())).thenReturn(Optional.of(unit));
+    JobOrderHandoverCreateDto createDto =
+        new JobOrderHandoverCreateDto(
+            Instant.now(),
+            GIVER_ID,
+            "HanSolo",
+            null,
+            List.of(new JobOrderHandoverItemCreateDto(inventoryId, 4.0, null, null)));
+    when(jobOrderRepository.findById(orderId)).thenReturn(Optional.of(order));
+    when(inventoryItemRepository.lockById(inventoryId)).thenReturn(Optional.of(inventoryItem));
+    lenient()
+        .when(inventoryItemRepository.findById(inventoryId))
+        .thenReturn(Optional.of(inventoryItem));
+    when(jobOrderHandoverRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+    when(jobOrderHandoverMapper.toDto(any(JobOrderHandover.class)))
+        .thenReturn(mock(JobOrderHandoverDto.class));
+
+    service.createHandover(orderId, createDto);
+
+    ArgumentCaptor<JobOrderHandover> saved = ArgumentCaptor.forClass(JobOrderHandover.class);
+    verify(jobOrderHandoverRepository).save(saved.capture());
+    assertSame(executor, saved.getValue().getExecutingUser());
+    assertSame(kind == OrgUnitKind.SQUADRON ? unit : null, saved.getValue().getExecutingSquadron());
   }
 
   /**

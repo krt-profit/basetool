@@ -228,6 +228,7 @@ import de.greluc.krt.profit.basetool.backend.notification.internal.NotificationF
 import de.greluc.krt.profit.basetool.backend.notification.internal.NotificationRetentionProperties;
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgRoleManagementSecurityService;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitCascadeService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitLabels;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipMapper;
@@ -1057,6 +1058,25 @@ class ArchitectureTest {
         .because(
             "collections are LAZY by project rule (D-20); fetch what a read needs with an"
                 + " @EntityGraph or JOIN FETCH instead of loading every owner's collection");
+  }
+
+  @Test
+  void associationsAreNeverTypedToAnOrgUnitSubclass() {
+    assertFieldFloor(
+        "associationsAreNeverTypedToAnOrgUnitSubclass",
+        TO_ONE_ASSOCIATIONS.or(TO_MANY_ASSOCIATIONS),
+        179);
+    associationsAreNeverTypedToAnOrgUnitSubclassRule().check(CLASSES);
+  }
+
+  static ArchRule associationsAreNeverTypedToAnOrgUnitSubclassRule() {
+    return fields()
+        .that(TO_ONE_ASSOCIATIONS.or(TO_MANY_ASSOCIATIONS))
+        .should(notTargetAnOrgUnitSubclass())
+        .because(
+            "resolving an association typed to a subclass narrows a base OrgUnit proxy of the same"
+                + " row and breaks == (HHH000179); type it to OrgUnit and test getKind()"
+                + " (REQ-DATA-013, ADR-0432)");
   }
 
   @Test
@@ -2618,6 +2638,35 @@ class ArchitectureTest {
           events.add(
               SimpleConditionEvent.violated(field, field.getFullName() + " is fetched EAGER"));
         }
+      }
+    };
+  }
+
+  /**
+   * The condition behind {@link #associationsAreNeverTypedToAnOrgUnitSubclass()}: neither the
+   * field's type nor one of its type arguments is a proper subclass of {@link OrgUnit}.
+   *
+   * @return the condition
+   */
+  static ArchCondition<JavaField> notTargetAnOrgUnitSubclass() {
+    return new ArchCondition<>("not target a subclass of OrgUnit") {
+      @Override
+      public void check(JavaField field, ConditionEvents events) {
+        Stream<JavaClass> typeArguments =
+            field.getType() instanceof JavaParameterizedType parameterized
+                ? parameterized.getActualTypeArguments().stream().map(JavaType::toErasure)
+                : Stream.empty();
+        Stream.concat(Stream.of(field.getRawType()), typeArguments)
+            .filter(type -> type.isAssignableTo(OrgUnit.class))
+            .filter(type -> !type.isEquivalentTo(OrgUnit.class))
+            .forEach(type ->
+                events.add(
+                    SimpleConditionEvent.violated(
+                        field,
+                        field.getFullName()
+                            + " targets "
+                            + type.getSimpleName()
+                            + ", not OrgUnit")));
       }
     };
   }

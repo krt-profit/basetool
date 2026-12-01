@@ -919,7 +919,7 @@ per-mission finance fragment renders the breakdown and an error state).
 (`OperationPayoutStatusDto`), `OperationRepository.findAllEditableReference` (status / recency
 bound), `JobOrderPageController.viewOrderDetail` (users gated to the full render). See ADR-0081.
 
-### REQ-DATA-013 — OrgUnit hierarchy rows load polymorphically, never subclass-typed (ADR-0119)
+### REQ-DATA-013 — OrgUnit hierarchy rows load polymorphically, never subclass-typed (ADR-0119, ADR-0432)
 
 A row of the single-table `OrgUnit` hierarchy (`Squadron` / `SpecialCommand` / `Bereich` /
 `Organisationsleitung`) must not be loaded through a **subclass-typed** repository or
@@ -933,14 +933,23 @@ row and breaking `==` identity within the session.
 
 Instead, load through the polymorphic `OrgUnitRepository` (`findById` / one `findAllById` batch,
 which reuses the tracked instance) and dispatch on `getKind()` — or, where the concrete subtype is
-required (an association typed `Squadron`, an `instanceof` filter), unproxy it via
+required (a `Squadron`-typed result, an `instanceof` filter), unproxy it via
 `Hibernate.unproxy(ou, OrgUnit.class)` and pattern-match; a base proxy is never `instanceof` a
 subclass, so the unproxy step is mandatory before any type test. The in-Java kind check replaces the
 subclass repository's SQL discriminator filter 1:1. Pure non-loading queries on subclass
 repositories (`existsById`, `findAllByActiveTrue` list screens, count/aggregate queries) remain
 fine.
 
-**Enforced by:** `OrgUnitStampingService.resolveOrgUnitForPickerOutputNullable` /
+No JPA association targets an `OrgUnit` subclass (ADR-0432): resolving one while the session holds
+a base-typed proxy of the same row narrows that proxy just as a subclass-typed load does, and no
+call site can rule the proxy out. The executing-Staffel snapshots of `JobOrderHandover` and
+`JobOrderItemHandover` are therefore `OrgUnit` associations; the stamping writes a unit of kind
+`SQUADRON` only, and the response keeps the `SquadronReferenceDto` shape. A job-order priority
+change, which loads every order's units as base proxies before its refresh loads the moved order's
+item handovers, emits no `HHH000179`.
+
+**Enforced by:** `ArchitectureTest.associationsAreNeverTypedToAnOrgUnitSubclass`,
+`OrgUnitStampingService.resolveOrgUnitForPickerOutputNullable` /
 `resolveOrgUnitForUnitOwnedAggregate` / `resolveOrgUnitForAdminOnBehalf`
 (one polymorphic load replacing the Squadron→SK→base probe chain),
 `RequestScopeResolver.currentSquadron`, `StaffelMembershipResolver.resolveNameSortedStaffeln`,
@@ -948,7 +957,7 @@ fine.
 de-N+1-ing the sort comparator), `JobOrderHandoverService` / `JobOrderItemHandoverService`
 (executing-Staffel stamp), with `JobOrderOrgUnitResolver` as the pre-existing canonical pattern.
 Covered by `StaffelMembershipResolverTest`, `ScopeKernelTest`,
-`OrgUnitMembershipQueryServiceTest`.
+`OrgUnitMembershipQueryServiceTest`, `JobOrderPriorityProxyNarrowingIntegrationTest`.
 
 ### REQ-DATA-014 — an external-catalogue tombstone sweep runs only on an identity-verified census (ADR-0147, ADR-0195)
 

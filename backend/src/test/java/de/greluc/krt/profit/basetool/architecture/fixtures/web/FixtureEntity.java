@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.architecture.fixtures.web;
 
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
@@ -27,8 +29,9 @@ import jakarta.persistence.ManyToOne;
 import java.util.Set;
 
 /**
- * Planted violations: an eager to-one association, an eager to-many association and a {@code
- * squadron_id} join column.
+ * Planted violations: an eager to-one association, an eager to-many association, a {@code
+ * squadron_id} join column, and a to-one and a to-many association typed to an {@code OrgUnit}
+ * subclass.
  */
 @Entity
 public class FixtureEntity {
@@ -41,4 +44,9 @@ public class FixtureEntity {
   @ManyToOne
   @JoinColumn(name = "squadron_id")
   private FixtureEntity squadron;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  private Squadron executingStaffel;
+
+  @ManyToMany private Set<SpecialCommand> commands;
 }

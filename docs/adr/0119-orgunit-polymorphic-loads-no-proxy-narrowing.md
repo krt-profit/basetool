@@ -1,6 +1,7 @@
 # ADR-0119 — Load OrgUnit hierarchy rows polymorphically; never narrow a base-typed proxy
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by
+  [ADR-0432](0432-no-association-is-typed-to-an-orgunit-subclass.md) (alternative D adopted)
 - **Date:** 2026-07-23
 - **Deciders:** @greluc
 - **Related:** REQ-DATA-013 (`docs/specs/data-persistence.md`) ·

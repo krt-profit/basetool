@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.support;
 import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures.persistedProfitArea;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Bereich;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Organisationsleitung;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
@@ -82,6 +85,26 @@ public final class OrgUnitFixtures {
     unit.setId(id);
     unit.setName(name);
     unit.setShorthand(shorthand);
+    return unit;
+  }
+
+  /**
+   * Builds an unsaved org unit of the given kind that carries an id only.
+   *
+   * @param kind the concrete kind
+   * @param id the id
+   * @return the unit, without name, shorthand or parent
+   */
+  @NotNull
+  public static OrgUnit unit(@NotNull OrgUnitKind kind, @NotNull UUID id) {
+    OrgUnit unit =
+        switch (kind) {
+          case SQUADRON -> new Squadron();
+          case SPECIAL_COMMAND -> new SpecialCommand();
+          case BEREICH -> new Bereich();
+          case ORGANISATIONSLEITUNG -> new Organisationsleitung();
+        };
+    unit.setId(id);
     return unit;
   }
 
