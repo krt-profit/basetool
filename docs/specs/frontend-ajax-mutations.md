@@ -648,13 +648,15 @@ selects save on `change` through `krtFetch.write` with the row `version` (no sav
 conflicts through the shared reload-confirm. And
 **notification-rules** dropped its `location.reload()` after save / delete: it re-swaps its
 `admin/notification-rules :: rules` table fragment (`?fragment=rules`) instead (REQ-NOTIF-007).
-Neither page takes part in the live multi-user sync — no admin catalogue page does, except the org
-structure.
+Neither page takes part in the live multi-user sync. Of the admin pages above, the P4K import page
+joins the `catalogue-admin` room and the sync reports page the `admin-dashboard` room; the room
+table of REQ-FE-015 lists every admin page that joins one.
 
 The **exchange registry** page (`/admin/exchange-clients`, REQ-XCH-003) follows the same shape: every
 register, edit, suspend, activate and switch re-swaps its `admin/exchange-clients :: registry`
 fragment (`?fragment=registry`), which holds the global switch and the client table, so the switch,
-each row's status and its echoed `data-version` move together. It joins no peer sync either.
+each row's status and its echoed `data-version` move together. It joins the `exchange-clients`
+room of REQ-FE-015, so a peer admin's change re-pulls the same fragment.
 
 The member's **connected applications** page (`/connected-apps`, REQ-XCH-032) re-swaps its
 `connected-apps :: apps` fragment after either disconnect. It shows only the member's own
@@ -1370,14 +1372,14 @@ is the same either way. Covered topics and their section whitelists:
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------|
 | `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation                                                   | yes           | `GET /api/v1/missions/{id}`                                                                           |
 | `operation:{id}`         | overview, missions, payout, finance                                                                                           | no            | `GET /api/v1/operations/{id}`                                                                         |
-| `order:{id}`             | header, kpi, materials, aggregated, items, item-stock, handovers, item-handovers, item-handover-lines, blueprint-owners, assignees | no            | `GET /api/v1/orders/{id}` (a requesting-owner is admitted; their re-fetches stay redacted)            |
+| `order:{id}`             | header, actions, dialogs, kpi, materials, aggregated, items, item-stock, handovers, item-handovers, item-handover-lines, blueprint-owners, assignees, participations, money | no            | `GET /api/v1/orders/{id}` (a requesting-owner is admitted; their re-fetches stay redacted)            |
 | `orders` (global queue)  | queue, demand (the cross-order material demand, REQ-ORDERS-034)                                                               | no            | capabilities `canViewOrderWorkspace` (requesters are refused)                                         |
-| `refinery-order:{id}`    | order, store                                                                                                                  | no            | `GET /api/v1/refinery-orders/{id}`                                                                    |
+| `refinery-order:{id}`    | order, store, deleted (server-only: the relay drops it from a browser's frame)                                                | no            | `GET /api/v1/refinery-orders/{id}`                                                                    |
 | `bank:{accountId}`       | account, bookings, chart                                                                                                      | no            | the page's own read first — the staff account page asks for the staff read (`fallbackFirst`), the org-unit page gets the org-unit read — then the other; refused only when both explicitly deny |
 | `bank` (staff-global)    | grid, requestQueue, manage, grants                                                                                            | no            | `ROLE_BANK_EMPLOYEE` or `ROLE_BANK_MANAGEMENT` (local check)                                          |
 | `orgunit-bank` (global)  | orgUnitBank, orgUnitBankSettings                                                                                              | no            | member-or-above (the `/org-unit-bank` page gate, local check)                                         |
 | `materialboard` (global) | board, requests                                                                                                               | no            | authenticated                                                                                         |
-| `inventory` (global)     | stock                                                                                                                         | no            | authenticated (every viewer re-fetches its own owner/org-unit-scoped view)                            |
+| `inventory` (global)     | stock, stock-levels (the minimum stock levels, REQ-INV-068)                                                                   | no            | authenticated (every viewer re-fetches its own owner/org-unit-scoped view)                            |
 | `missions` (global list) | list                                                                                                                          | no            | authenticated (the `/missions` list gate; each viewer re-pulls its own scoped, peer-redacted page)    |
 | `refinery` (global)      | queue                                                                                                                         | no            | authenticated (the `/refinery-orders` list gate; the `onlyMine` filter is applied per viewer)         |
 | `members` (global)       | roster                                                                                                                        | no            | `ROLE_ADMIN` (local check — the `/members` class-level page gate)                                     |
@@ -1392,6 +1394,10 @@ is the same either way. Covered topics and their section whitelists:
 | `blueprints:{userId}`    | list                                                                                                                          | no            | the member whose id it is, and nobody else (local check against the socket's subject, fails closed)   |
 | `catalogue` (global) | catalogue | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007) |
 | `catalogue-admin` (global) | starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016) | no | `ROLE_ADMIN` (local check; the backend publishes it after an admin's link, visibility, obtainability or storage-place change, after a review resolution and after an APPLY) |
+| `patch-change` (global) | history (the admin patch-change page's history and its form's previous values, REQ-PATCH-008, and the member's admin tab „Home Location", REQ-PATCH-022) | no | `ROLE_ADMIN` (local check; the backend publishes it after a trigger or a label correction, REQ-PATCH-008, and after a relocation or an early end of the home-location phase, REQ-PATCH-029) |
+| `supply-needs` (global) | needs, mine, stats (`/supply/needs`, `/supply/donations/mine` and `/supply/stats`, REQ-SUP-018) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
+| `supply-donations:{orgUnitId}` | donations (`/supply/donations/incoming` of one receiving unit, REQ-SUP-018) | no | `GET /api/v1/supply/donations?orgUnitId={orgUnitId}&size=1` (the unit's donation list, which only its managers and the governing leadership read) |
+| `purchasing-deals` (global) | deals (`/purchasing/deals`, the deal page, `/purchasing/partners` and `/purchasing/delegates`, REQ-PUR-027) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
 
 Mission template lifecycle changes publish the `list` invalidation after commit. The editor stays
 outside the refreshed section so a peer change preserves its draft and revision (REQ-MISSION-035).
