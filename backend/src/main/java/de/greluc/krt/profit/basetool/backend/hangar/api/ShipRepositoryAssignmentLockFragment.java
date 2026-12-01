@@ -34,7 +34,8 @@ public interface ShipRepositoryAssignmentLockFragment {
    * comes second waits for the write.
    *
    * <p>The lock compares no version of a ship the persistence context holds; a ship it held from
-   * before the lock is reread, so its type, owner and origin are the committed ones.
+   * before the lock is reread, so its type, owner and origin are the committed ones. The reread
+   * drops unsaved changes, so a caller must not have changed the ship in its transaction.
    *
    * @param id the ship's id
    * @return the ship, locked in share mode for this transaction, or empty when it does not exist
