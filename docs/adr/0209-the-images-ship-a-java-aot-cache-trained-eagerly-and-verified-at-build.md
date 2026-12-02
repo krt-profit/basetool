@@ -243,10 +243,12 @@ created at run time: Tomcat's `ParallelWebappClassLoader`, whose static initiali
 warning, and Spring Boot's `TomcatEmbeddedWebappClassLoader` below it. A twenty-line probe shows it
 on the image's Temurin 27.0.1.1+4 and on Temurin 27+35: under the cache even
 `new URLClassLoader(…)` reports itself not parallel capable; without a cache, with a cache created
-with `-XX:-AOTClassLinking`, and on JDK 25 with a cache, it does. The JDK change that AOT-initializes
-these classes is most likely JDK-8350550 (JDK 26). Reported upstream as
-[adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597), tracked
-in #3893.
+with `-XX:-AOTClassLinking`, and on JDK 25 with a cache, it does. The OpenJDK bug is
+[JDK-8398809](https://bugs.openjdk.org/browse/JDK-8398809) (hotspot/runtime, a regression), reported
+through [adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597) and
+tracked in #3893. Oracle's triage found JDK 26+16 unaffected and 26+17 affected — the first build
+with JDK-8350550 (*Preload classes from AOT cache during VM bootstrap*) — and 28-ea+25 still
+affected, so moving to JDK 28 does not remove it either.
 
 **The effect** is a coarser lock: the embedded webapp class loader, the context class loader of
 every request thread, takes its own monitor for each load instead of a per-class lock, so loads
