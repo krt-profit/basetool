@@ -43,6 +43,9 @@ public final class P4kRetirementJpql {
   public static final String LISTED_BLUEPRINT =
       " b.p4kDeletedAt IS NULL AND b.p4kHiddenAt IS NULL ";
 
+  /** The shop aliased {@code s} is neither swept nor hidden. */
+  public static final String LISTED_SHOP = " s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL ";
+
   /** Non-instantiable constant holder. */
   private P4kRetirementJpql() {}
 }
