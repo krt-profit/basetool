@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.HandleAnonymisation;
+import de.greluc.krt.profit.basetool.backend.kernel.HandleScrubber;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
@@ -99,6 +100,7 @@ class JobOrderMoneyPrivacyIntegrationTest {
   private UUID unitless;
   private String unitlessName;
   private UUID survivor;
+  private String survivorName;
   private UUID createdOrder;
 
   @BeforeEach
@@ -114,7 +116,8 @@ class JobOrderMoneyPrivacyIntegrationTest {
       writer = member("money-writer-" + tag);
       unitlessName = "money-linked-" + tag;
       unitless = account(unitlessName).getId();
-      survivor = account("money-survivor-" + tag).getId();
+      survivorName = "money-survivor-" + tag;
+      survivor = account(survivorName).getId();
     });
   }
 
@@ -197,6 +200,8 @@ class JobOrderMoneyPrivacyIntegrationTest {
   void clean() {
     transactions.executeWithoutResult(_ -> {
       if (createdOrder != null) {
+        jdbc.update(
+            "DELETE FROM job_order_money_correction_entry WHERE order_id = ?", createdOrder);
         jdbc.update("DELETE FROM job_order_money_operation WHERE order_id = ?", createdOrder);
         jdbc.update("DELETE FROM notification WHERE entity_id = ?", createdOrder);
         jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", createdOrder);
@@ -355,6 +360,44 @@ class JobOrderMoneyPrivacyIntegrationTest {
     JsonNode operation = singleExportRow(export, "jobOrderMoneyOperations");
     assertThat(operation.path("operation_id").asString()).isEqualTo(ownOperation.toString());
     assertThat(operation.path("amount").asString()).isEqualTo("9007199254740993");
+  }
+
+  @Test
+  void correctionReasonIsExportedScrubbedToItsAuthorAndWithheldFromTheHolder() throws Exception {
+    UUID order = createOrder();
+    UUID original = UUID.randomUUID();
+    String holder = provisionFor(order, original, "4000000", survivor);
+    UUID correction = UUID.randomUUID();
+    mvc.perform(
+            post("/api/v1/orders/{id}/money/corrections", order)
+                .with(writer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of(
+                            "operationId",
+                            correction,
+                            "entries",
+                            List.of(Map.of("originalOperationId", original, "amount", "3000000")),
+                            "holderVersions",
+                            Map.of(holder, 1),
+                            "reason",
+                            "Only three million reached " + survivorName + "."))))
+        .andExpect(status().isOk());
+
+    JsonNode authored = singleExportRow(exportFor(writer), "jobOrderMoneyCorrections");
+    assertThat(authored.path("correction_operation_id").asString())
+        .isEqualTo(correction.toString());
+    assertThat(authored.path("correction_reason").asString())
+        .contains("three million", HandleScrubber.REPLACEMENT)
+        .doesNotContain(survivorName);
+
+    JsonNode holderExport = exportFor(survivor);
+    JsonNode concerning = singleExportRow(holderExport, "jobOrderMoneyCorrections");
+    assertThat(concerning.path("correction_operation_id").asString())
+        .isEqualTo(correction.toString());
+    assertThat(concerning.path("correction_reason").isNull()).isTrue();
+    assertThat(holderExport.toString()).doesNotContain("three million");
   }
 
   @Test

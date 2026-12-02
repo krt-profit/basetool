@@ -5032,8 +5032,10 @@ Preparing third-party name scrubbing reads only user identifiers and the four su
 entities; the subject's protected spellings and all third-party redaction remain identical.
 
 The aUEC export includes the subject's holder links and related identity history, directly related
-money operations and corrections, requester designations and recorded target amendments. A corrected
-payee is associated with their payment. The wrongly selected account can receive its own identity
+money operations and corrections, requester designations and recorded target amendments. A
+correction carries its reason (REQ-ORDERS-062) only in the export of the member who recorded it,
+scrubbed like other free text; a member the correction concerns does not receive another member's
+reason. A corrected payee is associated with their payment. The wrongly selected account can receive its own identity
 record without receiving the payment through that link. The [aUEC contract](orders-auec.md) owns
 participant-visible history.
 The [planned Bank coupling](orders-auec-bank.md) owns later Bank access rules.

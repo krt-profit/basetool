@@ -265,7 +265,8 @@ correcting member gives, which is mandatory, at most 1,000 characters and stored
 surrounding whitespace. Every reader of the order history sees the reason beside the correction,
 on both orders of a cross-order correction. A replay of the same correction must repeat its reason.
 The reason is free text, so it stays out of the audit details and the notifications. The admin
-person search covers it (REQ-SEC-060). A correction the system books itself, such as the
+person search covers it (REQ-SEC-060), and the personal data export carries it, scrubbed, to the
+member who recorded the correction only (REQ-SEC-058). A correction the system books itself, such as the
 consequence of a Bank reversal, has no reason. A data correction performs no
 in-game refund; an actual refund is its own movement. A correct original provision followed by
 real loss/other use is a distinct shortage/holding reduction, retaining past provision.
@@ -297,7 +298,9 @@ invalid-responsibility gate applies even to correction and settlement.
 correction cases, replay, linked commitment credit, retained provision after loss and reciprocal
 correction with a dependent local movement. Its `correctionRecordsItsReasonAndRefusesOneWithout`
 covers the blank, overlong and replayed reason and the audit details. The reciprocal case checks
-the reason on the other order. `OrdersDetailPatternRenderTest` checks the required, length-bound
+the reason on the other order. `JobOrderMoneyPrivacyIntegrationTest` checks that the export
+carries the scrubbed reason to its author and withholds it from the holder.
+`OrdersDetailPatternRenderTest` checks the required, length-bound
 dialog field and the escaped reason in the history; `JobOrderMoneyE2eTest` records a reason on a
 local and on a cross-order correction and reads it in the history of both orders.
 `JobOrderMoneyPrivacyIntegrationTest` contains the holder maintenance and history cases.

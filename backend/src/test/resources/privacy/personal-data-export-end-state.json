@@ -982,7 +982,8 @@
       "credit" : null,
       "attribution_removed" : false,
       "remove_attribution_requested" : false,
-      "recorded_at" : "<instant>"
+      "recorded_at" : "<instant>",
+      "correction_reason" : null
     } ],
     "truncated" : false
   }, {

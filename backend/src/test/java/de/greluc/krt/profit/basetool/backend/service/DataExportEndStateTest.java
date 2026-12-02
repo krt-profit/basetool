@@ -941,14 +941,16 @@ class DataExportEndStateTest {
         """
         INSERT INTO job_order_money_operation
             (id, order_id, operation_id, holder_id, actor_id, selection_kind,
-             bank_handling, amount, recorded_at, kind)
-        VALUES (?, ?, ?, ?, ?, 'EXISTING', false, 0, now() + interval '3 seconds', 'CORRECTION')
+             bank_handling, amount, recorded_at, kind, correction_reason)
+        VALUES (?, ?, ?, ?, ?, 'EXISTING', false, 0, now() + interval '3 seconds', 'CORRECTION',
+                ?)
         """,
         UUID.randomUUID(),
         orderId,
         correctionId,
         holderId,
-        other.getId());
+        other.getId(),
+        "Korrigiert nach Hinweis von " + OTHER);
     jdbc.update(
         """
         INSERT INTO job_order_money_correction_entry
