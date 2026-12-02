@@ -615,15 +615,14 @@ class OrdersDetailPatternRenderTest {
             eq("/api/v1/orders/{id}/money"), eq(JobOrderMoneyView.class), eq(order)))
         .thenReturn(money);
 
-    String html = fragment(order, "money");
-
-    assertThat(html)
+    assertThat(fragment(order, "money"))
         .contains(
             "data-testid=\"order-money-history-correction-reason\"",
             "Grund: Im Spiel waren es &lt;400.000&gt; aUEC")
-        .containsPattern("name=\"reason\"[^>]*required[^>]*maxlength=\"1000\"")
-        .contains("Grund der Korrektur")
         .doesNotContain("<400.000>");
+    assertThat(render(order, "ROLE_KRT_MEMBER"))
+        .containsPattern("name=\"reason\"[^>]*required[^>]*maxlength=\"1000\"")
+        .contains(">Grund der Korrektur<");
   }
 
   /** A cancelled order retains its recorded handover without an active fulfillment action. */

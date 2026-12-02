@@ -323,7 +323,9 @@ export function bindMoneyCorrection(root, recovery) {
         fields.disabled = true;
         try {
             const recorded = { ...terms, reason: why };
-            if (await recovery.submit({ command: 'corrections', terms: recorded }, event.submitter)) {
+            if (
+                await recovery.submit({ command: 'corrections', terms: recorded }, event.submitter)
+            ) {
                 krtModal.close(modalId);
                 preview.reset();
             }
