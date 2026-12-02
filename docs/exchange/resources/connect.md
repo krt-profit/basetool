@@ -13,7 +13,7 @@ No parameters. The answer is a
 | --- | --- |
 | `apiVersion` | `1.<minor>`; `1.0` today. |
 | `capabilities` | The scopes that both the token and the client registry grant, sorted. A route whose scope is missing answers `403 SCOPE_MISSING`. |
-| `installationId` | Opaque id of this installation — the value `removedBy.installationId` carries on a tombstone this installation caused. Absent when the server could not look it up. |
+| `installationId` | Opaque id of this installation — the value `removedBy.installationId` carries on a tombstone this installation caused. Absent only when the server's lookup failed; a refused lookup answers the refusal instead of a document (below). |
 | `limits.batchMaxOps` | The largest change set: 500 ops. |
 | `limits.requestsPerMinute` | Present only when the registry sets this client's own per-member limit; the default is in the [sync guide](../sync-guide.md#rate-limits-quota-and-back-off). |
 | `limits.writesPerDay` | Present only when the registry sets this client's own daily write quota. |
@@ -37,10 +37,12 @@ Read it at the start of every session. Offer only the features whose scopes are 
 store `installationId`, and tell the member to update when your version is below
 `minClientVersion` — the gateway refuses such a release with `403 CLIENT_VERSION_UNSUPPORTED` anyway.
 
-When the Basetool refuses the installation lookup because the client was just suspended or
+When the Basetool refuses the installation lookup, the service document is not sent: the answer is
+that refusal, with its code from the [error registry](../errors.md). The member may not have
+accepted the current terms of use (`403 TERMS_NOT_ACCEPTED`: ask them to open the Basetool and
+accept them), may still await approval or hold no role; or the client was just suspended or
 disconnected, or the exchange switched off — a change the gateway's registry cache has not seen
-yet — the service document is not sent: the answer is that refusal, with the code the gateway uses
-for it, such as `403 CLIENT_SUSPENDED` ([errors](../errors.md)).
+yet — answered with the code the gateway uses for it, such as `403 CLIENT_SUSPENDED`.
 
 ## Label the installation — `POST /exchange/v1/me/installation`
 

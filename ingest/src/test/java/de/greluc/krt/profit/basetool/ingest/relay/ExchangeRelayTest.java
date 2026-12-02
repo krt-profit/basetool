@@ -270,9 +270,16 @@ class ExchangeRelayTest {
     assertThat(ExchangeRelay.retryAfterSeconds("REGISTRY_UNAVAILABLE")).isEqualTo("30");
     assertThat(ExchangeRelay.retryAfterSeconds("CLIENT_SUSPENDED")).isNull();
     assertThat(ExchangeRelay.retryAfterSeconds(null)).isNull();
-    assertThat(ExchangeRelay.isGateCode("CLIENT_SUSPENDED")).isTrue();
-    assertThat(ExchangeRelay.isGateCode("NOT_PERMITTED")).isFalse();
-    assertThat(ExchangeRelay.isGateCode(null)).isFalse();
+  }
+
+  @Test
+  void aRefusalPassesThroughWithAGateCodeOrAContractCodeButNotAsARelayFailure() {
+    assertThat(ExchangeRelay.passesThrough("CLIENT_SUSPENDED")).isTrue();
+    assertThat(ExchangeRelay.passesThrough("TERMS_NOT_ACCEPTED")).isTrue();
+    assertThat(ExchangeRelay.passesThrough("NOT_PERMITTED")).isTrue();
+    assertThat(ExchangeRelay.passesThrough(ExchangeRelay.RELAY_FAILED)).isFalse();
+    assertThat(ExchangeRelay.passesThrough("ACCESS_DENIED")).isFalse();
+    assertThat(ExchangeRelay.passesThrough(null)).isFalse();
   }
 
   @Test
