@@ -43,8 +43,8 @@ public interface StockItemCatalogue {
       @Nullable String search, @NotNull Pageable pageable);
 
   /**
-   * Pages the game items the Lager books through their type alone, those no active blueprint
-   * produces, optionally filtered by name (ADR-0372).
+   * Pages the game items the Lager books through their stocked item group alone, those no active
+   * blueprint produces, optionally filtered by name (ADR-0372).
    *
    * @param search case-insensitive name substring, or {@code null}/blank for no filter
    * @param pageable page request (whitelisted {@code name} / {@code id} sort)
@@ -55,13 +55,14 @@ public interface StockItemCatalogue {
       @Nullable String search, @NotNull Pageable pageable);
 
   /**
-   * Tells whether the Lager books an item through its type, regardless of any blueprint
-   * (REQ-INV-029).
+   * Tells whether the Lager books an item through its stocked item group, regardless of any
+   * blueprint (REQ-INV-029): by its type and sub-type, and for a turret by a listed shop's item
+   * list as well.
    *
-   * @param item the catalogue item
-   * @return {@code true} when a stocked item group covers the item's type and sub-type
+   * @param item the catalogue item, already stored
+   * @return {@code true} when a stocked item group covers the item
    */
-  boolean isStockedByType(@NotNull GameItem item);
+  boolean isStockedByGroup(@NotNull GameItem item);
 
   /**
    * Pages the game items orderable as job-order item lines, optionally filtered by name.

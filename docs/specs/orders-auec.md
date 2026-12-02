@@ -113,7 +113,9 @@ movements and returns.
 Only the responsible unit and supporting Staffeln may give amount commitments, one current
 commitment per unit and order. Overall responsibility is not an extra commitment. Personal
 commitments do not exist. Commitments attach to the shared participation model; no second
-enrolment is introduced.
+enrolment is introduced. Recording or revising a commitment makes its recorder an assignee of the
+order ([REQ-ORDERS-080](orders-assignee-notes.md)); that entry is neither an attribution nor a
+personal commitment.
 
 An explicitly attributed new provision reduces the selected unit's outstanding commitment once.
 Do not infer attribution from the holder, recorder or their membership. Credit only the
@@ -609,6 +611,8 @@ every participant.
 - [ ] A peer change and a real 409 preserve an open input; unrelated sections continue refreshing.
 - [ ] All admitted requester/helper/holder/payee rooms receive permitted refreshes, with current access checks.
 - [ ] A completed order with residual money or Bank clarification still shows those facts.
+- [ ] Two equal provisions by different holders appear as distinct originals in the correction dialog.
+- [ ] Opening a correction shows no error while its entries are unchanged.
 
 **Enforced by:** `JobOrderMoneyE2eTest` contains Bank-free recovery, live draft, holder maintenance,
 recipient correction and reassignment journeys. `testOrdersMoneyBankJs` pins the account suggestion
@@ -620,6 +624,15 @@ per-operation Bank choice. Account-only deposits, authorisation and delivery use
 provision and movement forms. Settlement uses the same movement dialog. A factual correction or
 an eligible repair starts from history and previews the affected money before saving. Identity
 maintenance uses the relevant holder or recipient row.
+
+The two entry points "aUEC bereitstellen" (the primary action) and "Geld bewegen" head the money
+summary, apart from its figures. Holder, Bank-holding, recipient, Bank-attempt, history, identity
+and money-commitment lists share one row layout: name or operation with its facts, then amount, actions and
+time in columns that line up within the list. The overview marks only a party without a Basetool
+account; the dialogs' party choices still name both kinds. The correction dialog names each
+selectable original by its time, operation and parties, so two equal amounts stay distinguishable,
+and offers removing an entry only while it holds more than one. It previews nothing while every
+entry still repeats its original.
 
 ### REQ-ORDERS-068 — Both operating modes have verifiable end-to-end evidence
 

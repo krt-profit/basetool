@@ -453,6 +453,33 @@ class ItemReconciliationServiceTest {
   }
 
   @Test
+  void aNameRuleTwinFiledAsClothingByAnotherMakerMergesIntoAnArmorRowWithAP4kManufacturer() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    twin.setKind(GameItemKind.CLOTHING);
+    twin.setManufacturer(manufacturer());
+    Manufacturer hardin = manufacturer();
+    GameItem target = item(GameItemSourceSystem.P4K);
+    target.setP4kUuid(UUID.randomUUID());
+    target.setKind(GameItemKind.ARMOR);
+    target.setManufacturer(hardin);
+    target.setP4kManufacturer(hardin);
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+    when(redirects.snapshot(twin.getId(), target.getId())).thenReturn("{}");
+
+    assertThat(
+            service()
+                .mergeUexTwin(
+                    pair(twin, target, UexItemTwinRule.UNIQUE_NAME), census(92), UUID.randomUUID()))
+        .isTrue();
+
+    assertThat(target.getUexItemId()).isEqualTo(92);
+    assertThat(target.getKind()).isEqualTo(GameItemKind.ARMOR);
+    assertThat(target.getManufacturer()).isSameAs(hardin);
+    verify(items).delete(twin);
+  }
+
+  @Test
   void aTwinIsNotMergedIntoARowThatIsNoGameRow() {
     GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
     twin.setUexItemId(92);

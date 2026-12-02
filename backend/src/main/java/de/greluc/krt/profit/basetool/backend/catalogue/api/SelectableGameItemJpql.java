@@ -27,14 +27,17 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 public final class SelectableGameItemJpql {
 
   /**
-   * The game item aliased {@code gi} is listed by the P4K, not hidden as unobtainable, and still
-   * listed by some source.
+   * The game item aliased {@code gi} is listed by the P4K, not hidden as unobtainable, and not
+   * dropped by every source: the P4K matched it, the SC Wiki lists it, UEX lists it under a live
+   * id, or neither the SC Wiki nor UEX stamped a deletion.
    */
   public static final String SELECTABLE_ITEM =
       P4kRetirementJpql.LISTED_ITEM
           + "AND gi.unobtainableSince IS NULL "
-          + "AND (gi.p4kUuid IS NOT NULL OR gi.scwikiDeletedAt IS NULL"
-          + " OR (gi.uexItemId IS NOT NULL AND gi.uexDeletedAt IS NULL)) ";
+          + "AND (gi.p4kUuid IS NOT NULL"
+          + " OR (gi.scwikiSyncedAt IS NOT NULL AND gi.scwikiDeletedAt IS NULL)"
+          + " OR (gi.uexItemId IS NOT NULL AND gi.uexDeletedAt IS NULL)"
+          + " OR (gi.scwikiDeletedAt IS NULL AND gi.uexDeletedAt IS NULL)) ";
 
   /** Non-instantiable constant holder. */
   private SelectableGameItemJpql() {}

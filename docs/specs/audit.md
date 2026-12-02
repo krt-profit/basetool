@@ -148,6 +148,8 @@ web, naming its client (REQ-AUDIT-005):
   Cancellation and reopening record `JOB_ORDER_STATUS_CHANGED` with the previous and next states.
   Active Staffel support starts with `JOB_ORDER_PARTICIPATION_ENROLLED` and ends with
   `JOB_ORDER_PARTICIPATION_ENDED`, with safe participation and unit ids and a bounded reason.
+  Support a new assignee's one eligible Staffel starts automatically records
+  `JOB_ORDER_PARTICIPATION_AUTO_ENROLLED` instead, the assignee as target user (REQ-ORDERS-080).
   An accepted money provision records `JOB_ORDER_MONEY_PROVIDED` in the same transaction as the
   durable operation, with its logical operation ID and exact amount. Linked provision and
   movement also correlate the decision to the exact attempt. The deciding employee is the actor
@@ -178,6 +180,10 @@ web, naming its client (REQ-AUDIT-005):
   `JOB_ORDER_ASSIGNEE_ADDED` / `_REMOVED`, also when the assignee reads the order anyway as a member
   of the Profit hierarchy; the assignee is the
   target user, and the details carry only `assignee=<id>` — no handle, unit name or free text.
+  An assignee that money on an aUEC order made automatically (REQ-ORDERS-080) records
+  `JOB_ORDER_ASSIGNEE_AUTO_ADDED` instead, the details carrying `assignee=<id>`, the bounded
+  `cause` (`BANK_DEPOSIT`, `MONEY_COMMITMENT`) and `external`; the actor is the Bank employee whose
+  decision posted the deposit, or the commitment's recorder.
   A member's create of an aUEC order through a connected application records
   `JOB_ORDER_CREATED_VIA_CLIENT` instead of `JOB_ORDER_CREATED`, one row per create, with
   `requestingOrgUnit`, `responsibleOrgUnit` (each `id(KIND)`) and `target`, and the client in
@@ -1214,7 +1220,8 @@ An actual active-to-ended Staffel participation is recorded once as
 `JOB_ORDER_PARTICIPATION_ENDED`, including when it has no open promise. Details carry the
 participation and unit identities and the applicable reason `UNIT_INELIGIBLE`, `WITHDRAWN` or
 `BECAME_RESPONSIBLE`. Explicit enrolment and first-promise enrolment record
-`JOB_ORDER_PARTICIPATION_ENROLLED`. Existing contribution facts survive the participation
+`JOB_ORDER_PARTICIPATION_ENROLLED`; the enrolment that follows a new assignee records
+`JOB_ORDER_PARTICIPATION_AUTO_ENROLLED` with reason `NEW_ASSIGNEE`. Existing contribution facts survive the participation
 transition. Replayed maintenance adds no second ending event.
 Responsibility transfer uses `JOB_ORDER_REASSIGNED`, preserving from/to identities and whether the
 original Profit boundary remains unknown, plus the observed valid `profitOrgUnit` identity.

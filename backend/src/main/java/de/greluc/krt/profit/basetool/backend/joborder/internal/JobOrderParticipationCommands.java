@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +53,8 @@ class JobOrderParticipationCommands {
   /** The action that starts a Staffel participation. */
   enum Enrollment {
     EXPLICIT,
-    FIRST_PROMISE
+    FIRST_PROMISE,
+    NEW_ASSIGNEE
   }
 
   /**
@@ -65,6 +67,24 @@ class JobOrderParticipationCommands {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public JobOrderParticipation enroll(JobOrder order, OrgUnit staffel, Enrollment action) {
+    return start(order, staffel, action, null).participation();
+  }
+
+  /**
+   * Starts support because a new assignee belongs to the Staffel (REQ-ORDERS-080).
+   *
+   * @param order the locked active order with a valid responsibility
+   * @param staffel the one eligible Staffel of the assignee
+   * @param assigneeId the new assignee, recorded as the audit target
+   * @return {@code true} when this call started the support, {@code false} when it was active
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean enrollForAssignee(JobOrder order, OrgUnit staffel, UUID assigneeId) {
+    return start(order, staffel, Enrollment.NEW_ASSIGNEE, assigneeId).started();
+  }
+
+  private Start start(
+      JobOrder order, OrgUnit staffel, Enrollment action, @Nullable UUID assigneeId) {
     materialPromises.lockParticipation(order.getId(), staffel.getId());
     var participation =
         participations
@@ -76,25 +96,30 @@ class JobOrderParticipationCommands {
               return fresh;
             });
     if (participation.isActive()) {
-      return participation;
+      return new Start(participation, false);
     }
     participation.setActive(true);
     JobOrderParticipation active =
         participation.isNew() ? participations.save(participation) : participation;
     audit.record(
-        JobOrderAuditEventType.JOB_ORDER_PARTICIPATION_ENROLLED,
+        action == Enrollment.NEW_ASSIGNEE
+            ? JobOrderAuditEventType.JOB_ORDER_PARTICIPATION_AUTO_ENROLLED
+            : JobOrderAuditEventType.JOB_ORDER_PARTICIPATION_ENROLLED,
         order.getId(),
         JobOrderAuditLabel.of(order),
-        null,
+        assigneeId,
         AuditDetails.of("participation", active.getId())
             .with("claimingOrgUnit", staffel.getId())
             .with("reason", action.name()));
-    if (action == Enrollment.EXPLICIT) {
+    if (action != Enrollment.FIRST_PROMISE) {
       effects.participationChanged(
           order, staffel.getId(), JobOrderChangeEffects.ParticipationChange.ENROLLED);
     }
-    return active;
+    return new Start(active, true);
   }
+
+  /** The active participation and whether the call activated it. */
+  private record Start(JobOrderParticipation participation, boolean started) {}
 
   /**
    * Removes a new responsible Staffel from active support while retaining its contribution lines.

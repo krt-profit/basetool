@@ -35,8 +35,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
 /**
- * The shared lookup that refuses a P4K-retired or an unobtainable game item on a write
- * (REQ-P4K-013, REQ-P4K-048).
+ * The shared lookup that refuses a P4K-retired, an unobtainable or a sourceless game item on a
+ * write (REQ-P4K-013, REQ-P4K-048, REQ-P4K-057).
  */
 @ExtendWith(MockitoExtension.class)
 class SelectableGameItemsTest {
@@ -126,6 +126,36 @@ class SelectableGameItemsTest {
     assertThat(item.isWithoutSource()).isTrue();
     assertThatThrownBy(() -> lookup.requireSelectable(item))
         .isInstanceOf(RetiredGameItemException.class);
+  }
+
+  @Test
+  void aUexOnlyItemWhoseListingUexDeletedIsRefused() {
+    GameItem item = item();
+    item.setUexItemId(4495);
+    item.setUexDeletedAt(Instant.now());
+
+    assertThat(item.isWithoutSource()).isTrue();
+    assertThatThrownBy(() -> lookup.requireSelectable(item))
+        .isInstanceOf(RetiredGameItemException.class);
+  }
+
+  @Test
+  void anItemTheWikiListsStaysSelectableAfterUexDroppedIt() {
+    GameItem item = item();
+    item.setScwikiSyncedAt(Instant.now());
+    item.setUexItemId(4496);
+    item.setUexDeletedAt(Instant.now());
+
+    assertThat(item.isWithoutSource()).isFalse();
+    assertThat(lookup.requireSelectable(item)).isSameAs(item);
+  }
+
+  @Test
+  void anItemNoSourceStampedAsDeletedStaysSelectable() {
+    GameItem item = item();
+
+    assertThat(item.isWithoutSource()).isFalse();
+    assertThat(lookup.requireSelectable(item)).isSameAs(item);
   }
 
   @Test

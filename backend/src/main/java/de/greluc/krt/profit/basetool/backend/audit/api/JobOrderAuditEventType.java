@@ -122,6 +122,12 @@ public enum JobOrderAuditEventType implements AuditEventType {
    * ending the read visibility the entry granted (REQ-ORDERS-047).
    */
   JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED,
+  /**
+   * A user became an assignee automatically through money they brought to an aUEC order: a
+   * Kartellbank deposit the Bank posted, or a unit's money commitment they recorded
+   * (REQ-ORDERS-080); the details carry the cause and whether the assignee is external.
+   */
+  JOB_ORDER_ASSIGNEE_AUTO_ADDED,
   /** A material requirement bucket was unlinked from a job order. */
   JOB_ORDER_MATERIAL_UNLINKED,
   /** A single inventory row was detached from a job order. */
@@ -143,6 +149,11 @@ public enum JobOrderAuditEventType implements AuditEventType {
   JOB_ORDER_CLAIM_WITHDRAWN,
   /** A Staffel began active support for a job order. */
   JOB_ORDER_PARTICIPATION_ENROLLED,
+  /**
+   * A Staffel began active support automatically because a new assignee is a member of it and of no
+   * other Staffel that may support the order (REQ-ORDERS-080); the assignee is the target user.
+   */
+  JOB_ORDER_PARTICIPATION_AUTO_ENROLLED,
   /** An active supporting participation ended. */
   JOB_ORDER_PARTICIPATION_ENDED,
   /** A quality tier was added to the catalogue (REQ-ORDERS-036). */

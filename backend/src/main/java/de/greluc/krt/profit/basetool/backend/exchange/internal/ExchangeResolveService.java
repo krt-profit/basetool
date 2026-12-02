@@ -60,6 +60,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -377,7 +378,8 @@ public class ExchangeResolveService {
   }
 
   /**
-   * Builds the item catalogue from one query over every key the references carry.
+   * Builds the item catalogue from one query over every key the references carry; under each key an
+   * item the P4K retired counts only when no listed item carries the key.
    *
    * @param refs the references
    * @return the catalogue
@@ -400,6 +402,7 @@ public class ExchangeResolveService {
     Map<Integer, Set<Entry>> byUexId = new HashMap<>();
     Map<String, Set<Entry>> byName = new HashMap<>();
     Map<String, Set<Entry>> byLocKey = new HashMap<>();
+    Set<Entry> retired = new HashSet<>();
     if (!(ids.isEmpty()
         && classNames.isEmpty()
         && guids.isEmpty()
@@ -415,6 +418,9 @@ public class ExchangeResolveService {
               orElse(names, NO_TEXT),
               orElse(locKeys, NO_TEXT))) {
         Entry entry = new Entry(row.id().toString(), ExchangeNames.cut(row.name()));
+        if (row.retired()) {
+          retired.add(entry);
+        }
         add(byId, row.id(), entry);
         add(byScRecord, lower(row.className()), entry);
         add(byScGuid, row.externalUuid(), entry);
@@ -425,6 +431,11 @@ public class ExchangeResolveService {
       }
     }
     addRedirects(byId, redirects);
+    preferListed(byScRecord, retired);
+    preferListed(byScGuid, retired);
+    preferListed(byUexId, retired);
+    preferListed(byName, retired);
+    preferListed(byLocKey, retired);
     return new Catalog(
         Map.of(),
         bt -> Outcome.of(byId.get(parseUuid(bt))),
@@ -688,6 +699,26 @@ public class ExchangeResolveService {
     if (key != null && entry != null) {
       index.computeIfAbsent(key, _ -> new LinkedHashSet<>()).add(entry);
     }
+  }
+
+  /**
+   * Drops the retired entries under every key that also carries a listed one, so a retired twin
+   * never makes a listed item ambiguous; a key only retired entries carry keeps them.
+   *
+   * @param index the index, changed in place
+   * @param retired the entries of the items the P4K retired
+   * @param <K> the key type
+   */
+  private static <K> void preferListed(
+      @NotNull Map<K, Set<Entry>> index, @NotNull Set<Entry> retired) {
+    if (retired.isEmpty()) {
+      return;
+    }
+    index.replaceAll((_, entries) -> {
+      Set<Entry> listed = new LinkedHashSet<>(entries);
+      listed.removeAll(retired);
+      return listed.isEmpty() ? entries : listed;
+    });
   }
 
   /**

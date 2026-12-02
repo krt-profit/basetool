@@ -25,12 +25,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentType;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Pins the Lager's stocked item groups (REQ-INV-029): which P4K item types they book, and which
- * sub-types of a booked type stay out as consumables or materials.
+ * Pins the Lager's stocked item groups (REQ-INV-029): which P4K item types they book by type alone,
+ * which only when a shop sells the item, and which sub-types of a booked type stay out as
+ * consumables or materials.
  */
 class StockableItemGroupTest {
 
@@ -58,10 +58,11 @@ class StockableItemGroupTest {
     assertThat(StockableItemGroup.TYPES).contains(type);
   }
 
-  @ParameterizedTest(name = "{0} is not booked")
+  @ParameterizedTest(name = "{0} is not booked by type alone")
   @ValueSource(
       strings = {
         "Turret",
+        "UtilityTurret",
         "Char_Clothing_Torso_0",
         "Char_Accessory_Eyes",
         "MobiGlas",
@@ -92,22 +93,11 @@ class StockableItemGroupTest {
                 .isEqualTo(component != ShipComponentType.TURRET));
   }
 
-  @ParameterizedTest(name = "{0}:{1} books {2}")
-  @CsvSource(
-      value = {
-        "WeaponPersonal, Large, true",
-        "Misc, NULL, true",
-        "Char_Armor_Helmet, Heavy, true",
-        "RemovableChip, SystemAccess, true",
-        "WeaponPersonal, Grenade, false",
-        "Misc, Mineable, false",
-        "Paints, UNDEFINED, false",
-        "NULL, NULL, false"
-      },
-      nullValues = "NULL")
-  void oneItemIsBookedByItsTypeUnlessItsSubTypeIsLeftOut(
-      String type, String subType, boolean booked) {
-    assertThat(StockableItemGroup.covers(type, subType)).isEqualTo(booked);
+  @Test
+  void turretsAndUtilityTurretsAreBookedOnlyWhenAShopSellsThem() {
+    assertThat(StockableItemGroup.SHOP_LISTED_TYPES)
+        .containsExactlyInAnyOrder(ShipComponentType.TURRET.getWikiType(), "UtilityTurret")
+        .doesNotContainAnyElementsOf(StockableItemGroup.TYPES);
   }
 
   @Test

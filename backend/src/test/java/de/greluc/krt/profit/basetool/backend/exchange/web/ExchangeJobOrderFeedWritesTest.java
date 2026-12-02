@@ -63,8 +63,8 @@ import tools.jackson.databind.ObjectMapper;
  * The member's job-order feed after real writes on the orders, with the fingerprint worker run as
  * the scheduled task would (REQ-OXCH-003, ADR-0406): a money write, a handover, an earmark and a
  * hierarchy change that commit while the worker runs reach the feed with an entry of their own on
- * its next run, and a provision, a holder movement, a fee, a commitment and an aUEC contact change
- * add no entry.
+ * its next run, and a provision, a holder movement, a fee, a commitment by an assignee and an aUEC
+ * contact change add no entry.
  */
 @SpringBootTest
 class ExchangeJobOrderFeedWritesTest {
@@ -148,6 +148,10 @@ class ExchangeJobOrderFeedWritesTest {
         TRANSFER_FEE_RATE);
     UUID order = world.createAuec(world.getLogistician(), 10_000_000);
     String reserve = provide(order, member(provider), "4000000");
+    world
+        .getMockMvc()
+        .perform(post("/api/v1/orders/{id}/assignees/{userId}", order, writer).with(writerCall()))
+        .andExpect(status().isOk());
     drain(order);
     String cursor = snapshotCursor();
 

@@ -36,6 +36,20 @@ const originalSelector = '[data-original-operation]';
 const wholeAmount = /^[0-9]+$/;
 
 /**
+ * Names one history entry by its time, operation and parties, so equal amounts stay distinct.
+ *
+ * @param {HTMLElement} original the entry's correction action
+ * @returns {string} the option label
+ */
+function describeOriginal(original) {
+    const row = original.closest('.od-ledger__row');
+    return ['.od-ledger__date', '.od-ledger__title', '.od-ledger__facts > li']
+        .map((selector) => row?.querySelector(selector)?.textContent?.trim())
+        .filter(Boolean)
+        .join(' · ');
+}
+
+/**
  * Opens one connected correction on an existing history entry.
  *
  * @param {HTMLElement} root the account and order recovery scope
@@ -78,9 +92,26 @@ export function bindMoneyCorrection(root, recovery) {
             ),
         );
 
+    /**
+     * Tells whether an entry still carries its original's values, so it changes nothing yet.
+     *
+     * @param {Line} line the edited entry
+     * @returns {boolean} whether it still repeats its original
+     */
+    const unchanged = (line) => {
+        const original = choices().get(line.select.value);
+        return (
+            !!original &&
+            line.amount.value === original.dataset.originalAmount &&
+            (line.provision.disabled ||
+                line.provision.value === (original.dataset.originalProvision || '0')) &&
+            !(line.attribution.checked && !line.attribution.disabled)
+        );
+    };
+
     /** @returns {CorrectionTerms | null} the revised facts and their exact current scope */
     const readTerms = () => {
-        if (lines.length === 0) return null;
+        if (lines.length === 0 || lines.every(unchanged)) return null;
         const originals = choices();
         /** @type {CorrectionEntry[]} */
         const entries = [];
@@ -150,6 +181,11 @@ export function bindMoneyCorrection(root, recovery) {
         fingerprint = next;
         const current = choices();
         add.disabled = lines.length >= Math.min(50, current.size);
+        for (const { element } of lines) {
+            element
+                .querySelector('[data-money-correction-remove]')
+                ?.toggleAttribute('hidden', lines.length <= 1);
+        }
         const peers = new Set(
             lines.flatMap(({ select }) => {
                 const peer = current.get(select.value)?.dataset.originalPeer;
@@ -200,10 +236,7 @@ export function bindMoneyCorrection(root, recovery) {
         ) {
             return null;
         }
-        choices().forEach((original, id) => {
-            const text = original.closest('li')?.querySelector('strong')?.textContent || '';
-            select.add(new Option(text, id));
-        });
+        choices().forEach((original, id) => select.add(new Option(describeOriginal(original), id)));
         select.value = originalId;
         krtNumberInput.enhance(amount);
         krtNumberInput.enhance(provision);

@@ -62,6 +62,17 @@ public final class JobOrderNotices {
     INELIGIBLE_UNIT
   }
 
+  /** Bounded money facts that make their account an assignee automatically (REQ-ORDERS-080). */
+  public enum AssignmentCause {
+    /** The Bank posted a Kartellbank deposit the account paid into the order. */
+    BANK_DEPOSIT,
+    /** The account recorded a unit's money commitment on the order. */
+    MONEY_COMMITMENT
+  }
+
+  /** The coded parameter of an automatic assignment; its code picks the template variant. */
+  static final String CAUSE_CODE = "causeCode";
+
   /**
    * The coded parameter of a write through a connected application; its code picks the template
    * variant that names the application (REQ-NOTIF-028, REQ-ORDERS-078).
@@ -298,14 +309,17 @@ public final class JobOrderNotices {
   }
 
   /**
-   * A member was assigned to an order; a removal notice for them goes.
+   * A member was assigned to an order, by the actor or automatically through a money fact; a
+   * removal notice for them goes.
    *
    * @param jobOrderId the order
    * @param displayId its display id
    * @param handle its contact handle
    * @param assigneeId the assigned member, the single recipient
-   * @param actor who assigned them
-   * @return the event
+   * @param actor who assigned them, or whose decision made the money fact effective
+   * @param cause the money fact of an automatic assignment, or {@code null} for an assignment by
+   *     the actor
+   * @return the event, whose coded cause picks the automatic wording
    */
   @NotNull
   public static NoticeEvent assigneeAdded(
@@ -313,9 +327,13 @@ public final class JobOrderNotices {
       @Nullable Integer displayId,
       @Nullable String handle,
       @NotNull UUID assigneeId,
-      @NotNull ActorRef actor) {
+      @NotNull ActorRef actor,
+      @Nullable AssignmentCause cause) {
     Map<String, String> params = params(displayId, handle);
     params.put("actor", text(actor.name()));
+    if (cause != null) {
+      params.put(CAUSE_CODE, cause.name());
+    }
     return NoticeEvent.builder()
         .eventType(NotificationEventType.JOB_ORDER_ASSIGNEE_ADDED)
         .actorSub(actor.id())

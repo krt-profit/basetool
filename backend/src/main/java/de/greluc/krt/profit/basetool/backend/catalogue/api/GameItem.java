@@ -88,7 +88,10 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private String nameDe;
 
-  /** Joint manufacturer link. Sticky on UEX in case of a UEX/Wiki disagreement. */
+  /**
+   * Joint manufacturer link. Sticky on UEX in case of a UEX/Wiki disagreement, except that UEX's
+   * placeholder "Unknown" never replaces a known manufacturer (REQ-DATA-044).
+   */
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "manufacturer_id")
   @Nullable
@@ -450,15 +453,17 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   }
 
   /**
-   * Whether no source lists the item any more: the P4K never matched it, the SC Wiki deleted it,
-   * and UEX lists it under no live id (REQ-P4K-057).
+   * Whether every source dropped the item: the P4K never matched it, the SC Wiki lists it not (it
+   * never wrote the row or deleted it), UEX lists it under no live id, and the SC Wiki or UEX
+   * stamped its deletion (REQ-P4K-057).
    *
-   * @return {@code true} for an item every source has dropped
+   * @return {@code true} for an item no source lists any more and one source dropped
    */
   public boolean isWithoutSource() {
-    return p4kUuid == null
-        && scwikiDeletedAt != null
-        && (uexItemId == null || uexDeletedAt != null);
+    boolean listedByWiki = scwikiSyncedAt != null && scwikiDeletedAt == null;
+    boolean listedByUex = uexItemId != null && uexDeletedAt == null;
+    boolean dropped = scwikiDeletedAt != null || uexDeletedAt != null;
+    return p4kUuid == null && !listedByWiki && !listedByUex && dropped;
   }
 
   /**

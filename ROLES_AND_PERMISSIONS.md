@@ -567,7 +567,11 @@ the responsible unit, the profit gate, their memberships or the pin, for as long
 exists — a status change or leaving the unit does not end it. It shows the order in its detail and
 in „Alle" and „Ich bearbeite", never in „Zu bearbeiten", and widens no other list. Every other write — status, lines,
 claims, handovers, production, someone else's entry — answers `403`; the producer-owner panel retains its independent gate. Adding or removing an editor who is not a direct member of the processing unit is
-audited as `JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED` / `_REMOVED`.
+audited as `JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED` / `_REMOVED`. The entry, and with it the grant, also
+arises without a manual step: for the depositor of a Kartellbank deposit to an aUEC order once the
+Bank posts it, and for the member who records a unit's money commitment (REQ-ORDERS-080, audited as
+`JOB_ORDER_ASSIGNEE_AUTO_ADDED`). A new editor of exactly one eligible Staffel enrolls that Staffel
+as a supporter (`JOB_ORDER_PARTICIPATION_AUTO_ENROLLED`); this needs no grant of the editor.
 
 **Material contribution rights.** Staffel participation and material promises work on every
 MATERIAL and ITEM order, whichever Profit unit is responsible. The current writer grant of the

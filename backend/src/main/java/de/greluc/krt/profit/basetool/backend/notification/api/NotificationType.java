@@ -230,7 +230,8 @@ public enum NotificationType {
 
   /**
    * The recipient was assigned to a job order (REQ-ORDERS-043), rendered with {@code displayId},
-   * {@code handle} and {@code actor}.
+   * {@code handle} and {@code actor}; an automatic assignment's {@code causeCode} picks its text
+   * (REQ-ORDERS-080).
    */
   JOB_ORDER_ASSIGNED,
 

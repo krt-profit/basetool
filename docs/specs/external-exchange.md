@@ -895,9 +895,17 @@ candidate, is cut to the 200 characters `item-ref` allows (REQ-XCH-026). Per cat
 | `kind` | `bt` | `scRecord` | `scGuid` | `uexId` | `locKey` | `name` |
 | --- | --- | --- | --- | --- | --- | --- |
 | `BLUEPRINT` | the product key (the produced item's GUID, else the normalized output name), or a name key a client stored before its product moved to the GUID (deprecated) | `blueprint.scwiki_key` | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's `name_key` | the web import's chain: exact, alias, pack-tag strip, fuzzy |
-| `ITEM` | the item id, or the id of an item merged into it | `class_name` | Wiki or game-file UUID | UEX item id | `name_key` | exact, case-insensitive; duplicates `ambiguous` |
+| `ITEM` | the item id, or the id of an item merged into it | `class_name` | Wiki or game-file UUID | UEX item id | `name_key` | exact, case-insensitive; listed items before retired ones; duplicates `ambiguous` |
 | `MATERIAL` | the material id, or the id of a material merged into it (REQ-DATA-046) | `scwiki_key` | Wiki or game-file UUID | UEX commodity id | `name_key` | exact, canonical (`MaterialNameCanonicalizer`), external alias, fuzzy — visible materials only |
 | `SHIP_TYPE` | the ship type id, or the id of a ship type merged into it (REQ-DATA-042) | `class_name`, else the `variantOf` group base | P4K GUID or Wiki UUID | UEX vehicle id, then the ADR-0307 alias | `name_key` | the hangar import's `ShipTypeMatcher` name stages; duplicates `ambiguous` |
+
+**A retired item counts only where no listed item matches.** Under every `ITEM` key but `bt` —
+`scRecord`, `scGuid`, `uexId`, `locKey` and `name` — an item the P4K import swept or hid
+(REQ-P4K-013) counts only when no item the P4K still lists carries the same key, so a retired twin
+of the same name never makes a listed item `ambiguous`. A key that only retired items carry still
+resolves to them, so a member can book out or report a fall of a retired item they hold; booking
+one in stays refused with `ITEM_RETIRED` (REQ-XCH-016). `bt` names one item and resolves to it,
+retired or not.
 
 Ship types resolve through `ShipTypeMatcher`, which the hangar import shares (REQ-P4K-032,
 [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md)):

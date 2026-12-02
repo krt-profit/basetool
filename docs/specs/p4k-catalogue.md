@@ -895,21 +895,33 @@ a preview reports what the APPLY would hide. A referenced item stays a case.
 
 ### REQ-P4K-057 — an item every source dropped leaves the pickers
 
-An item the P4K never matched (`p4k_uuid` null), that the SC Wiki deleted (`scwiki_deleted_at`
-set) and that UEX lists under no live id (`uex_item_id` null or `uex_deleted_at` set) is no
-longer selectable: `GameItem#isWithoutSource()` makes `isSelectable()` false, and
+An item no source lists any more, and that a source dropped, is no longer selectable:
+
+- the P4K never matched it (`p4k_uuid` null),
+- the SC Wiki lists it not: it never wrote the row (`scwiki_synced_at` null) or deleted it
+  (`scwiki_deleted_at` set),
+- UEX lists it under no live id (`uex_item_id` null or `uex_deleted_at` set),
+- and the SC Wiki or UEX stamped its deletion (`scwiki_deleted_at` or `uex_deleted_at` set).
+
+`GameItem#isWithoutSource()` then makes `isSelectable()` false, and
 `SelectableGameItemJpql.SELECTABLE_ITEM` leaves it out of every item picker, as for a retired item
 (REQ-P4K-013). Its references stay readable. Such rows are mostly ship records an older Wiki served
-as items ("Aegis Avenger Stalker") and debris templates. A source listing the item again makes it
-selectable again.
+as items ("Aegis Avenger Stalker"), debris templates, and `UEX_ONLY` rows whose only listing UEX
+deleted. A row no source ever stamped as deleted stays selectable. A source listing the item again
+makes it selectable again.
 
 **Acceptance**
 
-- [x] An item every source dropped is refused like a retired one.
-- [x] An item the Wiki dropped stays selectable while the P4K or a live UEX id lists it.
+- [x] An item every source dropped is refused like a retired one, a `UEX_ONLY` row the Wiki never
+  wrote whose UEX listing UEX deleted included (`SelectableGameItemsTest`,
+  `InventoryBookableItemsTest`).
+- [x] An item the Wiki dropped stays selectable while the P4K or a live UEX id lists it; one UEX
+  dropped stays selectable while the Wiki lists it.
+- [x] An item no source stamped as deleted stays selectable.
 
-**Enforced by:** `SelectableGameItemsTest` · **Code:** `GameItem`, `SelectableGameItemJpql` ·
-**ADR:** [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md)
+**Enforced by:** `SelectableGameItemsTest`, `InventoryBookableItemsTest` · **Code:** `GameItem`,
+`SelectableGameItemJpql` · **ADR:**
+[ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md)
 
 ## Manufacturers
 

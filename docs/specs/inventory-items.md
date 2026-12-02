@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-13.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-02.
 > **Owner area:** INV / ORDERS · **Related ADRs:** ADR-0101 (builds on ADR-0098/0099), ADR-0370
 > (the bookable items); design context in
 > [`docs/archive/DESIGN_ITEM_INVENTORY.md`](../archive/DESIGN_ITEM_INVENTORY.md).
@@ -29,26 +29,36 @@ material rows.
 **Bookable items (ADR-0370).** The Lager item picker (`GET /api/v1/game-items`,
 `InventoryItemCatalogService`, `GameItemRepository.findStockable`) offers every listed game item
 that is the output of a listed active blueprint, **and** every listed game item whose P4K type
-(`GameItem#wikiType`, the SC Wiki filling a gap) belongs to a `StockableItemGroup`:
+(`GameItem#wikiType`, the SC Wiki filling a gap) belongs to a `StockableItemGroup`. A group books
+its types by type alone, or only while a shop sells the item: the known item list of a shop that is
+neither swept nor hidden names it (REQ-P4K-044, the "available at" shops of the item page):
 
-| Group | P4K types | Sub-types left out |
-|---|---|---|
-| FPS weapons, knives, multi-tools | `WeaponPersonal` | `Grenade` (grenades, flares) |
-| Weapon attachments | `WeaponAttachment` | `Magazine`, `Missile` (ammunition) |
-| Armour | `Char_Armor_Helmet`, `_Torso`, `_Arms`, `_Legs`, `_Backpack`, `_Undersuit` | — |
-| Jetpacks | `Suit` | — |
-| Ship components and weapons | every `ShipComponentType` except `Turret`, plus `GroundVehicleMissileLauncher` | — |
-| Mining and salvage modules | `MiningModifier`, `Gadget`, `SalvageModifier` | — |
-| Storage containers | `InventoryContainer` | — |
-| Access chips: comp-boards, server blades, passcode disks, keycards, data drives | `RemovableChip` | — |
-| Loot and collectibles | `Misc` | `Mineable` (materials), `Consumable` (food) |
+| Group | P4K types | Sub-types left out | Booked |
+|---|---|---|---|
+| FPS weapons, knives, multi-tools | `WeaponPersonal` | `Grenade` (grenades, flares) | by type |
+| Weapon attachments | `WeaponAttachment` | `Magazine`, `Missile` (ammunition) | by type |
+| Armour | `Char_Armor_Helmet`, `_Torso`, `_Arms`, `_Legs`, `_Backpack`, `_Undersuit` | — | by type |
+| Jetpacks | `Suit` | — | by type |
+| Ship components and weapons | every `ShipComponentType` except `Turret`, plus `GroundVehicleMissileLauncher` | — | by type |
+| Turrets a shop sells, such as the VariPuck gimbal mounts | `Turret`, `UtilityTurret` | — | while a shop sells it |
+| Mining and salvage modules | `MiningModifier`, `Gadget`, `SalvageModifier` | — | by type |
+| Storage containers | `InventoryContainer` | — | by type |
+| Access chips: comp-boards, server blades, passcode disks, keycards, data drives | `RemovableChip` | — | by type |
+| Loot and collectibles | `Misc` | `Mineable` (materials), `Consumable` (food) | by type |
 
-Everything else — clothing, paints, decoration, turrets, consumables (medical pens, hacking tools,
-food, drink, scrip), cargo, a ship's fixed parts and items without a known type — is bookable only
-as the output of a blueprint, so everything a job order produces stays bookable by hand. The item-order picker (`orderable=true`) is unchanged: outputs of an active blueprint with a
-resolved RESOURCE ingredient. The create path does not re-check the picker's rule, but it refuses
-an item the P4K retired (`CATALOGUE_ITEM_RETIRED`, REQ-P4K-013) and a material the material
-pickers do not offer (`CATALOGUE_MATERIAL_RETIRED`, REQ-P4K-013).
+Everything else — clothing, paints, decoration, turrets no shop sells (a ship's fixed turrets
+among them), consumables (medical pens, hacking tools, food, drink, scrip), cargo, a ship's fixed
+parts and items without a known type — is bookable only as the output of a blueprint, so everything
+a job order produces stays bookable by hand. A shop's list widens no other group: a shirt or a
+grenade a shop sells stays out. The rule is one JPQL predicate, `GameItemRepository.STOCKED_ITEM`,
+which the picker, the Materialbörse read of the items without a blueprint and the single-item check
+`StockItemCatalogue#isStockedByGroup` share; the shop test is an `EXISTS`, so an item several shops
+sell is one row of a page and of the page's count. Turrets with an editable port in a vehicle's
+default loadout are not booked yet (ADR-0370 Amendment 2, slice 2). The item-order picker
+(`orderable=true`) is unchanged: outputs of an active blueprint with a resolved RESOURCE
+ingredient. The create path does not re-check the picker's rule, but it refuses an item the P4K
+retired (`CATALOGUE_ITEM_RETIRED`, REQ-P4K-013) and a material the material pickers do not offer
+(`CATALOGUE_MATERIAL_RETIRED`, REQ-P4K-013).
 
 **Acceptance**
 
@@ -65,16 +75,24 @@ pickers do not offer (`CATALOGUE_MATERIAL_RETIRED`, REQ-P4K-013).
 - [x] The picker offers a Scourge Railgun (`WeaponPersonal/Large`, no blueprint), a scope, a
   helmet, a shield, an artifact, a comp-board (`RemovableChip/SystemAccess`) and a crafted
   magazine; it offers no grenade, uncrafted magazine, mineable gem, medical pen, shirt, paint,
-  turret, untyped row without a blueprint, retired or hidden item, and no output of a retired
-  recipe whose type is not stocked.
+  turret no shop sells, untyped row without a blueprint, retired or hidden item, and no output of a
+  retired recipe whose type is not stocked.
 - [x] Every `ShipComponentType` but the turret is a stocked type.
+- [x] The picker offers a turret and a utility turret a listed shop sells (the VariPuck S2 to S6 in
+  LIVE 4.10.201); it offers no turret no shop sells (the VariPuck S1, the PPB-116 "Pepperbox", the
+  Idris's remote camera turrets), none only a swept or hidden shop sells, no unobtainable one, and
+  no shirt or grenade a shop sells.
+- [x] A turret three shops sell is one row of its page and of the count, and a page of the picker
+  costs two statements (page and count).
 
 **Enforced by:** `InventoryItemServiceTest` / `InventoryStockMergeTest` item cases,
 `ValidQuantityAmountValidatorTest`, `InventoryBookableItemsTest`, `StockableItemGroupTest`,
 `InventoryItemCatalogServiceTest`, `ItemInventoryOperationsE2eTest`
 (`einbuchenBooksAWeaponWithoutABlueprint`) · **Code:** `InventoryItem`, V220,
 `ValidQuantityAmountValidator`, `InventoryItemRepository`, `InventoryItemCatalogService`,
-`StockableItemGroup`, `GameItemRepository#findStockable` · **Issues:** —
+`StockableItemGroup`, `GameItemRepository#findStockable` / `#STOCKED_ITEM` · **ADR:**
+[ADR-0370](../adr/0370-the-lager-books-every-item-of-a-stocked-type-beside-blueprint-outputs.md)
+(Amendment 2) · **Issues:** —
 
 ### REQ-INV-030 — Separate Material / Items views on the Lager surfaces
 
