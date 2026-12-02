@@ -525,8 +525,8 @@ class OrdersDetailPatternRenderTest {
   }
 
   /**
-   * A holding on a visible Bank account carries the account's name, a hidden one keeps its
-   * position label, and a decided linked attempt names the staff member who decided it.
+   * A holding on a visible Bank account carries the account's name, a hidden one keeps its position
+   * label, and a decided linked attempt names the staff member who decided it.
    */
   @Test
   void moneyFragmentNamesTheBankAccountOfAHoldingAndWhoDecidedALinkedAttempt() throws Exception {
@@ -580,17 +580,8 @@ class OrdersDetailPatternRenderTest {
             eq("/api/v1/orders/{id}/money"), eq(JobOrderMoneyView.class), eq(order)))
         .thenReturn(money);
 
-    String html =
-        mockMvc
-            .perform(
-                get("/orders/{id}", order)
-                    .param("fragment", "money")
-                    .header("Accept-Language", "de")
-                    .with(authentication(token("ROLE_KRT_MEMBER"))))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+    String html = fragment(order, "money");
+
     assertThat(html)
         .contains("data-holding-label=\"KRT Kasse\"", ">KRT Kasse<")
         .contains("data-holding-label=\"Sammelposition 2 des Auftrags\"")
