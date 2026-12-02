@@ -60,6 +60,17 @@ function formatWholeAuec(amount) {
     return formatParts({ neg: false, int: amount, frac: null }, seps);
 }
 
+/**
+ * Tells whether asking again can change a failed preview's answer: a lost answer, a changed
+ * basis or a server fault can, a refusal of the terms themselves cannot.
+ *
+ * @param {number} status the HTTP status, 0 when no usable answer arrived
+ * @returns {boolean} whether to offer a retry
+ */
+function retryable(status) {
+    return status === 0 || status === 409 || status >= 500;
+}
+
 /** @typedef {ApiDto<'PreviewJobOrderMoneyProvisionDto'>} PreviewTerms */
 /** @typedef {ApiDto<'JobOrderMoneyProvisionPreview'>} ProvisionPreview */
 /** @typedef {ApiDto<'JobOrderMoneyBankPreview'>} BankPreview */
@@ -123,7 +134,7 @@ export function bindMoneyPreview(form, url, readTerms, render) {
         const rendered =
             result.ok && !result.redirected ? render(output, result.body, terms) : undefined;
         if (rendered === undefined) {
-            retry.hidden = result.status === 403;
+            retry.hidden = !retryable(result.status);
             const details = result.body;
             if (problem instanceof HTMLElement) {
                 const detail =

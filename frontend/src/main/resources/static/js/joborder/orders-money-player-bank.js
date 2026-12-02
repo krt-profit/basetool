@@ -42,7 +42,6 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
     const account = form.elements.namedItem('bankAccountId');
     const custodian = form.elements.namedItem('bankCustodian');
     const target = form.elements.namedItem('bankTargetCustodian');
-    const payment = form.elements.namedItem('bankPayment');
     const justification = form.elements.namedItem('bankJustification');
     if (
         !(effect instanceof HTMLSelectElement) ||
@@ -50,7 +49,6 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
         !(account instanceof HTMLSelectElement) ||
         !(custodian instanceof HTMLSelectElement) ||
         !(target instanceof HTMLSelectElement) ||
-        !(payment instanceof HTMLInputElement) ||
         !(justification instanceof HTMLInputElement)
     ) {
         throw new Error('The player Bank movement controls are missing');
@@ -119,7 +117,6 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
             accounts.sync();
         }
         showMovementField(target, enabled && needsReceivingCustodian());
-        showMovementField(payment, enabled && !samePlayer());
         showMovementField(justification, enabled && debit());
         if (accounts.loading() || !enabled || !draft || draft.command === 'movements/reassignment')
             return;
@@ -150,12 +147,7 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
     /** @returns {BankSelection | null} complete Bank terms for this purpose */
     const selection = () => {
         const accountId = accounts.selection()?.id;
-        if (
-            accounts.loading() ||
-            !custodian.value ||
-            (!samePlayer() && !payment.checked) ||
-            (needsReceivingCustodian() && !target.value)
-        )
+        if (accounts.loading() || !custodian.value || (needsReceivingCustodian() && !target.value))
             return null;
         /** @type {BankSelection} */
         const common = {

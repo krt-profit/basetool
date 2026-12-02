@@ -20,42 +20,49 @@
     </template>
     <div class="od-summary__body"
          th:if="${!support.moneyCommitments.isEmpty() or !support.moneyCommitmentOptions.isEmpty()}">
-        <h3 class="section-title" th:text="#{orders.money.commitment.title}"></h3>
-        <ul class="od-assignee-list" th:unless="${support.moneyCommitments.isEmpty()}">
-            <li class="od-assignee split" th:each="commitment : ${support.moneyCommitments}"
+        <div class="card-head">
+            <h3 class="card-title" th:text="#{orders.money.commitment.title}"></h3>
+            <button type="button" class="btn btn-outline btn-xs" th:unless="${support.moneyCommitmentOptions.isEmpty()}"
+                    data-trigger="od-money-commitment-open" data-testid="order-money-commitment-add"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg>
+                <span th:text="#{orders.money.commitment.add}"></span></button>
+        </div>
+        <ul class="od-ledger" th:unless="${support.moneyCommitments.isEmpty()}">
+            <li class="od-ledger__row" th:each="commitment : ${support.moneyCommitments}"
                 th:data-commitment="${commitment.id}" data-testid="order-money-commitment">
-                <div>
-                    <strong th:text="${commitment.unit.orgUnitName}"></strong>
-                    <span th:if="${commitment.endedAt == null}" data-testid="order-money-commitment-outstanding"
-                          th:text="#{orders.money.amount.display(${@moneyFormat.exactWhole(commitment.outstanding, #locale)})}"></span>
+                <div class="od-ledger__main">
+                    <span class="od-ledger__name" th:text="${commitment.unit.orgUnitName}"></span>
                     <span th:unless="${commitment.endedAt == null}" class="status-pill status-cancelled"
                           th:text="#{orders.support.ended}"></span>
-                    <details th:id="|order-money-commitment-history-${commitment.id}|" data-preserve-open>
+                    <details class="od-ledger__more" th:id="|order-money-commitment-history-${commitment.id}|" data-preserve-open>
                         <summary th:text="#{orders.money.commitment.history}"></summary>
-                        <ul class="od-assignee-list">
-                            <li class="od-assignee split" th:each="change : ${commitment.changes}">
-                                <span th:text="${#messages.msg('orders.money.commitment.change.' + change.reason.name(),
-                                    @moneyFormat.exactWhole(change.before, #locale),
-                                    @moneyFormat.exactWhole(change.after, #locale))}"></span>
-                                <a th:if="${change.operationId != null}"
-                                   th:href="|#order-money-operation-${change.operationId}|"
-                                   data-testid="order-money-commitment-operation"
-                                   th:text="#{orders.money.commitment.operation}"></a>
-                                <time class="od-money-date" th:datetime="${change.recordedAt}"
-                                      th:data-utc="${change.recordedAt}"></time>
+                        <ul class="od-ledger__changes">
+                            <li th:each="change : ${commitment.changes}">
+                                <ul class="od-ledger__facts">
+                                    <li th:text="${#messages.msg('orders.money.commitment.change.' + change.reason.name(),
+                                        @moneyFormat.exactWhole(change.before, #locale),
+                                        @moneyFormat.exactWhole(change.after, #locale))}"></li>
+                                    <li th:if="${change.operationId != null}"><a th:href="|#order-money-operation-${change.operationId}|"
+                                        data-testid="order-money-commitment-operation"
+                                        th:text="#{orders.money.commitment.operation}"></a></li>
+                                    <li><time class="od-money-date" th:datetime="${change.recordedAt}"
+                                              th:data-utc="${change.recordedAt}"></time></li>
+                                </ul>
                             </li>
                         </ul>
                     </details>
                 </div>
-                <button type="button" class="btn btn-ghost" th:if="${commitment.canEdit}"
-                        data-trigger="od-money-commitment-open" data-testid="order-money-commitment-edit"
-                        th:data-unit-id="${commitment.unit.orgUnitId}"
-                        th:text="#{orders.money.commitment.edit}"></button>
+                <div th:if="${commitment.endedAt == null}" class="od-ledger__value" data-testid="order-money-commitment-outstanding"
+                     th:text="#{orders.money.amount.display(${@moneyFormat.exactWhole(commitment.outstanding, #locale)})}"></div>
+                <div class="od-ledger__actions">
+                    <button type="button" class="btn btn-ghost btn-xs" th:if="${commitment.canEdit}"
+                            data-trigger="od-money-commitment-open" data-testid="order-money-commitment-edit"
+                            th:data-unit-id="${commitment.unit.orgUnitId}"
+                            th:aria-label="#{orders.money.commitment.editNamed(${commitment.unit.orgUnitName})}"
+                            th:title="#{orders.money.commitment.editNamed(${commitment.unit.orgUnitName})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg>
+                        <span th:text="#{orders.money.row.edit}"></span></button>
+                </div>
             </li>
         </ul>
-        <button type="button" class="btn btn-ghost" th:unless="${support.moneyCommitmentOptions.isEmpty()}"
-                data-trigger="od-money-commitment-open" data-testid="order-money-commitment-add"
-                th:text="#{orders.money.commitment.add}"></button>
     </div>
 </th:block>
 

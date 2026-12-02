@@ -3,7 +3,7 @@
 <body>
 <th:block th:fragment="action">
     <button th:if="${entry.correctionBasis != null and entry.correctionBasis.accountHoldingId == null and currentUserId != null}" type="button"
-            class="btn btn-ghost" data-trigger="od-money-correct" data-testid="order-money-correct"
+            class="btn btn-ghost btn-xs" data-trigger="od-money-correct" data-testid="order-money-correct"
             th:data-original-operation="${entry.operationId}" th:data-original-kind="${entry.kind}"
             th:data-original-peer="${entry.peerOrderId}"
             th:data-original-amount="${entry.correctionBasis.amount}"
@@ -11,60 +11,76 @@
             th:data-original-holders="${#strings.listJoin(entry.correctionBasis.holderIds, ',')}"
             th:data-original-affects-target="${entry.correctionBasis.affectsTarget}"
             th:data-original-attributed="${entry.correctionBasis.attributed}"
-            th:text="#{orders.money.correction.edit}"></button>
+            th:aria-label="#{orders.money.correction.edit}" th:title="#{orders.money.correction.edit}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg>
+        <span th:text="#{orders.money.row.correct}"></span></button>
 </th:block>
 
 <th:block th:fragment="dialog">
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='order-money-correction-modal',
-        titleKey='orders.money.correction.edit', variant='krt-modal--wide',
+        titleKey='orders.money.correction.edit', variant='krt-modal--xwide',
         body=~{joborder/fragments/order-money-correction :: form})}"></th:block>
 </th:block>
 
 <form th:fragment="form" id="order-money-correction-form">
     <div class="krt-modal-body">
-        <p th:text="#{orders.money.correction.description}"></p>
+        <p class="od-modal-lead" th:text="#{orders.money.correction.description}"></p>
         <div class="alert alert-info" role="status" data-money-correction-basis hidden
              th:text="#{orders.money.correction.basisChanged}"></div>
-        <fieldset>
-            <div data-money-correction-lines></div>
-            <button type="button" class="btn btn-ghost" data-money-correction-add
-                    th:text="#{orders.money.correction.add}"></button>
+        <fieldset class="od-correction">
+            <legend class="visually-hidden" th:text="#{orders.money.correction.edit}"></legend>
+            <div class="od-correction__lines" data-money-correction-lines></div>
+            <button type="button" class="btn btn-outline btn-add-line" data-money-correction-add><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg>
+                <span th:text="#{orders.money.correction.add}"></span></button>
         </fieldset>
-        <dl data-money-preview hidden>
-            <dt th:text="#{orders.money.holdings}"></dt><dd data-preview-value="holdings"></dd>
-            <dt th:text="#{orders.money.provided}"></dt><dd data-preview-value="provided"></dd>
-            <dt th:text="#{orders.money.handedOver}"></dt><dd data-preview-value="handedOver"></dd>
-            <dt th:text="#{orders.money.fees}"></dt><dd data-preview-value="fees"></dd>
-            <div data-money-correction-peer hidden>
-                <dt th:text="#{orders.money.correction.peerHoldings}"></dt>
-                <dd data-preview-value="linkedHoldings"></dd>
-            </div>
-        </dl>
-        <p class="alert alert-danger" role="alert" data-money-preview-error hidden></p>
+        <div class="od-correction__preview" data-money-preview role="status" hidden>
+            <dl class="facts-bar">
+                <div>
+                    <dt class="fact-k" th:text="#{orders.money.holdings}"></dt>
+                    <dd class="fact-v" data-preview-value="holdings"></dd>
+                </div>
+                <div>
+                    <dt class="fact-k" th:text="#{orders.money.provided}"></dt>
+                    <dd class="fact-v" data-preview-value="provided"></dd>
+                </div>
+                <div>
+                    <dt class="fact-k" th:text="#{orders.money.handedOver}"></dt>
+                    <dd class="fact-v" data-preview-value="handedOver"></dd>
+                </div>
+                <div>
+                    <dt class="fact-k" th:text="#{orders.money.fees}"></dt>
+                    <dd class="fact-v" data-preview-value="fees"></dd>
+                </div>
+                <div data-money-correction-peer hidden>
+                    <dt class="fact-k" th:text="#{orders.money.correction.peerHoldings}"></dt>
+                    <dd class="fact-v" data-preview-value="linkedHoldings"></dd>
+                </div>
+            </dl>
+        </div>
+        <p class="alert alert-danger od-correction__problem" role="alert" data-money-preview-error hidden></p>
         <button type="button" class="btn btn-ghost" data-money-preview-retry hidden
                 th:text="#{orders.money.preview.retry}"></button>
         <template data-money-correction-line-template>
-            <div class="form-grid">
-                <label>
-                    <span th:text="#{orders.money.correction.original}"></span>
+            <div class="od-correction__line">
+                <label class="od-correction__original">
+                    <span class="form-label-sm" th:text="#{orders.money.correction.original}"></span>
                     <select name="originalOperation" required></select>
                 </label>
-                <label>
-                    <span th:text="#{orders.money.correction.correctAmount}"></span>
+                <button type="button" class="btn btn-quiet-danger btn-icon od-correction__remove" data-money-correction-remove
+                        th:aria-label="#{orders.money.correction.removeEntry}" th:title="#{orders.money.correction.removeEntry}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-trash"/></svg></button>
+                <label class="od-correction__amount">
+                    <span class="form-label-sm" th:text="#{orders.money.correction.correctAmount}"></span>
                     <input name="amount" type="text" inputmode="numeric" data-number-input="exact-whole"
                            data-number-allow-zero th:data-invalid="#{orders.money.correction.invalidAmount}" required>
                 </label>
-                <label>
-                    <span th:text="#{orders.money.correction.correctProvision}"></span>
+                <label class="od-correction__provision">
+                    <span class="form-label-sm" th:text="#{orders.money.correction.correctProvision}"></span>
                     <input name="provision" type="text" inputmode="numeric" data-number-input="exact-whole"
                            data-number-allow-zero th:data-invalid="#{orders.money.correction.invalidAmount}">
                 </label>
-                <label>
+                <label class="od-correction__attribution">
                     <input name="removeAttribution" type="checkbox">
                     <span th:text="#{orders.money.correction.removeAttribution}"></span>
                 </label>
-                <button type="button" class="btn btn-ghost" data-money-correction-remove
-                        th:text="#{orders.money.correction.removeEntry}"></button>
             </div>
         </template>
     </div>
