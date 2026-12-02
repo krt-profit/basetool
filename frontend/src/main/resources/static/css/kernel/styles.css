@@ -8646,6 +8646,8 @@
     .form-layout [hidden],
     .filter-count[hidden],
     .krt-segmented[hidden],
+    .btn[hidden],
+    .field-error[hidden],
     .alert[hidden],
     .pagination[hidden],
     .krt-switch[hidden],

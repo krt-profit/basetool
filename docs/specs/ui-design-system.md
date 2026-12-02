@@ -110,6 +110,10 @@ components in `krt-components.css`.
   A literal `z-index` is allowed only below 50, where it orders the parts of one component (sticky
   table cells, a lifted overflow menu); a new layer that competes across the page is a new token in
   its place in the scale. `ZIndexScaleTest` pins the order and fails on a literal of 50 or more.
+- [ ] **A component that sets its own `display` honours the `hidden` attribute** through a
+  `[hidden]` rule of its own (`.btn[hidden]`, `.chip[hidden]`, `.card[hidden]`, `.alert[hidden]`
+  and the other entries of the kernel's hidden list), so a script or template hides it with
+  `hidden` alone and a page adds no rule for it.
 
 **Enforced by:** design review, `CustomPropertyExistenceTest`, `ColourTokenCopyTest`,
 `ZIndexScaleTest` (each proven against a planted fixture), plus one lint rule:

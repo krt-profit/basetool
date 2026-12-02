@@ -108,7 +108,6 @@ class JobOrderBankMoneyE2eTest {
         assertThat(order.getByTestId("order-money-bank-account"))
             .hasValue(fixture.collectionAccount());
         assertThat(order.getByTestId("order-money-bank")).isChecked();
-        assertThat(order.getByTestId("order-money-bank-payment")).isChecked();
         var second = post(order, money + "/provisions", "order-money-save");
         assertEquals("WAITING", second.get("state").getAsString());
         confirm(
@@ -203,7 +202,6 @@ class JobOrderBankMoneyE2eTest {
     var receivingCustodian = order.getByTestId("order-money-movement-bank-target-custodian");
     payingCustodian.selectOption(payer);
     receivingCustodian.selectOption(fixture.holderA());
-    order.getByTestId("order-money-movement-bank-payment").check();
     try (var paused = new PausedBankOptions(order, money)) {
       paused.refresh();
       assertThat(handoverAccount).hasValue(fixture.collectionAccount());
@@ -225,12 +223,14 @@ class JobOrderBankMoneyE2eTest {
     assertThat(source).hasValue(fixture.requesterAccount());
     assertThat(source).isDisabled();
     assertThat(staff.getByTestId("order-money-source-holder")).isHidden();
-    staff.getByTestId("order-money-movement-bank-custodian").selectOption(fixture.holderA());
     staff.getByTestId("order-money-movement-bank-justification").fill("E2E requester return");
     var preview =
         staff.waitForResponse(
             result -> result.url().endsWith(money + "/movements/settlement/preview"),
-            () -> staff.getByTestId("order-money-movement-bank-payment").check());
+            () ->
+                staff
+                    .getByTestId("order-money-movement-bank-custodian")
+                    .selectOption(fixture.holderA()));
     assertTrue(preview.ok(), () -> preview.status() + " " + preview.text());
     if (json(preview.text()).get("fee").getAsBigDecimal().signum() > 0) {
       staff.getByTestId("order-money-movement-top-up").check();
@@ -304,7 +304,6 @@ class JobOrderBankMoneyE2eTest {
       order.getByTestId("order-money-movement-bank-custodian").selectOption(custodian);
       assertThat(order.getByTestId("order-money-movement-bank-target-custodian")).isHidden();
       order.getByTestId("order-money-movement-bank-justification").fill("E2E beneficiary payment");
-      order.getByTestId("order-money-movement-bank-payment").check();
 
       var settled = post(order, money + "/movements/settlement", "order-money-movement-save");
       assertEquals("POSTED", settled.get("state").getAsString());
@@ -401,7 +400,6 @@ class JobOrderBankMoneyE2eTest {
       accounts.selectOption(account);
     }
     order.getByTestId("order-money-amount").fill(amount);
-    order.getByTestId("order-money-bank-payment").check();
   }
 
   private static String designate(Page order, String money, String account) {

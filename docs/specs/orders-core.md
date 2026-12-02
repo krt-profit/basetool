@@ -107,15 +107,18 @@ as a supporter. The effect on its outstanding money commitment follows
 Withdrawing support ends its open promises and preserves past contributions. REJECTED, COMPLETED and
 CANCELLED end open promises. Reopening leaves them historical. An empty promise leaves support active.
 
-The order detail page shows the participations in a collapsible "Staffelunterstützung" panel below
-the summary. Its header lists the shorthands of the active supporting Staffeln; expanded, it lists
-every participation with its withdraw action and the enrollment row. The panel starts collapsed and
-remembers the viewer's open state in the browser across live refreshes and visits.
+The order detail page shows the participations in a collapsible "Staffelunterstützung" panel in its
+own box below the tabbed workspace, so on an aUEC order it follows the Bearbeiter directly; the
+aUEC money commitments share that box. Its header lists the shorthands of the active supporting
+Staffeln; expanded, it lists every participation with its withdraw action and the enrollment row.
+The panel starts collapsed and remembers the viewer's open state in the browser across live
+refreshes and visits. The box is not shown while it has neither a panel nor commitments.
 
 **Acceptance**
 
 - [ ] Concurrent enrollment/promise creation produces one active Staffel participation.
 - [ ] The support panel renders collapsed and names only the active Staffeln in its header.
+- [ ] The support panel renders below the tabbed workspace, outside the order summary.
 - [ ] A helper becoming responsible retains history without duplicate active roles.
 - [ ] Reopening or replenishing a former need does not revive ended promises.
 
