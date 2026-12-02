@@ -289,7 +289,7 @@ class ExchangeResolveServiceTest {
   void itemsWithOneNameListAtMostTenCandidates() {
     List<ExchangeItemKeyRow> twins = new ArrayList<>();
     for (int i = 0; i < 12; i++) {
-      twins.add(new ExchangeItemKeyRow(UUID.randomUUID(), "Twin", null, null, null, null, null));
+      twins.add(itemRow("Twin", null, false));
     }
     when(gameItemRepository.findExchangeKeyRows(any(), any(), any(), any(), any(), any()))
         .thenReturn(twins);
@@ -317,13 +317,67 @@ class ExchangeResolveServiceTest {
     when(gameItemRepository.findExchangeKeyRows(any(), any(), any(), any(), any(), any()))
         .thenReturn(
             List.of(
-                new ExchangeItemKeyRow(canonical, "Canonical Item", null, null, null, null, null)));
+                new ExchangeItemKeyRow(
+                    canonical, "Canonical Item", null, null, null, null, null, false)));
 
     Result result = only(resolve(ExchangeCatalogKind.ITEM, ref(retired.toString(), null, null)));
 
     assertThat(result.status()).isEqualTo(Status.RESOLVED);
     assertThat(result.ref()).isNotNull();
     assertThat(result.ref().bt()).isEqualTo(canonical.toString());
+  }
+
+  @Test
+  void aRetiredTwinNeverMakesTheNameOrRecordOfAListedItemAmbiguous() {
+    ExchangeItemKeyRow listed = itemRow("Exodus-10 Laser Beam", "HRST_LaserBeam_Bespoke", false);
+    ExchangeItemKeyRow hidden = itemRow("Exodus-10 Laser Beam", "Vanduul_LaserBeam_S12_TSG", true);
+    when(gameItemRepository.findExchangeKeyRows(any(), any(), any(), any(), any(), any()))
+        .thenReturn(List.of(hidden, listed));
+
+    ExchangeResolveResponse response =
+        resolve(
+            ExchangeCatalogKind.ITEM,
+            ref(null, null, "exodus-10 laser beam"),
+            ref(null, "vanduul_laserbeam_s12_tsg", null));
+
+    assertThat(response.results())
+        .extracting(Result::status)
+        .containsExactly(Status.RESOLVED, Status.RESOLVED);
+    assertThat(response.results().get(0).ref().bt()).isEqualTo(listed.id().toString());
+    assertThat(response.results().get(1).ref().bt()).isEqualTo(hidden.id().toString());
+  }
+
+  @Test
+  void twoListedItemsOfOneNameStayAmbiguousWithoutTheirRetiredTwin() {
+    ExchangeItemKeyRow first = itemRow("CF-557 Galdereen Repeater", "KLWE_LaserRepeater_S5", false);
+    ExchangeItemKeyRow second =
+        itemRow("CF-557 Galdereen Repeater", "KLWE_LaserRepeater_S5_Idris_M", false);
+    ExchangeItemKeyRow retired = itemRow("CF-557 Galdereen Repeater", null, true);
+    when(gameItemRepository.findExchangeKeyRows(any(), any(), any(), any(), any(), any()))
+        .thenReturn(List.of(first, retired, second));
+
+    Result result =
+        only(resolve(ExchangeCatalogKind.ITEM, ref(null, null, "CF-557 Galdereen Repeater")));
+
+    assertThat(result.status()).isEqualTo(Status.AMBIGUOUS);
+    assertThat(result.candidates())
+        .extracting("bt")
+        .containsExactlyInAnyOrder(first.id().toString(), second.id().toString());
+  }
+
+  @Test
+  void retiredItemsAloneStillResolveAndStayAmbiguousAmongThemselves() {
+    ExchangeItemKeyRow relic = itemRow("Relic", null, true);
+    when(gameItemRepository.findExchangeKeyRows(any(), any(), any(), any(), any(), any()))
+        .thenReturn(
+            List.of(relic, itemRow("Twin Relic", null, true), itemRow("Twin Relic", null, true)));
+
+    ExchangeResolveResponse response =
+        resolve(ExchangeCatalogKind.ITEM, ref(null, null, "Relic"), ref(null, null, "Twin Relic"));
+
+    assertThat(response.results().get(0).ref().bt()).isEqualTo(relic.id().toString());
+    assertThat(response.results().get(1).status()).isEqualTo(Status.AMBIGUOUS);
+    assertThat(response.results().get(1).candidates()).hasSize(2);
   }
 
   @Test
@@ -551,6 +605,20 @@ class ExchangeResolveServiceTest {
   private static @NotNull ExchangeItemRef ref(
       @Nullable String bt, @Nullable String scRecord, @Nullable String name) {
     return new ExchangeItemRef(null, bt, scRecord, null, null, null, name, null);
+  }
+
+  /**
+   * Builds an item key row with a fresh id and no GUID, UEX id or name key.
+   *
+   * @param name the name
+   * @param className the class name, or {@code null}
+   * @param retired whether the P4K retired the item
+   * @return the row
+   */
+  private static @NotNull ExchangeItemKeyRow itemRow(
+      @NotNull String name, @Nullable String className, boolean retired) {
+    return new ExchangeItemKeyRow(
+        UUID.randomUUID(), name, className, null, null, null, null, retired);
   }
 
   /**
