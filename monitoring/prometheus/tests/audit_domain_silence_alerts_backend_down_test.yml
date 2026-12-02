@@ -1,16 +1,16 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1h
+evaluation_interval: 15m
 
 tests:
-  - name: silent - alerted domain with continuous traffic
-    interval: 1h
+  - name: silent - backend down suppresses the alert
+    interval: 5m
     input_series:
       - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="JOB_ORDER"}'
-        values: "0+1x803"
+        values: "0+1x2 2x9120"
       - series: 'up{job="basetool-backend", instance="backend:11261"}'
-        values: "1x803"
+        values: "0x9122"
     alert_rule_test:
       - eval_time: 760h
         alertname: AuditDomainSilenceAnomaly

@@ -1,18 +1,18 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1h
+evaluation_interval: 10m
 
 tests:
   - name: fires - the last complete read of the RSI loaner article is more than 8 days old
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
-        values: "3600x240"
+        values: "3600x2880"
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x240"
+        values: "1x2880"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x240"
+        values: "0x2880"
     alert_rule_test:
       - eval_time: 218h
         alertname: LoanerMatrixReadStale
@@ -26,26 +26,26 @@ tests:
               description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The applied revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
 
   - name: silent - the weekly read with its spread stays below 8 days
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
-        values: "86400x240"
+        values: "86400x2880"
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x240"
+        values: "1x2880"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x240"
+        values: "0x2880"
     alert_rule_test:
       - eval_time: 210h
         alertname: LoanerMatrixReadStale
         exp_alerts: []
 
   - name: fires - no complete read for more than 8 days after the start
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x240"
+        values: "1x2880"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x240"
+        values: "0x2880"
     alert_rule_test:
       - eval_time: 200h
         alertname: LoanerMatrixReadStale
@@ -59,38 +59,38 @@ tests:
               description: "The RSI loaner article was last read completely more than 8 days ago, although the weekly read with its spread of up to 12 hours should have run. The applied revision stays in force. Check the RSI tab of the sync reports and the backend logs, then read the article now on the loaner matrix page."
 
   - name: silent - a freshly started backend that has not read yet
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x240"
+        values: "1x2880"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x240"
+        values: "0x2880"
     alert_rule_test:
       - eval_time: 100h
         alertname: LoanerMatrixReadStale
         exp_alerts: []
 
   - name: silent - a switched-off read is not a stale one
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
-        values: "3600x240"
+        values: "3600x2880"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x240"
+        values: "0x2880"
     alert_rule_test:
       - eval_time: 218h
         alertname: LoanerMatrixReadStale
         exp_alerts: []
 
   - name: silent - the loaner read stays out of ExternalSyncStale and ScheduledJobStale
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_matrix_sync"}'
-        values: "3600x240"
+        values: "3600x2880"
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x240"
+        values: "1x2880"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x240"
+        values: "0x2880"
     alert_rule_test:
       - eval_time: 160h
         alertname: ExternalSyncStale
@@ -100,10 +100,10 @@ tests:
         exp_alerts: []
 
   - name: fires - CatalogueAttemptIncomplete covers a reshaped read of the RSI loaner article
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_catalogue_attempt_status{source="RSI",aggregate="LOANER_MATRIX",status="PARTIAL"}'
-        values: "1x10"
+        values: "1x120"
     alert_rule_test:
       - eval_time: 3h
         alertname: CatalogueAttemptIncomplete

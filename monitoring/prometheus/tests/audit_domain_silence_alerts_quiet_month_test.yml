@@ -1,0 +1,67 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 15m
+
+tests:
+  - name: alerted domains fire after 30 quiet days, not after a fortnight; busy and exempt domains never fire
+    interval: 5m
+    input_series:
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="JOB_ORDER"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="FUTURE_AREA"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="MISSION"}'
+        values: "0+1x17882"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="ROLE"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="HANGAR"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="BLUEPRINT"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="CONNECTED_APPS"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="SUPPLY"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="PURCHASING"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="CATALOGUE"}'
+        values: "0+1x2 2x17880"
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="PATCH_CHANGE"}'
+        values: "0+1x2 2x17880"
+      - series: 'up{job="basetool-backend", instance="backend:11261"}'
+        values: "1x17882"
+    alert_rule_test:
+      - eval_time: 400h
+        alertname: AuditDomainSilenceAnomaly
+        exp_alerts: []
+      - eval_time: 760h
+        alertname: AuditDomainSilenceAnomaly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: JOB_ORDER
+            exp_annotations:
+              summary: "Audit domain silent 30d (JOB_ORDER)"
+              description: "The JOB_ORDER audit domain recorded zero events in 30 days while the backend is up — this domain may have lost its audit wiring (REQ-AUDIT-001) even though other domains are still active."
+          - exp_labels:
+              severity: warning
+              domain: FUTURE_AREA
+            exp_annotations:
+              summary: "Audit domain silent 30d (FUTURE_AREA)"
+              description: "The FUTURE_AREA audit domain recorded zero events in 30 days while the backend is up — this domain may have lost its audit wiring (REQ-AUDIT-001) even though other domains are still active."
+      - eval_time: 1490h
+        alertname: AuditDomainSilenceAnomaly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: JOB_ORDER
+            exp_annotations:
+              summary: "Audit domain silent 30d (JOB_ORDER)"
+              description: "The JOB_ORDER audit domain recorded zero events in 30 days while the backend is up — this domain may have lost its audit wiring (REQ-AUDIT-001) even though other domains are still active."
+          - exp_labels:
+              severity: warning
+              domain: FUTURE_AREA
+            exp_annotations:
+              summary: "Audit domain silent 30d (FUTURE_AREA)"
+              description: "The FUTURE_AREA audit domain recorded zero events in 30 days while the backend is up — this domain may have lost its audit wiring (REQ-AUDIT-001) even though other domains are still active."

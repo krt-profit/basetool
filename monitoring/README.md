@@ -938,3 +938,10 @@ A long test gets cheaper with a coarser `evaluation_interval`, and its result st
   would thin out the input series.
 
 The surge tests, for example, evaluate at `5m` or `15m`, the length of their alerts' `for:`.
+
+A grid finer than a group's input `interval:` also evaluates between two input samples. There an
+instant selector (a gauge, `up`, a timestamp) finds no sample once the samples lie more than 5
+minutes apart, Prometheus' lookback, and the alert drops out of that evaluation. Such a group takes
+inputs at most `5m` apart. The audit-domain silence, loaner-matrix and never-succeeded-sentinel
+tests evaluate at `15m` or `10m`, and their groups whose alert reads an instant selector take inputs
+every `5m`.
