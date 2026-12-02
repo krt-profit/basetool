@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [v1.27.8](https://github.com/krt-profit/basetool/releases/tag/v1.27.8) - 2026-12-02
+
+### Fixed
+
+- **Datenauskunft: Begründung eigener Geldkorrekturen.** Die Datenauskunft enthält jetzt den Grund,
+  den du bei einer Korrektur eines aUEC-Geldvorgangs angegeben hast; Namen anderer Mitglieder darin
+  werden entfernt. Den Grund, den ein anderes Mitglied angegeben hat, enthält sie nicht.
+
 ## [v1.27.7](https://github.com/krt-profit/basetool/releases/tag/v1.27.7) - 2026-12-02
 
 ### Added
