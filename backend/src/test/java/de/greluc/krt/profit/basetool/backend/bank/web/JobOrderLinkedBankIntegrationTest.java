@@ -817,7 +817,8 @@ class JobOrderLinkedBankIntegrationTest {
                 "operationId", UUID.randomUUID(),
                 "entries", List.of(Map.of("originalOperationId", original, "amount", "700000")),
                 "holderVersions",
-                    Map.of(holding.path("id").asString(), holding.path("version").asLong())))
+                    Map.of(holding.path("id").asString(), holding.path("version").asLong()),
+                "reason", "Authorised amount exceeded"))
         .andExpect(status().isBadRequest());
     money(order)
         .andExpect(status().isOk())

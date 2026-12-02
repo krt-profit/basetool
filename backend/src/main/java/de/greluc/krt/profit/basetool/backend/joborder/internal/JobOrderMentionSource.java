@@ -96,6 +96,12 @@ public class JobOrderMentionSource implements PersonMentionSource {
             LinkKind.JOB_ORDER),
         new Target(
             "JOB_ORDER",
+            "job_order_money_operation",
+            "correction_reason",
+            "order_id",
+            LinkKind.JOB_ORDER),
+        new Target(
+            "JOB_ORDER",
             "job_order_linked_money_attempt",
             "selected_accountless_name",
             "order_id",

@@ -526,6 +526,7 @@ public class JobOrderMoneyQueries {
         null,
         List.of(),
         null,
+        null,
         attempt.getState(),
         attempt.getRevision(),
         attempt.isActualPayment(),

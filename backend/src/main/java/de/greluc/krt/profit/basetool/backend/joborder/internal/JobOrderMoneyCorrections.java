@@ -84,16 +84,18 @@ public class JobOrderMoneyCorrections {
     UUID actor = access.actorId();
     queries.requireReadableMoneyOrder(orderId);
     var terms = JobOrderMoneyCorrectionPlans.terms(dto);
+    String reason = JobOrderMoneyCorrectionPlans.reason(dto);
     var peer = paired.peerOrder(orderId, terms.keySet());
     if (peer.isPresent()) {
-      return paired.record(orderId, peer.orElseThrow(), dto, terms, actor);
+      return paired.record(orderId, peer.orElseThrow(), dto, terms, actor, reason);
     }
     Set<UUID> accounts = operations.accountsAffectedByCorrection(orderId, terms.keySet());
     identities.lockAffectedAccounts(actor, accounts);
     return editor.editMoney(
         orderId,
         order -> plans.needsQueue(order, dto.operationId(), terms),
-        (order, queueLocked) -> recordLocked(order, dto, terms, actor, accounts, queueLocked));
+        (order, queueLocked) ->
+            recordLocked(order, dto, terms, actor, reason, accounts, queueLocked));
   }
 
   private JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> recordLocked(
@@ -101,13 +103,14 @@ public class JobOrderMoneyCorrections {
       CorrectJobOrderMoneyDto dto,
       Map<UUID, Terms> terms,
       UUID actor,
+      String reason,
       Set<UUID> accounts,
       boolean queueLocked) {
     access.requireActiveActor();
     UUID orderId = order.getId();
     var accepted = operations.findByOrderIdAndOperationId(orderId, dto.operationId());
     if (accepted.isPresent()) {
-      return plans.replay(order, accepted.orElseThrow(), terms, actor, null);
+      return plans.replay(order, accepted.orElseThrow(), terms, actor, reason, null);
     }
     if (operations.isRefused(orderId, dto.operationId())) {
       return JobOrderMoneyCorrectionPlans.result(order, Optional.empty());
@@ -122,7 +125,7 @@ public class JobOrderMoneyCorrections {
         || (plan.lifecycleChanged() && !queueLocked)) {
       return refuse(order, dto.operationId());
     }
-    return plans.post(order, dto.operationId(), actor, plan, null);
+    return plans.post(order, dto.operationId(), actor, reason, plan, null);
   }
 
   private JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> refuse(JobOrder order, UUID id) {

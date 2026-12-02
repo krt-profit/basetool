@@ -248,6 +248,9 @@ public final class HandleErasureCoverage {
           byHand("bank_booking_request.staff_note", "See bank_transaction.note."),
           byHand("job_order.comment", "Prose on an order, which survives the member."),
           byHand(
+              "job_order_money_operation.correction_reason",
+              "Prose on an order's money correction, which survives the member."),
+          byHand(
               "job_order_assignees.note",
               "Prose on another member's assignment, which can name the member; the member's own"
                   + " assignments go with the account."),

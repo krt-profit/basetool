@@ -35,6 +35,7 @@ target|JOB_ORDER|job_order_linked_money_attempt|selected_accountless_name|order_
 target|JOB_ORDER|job_order_money_holder_change|name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order_money_holder_change|previous_name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order_money_holder|accountless_name|order_id|JOB_ORDER
+target|JOB_ORDER|job_order_money_operation|correction_reason|order_id|JOB_ORDER
 target|JOB_ORDER|job_order_money_operation|selected_accountless_name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order_money_recipient|accountless_name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order|comment|id|JOB_ORDER

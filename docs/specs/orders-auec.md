@@ -258,7 +258,13 @@ reassignment and destination refresh journey.
 ### REQ-ORDERS-062 — Corrections preserve truth and connected consistency
 
 Never overwrite or delete the original financial fact to conceal an error. A linked correction
-records what is corrected and the resulting effective values. A data correction performs no
+records what is corrected and the resulting effective values. It also records the reason the
+correcting member gives, which is mandatory, at most 1,000 characters and stored without
+surrounding whitespace. Every reader of the order history sees the reason beside the correction,
+on both orders of a cross-order correction. A replay of the same correction must repeat its reason.
+The reason is free text, so it stays out of the audit details and the notifications. The admin
+person search covers it (REQ-SEC-060). A correction the system books itself, such as the
+consequence of a Bank reversal, has no reason. A data correction performs no
 in-game refund; an actual refund is its own movement. A correct original provision followed by
 real loss/other use is a distinct shortage/holding reduction, retaining past provision.
 
@@ -279,6 +285,7 @@ invalid-responsibility gate applies even to correction and settlement.
 **Acceptance**
 
 - [ ] Original provision, linked correction, actor and changed effective amounts remain explainable.
+- [x] A correction without a reason is refused; its reason is shown in the history of every affected order and never written to the audit details.
 - [ ] Correcting 10 to 8 after a 9 outflow cannot commit a negative holding.
 - [ ] A real later loss reduces holdings without falsifying the original provided amount.
 - [ ] Correcting a false attributed contribution adjusts its credit once; true later consumption does not.
@@ -286,8 +293,10 @@ invalid-responsibility gate applies even to correction and settlement.
 
 **Enforced by:** `JobOrderMoneyIntegrationTest` contains the isolated-negative and connected
 correction cases, replay, linked commitment credit, retained provision after loss and reciprocal
-correction with a dependent local movement. `JobOrderMoneyPrivacyIntegrationTest` contains the
-holder maintenance and history cases.
+correction with a dependent local movement. Its `correctionRecordsItsReasonAndRefusesOneWithout`
+covers the blank, overlong and replayed reason and the audit details. The reciprocal case checks
+the reason on the other order. `JobOrderMoneyPrivacyIntegrationTest` contains the holder
+maintenance and history cases.
 
 ### REQ-ORDERS-063 — aUEC lifecycle follows effective net handover
 
