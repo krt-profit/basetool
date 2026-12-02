@@ -1,16 +1,18 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<fieldset th:fragment="mode(testId)" class="form-group" data-money-bank-mode>
-    <legend th:text="#{orders.money.bank.handling}"></legend>
-    <label class="cluster gap-2">
-        <input type="radio" name="bankHandling" value="bank" checked data-money-use-bank th:data-testid="${testId}">
-        <span th:text="#{orders.money.bank.use}"></span>
-    </label>
-    <label class="cluster gap-2">
-        <input type="radio" name="bankHandling" value="independent" data-money-bank-free th:data-testid="|${testId}-free|">
-        <span th:text="#{orders.money.bankFree}"></span>
-    </label>
+<fieldset th:fragment="mode(testId)" class="form-group od-choice" data-money-bank-mode>
+    <legend class="form-label" th:text="#{orders.money.bank.handling}"></legend>
+    <div class="krt-segmented krt-segmented--block">
+        <label class="krt-segmented__item">
+            <input type="radio" name="bankHandling" value="bank" checked data-money-use-bank th:data-testid="${testId}">
+            <span th:text="#{orders.money.bank.use}"></span>
+        </label>
+        <label class="krt-segmented__item">
+            <input type="radio" name="bankHandling" value="independent" data-money-bank-free th:data-testid="|${testId}-free|">
+            <span th:text="#{orders.money.bankFree}"></span>
+        </label>
+    </div>
 </fieldset>
 <div th:fragment="account(id, labelKey)" class="form-group" hidden>
     <label th:for="${id}" th:text="#{__${labelKey}__}"></label>
@@ -39,12 +41,6 @@
         </select>
     </div>
     <div th:replace="~{joborder/fragments/order-money-movement :: partyChoice('order-money-bank-depositor', 'bankDepositor')}"></div>
-    <div class="form-group" hidden>
-        <label class="cluster gap-2">
-            <input type="checkbox" name="bankPayment" data-testid="order-money-bank-payment" required disabled>
-            <span th:text="#{orders.money.bank.paymentAlreadyMade}"></span>
-        </label>
-    </div>
     <div class="form-group" hidden>
         <label for="order-money-bank-custodian" th:text="#{orders.money.bank.custodian}"></label>
         <select id="order-money-bank-custodian" name="bankCustodian" data-testid="order-money-bank-custodian" required disabled>
@@ -78,12 +74,6 @@
                 data-testid="order-money-movement-bank-target-custodian" required disabled>
             <option value="" th:text="#{orders.create.select}"></option>
         </select>
-    </div>
-    <div class="form-group" hidden>
-        <label class="cluster gap-2">
-            <input type="checkbox" name="bankPayment" data-testid="order-money-movement-bank-payment" required disabled>
-            <span th:text="#{orders.money.bank.paymentAlreadyMade}"></span>
-        </label>
     </div>
     <div class="form-group" hidden>
         <label for="order-money-movement-bank-justification" th:text="#{orders.money.bank.justification}"></label>

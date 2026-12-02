@@ -204,7 +204,9 @@ order effect waits for final Bank confirmation, even if the game payment has alr
 Before that point, it credits no provision, recipient holding, unit contribution or requester
 handover.
 
-Document known actual payment facts and parties immediately. An unchanged booked source holding
+Document known actual payment facts and parties immediately. A player who records a Bank-coupled
+payment states with that entry that the game payment is made; the form asks for no separate payment
+confirmation, because the Bank employee's confirmation of the request verifies it. An unchanged booked source holding
 must not imply that spent money remains physically present. Make affected money unavailable for
 further spending within the order, at source and recipient. A pending new provision is not already
 booked stock; a binding against booked holdings can use only existing source funds. Include
