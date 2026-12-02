@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bom serialNumber="urn:uuid:515998e7-2e7c-4f88-a090-4585f854f74e" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
+<bom serialNumber="urn:uuid:4ba09e02-e2d5-4a81-af39-10227c8b9eed" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
   <metadata>
-    <timestamp>2026-12-02T09:49:05Z</timestamp>
+    <timestamp>2026-12-02T13:09:29Z</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -11,15 +11,15 @@
         </component>
       </components>
     </tools>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.27.5?project_path=%3Akeycloak-spi">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.27.6?project_path=%3Akeycloak-spi">
       <group>de.greluc.krt.profit.basetool</group>
       <name>keycloak-spi</name>
-      <version>1.27.5</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.27.5?project_path=%3Akeycloak-spi</purl>
+      <version>1.27.6</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.27.6?project_path=%3Akeycloak-spi</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="build-system">
-          <url>https://github.com/krt-profit/basetool/actions/runs/46854552642</url>
+          <url>https://github.com/krt-profit/basetool/actions/runs/46888100312</url>
         </reference>
         <reference type="vcs">
           <url>https://github.com/krt-profit/basetool</url>
