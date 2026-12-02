@@ -5,6 +5,11 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-02
 
+- **Fixed: a retired twin no longer makes an item's name `ambiguous`.** For `ITEM`, an item the
+  game no longer has, or one the Basetool hid, counts under `scRecord`, `scGuid`, `uexId`, `locKey`
+  and `name` only when no current item carries the same value, so a name that one current item and
+  such a twin share resolves to the current item ([catalog](resources/catalog.md)). A value only
+  such items carry still resolves. No schema changes.
 - **Fixed: the service document answers a member's refusal instead of leaving out
   `installationId`.** When the Basetool refuses the installation lookup with a code a client may
   see — above all `403 TERMS_NOT_ACCEPTED` after new terms of use take effect, or

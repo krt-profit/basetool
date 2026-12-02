@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_BLUEPRINT;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_ITEM;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.RETIRED_ITEM;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItemJpql.SELECTABLE_ITEM;
 
 import jakarta.persistence.LockModeType;
@@ -505,8 +506,8 @@ public interface GameItemRepository
   List<UexKeyRef> findUexItemRefs();
 
   /**
-   * Projects the items matching any of the given keys, for the exchange's catalogue resolution
-   * (REQ-XCH-012); every collection must be non-empty.
+   * Projects the items matching any of the given keys, retired ones included, for the exchange's
+   * catalogue resolution (REQ-XCH-012); every collection must be non-empty.
    *
    * @param ids item ids
    * @param classNames lower-cased class names
@@ -517,15 +518,14 @@ public interface GameItemRepository
    * @return one row per matching item
    */
   @Query(
-      """
-      SELECT new
-      de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository$ExchangeItemKeyRow(
-      gi.id, gi.name, gi.className, gi.externalUuid, gi.p4kUuid, gi.uexItemId, gi.nameKey)
-      FROM GameItem gi
-      WHERE gi.id IN :ids OR LOWER(gi.className) IN :classNames OR gi.externalUuid IN :guids
-      OR gi.p4kUuid IN :guids OR gi.uexItemId IN :uexIds OR LOWER(gi.name) IN :names
-      OR LOWER(gi.nameKey) IN :nameKeys
-      """)
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api"
+          + ".GameItemRepository$ExchangeItemKeyRow(gi.id, gi.name, gi.className,"
+          + " gi.externalUuid, gi.p4kUuid, gi.uexItemId, gi.nameKey,"
+          + RETIRED_ITEM
+          + ") FROM GameItem gi"
+          + " WHERE gi.id IN :ids OR LOWER(gi.className) IN :classNames"
+          + " OR gi.externalUuid IN :guids OR gi.p4kUuid IN :guids OR gi.uexItemId IN :uexIds"
+          + " OR LOWER(gi.name) IN :names OR LOWER(gi.nameKey) IN :nameKeys")
   List<ExchangeItemKeyRow> findExchangeKeyRows(
       @Param("ids") Collection<UUID> ids,
       @Param("classNames") Collection<String> classNames,
@@ -554,6 +554,7 @@ public interface GameItemRepository
    * @param p4kUuid the item's game-file UUID, or {@code null}
    * @param uexId the item's UEX id, or {@code null}
    * @param nameKey the item's {@code global.ini} name key, or {@code null}
+   * @param retired whether the P4K swept the item or a review case hid it (REQ-P4K-013)
    */
   record ExchangeItemKeyRow(
       UUID id,
@@ -562,5 +563,6 @@ public interface GameItemRepository
       UUID externalUuid,
       UUID p4kUuid,
       Integer uexId,
-      String nameKey) {}
+      String nameKey,
+      boolean retired) {}
 }
