@@ -1,6 +1,6 @@
 # DPIA threshold assessment (Art. 35) and DPO assessment (Art. 37)
 
-> **Doc type:** Living document — kept in sync with `main`. Last reviewed: 2026-11-02.
+> **Doc type:** Living document. The latest recorded threshold re-check was on 2026-11-24 (job orders on connected applications).
 
 Two obligations that turn out **not** to apply. Both are written down anyway, because "we considered
 it and concluded no" is a defensible position and "nobody ever asked" is not. A supervisory authority
@@ -20,7 +20,7 @@ always required, and the supervisory authorities publish a list of further ones.
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **(a)** Systematic and extensive evaluation of personal aspects based on automated processing, including profiling, producing legal effects or similarly significantly affecting the person | **No**   | The tool neither profiles nor rates members. A member's rank in a Star Citizen squadron is set **manually** by a person, not by automated processing, in a voluntary gaming organisation, and it has no legal or similarly significant effect. |
 | **(b)** Processing on a large scale of special categories (Art. 9) or criminal-offence data (Art. 10)                                                                                       | **No**   | Neither is processed. No health, biometric, political, religious, trade-union, sexual-orientation or criminal-offence data. The tool does not even collect a first or last name.                                                                                                                                    |
-| **(c)** Systematic monitoring of a publicly accessible area on a large scale                                                                                                                | **No**   | Nothing is monitored; the tool is members-only and holds no public area.                                                                                                                                                                                                                                            |
+| **(c)** Systematic monitoring of a publicly accessible area on a large scale                                                                                                                | **No**   | Public information pages and API metadata are available without signing in. The tool records technical access logs and member activity in audited areas. It does not monitor a publicly accessible physical area.                                                                                                                                                                                                                                            |
 
 ### Against the usual further criteria
 
@@ -55,6 +55,11 @@ Connecting approved clients to the exchange API, going live on 2026-09-28, meets
 triggers above: no new data categories (the member's own game data, already processed under A2), no
 profiling or automated decision, no monitoring, the scale unchanged, and the transfer goes to
 software on the member's own device at the member's request. **Still no DPIA required.**
+
+That entry describes the original capability set. The current [processing record, A11](processing-activities.md)
+includes authorised disclosures involving other members, including shared stock holders, demand details,
+refinery recipients, Bank counterparties and order assignees. The dated re-checks below record the
+Bank and job-order assessments.
 
 ### Re-checked 2026-11-09 — the Kartellbank on connected applications (A11)
 

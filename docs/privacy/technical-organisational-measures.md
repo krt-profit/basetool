@@ -25,8 +25,10 @@ measures below are accordingly proportionate rather than exhaustive.
 - **Admission is explicit.** A new non-admin registration is `PENDING` and holds **no** authorities
   until an admin approves it — fail-safe by construction, and independent of detecting any token
   claim (REQ-SEC-017).
-- **A role-less token is refused** (REQ-SEC-053).
-- **Two-factor authentication** is available and managed in Keycloak.
+- **Application roles come from the Basetool database.** The role gate refuses protected access
+  for an account with no stored role (REQ-SEC-053/-088).
+- **Administrative authority requires a second factor** attested by Keycloak in the token
+  (REQ-SEC-082).
 
 ### Access control — what an authenticated caller may reach
 
@@ -43,9 +45,12 @@ measures below are accordingly proportionate rather than exhaustive.
 - **No direct security-context access** outside the auth-helper seam — ArchUnit-enforced, so the
   "who is the caller" answer has exactly one source.
 - **Connected applications** reach only the exchange routes on the ingest gateway, with
-  consent-gated, DPoP-bound tokens, the member's own data under a reduced authentication,
-  revocation per installation from the next request, and a 90-day journal with undo
-  (REQ-XCH-005/-006/-008/-009/-022).
+  DPoP-bound tokens and approved, member-consented capabilities. Database checks govern access
+  to personal records and permitted unit stock, demand, refinery recipients, Bank and job-order
+  records. Revoking an installation takes effect on its next request. The 90-day journal supports
+  undo for eligible writes. Bank requests and job-order writes have their own correction or
+  cancellation paths. See [Exchange access](../specs/external-exchange.md),
+  [Bank requests](../specs/bank-exchange.md) and [job orders](../specs/orders-exchange.md).
 
 ### Encryption in transit
 
@@ -182,8 +187,8 @@ measures below are accordingly proportionate rather than exhaustive.
 - **Production writes require explicit, per-action approval** by the repository owner; reading is
   permitted but never of secrets. This is the strictest rule in the project's contributor guidance
   and it outranks every convenience argument, including during an incident.
-- **Admin access is limited** to the small group that needs it, through the same SSO and MFA as
-  everyone else.
+- **Admin access is limited** to the small group that needs it. Keycloak single sign-on and a
+  verified second factor gate administrative authority.
 - **Every administrative action in the audited areas is attributable** through the audit trail.
 - **A documented process exists** for data-subject requests
   ([`data-subject-requests.md`](data-subject-requests.md)) and for personal-data breaches

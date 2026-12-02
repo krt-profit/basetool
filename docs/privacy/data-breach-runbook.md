@@ -37,9 +37,9 @@ a leaked production secret as a breach until the access logs say otherwise, not 
    number the 72 hours is measured from, and it becomes impossible to reconstruct honestly later.
 3. **Do not delete anything.** Not logs, not the compromised container, not the suspicious account.
    Containment means cutting access, not erasing the trail.
-4. **Preserve the evidence window.** Application logs live **31 days** and traces **14 days** — an
-   incident investigated four weeks later has no logs left. If the incident may be older than a few
-   days, export the relevant Loki streams to a file *now*, before retention takes them.
+4. **Preserve the evidence window.** Application logs are retained for **31 days** and traces for
+   **14 days**. If the incident may be older than a few days, export the relevant evidence while
+   it is still available.
 
 Production writes need @greluc's explicit per-action approval, and that rule holds during an
 incident. Prepare the exact command, the expected output and the rollback, and wait for the yes.
@@ -61,7 +61,10 @@ Answer these, in writing, in the incident record:
 That last question decides everything that follows. For this tool the realistic worst case is the
 exposure of e-mail addresses, Star Citizen handles, Discord account ids and organisation-internal
 activity — enough to identify and contact someone, and to link a Discord identity to a game identity.
-It is not financial or special-category data. State the actual risk, neither minimised nor inflated.
+An incident involving an approved client can also expose permitted records of other members, such
+as shared-stock holders, job-order assignees or counterparties and amounts in the virtual aUEC ledger.
+Identify the people and data actually affected, including those who did not connect the client
+personally. See the [Exchange processing record](processing-activities.md).
 
 ---
 
