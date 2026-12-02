@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:8b51736f-bf38-4670-a549-26030838d0f0",
+  "serialNumber" : "urn:uuid:dcf1c1d8-2a9b-45ff-8c29-7e145cb6c38b",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-02T13:09:31Z",
+    "timestamp" : "2026-12-02T18:07:21Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.6?project_path=%3Abackend",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.7?project_path=%3Abackend",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "backend",
-      "version" : "1.27.6",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.6?project_path=%3Abackend",
+      "version" : "1.27.7",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.7?project_path=%3Abackend",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/46888100312"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/46935581719"
         },
         {
           "type" : "vcs",
@@ -427,43 +427,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
+      "bom-ref" : "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
       "group" : "com.github.librepdf",
       "name" : "openpdf",
-      "version" : "3.0.7",
+      "version" : "4.0.0",
       "description" : "Open and Free PDF library. It uses the new package name `org.openpdf`.",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "9b2bba9a7a2001bf208718484051af07"
+          "content" : "8ee8162727afe0fdf00790bfe1ad13b7"
         },
         {
           "alg" : "SHA-1",
-          "content" : "21bf8c5c38b6927ecd50b6259af48aa2e14d613f"
+          "content" : "c53cb162b679c9572c857b9716a7146e09af5843"
         },
         {
           "alg" : "SHA-256",
-          "content" : "d53e33361f6f749be045a6abe606ee69464e6700f794f5bcf6adc76b162815ce"
+          "content" : "01f23f8ba0f43c9c72693402485d9e73afc7fa6c6bffd921904ebbaab612a5d7"
         },
         {
           "alg" : "SHA-512",
-          "content" : "3bbcb42063015535b2c3c0ac974f32b256a11ef0a174cef305d9bfa7f8b156e23173bd6973ae11002df1f047e6d630b66268f09ec9389ae563eb01ba708a5b25"
+          "content" : "0985b5f52046ff15e6f0c3e0317e0066697f6c8f7ee95f01c258bbec5466acb146d88d970fcbbd6f567836d44cd7b797e33e2ce786ea4136f590aa7ac95b33c1"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "2d4cae7bcfab0f7093eff592a0d3a94beda8522a838decdc6bbc2b851fd1dc7e"
+          "content" : "b6e8ad39c91e292bafe9e2a9499956793cee3528c977bb5f52b651279a9c1d28"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "5f165717041eaae691bd88c432543738f79d7fa4e96b6921c39fd31c4473b241fe16e6df4e3c085d3879fff0b1f81428ca90b295310a648433223357946b898c"
+          "content" : "dfd12b89e0568cb39601edcb907f34809f5855a129525e86f8330a7030817c4cf85daad51cf62fea18d27e7a263b7a1ef6942e7e1873b9e857c2c5bd04e0371a"
         },
         {
           "alg" : "SHA-384",
-          "content" : "36a0230299076d3ed1577f36012ebafebed23e6434f24e6c4c04579b68985c7434442bddcccc5e5a1324f09c5f6b6906"
+          "content" : "8d7deebfe2fc4080bc7e394ecf11f616b186fedad5f4fca2f1dd3f0558a0e2c8d99bb32feb38f6151ba847499971ae7f"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "ffa5604246ca7bbf260676f6dfc6bb43140a47657cc254e1642a1663067ea27ca340a978c0eda019b608d9b1f7cb4b8c"
+          "content" : "c60db46cdb3b902ea5bba6c9f5d4dd326e002b7144979f64876205d2a04eacf4188679af3ce1be89078f2d17e65e1880"
         }
       ],
       "licenses" : [
@@ -480,7 +480,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
+      "purl" : "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -1299,11 +1299,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.6?project_path=%3Alogging-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.7?project_path=%3Alogging-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "logging-support",
-      "version" : "1.27.6",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.6?project_path=%3Alogging-support",
+      "version" : "1.27.7",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.7?project_path=%3Alogging-support",
       "modified" : false,
       "properties" : [
         {
@@ -1314,11 +1314,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.6?project_path=%3Atechnical-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.7?project_path=%3Atechnical-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "technical-support",
-      "version" : "1.27.6",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.6?project_path=%3Atechnical-support",
+      "version" : "1.27.7",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.7?project_path=%3Atechnical-support",
       "modified" : false,
       "properties" : [
         {
@@ -12252,7 +12252,7 @@
       ]
     },
     {
-      "ref" : "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
+      "ref" : "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
       "dependsOn" : [ ]
     },
     {
@@ -12329,15 +12329,15 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.6?project_path=%3Abackend",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.7?project_path=%3Abackend",
       "dependsOn" : [
         "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar",
         "pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar",
-        "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
+        "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
         "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
         "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
-        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.6?project_path=%3Alogging-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.6?project_path=%3Atechnical-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.7?project_path=%3Alogging-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.7?project_path=%3Atechnical-support",
         "pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
         "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
@@ -12362,7 +12362,7 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.6?project_path=%3Alogging-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.7?project_path=%3Alogging-support",
       "dependsOn" : [
         "pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
@@ -12370,7 +12370,7 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.6?project_path=%3Atechnical-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.7?project_path=%3Atechnical-support",
       "dependsOn" : [
         "pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"
       ]

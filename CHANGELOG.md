@@ -2,6 +2,68 @@
 
 ## [Unreleased]
 
+## [v1.27.7](https://github.com/krt-profit/basetool/releases/tag/v1.27.7) - 2026-12-02
+
+### Added
+
+- **Aufträge: automatische Bearbeiter und Staffelunterstützung.** Wer eine Kartellbank-Einzahlung in
+  einen aUEC-Auftrag leistet, wird Bearbeiter, sobald die Bank sie bucht; wer eine Geldzusage
+  einträgt, wird ebenfalls Bearbeiter. Gehört ein neuer Bearbeiter genau einer Staffel an, die den
+  Auftrag unterstützen darf, tritt diese Staffel automatisch der Unterstützung bei.
+
+### Changed
+
+- **Lager: Geschütztürme aus dem Shop.** Geschütztürme, die ein Shop im Spiel verkauft, etwa die
+  Gimbal-Halterungen VariPuck S2 bis S6, lassen sich jetzt im Lager einbuchen und an der
+  Materialbörse anbieten. Fest verbaute Schiffstürme bleiben außen vor.
+
+- **aUEC-Aufträge.** „aUEC bereitstellen“ und „Geld bewegen“ stehen deutlich als Hauptaktionen im
+  Kopf der Geldübersicht. Geldhalter, Bankguthaben, Empfänger, Bankvorgänge und Verlauf haben ein
+  einheitliches Zeilenlayout mit bündig ausgerichteten Buttons.
+
+- **aUEC-Aufträge.** Die Übersicht markiert nur noch Geldhalter und Empfänger ohne Basetool-Konto.
+  Bei Bankzahlungen entfällt das Häkchen „Der Spieler hat diese Zahlung geleistet“: Die Bestätigung
+  durch die Kartellbank sichert die Zahlung ab.
+
+- **aUEC-Aufträge.** Im Dialog „Geldvorgang korrigieren“ nennt jeder ursprüngliche Vorgang Zeit,
+  Art und Geldhalter, sodass zwei gleich hohe Einzahlungen unterscheidbar sind. Beim Öffnen erscheint
+  kein Fehler mehr.
+
+- **Aufträge.** Die Staffelunterstützung steht in einer eigenen Box unter den Tabs, bei
+  aUEC-Aufträgen also direkt unter den Bearbeitern.
+
+- **aUEC-Aufträge: Kartellbank-Konten und Bank-Bearbeiter mit Namen.** Die Geldübersicht zeigt,
+  wie viel auf welchem Kartellbank-Konto liegt, mit dem Kontonamen für alle, die das Konto sehen
+  dürfen. Eine entschiedene Bankbuchung nennt, wer sie gebucht, abgelehnt, storniert oder
+  rückgebucht hat.
+
+- **aUEC-Aufträge: Korrekturen brauchen eine Begründung.** Wer einen Geldvorgang korrigiert, gibt
+  einen Grund an (Pflichtfeld, höchstens 1000 Zeichen). Der Verlauf zeigt ihn bei der Korrektur,
+  bei Umbuchungen zwischen Aufträgen auf beiden Seiten.
+
+### Fixed
+
+- **Exchange: gleichnamige Teile „nicht mehr im Spiel“.** Ein Teil, das der Katalog als „nicht
+  mehr im Spiel“ führt, macht den Namen seines aktuellen Gegenstücks nicht mehr mehrdeutig. So
+  findet VerseKit z. B. den „Exodus-10 Laser Beam“ wieder über seinen Namen.
+
+- **Gegenstände doppelt.** Ein Gegenstand, dessen einziges UEX-Angebot noch an einem alten
+  UEX-Eintrag hing (z. B. CF-557 Galdereen Repeater), erscheint nicht mehr zweimal in den Auswahllisten:
+  Der UEX-Abgleich führt beide Einträge zusammen, Bestände und Preise ziehen mit um.
+
+- **Gegenstandsauswahl.** Alte UEX-Einträge, deren einziges Listing UEX gelöscht hat und die weder
+  die Spieldateien noch das SC Wiki führen, bieten die Auswahllisten nicht mehr an.
+
+- **Weitere doppelte Gegenstände.** Unteranzüge, Bombenhalterungen, Flugklingen, Bergbaumodule und
+  Kleidung, denen UEX einen anderen Hersteller oder eine andere Art zuschreibt als die Spieldateien,
+  erscheinen nicht mehr zweimal: Der UEX-Abgleich führt sie mit dem Gegenstand aus dem Spiel
+  zusammen, der seinen Hersteller aus den Spieldateien behält. UEX' Platzhalter „Unknown“ ersetzt
+  keinen bekannten Hersteller mehr.
+
+- **Gegenstände doppelt.** Ein alter UEX-Eintrag, dessen Angebot UEX gelöscht hat (z. B. PPB-116
+  „Pepperbox“), wird mit dem gleichnamigen Gegenstand aus dem Spiel zusammengeführt; Bestände und
+  Verweise ziehen mit um.
+
 ## [v1.27.6](https://github.com/krt-profit/basetool/releases/tag/v1.27.6) - 2026-12-02
 
 ### Fixed
