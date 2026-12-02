@@ -161,6 +161,9 @@
                                 <li th:if="${entry.peerOrderId != null}"><a th:href="@{/orders/{id}(id=${entry.peerOrderId})}"
                                     th:text="#{orders.money.history.relatedOrder}"></a></li>
                             </ul>
+                            <p th:if="${entry.correctionReason != null}" class="od-ledger__note"
+                               data-testid="order-money-history-correction-reason"
+                               th:text="#{orders.money.history.correctionReason(${entry.correctionReason})}"></p>
                             <ul class="od-ledger__changes">
                                 <li th:each="change : ${entry.corrections}">
                                     <ul class="od-ledger__facts">

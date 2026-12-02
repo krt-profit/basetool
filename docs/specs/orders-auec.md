@@ -295,8 +295,10 @@ invalid-responsibility gate applies even to correction and settlement.
 correction cases, replay, linked commitment credit, retained provision after loss and reciprocal
 correction with a dependent local movement. Its `correctionRecordsItsReasonAndRefusesOneWithout`
 covers the blank, overlong and replayed reason and the audit details. The reciprocal case checks
-the reason on the other order. `JobOrderMoneyPrivacyIntegrationTest` contains the holder
-maintenance and history cases.
+the reason on the other order. `OrdersDetailPatternRenderTest` checks the required, length-bound
+dialog field and the escaped reason in the history; `JobOrderMoneyE2eTest` records a reason on a
+local and on a cross-order correction and reads it in the history of both orders.
+`JobOrderMoneyPrivacyIntegrationTest` contains the holder maintenance and history cases.
 
 ### REQ-ORDERS-063 — aUEC lifecycle follows effective net handover
 

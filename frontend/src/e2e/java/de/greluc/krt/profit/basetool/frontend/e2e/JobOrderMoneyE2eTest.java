@@ -984,12 +984,17 @@ class JobOrderMoneyE2eTest {
       assertThat(source.getByTestId("order-money-history-entry")).hasCount(2);
       assertThat(source.getByTestId("order-money-holdings")).containsText("2.000.000");
 
+      correction.getByTestId("order-money-correction-reason").fill("Reassigned too much");
       awaitPost(source, sourcePath + "/money/corrections", "order-money-correction-save");
       assertThat(source.getByTestId("order-money-holdings")).containsText("3.000.000");
       assertThat(destination.getByTestId("order-money-holdings")).containsText("7.000.002");
       assertThat(destination.getByTestId("order-money-provided")).containsText("2 aUEC");
       assertThat(source.getByTestId("order-money-history-entry")).hasCount(3);
       assertThat(destination.getByTestId("order-money-history-entry")).hasCount(4);
+      assertThat(source.getByTestId("order-money-history-correction-reason"))
+          .containsText("Reassigned too much");
+      assertThat(destination.getByTestId("order-money-history-correction-reason"))
+          .containsText("Reassigned too much");
     }
   }
 
@@ -1031,6 +1036,7 @@ class JobOrderMoneyE2eTest {
       dialog.locator("[data-money-correction-add]").click();
       amounts.nth(1).fill("7");
       assertThat(dialog.locator("[data-preview-value='holdings']")).containsText("8");
+      dialog.getByTestId("order-money-correction-reason").fill("Collected amount differed");
       awaitPost(page, path + "/money/corrections", "order-money-correction-save");
 
       assertThat(dialog).isHidden();
@@ -1042,6 +1048,7 @@ class JobOrderMoneyE2eTest {
       assertThat(history.first()).containsText("10 aUEC");
       assertThat(history.nth(1)).containsText("9 aUEC");
       assertThat(history.last()).containsText("10 auf 8 aUEC");
+      assertThat(history.last()).containsText("Grund: Collected amount differed");
     }
   }
 
