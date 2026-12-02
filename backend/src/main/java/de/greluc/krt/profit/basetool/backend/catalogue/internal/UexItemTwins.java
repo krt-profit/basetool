@@ -36,12 +36,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides which row a second UEX listing of a game item created belongs to (REQ-DATA-044). UEX
- * lists some items twice: one listing sits on the game row, the other created a UEX-only row with
- * no game UUID. Such a twin belongs to the game row its listing's game UUID names when that row
- * alone holds the UUID and carries the listing's name; else, when no row holds the listing's UUID,
- * to the single visible game row carrying its name, or to the {@code _GS} row of two such rows. The
- * game row must hold another listing of the same complete fetch.
+ * Decides which game row a UEX-only row without a game UUID belongs to (REQ-DATA-044). Such a twin
+ * belongs to the game row its listing's game UUID names when that row alone holds the UUID and
+ * carries the listing's name; else, when no row holds the listing's UUID, to the single visible
+ * game row carrying its name, or to the {@code _GS} row of two such rows. A game row holding a live
+ * listing of its own keeps it; one holding none takes the twin's listing over, unless several twins
+ * of the fetch name it.
  */
 final class UexItemTwins {
 
@@ -54,7 +54,7 @@ final class UexItemTwins {
   /** The ids of the rows carrying a name as name or UEX name, by the folded name. */
   @NotNull private final Map<String, Set<UUID>> namesakes = new HashMap<>();
 
-  /** The fetch's identity census, which tells whether a game row's own listing is live. */
+  /** The complete fetch's identity census, which tells whether a game row's own listing is live. */
   @NotNull private final UexIdentityCensus census;
 
   /**
@@ -109,7 +109,45 @@ final class UexItemTwins {
   }
 
   /**
-   * Finds the game row a twin belongs to.
+   * Tells whether a row holds a UEX listing of its own that the complete fetch lists.
+   *
+   * @param row the row
+   * @param census the complete fetch's identity census
+   * @return {@code false} for a row holding no UEX item id or one the fetch no longer lists
+   */
+  static boolean holdsLiveListing(@NotNull GameItem row, @NotNull UexIdentityCensus census) {
+    Integer own = row.getUexItemId();
+    return own != null && census.containsId(own);
+  }
+
+  /**
+   * Finds the game row of every twin. A game row without a live listing of its own takes over the
+   * listing of the one twin naming it; when several twins name it, none of them merges.
+   *
+   * @param twins the UEX-only rows with their listings of the fetch
+   * @return the merges
+   */
+  @NotNull
+  List<Twin> findAll(@NotNull List<Listed> twins) {
+    List<Twin> found = new ArrayList<>();
+    Map<UUID, Integer> takeovers = new HashMap<>();
+    for (Listed twin : twins) {
+      Twin match = find(twin.row(), twin.listing());
+      if (match != null) {
+        found.add(match);
+        if (takesOver(match)) {
+          takeovers.merge(match.targetId(), 1, Integer::sum);
+        }
+      }
+    }
+    return found.stream()
+        .filter(match -> !takesOver(match) || takeovers.getOrDefault(match.targetId(), 0) == 1)
+        .toList();
+  }
+
+  /**
+   * Finds the game row one twin belongs to, before {@link #findAll} weighs the takeovers against
+   * each other.
    *
    * @param twin the UEX-only row
    * @param listing the twin's listing of the fetch
@@ -126,7 +164,7 @@ final class UexItemTwins {
     if (!holding.isEmpty()) {
       GameItem holder = holding.size() == 1 ? rows.get(holding.iterator().next()) : null;
       return holder != null && isGameRow(holder) && carries(holder, name)
-          ? twin(twin, holder, UexItemTwinRule.GAME_UUID)
+          ? new Twin(twin.getId(), holder.getId(), UexItemTwinRule.GAME_UUID)
           : null;
     }
     List<GameItem> visible = new ArrayList<>();
@@ -137,27 +175,21 @@ final class UexItemTwins {
       }
     }
     if (visible.size() == 1) {
-      return twin(twin, visible.getFirst(), UexItemTwinRule.UNIQUE_NAME);
+      return new Twin(twin.getId(), visible.getFirst().getId(), UexItemTwinRule.UNIQUE_NAME);
     }
     GameItem gsRow = visible.size() == 2 ? gsRow(visible.get(0), visible.get(1)) : null;
-    return gsRow == null ? null : twin(twin, gsRow, UexItemTwinRule.GS_RECORD);
+    return gsRow == null ? null : new Twin(twin.getId(), gsRow.getId(), UexItemTwinRule.GS_RECORD);
   }
 
   /**
-   * Pairs a twin with a game row that holds another listing of the fetch.
+   * Tells whether a merge's game row takes the twin's listing over.
    *
-   * @param twin the UEX-only row
-   * @param target the game row
-   * @param rule the evidence
-   * @return the merge, or {@code null} when the game row holds no live listing of its own
+   * @param match a merge {@link #find} returned
+   * @return whether its game row holds no live listing of its own
    */
-  @Nullable
-  private Twin twin(
-      @NotNull GameItem twin, @NotNull GameItem target, @NotNull UexItemTwinRule rule) {
-    Integer own = target.getUexItemId();
-    return own == null || own.equals(twin.getUexItemId()) || !census.containsId(own)
-        ? null
-        : new Twin(twin.getId(), target.getId(), rule);
+  private boolean takesOver(@NotNull Twin match) {
+    GameItem target = rows.get(match.targetId());
+    return target != null && !holdsLiveListing(target, census);
   }
 
   /**
@@ -202,6 +234,14 @@ final class UexItemTwins {
         && !oldKey.isEmpty()
         && Objects.equals(P4kShipGoldStandard.oldClassName(successorKey), oldKey);
   }
+
+  /**
+   * A possible twin with its listing of the fetch.
+   *
+   * @param row the UEX-only row
+   * @param listing the fetched listing of its UEX item id
+   */
+  record Listed(@NotNull GameItem row, @NotNull UexItemDto listing) {}
 
   /**
    * One twin and the game row it merges into.

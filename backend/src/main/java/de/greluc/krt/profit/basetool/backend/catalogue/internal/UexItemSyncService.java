@@ -57,8 +57,8 @@ import org.springframework.util.StringUtils;
  *
  * <p>An item resolves by UEX item id, then an unambiguous external UUID or exact source name,
  * otherwise it is created as {@link GameItemSourceSystem#UEX_ONLY}, unless its id is a second
- * listing an item merge left behind, which writes nothing. After a complete fetch the rows such
- * second listings created are merged into their game rows (REQ-DATA-044). Verified source-id
+ * listing an item merge left behind, which writes nothing. After a complete fetch the UEX-only rows
+ * without a game UUID are merged into their game rows (REQ-DATA-044). Verified source-id
  * reassignments release their old bindings before writes, after the complete feed validates their
  * UUIDs. Items missing from every response are marked UEX-deleted via {@link
  * GameItemRepository#markUexDeletedExcept(java.util.Collection, Instant)}, but only when every
@@ -97,7 +97,7 @@ public class UexItemSyncService {
   /** Knows the UEX item ids of second listings an item merge left behind (REQ-DATA-044). */
   private final GameItemRedirectRepository redirects;
 
-  /** Merges the rows second UEX listings created into their game rows (REQ-DATA-044). */
+  /** Merges the UEX-only rows without a game UUID into their game rows (REQ-DATA-044). */
   private final UexItemTwinMerger twinMerger;
 
   /**
