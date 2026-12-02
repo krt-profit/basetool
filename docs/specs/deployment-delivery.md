@@ -2490,10 +2490,11 @@ on two different collectors).
   headroom may be spent only after that.
 - [x] The cache keeps AOT class linking although JDK 27 then loses the built-in class loaders'
   parallel-capable registration, so Tomcat's `ParallelWebappClassLoader` warns once on every start
-  (ADR-0209 Amendment 3, upstream adoptium/adoptium-support#1597). The warning is not suppressed,
+  (ADR-0209 Amendment 3, upstream JDK-8398809 via adoptium/adoptium-support#1597). The warning is
+  not suppressed,
   and every bump of the runtime digest re-checks it (`monitoring/README.md`, *After a Temurin bump:
   re-check the AOT-cache class-loader defect*; verified present on Temurin 27.0.1.1+4, 2026-12-01).
-- [ ] A Temurin update fixes that defect: a start under the image's cache logs no
+- [ ] A Temurin update fixes that defect (JDK-8398809): a start under the image's cache logs no
   `capable of loading classes in parallel failed`, and ADR-0209 Amendment 3 records the version
   (#3893).
 
