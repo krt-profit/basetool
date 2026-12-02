@@ -37,8 +37,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * Merges UEX-only rows without a game UUID into the game rows of their items after a complete UEX
- * item fetch (REQ-DATA-044). The twins are found in one read; each merge then runs in a transaction
- * of its own, so a failing pair rolls back alone and is retried by the next run.
+ * item fetch (REQ-DATA-044), whether the fetch still lists the row's UEX item id or not. The twins
+ * are found in one read; each merge then runs in a transaction of its own, so a failing pair rolls
+ * back alone and is retried by the next run.
  */
 @Slf4j
 @Service
@@ -53,7 +54,8 @@ class UexItemTwinMerger {
   private final SyncChunkWriter chunkWriter;
 
   /**
-   * Merges every twin the fetched listings show; holds no transaction itself.
+   * Merges every twin the fetched listings show, and every unlisted one a name rule places; holds
+   * no transaction itself.
    *
    * @param listings the fetched UEX item listings
    * @param census the fetch's identity census; an incomplete one merges nothing
@@ -83,7 +85,8 @@ class UexItemTwinMerger {
   }
 
   /**
-   * Finds the stored twins of the fetched listings in the caller's transaction.
+   * Finds the stored twins in the caller's transaction: those the fetched listings show, and the
+   * unlisted ones whose own listing the complete fetch no longer holds.
    *
    * @param listings the fetched UEX item listings
    * @param census the complete fetch's identity census
@@ -99,31 +102,43 @@ class UexItemTwinMerger {
       }
     }
     List<UexItemTwins.Listed> twins = new ArrayList<>();
+    List<GameItem> unlisted = new ArrayList<>();
     Set<String> names = new HashSet<>();
     Set<UUID> uuids = new HashSet<>();
     for (GameItem row :
         items.findByExternalUuidIsNullAndSourceSystems(GameItemSourceSystem.UEX_ONLY)) {
-      UexItemDto listing = byId.get(row.getUexItemId());
-      if (listing == null || !UexItemTwins.isTwinCandidate(row)) {
+      if (!UexItemTwins.isTwinCandidate(row)) {
         continue;
       }
-      String name = UexIdentityCensus.nameKey(listing.name());
-      if (name != null) {
+      UexItemDto listing = byId.get(row.getUexItemId());
+      String name =
+          listing == null
+              ? UexItemTwins.unlistedName(row)
+              : UexIdentityCensus.nameKey(listing.name());
+      if (name == null) {
+        continue;
+      }
+      names.add(name);
+      if (listing == null) {
+        unlisted.add(row);
+      } else {
         twins.add(new UexItemTwins.Listed(row, listing));
-        names.add(name);
         UUID uuid = UexValues.parseUuid(listing.uuid());
         if (uuid != null) {
           uuids.add(uuid);
         }
       }
     }
-    if (twins.isEmpty()) {
+    if (names.isEmpty()) {
       return List.of();
     }
     List<GameItem> candidates = new ArrayList<>(items.findAllByFoldedNameOrUexName(names));
     if (!uuids.isEmpty()) {
       candidates.addAll(items.findAllHoldingGameUuids(uuids));
     }
-    return new UexItemTwins(candidates, census).findAll(twins);
+    UexItemTwins rule = new UexItemTwins(candidates, census);
+    List<UexItemTwins.Twin> found = new ArrayList<>(rule.findAll(twins));
+    found.addAll(rule.findAllUnlisted(unlisted));
+    return found;
   }
 }

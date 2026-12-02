@@ -35,7 +35,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** A row a second UEX listing created merges into its game row on PostgreSQL (REQ-DATA-044). */
+/**
+ * A UEX-only row without a game UUID merges into its game row on PostgreSQL, whether the fetch
+ * still lists its UEX item id or not (REQ-DATA-044).
+ */
 @SpringBootTest
 @Transactional
 class UexItemTwinMergeIntegrationTest {
@@ -275,6 +278,57 @@ class UexItemTwinMergeIntegrationTest {
         .contains(new UexItemTwins.Twin(first, target, UexItemTwinRule.UNIQUE_NAME));
   }
 
+  @Test
+  void anUnlistedTwinMergesIntoItsNamesakeWhichKeepsItsListingAndItsDeadIdStaysOnTheRedirect() {
+    String name = uniqueName();
+    int targetUex = uexId();
+    int deadUex = uexId();
+    UUID target = gameRow(name, null, UUID.randomUUID(), null, targetUex);
+    UUID twin = unlisted(twin(name, deadUex));
+    UUID recipe = blueprint(twin);
+
+    merge(List.of(listing(targetUex, name, null)), twin, target, UexItemTwinRule.UNIQUE_NAME);
+
+    assertThat(outputOf(Recipe.BLUEPRINT, recipe)).isEqualTo(target);
+    assertThat(count("SELECT count(*) FROM game_item WHERE id = ?", twin)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT uex_item_id FROM game_item WHERE id = ?", Integer.class, target))
+        .isEqualTo(targetUex);
+    assertThat(redirects.isMergedUexItemId(deadUex)).isTrue();
+    assertThat(items.findById(twin)).map(GameItem::getId).contains(target);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT details FROM audit_event WHERE event_type = 'CATALOGUE_ITEM_MERGED'"
+                    + " AND subject_id = ?",
+                String.class,
+                target))
+        .singleElement()
+        .asString()
+        .contains(
+            "rule=UNIQUE_NAME",
+            "uexItemId=" + deadUex,
+            "listed=false",
+            "takeover=false",
+            "references=1");
+  }
+
+  @Test
+  void anUnlistedTwinMergesIntoANamesakeWithoutAUexListingAndHandsItNoId() {
+    String name = uniqueName();
+    int deadUex = uexId();
+    UUID target = wikiRow(name, UUID.randomUUID(), null);
+    UUID twin = unlisted(twin(name, deadUex));
+
+    merge(List.of(), twin, target, UexItemTwinRule.UNIQUE_NAME);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT uex_item_id FROM game_item WHERE id = ?", Integer.class, target))
+        .containsExactly((Integer) null);
+    assertThat(redirects.isMergedUexItemId(deadUex)).isTrue();
+  }
+
   private void merge(
       List<UexItemDto> listings, UUID twin, UUID target, UexItemTwinRule expectedRule) {
     UexIdentityCensus census = census(listings);
@@ -325,6 +379,11 @@ class UexItemTwinMergeIntegrationTest {
         name,
         name,
         uexItemId);
+  }
+
+  private UUID unlisted(UUID twin) {
+    jdbc.update("UPDATE game_item SET uex_deleted_at = now() WHERE id = ?", twin);
+    return twin;
   }
 
   private UUID blueprint(UUID item) {

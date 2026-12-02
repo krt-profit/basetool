@@ -128,3 +128,16 @@ that names it; when several twins name it, none of them merges. The rules stay a
 before: a name rule still needs agreeing kind and manufacturer, so a twin whose UEX manufacturer
 differs from the game row's (the Delphi RS-30: UEX says Roberts Space Industries, the game row
 carries the placeholder manufacturer "Unknown") stays apart.
+
+## Amendment — a twin whose listing UEX deleted merges by name (REQ-DATA-044)
+
+The merge needs the twin's listing in the fetch, so a `UEX_ONLY` row whose only listing UEX had
+deleted stayed beside its game row: PPB-116 "Pepperbox" on 2026-12-02, its old row holding the
+deleted UEX id 4495 beside the game row holding the live id 5138, and six more such rows. The
+owner decided on 2026-12-02 that such an unlisted twin merges into the game row of its name, and
+that one without such a game row counts as sourceless (REQ-P4K-057).
+
+An unlisted twin merges by the two name rules only, by its stored UEX name, with the same check of
+kind and manufacturer; without a listing it has no game UUID and nothing to hand over, so the game
+row keeps its own listing, live or not, and the twin's dead UEX id stays on the redirect. A later
+re-listing of that id then writes nothing and its prices go to the game row, as for any merged id.

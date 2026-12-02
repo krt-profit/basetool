@@ -168,11 +168,12 @@ public class ItemReconciliationService {
 
   /**
    * Merges a UEX-only row without a game UUID into the game row of the same item (REQ-DATA-044)
-   * inside the caller's transaction. A game row holding a live UEX listing of its own keeps it and
-   * its own price at a terminal both rows list, and the twin's UEX item id stays on the redirect. A
-   * game row holding none takes the twin's listing over, the newer price winning at a shared
-   * terminal, and the UEX item id it held before, if any, stays on the redirect. Either way the UEX
-   * item sync never creates the twin again.
+   * inside the caller's transaction. A game row holding a live UEX listing of its own, or a twin
+   * whose own listing left the fetch, keeps the game row's listing and its own price at a terminal
+   * both rows list, and the twin's UEX item id stays on the redirect. A game row holding none takes
+   * a live twin listing over, the newer price winning at a shared terminal, and the UEX item id it
+   * held before, if any, stays on the redirect. Either way the UEX item sync never creates the twin
+   * again.
    *
    * @param pair the twin, the game row and the evidence that both are the same item
    * @param census the complete UEX item fetch's identity census
@@ -194,7 +195,8 @@ public class ItemReconciliationService {
       return false;
     }
     Integer twinUexId = twin.getUexItemId();
-    boolean takeover = !UexItemTwins.holdsLiveListing(target, census);
+    boolean listed = UexItemTwins.holdsLiveListing(twin, census);
+    boolean takeover = listed && !UexItemTwins.holdsLiveListing(target, census);
     String archive = redirects.snapshot(twinId, targetId);
     int references =
         takeover
@@ -209,6 +211,7 @@ public class ItemReconciliationService {
         mergeDetails(twinId, target)
             .with("rule", pair.rule())
             .with("uexItemId", twinUexId)
+            .with("listed", listed)
             .with("takeover", takeover)
             .toString());
     auditRecorder.record(
@@ -219,6 +222,7 @@ public class ItemReconciliationService {
         AuditDetails.of("retiredItem", twinId)
             .with("rule", pair.rule())
             .with("uexItemId", twinUexId)
+            .with("listed", listed)
             .with("takeover", takeover)
             .with("references", references));
     return true;

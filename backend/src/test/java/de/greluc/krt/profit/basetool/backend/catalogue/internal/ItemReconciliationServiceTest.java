@@ -269,7 +269,55 @@ class ItemReconciliationServiceTest {
             isNull(),
             details.capture());
     assertThat(details.getValue().toString())
-        .contains("retiredItem=" + twin.getId(), "uexItemId=92", "takeover=false", "references=2");
+        .contains(
+            "retiredItem=" + twin.getId(),
+            "uexItemId=92",
+            "listed=true",
+            "takeover=false",
+            "references=2");
+  }
+
+  @Test
+  void anUnlistedTwinHandsNoListingOverAndLeavesItsDeadUexIdOnTheRedirect() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    twin.setUexDeletedAt(Instant.parse("2026-11-20T03:00:00Z"));
+    GameItem target = item(GameItemSourceSystem.P4K);
+    target.setP4kUuid(UUID.randomUUID());
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+    when(redirects.snapshot(twin.getId(), target.getId())).thenReturn("{}");
+    UUID runId = UUID.randomUUID();
+
+    assertThat(
+            service()
+                .mergeUexTwin(pair(twin, target, UexItemTwinRule.UNIQUE_NAME), census(91), runId))
+        .isTrue();
+
+    assertThat(target.getUexItemId()).isNull();
+    verify(items, never()).saveAndFlush(twin);
+    ArgumentCaptor<GameItemRedirect> redirect = ArgumentCaptor.forClass(GameItemRedirect.class);
+    verify(redirects).saveAndFlush(redirect.capture());
+    assertThat(redirect.getValue().getId()).isEqualTo(twin.getId());
+    assertThat(redirect.getValue().getUexItemId()).isEqualTo(92);
+    verify(items).delete(twin);
+    verify(reports)
+        .logUexEvent(
+            eq(runId),
+            eq(SyncEventType.SOURCE_RECORDS_MERGED),
+            eq("game_item"),
+            isNull(),
+            eq("Same Item"),
+            contains("listed=false;takeover=false"));
+    ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
+    verify(auditRecorder)
+        .record(
+            eq(CatalogueAuditEventType.CATALOGUE_ITEM_MERGED),
+            eq(target.getId()),
+            eq("Same Item"),
+            isNull(),
+            details.capture());
+    assertThat(details.getValue().toString())
+        .contains("rule=UNIQUE_NAME", "uexItemId=92", "listed=false", "takeover=false");
   }
 
   @Test
