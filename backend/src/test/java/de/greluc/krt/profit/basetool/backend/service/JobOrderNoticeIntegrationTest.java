@@ -234,7 +234,7 @@ class JobOrderNoticeIntegrationTest {
   @Test
   void anAssignmentNotifiesTheAssigneeAndTheRemovalClearsItForThemOnly() {
     creationService.createFromEvent(
-        JobOrderNotices.assigneeAdded(orderId, 12, "Ada", ASSIGNEE, ACTING));
+        JobOrderNotices.assigneeAdded(orderId, 12, "Ada", ASSIGNEE, ACTING, null));
     assertThat(inbox(ASSIGNEE)).containsExactly(NotificationType.JOB_ORDER_ASSIGNED);
 
     creationService.createFromEvent(JobOrderNotices.assigneeRemoved(orderId, ASSIGNEE, ACTING));

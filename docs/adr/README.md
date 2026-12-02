@@ -499,3 +499,4 @@ either end.
 | [0430](0430-the-audit-event-types-are-one-enum-per-audited-area-behind-a-sealed-interface.md) | The audit event types are one enum per audited area behind a sealed interface | Accepted |
 | [0431](0431-global-blueprint-aliases-require-catalogue-evidence-or-review.md) | Global blueprint aliases require catalogue evidence or review | Accepted |
 | [0432](0432-no-association-is-typed-to-an-orgunit-subclass.md) | No association is typed to an `OrgUnit` subclass | Accepted |
+| [0433](0433-money-and-assignees-enroll-job-order-workers-automatically.md) | Money and assignees enroll job-order workers automatically | Accepted |

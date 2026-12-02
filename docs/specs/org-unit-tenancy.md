@@ -138,7 +138,8 @@ honours counts; any other pin is no pin.
 A `JobOrderAssignee` entry grants its current account holder the complete permitted order facts,
 independent of membership, the general Profit capability or the pin (REQ-ORDERS-047). It contributes
 to Alle and Ich bearbeite, including reference and material representations of that same order;
-it does not create a current unit-work relationship for Zu bearbeiten. A removed personal entry
+it does not create a current unit-work relationship for Zu bearbeiten; the Staffel that follows a new
+assignee into the support (REQ-ORDERS-080) does, as any supporting Staffel. A removed personal entry
 ends this grant. Account erasure removes the entries through `JobOrderMemberUnlink`.
 
 An existing entry permits its holder to maintain their own note and remove themselves while the

@@ -5153,6 +5153,55 @@
       }
     },
     {
+      "id": 114,
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 364
+      },
+      "type": "timeseries",
+      "title": "Automatic order enrollments/hour by kind",
+      "description": "Committed automatic assignees (posted Bank deposit, recorded money commitment) and Staffel enrollments that followed a new assignee (REQ-ORDERS-080).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (kind) (increase(basetool_job_order_auto_enrollments_total[1h]))",
+          "refId": "A",
+          "legendFormat": "{{kind}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
       "id": 108,
       "gridPos": {
         "h": 8,

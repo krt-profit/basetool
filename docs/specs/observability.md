@@ -2427,6 +2427,12 @@ nothing, so the alert stays silent on a host without one.
   Prometheus 3.16.0 validated the business rule file and passed the linked-money alert test,
   including ordinary waiting, the 15-minute threshold and recovery.
   [Alert test](../../monitoring/prometheus/tests/job_order_linked_money_test.yml)
+- `basetool_job_order_auto_enrollments_total{kind}` counter (`JobOrderAutoEnrollmentMetrics`,
+  REQ-ORDERS-080; `kind` = `assignee_bank_deposit` / `assignee_money_commitment` / `staffel`)
+  counts the committed automatic assignees and Staffel enrollments, every series registered at
+  zero; a rolled-back trigger counts nothing. It carries no order, unit or account dimension. The
+  operations dashboard shows the hourly increase per kind; it is a business trend, so no alert
+  fires on it. `JobOrderAutoEnrollmentMetricsTest` pins the series and the commit-only counting.
 - `basetool_job_order_integrity_violations{category}` gauge fed by the hourly `JobOrderIntegrityTask`
   (REQ-ORDERS-033; one `category` today, `item_line_blueprint_drift`). `> 0` means an ordered-item
   line's blueprint no longer produces the ordered item after an SC-Wiki re-point, so that order
