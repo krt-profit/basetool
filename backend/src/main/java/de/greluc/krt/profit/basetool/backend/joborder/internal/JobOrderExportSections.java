@@ -238,9 +238,10 @@ public class JobOrderExportSections implements PersonalDataExportSection {
             312,
             "jobOrderMoneyCorrections",
             ART_15,
-            "Effective revisions of money facts the member recorded or participated in. Rows other"
-                + " members recorded about the member sit beside the member's own, so the section"
-                + " as a whole is not data the member provided (Art. 20(1)).",
+            "Effective revisions of money facts the member recorded or participated in, with the"
+                + " reason only on the corrections the member recorded. Rows other members recorded"
+                + " about the member sit beside the member's own, so the section as a whole is not"
+                + " data the member provided (Art. 20(1)).",
             """
             SELECT o.display_id AS job_order, c.correction_operation_id, c.original_operation_id,
                    CAST(c.previous_amount AS text) AS previous_amount, CAST(c.amount AS text) AS amount,
@@ -248,7 +249,9 @@ public class JobOrderExportSections implements PersonalDataExportSection {
                    CAST(c.provision AS text) AS provision, CAST(c.previous_fee AS text) AS previous_fee,
                    CAST(c.fee AS text) AS fee, CAST(c.previous_credit AS text) AS previous_credit,
                    CAST(c.credit AS text) AS credit, c.attribution_removed,
-                   c.remove_attribution_requested, correction.recorded_at
+                   c.remove_attribution_requested, correction.recorded_at,
+                   CASE WHEN correction.actor_id = :userId THEN correction.correction_reason END
+                     AS correction_reason
             FROM job_order_money_correction_entry c
             JOIN job_order o ON o.id = c.order_id
             JOIN job_order_money_operation correction
@@ -264,7 +267,8 @@ public class JobOrderExportSections implements PersonalDataExportSection {
             Activity.OPERATIONS,
             Retention.NAMES_REMOVED_AFTER_THREE_YEARS,
             Source.MEMBER,
-            Source.OTHER_MEMBERS);
+            Source.OTHER_MEMBERS)
+        .scrubbing("correction_reason");
   }
 
   private static Section materialClaims() {

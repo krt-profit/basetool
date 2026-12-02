@@ -108,6 +108,8 @@ class PersonSearchEndStateTest {
     VALID.put("job_order.status", "OPEN");
     VALID.put("job_order_money_operation.selection_kind", "ACCOUNTLESS");
     VALID.put("job_order_money_operation.holder_id", UUID.randomUUID());
+    VALID.put("job_order_money_operation.kind", "CORRECTION");
+    VALID.put("job_order_money_operation.amount", 0);
     UUID linkedAttempt = UUID.randomUUID();
     VALID.put("job_order_linked_money_attempt.id", linkedAttempt);
     VALID.put("job_order_linked_money_attempt.purpose_ref", linkedAttempt);

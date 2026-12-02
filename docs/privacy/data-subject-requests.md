@@ -76,7 +76,9 @@ whole entry. The right is to a copy of *their* data, not to everything that ment
 
 The aUEC export sections contain the member's holder links and related identity history,
 requester designations, recorded target changes and money operations or corrections that they
-recorded or participated in. They include exact amounts, timestamps and order references.
+recorded or participated in. They include exact amounts, timestamps and order references, and the
+reason of each correction the member recorded themselves (scrubbed, so read it through like other
+free text); the reason another member gave for a correction is not included.
 
 Every column of the member's tables, and every table hanging off them, is either in the export or
 listed with its reason in `PersonalDataExportColumnCoverageTest` (ADR-0412). When a requester asks
