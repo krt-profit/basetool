@@ -415,10 +415,7 @@ public class UexItemSyncService {
     item.setUexName(dto.name());
     GameItemNamePrecedence.applyUexName(item, dto.name());
     item.setKind(GameItemKind.mergeMoreSpecific(item.getKind(), deriveKind(category)));
-    Manufacturer manufacturer = resolveManufacturer(dto, lookups);
-    if (manufacturer != null && item.getP4kManufacturer() == null) {
-      item.setManufacturer(manufacturer);
-    }
+    GameItemManufacturerPrecedence.applyUexManufacturer(item, resolveManufacturer(dto, lookups));
     item.setUexItemId(dto.id());
     item.setUexSlug(dto.slug());
     item.setUexCategory(category);
@@ -491,8 +488,9 @@ public class UexItemSyncService {
   }
 
   /**
-   * Resolves the source id first, then a unique unclaimed UUID or compatible exact Wiki source
-   * name.
+   * Resolves the source id first, then a unique unclaimed UUID or an exact Wiki source name whose
+   * row the listing's UEX facts do not contradict ({@link
+   * ItemIdentityCompatibility#matchesUexListing}).
    *
    * @param dto inbound UEX row
    * @param category source category used to reject incompatible name matches
@@ -533,7 +531,7 @@ public class UexItemSyncService {
         GameItem candidate = candidates.getFirst();
         Manufacturer manufacturer = resolveManufacturer(dto, lookups);
         if (candidate.getUexItemId() == null
-            && ItemIdentityCompatibility.matches(
+            && ItemIdentityCompatibility.matchesUexListing(
                 candidate, deriveKind(category), manufacturer, null)) {
           return candidate;
         }
