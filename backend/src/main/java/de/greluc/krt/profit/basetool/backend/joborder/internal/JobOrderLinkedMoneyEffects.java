@@ -58,6 +58,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
   private final JobOrderLinkedMoneyQueueImpact queueImpact;
   private final JobOrderLinkedPartyIntegrity partyIntegrity;
   private final JobOrderMoneyAccountEffects accountEffects;
+  private final JobOrderMoneyAssignees assignees;
 
   @Override
   public void prepare(
@@ -158,6 +159,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
             attempt.getAccountHoldingId() == null
                 ? posting.post(order, attempt, actorId)
                 : accountEffects.post(order, attempt));
+        assignees.bankPosted(order, attempt);
       }
       case REVERSED -> {
         changes.linkBankCause(order.getId(), decision.id());

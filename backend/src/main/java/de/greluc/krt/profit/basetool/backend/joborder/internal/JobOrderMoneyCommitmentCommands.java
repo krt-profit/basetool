@@ -46,9 +46,11 @@ public class JobOrderMoneyCommitmentCommands {
   private final JobOrderParticipationCommands participations;
   private final JobOrderMoneyCommitmentRepository commitments;
   private final JobOrderMoneyCommitments history;
+  private final JobOrderMoneyAssignees assignees;
 
   /**
-   * Records or revises the observed unit's outstanding commitment.
+   * Records or revises the observed unit's outstanding commitment; a recorded or revised commitment
+   * makes its recorder an assignee (REQ-ORDERS-080).
    *
    * @param orderId the order receiving the contribution
    * @param unitId the authorized responsible or supporting unit
@@ -102,6 +104,7 @@ public class JobOrderMoneyCommitmentCommands {
       BigDecimal previous = existing.getOutstanding();
       existing.revise(amount);
       history.record(existing, Reason.REVISED, previous, null);
+      assignees.commitmentRecorded(order);
       return;
     }
     if (amount.signum() == 0) {
@@ -116,5 +119,6 @@ public class JobOrderMoneyCommitmentCommands {
     var commitment =
         commitments.save(new JobOrderMoneyCommitment(order, unit, participationId, amount));
     history.record(commitment, Reason.OPENED, BigDecimal.ZERO, null);
+    assignees.commitmentRecorded(order);
   }
 }

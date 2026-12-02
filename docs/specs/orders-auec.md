@@ -113,7 +113,9 @@ movements and returns.
 Only the responsible unit and supporting Staffeln may give amount commitments, one current
 commitment per unit and order. Overall responsibility is not an extra commitment. Personal
 commitments do not exist. Commitments attach to the shared participation model; no second
-enrolment is introduced.
+enrolment is introduced. Recording or revising a commitment makes its recorder an assignee of the
+order ([REQ-ORDERS-080](orders-assignee-notes.md)); that entry is neither an attribution nor a
+personal commitment.
 
 An explicitly attributed new provision reduces the selected unit's outstanding commitment once.
 Do not infer attribution from the holder, recorder or their membership. Credit only the

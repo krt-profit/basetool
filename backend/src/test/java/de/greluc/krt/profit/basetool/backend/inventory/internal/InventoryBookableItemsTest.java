@@ -25,23 +25,33 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.Shop;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryGameItemReferenceDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockItemCatalogue;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Runs the Lager item picker read against PostgreSQL (REQ-INV-029, REQ-P4K-048): every listed
- * blueprint output and every listed item of a stocked type is bookable; consumables, clothing,
- * paints, turrets, untyped rows, retired rows and rows an admin hid as not obtainable are not. The
- * Materialbörse's read of the stocked items no active recipe produces runs here too (ADR-0372).
+ * blueprint output, every listed item of a stocked type and every turret a listed shop sells is
+ * bookable; consumables, clothing, paints, turrets no shop sells, untyped rows, retired rows and
+ * rows an admin hid as not obtainable are not. The Materialbörse's read of the stocked items no
+ * active recipe produces and its single-item check run here too (ADR-0372).
  */
 @SpringBootTest
 @Transactional
@@ -54,6 +64,9 @@ class InventoryBookableItemsTest {
   @Autowired private StockItemCatalogue catalogue;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private BlueprintRepository blueprintRepository;
+  @Autowired private ShopRepository shopRepository;
+  @Autowired private ShopItemRepository shopItemRepository;
+  @Autowired private EntityManager entityManager;
 
   @Test
   void stockedTypesAndBlueprintOutputsAreBookable_consumablesAndOtherTypesAreNot() {
@@ -165,6 +178,92 @@ class InventoryBookableItemsTest {
   }
 
   @Test
+  void aTurretIsBookableOnlyWhileAListedShopSellsIt() {
+    Shop shop = shop("Ship Weapons");
+    Shop otherShop = shop("Second Ship Weapons");
+    Shop swept = shop("Swept Shop");
+    swept.setP4kDeletedAt(RETIRED);
+    Shop hidden = shop("Hidden Shop");
+    hidden.setP4kHiddenAt(RETIRED);
+    GameItem soldGimbal = item("VariPuck S2 Gimbal Mount", "Turret", "GunTurret");
+    sells(shop, soldGimbal);
+    sells(otherShop, soldGimbal);
+    sells(shop, item("Tractor Mount", "UtilityTurret", "UNDEFINED"));
+    item("VariPuck S1 Gimbal Mount", "Turret", "GunTurret");
+    item("PPB-116 Pepperbox", "Turret", "PDCTurret");
+    item("Idris Remote Camera Turret", "Turret", "GunTurret");
+    sells(swept, item("Swept Shop Turret", "Turret", "GunTurret"));
+    sells(hidden, item("Hidden Shop Turret", "UtilityTurret", "UNDEFINED"));
+    GameItem unobtainable = item("Unobtainable Turret", "Turret", "GunTurret");
+    unobtainable.setUnobtainableSince(RETIRED);
+    sells(shop, unobtainable);
+    sells(shop, item("Sold Shirt", "Char_Clothing_Torso_0", "UNDEFINED"));
+    sells(shop, item("Sold Grenade", "WeaponPersonal", "Grenade"));
+    gameItemRepository.flush();
+
+    assertThat(bookable(TAG))
+        .containsExactlyInAnyOrder(name("VariPuck S2 Gimbal Mount"), name("Tractor Mount"));
+  }
+
+  @Test
+  void theBoerseReadAndTheSingleItemCheckFollowThePickerRule() {
+    Shop shop = shop("Ship Weapons");
+    GameItem soldGimbal = item("VariPuck S3 Gimbal Mount", "Turret", "GunTurret");
+    sells(shop, soldGimbal);
+    GameItem unsoldGimbal = item("VariPuck S1 Gimbal Mount", "Turret", "GunTurret");
+    GameItem helmet = item("Helmet", "Char_Armor_Helmet", "Heavy");
+    GameItem grenade = item("Grenade", "WeaponPersonal", "Grenade");
+    sells(shop, grenade);
+    GameItem untyped = item("Untyped", null, null);
+    sells(shop, untyped);
+    gameItemRepository.flush();
+
+    assertThat(
+            catalogue
+                .findBookableItemsWithoutBlueprint(TAG, PageRequest.of(0, 100))
+                .getContent()
+                .stream()
+                .map(InventoryGameItemReferenceDto::name)
+                .toList())
+        .containsExactlyInAnyOrder(name("VariPuck S3 Gimbal Mount"), name("Helmet"));
+    assertThat(catalogue.isStockedByGroup(soldGimbal)).isTrue();
+    assertThat(catalogue.isStockedByGroup(helmet)).isTrue();
+    assertThat(catalogue.isStockedByGroup(unsoldGimbal)).isFalse();
+    assertThat(catalogue.isStockedByGroup(grenade)).isFalse();
+    assertThat(catalogue.isStockedByGroup(untyped)).isFalse();
+  }
+
+  @Test
+  void aTurretSeveralShopsSellIsOneRowOfEveryPageAndOfTheCount() throws Exception {
+    List<Shop> shops = List.of(shop("First"), shop("Second"), shop("Third"));
+    for (String size : List.of("S2", "S3", "S4")) {
+      GameItem gimbal = item("VariPuck " + size + " Gimbal Mount", "Turret", "GunTurret");
+      shops.forEach(shop -> sells(shop, gimbal));
+    }
+    item("Railgun A", "WeaponPersonal", "Large");
+    item("Railgun B", "WeaponPersonal", "Large");
+    gameItemRepository.flush();
+    entityManager.clear();
+
+    StatementCounter.Measured<Page<InventoryGameItemReferenceDto>> first =
+        StatementCounter.measured(() -> catalogue.findBookableItems(TAG, byName(0)));
+    List<String> names = new ArrayList<>(names(first.result()));
+    names.addAll(names(catalogue.findBookableItems(TAG, byName(1))));
+    names.addAll(names(catalogue.findBookableItems(TAG, byName(2))));
+
+    assertThat(first.statements()).isEqualTo(2L);
+    assertThat(first.result().getTotalElements()).isEqualTo(5L);
+    assertThat(first.result().getTotalPages()).isEqualTo(3);
+    assertThat(names)
+        .containsExactly(
+            name("Railgun A"),
+            name("Railgun B"),
+            name("VariPuck S2 Gimbal Mount"),
+            name("VariPuck S3 Gimbal Mount"),
+            name("VariPuck S4 Gimbal Mount"));
+  }
+
+  @Test
   void theSearchMatchesPercentAndUnderscoreLiterally() {
     item("100% Railgun", "WeaponPersonal", "Large");
     item("_Railgun", "WeaponPersonal", "Large");
@@ -182,9 +281,50 @@ class InventoryBookableItemsTest {
    * @return the offered names
    */
   private List<String> bookable(String search) {
-    return catalogue.findBookableItems(search, PageRequest.of(0, 100)).getContent().stream()
-        .map(InventoryGameItemReferenceDto::name)
-        .toList();
+    return names(catalogue.findBookableItems(search, PageRequest.of(0, 100)));
+  }
+
+  /**
+   * Reads the names of a page of picker references.
+   *
+   * @param page the page
+   * @return the names in page order
+   */
+  private static List<String> names(Page<InventoryGameItemReferenceDto> page) {
+    return page.getContent().stream().map(InventoryGameItemReferenceDto::name).toList();
+  }
+
+  /**
+   * Requests a page of two items in name order.
+   *
+   * @param page the zero-based page index
+   * @return the page request
+   */
+  private static PageRequest byName(int page) {
+    return PageRequest.of(page, 2, Sort.by("name"));
+  }
+
+  /**
+   * Saves a P4K shop under the test's tag.
+   *
+   * @param suffix the key after the tag
+   * @return the saved shop, neither swept nor hidden
+   */
+  private Shop shop(String suffix) {
+    Shop shop = new Shop();
+    shop.setShopKey(name(suffix));
+    shop.setP4kUuid(UUID.randomUUID());
+    return shopRepository.save(shop);
+  }
+
+  /**
+   * Puts an item on a shop's known item list.
+   *
+   * @param shop the shop
+   * @param item the item the list names
+   */
+  private void sells(Shop shop, GameItem item) {
+    shopItemRepository.save(new ShopItem(shop.getId(), item.getId()));
   }
 
   /**

@@ -259,7 +259,8 @@ public class ItemReconciliationService {
 
   /**
    * Revalidates a twin pair under the row locks: the twin is still a UEX-only row without a game
-   * UUID, the target is a game row, and a name rule needs agreeing item facts.
+   * UUID, the target is a game row, and a name rule needs the twin's UEX facts to agree with the
+   * game row's.
    *
    * @param twin the locked twin
    * @param target the locked game row
@@ -271,8 +272,8 @@ public class ItemReconciliationService {
     return UexItemTwins.isTwinCandidate(twin)
         && UexItemTwins.isGameRow(target)
         && (!rule.needsCompatibleFacts()
-            || ItemIdentityCompatibility.matches(
-                twin, target.getKind(), target.getManufacturer(), target.getClassName()));
+            || ItemIdentityCompatibility.matchesUexListing(
+                target, twin.getKind(), twin.getManufacturer(), twin.getClassName()));
   }
 
   /**
@@ -365,9 +366,7 @@ public class ItemReconciliationService {
   private static void copyUexColumns(GameItem from, GameItem to) {
     to.setUexName(from.getUexName() == null ? from.getName() : from.getUexName());
     GameItemNamePrecedence.applyUexName(to, from.getName());
-    if (to.getP4kManufacturer() == null && from.getManufacturer() != null) {
-      to.setManufacturer(from.getManufacturer());
-    }
+    GameItemManufacturerPrecedence.applyUexManufacturer(to, from.getManufacturer());
     to.setKind(GameItemKind.mergeMoreSpecific(to.getKind(), from.getKind()));
     to.setUexSlug(from.getUexSlug());
     to.setUexCategory(from.getUexCategory());

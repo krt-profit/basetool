@@ -65,5 +65,20 @@ public final class JobOrderMetricNames {
   public static final String LINKED_MONEY_TECHNICAL_FAILURES =
       "basetool.job.order.linked.money.technical.failures";
 
+  /** Counter {@code basetool_job_order_auto_enrollments_total} — tag {@link #TAG_KIND}. */
+  public static final String AUTO_ENROLLMENTS = "basetool.job.order.auto.enrollments";
+
+  /** Tag of {@link #AUTO_ENROLLMENTS}: what was enrolled and why, a bounded value. */
+  public static final String TAG_KIND = "kind";
+
+  /** {@link #TAG_KIND} value: the Bank posted a deposit, its depositor became an assignee. */
+  public static final String KIND_ASSIGNEE_BANK_DEPOSIT = "assignee_bank_deposit";
+
+  /** {@link #TAG_KIND} value: the recorder of a money commitment became an assignee. */
+  public static final String KIND_ASSIGNEE_MONEY_COMMITMENT = "assignee_money_commitment";
+
+  /** {@link #TAG_KIND} value: the one eligible Staffel of a new assignee began support. */
+  public static final String KIND_STAFFEL = "staffel";
+
   private JobOrderMetricNames() {}
 }

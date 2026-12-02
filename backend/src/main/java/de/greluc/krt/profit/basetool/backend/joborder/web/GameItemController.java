@@ -73,8 +73,8 @@ public class GameItemController {
 
   /**
    * Pages the game items bookable as Lager item stock (every blueprint output and every item of a
-   * stocked type, REQ-INV-029), only those orderable as item-order lines, or only the stocked items
-   * no blueprint produces (ADR-0372).
+   * stocked item group, REQ-INV-029), only those orderable as item-order lines, or only the stocked
+   * items no blueprint produces (ADR-0372).
    *
    * @param q optional case-insensitive item-name filter
    * @param orderable {@code true} narrows to blueprint outputs with at least one resolvable
@@ -95,7 +95,7 @@ public class GameItemController {
           "Returns a paginated list of the game items the Lager books: every output of an"
               + " active blueprint and every item of a stocked type (weapons, armour, ship"
               + " components, mining and salvage modules, storage containers, access chips,"
-              + " loot);"
+              + " loot, turrets a shop sells);"
               + " orderable=true keeps the blueprint outputs with a resolvable material"
               + " (item-order lines), withoutBlueprint=true the stocked items no blueprint"
               + " produces; the two exclude each other. The full set and the items without a"

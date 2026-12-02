@@ -1800,7 +1800,8 @@ An upstream UUID is usable as a cross-source key only when it identifies one com
 record. Distinct UEX item or vehicle ids sharing a UUID remain distinct; a first-seen sibling
 cannot take an existing row's UEX id, name or capabilities. A verified UEX-id reassignment retains
 the protections of REQ-DATA-028. UUID-less name and slug candidates must be unambiguous in both
-source censuses and compatible in kind and manufacturer. Vehicle aliases remain curated.
+source censuses and compatible in kind and manufacturer; the UEX item sync weighs a listing against
+the Wiki row of its name with the exceptions of REQ-DATA-044. Vehicle aliases remain curated.
 
 Every Wiki alias, exact-name and canonical-name fallback rejects a different existing non-null
 game/Wiki UUID before applying attributes. Material canonical candidates are revalidated in the
@@ -2107,8 +2108,31 @@ the first matching rule names, each only on a single candidate:
 3. **`_GS` record** (`GS_RECORD`): two visible game rows carry its name, and one's class name is the
    other's plus `_GS`; the twin goes into the `_GS` row, as ADR-0392 does for ships.
 
-A name rule also needs the twin's kind and manufacturer to agree with the game row's
-(`ItemIdentityCompatibility`). A referenced twin is merged too.
+A name rule also needs the twin's UEX facts to agree with the game row's
+(`ItemIdentityCompatibility#matchesUexListing`): kind, manufacturer and engine class, each only
+where both rows know it. UEX often files an item under its shop, a sister brand or a broader kind,
+so three disagreements are no counter-evidence:
+
+- **The game files' manufacturer wins.** A game row whose manufacturer comes from the game files
+  (`p4k_manufacturer_id` set) disagrees with no UEX manufacturer. UEX names Makau Clothing Stores
+  for Hardin Tactical clothing, Broad & Rabiee for RSI flight blades and Shubin Interstellar for
+  Musashi mining modules.
+- **"Unknown" is no manufacturer.** The game's placeholder manufacturer "Unknown" on either row
+  counts as none: the manufacturer row holding the P4K GUID of the game record
+  `scitemmanufacturer/unkn` (`587a3cae-5e66-4f22-b0fc-1a47d41cafef`, code `UNKN`).
+- **Two kind pairs agree.** UEX's `CLOTHING` agrees with the game row's `ARMOR` (undersuits,
+  exploration suits) and UEX's `VEHICLE_WEAPON` with `VEHICLE_ITEM` (bomb racks), only in that
+  direction.
+
+The merged row keeps the manufacturer the game files set and otherwise takes the twin's, so the
+placeholder gives way to UEX's brand. UEX's placeholder in turn never replaces a known
+manufacturer, in the merge or in any UEX item sync; it fills only a row without one
+(`GameItemManufacturerPrecedence`). The merged row's kind follows `GameItemKind#mergeMoreSpecific`, so a bomb
+rack becomes `VEHICLE_WEAPON` and an armour piece stays `ARMOR`. The UEX item sync's name match
+(REQ-DATA-033) weighs a uuid-less listing against the Wiki row of its name the same way, so such a
+listing attaches to that row at once and creates no twin. The SC Wiki merge of REQ-DATA-034 and the
+P4K review keep the strict comparison (`ItemIdentityCompatibility#matches`). A referenced twin is
+merged too.
 
 A game row holding a UEX item id of its own that the same fetch lists **keeps its listing**. A game
 row holding none, or one the fetch no longer lists, **takes the twin's listing over**: it takes the
@@ -2150,17 +2174,33 @@ it counts as a known item for the stale-price sweep (REQ-DATA-005).
   `ItemReconciliationServiceTest`, `UexItemTwinMergeIntegrationTest`).
 - [x] A game row without a live listing that two twins name takes neither (`UexItemTwinsTest`,
   `UexItemTwinMergeIntegrationTest`).
-- [x] A name rule refuses a twin whose kind or manufacturer contradicts the game row, and no twin
-  merges into a row that is no game row (`ItemReconciliationServiceTest`).
+- [x] A name rule refuses a twin whose kind, manufacturer or engine class contradicts the game row,
+  and no twin merges into a row that is no game row (`ItemReconciliationServiceTest`,
+  `ItemIdentityCompatibilityTest`).
+- [x] A name rule merges a twin whose UEX manufacturer differs from the one the game files set, and
+  the game row keeps its own (`ItemIdentityCompatibilityTest`, `ItemReconciliationServiceTest`,
+  `UexItemTwinMergeIntegrationTest`).
+- [x] The placeholder manufacturer "Unknown" on either row counts as none, and the merged row takes
+  the twin's manufacturer (`ItemIdentityCompatibilityTest`, `UexItemTwinMergeIntegrationTest`).
+- [x] UEX's placeholder never replaces a known manufacturer and fills an empty one; UEX never
+  writes over a manufacturer the game files set (`GameItemManufacturerPrecedenceTest`,
+  `UexItemSyncServiceTest`).
+- [x] UEX's `CLOTHING` merges into an `ARMOR` game row and `VEHICLE_WEAPON` into `VEHICLE_ITEM`,
+  never the other way round; the strict comparison refuses all three exceptions
+  (`ItemIdentityCompatibilityTest`, `UexItemTwinMergeIntegrationTest`).
+- [x] The UEX item sync attaches a uuid-less listing to the Wiki row of its name whose kind and
+  game-file manufacturer UEX files differently, and the row keeps both (`UexItemSyncServiceTest`).
 - [x] A merged listing writes nothing, creates no row and leaves the sweep running; a complete fetch
   hands its listings to the twin merge (`UexItemSyncServiceTest`).
 - [x] A merged listing's price yields to the game row's own at a terminal both list and keeps the
   stale-price sweep running (`UexItemPriceSyncServiceTest`).
 
 **Enforced by:** `UexItemTwinsTest`, `UexItemTwinMergeIntegrationTest`,
-`ItemReconciliationServiceTest`, `UexItemSyncServiceTest`, `UexItemPriceSyncServiceTest` ·
+`ItemReconciliationServiceTest`, `ItemIdentityCompatibilityTest`,
+`GameItemManufacturerPrecedenceTest`, `UexItemSyncServiceTest`, `UexItemPriceSyncServiceTest` ·
 **Code:** `UexItemTwins`, `UexItemTwinMerger`, `ItemReconciliationService#mergeUexTwin`,
-`UexItemSyncService`, `UexItemPriceSyncService`, `V435__game_item_redirect_uex_item_id.sql` ·
+`ItemIdentityCompatibility`, `GameItemManufacturerPrecedence`, `UexItemSyncService`, `UexItemPriceSyncService`,
+`V435__game_item_redirect_uex_item_id.sql` ·
 **ADR:** [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md)
 
 ### REQ-DATA-045 — a manufacturer UEX names differently merges into its P4K row

@@ -274,6 +274,20 @@ class JobOrderLinkedMoneyAttempt {
             JobOrderLinkedPaymentTerms.normalizedCounterparty(bank));
   }
 
+  /**
+   * The account that pays new provision into the order through a Kartellbank deposit
+   * (REQ-ORDERS-080).
+   *
+   * @return the depositor's account, or {@code null} for any other attempt and for a depositor
+   *     known only by a written name
+   */
+  @Nullable
+  UUID depositingAccount() {
+    return kind == JobOrderMoneyKind.PROVISION && bankType == JobOrderBankSelection.Type.DEPOSIT
+        ? counterpartyUserId
+        : null;
+  }
+
   @Nullable
   Counterparty depositCounterpartyForReplacement() {
     return HandleAnonymisation.isAnonymised(counterpartyName) ? null : counterparty();
