@@ -561,7 +561,7 @@ class MaterialExchangeServiceTest {
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
-    when(stockItemCatalogue.isStockedByType(gameItem)).thenReturn(true);
+    when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(true);
     when(requestScopeResolver.currentOrgUnit()).thenReturn(Optional.empty());
     when(offerRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     when(interestRepository.countByOfferId(any())).thenReturn(0L);
@@ -612,7 +612,7 @@ class MaterialExchangeServiceTest {
     verify(offerRepository).saveAndFlush(captor.capture());
     assertThat(captor.getValue().getItemProductKey()).isEqualTo("venture helmet");
     assertThat(captor.getValue().getItemGameItemId()).isNull();
-    verify(stockItemCatalogue, never()).isStockedByType(any());
+    verify(stockItemCatalogue, never()).isStockedByGroup(any());
   }
 
   /** A catalogue row of a type the Lager does not book, such as clothing, cannot be listed. */
@@ -623,7 +623,7 @@ class MaterialExchangeServiceTest {
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
-    when(stockItemCatalogue.isStockedByType(gameItem)).thenReturn(false);
+    when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(false);
 
     UUID gameItemId = gameItem.getId();
     assertThatThrownBy(() ->

@@ -59,8 +59,9 @@ public class GameItemRedirect extends AbstractEntity<UUID> {
   private String retiredSnapshot;
 
   /**
-   * The UEX item id of a second UEX listing merged into the surviving item, which the UEX item sync
-   * then skips (REQ-DATA-044); {@code null} when the retired row's listing moved onto the survivor.
+   * The UEX item id a merge left without a row, which the UEX item sync then skips (REQ-DATA-044):
+   * the retired row's listing when the survivor kept its own, or the listing the survivor gave up
+   * when it took the retired row's over; {@code null} when no listing was left without a row.
    */
   @Column(name = "uex_item_id")
   @Nullable

@@ -37,9 +37,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
-import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
@@ -60,13 +57,16 @@ public class JobOrderAssigneeService {
   /** Loads + persists the parent order aggregate. */
   private final JobOrderRepository jobOrderRepository;
 
+  /** Holds the Profit hierarchy and the order's material scopes before the order row. */
+  private final MaterialPromiseCoordinator materialPromises;
+
   private final JobOrderResponsibilityGuard responsibilityGuard;
 
   /** Resolves the user being added as an assignee. */
   private final UserRepository userRepository;
 
-  /** Tells a direct member of the processing unit from an external assignee. */
-  private final OrgUnitMembershipRepository orgUnitMembershipRepository;
+  /** Adds an entry with its notice, audit and following Staffel (REQ-ORDERS-080). */
+  private final JobOrderAssigneeEntries entries;
 
   /** Records the state-mutating assignee activities into the audit log (REQ-AUDIT-001). */
   private final AuditRecorder auditRecorder;
@@ -74,13 +74,17 @@ public class JobOrderAssigneeService {
   /** Projects the updated order back to its stock/claim DTO. */
   private final JobOrderStockProjectionService jobOrderStockProjectionService;
 
-  /** Publishes the assignment notices (REQ-ORDERS-043). */
+  /** Publishes the removal notices (REQ-ORDERS-043). */
   private final ApplicationEventPublisher eventPublisher;
 
   private final UserService userService;
 
   /**
    * Adds a user as an assignee of a job order; idempotent.
+   *
+   * <p>The add holds the order's material scopes and then its row, in the order a support edit
+   * takes them, so two adds of one account never race on the entry and the assignee's one eligible
+   * Staffel can follow them into the support (REQ-ORDERS-080).
    *
    * @param jobOrderId job order id
    * @param userId user to add
@@ -91,14 +95,15 @@ public class JobOrderAssigneeService {
    */
   @Transactional
   public JobOrderDto addAssignee(UUID jobOrderId, UUID userId) {
+    materialPromises.lockOrder(jobOrderId);
+    Entities.require(
+        jobOrderRepository.lockForScopedEdit(jobOrderId),
+        () -> "JobOrder not found: " + jobOrderId);
     JobOrder jobOrder =
         Entities.require(
             jobOrderRepository.findById(jobOrderId), () -> "JobOrder not found: " + jobOrderId);
     responsibilityGuard.assertWritable(jobOrder);
-    boolean alreadyAssigned =
-        jobOrder.getAssignees().stream()
-            .anyMatch(a -> a.getUser() != null && a.getUser().getId().equals(userId));
-    if (alreadyAssigned) {
+    if (JobOrderAssigneeEntries.assigned(jobOrder, userId)) {
       return jobOrderStockProjectionService.mapToDtoWithStock(jobOrder);
     }
     User user =
@@ -106,22 +111,7 @@ public class JobOrderAssigneeService {
     if (!user.isActiveAccount()) {
       throw new BadRequestException("Only an active account can be assigned: " + userId);
     }
-    jobOrder.addAssignee(JobOrderAssignee.builder().user(user).build());
-    JobOrder saved = jobOrderRepository.saveAndFlush(jobOrder);
-    ActorRef actor = userService.currentActor();
-    if (!userId.equals(actor.id())) {
-      eventPublisher.publishEvent(
-          JobOrderNotices.assigneeAdded(
-              saved.getId(), saved.getDisplayId(), saved.getHandle(), userId, actor));
-    }
-    auditRecorder.record(
-        isExternal(saved, userId)
-            ? JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_ADDED
-            : JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_ADDED,
-        saved.getId(),
-        JobOrderAuditLabel.of(saved),
-        userId,
-        AuditDetails.of("assignee", userId));
+    JobOrder saved = entries.add(jobOrder, user, userService.currentActor(), null);
     return jobOrderStockProjectionService.mapToDtoWithStock(saved);
   }
 
@@ -144,7 +134,7 @@ public class JobOrderAssigneeService {
       eventPublisher.publishEvent(
           JobOrderNotices.assigneeRemoved(saved.getId(), userId, userService.currentActor()));
       auditRecorder.record(
-          isExternal(saved, userId)
+          entries.isExternal(saved, userId)
               ? JobOrderAuditEventType.JOB_ORDER_EXTERNAL_ASSIGNEE_REMOVED
               : JobOrderAuditEventType.JOB_ORDER_ASSIGNEE_REMOVED,
           saved.getId(),
@@ -153,20 +143,6 @@ public class JobOrderAssigneeService {
           AuditDetails.of("assignee", userId));
     }
     return jobOrderStockProjectionService.mapToDtoWithStock(saved);
-  }
-
-  /**
-   * Decides whether {@code userId} is an external assignee of the order: not a direct member of its
-   * processing unit (REQ-ORDERS-047).
-   *
-   * @param order the order
-   * @param userId the assignee
-   * @return {@code true} iff the order has a processing unit the user is no direct member of
-   */
-  private boolean isExternal(JobOrder order, UUID userId) {
-    OrgUnit responsible = order.getResponsibleOrgUnit();
-    return responsible != null
-        && !orgUnitMembershipRepository.existsByIdUserIdAndIdOrgUnitId(userId, responsible.getId());
   }
 
   /**

@@ -262,6 +262,13 @@ class JobOrderAssigneeGrantIntegrationTest {
 
   @Test
   void theGrantWidensAllButNotToProcessAndAssignedToMeNarrowsToTheOwnEntries() throws Exception {
+    transactionTemplate.executeWithoutResult(_ -> {
+      Squadron unitD =
+          OrgUnitFixtures.persistedProfitSquadron(
+              squadronRepository, orgUnitRepository, "Grant-D-" + tag, "GD" + tag);
+      committed.orgUnit(unitD.getId());
+      joinUnit(userRepository.findById(unitCMemberId).orElseThrow(), unitD);
+    });
     as(post(ORDERS + orderId + "/assignees/" + unitCMemberId), adminId, "ROLE_ADMIN")
         .andExpect(status().isOk());
     String inOrders = "$.content[?(@.id == '" + orderId + "')]";
@@ -283,6 +290,18 @@ class JobOrderAssigneeGrantIntegrationTest {
             unitAMemberId,
             "ROLE_KRT_MEMBER")
         .andExpect(jsonPath(inOrders).isEmpty());
+  }
+
+  @Test
+  void theOneStaffelFollowingItsAssigneeBringsTheOrderIntoToProcess() throws Exception {
+    as(post(ORDERS + orderId + "/assignees/" + unitCMemberId), adminId, "ROLE_ADMIN")
+        .andExpect(status().isOk());
+
+    as(
+            get("/api/v1/orders").param("toProcess", "true").param("size", "1000"),
+            unitCMemberId,
+            "ROLE_KRT_MEMBER")
+        .andExpect(jsonPath("$.content[?(@.id == '" + orderId + "')]").isNotEmpty());
   }
 
   @Test

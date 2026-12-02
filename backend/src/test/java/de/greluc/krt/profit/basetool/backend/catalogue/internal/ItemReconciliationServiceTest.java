@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -238,7 +239,8 @@ class ItemReconciliationServiceTest {
     UUID runId = UUID.randomUUID();
 
     assertThat(
-            service().mergeUexTwin(twin.getId(), target.getId(), UexItemTwinRule.GAME_UUID, runId))
+            service()
+                .mergeUexTwin(pair(twin, target, UexItemTwinRule.GAME_UUID), census(91, 92), runId))
         .isTrue();
 
     assertThat(own.getPriceBuy()).isEqualTo(10d);
@@ -267,7 +269,93 @@ class ItemReconciliationServiceTest {
             isNull(),
             details.capture());
     assertThat(details.getValue().toString())
-        .contains("retiredItem=" + twin.getId(), "uexItemId=92", "references=2");
+        .contains("retiredItem=" + twin.getId(), "uexItemId=92", "takeover=false", "references=2");
+  }
+
+  @Test
+  void aGameRowWithoutAUexListingTakesTheTwinsListingAndItsNewerPrice() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    twin.setUexName("Same Item");
+    twin.setUexSlug("same-item");
+    GameItem target = item(GameItemSourceSystem.WIKI_ONLY);
+    target.setExternalUuid(UUID.randomUUID());
+    target.setP4kUuid(target.getExternalUuid());
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+    when(redirects.snapshot(twin.getId(), target.getId())).thenReturn("{}");
+    List<Integer> twinUexIdAtFlush = new ArrayList<>();
+    when(items.saveAndFlush(twin))
+        .thenAnswer(_ -> {
+          twinUexIdAtFlush.add(twin.getUexItemId());
+          assertThat(target.getUexItemId()).isNull();
+          return twin;
+        });
+    Terminal shared = new Terminal();
+    shared.setId(UUID.randomUUID());
+    GameItemPrice stale = price(target, shared, 10, 1);
+    GameItemPrice newer = price(twin, shared, 99, 9);
+    when(prices.findByGameItemId(target.getId())).thenReturn(List.of(stale));
+    when(prices.findByGameItemId(twin.getId())).thenReturn(List.of(newer));
+    UUID runId = UUID.randomUUID();
+
+    assertThat(
+            service()
+                .mergeUexTwin(pair(twin, target, UexItemTwinRule.GAME_UUID), census(92), runId))
+        .isTrue();
+
+    assertThat(twinUexIdAtFlush).containsExactly((Integer) null);
+    assertThat(target.getUexItemId()).isEqualTo(92);
+    assertThat(target.getUexSlug()).isEqualTo("same-item");
+    assertThat(target.getSourceSystems()).isEqualTo(GameItemSourceSystem.BOTH);
+    assertThat(stale.getPriceBuy()).isEqualTo(99d);
+    ArgumentCaptor<GameItemRedirect> redirect = ArgumentCaptor.forClass(GameItemRedirect.class);
+    verify(redirects).saveAndFlush(redirect.capture());
+    assertThat(redirect.getValue().getUexItemId()).isNull();
+    verify(items).delete(twin);
+    verify(reports)
+        .logUexEvent(
+            eq(runId),
+            eq(SyncEventType.SOURCE_RECORDS_MERGED),
+            eq("game_item"),
+            eq(target.getExternalUuid()),
+            eq("Same Item"),
+            contains("takeover=true"));
+    ArgumentCaptor<CharSequence> details = ArgumentCaptor.forClass(CharSequence.class);
+    verify(auditRecorder)
+        .record(
+            eq(CatalogueAuditEventType.CATALOGUE_ITEM_MERGED),
+            eq(target.getId()),
+            eq("Same Item"),
+            isNull(),
+            details.capture());
+    assertThat(details.getValue().toString())
+        .contains("rule=GAME_UUID", "uexItemId=92", "takeover=true");
+  }
+
+  @Test
+  void aGameRowWhoseListingLeftUexTakesTheTwinsAndKeepsItsOwnOnTheRedirect() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    GameItem target = item(GameItemSourceSystem.P4K);
+    target.setP4kUuid(UUID.randomUUID());
+    target.setUexItemId(91);
+    target.setUexDeletedAt(Instant.parse("2026-11-20T03:00:00Z"));
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+    when(redirects.snapshot(twin.getId(), target.getId())).thenReturn("{}");
+
+    assertThat(
+            service()
+                .mergeUexTwin(
+                    pair(twin, target, UexItemTwinRule.UNIQUE_NAME), census(92), UUID.randomUUID()))
+        .isTrue();
+
+    assertThat(target.getUexItemId()).isEqualTo(92);
+    assertThat(target.getUexDeletedAt()).isNull();
+    ArgumentCaptor<GameItemRedirect> redirect = ArgumentCaptor.forClass(GameItemRedirect.class);
+    verify(redirects).saveAndFlush(redirect.capture());
+    assertThat(redirect.getValue().getId()).isEqualTo(twin.getId());
+    assertThat(redirect.getValue().getUexItemId()).isEqualTo(91);
+    verify(items).delete(twin);
   }
 
   @Test
@@ -284,7 +372,9 @@ class ItemReconciliationServiceTest {
     assertThat(
             service()
                 .mergeUexTwin(
-                    twin.getId(), target.getId(), UexItemTwinRule.UNIQUE_NAME, UUID.randomUUID()))
+                    pair(twin, target, UexItemTwinRule.UNIQUE_NAME),
+                    census(91, 92),
+                    UUID.randomUUID()))
         .isFalse();
 
     verify(items, never()).delete(any());
@@ -292,17 +382,67 @@ class ItemReconciliationServiceTest {
   }
 
   @Test
-  void aTwinIsNotMergedIntoARowWithoutAUexListingOfItsOwn() {
+  void aNameRuleTwinWhoseManufacturerContradictsAnUnlistedTargetIsNotMerged() {
     GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
     twin.setUexItemId(92);
+    twin.setManufacturer(manufacturer());
     GameItem target = item(GameItemSourceSystem.WIKI_ONLY);
+    target.setExternalUuid(UUID.randomUUID());
+    target.setP4kUuid(target.getExternalUuid());
+    target.setManufacturer(manufacturer());
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+
+    assertThat(
+            service()
+                .mergeUexTwin(
+                    pair(twin, target, UexItemTwinRule.UNIQUE_NAME), census(92), UUID.randomUUID()))
+        .isFalse();
+
+    assertThat(target.getUexItemId()).isNull();
+    assertThat(twin.getUexItemId()).isEqualTo(92);
+    verify(items, never()).saveAndFlush(any());
+    verifyNoInteractions(redirects, prices, stats, recipes, auditRecorder);
+  }
+
+  @Test
+  void aNameRuleTwinFiledAsClothingByAnotherMakerMergesIntoAnArmorRowWithAP4kManufacturer() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    twin.setKind(GameItemKind.CLOTHING);
+    twin.setManufacturer(manufacturer());
+    Manufacturer hardin = manufacturer();
+    GameItem target = item(GameItemSourceSystem.P4K);
+    target.setP4kUuid(UUID.randomUUID());
+    target.setKind(GameItemKind.ARMOR);
+    target.setManufacturer(hardin);
+    target.setP4kManufacturer(hardin);
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+    when(redirects.snapshot(twin.getId(), target.getId())).thenReturn("{}");
+
+    assertThat(
+            service()
+                .mergeUexTwin(
+                    pair(twin, target, UexItemTwinRule.UNIQUE_NAME), census(92), UUID.randomUUID()))
+        .isTrue();
+
+    assertThat(target.getUexItemId()).isEqualTo(92);
+    assertThat(target.getKind()).isEqualTo(GameItemKind.ARMOR);
+    assertThat(target.getManufacturer()).isSameAs(hardin);
+    verify(items).delete(twin);
+  }
+
+  @Test
+  void aTwinIsNotMergedIntoARowThatIsNoGameRow() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    GameItem target = item(GameItemSourceSystem.UEX_ONLY);
     target.setExternalUuid(UUID.randomUUID());
     when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
 
     assertThat(
             service()
                 .mergeUexTwin(
-                    twin.getId(), target.getId(), UexItemTwinRule.GAME_UUID, UUID.randomUUID()))
+                    pair(twin, target, UexItemTwinRule.GAME_UUID), census(92), UUID.randomUUID()))
         .isFalse();
 
     verifyNoInteractions(redirects, auditRecorder);
@@ -316,6 +456,20 @@ class ItemReconciliationServiceTest {
   private static ItemReconciliationService.WikiIdentity sameItem() {
     return new ItemReconciliationService.WikiIdentity(
         "Same Item", GameItemKind.GENERIC, null, null);
+  }
+
+  private static UexItemTwins.Twin pair(GameItem twin, GameItem target, UexItemTwinRule rule) {
+    return new UexItemTwins.Twin(twin.getId(), target.getId(), rule);
+  }
+
+  private static UexIdentityCensus census(Integer... listed) {
+    return UexIdentityCensus.of(List.of(listed), id -> id, _ -> null, _ -> null, true);
+  }
+
+  private static Manufacturer manufacturer() {
+    Manufacturer manufacturer = new Manufacturer();
+    manufacturer.setId(UUID.randomUUID());
+    return manufacturer;
   }
 
   private static GameItem item(GameItemSourceSystem source) {

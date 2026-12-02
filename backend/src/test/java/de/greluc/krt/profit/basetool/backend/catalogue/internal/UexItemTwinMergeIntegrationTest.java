@@ -30,6 +30,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,6 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @Transactional
 class UexItemTwinMergeIntegrationTest {
+
+  /** The P4K GUID of the game's placeholder manufacturer "Unknown". */
+  private static final UUID UNKNOWN_GUID = UUID.fromString("587a3cae-5e66-4f22-b0fc-1a47d41cafef");
 
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
@@ -189,13 +194,163 @@ class UexItemTwinMergeIntegrationTest {
     assertThat(count("SELECT count(*) FROM game_item_price WHERE game_item_id = ?", twin)).isZero();
   }
 
+  @Test
+  void aGameRowWithoutAUexListingTakesOverTheTwinItsGameUuidNamesBesideAnotherNamesake() {
+    String name = uniqueName();
+    UUID uuid = UUID.randomUUID();
+    int variantUex = uexId();
+    int twinUex = uexId();
+    UUID target = wikiRow(name, uuid, "TWN_Repeater_S5");
+    gameRow(name, null, UUID.randomUUID(), "TWN_Repeater_S5_Idris_M", variantUex);
+    UUID twin = twin(name, twinUex);
+    UUID recipe = blueprint(twin);
+    UUID terminal = insert("INSERT INTO terminal (id, name) VALUES (?, 'Twin Takeover Terminal')");
+    price(twin, terminal, 30, 3);
+
+    merge(
+        List.of(listing(variantUex, name, UUID.randomUUID()), listing(twinUex, name, uuid)),
+        twin,
+        target,
+        UexItemTwinRule.GAME_UUID);
+
+    assertThat(outputOf(Recipe.BLUEPRINT, recipe)).isEqualTo(target);
+    assertThat(count("SELECT count(*) FROM game_item WHERE id = ?", twin)).isZero();
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT uex_item_id, uex_name, source_systems FROM game_item WHERE id = ?", target))
+        .containsEntry("uex_item_id", twinUex)
+        .containsEntry("uex_name", name)
+        .containsEntry("source_systems", "BOTH");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT price_buy FROM game_item_price WHERE game_item_id = ? AND terminal_id = ?",
+                Double.class,
+                target,
+                terminal))
+        .containsExactly(30d);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT uex_item_id FROM game_item_redirect WHERE id = ?", Integer.class, twin))
+        .containsExactly((Integer) null);
+    assertThat(redirects.isMergedUexItemId(twinUex)).isFalse();
+    assertThat(
+            jdbc.queryForList(
+                "SELECT details FROM audit_event WHERE event_type = 'CATALOGUE_ITEM_MERGED'"
+                    + " AND subject_id = ?",
+                String.class,
+                target))
+        .singleElement()
+        .asString()
+        .contains("rule=GAME_UUID", "uexItemId=" + twinUex, "takeover=true", "references=1");
+  }
+
+  @Test
+  void aGameRowWhoseListingLeftUexTakesTheTwinOverAndItsOldIdStaysOnTheRedirect() {
+    String name = uniqueName();
+    int deadUex = uexId();
+    int twinUex = uexId();
+    UUID target = gameRow(name, null, UUID.randomUUID(), null, deadUex);
+    UUID twin = twin(name, twinUex);
+
+    merge(List.of(listing(twinUex, name, null)), twin, target, UexItemTwinRule.UNIQUE_NAME);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT uex_item_id FROM game_item WHERE id = ?", Integer.class, target))
+        .isEqualTo(twinUex);
+    assertThat(redirects.isMergedUexItemId(deadUex)).isTrue();
+    assertThat(redirects.isMergedUexItemId(twinUex)).isFalse();
+    assertThat(items.findById(twin)).map(GameItem::getId).contains(target);
+  }
+
+  @Test
+  void aGameRowWithoutAUexListingTakesNoTwinWhenTwoTwinsNameIt() {
+    String name = uniqueName();
+    UUID target = wikiRow(name, UUID.randomUUID(), null);
+    int firstUex = uexId();
+    int secondUex = uexId();
+    UUID first = twin(name, firstUex);
+    UUID second = twin(name, secondUex);
+    List<UexItemDto> both = List.of(listing(firstUex, name, null), listing(secondUex, name, null));
+    List<UexItemDto> firstOnly = List.of(listing(firstUex, name, null));
+
+    assertThat(twinMerger.findTwins(both, census(both)))
+        .noneMatch(found -> found.twinId().equals(first) || found.twinId().equals(second));
+    assertThat(twinMerger.findTwins(firstOnly, census(firstOnly)))
+        .contains(new UexItemTwins.Twin(first, target, UexItemTwinRule.UNIQUE_NAME));
+  }
+
+  @Test
+  void aTwinWhoseUexManufacturerDiffersFromTheGameFilesMergesAndTheGameRowKeepsItsOwn() {
+    String name = uniqueName();
+    int twinUex = uexId();
+    UUID hardin = manufacturer(null);
+    UUID target = p4kRow(name, "ARMOR", hardin, hardin);
+    UUID twin = twin(name, twinUex, "CLOTHING", manufacturer(null));
+
+    merge(List.of(listing(twinUex, name, null)), twin, target, UexItemTwinRule.UNIQUE_NAME);
+
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT uex_item_id, manufacturer_id, kind FROM game_item WHERE id = ?", target))
+        .containsEntry("uex_item_id", twinUex)
+        .containsEntry("manufacturer_id", hardin)
+        .containsEntry("kind", "ARMOR");
+  }
+
+  @Test
+  void aGameRowCarryingTheUnknownManufacturerTakesTheTwinsManufacturer() {
+    String name = uniqueName();
+    int twinUex = uexId();
+    UUID rsi = manufacturer(null);
+    UUID target = p4kRow(name, "VEHICLE_ITEM", unknownManufacturer(), null);
+    UUID twin = twin(name, twinUex, "VEHICLE_ITEM", rsi);
+
+    merge(List.of(listing(twinUex, name, null)), twin, target, UexItemTwinRule.UNIQUE_NAME);
+
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT uex_item_id, manufacturer_id FROM game_item WHERE id = ?", target))
+        .containsEntry("uex_item_id", twinUex)
+        .containsEntry("manufacturer_id", rsi);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"CLOTHING, ARMOR, ARMOR", "VEHICLE_WEAPON, VEHICLE_ITEM, VEHICLE_WEAPON"})
+  void aTwinUexFilesUnderAnotherKindMergesIntoTheGameRowOfItsName(
+      String uexKind, String gameKind, String mergedKind) {
+    String name = uniqueName();
+    int twinUex = uexId();
+    UUID target = p4kRow(name, gameKind, null, null);
+    UUID twin = twin(name, twinUex, uexKind, null);
+    UUID recipe = blueprint(twin);
+
+    merge(List.of(listing(twinUex, name, null)), twin, target, UexItemTwinRule.UNIQUE_NAME);
+
+    assertThat(outputOf(Recipe.BLUEPRINT, recipe)).isEqualTo(target);
+    assertThat(jdbc.queryForObject("SELECT kind FROM game_item WHERE id = ?", String.class, target))
+        .isEqualTo(mergedKind);
+  }
+
   private void merge(
       List<UexItemDto> listings, UUID twin, UUID target, UexItemTwinRule expectedRule) {
-    assertThat(twinMerger.findTwins(listings, census(listings)))
-        .contains(new UexItemTwins.Twin(twin, target, expectedRule));
-    assertThat(reconciliation.mergeUexTwin(twin, target, expectedRule, UUID.randomUUID())).isTrue();
+    UexIdentityCensus census = census(listings);
+    UexItemTwins.Twin pair = new UexItemTwins.Twin(twin, target, expectedRule);
+    assertThat(twinMerger.findTwins(listings, census)).contains(pair);
+    assertThat(reconciliation.mergeUexTwin(pair, census, UUID.randomUUID())).isTrue();
     entityManager.flush();
     entityManager.clear();
+  }
+
+  private UUID wikiRow(String name, UUID gameUuid, @Nullable String className) {
+    return insert(
+        "INSERT INTO game_item (id, name, kind, external_uuid, p4k_uuid, class_name,"
+            + " source_systems, scwiki_synced_at) VALUES (?, ?, 'GENERIC', ?, ?, ?, 'WIKI_ONLY',"
+            + " now())",
+        name,
+        gameUuid,
+        gameUuid,
+        className);
   }
 
   private static UexIdentityCensus census(List<UexItemDto> listings) {
@@ -220,13 +375,48 @@ class UexItemTwinMergeIntegrationTest {
         uexItemId);
   }
 
-  private UUID twin(String name, int uexItemId) {
+  private UUID p4kRow(
+      String name, String kind, @Nullable UUID manufacturer, @Nullable UUID p4kManufacturer) {
     return insert(
-        "INSERT INTO game_item (id, name, uex_name, kind, uex_item_id, source_systems,"
-            + " uex_synced_at) VALUES (?, ?, ?, 'GENERIC', ?, 'UEX_ONLY', now())",
+        "INSERT INTO game_item (id, name, kind, p4k_uuid, manufacturer_id, p4k_manufacturer_id,"
+            + " source_systems, p4k_synced_at) VALUES (?, ?, ?, ?, ?, ?, 'P4K', now())",
+        name,
+        kind,
+        UUID.randomUUID(),
+        manufacturer,
+        p4kManufacturer);
+  }
+
+  private UUID twin(String name, int uexItemId) {
+    return twin(name, uexItemId, "GENERIC", null);
+  }
+
+  private UUID twin(String name, int uexItemId, String kind, @Nullable UUID manufacturer) {
+    return insert(
+        "INSERT INTO game_item (id, name, uex_name, kind, manufacturer_id, uex_item_id,"
+            + " source_systems, uex_synced_at) VALUES (?, ?, ?, ?, ?, ?, 'UEX_ONLY', now())",
         name,
         name,
+        kind,
+        manufacturer,
         uexItemId);
+  }
+
+  private UUID manufacturer(@Nullable UUID p4kUuid) {
+    String name = "Twin Test Maker " + UUID.randomUUID();
+    return insert(
+        "INSERT INTO manufacturer (id, version, created_at, updated_at, name, abbreviation,"
+            + " hidden, p4k_uuid) VALUES (?, 0, now(), now(), ?, 'TTM', false, ?)",
+        name,
+        p4kUuid);
+  }
+
+  private UUID unknownManufacturer() {
+    return jdbc
+        .queryForList("SELECT id FROM manufacturer WHERE p4k_uuid = ?", UUID.class, UNKNOWN_GUID)
+        .stream()
+        .findFirst()
+        .orElseGet(() -> manufacturer(UNKNOWN_GUID));
   }
 
   private UUID blueprint(UUID item) {

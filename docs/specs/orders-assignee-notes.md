@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-10-31.
-> **Owner area:** ORDERS · **Related ADRs:** ADR-0301
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-02.
+> **Owner area:** ORDERS · **Related ADRs:** ADR-0301, ADR-0433
 
 # Job-order assignee notes and the assignee grant
 
@@ -77,7 +77,8 @@ in the controller, not the service, so business logic stays free of `SecurityCon
 ### REQ-ORDERS-047 — Being an assignee grants read visibility of that order
 
 An assignee entry (`JobOrderAssignee`) is the only meaning of „assigned to me"; there is no separate
-responsible person. Current responsible-unit writers enroll accounts. Existing assignees remove themselves and
+responsible person. Current responsible-unit writers enroll accounts, and effective money on an aUEC
+order enrolls the account behind it (REQ-ORDERS-080). Existing assignees remove themselves and
 maintain their own notes; membership or Profit reading alone grants no enrollment (REQ-ORDERS-014). The entry additionally grants its holder **read
 visibility of that one order**, an exception to org-unit tenancy (REQ-ORG-003, ADR-0301).
 
@@ -93,8 +94,10 @@ visibility of that one order**, an exception to org-unit tenancy (REQ-ORG-003, A
   stock anonymised wherever the mission itself is unreadable to them (REQ-ORDERS-029), and finds it
   in the „Alle" list (`ALL`) of the overview, also without profit access — there the list holds only
   the assigned orders, narrowed by the display filters. The „Ich bearbeite" segment (`assignedToMe=true`, REQ-ORDERS-040) lists the entries
-  without profit access. „Zu bearbeiten" (`TO_PROCESS`) keeps the normal tenancy scope, and the grant
-  widens no other list — not the reference lookup of the Lager pickers, not the material board.
+  without profit access. „Zu bearbeiten" (`TO_PROCESS`) keeps the normal tenancy scope, where a
+  Staffel that follows its assignee into the support (REQ-ORDERS-080) brings the order as any
+  supporting Staffel does, and the grant widens no other list — not the reference lookup of the
+  Lager pickers, not the material board.
 - **What the grant allows.** Such an assignee may edit their own note (REQ-ORDERS-013) and remove
   themselves, nothing else. Status, priority, lines, claims, handovers and production stay with the
   processing unit; any other write answers `403`. The order's `canEdit` flag reads `false` for
@@ -109,14 +112,17 @@ visibility of that one order**, an exception to org-unit tenancy (REQ-ORG-003, A
   Aufträge area instead of `JOB_ORDER_ASSIGNEE_ADDED` / `_REMOVED`, also when the order is visible
   to them anyway (as a member of the Profit hierarchy). The assignee is the target user; the details carry no
   handle, unit name or free text (REQ-AUDIT-001). The removal by account erasure keeps its existing
-  summary event.
-- **Notice.** The assignment notice of REQ-ORDERS-043 applies unchanged.
+  summary event. An automatic entry records `JOB_ORDER_ASSIGNEE_AUTO_ADDED` instead, its details
+  saying whether the assignee is external (REQ-ORDERS-080).
+- **Notice.** The assignment notice of REQ-ORDERS-043 applies; an automatic entry's text names its
+  cause (REQ-ORDERS-080).
 
 **Acceptance**
 
 - [x] An assignee outside every visible unit opens the order's detail and sees it in full; a
   unit-mate of that assignee who holds no entry still cannot open it.
-- [x] Such an order appears in the assignee's „Alle" list, never in „Zu bearbeiten".
+- [x] Such an order appears in the assignee's „Alle" list, and never in „Zu bearbeiten" through the
+  grant alone.
 - [x] Such an order appears in the assignee's „Ich bearbeite" list, also for an assignee without
   profit access, who then sees „Aufträge" in the navigation with only that segment (REQ-ORDERS-040).
 - [x] Such an assignee edits their own note and removes themselves; a status write, an assignment
@@ -162,11 +168,77 @@ is a 400.
 **Code:** `JobOrderNumberLookupController.findByNumber`, `JobOrderQueryService.findByNumberPrefix`,
 `JobOrderRepository.findVisibleByNumberPrefix` · **Related:** REQ-ORDERS-047, REQ-UI-033
 
+### REQ-ORDERS-080 — Money makes an assignee, and an assignee brings their Staffel
+
+Two automatic steps keep an order's Bearbeiter and its Staffel support in line with who works on it
+and who pays for it.
+
+- **The Staffel follows a new assignee.** Whenever an assignee entry is added — by a
+  responsible-unit writer, for themselves or someone else, or by the money rule below — and the
+  order is active, the account's direct active memberships are matched against the Staffeln that
+  may support the order: an eligible Profit Staffel other than the responsible unit
+  (REQ-ORDERS-051). When exactly one matches, that Staffel becomes an active supporter, as an
+  enrollment of REQ-ORDERS-051 would. None or several leave the support as it is; a Staffel that
+  already supports the order counts towards several and is not enrolled again. Re-adding an existing
+  entry changes nothing.
+- **Money makes an assignee.** On an aUEC order an account becomes an assignee when
+  1. the Kartellbank posts or authorises a deposit of new provision that names it as the depositor
+     (REQ-ORDERS-074) — not at submission, never for a rejected or cancelled request, and not for a
+     collection or requester-return deposit;
+  2. it records or revises a unit's money commitment (REQ-ORDERS-059).
+
+  A written name, a plain holder without Bank and an inactive account never become an entry, and an
+  account already assigned stays as it is.
+- **Transaction and concurrency.** Both steps run in the trigger's transaction and commit or roll
+  back with it. Every assignee add holds the shared Profit hierarchy lock and the order row
+  (`FOR NO KEY UPDATE`), so two adds of one account never race the entry's unique key; the manual
+  add takes the order's material scopes before the row, in the order of a support edit, and the
+  money triggers run on aUEC orders, which have none. The Staffel step takes the participation lock
+  below the row lock and keeps one active participation per Staffel (REQ-ORDERS-051).
+- **Audit.** An automatic entry records `JOB_ORDER_ASSIGNEE_AUTO_ADDED`, an automatic Staffel
+  enrollment `JOB_ORDER_PARTICIPATION_AUTO_ENROLLED`, both in the Aufträge area with the assignee as
+  target user. The details carry the cause (`BANK_DEPOSIT`, `MONEY_COMMITMENT`) and whether the
+  assignee is external, or the participation and Staffel ids — no handle, name or free text
+  (REQ-AUDIT-001).
+- **Notices.** An automatic entry tells its assignee through `JOB_ORDER_ASSIGNED` unless they are the
+  actor, so a commitment's recorder is never told, with the text of its cause; an automatic Staffel
+  enrollment tells the Staffel's writers through the support notice of REQ-ORDERS-044. Both join the
+  order revision's cause, or the Bank decision's cause for a deposit (REQ-ORDERS-043).
+- **Live update.** Peers see the Bearbeiter list (section `assignees`) and the support panel
+  (`participations`) update in place (REQ-FE-001…010).
+- **Monitoring.** `basetool_job_order_auto_enrollments_total{kind}` counts committed automatic
+  entries (`assignee_bank_deposit`, `assignee_money_commitment`) and Staffel enrollments (`staffel`),
+  every series registered at zero (REQ-OBS-011).
+
+**Acceptance**
+
+- [x] Assigning an account that belongs to exactly one eligible Staffel enrolls that Staffel once and
+  audits `JOB_ORDER_PARTICIPATION_AUTO_ENROLLED`; re-assigning it changes nothing.
+- [x] An account of two eligible Staffeln enrolls none; a Staffel already supporting the order is not
+  enrolled again.
+- [x] The Staffel that follows its assignee brings the order into its members' „Zu bearbeiten".
+- [x] A deposit naming an account assigns nobody at submission; its posting assigns the depositor
+  once, also across a second posted deposit, and brings their Staffel.
+- [x] A rejected deposit assigns nobody.
+- [x] Recording and revising a money commitment assigns the recorder once.
+- [x] A manual entry holds the order's material scopes, then the order row, before it reads the
+  entries.
+- [x] Only a committed enrollment counts in the metric.
+
+**Enforced by:** `JobOrderAutoEnrollmentIntegrationTest`, `JobOrderBankDepositAssigneeIntegrationTest`,
+`JobOrderAssigneeGrantIntegrationTest` (`theOneStaffelFollowingItsAssignee*`),
+`JobOrderServiceAssigneeAndListTest` (`newEntry_*`, idempotency), `JobOrderAutoEnrollmentMetricsTest`,
+`AdminAuditLogPageControllerTest` · **Code:** `JobOrderAssigneeService.addAssignee`,
+`JobOrderAssigneeEntries`, `JobOrderAssigneeSupport`, `JobOrderMoneyAssignees`,
+`JobOrderParticipationCommands.enrollForAssignee`, `JobOrderLinkedMoneyEffects`,
+`JobOrderMoneyCommitmentCommands`, `JobOrderAutoEnrollmentMetrics`, `JobOrderNotices.assigneeAdded` ·
+**Related:** REQ-ORDERS-043, REQ-ORDERS-044, REQ-ORDERS-047, REQ-ORDERS-051, REQ-ORDERS-059,
+REQ-ORDERS-074, REQ-AUDIT-001, REQ-OBS-011 · **Decision:** ADR-0433
+
 ## Out of scope
 
-- The assignee enroll/unenroll rules themselves (who may add/remove a Bearbeiter) — unchanged
-  and covered by the existing self-or-logistician rule in
-  [`security-and-access.md`](security-and-access.md).
+- The manual assignee enroll/unenroll rules themselves (who may add/remove a Bearbeiter) — covered
+  by the existing self-or-logistician rule in [`security-and-access.md`](security-and-access.md).
 - Notes on any other aggregate (missions, operations, inventory). This is job-order only.
 - Rich text / markdown — the note is plain text by design.
 

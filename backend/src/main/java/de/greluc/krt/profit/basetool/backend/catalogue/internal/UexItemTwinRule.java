@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-/** The evidence that a row a second UEX listing created belongs to a game row (REQ-DATA-044). */
+/** The evidence that a UEX-only row without a game UUID belongs to a game row (REQ-DATA-044). */
 enum UexItemTwinRule {
 
   /** The listing's game UUID is held by one row only, and that row carries the listing's name. */
