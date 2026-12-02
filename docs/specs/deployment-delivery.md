@@ -4393,7 +4393,9 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
   silent result on that grid is silent on the one-minute grid, and an alert that fires on the
   one-minute grid fires on it.
 - **Every test group sets its own input `interval:`**, which otherwise follows
-  `evaluation_interval`.
+  `evaluation_interval`. On a grid finer than that interval, a group whose alert reads an instant
+  selector takes inputs at most 5 minutes apart, Prometheus' lookback, so that the selector finds a
+  sample at every evaluation.
 - **The tests stay in `Container checks`**, so the required check keeps its name.
 
 **Acceptance**
@@ -4404,6 +4406,11 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
   directory instead of counting zero (`check-promtool-test-cost.test.sh`).
 - [x] The 38 test files that cost more than 100,000 rule evaluations each and whose alerts allow it
   evaluate at 2 to 60 minutes; the total falls from 33.5 to 8.0 million and all 142 files pass.
+- [x] The seventeen files that evaluated at one hour against alerts whose `for:` or
+  `keep_firing_for:` is shorter evaluate at 10 or 15 minutes on inputs 5 minutes apart. The fourteen
+  one-domain audit files share one timeline in two files. Every silent case fails once its input
+  is changed so that the alert should fire, every changed file also passes at 30 seconds, and the
+  total is 8.6 million.
 - [ ] On the pull request, the unit-test step of `Container checks` takes at most a third of the
   10.3 to 17.6 minutes it took on 2026-12-02.
 

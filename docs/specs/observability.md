@@ -2361,10 +2361,10 @@ nothing, so the alert stays silent on a host without one.
   or at clients whose names the catalogue no longer knows.
 - The `CATALOGUE` audit domain (ADR-0346) is excluded from `AuditDomainSilenceAnomaly` as well;
   its admin mutations are rare, and a sync outage is reported by the sync monitoring instead
-  (`audit_domain_silence_alerts_13_silent_catalogue_is_exempt_test.yml`).
+  (`audit_domain_silence_alerts_quiet_month_test.yml`).
 - The `PATCH_CHANGE` audit domain ([REQ-PATCH-009](patch-change.md#req-patch-009--the-audit-area-patchwechsel))
   is excluded from `AuditDomainSilenceAnomaly` too: patch changes come a few times a year
-  (`audit_domain_silence_alerts_14_silent_patch_change_is_exempt_test.yml`). The existing
+  (`audit_domain_silence_alerts_quiet_month_test.yml`). The existing
   `basetool_audit_events_total{domain}` counts the domain without a new metric.
   A patch change's wipe ([REQ-PATCH-017](patch-change.md#req-patch-017--one-summary-event-per-affected-area))
   adds no metric either: its summary events count under their areas' domains, the pledges it

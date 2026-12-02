@@ -1,34 +1,34 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1h
+evaluation_interval: 10m
 
 tests:
   - name: suppressed - never-succeeded sentinel 0 does not read as 1970 staleness (ExternalSyncStale)
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="scwiki_sync"}'
-        values: "0x60"
+        values: "0x720"
     alert_rule_test:
       - eval_time: 52h
         alertname: ExternalSyncStale
         exp_alerts: []
 
   - name: suppressed - sentinel 0 does not page the critical bank sweep rule
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="bank_ledger_integrity"}'
-        values: "0x60"
+        values: "0x720"
     alert_rule_test:
       - eval_time: 52h
         alertname: BankLedgerIntegritySweepStale
         exp_alerts: []
 
   - name: fires - genuine >48h staleness on a real timestamp (ExternalSyncStale)
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="scwiki_sync"}'
-        values: "3600x60"
+        values: "3600x720"
     alert_rule_test:
       - eval_time: 52h
         alertname: ExternalSyncStale
@@ -41,10 +41,10 @@ tests:
               description: "The scwiki_sync catalogue sync last succeeded more than 48 hours ago."
 
   - name: fires - genuine >6h staleness on a real timestamp (BankLedgerIntegritySweepStale)
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="bank_ledger_integrity"}'
-        values: "3600x60"
+        values: "3600x720"
     alert_rule_test:
       - eval_time: 52h
         alertname: BankLedgerIntegritySweepStale
@@ -57,10 +57,10 @@ tests:
               description: "The hourly bank ledger-integrity sweep last succeeded more than 6 hours ago. While it is stale the violations gauge is frozen and BankLedgerIntegrityViolation cannot fire — the data-corruption detector is blind. Restore the sweep before trusting a 'no violations' reading."
 
   - name: silent - healthy sync with a recent success
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_sync"}'
-        values: "176400x60"
+        values: "176400x720"
     alert_rule_test:
       - eval_time: 52h
         alertname: ExternalSyncStale

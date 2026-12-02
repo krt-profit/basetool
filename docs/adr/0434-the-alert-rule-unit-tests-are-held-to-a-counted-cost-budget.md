@@ -1,6 +1,6 @@
 # ADR-0434 — The alert rule unit tests are held to a counted cost budget
 
-- **Status:** Accepted
+- **Status:** Accepted — amended 2026-12-02 (the seventeen one-hour files, see below)
 - **Date:** 2026-12-02
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-069 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · REQ-OPS-044 (required checks on the merge group) · [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) (the same problem for the E2E suite)
@@ -90,3 +90,23 @@ no finer than its rule needs.**
   but moves the production rule layout for a CI concern; open on its own merits.
 - **Time the step instead of counting.** The same files took 1.7 times as long on one runner as on
   another the same day; a timed gate would be flaky where the count is exact.
+
+## Amendment — 2026-12-02: the seventeen one-hour files
+
+The seventeen files named under *Consequences* evaluate on an exact grid: the audit-domain silence
+tests at 15 minutes (`AuditDomainSilenceAnomaly` has `for: 1h` and `keep_firing_for: 15m`), the
+loaner-matrix and sentinel tests at 10 minutes.
+
+- **A grid finer than the input needs denser inputs.** Their groups took one sample an hour, which
+  the one-hour grid always met. On a finer grid an instant selector finds no sample between two
+  inputs more than 5 minutes apart, Prometheus' lookback, and the alert drops out of that
+  evaluation; a silent case then passes for that reason alone. Groups whose alert reads an instant
+  selector take inputs every 5 minutes; the one group that reads only a range keeps its hour.
+- **The fourteen one-domain audit files become two.** They shared one input timeline and differed
+  in the domain label only. One group now runs that timeline for every domain and asserts the exact
+  set of firing alerts at 400, 760 and 1,490 hours; a second keeps the backend-down case. Their
+  30-day scenarios stay as they were, at a fifth of what fourteen files cost on the 15-minute grid.
+- **The loaner-revision test starts its age gauges near the threshold**, so it reaches the same
+  ages within two hours instead of ten days.
+
+The total moves from 8.0 to 8.6 million rule evaluations.
