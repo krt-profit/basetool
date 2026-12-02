@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bom serialNumber="urn:uuid:15262cb6-2755-465c-9525-3fd9544eae5e" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
+<bom serialNumber="urn:uuid:c8702c5d-182c-4f05-95d3-d96405b39340" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
   <metadata>
-    <timestamp>2026-12-01T14:39:27Z</timestamp>
+    <timestamp>2026-12-02T09:49:07Z</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -11,15 +11,15 @@
         </component>
       </components>
     </tools>
-    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.4?project_path=%3Abackend">
+    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.5?project_path=%3Abackend">
       <group>de.greluc.krt.profit.basetool</group>
       <name>backend</name>
-      <version>1.27.4</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.4?project_path=%3Abackend</purl>
+      <version>1.27.5</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.5?project_path=%3Abackend</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="build-system">
-          <url>https://github.com/krt-profit/basetool/actions/runs/46669150970</url>
+          <url>https://github.com/krt-profit/basetool/actions/runs/46854552642</url>
         </reference>
         <reference type="vcs">
           <url>https://github.com/krt-profit/basetool</url>
@@ -85,58 +85,6 @@
         </license>
       </licenses>
       <purl>pkg:maven/ch.qos.logback/logback-core@1.6.6?type=jar</purl>
-      <modified>false</modified>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar">
-      <group>com.aayushatharva.brotli4j</group>
-      <name>brotli4j</name>
-      <version>1.24.0</version>
-      <hashes>
-        <hash alg="MD5">bb61a60c94620ac985d71a583553168d</hash>
-        <hash alg="SHA-1">53450e3535c7ff0e0287cfb495fd1d313fd0f2a9</hash>
-        <hash alg="SHA-256">cd0ac4425d2c8449723c93d66ec4379faf1093eb6609ede83e49947f90a772e8</hash>
-        <hash alg="SHA-512">1ad745f76aace4134c5ee7fd1a2fdb70c639fb89aca8a64dd84aa9ffff8576a4798dd94acdc5488540186ddb446962f0ffc0f368ccd2b3d4e3955a3f317b36b9</hash>
-        <hash alg="SHA3-256">4b554317bac97b3e33a4f0d65b46140fcbfa9e34524a3901e329a92890d6e239</hash>
-        <hash alg="SHA3-512">bcdda5c290b4da3c689dc2d9a9a125d47fc56581bf17e6aa6d09a0cd761b460a095252272b6e324d4b2913d4d67ec5f915a4573ce87898467723aaa789a7c776</hash>
-        <hash alg="SHA-384">5d304f072a0f9f8a799554d76ec1011d9c5e138e60342442a648436b85bb4221f70d9d7c2245dbcc34be556dfd22f06a</hash>
-        <hash alg="SHA3-384">5c59cb4fca50679600fec1593d328cafb7ca027b4a587d5deb508dbef98af9b703529acb29073a01a3bd84567afd9297</hash>
-      </hashes>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-          <url>https://www.apache.org/licenses/LICENSE-2.0</url>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar</purl>
-      <modified>false</modified>
-      <properties>
-        <property name="cdx:maven:package:test">false</property>
-      </properties>
-    </component>
-    <component type="library" bom-ref="pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar">
-      <group>com.aayushatharva.brotli4j</group>
-      <name>service</name>
-      <version>1.24.0</version>
-      <hashes>
-        <hash alg="MD5">3028379664b5436638fdbb60748d92ce</hash>
-        <hash alg="SHA-1">3186b092c7427b48b81ec1965705781d04e3d7cb</hash>
-        <hash alg="SHA-256">2fee8a977d617c4904f3260eca8a294927ec5364026478f82014484e96e8bfa5</hash>
-        <hash alg="SHA-512">f36ba8a6848d2adaa42771195b137695e9a7dbb19e1946701331ea58e0c9b993dc3dcc140d9a6e04cbf5d83230b76b5f2803ddbe840bb38ccf62e6857500fb3d</hash>
-        <hash alg="SHA3-256">34b9ac381b590001723517fe367b9922d1dcfaa7898e7019a29d181cb0cdedef</hash>
-        <hash alg="SHA3-512">de39dfd726d68c716d0f402db1f05fe13d48499a671f3405fb2162497e960b268dcfcf8f5b5c6e892a990f2caacb4a778e07178d76231fc7a28e55bc8519846a</hash>
-        <hash alg="SHA-384">2804c25728b7bcf466423362b71c972d4e6f00b5ead5850756cb2048ab81a15349fce8c3ae36b14062120b6d07111f6a</hash>
-        <hash alg="SHA3-384">3e7f3410081cc09cce6a62711152b461ded34b051e599dd46901e8849798ffa105e72cea4cdcff38ad6c4a5e0b31e69f</hash>
-      </hashes>
-      <licenses>
-        <license>
-          <id>Apache-2.0</id>
-          <url>https://www.apache.org/licenses/LICENSE-2.0</url>
-        </license>
-      </licenses>
-      <purl>pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -273,20 +221,20 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar">
+    <component type="library" bom-ref="pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar">
       <group>com.github.librepdf</group>
       <name>openpdf</name>
-      <version>3.0.6</version>
+      <version>3.0.7</version>
       <description>Open and Free PDF library. It uses the new package name `org.openpdf`.</description>
       <hashes>
-        <hash alg="MD5">47844bb5a8706af1f26b55a8c24156dc</hash>
-        <hash alg="SHA-1">1efc7cc8ebc7831d954bb591fbed2af8345ba94e</hash>
-        <hash alg="SHA-256">633748b90f77d728897b9d35a0ce9a7336caf6701791a1c4be70b172b896f05e</hash>
-        <hash alg="SHA-512">67261ca82dc4d270381e40211b4a9325e64837536b85f832117ef5bc0855f4bf292ef3da30036dd1e71a2dd8196fc3e46b56a51b65c1599257ed7012d2bb86ee</hash>
-        <hash alg="SHA3-256">78e0732a7d7a56b94232b716b328550a511c122750caf67cbb544a28ff6e5264</hash>
-        <hash alg="SHA3-512">31622dcb6e1647b8e26d7a15f5c16d0e0b6009f95ba56282c76aa9eb4f16efe1613ce37e79444836a1d51e8f6e3e9935b816b375cd63caadeb993a4f824a909d</hash>
-        <hash alg="SHA-384">d18854b92ad4300f025a7a8b1852a5b44eadabf283cc8182953c968cacb4ed356830fed379d87aed0f571c6adb21a199</hash>
-        <hash alg="SHA3-384">b42b7c8a3a7c93045b60383d70d0ecd3f54647273f2641b94803ca175e3044572d147ab6e9df0f289f2bf672ba6ef96b</hash>
+        <hash alg="MD5">9b2bba9a7a2001bf208718484051af07</hash>
+        <hash alg="SHA-1">21bf8c5c38b6927ecd50b6259af48aa2e14d613f</hash>
+        <hash alg="SHA-256">d53e33361f6f749be045a6abe606ee69464e6700f794f5bcf6adc76b162815ce</hash>
+        <hash alg="SHA-512">3bbcb42063015535b2c3c0ac974f32b256a11ef0a174cef305d9bfa7f8b156e23173bd6973ae11002df1f047e6d630b66268f09ec9389ae563eb01ba708a5b25</hash>
+        <hash alg="SHA3-256">2d4cae7bcfab0f7093eff592a0d3a94beda8522a838decdc6bbc2b851fd1dc7e</hash>
+        <hash alg="SHA3-512">5f165717041eaae691bd88c432543738f79d7fa4e96b6921c39fd31c4473b241fe16e6df4e3c085d3879fff0b1f81428ca90b295310a648433223357946b898c</hash>
+        <hash alg="SHA-384">36a0230299076d3ed1577f36012ebafebed23e6434f24e6c4c04579b68985c7434442bddcccc5e5a1324f09c5f6b6906</hash>
+        <hash alg="SHA3-384">ffa5604246ca7bbf260676f6dfc6bb43140a47657cc254e1642a1663067ea27ca340a978c0eda019b608d9b1f7cb4b8c</hash>
       </hashes>
       <licenses>
         <license>
@@ -298,7 +246,7 @@
           <url>https://www.mozilla.org/en-US/MPL/2.0/</url>
         </license>
       </licenses>
-      <purl>pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar</purl>
+      <purl>pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -711,21 +659,21 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>logging-support</name>
-      <version>1.27.4</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support</purl>
+      <version>1.27.5</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>technical-support</name>
-      <version>1.27.4</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support</purl>
+      <version>1.27.5</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -6205,10 +6153,6 @@
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/ch.qos.logback/logback-core@1.6.6?type=jar"/>
-    <dependency ref="pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar">
-      <dependency ref="pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar"/>
-    </dependency>
-    <dependency ref="pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar"/>
     <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar"/>
     <dependency ref="pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar"/>
     <dependency ref="pkg:maven/com.fasterxml/classmate@1.8.0?type=jar"/>
@@ -6216,9 +6160,7 @@
       <dependency ref="pkg:maven/com.google.errorprone/error_prone_annotations@2.52.0?type=jar"/>
       <dependency ref="pkg:maven/org.jspecify/jspecify@1.0.1?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar">
-      <dependency ref="pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar"/>
-    </dependency>
+    <dependency ref="pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar"/>
     <dependency ref="pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar"/>
     <dependency ref="pkg:maven/com.google.errorprone/error_prone_annotations@2.52.0?type=jar"/>
     <dependency ref="pkg:maven/com.google.guava/failureaccess@1.0.3?type=jar"/>
@@ -6250,14 +6192,14 @@
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/commons-logging/commons-logging@1.4.0?type=jar"/>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.4?project_path=%3Abackend">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.5?project_path=%3Abackend">
       <dependency ref="pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar"/>
       <dependency ref="pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar"/>
-      <dependency ref="pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar"/>
+      <dependency ref="pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar"/>
       <dependency ref="pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar"/>
       <dependency ref="pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support"/>
       <dependency ref="pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
       <dependency ref="pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar"/>
@@ -6280,12 +6222,12 @@
       <dependency ref="pkg:maven/org.springframework.boot/spring-boot-starter-web@4.2.0?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support">
       <dependency ref="pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support">
       <dependency ref="pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/io.lettuce/lettuce-core@7.8.0.RELEASE?type=jar">

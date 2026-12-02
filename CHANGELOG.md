@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [v1.27.5](https://github.com/krt-profit/basetool/releases/tag/v1.27.5) - 2026-12-02
+
+### Changed
+
+- **Nutzungsbedingungen.** Die Fassung vom 1. Dezember 2026 erklärt, wann verbundene Anwendungen gemeinsame Lager-, Auftrags- und Bankdaten einschließlich Namen und Freitext erhalten und welche Änderungen sich zurücknehmen lassen. Nach Auslieferung müssen Mitglieder der neuen Fassung einmal im Browser zustimmen.
+
+### Fixed
+
+- **Datenschutz.** Die Datenschutzerklärung nennt den E-Mail-Kanal für Betriebswarnungen und den externen Dienst für das Lebenszeichen. Sie erklärt außerdem, wie bereits installierte Versionen des eingestellten SC Extractors Importdaten verarbeiten. Die Datenauskunft in PDF und JSON nennt, welche gemeinsamen Daten verbundene Anwendungen erhalten können.
+
 ## [v1.27.4](https://github.com/krt-profit/basetool/releases/tag/v1.27.4) - 2026-12-01
 
 ### Added

@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:15262cb6-2755-465c-9525-3fd9544eae5e",
+  "serialNumber" : "urn:uuid:c8702c5d-182c-4f05-95d3-d96405b39340",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-01T14:39:27Z",
+    "timestamp" : "2026-12-02T09:49:07Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.4?project_path=%3Abackend",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.5?project_path=%3Abackend",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "backend",
-      "version" : "1.27.4",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.4?project_path=%3Abackend",
+      "version" : "1.27.5",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.5?project_path=%3Abackend",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/46669150970"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/46854552642"
         },
         {
           "type" : "vcs",
@@ -156,120 +156,6 @@
         }
       ],
       "purl" : "pkg:maven/ch.qos.logback/logback-core@1.6.6?type=jar",
-      "modified" : false,
-      "properties" : [
-        {
-          "name" : "cdx:maven:package:test",
-          "value" : "false"
-        }
-      ]
-    },
-    {
-      "type" : "library",
-      "bom-ref" : "pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar",
-      "group" : "com.aayushatharva.brotli4j",
-      "name" : "brotli4j",
-      "version" : "1.24.0",
-      "hashes" : [
-        {
-          "alg" : "MD5",
-          "content" : "bb61a60c94620ac985d71a583553168d"
-        },
-        {
-          "alg" : "SHA-1",
-          "content" : "53450e3535c7ff0e0287cfb495fd1d313fd0f2a9"
-        },
-        {
-          "alg" : "SHA-256",
-          "content" : "cd0ac4425d2c8449723c93d66ec4379faf1093eb6609ede83e49947f90a772e8"
-        },
-        {
-          "alg" : "SHA-512",
-          "content" : "1ad745f76aace4134c5ee7fd1a2fdb70c639fb89aca8a64dd84aa9ffff8576a4798dd94acdc5488540186ddb446962f0ffc0f368ccd2b3d4e3955a3f317b36b9"
-        },
-        {
-          "alg" : "SHA3-256",
-          "content" : "4b554317bac97b3e33a4f0d65b46140fcbfa9e34524a3901e329a92890d6e239"
-        },
-        {
-          "alg" : "SHA3-512",
-          "content" : "bcdda5c290b4da3c689dc2d9a9a125d47fc56581bf17e6aa6d09a0cd761b460a095252272b6e324d4b2913d4d67ec5f915a4573ce87898467723aaa789a7c776"
-        },
-        {
-          "alg" : "SHA-384",
-          "content" : "5d304f072a0f9f8a799554d76ec1011d9c5e138e60342442a648436b85bb4221f70d9d7c2245dbcc34be556dfd22f06a"
-        },
-        {
-          "alg" : "SHA3-384",
-          "content" : "5c59cb4fca50679600fec1593d328cafb7ca027b4a587d5deb508dbef98af9b703529acb29073a01a3bd84567afd9297"
-        }
-      ],
-      "licenses" : [
-        {
-          "license" : {
-            "id" : "Apache-2.0",
-            "url" : "https://www.apache.org/licenses/LICENSE-2.0"
-          }
-        }
-      ],
-      "purl" : "pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar",
-      "modified" : false,
-      "properties" : [
-        {
-          "name" : "cdx:maven:package:test",
-          "value" : "false"
-        }
-      ]
-    },
-    {
-      "type" : "library",
-      "bom-ref" : "pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar",
-      "group" : "com.aayushatharva.brotli4j",
-      "name" : "service",
-      "version" : "1.24.0",
-      "hashes" : [
-        {
-          "alg" : "MD5",
-          "content" : "3028379664b5436638fdbb60748d92ce"
-        },
-        {
-          "alg" : "SHA-1",
-          "content" : "3186b092c7427b48b81ec1965705781d04e3d7cb"
-        },
-        {
-          "alg" : "SHA-256",
-          "content" : "2fee8a977d617c4904f3260eca8a294927ec5364026478f82014484e96e8bfa5"
-        },
-        {
-          "alg" : "SHA-512",
-          "content" : "f36ba8a6848d2adaa42771195b137695e9a7dbb19e1946701331ea58e0c9b993dc3dcc140d9a6e04cbf5d83230b76b5f2803ddbe840bb38ccf62e6857500fb3d"
-        },
-        {
-          "alg" : "SHA3-256",
-          "content" : "34b9ac381b590001723517fe367b9922d1dcfaa7898e7019a29d181cb0cdedef"
-        },
-        {
-          "alg" : "SHA3-512",
-          "content" : "de39dfd726d68c716d0f402db1f05fe13d48499a671f3405fb2162497e960b268dcfcf8f5b5c6e892a990f2caacb4a778e07178d76231fc7a28e55bc8519846a"
-        },
-        {
-          "alg" : "SHA-384",
-          "content" : "2804c25728b7bcf466423362b71c972d4e6f00b5ead5850756cb2048ab81a15349fce8c3ae36b14062120b6d07111f6a"
-        },
-        {
-          "alg" : "SHA3-384",
-          "content" : "3e7f3410081cc09cce6a62711152b461ded34b051e599dd46901e8849798ffa105e72cea4cdcff38ad6c4a5e0b31e69f"
-        }
-      ],
-      "licenses" : [
-        {
-          "license" : {
-            "id" : "Apache-2.0",
-            "url" : "https://www.apache.org/licenses/LICENSE-2.0"
-          }
-        }
-      ],
-      "purl" : "pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -541,43 +427,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar",
+      "bom-ref" : "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
       "group" : "com.github.librepdf",
       "name" : "openpdf",
-      "version" : "3.0.6",
+      "version" : "3.0.7",
       "description" : "Open and Free PDF library. It uses the new package name `org.openpdf`.",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "47844bb5a8706af1f26b55a8c24156dc"
+          "content" : "9b2bba9a7a2001bf208718484051af07"
         },
         {
           "alg" : "SHA-1",
-          "content" : "1efc7cc8ebc7831d954bb591fbed2af8345ba94e"
+          "content" : "21bf8c5c38b6927ecd50b6259af48aa2e14d613f"
         },
         {
           "alg" : "SHA-256",
-          "content" : "633748b90f77d728897b9d35a0ce9a7336caf6701791a1c4be70b172b896f05e"
+          "content" : "d53e33361f6f749be045a6abe606ee69464e6700f794f5bcf6adc76b162815ce"
         },
         {
           "alg" : "SHA-512",
-          "content" : "67261ca82dc4d270381e40211b4a9325e64837536b85f832117ef5bc0855f4bf292ef3da30036dd1e71a2dd8196fc3e46b56a51b65c1599257ed7012d2bb86ee"
+          "content" : "3bbcb42063015535b2c3c0ac974f32b256a11ef0a174cef305d9bfa7f8b156e23173bd6973ae11002df1f047e6d630b66268f09ec9389ae563eb01ba708a5b25"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "78e0732a7d7a56b94232b716b328550a511c122750caf67cbb544a28ff6e5264"
+          "content" : "2d4cae7bcfab0f7093eff592a0d3a94beda8522a838decdc6bbc2b851fd1dc7e"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "31622dcb6e1647b8e26d7a15f5c16d0e0b6009f95ba56282c76aa9eb4f16efe1613ce37e79444836a1d51e8f6e3e9935b816b375cd63caadeb993a4f824a909d"
+          "content" : "5f165717041eaae691bd88c432543738f79d7fa4e96b6921c39fd31c4473b241fe16e6df4e3c085d3879fff0b1f81428ca90b295310a648433223357946b898c"
         },
         {
           "alg" : "SHA-384",
-          "content" : "d18854b92ad4300f025a7a8b1852a5b44eadabf283cc8182953c968cacb4ed356830fed379d87aed0f571c6adb21a199"
+          "content" : "36a0230299076d3ed1577f36012ebafebed23e6434f24e6c4c04579b68985c7434442bddcccc5e5a1324f09c5f6b6906"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "b42b7c8a3a7c93045b60383d70d0ecd3f54647273f2641b94803ca175e3044572d147ab6e9df0f289f2bf672ba6ef96b"
+          "content" : "ffa5604246ca7bbf260676f6dfc6bb43140a47657cc254e1642a1663067ea27ca340a978c0eda019b608d9b1f7cb4b8c"
         }
       ],
       "licenses" : [
@@ -594,7 +480,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar",
+      "purl" : "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -1413,11 +1299,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "logging-support",
-      "version" : "1.27.4",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support",
+      "version" : "1.27.5",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support",
       "modified" : false,
       "properties" : [
         {
@@ -1428,11 +1314,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "technical-support",
-      "version" : "1.27.4",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support",
+      "version" : "1.27.5",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support",
       "modified" : false,
       "properties" : [
         {
@@ -12347,16 +12233,6 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar",
-      "dependsOn" : [
-        "pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar"
-      ]
-    },
-    {
-      "ref" : "pkg:maven/com.aayushatharva.brotli4j/service@1.24.0?type=jar",
-      "dependsOn" : [ ]
-    },
-    {
       "ref" : "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar",
       "dependsOn" : [ ]
     },
@@ -12376,10 +12252,8 @@
       ]
     },
     {
-      "ref" : "pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar",
-      "dependsOn" : [
-        "pkg:maven/com.aayushatharva.brotli4j/brotli4j@1.24.0?type=jar"
-      ]
+      "ref" : "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
+      "dependsOn" : [ ]
     },
     {
       "ref" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
@@ -12455,15 +12329,15 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.4?project_path=%3Abackend",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.27.5?project_path=%3Abackend",
       "dependsOn" : [
         "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar",
         "pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar",
-        "pkg:maven/com.github.librepdf/openpdf@3.0.6?type=jar",
+        "pkg:maven/com.github.librepdf/openpdf@3.0.7?type=jar",
         "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
         "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
-        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support",
         "pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
         "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
@@ -12488,7 +12362,7 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.4?project_path=%3Alogging-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.5?project_path=%3Alogging-support",
       "dependsOn" : [
         "pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
@@ -12496,7 +12370,7 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.4?project_path=%3Atechnical-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.5?project_path=%3Atechnical-support",
       "dependsOn" : [
         "pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"
       ]
