@@ -44,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * @param peerOrderId paired order when the caller may read it
  * @param corrections connected corrections accepted in this operation
  * @param correctionBasis current editable basis for this original in the order history
+ * @param correctionReason the reason the correcting member gave, or {@code null} for every other
+ *     operation and for a correction the system booked
  * @param state the authoritative operation outcome
  * @param linkedRevision the submitted revision for a linked operation
  * @param actualPayment whether an actual player payment was recorded for a linked attempt
@@ -77,6 +79,7 @@ public record JobOrderMoneyOutcome(
     @Nullable UUID peerOrderId,
     List<JobOrderMoneyCorrectionView> corrections,
     @Nullable JobOrderMoneyCorrectionBasisView correctionBasis,
+    @Nullable String correctionReason,
     JobOrderLinkedMoneyState state,
     @Nullable Long linkedRevision,
     @Nullable Boolean actualPayment,
@@ -116,6 +119,7 @@ public record JobOrderMoneyOutcome(
         peerOrderId,
         corrections,
         correctionBasis,
+        operation.getCorrectionReason(),
         JobOrderLinkedMoneyState.POSTED,
         null,
         null,

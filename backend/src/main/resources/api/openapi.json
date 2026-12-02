@@ -96402,6 +96402,11 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
           "targetVersion" : {
             "type" : "integer",
             "format" : "int64"
@@ -101213,6 +101218,9 @@
           },
           "correctionBasis" : {
             "$ref" : "#/components/schemas/JobOrderMoneyCorrectionBasisView"
+          },
+          "correctionReason" : {
+            "type" : "string"
           },
           "corrections" : {
             "type" : "array",

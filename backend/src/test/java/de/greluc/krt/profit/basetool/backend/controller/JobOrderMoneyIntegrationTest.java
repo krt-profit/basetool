@@ -93,6 +93,9 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest
 class JobOrderMoneyIntegrationTest {
 
+  /** The reason {@link #correctionRequest} adds when a test does not name one. */
+  private static final String CORRECTION_REASON = "Recorded amount differs from the game.";
+
   @Autowired private WebApplicationContext context;
   @Autowired private OrgUnitRepository units;
   @Autowired private SquadronRepository squadrons;
@@ -1345,6 +1348,50 @@ class JobOrderMoneyIntegrationTest {
     assertAuditCount(order, "JOB_ORDER_MONEY_CORRECTED", 3);
   }
 
+  @Test
+  void correctionRecordsItsReasonAndRefusesOneWithout() throws Exception {
+    UUID order = createOrder();
+    UUID original = UUID.randomUUID();
+    var booking =
+        provision(order, writer(), provisionTerms(original, "4000000", 0))
+            .andExpect(status().isOk())
+            .andReturn();
+    String holder =
+        json.readTree(booking.getResponse().getContentAsByteArray()).path("holderId").asString();
+    var terms =
+        new HashMap<String, Object>(
+            Map.of(
+                "operationId", UUID.randomUUID(),
+                "entries", List.of(Map.of("originalOperationId", original, "amount", "3000000")),
+                "holderVersions", Map.of(holder, 1)));
+    terms.put("reason", "   ");
+    mvc.perform(correctionRequest(order, terms)).andExpect(status().isBadRequest());
+    terms.put("reason", "x".repeat(1001));
+    mvc.perform(correctionRequest(order, terms)).andExpect(status().isBadRequest());
+    assertAuditCount(order, "JOB_ORDER_MONEY_CORRECTED", 0);
+
+    String reason = "Only three million arrived in game.";
+    terms.put("reason", "  " + reason + "  ");
+    mvc.perform(correctionRequest(order, terms))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.correctionReason").value(reason));
+    mvc.perform(correctionRequest(order, terms)).andExpect(status().isOk());
+    terms.put("reason", "A different reason");
+    mvc.perform(correctionRequest(order, terms)).andExpect(status().isConflict());
+
+    mvc.perform(get("/api/v1/orders/{id}/money", order).with(writer()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.history[?(@.kind == 'CORRECTION')].correctionReason").value(reason));
+    assertAuditCount(order, "JOB_ORDER_MONEY_CORRECTED", 1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_event WHERE subject_id = ? AND details LIKE ?",
+                Integer.class,
+                order,
+                "%three million%"))
+        .isZero();
+  }
+
   private MockHttpServletRequestBuilder settlementRequest(
       UUID order, RequestPostProcessor actor, Map<String, ?> terms) {
     return post("/api/v1/orders/{id}/money/movements/settlement", order)
@@ -1354,10 +1401,12 @@ class JobOrderMoneyIntegrationTest {
   }
 
   private MockHttpServletRequestBuilder correctionRequest(UUID order, Map<String, ?> terms) {
+    var explained = new HashMap<String, Object>(terms);
+    explained.putIfAbsent("reason", CORRECTION_REASON);
     return post("/api/v1/orders/{id}/money/corrections", order)
         .with(writer())
         .contentType(MediaType.APPLICATION_JSON)
-        .content(json.writeValueAsString(terms));
+        .content(json.writeValueAsString(explained));
   }
 
   @Test
@@ -2729,7 +2778,8 @@ class JobOrderMoneyIntegrationTest {
                       .with(reader()))
               .andExpect(status().isOk())
               .andExpect(jsonPath("$.corrections[0].previousAmount").value("8000000"))
-              .andExpect(jsonPath("$.corrections[0].amount").value("6000000"));
+              .andExpect(jsonPath("$.corrections[0].amount").value("6000000"))
+              .andExpect(jsonPath("$.correctionReason").value(CORRECTION_REASON));
           for (UUID order : List.of(source, destination)) {
             mvc.perform(
                     get("/api/v1/orders/{id}/money/operations/{operation}", order, original)

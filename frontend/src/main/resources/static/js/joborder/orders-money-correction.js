@@ -65,12 +65,14 @@ export function bindMoneyCorrection(root, recovery) {
     const fields = form.querySelector('fieldset');
     const add = form.querySelector('[data-money-correction-add]');
     const basisChanged = form.querySelector('[data-money-correction-basis]');
+    const reason = form.querySelector('[name="reason"]');
     if (
         !(linesHost instanceof HTMLElement) ||
         !(template instanceof HTMLTemplateElement) ||
         !(fields instanceof HTMLFieldSetElement) ||
         !(add instanceof HTMLButtonElement) ||
-        !(basisChanged instanceof HTMLElement)
+        !(basisChanged instanceof HTMLElement) ||
+        !(reason instanceof HTMLTextAreaElement)
     ) {
         throw new Error('The order money correction controls are missing');
     }
@@ -255,7 +257,7 @@ export function bindMoneyCorrection(root, recovery) {
     };
 
     /**
-     * Restores the chosen original and the user's amounts without overwriting the draft.
+     * Restores the chosen original, the user's amounts and reason without overwriting the draft.
      *
      * @param {string} originalId the selected history fact
      * @param {CorrectionTerms | null} [refused] the prior refused terms
@@ -265,6 +267,7 @@ export function bindMoneyCorrection(root, recovery) {
         preview.reset();
         lines.length = 0;
         linesHost.replaceChildren();
+        reason.value = refused?.reason || '';
         basisChanged.hidden = refused === null;
         if (refused?.entries) {
             refused.entries.forEach((entry) => {
@@ -310,10 +313,19 @@ export function bindMoneyCorrection(root, recovery) {
         event.preventDefault();
         const terms = preview.ready();
         if (!terms || saving) return;
+        const why = reason.value.trim();
+        if (!why) {
+            reason.value = '';
+            reason.reportValidity();
+            return;
+        }
         saving = true;
         fields.disabled = true;
         try {
-            if (await recovery.submit({ command: 'corrections', terms }, event.submitter)) {
+            const recorded = { ...terms, reason: why };
+            if (
+                await recovery.submit({ command: 'corrections', terms: recorded }, event.submitter)
+            ) {
                 krtModal.close(modalId);
                 preview.reset();
             }

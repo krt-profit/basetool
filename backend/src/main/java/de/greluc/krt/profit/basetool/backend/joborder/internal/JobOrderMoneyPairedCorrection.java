@@ -85,16 +85,22 @@ class JobOrderMoneyPairedCorrection {
   }
 
   Optional<JobOrderMoneyOutcome> record(
-      UUID orderId, UUID peerId, CorrectJobOrderMoneyDto dto, Map<UUID, Terms> terms, UUID actor) {
+      UUID orderId,
+      UUID peerId,
+      CorrectJobOrderMoneyDto dto,
+      Map<UUID, Terms> terms,
+      UUID actor,
+      String reason) {
     queries.requireReadableMoneyOrder(peerId);
     Map<UUID, Terms> linked = linkedTerms(orderId, peerId, terms);
     AccountPlan accounts = accounts(orderId, peerId, terms.keySet(), linked.keySet());
     identities.lockAffectedAccounts(actor, accounts.all());
+    var attempt = new Attempt(dto, terms, linked, actor, reason, accounts);
     return editor.editMoneyPair(
         orderId,
         peerId,
         order -> plans.needsQueue(order, dto.operationId(), terms),
-        basis -> recordLocked(basis, new Attempt(dto, terms, linked, actor, accounts)));
+        basis -> recordLocked(basis, attempt));
   }
 
   private MoneyPairEdit<Optional<JobOrderMoneyOutcome>> recordLocked(
@@ -128,9 +134,16 @@ class JobOrderMoneyPairedCorrection {
         || (primary.lifecycleChanged() && !basis.queueLocked())) {
       return refuse(basis, operationId);
     }
-    var posted = plans.post(order, operationId, attempt.actor(), primary, peerId);
+    var posted = plans.post(order, operationId, attempt.actor(), attempt.reason(), primary, peerId);
     var peerPosted =
-        plans.post(peer, operationId, attempt.actor(), other, orderId, primary.linkedAccounts());
+        plans.post(
+            peer,
+            operationId,
+            attempt.actor(),
+            attempt.reason(),
+            other,
+            orderId,
+            primary.linkedAccounts());
     return new MoneyPairEdit<>(posted.result(), posted.edit(), peerPosted.edit());
   }
 
@@ -144,8 +157,12 @@ class JobOrderMoneyPairedCorrection {
     }
     JobOrder order = basis.source();
     JobOrder peer = basis.destination();
-    var replay = plans.replay(order, primary, attempt.terms(), attempt.actor(), peer.getId());
-    var peerReplay = plans.replay(peer, linked, attempt.linked(), attempt.actor(), order.getId());
+    var replay =
+        plans.replay(
+            order, primary, attempt.terms(), attempt.actor(), attempt.reason(), peer.getId());
+    var peerReplay =
+        plans.replay(
+            peer, linked, attempt.linked(), attempt.actor(), attempt.reason(), order.getId());
     return new MoneyPairEdit<>(replay.result(), replay.edit(), peerReplay.edit());
   }
 
@@ -220,5 +237,6 @@ class JobOrderMoneyPairedCorrection {
       Map<UUID, Terms> terms,
       Map<UUID, Terms> linked,
       UUID actor,
+      String reason,
       AccountPlan accounts) {}
 }

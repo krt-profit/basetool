@@ -36,12 +36,17 @@ import org.jetbrains.annotations.Nullable;
  * @param entries changed original facts
  * @param holderVersions observed revisions of the current affected holders
  * @param targetVersion observed target when the correction affects net handover
+ * @param reason why the facts are corrected; required to record, ignored by the preview
  */
 public record CorrectJobOrderMoneyDto(
     @NotNull UUID operationId,
     @NotNull @Size(min = 1, max = 50) List<@NotNull @Valid Entry> entries,
     @NotNull @Size(max = 100) Map<UUID, @NotNull Long> holderVersions,
-    @Nullable Long targetVersion) {
+    @Nullable Long targetVersion,
+    @Nullable @Size(max = CorrectJobOrderMoneyDto.REASON_MAX_LENGTH) String reason) {
+
+  /** The longest correction reason in characters (REQ-ORDERS-062). */
+  public static final int REASON_MAX_LENGTH = 1000;
 
   /**
    * The correct amount of one immutable original fact.

@@ -278,14 +278,20 @@ class JobOrderMoneyCorrectionPlans {
   }
 
   JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> post(
-      JobOrder order, UUID operationId, UUID actor, Plan plan, @Nullable UUID peerId) {
-    return post(order, operationId, actor, plan, peerId, Set.of());
+      JobOrder order,
+      UUID operationId,
+      UUID actor,
+      String reason,
+      Plan plan,
+      @Nullable UUID peerId) {
+    return post(order, operationId, actor, reason, plan, peerId, Set.of());
   }
 
   JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> post(
       JobOrder order,
       UUID operationId,
       UUID actor,
+      String reason,
       Plan plan,
       @Nullable UUID peerId,
       Set<UUID> noticedAccounts) {
@@ -304,7 +310,7 @@ class JobOrderMoneyCorrectionPlans {
                 BigDecimal.ZERO)
             : JobOrderMoneyOperation.correction(
                 order.getId(), operationId, Objects.requireNonNull(holder.getId()), actor, peerId);
-    final var fact = operations.saveAndFlush(marker);
+    final var fact = operations.saveAndFlush(marker.explainedBy(reason));
     history.saveAll(plan.entries());
     creditCorrection.apply(order, operationId, plan.entries());
     positions.people().values().forEach(JobOrderMoneyHolder::recordChange);
@@ -346,12 +352,14 @@ class JobOrderMoneyCorrectionPlans {
       JobOrderMoneyOperation fact,
       Map<UUID, Terms> terms,
       UUID actor,
+      String reason,
       @Nullable UUID peerId) {
     if (!actor.equals(fact.getActorId())) {
       throw new AccessDeniedException("Caller may not replay this operation.");
     }
     if (fact.getKind() != JobOrderMoneyKind.CORRECTION
-        || !Objects.equals(fact.getPeerOrderId(), peerId)) {
+        || !Objects.equals(fact.getPeerOrderId(), peerId)
+        || !reason.equals(fact.getCorrectionReason())) {
       throw new BusinessConflictException("orders.money.operation.termsMismatch");
     }
     var current = ledger.read(order.getId());
@@ -421,6 +429,21 @@ class JobOrderMoneyCorrectionPlans {
       }
     }
     return terms;
+  }
+
+  /**
+   * Reads the reason a correction is recorded with.
+   *
+   * @param dto the submitted correction
+   * @return the reason without surrounding whitespace
+   * @throws BadRequestException if the reason is missing or blank
+   */
+  static String reason(CorrectJobOrderMoneyDto dto) {
+    String reason = dto.reason();
+    if (reason == null || reason.isBlank()) {
+      throw new BadRequestException("orders.money.correction.reasonRequired");
+    }
+    return reason.strip();
   }
 
   record Terms(BigDecimal amount, @Nullable BigDecimal provision, boolean removeAttribution) {}

@@ -31,6 +31,15 @@
             <div class="od-correction__lines" data-money-correction-lines></div>
             <button type="button" class="btn btn-outline btn-add-line" data-money-correction-add><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg>
                 <span th:text="#{orders.money.correction.add}"></span></button>
+            <div class="form-group">
+                <label for="order-money-correction-reason" th:text="#{orders.money.correction.reason}"></label>
+                <textarea id="order-money-correction-reason" name="reason" rows="3" required
+                          th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.joborder.model.CorrectJobOrderMoneyDto).REASON_MAX_LENGTH}"
+                          aria-describedby="order-money-correction-reason-hint"
+                          data-testid="order-money-correction-reason"></textarea>
+                <p class="form-hint" id="order-money-correction-reason-hint"
+                   th:text="#{orders.money.correction.reasonHint}"></p>
+            </div>
         </fieldset>
         <div class="od-correction__preview" data-money-preview role="status" hidden>
             <dl class="facts-bar">

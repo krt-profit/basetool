@@ -133,6 +133,14 @@ class JobOrderMoneyOperation {
   @Column(updatable = false)
   private Instant effectiveAt;
 
+  /**
+   * The reason the correcting member gave; {@code null} for every other operation and for a
+   * correction the system books.
+   */
+  @Nullable
+  @Column(length = CorrectJobOrderMoneyDto.REASON_MAX_LENGTH, updatable = false)
+  private String correctionReason;
+
   JobOrderMoneyOperation(
       UUID orderId,
       UUID operationId,
@@ -323,6 +331,21 @@ class JobOrderMoneyOperation {
             orderId, operationId, holderId, actorId, BigDecimal.ZERO, JobOrderMoneyKind.CORRECTION);
     fact.peerOrderId = peerOrderId;
     return fact;
+  }
+
+  /**
+   * Records the reason a member gave for this unsaved correction.
+   *
+   * @param reason the stripped, non-blank reason
+   * @return this correction
+   * @throws IllegalStateException if this operation is no unsaved correction
+   */
+  JobOrderMoneyOperation explainedBy(String reason) {
+    if (kind != JobOrderMoneyKind.CORRECTION || id != null) {
+      throw new IllegalStateException("Only an unsaved correction carries a reason.");
+    }
+    correctionReason = reason;
+    return this;
   }
 
   private static JobOrderMoneyOperation marker(

@@ -652,6 +652,45 @@ class OrdersDetailPatternRenderTest {
             "class=\"od-ledger__facts\">\\s*<li>Geldhalter: Robin · Erfasst von: Sam</li>");
   }
 
+  /** A correction shows its escaped reason in the history, and the dialog requires one. */
+  @Test
+  void moneyHistoryShowsTheCorrectionReasonAndTheDialogRequiresOne() throws Exception {
+    UUID order = UUID.randomUUID();
+    stubOrder(order(order, "AUEC", "IN_PROGRESS", List.of(), List.of(), List.of(), true));
+    JobOrderMoneyView money =
+        JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build()
+            .readValue(
+                """
+                {
+                  "target":"1000000","targetVersion":0,"provided":"400000","holdings":"400000",
+                  "netHandedOver":"0","remaining":"1000000","fees":"0","overpaid":"0",
+                  "responsibilityValid":true,"targetChanges":[],"recipients":[],
+                  "holderIdentityHistory":[],"returnableRecipientIds":[],"linkedAttempts":[],
+                  "holders":[],
+                  "history":[{"operationId":"%s","amount":"0","bankHandling":false,
+                     "recordedAt":"2026-11-12T11:00:00Z","actorName":"Sam","kind":"CORRECTION",
+                     "fee":"0","provision":"0","corrections":[],"state":"POSTED",
+                     "correctionReason":"Im Spiel waren es <400.000> aUEC"}]
+                }
+                """
+                    .formatted(UUID.randomUUID()),
+                JobOrderMoneyView.class);
+    when(backendApiClient.get(
+            eq("/api/v1/orders/{id}/money"), eq(JobOrderMoneyView.class), eq(order)))
+        .thenReturn(money);
+
+    assertThat(fragment(order, "money"))
+        .contains(
+            "data-testid=\"order-money-history-correction-reason\"",
+            "Grund: Im Spiel waren es &lt;400.000&gt; aUEC")
+        .doesNotContain("<400.000>");
+    assertThat(render(order, "ROLE_KRT_MEMBER"))
+        .containsPattern("name=\"reason\"[^>]*required[^>]*maxlength=\"1000\"")
+        .contains(">Grund der Korrektur<");
+  }
+
   /** A cancelled order retains its recorded handover without an active fulfillment action. */
   @Test
   void cancelledOrderKeepsHandoverHistoryWithoutRecordingControls() throws Exception {
