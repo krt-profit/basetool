@@ -91,7 +91,7 @@ role, re-defines the edge, Keycloak's provider JAR and theme and Grafana's envir
    ```sh
    export PGPASSWORD="$(awk -v k=BACKEND_DB_APP_PASSWORD 'index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' /etc/basetool/basetool.env)"
    ADDR=$(${UPOD} inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{"\n"}}{{end}}' db-backend | grep -m 1 .)
-   sudo --preserve-env=PGPASSWORD -u basetool podman exec -i -e PGPASSWORD db-backend \
+   sudo --preserve-env=PGPASSWORD -u basetool podman exec -e PGPASSWORD db-backend \
        psql -X -qAt -h "$ADDR" -p 15432 -U basetool_backend_app -d <POSTGRES_DB> -c 'SELECT current_user'
    unset PGPASSWORD
    ```

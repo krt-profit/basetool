@@ -41,14 +41,17 @@ and attributes, redirect URIs, scope assignments, mapper configs, service-accoun
 policies, token settings) to `diff` two **environments**; and `scripts/check-keycloak-issuer.py`
 asserts that the issuer the apps validate is the one Keycloak advertises (ADR-0166).
 
-The snapshot opens a read-only session and prints a client secret only as `present`/`absent`. Feed
-it on stdin, so `$POSTGRES_USER` / `$POSTGRES_DB` expand inside the container and no credential
-reaches a command line; from PowerShell, strip carriage returns from the file first (a CRLF copy
-makes psql read `\pset footer off\r`):
+The snapshot opens a read-only session and prints a client secret only as `present`/`absent`. It
+goes onto the host and into the container as in
+[`deployment.md` → Shell conventions](../deployment.md#shell-conventions-used-below), so
+`$POSTGRES_USER` / `$POSTGRES_DB` expand inside the container and no credential reaches a command
+line; the result is written on the host and copied back, so neither the password prompt nor the
+terminal's line endings reach it:
 
 ```sh
-ssh <host> 'cd / && sudo -n -u basetool podman exec -i db-keycloak sh -c "psql -qAt -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15433 -f -"' \
-    < scripts/keycloak-config-snapshot.sql > realm-<env>.txt
+git show <tag>:scripts/keycloak-config-snapshot.sql | ssh <host> 'cat > /tmp/keycloak-config-snapshot.sql'
+ssh -t <host> 'sudo -v && cd / && sudo -u basetool podman exec -i db-keycloak sh -c "psql -qAt -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15433 -f -" < /tmp/keycloak-config-snapshot.sql > /tmp/realm-snapshot.txt; rm -f /tmp/keycloak-config-snapshot.sql'
+scp <host>:/tmp/realm-snapshot.txt realm-<env>.txt && ssh <host> 'rm -f /tmp/realm-snapshot.txt'
 diff realm-prod.txt realm-testing.txt
 ```
 
@@ -85,7 +88,8 @@ The [archived rollout](../archive/INGEST_KEYCLOAK_SETUP.md) records the original
 1. Rehearse on the testing realm. Use the script with its sibling `keycloak_kcadm.py` and
    `keycloak/` directory, which holds the session settings and the approved external-client list.
    Use the target environment's web origin and realm. Pass `--grafana-origin` to manage Grafana
-   and `--seed-client` only for the testing host.
+   and `--seed-client` only for a testing host that keeps the seed client: the flag creates a
+   missing `basetool-seed` with its service-account roles.
 2. Open the [kcadm session](#runbook--a-kcadm-session-on-the-production-container) using the
    temporary provisioning account with `manage-clients`, `manage-realm` and the default
    `kc-admin-api` scope. Keep the frontend confidential in production. A switch from public to
@@ -286,6 +290,16 @@ scripts are not deployed to the host (copy them over, with `keycloak_kcadm.py` a
 `keycloak/` directory beside them), and their default prefix is `docker exec`, so pass
 `--kcadm-command` as below. Run everything as root, from `/`.
 
+Four rules keep the session from hanging. Paste a line that prompts (`sudo -i`, the truststore, the
+credentials) **alone**: a prompt swallows or discards the lines pasted after it. End every
+`eval "$KCADM …"` with `</dev/null`: `podman exec -i` otherwise reads the terminal, and in a pipe or
+a `$( … )` that read stops the call and leaves it holding a lock every later podman call on the
+container waits for — the deploy timer included. Sign in again (step 2) when 300 s have passed:
+the service-account token is not renewed, and a call after it waits invisibly for the secret. End a
+hung call from a second session (`sudo pkill -CONT -f <pattern>`, then `sudo pkill -TERM -f
+<pattern>`), never with Ctrl+Z, which only stops it. The scripts themselves feed kcadm on stdin
+with a 60 s timeout per call and are not affected.
+
 ```bash
 cd /
 KCCFG=/opt/keycloak/data/tmp/kcadm.config
@@ -393,9 +407,11 @@ A rotation adds keys and retires the old ones in a second step, so no token stop
    providers:
 
    ```bash
-   REALM_ID=$(eval "$KCADM get realms/basetool --fields id" | sed -n 's/.*"id" : "\(.*\)".*/\1/p')
-   eval "$KCADM get components -r basetool -q type=org.keycloak.keys.KeyProvider --fields id,name,providerId,config.priority,config.active"
+   REALM_ID=$(eval "$KCADM get realms/basetool --fields id" </dev/null | sed -n 's/.*"id" : "\(.*\)".*/\1/p'); echo "REALM_ID=$REALM_ID"
+   eval "$KCADM get components -r basetool -q type=org.keycloak.keys.KeyProvider --fields 'id,name,providerId,config(priority,active)'" </dev/null
    ```
+
+   A provider without an `active` entry is active.
 
 2. Add one signing and one encryption provider, each with a priority above every existing one
    (the highest active key signs):
@@ -403,10 +419,10 @@ A rotation adds keys and retires the old ones in a second step, so no token stop
    ```bash
    eval "$KCADM create components -r basetool -s name=rsa-basetool -s providerId=rsa-generated \
        -s providerType=org.keycloak.keys.KeyProvider -s parentId=$REALM_ID \
-       -s 'config.priority=[\"200\"]' -s 'config.keySize=[\"2048\"]'"
+       -s 'config.priority=[\"200\"]' -s 'config.keySize=[\"2048\"]'" </dev/null
    eval "$KCADM create components -r basetool -s name=rsa-enc-basetool -s providerId=rsa-enc-generated \
        -s providerType=org.keycloak.keys.KeyProvider -s parentId=$REALM_ID \
-       -s 'config.priority=[\"200\"]' -s 'config.keySize=[\"2048\"]' -s 'config.algorithm=[\"RSA-OAEP\"]'"
+       -s 'config.priority=[\"200\"]' -s 'config.keySize=[\"2048\"]' -s 'config.algorithm=[\"RSA-OAEP\"]'" </dev/null
    ```
 
    New tokens are signed with the new key at once. The backend and the gateway fetch an unknown
@@ -416,12 +432,17 @@ A rotation adds keys and retires the old ones in a second step, so no token stop
    but sign nothing:
 
    ```bash
-   eval "$KCADM update components/<old-rsa-id> -r basetool -s 'config.active=[\"false\"]'"
-   eval "$KCADM update components/<old-rsa-enc-id> -r basetool -s 'config.active=[\"false\"]'"
+   eval "$KCADM update components/<old-rsa-id> -r basetool -s 'config.active=[\"false\"]'" </dev/null
+   eval "$KCADM update components/<old-rsa-enc-id> -r basetool -s 'config.active=[\"false\"]'" </dev/null
    ```
 
 4. After one access-token lifespan (300 s) no live token is signed with an old key. Wait a day
-   anyway, then delete the two old providers (`delete components/<id> -r basetool`).
+   anyway, then, in a new session, delete the two old providers:
+
+   ```bash
+   eval "$KCADM delete components/<old-rsa-id> -r basetool" </dev/null
+   eval "$KCADM delete components/<old-rsa-enc-id> -r basetool" </dev/null
+   ```
 
 5. Check from outside that every certificate in the JWKS names the realm:
 

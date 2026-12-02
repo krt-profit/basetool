@@ -172,6 +172,28 @@ UCTL="sudo -u basetool XDG_RUNTIME_DIR=/run/user/${BASETOOL_UID} systemctl --use
 UPOD="sudo -u basetool podman"
 ```
 
+**From the workstation, `sudo` asks for the operator's password.** `greluc` reads logs without one,
+but `podman exec` and every root command need it, so `sudo -n` fails and a script piped into
+`ssh` fights the password prompt for its stdin. Three rules keep a step from hanging:
+
+- **A file for a container goes onto the host first**, byte-exact from the tag (PowerShell 7.4 or later
+  and any POSIX shell pass the bytes between the two programs unchanged), and the container reads it
+  there; `sudo -v` asks for the password before anything reads stdin:
+
+  ```sh
+  git show <tag>:scripts/<file>.sql | ssh <host> 'cat > /tmp/<file>.sql'
+  ssh -t <host> 'sudo -v && cd / && sudo -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -f -" < /tmp/<file>.sql; rm -f /tmp/<file>.sql'
+  ```
+
+- **A line that asks for a password is pasted alone** — `sudo -i`, `\password`, kcadm's truststore
+  and credentials. A prompt swallows the lines pasted after it or discards them.
+- **A `podman exec -i` reads the terminal until end of file.** In a pipe or a `$( … )` that read
+  stops the call (state `T`), and a stopped `podman exec` holds a lock every later podman call on
+  that container waits for — the deploy timer included. Give every non-interactive call
+  `</dev/null` (or drop `-i` when nothing is fed). A hung call is ended from a second session with
+  `sudo pkill -CONT -f <pattern>` then `sudo pkill -TERM -f <pattern>`, never with Ctrl+Z, which
+  stops it.
+
 ### Bootstrapping a host
 
 1. **Create the machine** with [`ansible/cloud-init/hetzner-rocky10.yaml`](../ansible/cloud-init/hetzner-rocky10.yaml)
@@ -1525,9 +1547,9 @@ rollout gate of the release that brings the owner roles: it applies only once th
 run.
 
 **Existing hosts — once, testing host first, then production.** Steps 1, 2, 4, 5, 7 and 8 are
-writes and need the owner's per-action approval; steps 3, 6 and 9 only read. Run the SQL steps from
-a checkout of the release tag on the workstation; from PowerShell, strip the carriage returns first
-(`` (Get-Content scripts\db-owner-migration.sql -Raw) -replace "`r","" | ssh … ``).
+writes and need the owner's per-action approval; steps 3, 6 and 9 only read. The SQL comes from the
+release tag and goes onto the host as in [Shell conventions](#shell-conventions-used-below): copied
+with `git show`, read there by the container, after `sudo -v`.
 
 1. **The host scripts.** The release changes `scripts/lib/deploy-config.sh` (it mirrors
    `docker/postgres`), so [the host scripts comparison](#before-a-promotion-the-host-scripts) shows it
@@ -1537,8 +1559,8 @@ a checkout of the release tag on the workstation; from PowerShell, strip the car
 3. **Dry run**, read-only, per database — the backend:
 
    ```sh
-   ssh <host> 'cd / && sudo -n -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -v owner=basetool_backend -f -"' \
-       < scripts/db-owner-migration.sql
+   git show <tag>:scripts/db-owner-migration.sql | ssh <host> 'cat > /tmp/db-owner-migration.sql'
+   ssh -t <host> 'sudo -v && cd / && sudo -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -v owner=basetool_backend -f -" < /tmp/db-owner-migration.sql'
    ```
 
    and Keycloak, on `db-keycloak` with `-p 15433 -v owner=basetool_keycloak`. Each prints
@@ -1554,13 +1576,12 @@ a checkout of the release tag on the workstation; from PowerShell, strip the car
    server log; generate it with `openssl rand -base64 32` and keep it in the password manager:
 
    ```sh
-   ssh -t <host> 'cd / && sudo -u basetool podman exec -it db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432"'
-   #   SET pg_stat_statements.track_utility = off;
-   #   \password basetool_backend
+   ssh -t <host> 'cd / && sudo -u basetool podman exec -it db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -c \"SET pg_stat_statements.track_utility = off\" -c \"\\password basetool_backend\""'
    ```
 
-   and the same on `db-keycloak` (`-p 15433`, `\password basetool_keycloak`). The `SET` keeps even
-   the password's hash out of `pg_stat_statements`.
+   and the same on `db-keycloak` (`-p 15433`, `\password basetool_keycloak`). One command per role:
+   it asks for the sudo password, then twice for the role's, and nothing else is typed into psql.
+   The `SET` runs in the same session and keeps even the password's hash out of `pg_stat_statements`.
 6. **Report again** (step 3): `summary|pending=0|foreign=0` and no `password|` line, for both.
 7. **Name the logins in `/etc/basetool/basetool.env`** (keep it LF, owner `deploy`):
    `BACKEND_DB_USER=basetool_backend`, `BACKEND_DB_PASSWORD=<step 5>`,
@@ -1617,8 +1638,8 @@ deploy exactly like the owner roles' variables above, stopping nothing.
 **Existing hosts — once, testing host first, then production.** The owner roles of [Service
 database logins](#service-database-logins) come first; on a host without them, do its steps 1–7,
 then these steps 3–6, then the one deploy. Steps 1, 2, 4, 5, 6 and 7 are writes and need the
-owner's per-action approval; steps 3 and 8 only read. Run the SQL from a checkout of the release
-tag; from PowerShell strip the carriage returns first, as above.
+owner's per-action approval; steps 3 and 8 only read. The SQL comes from the release tag and goes
+onto the host as in [Shell conventions](#shell-conventions-used-below).
 
 1. **The host scripts.** The release changes `scripts/deploy.sh` and `scripts/lib/container-runtime.sh`,
    so [the host scripts comparison](#before-a-promotion-the-host-scripts) shows them and the role's
@@ -1627,8 +1648,8 @@ tag; from PowerShell strip the carriage returns first, as above.
 3. **Dry run**, read-only:
 
    ```sh
-   ssh <host> 'cd / && sudo -n -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -v owner=basetool_backend -v app=basetool_backend_app -f -"' \
-       < scripts/db-runtime-role.sql
+   git show <tag>:scripts/db-runtime-role.sql | ssh <host> 'cat > /tmp/db-runtime-role.sql'
+   ssh -t <host> 'sudo -v && cd / && sudo -u basetool podman exec -i db-backend sh -c "psql -X -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -v owner=basetool_backend -v app=basetool_backend_app -f -" < /tmp/db-runtime-role.sql'
    ```
 
    It prints `pending|role|basetool_backend_app|missing`, the database's `CONNECT`, the schema's
@@ -1639,8 +1660,8 @@ tag; from PowerShell strip the carriage returns first, as above.
 4. **Grant:** the same command with `-v mode=apply`. It prints a `changed|…` line per item and
    `summary|changed=<n>|foreign=0` with the `<n>` of step 3, in one transaction (`lock_timeout`
    10 s). The running release keeps working; it does not use the role yet.
-5. **Set the role's password** interactively, as in step 5 of *Service database logins*:
-   `SET pg_stat_statements.track_utility = off;` then `\password basetool_backend_app`.
+5. **Set the role's password** interactively, with the command of step 5 of *Service database logins*
+   and `basetool_backend_app` as the role.
 6. **Name the login in `/etc/basetool/basetool.env`:** `BACKEND_DB_APP_USER=basetool_backend_app`,
    `BACKEND_DB_APP_PASSWORD=<step 5>`.
 7. **Deploy:** promote the release, or — when it was promoted before step 6 and the ticks were
@@ -1784,13 +1805,12 @@ down.
 The release that retires the Keycloak role `OFFICER` (ADR-0300, REQ-SEC-004) is promoted only when
 `scripts/officer-cut-report.sql` shows no leadership seat holder without `KRT Member`. The script opens
 a read-only session, runs SELECTs only and prints ids and coded words, never a name or an e-mail
-address. Feed it on stdin, as the realm snapshot is fed (`docs/keycloak/README.md`), so
-`$POSTGRES_USER` / `$POSTGRES_DB` expand inside the container; from PowerShell, strip the carriage
-returns first:
+address. It goes onto the host and into the container as in [Shell conventions](#shell-conventions-used-below),
+so `$POSTGRES_USER` / `$POSTGRES_DB` expand inside the container:
 
 ```sh
-ssh <host> 'cd / && sudo -n -u basetool podman exec -i db-backend sh -c "psql -qAt -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -f -"' \
-    < scripts/officer-cut-report.sql
+git show <tag>:scripts/officer-cut-report.sql | ssh <host> 'cat > /tmp/officer-cut-report.sql'
+ssh -t <host> 'sudo -v && cd / && sudo -u basetool podman exec -i db-backend sh -c "psql -qAt -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15432 -f -" < /tmp/officer-cut-report.sql; rm -f /tmp/officer-cut-report.sql'
 ```
 
 Every section prints a `count=` line, then one line per row:
@@ -1901,8 +1921,9 @@ The realm puts a login's second factor into the access token's `amr` claim (REQ-
 marks every OTP Form of `browser-admin-otp` and `post-broker-admin-otp` with the reference `otp`
 for the SSO session's maximum lifespan. **Both run on the testing host and on production before the
 release whose backend grants Admin only to an access token naming `otp` in `amr`**; without them
-that release takes every admin's rights. On the testing host the same provisioner run, with
-`--seed-client`, gives the seed client its hardcoded claim. Nothing is written without `--apply`, and
+that release takes every admin's rights. On a testing host that keeps the seed client, the same
+provisioner run with `--seed-client` gives it its hardcoded claim; on one without it the flag
+creates the client, so it stays off unless the seed is wanted. Nothing is written without `--apply`, and
 on production each `--apply` is a gated write that needs @greluc's yes for that write.
 
 1. **Session and scripts.** Open a kcadm session as `basetool-provisioner` (`manage-clients`,
@@ -1916,13 +1937,14 @@ on production each `--apply` is a gated write that needs @greluc's yes for that 
 
    ```bash
    python3 /root/kc-amr/provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
-       --kcadm-command "$KCADM" --frontend-client confidential
+       --grafana-origin https://grafana.profit-base.online --kcadm-command "$KCADM" --frontend-client confidential
    python3 /root/kc-amr/provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
-       --kcadm-command "$KCADM" --frontend-client confidential --apply
+       --grafana-origin https://grafana.profit-base.online --kcadm-command "$KCADM" --frontend-client confidential --apply
    ```
 
    On the testing host the same two commands carry its own `--public-origin` and its frontend
-   client type, and add `--seed-client`. The dry run plans
+   client type, and `--seed-client` only where the seed client is kept (the flag creates a missing
+   one, with its service-account roles). The dry run plans
    `+ basetool-frontend: mapper 'amr' -> oidc-amr-mapper` (on the testing host also
    `+ basetool-seed: mapper 'amr-hardcoded-otp' -> oidc-hardcoded-claim-mapper amr`) and exits `2`.
    If the realm still has the wildcard, the same plan also [narrows the callbacks](#narrowing-the-web-logins-callbacks):
@@ -1953,10 +1975,13 @@ on production each `--apply` is a gated write that needs @greluc's yes for that 
    of 'post-broker-admin-otp': …` when the first step-11 run left the block tied in priority with
    *Allow access*; the apply gives it a priority of its own.
 
-   **Stop if it prints `identity provider 'discord' not found`**: the post-broker half is skipped
-   then, its OTP Form keeps no reference, and an admin's Discord login would prove no second
-   factor. The session cannot read the provider; give `basetool-provisioner` the
-   `realm-management` role `view-identity-providers` and run the dry run again. The apply writes the
+   **If it prints `identity provider 'discord' not found`**, the post-broker half is skipped, and on
+   a realm with a Discord login an admin's Discord sign-in would then prove no second factor. Tell
+   the two cases apart with
+   `eval "$KCADM get identity-provider/instances -r basetool --fields alias,enabled" </dev/null`:
+   `[ ]` is a realm without brokered login, and the skip is right; an entry `discord` or a `403`
+   means the session cannot read the provider — give `basetool-provisioner` the `realm-management`
+   role `view-identity-providers` and run the dry run again. The apply writes the
    rollback file and ends with `[verify]` and `the selected steps are in shape`; a second dry run
    prints `No changes: the selected steps are in shape.`
 4. **Clean up** as in the README's step 4 (`kcadm.config` holds a token), remove the scripts and
