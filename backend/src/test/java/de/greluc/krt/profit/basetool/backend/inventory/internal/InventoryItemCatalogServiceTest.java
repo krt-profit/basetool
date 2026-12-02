@@ -43,9 +43,9 @@ import org.springframework.data.domain.Pageable;
 
 /**
  * Unit tests for {@link InventoryItemCatalogService}, the Lager and item-order picker reads
- * (REQ-INV-029): the Lager read asks for the {@link StockableItemGroup} types, a blank search binds
- * the empty string rather than {@code null}, and results map through {@code
- * InventoryItemMapper.gameItemToReferenceDto}.
+ * (REQ-INV-029): the Lager reads and the single-item check ask for the {@link StockableItemGroup}
+ * types, a blank search binds the empty string rather than {@code null}, and results map through
+ * {@code InventoryItemMapper.gameItemToReferenceDto}.
  */
 @ExtendWith(MockitoExtension.class)
 class InventoryItemCatalogServiceTest {
@@ -105,7 +105,10 @@ class InventoryItemCatalogServiceTest {
         new InventoryGameItemReferenceDto(railgun.getId(), "Scourge Railgun", "Behring", "WEAPON");
     when(gameItemRepository.findStockedWithoutBlueprint(
             "50\\%",
-            StockableItemGroup.TYPES, StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES, pageable))
+            StockableItemGroup.TYPES,
+            StockableItemGroup.SHOP_LISTED_TYPES,
+            StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES,
+            pageable))
         .thenReturn(new PageImpl<>(List.of(railgun), pageable, 1));
     when(inventoryItemMapper.gameItemToReferenceDto(railgun)).thenReturn(ref);
 
@@ -115,16 +118,18 @@ class InventoryItemCatalogServiceTest {
   }
 
   @Test
-  void isStockedByType_followsTheStockedItemGroups() {
-    GameItem helmet = new GameItem();
-    helmet.setWikiType("Char_Armor_Helmet");
-    helmet.setWikiSubType("Heavy");
-    GameItem grenade = new GameItem();
-    grenade.setWikiType("WeaponPersonal");
-    grenade.setWikiSubType("Grenade");
+  void isStockedByGroup_asksTheRepositoryWithTheStockedItemGroups() {
+    GameItem turret = new GameItem();
+    turret.setId(UUID.randomUUID());
+    when(gameItemRepository.isStockedByGroup(
+            turret.getId(),
+            StockableItemGroup.TYPES,
+            StockableItemGroup.SHOP_LISTED_TYPES,
+            StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES))
+        .thenReturn(true);
 
-    assertThat(service.isStockedByType(helmet)).isTrue();
-    assertThat(service.isStockedByType(grenade)).isFalse();
+    assertThat(service.isStockedByGroup(turret)).isTrue();
+    verifyNoInteractions(blueprintRepository);
   }
 
   @Test
@@ -171,6 +176,10 @@ class InventoryItemCatalogServiceTest {
   private static Page<GameItem> stockable(
       GameItemRepository repository, String term, Pageable pageable) {
     return repository.findStockable(
-        term, StockableItemGroup.TYPES, StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES, pageable);
+        term,
+        StockableItemGroup.TYPES,
+        StockableItemGroup.SHOP_LISTED_TYPES,
+        StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES,
+        pageable);
   }
 }

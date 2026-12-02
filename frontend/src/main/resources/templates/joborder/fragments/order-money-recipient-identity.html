@@ -3,16 +3,17 @@
 <body>
 <th:block th:fragment="action">
     <button th:if="${money.canCorrectRecipient and recipient.correctable and currentUserId != null}" type="button"
-            class="btn btn-ghost" data-trigger="od-money-recipient-identity"
+            class="btn btn-ghost btn-xs" data-trigger="od-money-recipient-identity"
             th:data-recipient-id="${recipient.id}" th:data-recipient-label="${name}"
             data-testid="order-money-recipient-correct"
             th:aria-label="#{orders.money.recipient.identity.correctNamed(${name})}"
-            th:text="#{orders.money.recipient.identity.correct}"></button>
+            th:title="#{orders.money.recipient.identity.correctNamed(${name})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg>
+        <span th:text="#{orders.money.row.correct}"></span></button>
 </th:block>
 
 <th:block th:fragment="retired">
-    <ul class="od-assignee-list" th:if="${!#lists.isEmpty(money.recipients.?[!active])}">
-        <li class="od-assignee split" th:each="recipient : ${money.recipients.?[!active]}"
+    <ul class="od-ledger" th:if="${!#lists.isEmpty(money.recipients.?[!active])}">
+        <li class="od-ledger__row" th:each="recipient : ${money.recipients.?[!active]}"
             th:if="${(money.canCorrectRecipient and recipient.correctable) or money.returnableRecipientIds.contains(recipient.id)}"
             th:with="name=${@handles.display(recipient.name) ?: #messages.msg('orders.money.nameUnavailable')},
                      returnable=${money.returnableRecipientIds.contains(recipient.id)},
@@ -22,24 +23,30 @@
             th:data-recipient-label="${label}" data-money-recipient-active="false"
             th:data-money-recipient-returnable="${returnable}"
             th:hidden="${!money.canCorrectRecipient or !recipient.correctable}">
-            <span th:text="#{orders.money.recipient.identity.retired(${name})}"></span>
-            <th:block th:replace="~{joborder/fragments/order-money-recipient-identity :: action}"></th:block>
+            <div class="od-ledger__main">
+                <span class="od-ledger__name" th:text="#{orders.money.recipient.identity.retired(${name})}"></span>
+            </div>
+            <div class="od-ledger__actions">
+                <th:block th:replace="~{joborder/fragments/order-money-recipient-identity :: action}"></th:block>
+            </div>
         </li>
     </ul>
 </th:block>
 
 <th:block th:fragment="history">
-    <ul th:if="${!#lists.isEmpty(money.recipients.?[correctsId != null])}" class="od-assignee-list">
-        <li class="od-assignee split" th:each="recipient : ${money.recipients.?[correctsId != null]}"
+    <ul th:if="${!#lists.isEmpty(money.recipients.?[correctsId != null])}" class="od-ledger od-ledger--dated">
+        <li class="od-ledger__row" th:each="recipient : ${money.recipients.?[correctsId != null]}"
             data-testid="order-money-recipient-identity-history"
             th:with="previous=${@handles.display(recipient.previousName) ?: #messages.msg('orders.money.nameUnavailable')},
                      corrected=${@handles.display(recipient.correctionName) ?: #messages.msg('orders.money.nameUnavailable')}">
-            <div>
-                <strong th:text="#{orders.money.recipient.identity.history(${previous}, ${corrected})}"></strong>
-                <div th:text="#{orders.money.history.recordedBy(
-                    ${@handles.display(recipient.correctionActorName) ?: #messages.msg('orders.money.nameUnavailable')})}"></div>
+            <div class="od-ledger__main">
+                <strong class="od-ledger__title" th:text="#{orders.money.recipient.identity.history(${previous}, ${corrected})}"></strong>
+                <ul class="od-ledger__facts">
+                    <li th:text="#{orders.money.history.recordedBy(
+                        ${@handles.display(recipient.correctionActorName) ?: #messages.msg('orders.money.nameUnavailable')})}"></li>
+                </ul>
             </div>
-            <time class="od-money-date" th:datetime="${recipient.correctedAt}" th:data-utc="${recipient.correctedAt}"></time>
+            <time class="od-ledger__date od-money-date" th:datetime="${recipient.correctedAt}" th:data-utc="${recipient.correctedAt}"></time>
         </li>
     </ul>
 </th:block>

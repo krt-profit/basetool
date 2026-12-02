@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_SHOP;
+
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import java.util.List;
@@ -97,10 +99,10 @@ public interface ShopRepository extends JpaRepository<Shop, UUID> {
       JOIN Shop s ON s.id = si.shopId
       LEFT JOIN Terminal t ON t.id = s.terminalId
       LEFT JOIN StarmapObject o ON o.id = s.starmapObjectId
-      WHERE si.gameItemId = :gameItemId
-        AND s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL
-      ORDER BY s.starSystem, s.registryName, s.entityName
-      """)
+      WHERE si.gameItemId = :gameItemId AND
+      """
+          + LISTED_SHOP
+          + "ORDER BY s.starSystem, s.registryName, s.entityName")
   List<ItemShopAvailabilityDto> findAvailability(@Param("gameItemId") UUID gameItemId);
 
   /**

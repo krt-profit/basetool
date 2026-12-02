@@ -121,3 +121,80 @@ reads its prices for the game row. Every merge is audited as `CATALOGUE_ITEM_MER
 
 A twin whose game row's own listing left UEX while the twin's listing stays is not merged by a
 name rule; with a game UUID its listing takes the row over instead.
+
+## Amendment — a game row without a live UEX listing takes the twin's over (REQ-DATA-044)
+
+The twin merge above only took twins beside a game row that held a live UEX listing of its own.
+Production held two more kinds of twin on 2026-12-02, both live duplicates of their game row: 65
+twins whose game row held no UEX item id, since the item's only UEX listing had sat on a `UEX_ONLY`
+row since before the P4K import (for example the CF-557 Galdereen Repeater), and 78 twins whose
+game row held a UEX item id UEX had deleted while it re-listed the item under a new id without a
+game UUID. The pickers offered both rows, member stock could land on either, UEX prices went to the
+twin, and the Exchange resolver answered the item's name `ambiguous`. Ranking the twin lower in the
+resolver was rejected, since it hides a live duplicate and leaves a member's stock split.
+
+The owner decided on 2026-12-02 that such a twin merges too, under the same three rules and only on
+a single candidate: a game row holding no UEX item id, or one the complete fetch no longer lists,
+takes the twin's listing over, as the uuid-less merge of REQ-DATA-034 does, keeps the newer price
+at a terminal both rows list, and leaves its former UEX item id on the redirect, so that listing
+never creates a row either. This replaces the sentence above that refused the name rules for a
+game row whose listing left UEX. A game row takes a listing over only from the one twin of a fetch
+that names it; when several twins name it, none of them merges. The rules stay as strict as
+before: a name rule still needs agreeing kind and manufacturer, so a twin whose UEX manufacturer
+differs from the game row's (the Delphi RS-30: UEX says Roberts Space Industries, the game row
+carries the placeholder manufacturer "Unknown") stays apart.
+
+## Amendment — UEX's own manufacturer and kind no longer keep a twin apart (REQ-DATA-044)
+
+A read-only forecast of the merge above against production on 2026-12-02 found 78 twins that merge
+and 42 that the unique-name rule refused on `ItemIdentityCompatibility`: 29 on the manufacturer, 16
+on the kind, 3 on both, none on the engine class. In every refusal UEX's fact was the wrong one or
+none at all. UEX names the shop or a sister brand where the game files name the maker (Makau
+Clothing Stores for Hardin Tactical clothing, Broad & Rabiee for RSI flight blades, Shubin
+Interstellar for Musashi mining modules, Aegis Dynamics for the Eclipse's Anvil bomb racks), it files
+undersuits and exploration suits as clothing and bomb racks as vehicle weapons, and the Delphi
+RS-30's game record names no manufacturer, so its row carried the game's placeholder "Unknown".
+
+The owner decided on 2026-12-02 that a merge by name weighs UEX's facts against the game row's with
+three exceptions (`ItemIdentityCompatibility#matchesUexListing`):
+
+1. **The game files' manufacturer wins.** A game row whose manufacturer the P4K import set
+   (`p4k_manufacturer_id`) disagrees with no UEX manufacturer, and the merged row keeps it.
+2. **"Unknown" is no manufacturer.** The placeholder on either row counts as none. It is the
+   manufacturer row holding the P4K GUID of the game record `scitemmanufacturer/unkn`
+   (`587a3cae-5e66-4f22-b0fc-1a47d41cafef`, code `UNKN`); the GUID is the record's identity, while
+   the name and the code are display values another source can carry too. In production that one
+   row also holds UEX company 319 and the SC Wiki's zero UUID, so every source's "Unknown" reaches
+   it.
+3. **Two kind pairs agree.** UEX's `CLOTHING` agrees with the game row's `ARMOR` and UEX's
+   `VEHICLE_WEAPON` with `VEHICLE_ITEM`, only in that direction.
+
+The second exception lets a twin carrying UEX's "Unknown" merge into a game row with a known
+manufacturer, where UEX's manufacturer used to win. The owner decided the same day that UEX's
+placeholder never replaces a known manufacturer, in the merge or in any UEX item sync, and fills
+only a row without one (`GameItemManufacturerPrecedence`); any other UEX manufacturer still wins
+over one the game files did not set.
+
+This replaces the last two sentences of the amendment above. The exceptions apply to both name
+rules: the `_GS` rule rests on the same UEX facts and is not to be stricter than the unique-name
+rule. The game-UUID rule compares no facts. The UEX item sync's name match (REQ-DATA-033) uses the
+same comparison: 41 of the 42 twins came from there, a uuid-less listing that found the live SC
+Wiki row of its name without a UEX item id and was turned away by the strict comparison; the 42nd
+stood beside a game row whose UEX listing UEX had deleted. The SC Wiki merge of REQ-DATA-034 and
+the P4K review keep the strict comparison, since their sources are not UEX.
+
+Rejected: aliasing the UEX companies to the game's brands in `manufacturer_uex_company`. UEX names a
+real company, the shop that sells the item, and the alias would move every other item of that
+company to the wrong brand.
+
+### Consequences
+
+- The 42 refused twins merge with the next complete UEX item fetch; the same comparison run as a
+  read-only query on production on 2026-12-02 refused none of them. A later uuid-less listing of
+  such an item attaches to its game row directly.
+- The merged row takes the twin's manufacturer only where the game files set none, so the Delphi
+  RS-30 shows Roberts Space Industries instead of "Unknown".
+- A UEX listing naming "Unknown" no longer blanks a known manufacturer to the placeholder, in the
+  merge or in the daily UEX item sync.
+- Its kind follows `GameItemKind#mergeMoreSpecific`: a bomb rack becomes `VEHICLE_WEAPON`, as any
+  game row holding a UEX vehicle-weapon listing already does, and an armour piece stays `ARMOR`.

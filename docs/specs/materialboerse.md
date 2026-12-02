@@ -460,8 +460,9 @@ A member may list an **item** on the board via the "Item anbieten" entry of the
   `productKey`, which must resolve through `BlueprintProductService.resolveByProductKey(...)`
   (#1185, `404` otherwise);
 - a **stocked item no active blueprint produces**, named by its catalogue row (`gameItemId`). The
-  row must be listed (REQ-P4K-013) and of a type the Lager books
-  (`StockItemCatalogue#isStockedByType`, ADR-0370), else `400`. A catalogue row an active blueprint
+  row must be listed (REQ-P4K-013) and covered by a stocked item group the Lager books — by type,
+  or for a turret while a shop sells it (`StockItemCatalogue#isStockedByGroup`, ADR-0370), else
+  `400`. A catalogue row an active blueprint
   produces is stored under its product key, so one item never lists under two identities.
 
 The item picker (`/materialboerse/item-options`) searches the blueprint products and the stocked
@@ -514,7 +515,7 @@ anbieten" (item field hidden), an item offer only "Menge (Stück)" (amount field
 `MaterialExchangeService#releaseItem`, `ExchangeItemSubjects`, `ExchangeItemSubject`,
 `MaterialExchangeItemReleaseRequest`, `MaterialExchangeOffer` (`kind`/`itemProductKey`/
 `itemGameItemId`/`itemName`/`itemQuantity`), `MaterialExchangeOfferRepository#findBoard`,
-`StockItemCatalogue#findBookableItemsWithoutBlueprint`/`#isStockedByType`,
+`StockItemCatalogue#findBookableItemsWithoutBlueprint`/`#isStockedByGroup`,
 `db/migration/V213__add_material_exchange_item_offers.sql`,
 `db/migration/V407__name_exchange_items_by_catalogue_row.sql`, `materialexchange/materialboerse.html`,
 `materialexchange/fragments/materialboerse-modal.html` (the shared modal),
@@ -538,8 +539,9 @@ game-item row releases a **stock-backed item offer**: a `MaterialExchangeOffer` 
   blueprint `product_key` (ADR-0087). The release derives `itemProductKey`/`itemName` from the row's
   game item via its blueprint product (`BlueprintProductService.resolveByGameItem`) — the same identity
   a free-stated offer of that item carries. A row whose item no active blueprint produces — the Lager
-  books those through their type (REQ-INV-029, ADR-0370) — is offered under its catalogue row
-  (`itemGameItemId`, ADR-0372), whatever its type; only a retired item is refused (REQ-P4K-013).
+  books those through their stocked item group (REQ-INV-029, ADR-0370) — is offered under its
+  catalogue row (`itemGameItemId`, ADR-0372), whatever its type; only a retired item is refused
+  (REQ-P4K-013).
   The `inventory_item_id` is the physical truth, so the product-key↔item fuzziness stays a display
   concern only.
 - **One active offer per row.** The V210 partial-unique index applies as-is (the row's non-null FK), so

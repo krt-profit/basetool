@@ -105,8 +105,10 @@ causes names no application.
 
 ### REQ-ORDERS-043 - An assignment tells the assignee
 
-`JobOrderAssigneeService#addAssignee` publishes `JOB_ORDER_ASSIGNEE_ADDED` for a newly assigned
-account other than the actor. Removal publishes `JOB_ORDER_ASSIGNEE_REMOVED`, which clears that
+Every new assignee entry publishes `JOB_ORDER_ASSIGNEE_ADDED` for a newly assigned account other
+than the actor, in the order revision's cause. An automatic entry (REQ-ORDERS-080) carries its
+`causeCode`, which picks the text; one a posted Bank deposit made joins the Bank decision's cause.
+Removal publishes `JOB_ORDER_ASSIGNEE_REMOVED`, which clears that
 member's assignment notice (REQ-NOTIF-025). Linked monetary outcomes follow the
 [aUEC contract](orders-auec.md), including the original applicant's distinct role in a staff
 decision.
@@ -114,7 +116,8 @@ decision.
 ### REQ-ORDERS-044 - Support and promise changes tell the affected writers
 
 Participation and material notices address current writers of the affected Staffel and the
-responsible unit. Explicit enrolment or withdrawal uses `JOB_ORDER_PARTICIPATION_CHANGED`. A first
+responsible unit. Explicit enrolment or withdrawal uses `JOB_ORDER_PARTICIPATION_CHANGED`, and so
+does the automatic enrolment that follows a new assignee (REQ-ORDERS-080). A first
 promise uses the original material-change preference. A Staffel becoming responsible is covered by
 the transfer cause and keeps its contributions.
 

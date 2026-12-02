@@ -190,7 +190,6 @@ export function bindBankProvision(form, root, onChange) {
     const depositor = form.elements.namedItem('bankDepositor');
     const payerMode = form.elements.namedItem('bankPayer');
     const custodian = form.elements.namedItem('bankCustodian');
-    const payment = form.elements.namedItem('bankPayment');
     const justification = form.elements.namedItem('bankJustification');
     if (
         !(purpose instanceof HTMLSelectElement) ||
@@ -198,7 +197,6 @@ export function bindBankProvision(form, root, onChange) {
         !(depositor instanceof HTMLSelectElement) ||
         !(payerMode instanceof HTMLSelectElement) ||
         !(custodian instanceof HTMLSelectElement) ||
-        !(payment instanceof HTMLInputElement) ||
         !(justification instanceof HTMLTextAreaElement)
     ) {
         throw new Error('The Bank provision fields are missing');
@@ -237,7 +235,6 @@ export function bindBankProvision(form, root, onChange) {
         form.querySelector('[data-money-bank-free-note]')?.toggleAttribute('hidden', enabled);
         showMovementField(purpose, enabled);
         showMovementField(account, enabled);
-        showMovementField(payment, enabled && deposit());
         justification.disabled = !(enabled && !deposit());
         justification.closest('.form-group')?.toggleAttribute('hidden', justification.disabled);
         showMovementField(payerMode, enabled && deposit() && canNamePayer());
@@ -264,7 +261,6 @@ export function bindBankProvision(form, root, onChange) {
             if (bank?.type) purpose.value = bank.type;
             if (bank?.counterpartyName) payer.restoreName(bank.counterpartyName);
             if (bank?.counterpartyUserId) payer.restoreAccount(bank.counterpartyUserId);
-            payment.checked = bank?.paymentReported === true;
             justification.value = bank?.justification || '';
         },
         enabled: mode.enabled,
@@ -298,7 +294,7 @@ export function bindBankProvision(form, root, onChange) {
                 payerMode.value === 'self' && root.dataset.accountId
                     ? { userId: root.dataset.accountId }
                     : payer.selection();
-            if (deposit() && (!party || !payment.checked)) return null;
+            if (deposit() && !party) return null;
             const actualParty =
                 party && deposit()
                     ? 'name' in party

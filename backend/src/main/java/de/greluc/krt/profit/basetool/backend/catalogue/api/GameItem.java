@@ -88,7 +88,10 @@ public class GameItem extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private String nameDe;
 
-  /** Joint manufacturer link. Sticky on UEX in case of a UEX/Wiki disagreement. */
+  /**
+   * Joint manufacturer link. Sticky on UEX in case of a UEX/Wiki disagreement, except that UEX's
+   * placeholder "Unknown" never replaces a known manufacturer (REQ-DATA-044).
+   */
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "manufacturer_id")
   @Nullable

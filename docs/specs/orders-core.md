@@ -97,7 +97,8 @@ promises (REQ-ORDERS-024) or aUEC promise belong to that participation; creating
 also enrolls it. There is no parallel helper registration. Multiple Staffeln may participate.
 
 Responsible-unit writers may enroll/remove supporting Staffeln; writers of a supporting Staffel
-may enroll/remove their own Staffel and maintain its own promises. A responsible Staffel cannot
+may enroll/remove their own Staffel and maintain its own promises. A new assignee also enrolls
+their one eligible Staffel automatically (REQ-ORDERS-080). A responsible Staffel cannot
 also support itself. Eligible Staffeln can enroll while the order is active. Withdrawal uses the
 observed participation version. Making a supporter responsible removes it from active support while
 preserving its contribution lines and history under its responsibility. This role transition is
@@ -107,15 +108,18 @@ as a supporter. The effect on its outstanding money commitment follows
 Withdrawing support ends its open promises and preserves past contributions. REJECTED, COMPLETED and
 CANCELLED end open promises. Reopening leaves them historical. An empty promise leaves support active.
 
-The order detail page shows the participations in a collapsible "Staffelunterstützung" panel below
-the summary. Its header lists the shorthands of the active supporting Staffeln; expanded, it lists
-every participation with its withdraw action and the enrollment row. The panel starts collapsed and
-remembers the viewer's open state in the browser across live refreshes and visits.
+The order detail page shows the participations in a collapsible "Staffelunterstützung" panel in its
+own box below the tabbed workspace, so on an aUEC order it follows the Bearbeiter directly; the
+aUEC money commitments share that box. Its header lists the shorthands of the active supporting
+Staffeln; expanded, it lists every participation with its withdraw action and the enrollment row.
+The panel starts collapsed and remembers the viewer's open state in the browser across live
+refreshes and visits. The box is not shown while it has neither a panel nor commitments.
 
 **Acceptance**
 
 - [ ] Concurrent enrollment/promise creation produces one active Staffel participation.
 - [ ] The support panel renders collapsed and names only the active Staffeln in its header.
+- [ ] The support panel renders below the tabbed workspace, outside the order summary.
 - [ ] A helper becoming responsible retains history without duplicate active roles.
 - [ ] Reopening or replenishing a former need does not revive ended promises.
 

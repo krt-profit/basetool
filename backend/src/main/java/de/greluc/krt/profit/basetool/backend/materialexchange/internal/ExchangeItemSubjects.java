@@ -72,7 +72,7 @@ class ExchangeItemSubjects {
     return blueprintProducts
         .resolveByGameItem(item.getId())
         .map(ExchangeItemSubject::of)
-        .orElseGet(() -> stockedByType(item));
+        .orElseGet(() -> stockedByGroup(item));
   }
 
   /**
@@ -92,15 +92,16 @@ class ExchangeItemSubjects {
   }
 
   /**
-   * Names a catalogue row no blueprint produces when the Lager books it through its type.
+   * Names a catalogue row no blueprint produces when the Lager books it through its stocked item
+   * group.
    *
    * @param item the catalogue row
    * @return the row's subject
    * @throws BadRequestException when the Lager does not book the item
    */
   @NotNull
-  private ExchangeItemSubject stockedByType(@NotNull GameItem item) {
-    if (!stockItemCatalogue.isStockedByType(item)) {
+  private ExchangeItemSubject stockedByGroup(@NotNull GameItem item) {
+    if (!stockItemCatalogue.isStockedByGroup(item)) {
       throw new BadRequestException("This item cannot be listed on the Materialbörse.");
     }
     return ExchangeItemSubject.of(item);
