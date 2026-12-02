@@ -101,6 +101,11 @@ class AuecBankComposition implements JobOrderBankPort, BankLinkedEffectHandler {
   }
 
   @Override
+  public @Nullable String visibleAccountName(@NotNull UUID accountId) {
+    return accountOptions.viewableName(accountId, pin()).orElse(null);
+  }
+
+  @Override
   public boolean canSelectCreditAccount(@NotNull UUID accountId) {
     return canViewAccount(accountId, null);
   }

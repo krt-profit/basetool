@@ -139,6 +139,16 @@ public interface JobOrderBankPort {
   boolean canSeeAccount(@NotNull UUID accountId);
 
   /**
+   * Names an account the actor may view in the current Bank context, under the rule of {@link
+   * #canSeeAccount(UUID)}.
+   *
+   * @param accountId the account
+   * @return the account's display name, or {@code null} when the actor may not view it
+   */
+  @Nullable
+  String visibleAccountName(@NotNull UUID accountId);
+
+  /**
    * Checks whether the actor may select this account as a cross-unit credit destination.
    *
    * @param accountId the selected destination

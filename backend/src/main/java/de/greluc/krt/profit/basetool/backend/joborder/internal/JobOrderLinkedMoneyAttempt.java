@@ -354,6 +354,21 @@ class JobOrderLinkedMoneyAttempt {
   }
 
   /**
+   * Names whoever decided this attempt: the Bank staff member who confirmed, rejected or reversed
+   * it, or whoever cancelled it.
+   *
+   * @return the deciding user, or {@code null} while the attempt is undecided or after a currency
+   *     wipe cancelled it
+   */
+  @Nullable
+  UUID decidedBy() {
+    return switch (state) {
+      case SUBMITTING, WAITING -> null;
+      case POSTED, AUTHORISED, REJECTED, CANCELLED, REVERSED, CLARIFICATION -> decisionActorId;
+    };
+  }
+
+  /**
    * Cancels the waiting attempt for a currency wipe with the patch change as its reason
    * (REQ-PATCH-043); a reported actual payment keeps its binding, as after any cancellation.
    *

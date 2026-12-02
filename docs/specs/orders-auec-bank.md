@@ -1,4 +1,4 @@
-> **Doc type:** Living spec. Last reviewed: 2026-11-11.
+> **Doc type:** Living spec. Last reviewed: 2026-12-02.
 > **Owner area:** ORDERS / BANK
 > **Status:** The ordinary order actions use the synchronous Bank integration and its
 > [Bank-owned capabilities](bank.md#req-bank-061--purpose-reference). Acceptance evidence is
@@ -316,7 +316,10 @@ custody coordinates and applies current Bank admission to the replacement. Recov
 the acknowledged replacement revision before clearing its pending submission.
 Booked holdings and usable
 holdings are separate figures. A Bank account designation carries its account identifier only
-for an actor who can currently view that account in the Bank.
+for an actor who can currently view that account in the Bank. An account holding carries the
+account's identifier and name under the same rule, so the order shows how much of its funds lies
+on each Bank account by name; an actor who cannot view the account sees the amounts under a
+generic label.
 
 ### REQ-ORDERS-076 - Integration preserves access, evidence and external boundaries
 
@@ -327,7 +330,10 @@ knowledge of an operation/request identifier is not access.
 
 Maintain the owning-domain synchronous audit, participant-readable history, scoped versions,
 post-commit live updates and grouped notification causes under the core specifications. The original
-requester is not the actor of a later Bank staff decision. Existing Bank tasks, mute/priority rules
+requester is not the actor of a later Bank staff decision. A decided linked attempt names whoever
+decided it for every order reader: the Bank staff member who confirmed, rejected or reversed it, or
+whoever cancelled it. That name is the only Bank staff detail the order shows. An attempt a
+currency wipe cancelled names the patch change instead. Existing Bank tasks, mute/priority rules
 and private-note boundaries survive; no duplicate success notice bypasses a muted outcome.
 
 Keep the separate Bank exchange contract unchanged: no new connected-client purpose request,
@@ -346,12 +352,18 @@ approval waiting is not itself a new deadline or technical failure.
 **Acceptance**
 
 - [x] Order views, history, links and outcomes expose no additional Bank data or private approval note.
+- [x] A decided linked attempt names the deciding staff member or whoever cancelled it, and an account holding names its account only for an actor who can view that account.
 - [x] Audit/live/notice causes explain each effective mutation once and preserve the correct actor and current access.
 - [x] Frozen exchange schema/golden/capability tests retain their public contract for the new internal cases.
 - [x] Appropriate database, security, contract, UI and observability checks cover both operating modes; no unimplemented test is marked as passing.
 
 **Evidence**
 
+- `JobOrderLinkedBankIntegrationTest.linkedOutcomeNamesTheStaffMemberWhoDecidedIt` verifies that
+  a waiting attempt names nobody and that a confirmed and a rejected attempt name the deciding
+  staff member. `linkedBankFundingHonoursTheActiveOrgUnit` verifies that an account holding
+  carries the account name only where it carries the account identifier.
+  `OrdersDetailPatternRenderTest` verifies both names on the order page.
 - `JobOrderBankMoneyE2eTest.creditsAndReturnsThroughAccountPositions` covers the default Bank
   selection, recovery and wrong-account repair, linked approval and delivery, return to the
   collection position and private note exclusion. It passed in all six browser profiles at

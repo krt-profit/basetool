@@ -239,9 +239,11 @@ public class JobOrderMoneyQueries {
         .map(holding -> {
           UUID id = Objects.requireNonNull(holding.getId());
           UUID bankAccount = holding.getBankAccountId();
+          String accountName = port == null ? null : port.visibleAccountName(bankAccount);
           return new JobOrderMoneyAccountHoldingView(
               id,
-              port != null && port.canSeeAccount(bankAccount) ? bankAccount : null,
+              accountName == null ? null : bankAccount,
+              accountName,
               booked.accountBalance(id).toPlainString(),
               booked.availableAccountBalance(id).toPlainString(),
               holding.getRevision());
@@ -398,6 +400,10 @@ public class JobOrderMoneyQueries {
       if (attempt.getActorId() != null) {
         ids.add(attempt.getActorId());
       }
+      UUID decider = attempt.decidedBy();
+      if (decider != null) {
+        ids.add(decider);
+      }
       if (attempt.getCounterpartyUserId() != null) {
         ids.add(attempt.getCounterpartyUserId());
       }
@@ -508,6 +514,7 @@ public class JobOrderMoneyQueries {
         attempt.getState() == JobOrderLinkedMoneyState.CLARIFICATION
             && booked.corrections().stream()
                 .anyMatch(entry -> attempt.getOperationId().equals(entry.getOriginalOperationId()));
+    UUID decider = attempt.decidedBy();
     return new JobOrderMoneyOutcome(
         attempt.getOperationId(),
         attempt.getHolderId(),
@@ -535,7 +542,8 @@ public class JobOrderMoneyQueries {
         attempt.isActive(),
         clarified,
         attempt.getAccountHoldingId(),
-        patchLabel(causes, attempt.getCancelledByPatchChange()));
+        patchLabel(causes, attempt.getCancelledByPatchChange()),
+        decider == null ? null : names.get(decider));
   }
 
   JobOrderMoneyOutcome projectOutcome(JobOrderMoneyOperation operation) {
