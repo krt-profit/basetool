@@ -2,14 +2,14 @@
 
 |                |                                                                                                                                          |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-09                                                                                                                                    |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**        | `e2e`                                                                                                                                    |
 | **Testklasse** | [`CrossStaffelHandoverE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/CrossStaffelHandoverE2eTest.java) |
 | **Basis-Flow** | [UC-06](UC-06-job-order-handover.md) · Vorbedingung: [UC-08](UC-08-job-order-staffel-uebergreifend.md)                                   |
 
 ## Akteur
 
-`test-officer` (OFFICER, Heimat-Staffel IRIDIUM = Staffel A). Er gehört **nicht** zur Staffel B, der der übergebene Lagereintrag gehört.
+`test-officer` holds the Staffelleiter seat in IRIDIUM (squadron A). The linked stock belongs to squadron B.
 
 ## Vorbedingungen
 
@@ -33,6 +33,6 @@ Das von Staffel B beigesteuerte Material wird übergeben — optional an Staffel
 
 ## Sonderfälle & Lehren
 
-- **Keine OrgUnit-Prüfung im Handover:** `JobOrderHandoverService` verlangt nur, dass der Lagereintrag eine Zuordnung zu *diesem* Auftrag trägt (sonst `400` mit `error.job_order.inventory_item_not_linked`, „Der Lagereintrag ist diesem Auftrag nicht (mehr) zugeordnet"; bis 2026-09-22 ein `IllegalStateException`-Text), nicht, dass er der Staffel des Protokollierenden gehört — das ist die Mechanik hinter „B liefert in A's Auftrag, A protokolliert die Übergabe". Das Rollen-Gate (LOGISTICIAN/OFFICER/ADMIN + `canEditJobOrder`) sitzt am Controller.
+- The handover requires `jobOrderAccessPolicy.canFulfillJobOrder` for the order. The stock must be linked to that order and may belong to a different unit. A stock entry that is no longer linked is refused.
 - **`recipientSquadron`** erfasst die Heimat-Staffel des Empfängers (Freitext-Handle + optionale Staffel-Auswahl) — so ist der Drei-Staffel-Fall (A bestellt, B liefert, C empfängt) dokumentierbar.
 - **Concurrency/409:** Der Handover dekrementiert Inventar **und** offene Auftragsmenge in einer Transaktion (`*WithinTransaction`-Pattern); Bulk-Unlinks laufen einmalig nach der Schleife (sonst detachte Entities → 409).

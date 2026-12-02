@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                                      |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-10                                                                                                                                                |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**        | `e2e`                                                                                                                                                |
 | **Testklasse** | [`OrgWideMissionCrossStaffelE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrgWideMissionCrossStaffelE2eTest.java) |
 | **Basis-Flow** | [UC-02](UC-02-mission-anlegen.md) · Scope-Regeln: [Rollen & Scope](rollen-und-scope.md)                                                              |

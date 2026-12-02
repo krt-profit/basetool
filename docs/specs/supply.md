@@ -46,6 +46,7 @@ REQ-SUP-003.
 
 ### REQ-SUP-003 — Raising a need
 
+The minimum-stock shortcut links a shortage to this form ([ADR-0302](../adr/0302-minimum-stock-levels-allocate-free-stock-exclusively-top-tier-down.md)).
 A Logistician of a unit with `may_raise_needs`, the lead included, and an admin raise a need: a
 material xor a game item, an amount above zero (whole units for pieces and game items), a quality
 tier for a material (the base tier when omitted), a priority and an optional job order of that unit.

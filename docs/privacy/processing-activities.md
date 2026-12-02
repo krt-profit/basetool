@@ -89,13 +89,11 @@ requires it and duplicating it into further files spreads personal data for no g
   amounts and outcomes. Personal exports include only the subject's directly related attempts
   and financial facts.
 
-> [!note] Added 2026-09-15 — two free-text handles nothing had named
-> `job_order_handover.recipient_handle` and `job_order_item_handover.recipient_handle` record who
-> collected material on a job order. They are **typed in by hand**, so they can name somebody with
-> no account at all, and they **survive the deletion of the account** they describe — which this
-> record did not say and the privacy policy did not disclose. Both are now named in
-> `privacy.p_2_2`, reachable by the admin name search (REQ-SEC-060) and covered by a granted Art. 17
-> erasure (REQ-SEC-062).
+Manually entered handover recipients (`job_order_handover.recipient_handle` and
+`job_order_item_handover.recipient_handle`) can name a non-member and survive account deletion.
+The privacy policy describes these fields under orders and third-party data
+(`privacy.s10.b2.i5`, `privacy.s15.b2.i2`). The admin name search finds them (REQ-SEC-060),
+and a granted erasure request clears matching names (REQ-SEC-062).
 
 ### A3 — Banking and settlement
 
@@ -168,20 +166,17 @@ requires it and duplicating it into further files spreads personal data for no g
   section and its expiry is in the table below.
 - **Grafana's user store** (`grafana.db`) holds the login name and e-mail address of the operators
   who sign in to the monitoring through Keycloak, never of members; it is kept until an operator is
-  removed in Grafana and is part of the weekly backups.
-
-  > An earlier revision of this entry said the store was disabled and that this had to be verified
-  > on the host. The hardening step had in fact been carried out; this line is the correction.
+  removed in Grafana. The nightly backup copies `grafana.db` when Grafana is running.
 
 - **Retention:** see [Retention](#retention).
 
 ### A8 — Backups
 
 - **Purpose:** restore the service after data loss.
-- **Data:** the full restore surface, which includes both databases — therefore **all** of the
-  personal data in A1–A6 and A9, including the Keycloak user database. Keycloak's event store (A7)
-  and its sessions live in that database too but are left out of the dump (`scripts/backup.sh`),
-  so a snapshot carries no login or admin events.
+- **Data:** the backend dump captures persistent member and organisation data, including
+  handovers, connected-application records and purchases. The Keycloak dump includes its user
+  database and omits the rows of its event and session tables. The backup also includes Grafana's
+  operator records. See the [backup inventory](../backup.md#what-is-and-isnt-backed-up).
 - **Legal basis:** Art. 6(1)(f) — availability and integrity, itself an Art. 32 obligation.
 - **Protection:** client-side encrypted before it leaves the host (REQ-OPS-008); the storage target
   only ever receives encrypted blobs. The target is operated by the controller on their own hardware,
@@ -219,15 +214,16 @@ requires it and duplicating it into further files spreads personal data for no g
 
 ### A10 — Companion client (desktop extractor)
 
-- **Purpose:** let a member import data the game produced (refinery results, personal blueprints)
-  without typing it.
-- **Data:** the desktop extractor analyses its source locally and sends only the result, as text,
-  to the ingest gateway; screenshots and log files never leave the device. From 2.10.0 it is a
-  connected application under A11 and the first entry of the public approved-client list: a draft is
-  staged **single-use, for the uploading account only**, until the member confirms it in the web
-  interface, and only then stored under A2; the opt-in direct blueprint sync writes through the
-  exchange like any other connected application. The Android app this activity also covered is
-  discontinued (ADR-0268); the server processes nothing for it any more.
+- **Purpose:** import refinery results and personal blueprints from the game. The operator's
+  SC Extractor is discontinued and its repository is archived. The refinery import and blueprint
+  screens point members to VerseKit (REQ-REFINERY-021, REQ-INV-038).
+- **Data:** an existing SC Extractor installation analyses sources on the member's device and
+  sends only the result as text. Screenshots and log files stay on the device. Version 2.10.0
+  and later has a [recorded Exchange approval](../legal/approved-clients.md). When the installation
+  is authorised, it can stage a [single-use draft](../exchange/resources/drafts.md) for the
+  uploading account. The result is stored under A2 once the member confirms it in the web interface.
+  Opt-in direct blueprint sync writes through the Exchange under A11. The server no longer
+  processes data for the discontinued Android app (ADR-0268).
 - **Legal basis:** Art. 6(1)(b).
 - **Where:** the ingest handoff staging in the shared Redis, `redis-shared` (REQ-INGEST-003, REQ-XCH-019); for the direct sync,
   A11; on the member's own device.
@@ -266,8 +262,8 @@ requires it and duplicating it into further files spreads personal data for no g
   `JOB_ORDER_CREATED_VIA_CLIENT`, `JOB_ORDER_CANCELLED_VIA_CLIENT`,
   `JOB_ORDER_TARGET_CHANGED_VIA_CLIENT` and `JOB_ORDER_COMMENT_CHANGED_VIA_CLIENT`, naming the
   member and the client (A4). No exchange journal row holds a job-order write.
-- **Disclosed to the client:** only the member's own data within the capabilities the member
-  consented to, the anonymised org demand — for a Logistician or leader of a unit under
+- **Disclosed to the client:** within the approved capabilities the member authorises, the client can
+  receive the member's own data, anonymised org demand — for a Logistician or leader of a unit under
   `exchange.demand.details` also the open orders of that unit with number, units, the Auftraggeber
   and comment as their author typed them, never an assignee (REQ-XCH-047, built) —, the member's
   direct org units, the member's own refinery orders with the linked mission by id only (REQ-XCH-051,
@@ -275,8 +271,8 @@ requires it and duplicating it into further files spreads personal data for no g
   of the member's ships (name, shorthand, kind), the member's loaners with their type, granting
   ship types, location, fitted mark, org unit and hide mark (REQ-XCH-058, built; no ship id or
   name of a granting ship) and catalogue data — never the e-mail address
-  (REQ-XCH-009, REQ-XCH-017, REQ-XCH-018, REQ-XCH-048). The one exception for other members' data
-  is the shared stock of a unit (ADR-0257, REQ-XCH-042…045): a client approved for it receives the
+  (REQ-XCH-009, REQ-XCH-017, REQ-XCH-018, REQ-XCH-048). For shared stock
+  (ADR-0257, REQ-XCH-042…045), a client approved for it receives the
   shared stock of each unit the member directly belongs to, summed per lot over every holder and
   naming none (REQ-XCH-042, built); a client approved for the refinery store
   (`exchange.refinery.store`, REQ-XCH-054, built) receives the members the member may book a
@@ -295,7 +291,7 @@ requires it and duplicating it into further files spreads personal data for no g
   note — for the 90-day undo window; the writer's data export shows those rows without the holder's
   id. The privacy notice („Verbundene Anwendungen") names this and the setting; the legal basis
   is Art. 6(1)(f), coordinating the shared stock, and the setting is the member's objection.
-  The second exception is the Kartellbank (ADR-0354, REQ-BXCH-001…007): a client approved for
+  For the Kartellbank (ADR-0354, REQ-BXCH-001…007), a client approved for
   `exchange.bank.read` (REQ-BXCH-002, built) receives the balances, targets, 30-day trends and
   booking history of the bank accounts the member may view in the Basetool — redacted as on the
   member's account page, so no holder and no staff note, but with the handle of the member who
@@ -315,7 +311,7 @@ requires it and duplicating it into further files spreads personal data for no g
   unit name; with `exchange.patch.write` (REQ-PATCH-052, built) it makes the member's own choice,
   which the Basetool records as the client's (`CLIENT`) and audits with the client's id. Nothing
   of another member leaves the Basetool this way.
-  The third exception is job orders (ADR-0407, REQ-OXCH-001…010): a client approved for
+  For job orders (ADR-0407, REQ-OXCH-001…010), a client approved for
   `exchange.joborders.read` (REQ-OXCH-002, -003, built) receives the job orders of the units the
   member directly belongs to and those the member works on as an assignee — active ones, closed
   ones for up to 7 days after closing and aUEC orders while their settlement is open — with the
@@ -452,7 +448,7 @@ Full detail, including the role each party plays, in [`processors.md`](processor
 | Hosting provider                  | Processor              | Everything, as the operator of the infrastructure                 |
 | Discord                           | Independent controller | The authentication exchange for members who use the Discord login |
 | Other members of the organisation | —                      | The data the visibility rules expose inside the tool              |
-| Providers of approved exchange clients | Not a processor; an independent controller for anything their software passes on | The member's own data within the consented capabilities, delivered to the member's own device at the member's request (A11) |
+| Providers of approved exchange clients | Not a processor; an independent controller for anything their software passes on | The member's own data and the shared records their role and unit membership allow, within the authorised client capabilities. The Basetool delivers these to the member's device at their request. See [A11](#a11--connected-applications-the-exchange-api) for the data and visibility rules per capability. |
 
 **No transfer to a third country takes place through the tool itself.** The Discord login involves a
 US parent company; that transfer is described in the privacy policy with the mechanism the provider

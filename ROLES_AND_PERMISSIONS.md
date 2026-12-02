@@ -2,28 +2,11 @@
 
 > **JobOrder authority:** Section 3.3 describes shared order rights and aUEC order actions. Section 3.11 covers Bank authority for linked payments. Each applicable money action starts with Bank selected and offers an explicit Bank-free choice. Account suggestions follow current Order and Bank authority. Bank staff confirm a linked deposit's custodian in the Bank queue. See the [shared order](docs/specs/orders-core.md), [aUEC procurement](docs/specs/orders-auec.md) and [optional Bank integration](docs/specs/orders-auec-bank.md) contracts.
 
-> **Last reviewed: 2026-09-22** — re-verified against every `@PreAuthorize` of the 88 backend
-> `@RestController`s and the frontend page/proxy controllers, after the members-only cut
-> (ADR-0159, REQ-SEC-052/053), the delegated appointment ladder (ADR-0042), the data-protection
-> surfaces (REQ-SEC-058..062) and the Materialbörse (REQ-MARKET-\*).
->
-> This matrix was verified against the actual implementation:
-> the `@PreAuthorize` annotations of the backend controllers (and the service-level ones they
-> delegate to), the URL matrix in
-> [`backend/.../app/api/SecurityConfig.java`](backend/src/main/java/de/greluc/krt/profit/basetool/backend/app/api/SecurityConfig.java)
-> and
-> [`frontend/.../kernel/security/SecurityConfig.java`](frontend/src/main/java/de/greluc/krt/profit/basetool/frontend/kernel/security/SecurityConfig.java),
-> the role seeds in
-> [`DataInitializer`](backend/src/main/java/de/greluc/krt/profit/basetool/backend/app/internal/DataInitializer.java)
-> and the authority converter
-> [`CustomJwtGrantedAuthoritiesConverter`](backend/src/main/java/de/greluc/krt/profit/basetool/backend/scope/api/CustomJwtGrantedAuthoritiesConverter.java).
-> **When this document and the code disagree, the code always wins**
-> (`@PreAuthorize` + `SecurityConfig`).
+The binding access requirements are in [Security and access](docs/specs/security-and-access.md) and [Org-unit tenancy](docs/specs/org-unit-tenancy.md). Check an individual decision against the [backend URL rules](backend/src/main/java/de/greluc/krt/profit/basetool/backend/app/api/SecurityConfig.java), the controller and service guards, and the [frontend URL rules](frontend/src/main/java/de/greluc/krt/profit/basetool/frontend/kernel/security/SecurityConfig.java). Role assembly is defined in [CustomJwtGrantedAuthoritiesConverter](backend/src/main/java/de/greluc/krt/profit/basetool/backend/scope/api/CustomJwtGrantedAuthoritiesConverter.java).
 
-This document summarizes **who may do what** — from the four pages a visitor reaches without a
-login up to the administrator.
-
----
+Section 4 of the [terms of use](docs/specs/security-and-access.md#req-sec-027--approved-client-software-is-a-contractual-obligation-not-only-a-gate)
+describes how these permissions apply to connected applications. Client approval and member consent
+are required in addition to the member's access to the relevant unit, bank account or job order.
 
 ## 0. Two enforcement layers (important for reading the matrix)
 
@@ -62,72 +45,37 @@ Whoever judges a permission must therefore read **both** layers.
 **There is no anonymous access to the tool** (ADR-0159, REQ-SEC-052). What answers without a login
 is a list, and the list is the requirement:
 
-|    Where     |                                                                                                                                                                                             What                                                                                                                                                                                              |
-|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Where | What |
+|---|---|
 | **Frontend** | `/` (the landing page — name, one paragraph, the two login entries, the legal links, the Fan Kit band; **no data, no session**), `/impressum`, `/privacy`, `/terms`, `/licenses`, `/error(/**)`, the asset trees, `/favicon.ico`, `/robots.txt`, `/sm/**`, `/**/*.map`, `/manifest.webmanifest`, `/actuator/health(/**)`, and Spring Security's own login/logout endpoints |
-| **Backend**  | `GET /api/v1/terms/document`, `/internal/**` (machine-to-machine behind a shared-secret header), `/actuator/health(/**)`, `/error`                                                                                                                                                                                                                          |
+| **Backend** | `GET /api/v1/terms/document`, `/internal/**` (machine-to-machine behind a shared-secret header), `/actuator/health(/**)`, `/error` |
 
 Everything else requires authentication **and** a method gate. The backend's terms read is
 `GET`-scoped, so a `HEAD` on it answers `401`.
 
-**And there is nothing below member.** An approved account whose assembled authority set is empty —
-no stored application role and no Logistician / Mission-Manager / leadership flag on any
-membership — is refused with `403 NO_ROLE` (REQ-SEC-053); the `GUEST` role was deleted by
-migration `V239`. A person without an account can still take part in an Einsatz — the leadership
-records them as an **external participant** — but they do not hold an account and they cannot sign
-themselves up.
-
-> **This section used to describe the opposite**, and the change is worth stating plainly rather
-> than silently rewriting: until 2026-09-06 the mission board, the operations, the order queue and
-> the whole game-data catalogue answered without a login, and a role-less token was mapped onto the
-> authority-less `GUEST` role — so "we could not resolve this account's roles" and "this person is a
-> guest" were one state.
+A person without an account can participate in a mission when its leadership records them as an external participant. Self-registration for a mission requires a signed-in member.
 
 ### 1.1 What a visitor without a login may do
 
-| Capability                                                                                                                                                                                 | Endpoint(s)                                                                                                                    | Gate                                                                                                                |
-|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------|
-| **Read the landing page** — the product name, one paragraph, the two login entries, the legal links and the Fan Kit band. No data, and no session is created.                              | `GET /`                                                                                                                        | frontend `permitAll`                                                                                                |
-| **Read the legal pages**                                                                                                                                                                   | `GET /impressum`, `/privacy`, `/terms`, `/licenses`                                                                                         | frontend `permitAll`                                                                                                |
-| **Read the Terms of Use document** — a document everyone must be able to read before agreeing to anything cannot require the consent it gates                                              | `GET /api/v1/terms/document`                                                                                                   | backend `permitAll`, `GET`-scoped                                                                                   |
-| **Reach the login**                                                                                                                                                                        | Spring Security's own `/oauth2/**`, `/login/**`, `/logout`                                                                     | framework endpoints                                                                                                 |
-| **Fetch assets and the web app manifest**                                                                                                                                                  | the asset trees, `/favicon.ico`, `/robots.txt`, `/sm/**`, `/**/*.map`, `/manifest.webmanifest`                                 | frontend `permitAll`                                                                                                |
-| **Ask the backend about a colliding Discord first-login** — machine-to-machine from the Keycloak SPI, the shared secret is its only credential (REQ-SEC-022)                              | `POST /internal/discord/account-existence`                                                                                     | backend `permitAll` + `X-KRT-SPI-Secret` header                                                                     |
-| **Liveness**                                                                                                                                                                               | `/actuator/health(/**)`, `/error`                                                                                              | `permitAll`; in production the actuator moved to the internal management port (ADR-0134) and the edge answers `404` |
+| Capability | Endpoint(s) | Gate |
+|:---|:---|:---|
+| **Read the landing page** — the product name, one paragraph, the two login entries, the legal links and the Fan Kit band. No data, and no session is created. | `GET /` | frontend `permitAll` |
+| **Read the legal pages** | `GET /impressum`, `/privacy`, `/terms`, `/licenses` | frontend `permitAll` |
+| **Read the Terms of Use document** — a document everyone must be able to read before agreeing to anything cannot require the consent it gates | `GET /api/v1/terms/document` | backend `permitAll`, `GET`-scoped |
+| **Reach the login** | Spring Security's own `/oauth2/**`, `/login/**`, `/logout` | framework endpoints |
+| **Fetch assets and the web app manifest** | the asset trees, `/favicon.ico`, `/robots.txt`, `/sm/**`, `/**/*.map`, `/manifest.webmanifest` | frontend `permitAll` |
+| **Ask the backend about a colliding Discord first-login** — machine-to-machine from the Keycloak SPI, the shared secret is its only credential (REQ-SEC-022) | `POST /internal/discord/account-existence` | backend `permitAll` + `X-KRT-SPI-Secret` header |
+| **Liveness** | `/actuator/health(/**)`, `/error` | `permitAll`; in production the actuator moved to the internal management port (ADR-0134) and the edge answers `404` |
 
 That is the whole list, and it is enumerated rather than described: `AnonymousSurfaceSweepTest` and
 `AnonymousSurfaceSweepMvcTest` issue **every** mapping the dispatcher knows without a principal, so
 a path added next month is covered on the day it is added.
 
-The shared footer links to the external changelog and forum discussion without requiring a Basetool
-account. Signed-in users with the phone tab bar can open the same links from the menu.
+The signed-in footer includes the handbook, changelog and forum discussion. Signed-in users can also open these links from the phone menu.
 
 ### 1.2 What a visitor without a login may **not** do
 
-**Everything else.** The list above is the surface; there is no second tier below member that
-reaches part of the tool. In particular, and because each of these answered anonymously until
-2026-09-06:
-
-- **The mission board** — list, search, `/next` and the detail page. This was the largest anonymous
-  read the tool had: unit, status, meeting point, times and the participant roster of every
-  non-internal Einsatz.
-- **Signing up to an Einsatz.** A person without an account can still take part — the Einsatz's
-  leadership records them as an **external participant** — but they cannot sign themselves up, and
-  the per-row capability token that let them edit their own row afterwards is gone (`V239` drops
-  `guest_edit_token_hash`).
-- **Operations and the order queue.**
-- **The game-data catalogue** — materials, locations, ship types, manufacturers, refining methods,
-  star systems, job types, frequency types, settings and the Staffel list. Two of those were the
-  ones the mobile app read before its first login.
-- **Everything member-gated already** — bank, Lager, refinery, hangar, personal inventory and
-  blueprints, the user directory, the admin area.
-
-**And there is nothing below member.** An approved account whose assembled authority set is empty
-holds the `ROLE_NO_ROLE` marker and is refused with `403 NO_ROLE` before a handler runs
-(REQ-SEC-053). The check runs on the *assembled* set, not the realm-role list, so a member whose
-only authority comes from a membership flag (an SK lead without a realm role, say) is admitted.
-The marker is not a permission: it exists so that "this account has no role" is
-answered as a decision rather than as a per-endpoint accident.
+Mission boards and sign-ups, operations, order queues, game catalogues, bank, inventory, refinery, hangar, blueprints, the member directory and administration require authentication. An approved account with no application role receives `403 NO_ROLE` (REQ-SEC-053). Membership flags and leadership seats grant rights only to a holder of `KRT Member` (REQ-SEC-015). The admin second-factor case is described in §2.
 
 ### 1.3 Data redaction among members (one level)
 
@@ -141,18 +89,9 @@ through [`MissionPeerRedactor`](backend/src/main/java/de/greluc/krt/profit/baset
   roster itself stays, as do the description, the organisation, the units, the frequencies, the
   Ablauf steps, the Ziele and each participant's payout preference and comment — a peer is a member
   of the organisation and reads the Einsatz's own planning data.
-- The caller's **own** capability flags (`canEdit`, `canManageManagers`) survive the pass. They are
-  answers about the caller, not somebody else's data, and forcing them off would hide the management
-  controls from a MISSION_MANAGER — who sits below Logistician in the hierarchy. The owner and the manager
-  list are visible to everyone who may see the mission, in the peer shape.
+- The caller’s own `canEdit` and `canManageManagers` flags survive redaction. Anyone who may see the mission can see its owner and managers in the peer shape.
 
-**There used to be a second, stricter level** (`cleanupOutsiderMissionForGuest`) for anonymous and
-role-less callers, which additionally hid the description and each participant's payout preference
-and comment (ADR-0034), and refused internal and terminal missions outright. Its whole audience was
-people outside the organisation, and ADR-0159 removed that audience; the tier went with it. Which
-missions a member may see at all is decided upstream by `@missionAccessPolicy.canSeeMission` — own
-Staffel, or any non-internal mission organisation-wide — which is where the internal-mission rule
-always lived for members.
+Mission read access is decided upstream by `MissionAccessPolicy.canSeeMission`. The mission and every parent must pass the read check. An internal mission with an owning unit requires read scope in that unit, while members may read an ownerless internal mission.
 
 **Names and e-mails never end up in a peer response.** The rule
 `peerReadableMissionEndpointsMustRedactPii` (ArchUnit) selects every endpoint whose gate admits a
@@ -281,12 +220,12 @@ every `BANK_EMPLOYEE` check (REQ-BANK-007).
 
 ### Seeded authorities
 
-| Role                | Authorities (DataInitializer)                                                                                                                                    |
-|:--------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Admin**           | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ`, `MISSION_WRITE`, `MISSION_MANAGE`, `USER_MANAGE`, `ROLE_MANAGE` (+ `LOGISTICIAN`/`MISSION_MANAGER` via hierarchy) |
-| **KRT Member**      | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ`                                                                                                                    |
-| **Bank Employee**   | *(none — the fine-grained rights are app-managed grant rows, REQ-BANK-009)*                                                                                      |
-| **Bank Management** | *(none — "see everything" visibility comes from the role itself, ADR-0011)*                                                                                      |
+| Role | Authorities (DataInitializer) |
+|:---|:---|
+| **Admin** | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ`, `MISSION_WRITE`, `MISSION_MANAGE`, `USER_MANAGE`, `ROLE_MANAGE` (+ `LOGISTICIAN`/`MISSION_MANAGER` via hierarchy) |
+| **KRT Member** | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ` |
+| **Bank Employee** | *(none — the fine-grained rights are app-managed grant rows, REQ-BANK-009)* |
+| **Bank Management** | *(none — "see everything" visibility comes from the role itself, ADR-0011)* |
 
 Of the seeded permissions only three are read anywhere: `HANGAR_READ` / `HANGAR_WRITE` (hangar URL
 rule, the unit-overview and own-ship bulk-edit gates, and the `HANGAR_WRITE` delete-all gate) and
@@ -368,7 +307,7 @@ its own Staffel** (contextual `LOGISTICIAN`/`MISSION_MANAGER` like `SK_LEAD`), n
 admin rights, no cascade (REQ-ROLE-002).
 
 Appointment runs through a **delegated ladder without self-promotion**
-(REQ-ROLE-004), operable on the **Organisation → Leitung** page: Admin →
+(REQ-ROLE-004), operable on **Staffel → Meine Einheit → Leitung**: Admin →
 OL members; OL → Bereichsleiter; Bereichsleiter → Staffelleiter / SK-Leiter /
 Bereichskoordinatoren / -operatoren (own Bereich); Staffelleiter →
 Kommandoleiter / Stellvertreter / Ensigns + Kommandogruppen (own Staffel, at most
@@ -385,7 +324,7 @@ org-unit seat and checked against the owning unit of the target (§7.1, REQ-SEC-
 
 - **Every Organisationsleitung member, Bereich rank, SK lead and Staffel leadership rank
   (Staffelleiter, Kommandoleiter, stellvertretender Kommandoleiter, Ensign) has officer reach** in the
-  units the seat reaches — and only there. A seat requires `KRT Member`.
+  units the seat reaches — and only there. A seat confers rights only while its holder has `KRT Member`.
 - **The frontend gates the officer surfaces on the capability flags** the backend reports for the
   active context (e.g. the „Leitung“ page); the backend decides every action per unit.
 - **Bank Management (`BANK_MANAGEMENT`) gets no officer reach.** Bank Employees and Bank Management
@@ -413,42 +352,42 @@ gets past the public surface of §1. The tables carried an `Anonymous` column un
 
 ### 3.1 Auth / Context
 
-| Function (gate)                                                                    | Member | Log. | MM | Officer | Admin |
-|:-----------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Be logged in (`isAuthenticated()`)                                                 |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Own profile / `GET /me`, active OrgUnit context (`/me/active-org-unit`) and its stored choice (`/org-units/me/active-choice`, own row only, REQ-ORG-031) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Be logged in (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Own profile / `GET /me`, active OrgUnit context (`/me/active-org-unit`) and its stored choice (`/org-units/me/active-choice`, own row only, REQ-ORG-031) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Own settings: description, payout preference, blueprint sharing, RSI handle (REQ-SEC-072), home location (curated home locations only, REQ-PATCH-030), announcement read-marker, pickable org units, capabilities, the one-call layout read (`/users/me/**`, `/me/**` incl. `/me/layout`, `isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Own notifications + SSE stream + mute preferences (`/notifications/**`, `/api/v1/notifications/preferences`, `/profile/notification-preferences`), live-sync stream (`/live-sync/**`), registration status (`/users/me/registration-status`) (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Terms of Use status + consent (`/terms/status`, `POST /terms/acceptance`; consent refused for `ROLE_INGEST_GATEWAY`) | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Read user directory (`/users`, `/search`, `/search/references`, `/lookup`, `/{id}`, `/{id}/memberships`) — `hasAnyRole(ADMIN, KRT_MEMBER)`; organisation-wide, whatever the caller's units or pin (REQ-ORG-017); peer-redacted for every non-admin (roles, permissions, flags, join date, Discord link and read watermark are admin-only; `description` is visible to all); the `/references` picker searches return the peer field set only (REQ-API-012); `/lookup`, `/search-bank`, `/search-bank/references` and `/{id}/memberships` additionally admit bank staff |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
+| Read user directory (`/users`, `/search`, `/search/references`, `/lookup`, `/{id}`, `/{id}/memberships`) — `hasAnyRole(ADMIN, KRT_MEMBER)`; organisation-wide, whatever the caller's units or pin (REQ-ORG-017); peer-redacted for every non-admin (roles, permissions, flags, join date, Discord link and read watermark are admin-only; `description` is visible to all); the `/references` picker searches return the peer field set only (REQ-API-012); `/lookup`, `/search-bank`, `/search-bank/references` and `/{id}/memberships` additionally admit bank staff | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ### 3.2 Hangar & Personal Data
 
-| Function (gate)                                                                                    | Member | Log. | MM | Officer | Admin |
-|:---------------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/readiness`, `isAuthenticated()` + Owner) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Maintain own ships / import (CCU, HangarXPLOR, Fleetyards, StarJump, Hangar Extension JSON / CSV); see own pledge data (`isAuthenticated()` + Owner; pledge data otherwise ADMIN only, REQ-HANGAR-015) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Delete all own ships (`DELETE /hangar/ships`, `HANGAR_WRITE`)                                      |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Change an own ship's org unit to an own direct unit or none (`PUT /hangar/ships/{id}/org-unit`, Owner, REQ-HANGAR-009) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Change the org unit of a selection of own ships (`POST /hangar/ships/bulk-org-unit`, `HANGAR_READ`/`HANGAR_WRITE` + Owner of every ship, REQ-HANGAR-010) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Set an own ship's origin in the edit dialog and see it; mark a selection of own ships as pledged or bought in-game (`POST /hangar/ships/bulk-origin`, `HANGAR_READ`/`HANGAR_WRITE` + Owner of every ship; the origin otherwise ADMIN only, REQ-HANGAR-017, REQ-HANGAR-018) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Manage other members' ships (`hasRole('ADMIN')`; page `/admin/members/{id}/hangar`, linked from the member edit page, REQ-HANGAR-011) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Change the org unit of one or several of a member's ships to one of the member's direct units or none (`PUT /hangar/admin/users/{userId}/ships/{shipId}/org-unit`, `POST /hangar/admin/users/{userId}/ships/bulk-org-unit`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-012) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Mark a selection of a member's ships as pledged or bought in-game (`POST /hangar/admin/users/{userId}/ships/bulk-origin`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-018) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Change the location and fitted mark of an own loaner (`PUT /hangar/loaners/{id}`, Owner, URL rule `HANGAR_READ`/`HANGAR_WRITE`; its unit through the ship's unit change, REQ-HANGAR-042) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Change the location and fitted mark of a member's loaner (`PUT /hangar/admin/users/{userId}/loaners/{loanerId}`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-042) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Hide or show own loaners, one or a selection (`PUT /hangar/loaners/{id}/visibility`, Owner; `POST /hangar/loaners/bulk-visibility`, `HANGAR_READ`/`HANGAR_WRITE`; REQ-HANGAR-044) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Hide or show a member's loaners, one or a selection (`PUT /hangar/admin/users/{userId}/loaners/{loanerId}/visibility`, `POST /hangar/admin/users/{userId}/loaners/bulk-visibility`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-044) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Read the loaners each concept ship type grants, the ship dialog's hint (`GET /hangar/loaner-grants`, `HANGAR_READ`/`HANGAR_WRITE`, REQ-HANGAR-042) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| `resetAllFittedStatus` (`canResetFitted`: officer reach in the active context, limited to the units reached)                                          |   ❌    |  ❌   | ❌  |   ✅³    |   ✅   |
-| Read the unit tab „Org-Einheit" of the hangar (`/hangar/squadron`, `HANGAR_READ`)                  |   ✅²   |  ✅²  | ✅² |   ✅²    |   ✅   |
-| Live updates of the unit tab: a unit's room `hangar-unit:{orgUnitId}` (the unit-overview scope, `GET /hangar/units/{orgUnitId}/overview-access`) and the data-free `hangar-units` room (signed in), REQ-HANGAR-013 |   ✅²   |  ✅²  | ✅² |   ✅²    |   ✅   |
-| Live updates of another member's hangar on the web (`hangar:{userId}` room, `ROLE_ADMIN`; the app bridge keeps it self-only, ADR-0260) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Personal inventory / personal blueprints (own) (`isAuthenticated()`)                               |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Manage personal inventory/blueprints of **others** (`/admin/...`, `hasRole('ADMIN')`)              |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Read blueprint availability of the org unit (`/blueprint-overview`, `canAccessBlueprintOverview`)  |   ❌    |  ❌¹  | ❌  |    ✅    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/readiness`, `isAuthenticated()` + Owner) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Maintain own ships / import (CCU, HangarXPLOR, Fleetyards, StarJump, Hangar Extension JSON / CSV); see own pledge data (`isAuthenticated()` + Owner; pledge data otherwise ADMIN only, REQ-HANGAR-015) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Delete all own ships (`DELETE /hangar/ships`, `HANGAR_WRITE`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change an own ship's org unit to an own direct unit or none (`PUT /hangar/ships/{id}/org-unit`, Owner, REQ-HANGAR-009) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change the org unit of a selection of own ships (`POST /hangar/ships/bulk-org-unit`, `HANGAR_READ`/`HANGAR_WRITE` + Owner of every ship, REQ-HANGAR-010) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Set an own ship's origin in the edit dialog and see it; mark a selection of own ships as pledged or bought in-game (`POST /hangar/ships/bulk-origin`, `HANGAR_READ`/`HANGAR_WRITE` + Owner of every ship; the origin otherwise ADMIN only, REQ-HANGAR-017, REQ-HANGAR-018) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Manage other members' ships (`hasRole('ADMIN')`; page `/admin/members/{id}/hangar`, linked from the member edit page, REQ-HANGAR-011) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Change the org unit of one or several of a member's ships to one of the member's direct units or none (`PUT /hangar/admin/users/{userId}/ships/{shipId}/org-unit`, `POST /hangar/admin/users/{userId}/ships/bulk-org-unit`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-012) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Mark a selection of a member's ships as pledged or bought in-game (`POST /hangar/admin/users/{userId}/ships/bulk-origin`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-018) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Change the location and fitted mark of an own loaner (`PUT /hangar/loaners/{id}`, Owner, URL rule `HANGAR_READ`/`HANGAR_WRITE`; its unit through the ship's unit change, REQ-HANGAR-042) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change the location and fitted mark of a member's loaner (`PUT /hangar/admin/users/{userId}/loaners/{loanerId}`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-042) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Hide or show own loaners, one or a selection (`PUT /hangar/loaners/{id}/visibility`, Owner; `POST /hangar/loaners/bulk-visibility`, `HANGAR_READ`/`HANGAR_WRITE`; REQ-HANGAR-044) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Hide or show a member's loaners, one or a selection (`PUT /hangar/admin/users/{userId}/loaners/{loanerId}/visibility`, `POST /hangar/admin/users/{userId}/loaners/bulk-visibility`, `hasRole('ADMIN')`; the member is notified, REQ-HANGAR-044) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read the loaners each concept ship type grants, the ship dialog's hint (`GET /hangar/loaner-grants`, `HANGAR_READ`/`HANGAR_WRITE`, REQ-HANGAR-042) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `resetAllFittedStatus` (`canResetFitted`: officer reach in the active context, limited to the units reached) | ❌ | ❌ | ❌ | ✅³ | ✅ |
+| Read the unit tab „Org-Einheit" of the hangar (`/hangar/squadron`, `HANGAR_READ`) | ✅² | ✅² | ✅² | ✅² | ✅ |
+| Live updates of the unit tab: a unit's room `hangar-unit:{orgUnitId}` (the unit-overview scope, `GET /hangar/units/{orgUnitId}/overview-access`) and the data-free `hangar-units` room (signed in), REQ-HANGAR-013 | ✅² | ✅² | ✅² | ✅² | ✅ |
+| Live updates of another member's hangar on the web (`hangar:{userId}` room, `ROLE_ADMIN`; the app bridge keeps it self-only, ADR-0260) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Personal inventory / personal blueprints (own) (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Manage personal inventory/blueprints of **others** (`/admin/...`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read blueprint availability of the org unit (`/blueprint-overview`, `canAccessBlueprintOverview`) | ❌ | ❌¹ | ❌ | ✅ | ✅ |
 
-¹ `canAccessBlueprintOverview` admits Admin and any membership holding a leadership rank (anything but `MEMBER`; the `OFFICER` realm role alone no longer counts) — never the plain Logistician / Mission-Manager flag. The rows it aggregates follow `currentOversightScope()`, the units of the caller's leadership seats (a plain membership of another Staffel adds none): an SK lead their SK, a Staffel rank its own Staffel, a Bereichsleitung its Bereich and every Staffel/SK in it, an OL member every org unit (the Phase-6 cascade, REQ-ORG-015); Admins without a pin all org units, with a pin only the pinned one. Its search matches the product name and, since 2026-10-03, the display names of the in-scope owners it counts — never a person outside that scope (REQ-INV-013).
+¹ `canAccessBlueprintOverview` admits Admin and any membership holding a leadership rank (anything but `MEMBER`; the `OFFICER` realm role alone no longer counts) — never the plain Logistician / Mission-Manager flag. The rows it aggregates follow `currentOversightScope()`, the units of the caller's leadership seats (a plain membership of another Staffel adds none): an SK lead their SK, a Staffel rank its own Staffel, a Bereichsleitung its Bereich and every Staffel/SK in it, an OL member every org unit (the Phase-6 cascade, REQ-ORG-015); Admins without a pin all org units, with a pin only the pinned one. The overview also counts owners who opted into global blueprint sharing. Search matches product names and the display names of the owners included in those results (REQ-INV-013, REQ-INV-018).
 
 Every hangar mutation in this table — by the owner, by an admin on another member's hangar, the import and the fitted reset — is audited under `AuditDomain.HANGAR`; detaching a deleted ship from a mission unit also writes `MISSION_UNIT_UPDATED`. Every change to a member's own or another member's blueprints, the sharing opt-in, the default set and its provisioning is audited under `AuditDomain.BLUEPRINT` (see [`docs/specs/audit.md`](docs/specs/audit.md)).
 
@@ -462,16 +401,16 @@ Bank and audit download relays validate the backend permission/status response b
 attachment headers or bytes. The streaming relay uses the same authenticated caller and active
 org-unit context as the corresponding typed backend read (REQ-FE-029, ADR-0369).
 
-| Function (gate)                                                                                     | Member | Log. | MM | Officer | Admin |
-|:----------------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Export **own** data, JSON + PDF (`/api/v1/users/me/export`, `isAuthenticated()`)                    |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Export **another member's** data (`/api/v1/users/admin/{id}/export`, `hasRole('ADMIN')`)            |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Raise / withdraw **own** erasure request (`/api/v1/users/me/deletion-request`, `isAuthenticated()`) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the erasure-request queue (`/api/v1/users/admin/deletion-requests`, `hasRole('ADMIN')`)              |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Refuse an erasure request, with a mandatory reason (`…/decline`, `hasRole('ADMIN')`)                |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Carry out an erasure request — deletes the account **and** the Keycloak login (`…/execute`)         |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Grant the Art. 17 wish: anonymise the surviving handle snapshots (`grantHistoryErasure`)            |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Personensuche across every free-text surface (`/api/v1/users/admin/person-search`, `hasRole('ADMIN')`)    |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Export **own** data, JSON + PDF (`/api/v1/users/me/export`, `isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Export **another member's** data (`/api/v1/users/admin/{id}/export`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Raise / withdraw **own** erasure request (`/api/v1/users/me/deletion-request`, `isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the erasure-request queue (`/api/v1/users/admin/deletion-requests`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Refuse an erasure request, with a mandatory reason (`…/decline`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Carry out an erasure request — deletes the account **and** the Keycloak login (`…/execute`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Grant the Art. 17 wish: anonymise the surviving handle snapshots (`grantHistoryErasure`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Personensuche across every free-text surface (`/api/v1/users/admin/person-search`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 **Why the self-service rows are open to every member and still safe:** those endpoints take **no
 user id**. The subject is derived from the token, so there is no parameter with which one member
@@ -556,22 +495,22 @@ Bearbeiter or holder grant carries only the existing personal actions.
 The canonical detailed grants, historical relationships and acceptance criteria live in the three
 linked specifications.
 
-| Function (gate)                                                                                                                                                                                                                                                                                                                                                          | Member | Log. | MM  | Officer | Admin |
-|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------:|:----:|:---:|:-------:|:-----:|
-| View inventory view (`/inventory`, Member+)                                                                                                                                                                                                                                                                                                                              |   ✅    |  ✅   |  ✅  |    ✅    |   ✅   |
-| Edit inventory / check items in/out / assign entries to job orders & missions (quantity-split allocations, REQ-INV-027) / rebook personal marker (Umbuchung, REQ-INV-007) (`isAuthenticated()` + `canEditInventoryItem`, owner scope; the service then refuses a **non-owner** below Logistician — another member's row is a Logistician's job) — covers **material and game-item stock rows** alike (REQ-INV-029; item rows allocate only to qualifying ITEM orders, REQ-INV-031) |   ✅¹   |  ✅   | ✅¹  |    ✅    |   ✅   |
-| Mark Lager stock as „gestohlen“ or remove the marker, a whole row or a part (REQ-INV-053) — follows the row's **edit right**, no permission of its own: `canEditInventoryItem`, then owner or Logistician and above, like every per-row write; a selection only of your own rows. Refused while the server switch is off |   ✅¹   |  ✅   | ✅¹  |    ✅    |   ✅   |
-| Change the org unit of your **own personal** Lager rows — to one of your direct memberships or to „Keine Einheit", singly or for a selection (REQ-INV-052) (`isAuthenticated()` + `canEditInventoryItem`; the service refuses a shared or a foreign row) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Move a **shared** Lager row, whole or a part of its free stock, into the pool of another org unit its holder directly belongs to — „Pool wechseln" in the Einheitslager (REQ-INV-059) (`isAuthenticated()` + `canEditInventoryItem`; the service requires the contextual Logistician authority of **both** units, `hasRoleInOrgUnit`, so the flat role alone is not enough; the holder is notified) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| View inventory view (`/inventory`, Member+) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Edit inventory / check items in/out / assign entries to job orders & missions (quantity-split allocations, REQ-INV-027) / rebook personal marker (Umbuchung, REQ-INV-007) (`isAuthenticated()` + `canEditInventoryItem`, owner scope; the service then refuses a **non-owner** below Logistician — another member's row is a Logistician's job) — covers **material and game-item stock rows** alike (REQ-INV-029; item rows allocate only to qualifying ITEM orders, REQ-INV-031) | ✅¹ | ✅ | ✅¹ | ✅ | ✅ |
+| Mark Lager stock as „gestohlen“ or remove the marker, a whole row or a part (REQ-INV-053) — follows the row's **edit right**, no permission of its own: `canEditInventoryItem`, then owner or Logistician and above, like every per-row write; a selection only of your own rows. Refused while the server switch is off | ✅¹ | ✅ | ✅¹ | ✅ | ✅ |
+| Change the org unit of your **own personal** Lager rows — to one of your direct memberships or to „Keine Einheit", singly or for a selection (REQ-INV-052) (`isAuthenticated()` + `canEditInventoryItem`; the service refuses a shared or a foreign row) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Move a **shared** Lager row, whole or a part of its free stock, into the pool of another org unit its holder directly belongs to — „Pool wechseln" in the Einheitslager (REQ-INV-059) (`isAuthenticated()` + `canEditInventoryItem`; the service requires the contextual Logistician authority of **both** units, `hasRoleInOrgUnit`, so the flat role alone is not enough; the holder is notified) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Create** MATERIAL/ITEM/aUEC through a current contextual writer of either proposed unit | ❌ | ✅ | ❌ | ✅ | ✅ |
-| Read permitted job-order list / count / lookup / detail (`isAuthenticated()` + common `canSeeJobOrder`; REQ-ORDERS-052)                                                                                                                                                                                                                                                                               |   ✅³   |  ✅³  | ✅³  |   ✅³    |   ✅   |
-| Read the **cross-order material demand** (`/orders/material-demand`, REQ-ORDERS-034) (`isAuthenticated()` + the common order read predicate)                                                                                                                                                                                                                                          |   ✅³   |  ✅³  | ✅³  |   ✅³    |   ✅   |
-| Maintain your **existing own** editor note or remove yourself (`canSeeJobOrder` + own entry); enrolling any account requires `canManageAssignees`                                                                                                                                                                                                                                                             |  ✅³⁵   |  ✅³  | ✅³⁵ |   ✅³    |   ✅   |
-| Enter **any active account** as an editor through the picker (members of the processing unit first, every other account marked with its unit), remove other editors, change their notes (`canManageAssignees`: the Logistician grant of the order's unit + `canEditJobOrder`; a Logistician of another unit who is a member of the order's unit does not qualify, REQ-ORDERS-014/047) |   ❌    |  ✅³  |  ❌  |   ✅³    |   ✅   |
-| Read a job order you are an **editor** of — in full, also outside your unit and without profit access; on it only your own note and removing yourself (the assignee grant of `canSeeJobOrder`, REQ-ORDERS-047) |   ✅⁶   |  ✅⁶  | ✅⁶  |   ✅⁶    |   ✅   |
-| List the orders you are an **editor** of — the „Ich bearbeite“ segment (`GET /orders?assignedToMe=true`, REQ-ORDERS-040), also without profit access, alongside Alle in the shared workspace (`canViewAssignedJobOrders`: at least one editor entry) |   ✅⁶   |  ✅⁶  | ✅⁶  |   ✅⁶    |   ✅   |
-| Read the **blueprint coverage** of an item order (`canSeeJobOrderBlueprintOwners`)                                                                                                                                                                                                                                                                                       |   ✅⁴   |  ✅⁴  | ✅⁴  |   ✅⁴    |   ✅   |
-| Material overview / material collection / item stock / claim buckets of a job order (`isAuthenticated()` + `canSeeJobOrder`)                                                                                                                                                                                                                                             |   ✅³   |  ✅³  | ✅³  |   ✅³    |   ✅   |
+| Read permitted job-order list / count / lookup / detail (`isAuthenticated()` + common `canSeeJobOrder`; REQ-ORDERS-052) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
+| Read the **cross-order material demand** (`/orders/material-demand`, REQ-ORDERS-034) (`isAuthenticated()` + the common order read predicate) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
+| Maintain your **existing own** editor note or remove yourself (`canSeeJobOrder` + own entry); enrolling any account requires `canManageAssignees` | ✅³⁵ | ✅³ | ✅³⁵ | ✅³ | ✅ |
+| Enter **any active account** as an editor through the picker (members of the processing unit first, every other account marked with its unit), remove other editors, change their notes (`canManageAssignees`: the Logistician grant of the order's unit + `canEditJobOrder`; a Logistician of another unit who is a member of the order's unit does not qualify, REQ-ORDERS-014/047) | ❌ | ✅³ | ❌ | ✅³ | ✅ |
+| Read a job order you are an **editor** of — in full, also outside your unit and without profit access; on it only your own note and removing yourself (the assignee grant of `canSeeJobOrder`, REQ-ORDERS-047) | ✅⁶ | ✅⁶ | ✅⁶ | ✅⁶ | ✅ |
+| List the orders you are an **editor** of — the „Ich bearbeite“ segment (`GET /orders?assignedToMe=true`, REQ-ORDERS-040), also without profit access, alongside Alle in the shared workspace (`canViewAssignedJobOrders`: at least one editor entry) | ✅⁶ | ✅⁶ | ✅⁶ | ✅⁶ | ✅ |
+| Read the **blueprint coverage** of an item order (`canSeeJobOrderBlueprintOwners`) | ✅⁴ | ✅⁴ | ✅⁴ | ✅⁴ | ✅ |
+| Material overview / material collection / item stock / claim buckets of a job order (`isAuthenticated()` + `canSeeJobOrder`) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
 | Read orders requested by the caller's unit and edit remaining need with its current writer grant (`GET /orders/requested`, `PUT /{id}/requested`, `PUT /{id}/items/requested`; REQ-ORDERS-023) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
 | Edit a job order, change priority or record fulfillment with the current responsible-unit writer grant (`canEditJobOrder` / `canFulfillJobOrder`) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
 | Cancel active work or reopen a cancellation with a current requesting- or responsible-unit writer grant (`PUT /{id}/status`, observed lifecycle version) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
@@ -583,8 +522,8 @@ linked specifications.
 | Maintain an eligible Staffel’s material promises with the applicable current writer grant and observed promise version | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
 | Read material contribution and provision history (`GET /api/v1/orders/{id}/claims/history`; common concrete-order read gate) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
 | Correct recorded material provision quantity, attribution or original quality (current contribution authority; current Inventory rights and row versions for physical changes) | ❌ | ✅³ | ❌ | ✅³ | ✅ |
-| **Delete** job order (`hasRole('ADMIN')`)                                                                                                                                                                                                                                                                                                                                |   ❌    |  ❌   |  ❌  |    ❌    |   ✅   |
-| Wipe the whole Lager (`DELETE /api/v1/inventory/all`, `hasRole('ADMIN')`)                                                                                                                                                                                                                                                                                                |   ❌    |  ❌   |  ❌  |    ❌    |   ✅   |
+| **Delete** job order (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Wipe the whole Lager (`DELETE /api/v1/inventory/all`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Record a **patch change** for every org unit, preview it, read its history and correct its label (`/api/v1/patch-changes/admin/**`, `hasRole('ADMIN')`, also when pinned to one unit; REQ-PATCH-001); its effects reach every member's data, the running refinery orders started before the live time included | ❌ | ❌ | ❌ | ❌ | ✅ |
 | End a patch change's open **home-location phase** early, and choose a member's new home location **on the member's behalf**, which relocates the member (`/api/v1/patch-changes/admin/{id}/phase-end`, `/api/v1/patch-changes/admin/members/{userId}/home-location`, the member tab `/admin/members/{id}/home-location`; `hasRole('ADMIN')`; REQ-PATCH-022, REQ-PATCH-024). While the home-location gate holds the admin, the patch-change page with the phase end and the location curation stay open to them, and only to an admin (REQ-PATCH-063) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Choose the **own** new home location after a patch change, once per phase, and read the own prompt (`/home-location`, `/api/v1/patch-changes/me/home-location`; any member whose account is older than the live time; until then the home-location gate holds the member's web session, REQ-PATCH-020…022) | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -659,12 +598,12 @@ Inventory, blueprint, mission and Bank permissions.
 
 ### 3.4 Refinery
 
-| Function (gate)                                                                                                                   | Member | Log. | MM | Officer | Admin |
-|:----------------------------------------------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Read/create own refinery orders, incl. screenshot import (`POST /import-extract`) (`isAuthenticated()` [+ `canSeeRefineryOrder`]) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Edit/delete/store refinery order (`isAuthenticated()` + `canEditRefineryOrder`: Owner **or** Logistician)                         |   ✅¹   |  ✅   | ✅¹ |    ✅    |   ✅   |
-| Store refinery output onto **another member** (per-item `userId`, Logistician only)                                               |   ❌²   |  ✅   | ❌² |    ✅    |   ✅   |
-| Create/manage refinery orders **for others** (`/users/{id}`, `hasRole('LOGISTICIAN')` + `canViewUserRefineryOrders` / `canManageUserRefineryOrders` / `canEditRefineryOrder`, REQ-ROLE-002) |   ❌    |  ✅³  | ❌  |   ✅³    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Read/create own refinery orders, incl. screenshot import (`POST /import-extract`) (`isAuthenticated()` [+ `canSeeRefineryOrder`]) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Edit/delete/store refinery order (`isAuthenticated()` + `canEditRefineryOrder`: Owner **or** Logistician) | ✅¹ | ✅ | ✅¹ | ✅ | ✅ |
+| Store refinery output onto **another member** (per-item `userId`, Logistician only) | ❌² | ✅ | ❌² | ✅ | ✅ |
+| Create/manage refinery orders **for others** (`/users/{id}`, `hasRole('LOGISTICIAN')` + `canViewUserRefineryOrders` / `canManageUserRefineryOrders` / `canEditRefineryOrder`, REQ-ROLE-002) | ❌ | ✅³ | ❌ | ✅³ | ✅ |
 
 ¹ Only as owner of the respective order.
 ² The per-item `userId` names the receiving stock owner, so it is gated separately from the
@@ -687,18 +626,18 @@ Staffel stay invisible (REQ-ROLE-002, finding SEC-01).
 
 ### 3.5 Missions
 
-| Function (gate)                                                                                                              | Member | Log. | MM | Officer | Admin |
-|:-----------------------------------------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Read a mission in scope — list, search, `/next`, detail (`isMemberOrAbove()` + `canSeeMission`; peer-redacted for every non-admin, §1.3) |   ✅⁴   |  ✅   | ✅  |    ✅    |   ✅   |
-| **Create** mission (`isMemberOrAbove()`)                                                                                     |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| **Join** (sign yourself up, with the sign-up sheet's answers, ADR-0170) (`POST /{id}/join`, read gate⁸)                      |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Check in/out / change payout preference / edit / leave a participant row (participant gate⁸)                                |   ✅¹   |  ✅   | ✅  |    ✅    |   ✅   |
-| Record and maintain an **external** participant (`canSeeMission` to record, `canManageMission` to change someone else's row) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| **Manage** mission (edit, sub-missions, participants/units/crew/steps/objectives/frequencies, party lead, check everyone in/out — REQ-MISSION-032) (`canManageMission`) |   ✅²⁶  |  ✅²⁶ | ✅³ |   ✅³    |   ✅⁹  |
-| Add/remove **co-managers** (manage gate⁸)                                                                                    |   ✅²   |  ✅²  | ✅³ |   ✅³    |   ✅⁹  |
-| Change the **owner** (`canChangeOwner`)                                                                                      |   ✅⁷   |  ✅⁷  | ✅⁷ |   ✅³    |   ✅⁹  |
-| Reassign **owning org unit** ("Zugeordnete Einheit"; `canChangeOwner` + assignable-target scope⁵, REQ-ORG-018)               |   ✅⁷   |  ✅⁷  | ✅⁷ |   ✅³    |   ✅⁹  |
-| **Delete** mission (`hasRole('ADMIN')`)                                                                                      |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Read a mission in scope — list, search, `/next`, detail (`isMemberOrAbove()` + `canSeeMission`; peer-redacted for every non-admin, §1.3) | ✅⁴ | ✅ | ✅ | ✅ | ✅ |
+| **Create** mission (`isMemberOrAbove()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Join** (sign yourself up, with the sign-up sheet's answers, ADR-0170) (`POST /{id}/join`, read gate⁸) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Check in/out / change payout preference / edit / leave a participant row (participant gate⁸) | ✅¹ | ✅ | ✅ | ✅ | ✅ |
+| Record and maintain an **external** participant (`canSeeMission` to record, `canManageMission` to change someone else's row) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Manage** mission (edit, sub-missions, participants/units/crew/steps/objectives/frequencies, party lead, check everyone in/out — REQ-MISSION-032) (`canManageMission`) | ✅²⁶ | ✅²⁶ | ✅³ | ✅³ | ✅⁹ |
+| Add/remove **co-managers** (manage gate⁸) | ✅² | ✅² | ✅³ | ✅³ | ✅⁹ |
+| Change the **owner** (`canChangeOwner`) | ✅⁷ | ✅⁷ | ✅⁷ | ✅³ | ✅⁹ |
+| Reassign **owning org unit** ("Zugeordnete Einheit"; `canChangeOwner` + assignable-target scope⁵, REQ-ORG-018) | ✅⁷ | ✅⁷ | ✅⁷ | ✅³ | ✅⁹ |
+| **Delete** mission (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 **The `Anonymous` column is gone, not empty.** Every row of it was a `❌` except two, and those two
 — reading a non-internal mission and signing up to it — are what ADR-0159 closed. There is no
@@ -712,16 +651,13 @@ ownerless mission needs a grant in an Organisationsleitung or Bereich unit. An
 Officer's owner change needs officer reach in the mission's owning unit (`canChangeOwner`,
 REQ-SEC-065); the owner change of a mission without a unit is left to its owner and to an admin
 without a selected unit.
-⁴ A member **below Logistician** reads the peer view: the roster stays, its PII
-does not (§1.3). Which missions are in scope is `canSeeMission` — own Staffel, or any non-internal
-mission organisation-wide. The finance ledger stays member-or-above on its own endpoints.
+⁴ Non-admin callers receive the peer view described in §1.3. The finance ledger has its own member-or-above gate.
 ⁵ The owning-org-unit reassignment shares the
 `canChangeOwner` gate but additionally validates the **target**: an admin may assign to any org unit
 or to ownerless; a non-admin may only pick a direct membership or a unit within their editable scope
 (`canEditOrgUnit`), and may pick ownerless only when membershipless (REQ-ORG-018, ADR-0050).
 ⁶ Frequencies are the exception in the UI: the frontend's frequency write proxies are
-`hasRole('MISSION_MANAGER')` (Officer/Admin via the hierarchy), so a plain owner / co-manager can
-change them only through the API.
+`@missionManagerGate.isGranted()`, which checks Mission Manager reach in the active context. An owner or co-manager with no such grant can change frequencies through the backend API.
 ⁷ Only as the mission's **owner** — a co-manager or a Mission-Manager does not pass
 `canChangeOwner`, so nobody can displace the owner they manage for.
 ⁸ Decided by `MissionEditor` on the loaded mission (`MissionAccessPolicy.canEdit`, REQ-SEC-085):
@@ -777,16 +713,16 @@ standalone or operation-linked mission (REQ-MISSION-037).
 
 ### 3.6 Operations (mission bracket, finances & payouts)
 
-| Function (gate)                                                                           | Member | Log. | MM | Officer | Admin |
-|:------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Read operation (list/detail) (`isAuthenticated()` [+ `canSeeOperation`])                  |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read payout breakdown (`canSeeOperation`; escape-only caller sees **only their own row**) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read finances / finance-summary (`canSeeOperationLedger` — **scope only**, ADR-0150)      |   ✅³   |  ✅³  | ✅³ |   ✅³    |   ✅   |
-| Create/edit operation (Mission Manager grant in the owning unit: `canEditOperation`) |   ❌    |  ❌   | ✅  |    ✅    |   ✅   |
-| **Link a mission** to the operation — create, sub-mission, changed core link (`canEditOperation` of the operation, REQ-MISSION-034) |   ❌    |  ❌   | ✅  |    ✅    |   ✅   |
-| **Mark payout as paid-out** (`canEditOperation`)                                          |   ❌    |  ❌   | ✅  |    ✅    |   ✅   |
-| **Revoke** paid-out (additionally `canClearPayout`: officer reach in the operation's unit)                        |   ❌    |  ❌   | ❌  |    ✅    |   ✅   |
-| **Delete** operation (`hasRole('ADMIN')` + `canEditOperation`)                            |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Read operation (list/detail) (`isAuthenticated()` [+ `canSeeOperation`]) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read payout breakdown (`canSeeOperation`; escape-only caller sees **only their own row**) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read finances / finance-summary (`canSeeOperationLedger` — **scope only**, ADR-0150) | ✅³ | ✅³ | ✅³ | ✅³ | ✅ |
+| Create/edit operation (Mission Manager grant in the owning unit: `canEditOperation`) | ❌ | ❌ | ✅ | ✅ | ✅ |
+| **Link a mission** to the operation — create, sub-mission, changed core link (`canEditOperation` of the operation, REQ-MISSION-034) | ❌ | ❌ | ✅ | ✅ | ✅ |
+| **Mark payout as paid-out** (`canEditOperation`) | ❌ | ❌ | ✅ | ✅ | ✅ |
+| **Revoke** paid-out (additionally `canClearPayout`: officer reach in the operation's unit) | ❌ | ❌ | ❌ | ✅ | ✅ |
+| **Delete** operation (`hasRole('ADMIN')` + `canEditOperation`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 > Payout asymmetry: every Mission-Manager may set `paidOut=true`,
 > but only a caller with officer reach in the operation's owning unit, or an Admin, may reset a
@@ -826,12 +762,12 @@ standalone or operation-linked mission (REQ-MISSION-037).
 
 ### 3.7 Mission finances & profit
 
-| Function (gate)                                                               | Member | Log. | MM | Officer | Admin |
-|:------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Read a mission's finance entries, sum and summary (`isMemberOrAbove` + `canSeeMission`) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| **Create** finance entry (`isMemberOrAbove` + `canCreateFinanceEntry`)        |   ✅¹   |  ✅¹  | ✅³ |   ✅³    |   ✅⁴  |
-| Edit/delete finance entry (service-level `canEditFinanceEntry`: the entry's own participant **or** officer reach in the mission's owning unit **or** Admin) |   ✅¹   |  ✅¹  | ✅¹ |   ✅²   |   ✅⁴  |
-| Read profit calculation (`hasAnyRole('KRT_MEMBER','ADMIN')`)                  |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Read a mission's finance entries, sum and summary (`isMemberOrAbove` + `canSeeMission`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Create** finance entry (`isMemberOrAbove` + `canCreateFinanceEntry`) | ✅¹ | ✅¹ | ✅³ | ✅³ | ✅⁴ |
+| Edit/delete finance entry (service-level `canEditFinanceEntry`: the entry's own participant **or** officer reach in the mission's owning unit **or** Admin) | ✅¹ | ✅¹ | ✅¹ | ✅² | ✅⁴ |
+| Read profit calculation (`hasAnyRole('KRT_MEMBER','ADMIN')`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ¹ Only one's own entry and only while still a participant of the mission.
 ² Only for a mission whose owning unit the caller reaches as officer (leadership seat, REQ-SEC-015,
@@ -848,17 +784,17 @@ back to ¹.
 
 ### 3.9 Organisation (Staffeln & Spezialkommandos)
 
-| Function (gate)                                                                                                                                                     | Member | Log. | MM | Officer | Admin |
-|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| Read Staffel list / active OrgUnit list (`/org-units/active`)                                                                                                       |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read SK list (`isAuthenticated()`; inactive ones admin only; the detail view `GET /special-commands/{id}` admin **or SK-Lead of this SK**, `canManageMembers`, only in the active context)     |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Switch the active OrgUnit context (sidebar switcher)                                                                                                                |   ✅²   |  ✅²  | ✅² |   ✅²    |   ✅   |
-| Staffel lifecycle (create/rename/delete/activate) (`hasRole('ADMIN')`)                                                                           |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Set Staffel membership flags (`PATCH /squadrons/{id}/members/{uid}`, `hasRole('ADMIN')`)                                                                            |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| SK lifecycle (create/rename/delete/activate) (`hasRole('ADMIN')`)                                                                                |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| **Read SK member list** & **manage members** (add/remove/flags) (`@specialCommandSecurityService.canManageMembers` — applies also to the plain `GET /{id}/members`; flags and removal `canManageMember`, never a non-admin's own row nor a lead's row; every endpoint only in the active context) |   ❌    |  ❌   | ❌  |   ❌³    |   ✅   |
-| Appoint / clear the SK **lead** (`PATCH /special-commands/{id}/members/{uid}/lead`, `(hasRole('ADMIN') or canAppointSkLead) and isInActiveContext`)                                         |   ❌    |  ❌   | ❌  |   ❌⁴    |   ✅   |
-| Org structure: create Bereiche + the OL, set parent edges, list all org units (`/api/v1/org-units/**` reads + structure writes, `/admin/org-structure`, `hasRole('ADMIN')`) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| Read Staffel list / active OrgUnit list (`/org-units/active`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read SK list (`isAuthenticated()`; inactive ones admin only; the detail view `GET /special-commands/{id}` admin **or SK-Lead of this SK**, `canManageMembers`, only in the active context) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Switch the active OrgUnit context (sidebar switcher) | ✅² | ✅² | ✅² | ✅² | ✅ |
+| Staffel lifecycle (create/rename/delete/activate) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Set Staffel membership flags (`PATCH /squadrons/{id}/members/{uid}`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| SK lifecycle (create/rename/delete/activate) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Read SK member list** & **manage members** (add/remove/flags) (`@specialCommandSecurityService.canManageMembers` — applies also to the plain `GET /{id}/members`; flags and removal `canManageMember`, never a non-admin's own row nor a lead's row; every endpoint only in the active context) | ❌ | ❌ | ❌ | ❌³ | ✅ |
+| Appoint / clear the SK **lead** (`PATCH /special-commands/{id}/members/{uid}/lead`, `(hasRole('ADMIN') or canAppointSkLead) and isInActiveContext`) | ❌ | ❌ | ❌ | ❌⁴ | ✅ |
+| Org structure: create Bereiche + the OL, set parent edges, list all org units (`/api/v1/org-units/**` reads + structure writes, `/admin/org-structure`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ² Non-admins switch between the units they reach (their memberships plus a Bereich or OL seat's
 cascade) and „Alle meine Org-Einheiten"; admins between every active unit and „Alle Org-Einheiten"
@@ -891,18 +827,18 @@ unit refuses the write, an admin's included (REQ-ORG-032). The parent Bereich is
 persisted `parent` edge. Every appointment is audited in „Rollen & Mitglieder" (REQ-AUDIT-001); the
 rank is the only record of the seat (REQ-ROLE-006).
 
-| Function (endpoint)                                                                                                   | Staffelleiter (own Staffel) | Bereichsleiter (own Bereich) | OL member | Admin |
-|:----------------------------------------------------------------------------------------------------------------------|:---------------------------:|:----------------------------:|:---------:|:-----:|
-| Open the Leitung page (`/organisation/leitung`, frontend `OfficerSurfaceGate.canOpenLeitung()`; view `GET /api/v1/leadership`)       |             ✅¹              |              ✅¹              |    ✅¹     |   ✅   |
-| Assign / clear Kommandoleiter, Stv., Ensign (`PUT`/`DELETE /api/v1/squadrons/{id}/ranks/{userId}`)                  |              ✅              |              ❌               |     ❌     |   ✅   |
-| Create / rename / delete a Kommandogruppe (≤ 4 per Staffel) (`POST /api/v1/squadrons/{squadronId}/kommando-groups`, `PUT`/`DELETE /api/v1/squadrons/{squadronId}/kommando-groups/{groupId}`) |              ✅              |              ❌               |     ❌     |   ✅   |
-| Assign / clear the **Staffelleiter** of a child Staffel (same endpoints)                                            |              ❌              |              ✅               |     ❌     |   ✅   |
-| Appoint / clear the **SK lead** of a child SK (`PATCH /api/v1/special-commands/{id}/members/{uid}/lead`)           |              ❌              |              ✅               |     ❌     |   ✅   |
-| Add / remove Bereichskoordinator, Bereichsoperator (`POST`/`DELETE /api/v1/org-units/bereiche/{id}/members`)    |              ❌              |              ✅               |     ❌     |   ✅   |
-| Add / remove a **Bereichsleiter** (same endpoints)                                                                  |              ❌              |              ❌               |    ✅²     |   ✅   |
-| Add / remove **OL members**; designate / vacate the **Grand Admiral** (`/api/v1/org-units/organisationsleitung/{id}/members`, `…/grand-admiral`) |              ❌              |              ❌               |     ❌     |   ✅   |
-| Set, change or clear **one's own** rank on any of the endpoints above (`targetsAnotherUser`)                        |              ❌              |              ❌               |     ❌     |   ✅   |
-| See in the Leitung view                                                                                               |       own Staffel only       | own Bereich + its Staffeln and SKs |  every unit | every unit |
+| Function (endpoint) | Staffelleiter (own Staffel) | Bereichsleiter (own Bereich) | OL member | Admin |
+|:---|:---:|:---:|:---:|:---:|
+| Open the Leitung page (`/organisation/leitung`, frontend `OfficerSurfaceGate.canOpenLeitung()`; view `GET /api/v1/leadership`) | ✅¹ | ✅¹ | ✅¹ | ✅ |
+| Assign / clear Kommandoleiter, Stv., Ensign (`PUT`/`DELETE /api/v1/squadrons/{id}/ranks/{userId}`) | ✅ | ❌ | ❌ | ✅ |
+| Create / rename / delete a Kommandogruppe (≤ 4 per Staffel) (`POST /api/v1/squadrons/{squadronId}/kommando-groups`, `PUT`/`DELETE /api/v1/squadrons/{squadronId}/kommando-groups/{groupId}`) | ✅ | ❌ | ❌ | ✅ |
+| Assign / clear the **Staffelleiter** of a child Staffel (same endpoints) | ❌ | ✅ | ❌ | ✅ |
+| Appoint / clear the **SK lead** of a child SK (`PATCH /api/v1/special-commands/{id}/members/{uid}/lead`) | ❌ | ✅ | ❌ | ✅ |
+| Add / remove Bereichskoordinator, Bereichsoperator (`POST`/`DELETE /api/v1/org-units/bereiche/{id}/members`) | ❌ | ✅ | ❌ | ✅ |
+| Add / remove a **Bereichsleiter** (same endpoints) | ❌ | ❌ | ✅² | ✅ |
+| Add / remove **OL members**; designate / vacate the **Grand Admiral** (`/api/v1/org-units/organisationsleitung/{id}/members`, `…/grand-admiral`) | ❌ | ❌ | ❌ | ✅ |
+| Set, change or clear **one's own** rank on any of the endpoints above (`targetsAnotherUser`) | ❌ | ❌ | ❌ | ✅ |
+| See in the Leitung view | own Staffel only | own Bereich + its Staffeln and SKs | every unit | every unit |
 
 Kommandogruppen appear in the caller's scoped Leitung view.
 ¹ Needs officer reach from a leadership seat in the active context, with `KRT Member`
@@ -913,55 +849,55 @@ OL seat (REQ-ROLE-005) does not count.
 
 ### 3.10 Master data, announcements, system
 
-| Function (gate)                                                                                                                                                                                                                            | Member | Log. | MM | Officer | Admin |
-|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------:|:----:|:--:|:-------:|:-----:|
-| **Member**-readable master data (materials, locations, ship types, manufacturers, star systems, refining methods, frequency/job types, Staffeln) — anonymous until REQ-SEC-052                                            |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Member-readable master data that always was (terminals, material categories)                                                                                                                                                               |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
+| Function (gate) | Member | Log. | MM | Officer | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|
+| **Member**-readable master data (materials, locations, ship types, manufacturers, star systems, refining methods, frequency/job types, Staffeln) — anonymous until REQ-SEC-052 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Member-readable master data that always was (terminals, material categories) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Review proposed blueprint import names and publish, retarget or reject a global alias (`/api/v1/blueprint-alias-reviews`, REQ-INV-014) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **Admin-only** master data – also to read (cities, space stations, outposts, POIs, material aliases, blueprints) (`hasRole('ADMIN')`)                                                                                                      |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| **Write** master data (create/change/delete/visibility/overrides) (`hasRole('ADMIN')`)                                                                                                                                                     |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| UEX location typeahead / blueprint product search (`isAuthenticated()`)                                                                                                                                                                    |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| **Read** announcement (`GET /announcements/current`, `isAuthenticated()`)                                                                                                                                                                           |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| **Write/delete** announcement (incl. raw read view `GET /announcements/current/admin`) (`hasRole('ADMIN')`)                                                                                                                                         |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Read/clean up sync reports (`hasRole('ADMIN')`)                                                                                                                                                                                            |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Read **audit logs** (Bank/Lager/Aufträge/Raffinerie/Mein Inventar/Missionen/Operationen/Rollen/Materialbörse/Hangar/Blueprints/Verbundene Anwendungen/Bedarf & Spenden) + time-range PDF/JSON + retention cleanup (`/admin/audit-log`, `/api/v1/audit/**`, URL **and** method gate `hasRole('ADMIN')`) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Read system settings (`GET /settings`, `GET /settings/{key}`, `hasRole('ADMIN')`; members read the typed `GET /orders/settings` and `GET /refinery-orders/settings`)                                                                       |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Write system setting (`PUT /settings/{key}`, `hasRole('ADMIN')`)                                                                                                                                                                           |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Role/permission management, member attributes/rank, Staffel memberships + flags, Keycloak roster sync now (`/api/v1/admin/**`, `/api/v1/users/*/...`, `POST /api/v1/users/sync`, `/members`, `hasRole('ADMIN')`)                          |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Assign or withdraw one of the four roles of a member (`PUT /api/v1/users/{id}/roles/{role}`, `GET /api/v1/users/{id}/roles`, member page tab *Rollen*, REQ-SEC-088); the last active admin keeps `Admin` |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Discord registration queue — approve / reject / reopen / link / merge (`/api/v1/users/admin/registrations/**`, `/admin/discord-registrations`, `hasRole('ADMIN')`) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Own exchange connections — list them with their installations and recent activity, mark new installations seen, disconnect a client or one installation, undo a client's writes — the org-stock writes one made as a Logistician included, only in pools of units whose own membership still makes one a Logistician of them (no cascade from a Bereich or OL flag or seat, not even over a unit one stays a plain member of) —, confirm or discard a change set the mass-change guard held back, withhold one's name from connected applications (`/api/v1/connected-apps/**`, REQ-XCH-008/-021/-022/-032/-044/-046); only from the member's own web session, never the app or the gateway; the web pages are *Persönlich → Verbundene Anwendungen* (`/connected-apps`), its confirmation page (`/connected-apps/confirm`) and, for the name withholding, the profile (`/profile`) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the anonymous open demand of one's **own** units through an approved connected application (`GET /exchange/v1/me/org-demand` → `/api/v1/exchange/me/org-demand`, capability `exchange.demand.read`, REQ-XCH-018) — every member who gave that consent and passes `canViewJobOrders` (else empty lists with `reason: NOT_PERMITTED`; an `ADMIN` role does not open it on the exchange); only units the member belongs to, never ones they merely oversee or administer; no requester, assignee, order or free text |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the single open orders of the demand through an approved connected application (capability `exchange.demand.details` with `.read`, REQ-XCH-047) — after the job-order gate above, only the orders whose responsible unit is one whose membership makes one a **Logistician of that unit** (as for the org-stock entries below, no cascade, `OFFICER` and `ADMIN` add nothing); each order with number, type, status, priority, responsible and requesting unit, Auftraggeber, comment and open lines, never an assignee; orders of one's other units stay summed only |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the org units one is a **direct** member of through an approved connected application (`GET /exchange/v1/me/org-units` → `/api/v1/exchange/me/org-units`, capability `exchange.orgunits.read`, REQ-XCH-048) — every member who gave that consent; id, name, shorthand and kind of each unit of all four kinds, never the units below a leadership seat; an `ADMIN` role does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read one's **own** loaners through an approved connected application (`GET /exchange/v1/me/loaners` → `/api/v1/exchange/me/loaners`, capability `exchange.hangar.read`, REQ-XCH-058) — every member who gave that consent; each loaner with its type, the distinct types of one's own ships that grant it, location, fitted mark, unit and hide mark, hidden ones included, never a granting ship's id or name and never another member's loaner; an `ADMIN` role does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the loaner matrix through an approved connected application (`GET /exchange/v1/loaner-matrix` → `/api/v1/exchange/loaner-matrix`, capability `exchange.hangar.read`, REQ-XCH-059) — every member who gave that consent; the same for everyone and free of member data: the pairs the Basetool grants as `/ship-data` shows them and the possible loaners of the applied revision, never a pair's source, an override, a date or the article's text; an `ADMIN` role does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Change one's **own** loaners through an approved connected application (`POST /exchange/v1/me/loaners/changes` → `/api/v1/exchange/me/loaners/changes`, capability `exchange.hangar.write`, labelled „Schiffe und Loaner im Hangar ändern", REQ-XCH-060) — every member who gave that consent; location, fitted mark and unit (one's own direct units only) and the hide mark, never a create, retype or removal, never another member's loaner; journaled and undoable, a bulk hide held for one's confirmation; an `ADMIN` role does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read one's **own** refinery orders through an approved connected application (`GET /exchange/v1/me/refinery-orders` → `/api/v1/exchange/me/refinery-orders`, capability `exchange.refinery.read`, REQ-XCH-051) — every member who gave that consent; only the orders one owns, whatever created them, never another member's, the mission by id only; an `ADMIN` role or a Logistician grant does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Create and change one's **own** refinery orders and their goods through an approved connected application (`POST /exchange/v1/me/refinery-orders/changes` → `/api/v1/exchange/me/refinery-orders/changes`, capability `exchange.refinery.write`, REQ-XCH-052) — every member who gave that consent; only orders one owns, a create only in one's own direct org units; the mission link and the owning unit after create stay web-only; an `ADMIN` role or a Logistician grant does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Book a picked-up **own** refinery order's yield into stock and read the store choices through an approved connected application (store lines of a `pickup`, `GET /exchange/v1/me/store-choices/receivers` and `…/job-orders?material=` → `/api/v1/exchange/me/store-choices/**`, capability `exchange.refinery.store`, REQ-XCH-053, REQ-XCH-054) — every member who gave that consent; onto oneself, and onto the direct members of a unit one is a Logistician of (membership flag or leadership seat, decided from the database), never onto a member who withholds their name; job orders only those one sees; an `ADMIN` role does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Share part of one's own personal stock of a lot into the pool of a unit one is a **direct** member of through an approved connected application (`share` op of `POST /exchange/v1/me/stock/changes` → `/api/v1/exchange/me/stock/changes`, capability `exchange.stock.write`, REQ-XCH-016, ADR-0278) — every member who gave that consent; the unit is always named and must be one of the units `GET /me/org-units` returns, never one below a leadership seat, and an `ADMIN` role does not widen it; one stays the holder; reserved stock and stock backing a Materialbörse offer stay put; audited in the Lager naming the client, journaled and undoable from *Verbundene Anwendungen* |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Take part of one's own shared stock of a lot in a unit's pool back to personal through an approved connected application (`unshare` op of `POST /exchange/v1/me/stock/changes` → `/api/v1/exchange/me/stock/changes`, capability `exchange.stock.write`, REQ-XCH-016, ADR-0278) — every member who gave that consent; only one's own rows in the named pool, never another member's, also in the pool of a unit one has left; stock earmarked to a job order or mission stays in the pool; audited in the Lager naming the client, journaled and undoable from *Verbundene Anwendungen* |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the shared Lager stock of the units one is a **direct** member of through an approved connected application (`GET /exchange/v1/org-stock` → `/api/v1/exchange/org-stock`, capability `exchange.orgstock.read`, REQ-XCH-042) — every member who gave that consent; one pool per unit, each lot summed over every holder's shared rows with the amounts earmarked to job orders and missions, no holder named; never a unit one only oversees, never personal or ownerless rows; an `ADMIN` role or pin does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the single named entries of the org stock through an approved connected application (capability `exchange.orgstock.details` with `.read`, REQ-XCH-043) — only in the pool of a unit whose membership makes one a **Logistician of that unit** (`is_logistician` or any leadership rank in exactly that unit; no cascade from a Bereich or OL flag or seat, also not into a unit below it one belongs to as a plain member; the `OFFICER` and `ADMIN` roles add nothing); each entry with holder name, a per-client pseudonym, amount, note and earmarks; a holder who withholds their name appears without name, pseudonym or note (REQ-XCH-044) |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Book stock into and out of the org stock through an approved connected application (`POST /exchange/v1/org-stock/changes` → `/api/v1/exchange/org-stock/changes`, roster `GET /exchange/v1/org-stock/members` → `/api/v1/exchange/org-stock/members`, earmark targets `GET /exchange/v1/org-stock/targets` → `/api/v1/exchange/org-stock/targets`, capability `exchange.orgstock.write`, REQ-XCH-045) — only in the pool of a unit one is a **Logistician of** (as for the entries above, no cascade, `OFFICER` and `ADMIN` add nothing): `book-in` a shared entry for any direct member of the unit who does not withhold their name, `book-out`, `sell`, `move-location` and `note`/`stolen` any shared entry of that pool and `move-holder` it to a member of another unit one is a Logistician of who does not withhold their name, and `move-pool` it into the pool of another unit its holder belongs to and one is a Logistician of (REQ-INV-059), and add, change and remove its job-order and mission earmarks (REQ-INV-027), with the web's rules (reservations protected, Materialbörse offers lowered, mission proceeds split, the holders notified); personal entries and other pools are refused; audited in the Lager naming the writer and the client, journaled under the writer and undoable by the writer from *Verbundene Anwendungen*, never by the holders (REQ-XCH-046); a change set that takes too much out of one pool waits for the writer's confirmation in the browser; each op counts toward the client's writes per day |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the Kartellbank accounts one may view, their bookings and a daily balance series through an approved connected application (`GET /exchange/v1/bank/accounts`, `…/accounts/{id}/bookings`, `…/accounts/{id}/balance-series` → `/api/v1/exchange/bank/…`, capability `exchange.bank.read`, REQ-BXCH-001/-002) — every member who gave that consent, while the bank switch is on; exactly the active accounts the org-unit bank page shows without a pin, decided by the bank access policy with the `ADMIN` role dropped (an administrator sees only what their bank roles, grants and memberships give them; the whole bank needs Bank Management); each account with balance, target, trend, whether one may raise a request and one's own limit; the bookings without holders or staff note, a counterparty who withholds their name without handle; a hidden, closed or unknown account answers `404 NOT_FOUND`. `exchange.bank.request` exists and serves no route yet; no client is granted a bank scope |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the bank-staff queue through an approved connected application (`GET /exchange/v1/bank/queue` → `/api/v1/exchange/bank/queue`, capability `exchange.bank.queue`, REQ-BXCH-005) — every member who gave that consent, while the bank switch is on, decided by the bank access policy with the `ADMIN` role dropped: `open` holds the pending requests of the web staff queue (granted accounts for a bank employee, the whole bank for Bank Management) with `mayConfirm`, `toApprove` the requests waiting for the member's approval (responsible holder, Bankleitung on the middle KRT band, OL above `T2`); read-only, each item links to its Basetool page; a member without a bank role, a grant and a request to approve gets `403 NOT_BANK_STAFF` |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the latest patch change and one's **own** home-location prompt through an approved connected application (`GET /exchange/v1/me/patch-change` → `/api/v1/exchange/me/patch-change`, capability `exchange.patch.read`, REQ-PATCH-050, REQ-PATCH-051) — every member who gave that consent; the patch change's options with the wipe list, one's own state, choice and preview, never another member's; an `ADMIN` role does not widen it |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Choose one's **own** new home location after a patch change through an approved connected application (`POST /exchange/v1/me/patch-change/home-location` → `/api/v1/exchange/me/patch-change/home-location`, capability `exchange.patch.write`, granted only with `exchange.patch.read`, REQ-PATCH-052) — every member the open phase asks, once and final, only a curated home location on offer; the choice is recorded as the client's (`CLIENT`); never on another member's behalf, which only an admin does on the web |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Read the job orders of one's **direct** units and those one works on through an approved connected application (`GET /exchange/v1/job-orders` → `/api/v1/exchange/job-orders`, capability `exchange.joborders.read`, REQ-OXCH-001/-002) — every member who gave that consent, while the job-order switch is on; the orders of all three kinds whose requesting, responsible or actively supporting unit is an active unit one directly belongs to (with `KRT Member`), and those one holds an assignee entry on, active, closed within 7 days or aUEC with an open settlement; never the Profit-wide read, the leadership cascade, a contextual grant, the aUEC holder link or the `ADMIN` role (an administrator reads like every member); each order with its progress, contact on material and item orders only, assignee names without those who withhold them and one's own note, never holders, amounts per person or Bank state. No client is granted a job-order scope |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Create aUEC orders on behalf of one's **direct** units through an approved connected application (`GET /exchange/v1/job-orders/create-options` and `POST /exchange/v1/job-orders` → `/api/v1/exchange/job-orders…`, capability `exchange.joborders.write`, REQ-OXCH-001/-004) — every member who gave that consent, while both job-order switches are on, with a unit one directly belongs to and is a Logistician of (the flag, a leadership rank or Bereich/OL reach, with `KRT Member`, active units) as the requesting unit and any eligible Profit unit as the responsible unit; never on behalf of another unit as a writer of the responsible unit, never through the leadership cascade alone and never through the `ADMIN` role (an administrator creates like every member); a retry under the same `Idempotency-Key` answers the order created first. No client is granted a job-order scope |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Cancel an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/cancel` → `/api/v1/exchange/job-orders/{id}/cancel`, capability `exchange.joborders.write`, REQ-OXCH-005/-006) — every member who gave that consent, while both job-order switches are on, on an open or in-progress aUEC order in one's job-order set whose requesting unit one directly belongs to and is a Logistician of (the rule of the create), and only before the order's first accepted money operation; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role; no reopen through a client. No client is granted a job-order scope |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Change the target of an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/target` → `/api/v1/exchange/job-orders/{id}/target`, capability `exchange.joborders.write`, REQ-OXCH-005/-007) — every member who gave that consent, while both job-order switches are on, on an open or in-progress aUEC order in one's job-order set whose requesting unit one directly belongs to and is a Logistician of (the rule of the create), raising or lowering it, but only to an amount above the order's net handover, so it never completes or reopens the order; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role; a completed order's target changes only in the Basetool. No client is granted a job-order scope |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Change the comment of an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/comment` → `/api/v1/exchange/job-orders/{id}/comment`, capability `exchange.joborders.write`, REQ-OXCH-005/-008) — every member who gave that consent, while both job-order switches are on, on an aUEC order in one's job-order set that is not cancelled and whose requesting unit one directly belongs to and is a Logistician of (the rule of the create); the comment alone, never the contact; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role. No client is granted a job-order scope |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Open one booking request's page (`/bank/requests/{id}`, `GET /api/v1/bank/org-units/requests/{id}`, REQ-BANK-068) — its requester, the bank staff who see its account and its approvers; anyone else gets `404` |   ✅    |  ✅   | ✅  |    ✅    |   ✅   |
-| Exchange client registry, the global exchange switch and the bank switch (`/api/v1/connected-apps/admin/clients/**`, `/api/v1/connected-apps/admin/settings`, `…/settings/bank`, REQ-XCH-003, REQ-BXCH-006) — register, edit, suspend and activate approved clients (third-party programs and the SC Extractor), see each client's connected members and last activity (`…/exchange-clients/usage`); audited as „Verbundene Anwendungen“; the web page is *Administration → Verbundene Anwendungen* (`/admin/exchange-clients`) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| The two job-order switches of the exchange (`/api/v1/connected-apps/admin/settings/job-orders`, `…/settings/job-order-writes`, REQ-OXCH-009) — switch job orders as a whole, or only their writes, on or off for connected applications; both start off, each has its own version; audited as „Verbundene Anwendungen“ and announced to the admins; on the same web page (*Administration → Verbundene Anwendungen*) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Undo one exchange client's writes for **every** member since a chosen time — after a malicious or faulty release (`/api/v1/connected-apps/admin/clients/{id}/undo`, `…/undo/preview`, `…/undo/installations`, `/api/v1/connected-apps/admin/undo-runs/**`, REQ-XCH-034): suspends the client through the registry first, then undoes member by member in the background with the member's undo semantics, the org-stock writes of every writer included (REQ-XCH-046), optionally limited to one installation or resource; lists the runs and what they left alone, notifies each affected member; audited as „Verbundene Anwendungen“; on the same web page (*Administration → Verbundene Anwendungen*) |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Terms-of-Use acceptance overview (`/api/v1/terms/admin/**`, `/admin/terms`), notification rules (`/api/v1/notifications/admin/rules/**`), default blueprints (`/api/v1/blueprints/admin/defaults/**`), quality tiers (`/api/v1/catalog/admin/quality-tiers/**`, `/admin/quality-tiers`, REQ-ORDERS-036), P4K game-data import and source reconciliation review (`/api/v1/catalog/admin/import/p4k/**`, `/admin/p4k-import`, REQ-P4K-049), UEX data (`/admin/uex-data`), the primary SC Wiki entry of a manufacturer listed twice in the Wiki (`/api/v1/catalog/admin/manufacturer-wiki-duplicates/**`, `/admin/sync-reports/scwiki`, ADR-0361), the loaner matrix with its reads, revisions and "read now", its texts and every mapping write: confirming, confirming by selection, changing, ignoring, the waiting revision with its banner „Loaner-Matrix wartet" (also on `/ship-data`) and „Diese Revision anwenden" past the half-rows threshold, the rollback to an earlier kept revision with its dry run, the tab „Paare" with every pair override (`/api/v1/catalog/admin/loaner-matrix/**`, `/admin/loaner-matrix`, `/admin/loaner-matrix/texts`, `/admin/loaner-matrix/pairs`, `/admin/loaner-matrix/revisions/{id}/apply`, `/admin/loaner-matrix/revisions/{id}/rollback`, the tab „RSI" of `/admin/sync-reports`, REQ-HANGAR-025…033, REQ-HANGAR-038…040) — all `hasRole('ADMIN')` |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| **Hard-delete a user account** (`DELETE /api/v1/users/{id}`, `hasRole('ADMIN')`) — irreversible, and only for an account already gone from Keycloak                                                                                        |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| **Consolidate a duplicate account** (`POST /api/v1/users/{id}/consolidate`, `hasRole('ADMIN')`) — the path names the account dissolved, the body the one kept                                                                              |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
-| Read a member's RSI handle, read-only on the member page (`GET /api/v1/users/{id}/rsi-handle`, `hasRole('ADMIN')`, REQ-SEC-072) — no other role and no shared DTO carries it |   ❌    |  ❌   | ❌  |    ❌    |   ✅   |
+| **Admin-only** master data – also to read (cities, space stations, outposts, POIs, material aliases, blueprints) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Write** master data (create/change/delete/visibility/overrides) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| UEX location typeahead / blueprint product search (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Read** announcement (`GET /announcements/current`, `isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Write/delete** announcement (incl. raw read view `GET /announcements/current/admin`) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read/clean up sync reports (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read **audit logs** (Bank and all [audit domains](docs/specs/audit.md)) + time-range PDF/JSON + retention cleanup (`/admin/audit-log`, `/api/v1/audit/**`, URL **and** method gate `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read system settings (`GET /settings`, `GET /settings/{key}`, `hasRole('ADMIN')`; members read the typed `GET /orders/settings` and `GET /refinery-orders/settings`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Write system setting (`PUT /settings/{key}`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Role/permission management, member attributes/rank, Staffel memberships + flags, Keycloak roster sync now (`/api/v1/admin/**`, `/api/v1/users/*/...`, `POST /api/v1/users/sync`, `/members`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Assign or withdraw one of the four roles of a member (`PUT /api/v1/users/{id}/roles/{role}`, `GET /api/v1/users/{id}/roles`, member page tab *Rollen*, REQ-SEC-088); the last active admin keeps `Admin` | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Discord registration queue — approve / reject / reopen / link / merge (`/api/v1/users/admin/registrations/**`, `/admin/discord-registrations`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Own exchange connections — list them with their installations and recent activity, mark new installations seen, disconnect a client or one installation, undo a client's writes — the org-stock writes one made as a Logistician included, only in pools of units whose own membership still makes one a Logistician of them (no cascade from a Bereich or OL flag or seat, not even over a unit one stays a plain member of) —, confirm or discard a change set the mass-change guard held back, withhold one's name from connected applications (`/api/v1/connected-apps/**`, REQ-XCH-008/-021/-022/-032/-044/-046); only from the member's own web session, never the app or the gateway; the web pages are *Persönlich → Verbundene Anwendungen* (`/connected-apps`), its confirmation page (`/connected-apps/confirm`) and, for the name withholding, the profile (`/profile`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the anonymous open demand of one's **own** units through an approved connected application (`GET /exchange/v1/me/org-demand` → `/api/v1/exchange/me/org-demand`, capability `exchange.demand.read`, REQ-XCH-018) — every member who gave that consent and passes `canViewJobOrders` (else empty lists with `reason: NOT_PERMITTED`; an `ADMIN` role does not open it on the exchange); only units the member belongs to, never ones they merely oversee or administer; no requester, assignee, order or free text | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the single open orders of the demand through an approved connected application (capability `exchange.demand.details` with `.read`, REQ-XCH-047) — after the job-order gate above, only the orders whose responsible unit is one whose membership makes one a **Logistician of that unit** (as for the org-stock entries below, no cascade, `OFFICER` and `ADMIN` add nothing); each order with number, type, status, priority, responsible and requesting unit, Auftraggeber, comment and open lines, never an assignee; orders of one's other units stay summed only | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the org units one is a **direct** member of through an approved connected application (`GET /exchange/v1/me/org-units` → `/api/v1/exchange/me/org-units`, capability `exchange.orgunits.read`, REQ-XCH-048) — every member who gave that consent; id, name, shorthand and kind of each unit of all four kinds, never the units below a leadership seat; an `ADMIN` role does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read one's **own** loaners through an approved connected application (`GET /exchange/v1/me/loaners` → `/api/v1/exchange/me/loaners`, capability `exchange.hangar.read`, REQ-XCH-058) — every member who gave that consent; each loaner with its type, the distinct types of one's own ships that grant it, location, fitted mark, unit and hide mark, hidden ones included, never a granting ship's id or name and never another member's loaner; an `ADMIN` role does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the loaner matrix through an approved connected application (`GET /exchange/v1/loaner-matrix` → `/api/v1/exchange/loaner-matrix`, capability `exchange.hangar.read`, REQ-XCH-059) — every member who gave that consent; the same for everyone and free of member data: the pairs the Basetool grants as `/ship-data` shows them and the possible loaners of the applied revision, never a pair's source, an override, a date or the article's text; an `ADMIN` role does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change one's **own** loaners through an approved connected application (`POST /exchange/v1/me/loaners/changes` → `/api/v1/exchange/me/loaners/changes`, capability `exchange.hangar.write`, labelled „Schiffe und Loaner im Hangar ändern", REQ-XCH-060) — every member who gave that consent; location, fitted mark and unit (one's own direct units only) and the hide mark, never a create, retype or removal, never another member's loaner; journaled and undoable, a bulk hide held for one's confirmation; an `ADMIN` role does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read one's **own** refinery orders through an approved connected application (`GET /exchange/v1/me/refinery-orders` → `/api/v1/exchange/me/refinery-orders`, capability `exchange.refinery.read`, REQ-XCH-051) — every member who gave that consent; only the orders one owns, whatever created them, never another member's, the mission by id only; an `ADMIN` role or a Logistician grant does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Create and change one's **own** refinery orders and their goods through an approved connected application (`POST /exchange/v1/me/refinery-orders/changes` → `/api/v1/exchange/me/refinery-orders/changes`, capability `exchange.refinery.write`, REQ-XCH-052) — every member who gave that consent; only orders one owns, a create only in one's own direct org units; the mission link and the owning unit after create stay web-only; an `ADMIN` role or a Logistician grant does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Book a picked-up **own** refinery order's yield into stock and read the store choices through an approved connected application (store lines of a `pickup`, `GET /exchange/v1/me/store-choices/receivers` and `…/job-orders?material=` → `/api/v1/exchange/me/store-choices/**`, capability `exchange.refinery.store`, REQ-XCH-053, REQ-XCH-054) — every member who gave that consent; onto oneself, and onto the direct members of a unit one is a Logistician of (membership flag or leadership seat, decided from the database), never onto a member who withholds their name; job orders only those one sees; an `ADMIN` role does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Share part of one's own personal stock of a lot into the pool of a unit one is a **direct** member of through an approved connected application (`share` op of `POST /exchange/v1/me/stock/changes` → `/api/v1/exchange/me/stock/changes`, capability `exchange.stock.write`, REQ-XCH-016, ADR-0278) — every member who gave that consent; the unit is always named and must be one of the units `GET /me/org-units` returns, never one below a leadership seat, and an `ADMIN` role does not widen it; one stays the holder; reserved stock and stock backing a Materialbörse offer stay put; audited in the Lager naming the client, journaled and undoable from *Verbundene Anwendungen* | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Take part of one's own shared stock of a lot in a unit's pool back to personal through an approved connected application (`unshare` op of `POST /exchange/v1/me/stock/changes` → `/api/v1/exchange/me/stock/changes`, capability `exchange.stock.write`, REQ-XCH-016, ADR-0278) — every member who gave that consent; only one's own rows in the named pool, never another member's, also in the pool of a unit one has left; stock earmarked to a job order or mission stays in the pool; audited in the Lager naming the client, journaled and undoable from *Verbundene Anwendungen* | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the shared Lager stock of the units one is a **direct** member of through an approved connected application (`GET /exchange/v1/org-stock` → `/api/v1/exchange/org-stock`, capability `exchange.orgstock.read`, REQ-XCH-042) — every member who gave that consent; one pool per unit, each lot summed over every holder's shared rows with the amounts earmarked to job orders and missions, no holder named; never a unit one only oversees, never personal or ownerless rows; an `ADMIN` role or pin does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the single named entries of the org stock through an approved connected application (capability `exchange.orgstock.details` with `.read`, REQ-XCH-043) — only in the pool of a unit whose membership makes one a **Logistician of that unit** (`is_logistician` or any leadership rank in exactly that unit; no cascade from a Bereich or OL flag or seat, also not into a unit below it one belongs to as a plain member; the `OFFICER` and `ADMIN` roles add nothing); each entry with holder name, a per-client pseudonym, amount, note and earmarks; a holder who withholds their name appears without name, pseudonym or note (REQ-XCH-044) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Book stock into and out of the org stock through an approved connected application (`POST /exchange/v1/org-stock/changes` → `/api/v1/exchange/org-stock/changes`, roster `GET /exchange/v1/org-stock/members` → `/api/v1/exchange/org-stock/members`, earmark targets `GET /exchange/v1/org-stock/targets` → `/api/v1/exchange/org-stock/targets`, capability `exchange.orgstock.write`, REQ-XCH-045) — only in the pool of a unit one is a **Logistician of** (as for the entries above, no cascade, `OFFICER` and `ADMIN` add nothing): `book-in` a shared entry for any direct member of the unit who does not withhold their name, `book-out`, `sell`, `move-location` and `note`/`stolen` any shared entry of that pool and `move-holder` it to a member of another unit one is a Logistician of who does not withhold their name, and `move-pool` it into the pool of another unit its holder belongs to and one is a Logistician of (REQ-INV-059), and add, change and remove its job-order and mission earmarks (REQ-INV-027), with the web's rules (reservations protected, Materialbörse offers lowered, mission proceeds split, the holders notified); personal entries and other pools are refused; audited in the Lager naming the writer and the client, journaled under the writer and undoable by the writer from *Verbundene Anwendungen*, never by the holders (REQ-XCH-046); a change set that takes too much out of one pool waits for the writer's confirmation in the browser; each op counts toward the client's writes per day | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the Kartellbank accounts one may view, their bookings and a daily balance series through an approved connected application (`GET /exchange/v1/bank/accounts`, `…/accounts/{id}/bookings`, `…/accounts/{id}/balance-series` → `/api/v1/exchange/bank/…`, capability `exchange.bank.read`, REQ-BXCH-001/-002) — every member who gave that consent, while the bank switch is on; exactly the active accounts the org-unit bank page shows without a pin, decided by the bank access policy with the `ADMIN` role dropped (an administrator sees only what their bank roles, grants and memberships give them; the whole bank needs Bank Management); each account with balance, target, trend, whether one may raise a request and one's own limit; the bookings without holders or staff note, a counterparty who withholds their name without handle; a hidden, closed or unknown account answers `404 NOT_FOUND`. `exchange.bank.request` exists and serves no route yet; no client is granted a bank scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the bank-staff queue through an approved connected application (`GET /exchange/v1/bank/queue` → `/api/v1/exchange/bank/queue`, capability `exchange.bank.queue`, REQ-BXCH-005) — every member who gave that consent, while the bank switch is on, decided by the bank access policy with the `ADMIN` role dropped: `open` holds the pending requests of the web staff queue (granted accounts for a bank employee, the whole bank for Bank Management) with `mayConfirm`, `toApprove` the requests waiting for the member's approval (responsible holder, Bankleitung on the middle KRT band, OL above `T2`); read-only, each item links to its Basetool page; a member without a bank role, a grant and a request to approve gets `403 NOT_BANK_STAFF` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the latest patch change and one's **own** home-location prompt through an approved connected application (`GET /exchange/v1/me/patch-change` → `/api/v1/exchange/me/patch-change`, capability `exchange.patch.read`, REQ-PATCH-050, REQ-PATCH-051) — every member who gave that consent; the patch change's options with the wipe list, one's own state, choice and preview, never another member's; an `ADMIN` role does not widen it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Choose one's **own** new home location after a patch change through an approved connected application (`POST /exchange/v1/me/patch-change/home-location` → `/api/v1/exchange/me/patch-change/home-location`, capability `exchange.patch.write`, granted only with `exchange.patch.read`, REQ-PATCH-052) — every member the open phase asks, once and final, only a curated home location on offer; the choice is recorded as the client's (`CLIENT`); never on another member's behalf, which only an admin does on the web | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the job orders of one's **direct** units and those one works on through an approved connected application (`GET /exchange/v1/job-orders` → `/api/v1/exchange/job-orders`, capability `exchange.joborders.read`, REQ-OXCH-001/-002) — every member who gave that consent, while the job-order switch is on; the orders of all three kinds whose requesting, responsible or actively supporting unit is an active unit one directly belongs to (with `KRT Member`), and those one holds an assignee entry on, active, closed within 7 days or aUEC with an open settlement; never the Profit-wide read, the leadership cascade, a contextual grant, the aUEC holder link or the `ADMIN` role (an administrator reads like every member); each order with its progress, contact on material and item orders only, assignee names without those who withhold them and one's own note, never holders, amounts per person or Bank state. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Create aUEC orders on behalf of one's **direct** units through an approved connected application (`GET /exchange/v1/job-orders/create-options` and `POST /exchange/v1/job-orders` → `/api/v1/exchange/job-orders…`, capability `exchange.joborders.write`, REQ-OXCH-001/-004) — every member who gave that consent, while both job-order switches are on, with a unit one directly belongs to and is a Logistician of (the flag, a leadership rank or Bereich/OL reach, with `KRT Member`, active units) as the requesting unit and any eligible Profit unit as the responsible unit; never on behalf of another unit as a writer of the responsible unit, never through the leadership cascade alone and never through the `ADMIN` role (an administrator creates like every member); a retry under the same `Idempotency-Key` answers the order created first. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Cancel an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/cancel` → `/api/v1/exchange/job-orders/{id}/cancel`, capability `exchange.joborders.write`, REQ-OXCH-005/-006) — every member who gave that consent, while both job-order switches are on, on an open or in-progress aUEC order in one's job-order set whose requesting unit one directly belongs to and is a Logistician of (the rule of the create), and only before the order's first accepted money operation; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role; no reopen through a client. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change the target of an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/target` → `/api/v1/exchange/job-orders/{id}/target`, capability `exchange.joborders.write`, REQ-OXCH-005/-007) — every member who gave that consent, while both job-order switches are on, on an open or in-progress aUEC order in one's job-order set whose requesting unit one directly belongs to and is a Logistician of (the rule of the create), raising or lowering it, but only to an amount above the order's net handover, so it never completes or reopens the order; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role; a completed order's target changes only in the Basetool. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change the comment of an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/comment` → `/api/v1/exchange/job-orders/{id}/comment`, capability `exchange.joborders.write`, REQ-OXCH-005/-008) — every member who gave that consent, while both job-order switches are on, on an aUEC order in one's job-order set that is not cancelled and whose requesting unit one directly belongs to and is a Logistician of (the rule of the create); the comment alone, never the contact; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Open one booking request's page (`/bank/requests/{id}`, `GET /api/v1/bank/org-units/requests/{id}`, REQ-BANK-068) — its requester, the bank staff who see its account and its approvers; anyone else gets `404` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Exchange client registry, the global exchange switch and the bank switch (`/api/v1/connected-apps/admin/clients/**`, `/api/v1/connected-apps/admin/settings`, `…/settings/bank`, REQ-XCH-003, REQ-BXCH-006) — register, edit, suspend and activate approved clients (third-party programs and the SC Extractor), see each client's connected members and last activity (`…/exchange-clients/usage`); audited as „Verbundene Anwendungen“; the web page is *Administration → Verbundene Anwendungen* (`/admin/exchange-clients`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| The two job-order switches of the exchange (`/api/v1/connected-apps/admin/settings/job-orders`, `…/settings/job-order-writes`, REQ-OXCH-009) — switch job orders as a whole, or only their writes, on or off for connected applications; both start off, each has its own version; audited as „Verbundene Anwendungen“ and announced to the admins; on the same web page (*Administration → Verbundene Anwendungen*) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Undo one exchange client's writes for **every** member since a chosen time — after a malicious or faulty release (`/api/v1/connected-apps/admin/clients/{id}/undo`, `…/undo/preview`, `…/undo/installations`, `/api/v1/connected-apps/admin/undo-runs/**`, REQ-XCH-034): suspends the client through the registry first, then undoes member by member in the background with the member's undo semantics, the org-stock writes of every writer included (REQ-XCH-046), optionally limited to one installation or resource; lists the runs and what they left alone, notifies each affected member; audited as „Verbundene Anwendungen“; on the same web page (*Administration → Verbundene Anwendungen*) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Terms-of-Use acceptance overview (`/api/v1/terms/admin/**`, `/admin/terms`), notification rules (`/api/v1/notifications/admin/rules/**`), default blueprints (`/api/v1/blueprints/admin/defaults/**`), quality tiers (`/api/v1/catalog/admin/quality-tiers/**`, `/admin/quality-tiers`, REQ-ORDERS-036), P4K game-data import and source reconciliation review (`/api/v1/catalog/admin/import/p4k/**`, `/admin/p4k-import`, REQ-P4K-049), UEX data (`/admin/uex-data`), the primary SC Wiki entry of a manufacturer listed twice in the Wiki (`/api/v1/catalog/admin/manufacturer-wiki-duplicates/**`, `/admin/sync-reports/scwiki`, ADR-0361), the loaner matrix with its reads, revisions and "read now", its texts and every mapping write: confirming, confirming by selection, changing, ignoring, the waiting revision with its banner „Loaner-Matrix wartet" (also on `/ship-data`) and „Diese Revision anwenden" past the half-rows threshold, the rollback to an earlier kept revision with its dry run, the tab „Paare" with every pair override (`/api/v1/catalog/admin/loaner-matrix/**`, `/admin/loaner-matrix`, `/admin/loaner-matrix/texts`, `/admin/loaner-matrix/pairs`, `/admin/loaner-matrix/revisions/{id}/apply`, `/admin/loaner-matrix/revisions/{id}/rollback`, the tab „RSI" of `/admin/sync-reports`, REQ-HANGAR-025…033, REQ-HANGAR-038…040) — all `hasRole('ADMIN')` | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Hard-delete a user account** (`DELETE /api/v1/users/{id}`, `hasRole('ADMIN')`) — irreversible, and only for an account already gone from Keycloak | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Consolidate a duplicate account** (`POST /api/v1/users/{id}/consolidate`, `hasRole('ADMIN')`) — the path names the account dissolved, the body the one kept | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read a member's RSI handle, read-only on the member page (`GET /api/v1/users/{id}/rsi-handle`, `hasRole('ADMIN')`, REQ-SEC-072) — no other role and no shared DTO carries it | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 > **Hard-deleting a user is admin-only and irreversible** (REQ-DATA-008). It is refused for an
 > account still present in Keycloak — the guard re-verifies that against Keycloak itself rather than
@@ -1002,17 +938,17 @@ REQ-SEC-088); every other role stays with the admins.
 Columns here: **Member** = any org role without a bank role · **Bank Empl.** =
 `Bank Employee` (with grants) · **Bank Mgmt.** = `Bank Management`.
 
-| Function (gate)                                                                                                                                                                | Member | Bank Empl. | Bank Mgmt. | Admin |
-|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------:|:----------:|:----------:|:-----:|
-| Enter the bank area, dashboard, view accounts **with a grant row** (`hasRole('BANK_EMPLOYEE')` + grant)                                                                        |   ❌    |     ✅      |     ✅      |   ✅   |
-| View **all** accounts/holders/grants (`hasRole('BANK_MANAGEMENT')`)                                                                                                            |   ❌    |     ❌      |     ✅      |   ✅   |
-| Deposit / withdraw / transfer (`@bankSecurityService.canDeposit/Withdraw/Transfer`, per account flag)                                                                          |   ❌    | ✅ per flag |     ✅      |   ✅   |
-| Enter Bankverwaltung, create a **Sonderkonto** (`SPECIAL`) (+ auto-grant), holder menu + **holder-to-holder Umbuchung** (`HOLDER_TRANSFER`, `BANK_EMPLOYEE`, no account grant) |   ❌    |     ✅      |     ✅      |   ✅   |
-| Create / rename / close / reopen accounts **(except Sonderkonto)**, **manual** holder registry, manage grants                                                                  |   ❌    |     ❌      |     ✅      |   ✅   |
-| Reversal (`POST /bank/transactions/{id}/reversal`, `hasRole('BANK_MANAGEMENT')`)                                                                                               |   ❌    |     ❌      |     ✅      |   ✅   |
-| Account statement PDF (viewed accounts) / 3-month report (`BANK_MANAGEMENT`)                                                                                                   |   ❌    |   ✅ / ❌    |     ✅      |   ✅   |
-| Read **audit log** + retention cleanup (`/api/v1/bank/admin/audit`, URL **and** method gate `hasRole('ADMIN')`)                                                                |   ❌    |     ❌      |     ❌      |   ✅   |
-| **Wipe reset** (`/api/v1/bank/admin/wipe-reset`, `hasRole('ADMIN')`)                                                                                                           |   ❌    |     ❌      |     ❌      |   ✅   |
+| Function (gate) | Member | Bank Empl. | Bank Mgmt. | Admin |
+|:---|:---:|:---:|:---:|:---:|
+| Enter the bank area, dashboard, view accounts **with a grant row** (`hasRole('BANK_EMPLOYEE')` + grant) | ❌ | ✅ | ✅ | ✅ |
+| View **all** accounts/holders/grants (`hasRole('BANK_MANAGEMENT')`) | ❌ | ❌ | ✅ | ✅ |
+| Deposit / withdraw / transfer (`@bankSecurityService.canDeposit/Withdraw/Transfer`, per account flag) | ❌ | ✅ per flag | ✅ | ✅ |
+| Enter Bankverwaltung, create a **Sonderkonto** (`SPECIAL`) (+ auto-grant), holder menu + **holder-to-holder Umbuchung** (`HOLDER_TRANSFER`, `BANK_EMPLOYEE`, no account grant) | ❌ | ✅ | ✅ | ✅ |
+| Create / rename / close / reopen accounts **(except Sonderkonto)**, **manual** holder registry, manage grants | ❌ | ❌ | ✅ | ✅ |
+| Reversal (`POST /bank/transactions/{id}/reversal`, `hasRole('BANK_MANAGEMENT')`) | ❌ | ❌ | ✅ | ✅ |
+| Account statement PDF (viewed accounts) / 3-month report (`BANK_MANAGEMENT`) | ❌ | ✅ / ❌ | ✅ | ✅ |
+| Read **audit log** + retention cleanup (`/api/v1/bank/admin/audit`, URL **and** method gate `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ✅ |
+| **Wipe reset** (`/api/v1/bank/admin/wipe-reset`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ✅ |
 
 Bank Management does **not** see the audit log — it is deliberately admin-only
 (REQ-BANK-012). Grants can only be assigned to users holding the `Bank Employee`
@@ -1071,12 +1007,12 @@ officer of one's own Staffel or lead of one's own Spezialkommando (oversight sco
 > (REQ-BANK-039, §3.11.3) it is **no longer generally ❌** — a KRT Member made
 > visible via approval may view the balance **and** submit requests.
 
-| Function (gate)                                                                                                                | Member | Off./Lead | Bank Empl. | Bank Mgmt. | Admin |
-|:-------------------------------------------------------------------------------------------------------------------------------|:------:|:---------:|:----------:|:----------:|:-----:|
-| View **only the balance** of one's own OrgUnit account (`GET /api/v1/bank/org-units/balances`, oversight scope)                |   ❌    |     ✅     |    (✅)*    |    (✅)*    |   ✅   |
-| View the org-unit accounts one may view, with balance and trend (`GET /api/v1/bank/org-units/accounts/visible`, REQ-BANK-064)  |   ✅    |     ✅     |     ✅      |     ✅      |   ✅   |
-| Create a deposit/withdrawal **request** / view one's own requests / withdraw one's own request (`/bank/org-units/requests/**`) |   ❌    |     ✅     |    (✅)*    |    (✅)*    |   ✅   |
-| **Confirm** a request (books it, records holders) / **reject** it (`/api/v1/bank/requests/**`, `BANK_EMPLOYEE` + account flag) |   ❌    |     ❌     | ✅ per flag |     ✅      |   ✅   |
+| Function (gate) | Member | Off./Lead | Bank Empl. | Bank Mgmt. | Admin |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| View **only the balance** of one's own OrgUnit account (`GET /api/v1/bank/org-units/balances`, oversight scope) | ❌ | ✅ | (✅)* | (✅)* | ✅ |
+| View the org-unit accounts one may view, with balance and trend (`GET /api/v1/bank/org-units/accounts/visible`, REQ-BANK-064) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Create a deposit/withdrawal **request** / view one's own requests / withdraw one's own request (`/bank/org-units/requests/**`) | ❌ | ✅ | (✅)* | (✅)* | ✅ |
+| **Confirm** a request (books it, records holders) / **reject** it (`/api/v1/bank/requests/**`, `BANK_EMPLOYEE` + account flag) | ❌ | ❌ | ✅ per flag | ✅ | ✅ |
 
 \* Bank Empl./Bank Management reach the officer endpoints only as far as the oversight
 scope covers them itself (as bank staff they are not automatically officer/lead) —
@@ -1126,11 +1062,11 @@ decides per account what is visible.
   2026-07); the Begründung + Notiz appear in an expandable per-booking sub-row. Bank staff
   additionally keep the holder column.
 
-| Function (gate)                                                                                                |  Member (if granted)  | Responsible | Bank Empl. (access) | Admin |
-|:---------------------------------------------------------------------------------------------------------------|:---------------------:|:-----------:|:-------------------:|:-----:|
-| View balance + read-only detail + account statement (`/api/v1/bank/org-units/accounts/{id}`, holders redacted) | ✅ (as far as visible) |      ✅      |    ✅ (bank page)    |   ✅‡  |
-| Configure visibility (`/api/v1/bank/org-units/accounts/{id}/visibility/**`)                                    |           ❌           |      ✅      |         ❌ †         |   ✅‡  |
-| Set/remove balance target (`PUT …/balance-target`, org-unit or `/api/v1/bank/accounts/{id}/balance-target`)         |           ❌           |      ✅      |     ✅ (access)      |   ✅‡  |
+| Function (gate) | Member (if granted) | Responsible | Bank Empl. (access) | Admin |
+|:---|:---:|:---:|:---:|:---:|
+| View balance + read-only detail + account statement (`/api/v1/bank/org-units/accounts/{id}`, holders redacted) | ✅ (as far as visible) | ✅ | ✅ (bank page) | ✅‡ |
+| Configure visibility (`/api/v1/bank/org-units/accounts/{id}/visibility/**`) | ❌ | ✅ | ❌ † | ✅‡ |
+| Set/remove balance target (`PUT …/balance-target`, org-unit or `/api/v1/bank/accounts/{id}/balance-target`) | ❌ | ✅ | ✅ (access) | ✅‡ |
 
 † Configuring **Sonderkonto** visibility is restricted to **OL members or Bank Management**
 (REQ-BANK-035/-037, `canConfigureVisibility`) — **not** a plain Bank Empl. (the column
@@ -1150,14 +1086,14 @@ Building on 3.11.1/3.11.2, still solely via the seam `OrgUnitBankAccessService` 
 - **Unrestricted deposits (REQ-BANK-042):** a **deposit** request is exempt from both the view-eligibility gate and the approval limits above — **any authenticated user** may request a deposit against **any active account** (every type incl. `SPECIAL` / `CARTEL_BANK`, even one they cannot view), and it is never marked `requires_owner_approval`. The bank employee confirms it on in-game receipt as usual; only the account-active guard remains (`BANK_ACCOUNT_CLOSED`).
 - **Split deposit across squadron accounts (REQ-BANK-043):** a **deposit** — direct booking (Bank Empl.) or request (any user) — may optionally distribute a whole-percent (1–100) of the gross evenly across all active squadron accounts, crediting the named account the remainder. No extra capability is required: a direct split deposit still needs only `BANK_EMPLOYEE` + `can_deposit` on the **named** account (crediting the squadron accounts adds money only, like the unrestricted request), and the request variant follows REQ-BANK-042. DEPOSIT-only; the split never makes a deposit approval-limited. Audited once as `DEPOSIT_SPLIT_BOOKED`.
 
-| Function (gate)                                                                                                                              | Member (if visible) | Responsible | Bank Empl. | Bank Mgmt. | Admin |
-|:---------------------------------------------------------------------------------------------------------------------------------------------|:-------------------:|:-----------:|:----------:|:----------:|:-----:|
-| Submit a **deposit** request on **any active account** (`createBookingRequest`, REQ-BANK-042 — any authenticated user, no limit)             |       ✅ (any)       |      ✅      |     ✅      |     ✅      |   ✅   |
-| Submit a **withdrawal / transfer** request on a **visible** requestable account (`OrgUnitBankRequestService#createBookingRequest`, `OrgUnitBankAccessService#canView`) |          ✅          |      ✅      |    (✅)*    |    (✅)*    |   ✅   |
-| Set/remove approval limits per level (`canConfigureApprovalLimits`)                                                                          |          ❌          |      ✅      |     ❌      |     ✅      |   ✅‡  |
-| **Approve/revoke** an over-limit request („Anträge an unsere Konten" tab, account in one's own responsibility)                                |          ❌          |      ✅      |     ❌      |     ❌      |   ✅   |
-| **Reject** an over-limit request with a reason instead of approving it (same tab and right as the approval; the request becomes `REJECTED`)  |          ❌          |      ✅      |     ❌      |     ❌      |   ✅   |
-| **Confirm** an over-limit request (mandatory checkbox, otherwise 409 `BANK_OWNER_APPROVAL_REQUIRED`; without an in-app approval the staff note must name the approver, otherwise 400 `BANK_APPROVER_NOTE_REQUIRED`) |          ❌          |      ❌      | ✅ per flag |     ✅      |   ✅   |
+| Function (gate) | Member (if visible) | Responsible | Bank Empl. | Bank Mgmt. | Admin |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| Submit a **deposit** request on **any active account** (`createBookingRequest`, REQ-BANK-042 — any authenticated user, no limit) | ✅ (any) | ✅ | ✅ | ✅ | ✅ |
+| Submit a **withdrawal / transfer** request on a **visible** requestable account (`OrgUnitBankRequestService#createBookingRequest`, `OrgUnitBankAccessService#canView`) | ✅ | ✅ | (✅)* | (✅)* | ✅ |
+| Set/remove approval limits per level (`canConfigureApprovalLimits`) | ❌ | ✅ | ❌ | ✅ | ✅‡ |
+| **Approve/revoke** an over-limit request („Anträge an unsere Konten" tab, account in one's own responsibility) | ❌ | ✅ | ❌ | ❌ | ✅ |
+| **Reject** an over-limit request with a reason instead of approving it (same tab and right as the approval; the request becomes `REJECTED`) | ❌ | ✅ | ❌ | ❌ | ✅ |
+| **Confirm** an over-limit request (mandatory checkbox, otherwise 409 `BANK_OWNER_APPROVAL_REQUIRED`; without an in-app approval the staff note must name the approver, otherwise 400 `BANK_APPROVER_NOTE_REQUIRED`) | ❌ | ❌ | ✅ per flag | ✅ | ✅ |
 
 ‡ As in §3.11.2: with a unit selected, an admin sets limits only on that unit's own account; Bank Management's right to the limits does not depend on the selection (REQ-ORG-032).
 
@@ -1169,12 +1105,12 @@ Building on 3.11.1/3.11.2, still solely via the seam `OrgUnitBankAccessService` 
 
 - **KRT-account (`CARTEL`) amount ladder (REQ-BANK-047):** the KRT account replaces the per-audience limits of 3.11.3 with an **amount-tiered** approval on withdrawals/transfers leaving it. Two thresholds `T1 ≤ T2` define who approves: **≤ T1** the **bank employee** (self-approve), **T1..T2** the **Bankleitung** (`ROLE_BANK_MANAGEMENT`), **> T2** the **Organisationsleitung** (corrected from the Bereichsleiter Profit by ADR-0109). The thresholds are set **only by the Bankleitung** (`ROLE_BANK_MANAGEMENT`; Admin via hierarchy) in the **new „KRT-Freigaben" tab** of the bank Verwaltung (`PATCH …/approval-tiers`, audited `CARTEL_APPROVAL_TIERS_SET/CLEARED`); the account-detail pages show the ladder read-only to every viewer. The **Bankleitung** and **OL** approve their band's requests in Meine Einheit → Bank → „Anträge an unsere Konten" (each sees only its own band. Unrouted requests stay out of both approval queues. An **Admin** sees all requests and can approve any that require approval), then a bank employee confirms with the same mandatory checkbox as 3.11.3 — the Bankleitung, reaching `BANK_EMPLOYEE` through the role hierarchy, can also confirm/book directly from the bank-staff queue. A plain bank employee's **direct** KRT withdrawal/transfer above `T1` is **not booked**: it is auto-filed as the band-routed approval request and the endpoint answers `202` (the employee is told to notify the Bankleitung), rather than being refused `409 BANK_CARTEL_APPROVAL_REQUIRED` (management/admin uncapped; ADR-0109).
 
-| Function (gate)                                                                         | Member | Bereichsl. Profit | OL | Bank Empl. | Bank Mgmt. | Admin |
-|:----------------------------------------------------------------------------------------|:------:|:-----------------:|:--:|:----------:|:----------:|:-----:|
-| Set/remove the KRT thresholds `T1`/`T2` (`setCartelApprovalTiers`, „KRT-Freigaben" tab) |   ❌    |         ❌         | ❌  |     ❌      |     ✅      |   ✅   |
-| **Approve or reject** a KRT `T1..T2`-band request („Anträge an unsere Konten", `BANK_MANAGEMENT`) |   ❌    |         ❌         | ❌  |     ❌      |     ✅      |   ✅   |
-| **Approve or reject** a KRT `> T2`-band request („Anträge an unsere Konten", `ORGANISATIONSLEITUNG`) |   ❌    |         ❌         | ✅  |     ❌      |     ❌      |   ✅   |
-| **Direct** KRT withdrawal/transfer above `T1` (auto-filed as a request, `202`)          |   —    |         —         | —  |   📝 202   |     ✅      |   ✅   |
+| Function (gate) | Member | Bereichsl. Profit | OL | Bank Empl. | Bank Mgmt. | Admin |
+|:---|:---:|:---:|:--:|:---:|:---:|:---:|
+| Set/remove the KRT thresholds `T1`/`T2` (`setCartelApprovalTiers`, „KRT-Freigaben" tab) | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| **Approve or reject** a KRT `T1..T2`-band request („Anträge an unsere Konten", `BANK_MANAGEMENT`) | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| **Approve or reject** a KRT `> T2`-band request („Anträge an unsere Konten", `ORGANISATIONSLEITUNG`) | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ |
+| **Direct** KRT withdrawal/transfer above `T1` (auto-filed as a request, `202`) | — | — | — | 📝 202 | ✅ | ✅ |
 
 - **"Mitglieder des Bereichs" audience (REQ-BANK-048):** a Bereichskonto (`AREA`) may additionally open its balance/limit to the **whole area cascade** (Bereichsleitung + all child Staffel/SK members) via the new `AREA_MEMBERS` bucket — alongside the existing Bereich sub-ranks, all-Bereichsleitung (`ALL_MEMBERS`) and individual users. Only the responsible holder / Bank Management / Admin configure it.
 - **"Alle Mitglieder" = the owning org unit, for limits (REQ-BANK-047):** the `ALL_MEMBERS` limit tier now applies **only to actual members of the account's owning org unit** (Staffel→Staffelmitglieder, SK→SK, Bereichskonto→Bereichsleitung, KRT→OL); an outsider who only holds an individual view grant is not covered and needs their own `USER` limit, else approval is required. The KRT account's all-member **visibility** (every Kartellmitglied, REQ-BANK-037) is unchanged. Since the REQ-BANK-035 amendment the **visibility** bucket's label follows the same rule as the limit tier: „Alle Mitglieder der Org-Einheit" on `ORG_UNIT`/`AREA` accounts, and the org-wide „Alle Mitglieder" only on a `SPECIAL` Sonderkonto, where the bucket really does admit every KRT member. Labels only — no audience or gate changes.
@@ -1196,15 +1132,15 @@ location is never exposed to the board (REQ-MARKET-004/006). The board also carr
 optional min quality, desired quantity) and others signal "Ich kann liefern"; the supplier names stay
 owner-only exactly like the interessenten of an offer (REQ-MARKET-015…020).
 
-| Action                                                                      | Member     | Log.       | MM         | Officer    | Admin      |
-|:----------------------------------------------------------------------------|:-----------|:-----------|:-----------|:-----------|:-----------|
-| View board / offer & request detail (`hasRole('KRT_MEMBER')`)               | ✅          | ✅          | ✅          | ✅          | ✅          |
-| Release own Lager row / edit own remark / deactivate own offer (owner-only) | ✅¹         | ✅¹         | ✅¹         | ✅¹         | ✅¹         |
-| List a craftable item with a stated quantity (own offer)                    | ✅          | ✅          | ✅          | ✅          | ✅          |
-| Register / withdraw interest in a foreign offer                             | ✅          | ✅          | ✅          | ✅          | ✅          |
-| Post own request / edit / deactivate own request (owner-only)               | ✅¹         | ✅¹         | ✅¹         | ✅¹         | ✅¹         |
-| Signal / withdraw "Ich kann liefern" on a foreign request                   | ✅          | ✅          | ✅          | ✅          | ✅          |
-| See interessenten (offer) / supplier (request) names                        | owner only | owner only | owner only | owner only | owner only |
+| Action | Member | Log. | MM | Officer | Admin |
+|:---|:---|:---|:---|:---|:---|
+| View board / offer & request detail (`hasRole('KRT_MEMBER')`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Release own Lager row / edit own remark / deactivate own offer (owner-only) | ✅¹ | ✅¹ | ✅¹ | ✅¹ | ✅¹ |
+| List a craftable item with a stated quantity (own offer) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Register / withdraw interest in a foreign offer | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Post own request / edit / deactivate own request (owner-only) | ✅¹ | ✅¹ | ✅¹ | ✅¹ | ✅¹ |
+| Signal / withdraw "Ich kann liefern" on a foreign request | ✅ | ✅ | ✅ | ✅ | ✅ |
+| See interessenten (offer) / supplier (request) names | owner only | owner only | owner only | owner only | owner only |
 
 ¹ Only for the caller's **own** offers / requests / own Lager items (enforced in the service, not by
 role). Every Materialbörse mutation — offers and requests — is audited under `AuditDomain.MARKET` (see
@@ -1222,18 +1158,18 @@ REQ-ORG-032), not tenant-scoped — a need is visible to every member. The purch
 reference price) are returned only to the raising unit's managers, the governing leadership and a
 trade delegate; the linked job order and its id (REQ-SUP-023) only to the raising unit's managers.
 
-| Action                                                                      | Member | Log. / Lead of the unit | Governing leadership | Admin |
-|:----------------------------------------------------------------------------|:-------|:------------------------|:---------------------|:------|
-| See the `OPEN` needs                                                        | ✅      | ✅                       | ✅                    | ✅     |
-| See every state of a unit's needs                                           | —      | ✅ (own unit)            | ✅                    | ✅     |
-| See a need's purchase fields                                                | —      | ✅ (own unit)            | ✅                    | ✅     |
-| Raise / edit / pause / resume / withdraw a need                             | —      | ✅ (unit may raise)      | —                    | ✅ (unit may raise) |
-| Pledge a donation (optionally from an own Lager row), withdraw an own pledge | ✅      | ✅                       | ✅                    | ✅ ²   |
-| Receive / decline a pledge, record a received donation                      | —      | ✅ (receiving unit)      | —                    | ✅     |
-| See a unit's donations                                                      | —      | ✅ (own unit)            | ✅                    | ✅     |
-| See a donation's donor                                                       | donor  | ✅ (receiving unit)      | ✅                    | ✅     |
-| Monthly statistics                                                          | own totals | ✅ (own unit)        | ✅ (all, per donor)   | ✅     |
-| Switch the surface on, mark units as raising / receiving                    | —      | —                       | —                    | ✅     |
+| Action | Member | Log. / Lead of the unit | Governing leadership | Admin |
+|:---|:---|:---|:---|:---|
+| See the `OPEN` needs | ✅ | ✅ | ✅ | ✅ |
+| See every state of a unit's needs | — | ✅ (own unit) | ✅ | ✅ |
+| See a need's purchase fields | — | ✅ (own unit) | ✅ | ✅ |
+| Raise / edit / pause / resume / withdraw a need | — | ✅ (unit may raise) | — | ✅ (unit may raise) |
+| Pledge a donation (optionally from an own Lager row), withdraw an own pledge | ✅ | ✅ | ✅ | ✅ ² |
+| Receive / decline a pledge, record a received donation | — | ✅ (receiving unit) | — | ✅ |
+| See a unit's donations | — | ✅ (own unit) | ✅ | ✅ |
+| See a donation's donor | donor | ✅ (receiving unit) | ✅ | ✅ |
+| Monthly statistics | own totals | ✅ (own unit) | ✅ (all, per donor) | ✅ |
+| Switch the surface on, mark units as raising / receiving | — | — | — | ✅ |
 
 ² An admin may withdraw any unreceived pledge. „Governing leadership" is the Bereichsleiter of the
 governing Bereich (`supply.governing_area_id`), the Organisationsleitung and an admin. Every supply
@@ -1259,20 +1195,20 @@ and not past its end date — made by the governing leadership. Deals are not te
 by its own HB (also after the appointment ended), the governing leadership, bank staff, and the lead and
 Logisticians of the raising unit. Partner notes are returned to HBs and the governing leadership only.
 
-| Action                                                               | Member | HB (active) | Former HB | Log. / Lead of raising unit | Governing leadership | Bank staff | Admin |
-|:---------------------------------------------------------------------|:-------|:------------|:----------|:----------------------------|:---------------------|:-----------|:------|
-| Create / edit a deal, request money, record a delivery               | —      | ✅ (own)     | —         | —                           | —                    | —          | —     |
-| Close the delivery, record the settlement                            | —      | ✅ (own)     | ✅ (own)   | —                           | —                    | —          | —     |
-| Cancel a deal before any money was confirmed                         | —      | ✅ (own)     | ✅ (own)   | —                           | ✅                    | —          | ✅     |
-| Accept / reject a delivery (never one's own)                         | —      | —           | —         | ✅ (own unit)                | ✅                    | —          | ✅     |
-| Read a deal                                                          | —      | ✅ (own)     | ✅ (own)   | ✅ (own unit)                | ✅                    | ✅          | ✅     |
-| Read the partner notes of a deal                                     | —      | ✅           | ✅ (own)   | —                           | ✅                    | —          | ✅     |
-| Create / edit / block / unblock a partner                            | —      | ✅           | —         | —                           | ✅                    | —          | ✅     |
-| Erase an individual partner                                          | —      | —           | —         | —                           | ✅                    | —          | ✅     |
-| Appoint / revoke an HB, set a personal limit                         | —      | —           | —         | —                           | ✅                    | —          | ✅     |
-| Pause / resume purchasing                                            | —      | —           | —         | ✅ (lead, own unit)                | ✅ (also global)      | —          | ✅     |
-| Read the report, CSV and forum text                                  | —      | ✅           | —         | ✅ (own unit)                | ✅                    | ✅          | ✅     |
-| Switch the surface on, set the funding account, limits, risk classes | —      | —           | —         | —                           | —                    | —          | ✅     |
+| Action | Member | HB (active) | Former HB | Log. / Lead of raising unit | Governing leadership | Bank staff | Admin |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| Create / edit a deal, request money, record a delivery | — | ✅ (own) | — | — | — | — | — |
+| Close the delivery, record the settlement | — | ✅ (own) | ✅ (own) | — | — | — | — |
+| Cancel a deal before any money was confirmed | — | ✅ (own) | ✅ (own) | — | ✅ | — | ✅ |
+| Accept / reject a delivery (never one's own) | — | — | — | ✅ (own unit) | ✅ | — | ✅ |
+| Read a deal | — | ✅ (own) | ✅ (own) | ✅ (own unit) | ✅ | ✅ | ✅ |
+| Read the partner notes of a deal | — | ✅ | ✅ (own) | — | ✅ | — | ✅ |
+| Create / edit / block / unblock a partner | — | ✅ | — | — | ✅ | — | ✅ |
+| Erase an individual partner | — | — | — | — | ✅ | — | ✅ |
+| Appoint / revoke an HB, set a personal limit | — | — | — | — | ✅ | — | ✅ |
+| Pause / resume purchasing | — | — | — | ✅ (lead, own unit) | ✅ (also global) | — | ✅ |
+| Read the report, CSV and forum text | — | ✅ | — | ✅ (own unit) | ✅ | ✅ | ✅ |
+| Switch the surface on, set the funding account, limits, risk classes | — | — | — | — | — | — | ✅ |
 
 „Governing leadership" is a Bereichsleiter or Bereichskoordinator of a governing Bereich (the set in
 `purchasing_setting_governing_area`, the Bereich Profit by default; a Bereichsoperator does not govern), the
@@ -1343,7 +1279,7 @@ active unit or sole option preselected.
   Bereichsleitung its Bereich and
   everything below it, an OL member every unit, admins all of them or the pinned one
   (`RequestScopeResolver.currentOversightScope()`, narrower than the
-  membership union of the normal lists). Owners are delivered only as a
+  membership union of the normal lists). Members who opted into global blueprint sharing are also included (REQ-INV-018). Owners are delivered only as a
   display name, never as sub/email.
 
 ### 4.1 Bereichsleitung & Organisationsleitung — cascading responsibility (epic #692)
@@ -1452,24 +1388,24 @@ governing leadership, the report to a delegate, the governing leadership, bank s
 manager (REQ-UI-026), whatever unit is selected (REQ-ORG-032). Its entity search, `GET /quick-access/search` (`isAuthenticated()`, REQ-UI-033), reads the backend read behind each page it opens — missions and operations as their lists show them, materials from the visible catalogue, blueprints from the availability overview, ship types from the unit hangar overview and job orders by number through the order list's scope and the assignee grant (`GET /api/v1/orders/by-number`, `isAuthenticated()`, REQ-ORDERS-048) — so a hit never reveals more than that page. Blueprints are searched, and their prefix offered, only with `canSeeBlueprintOverview`. Its actions follow the same buttons: „Ins Einheitslager
 einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMIN`. Page controllers live under `frontend/.../<domain>/web/`.
 
-| Screen (route)                                                                                                                       | Frontend gate                                                           | Navigation                                                                     |
-|:-------------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------------|:-------------------------------------------------------------------------------|
-| Home, Notifications, Profile (`/`, `/notifications`, `/profile`, `/profile/deletion-request`, `/profile/notification-preferences`, `/me/**`)                              | `isAuthenticated()` (`/` is public, §1)                                 | always                                                                         |
-| Missions, Operations (`/missions/**`, `/operations/**`), mission finance (`/missions/{id}/finance-entries`)                          | `isAuthenticated()`; mission delete `ADMIN`; operation create/edit/payout `MISSION_MANAGER` grant in the owning unit, delete `ADMIN`; frequency writes `MISSION_MANAGER` (pin-aware flag) | always                                                                         |
-| Hangar, both tabs „Meine Schiffe" · „Org-Einheit" (`/hangar`, `/hangar/squadron`), Lager (`/inventory/**`), Raffinerie (`/refinery-orders/**`) | `isAuthenticated()`; Lager wipe `ADMIN`                                 | always                                                                         |
-| Materialbörse (`/materialboerse`)                                                                                                    | `hasRole('KRT_MEMBER')`                                                 | `KRT_MEMBER`                                                                   |
-| Aufträge (`/orders/**`, `/orders/material-demand`, item / material collection)                                                      | `isAuthenticated()`; current contextual authority for the concrete order, participation, promise, fulfillment or unlink | „Aufträge" with its „Materialbedarf" tab if `canViewOrderWorkspace` (a member of any active org unit, a personal editor or a linked aUEC holder; the scopes Meine · Ich bearbeite · Zu bearbeiten · Alle show only permitted orders, REQ-ORDERS-056); „Meine Aufträge" and „Zugewiesene Aufträge" as quick access with `canViewOwnJobOrders` / `canViewAssignedJobOrders`; „Auftrag anlegen" (quick-access action and page button) only with `canCreateJobOrders` |
-| Blueprint-Verfügbarkeit (`/blueprint-overview`)                                                                                      | `isAuthenticated()` (backend `canAccessBlueprintOverview`)              | if `canAccessBlueprintOverview`                                                |
-| Materialien, Material-Übersicht, Profitberechnung (`/materials/**`, `/materials/profit-calculation`)                                | `isAuthenticated()`; profit calculation `KRT_MEMBER`/`ADMIN`             | always                                                                         |
-| Mein Inventar, Meine Blueprints (`/personal-inventory/**`)                                                                           | `isAuthenticated()`                                                     | always, in the personal menu („Persönlich“) of the drawer’s user row           |
-| Star-Citizen-Links (`/sc-links`, REQ-UI-025)                                                                                         | `isAuthenticated()`; read-only                                          | always, as a link in the footer                                              |
-| Leitung (`/organisation/leitung`)                                                                                                    | `@officerSurfaceGate.canOpenLeitung()` (page and every write proxy)     | tab „Leitung" of Meine Einheit, if `canOpenLeitung`                                                                  |
+| Screen (route) | Frontend gate | Navigation |
+|:---|:---|:---|
+| Home, Notifications, Profile (`/`, `/notifications`, `/profile`, `/profile/deletion-request`, `/profile/notification-preferences`, `/me/**`) | `isAuthenticated()` (`/` is public, §1) | always |
+| Missions, Operations (`/missions/**`, `/operations/**`), mission finance (`/missions/{id}/finance-entries`) | `isAuthenticated()`; mission delete `ADMIN`; operation create/edit/payout `MISSION_MANAGER` grant in the owning unit, delete `ADMIN`; frequency writes `MISSION_MANAGER` (pin-aware flag) | always |
+| Hangar, both tabs „Meine Schiffe" · „Org-Einheit" (`/hangar`, `/hangar/squadron`), Lager (`/inventory/**`), Raffinerie (`/refinery-orders/**`) | `isAuthenticated()`; Lager wipe `ADMIN` | always |
+| Materialbörse (`/materialboerse`) | `hasRole('KRT_MEMBER')` | `KRT_MEMBER` |
+| Aufträge (`/orders/**`, `/orders/material-demand`, item / material collection) | `isAuthenticated()`; current contextual authority for the concrete order, participation, promise, fulfillment or unlink | „Aufträge" with its „Materialbedarf" tab if `canViewOrderWorkspace` (a member of any active org unit, a personal editor or a linked aUEC holder; the scopes Meine · Ich bearbeite · Zu bearbeiten · Alle show only permitted orders, REQ-ORDERS-056); „Meine Aufträge" and „Zugewiesene Aufträge" as quick access with `canViewOwnJobOrders` / `canViewAssignedJobOrders`; „Auftrag anlegen" (quick-access action and page button) only with `canCreateJobOrders` |
+| Blueprint-Verfügbarkeit (`/blueprint-overview`) | `isAuthenticated()` (backend `canAccessBlueprintOverview`) | if `canAccessBlueprintOverview` |
+| Materialien, Material-Übersicht, Profitberechnung (`/materials/**`, `/materials/profit-calculation`) | `isAuthenticated()`; profit calculation `KRT_MEMBER`/`ADMIN` | always |
+| Mein Inventar, Meine Blueprints (`/personal-inventory/**`) | `isAuthenticated()` | always, in the personal menu („Persönlich“) of the drawer’s user row |
+| Star-Citizen-Links (`/sc-links`, REQ-UI-025) | `isAuthenticated()`; read-only | always, as a link in the footer |
+| Leitung (`/organisation/leitung`) | `@officerSurfaceGate.canOpenLeitung()` (page and every write proxy) | tab „Leitung" of Meine Einheit, if `canOpenLeitung` |
 | Meine Einheit → Bank (`/org-unit-bank/**`) | member-or-above | link „Meine Einheit" in the Staffel group for `ADMIN`/`LOGISTICIAN`/`MISSION_MANAGER`/`KRT_MEMBER` |
-| Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`)    | `BANK_EMPLOYEE`                                                         | `BANK_EMPLOYEE`                                                                |
-| Berechtigungen (`/bank/grants`)                                                                                                      | `BANK_MANAGEMENT`                                                       | `BANK_MANAGEMENT`                                                              |
-| Mitgliederverwaltung (`/members/**`) and every `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Orte, Materialien, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, P4K-Import, Gegenstände, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin) | `hasRole('ADMIN')`                                                      | `ADMIN`, in the drawer’s administration mode                                   |
-| Schiffsdaten (`/ship-data`)                                                                                                          | page `isAuthenticated()`; every write and the loaner sources `ADMIN`    | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode                                   |
-| Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`)                                                               | `isAuthenticated()`; reached by redirect, not navigation                | —                                                                              |
+| Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`) | `BANK_EMPLOYEE` | `BANK_EMPLOYEE` |
+| Berechtigungen (`/bank/grants`) | `BANK_MANAGEMENT` | `BANK_MANAGEMENT` |
+| Mitgliederverwaltung (`/members/**`) and every `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Orte, Materialien, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, P4K-Import, Gegenstände, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
+| Schiffsdaten (`/ship-data`) | page `isAuthenticated()`; every write and the loaner sources `ADMIN` | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode |
+| Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`) | `isAuthenticated()`; reached by redirect, not navigation | — |
 
 `/ship-data` is the one listed admin screen whose **read** is not admin-gated in the frontend: a
 member who types the URL sees the manufacturer / ship-type visibility table (the same catalogue the

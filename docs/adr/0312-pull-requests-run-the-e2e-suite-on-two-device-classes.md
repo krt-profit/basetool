@@ -3,7 +3,7 @@
 - **Status:** Accepted — amended by [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) (2026-11-30: every cell runs in two shards, so a pull request runs 12 jobs and the nightly run 36, at most 18 at a time)
 - **Date:** 2026-10-23
 - **Deciders:** Repository owner (@greluc)
-- **Related:** spec REQ-UI-009 ([`ui-design-system.md`](../specs/ui-design-system.md)), REQ-XCH-036 · [ADR-0169](0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md), [ADR-0200](0200-e2e-images-are-built-once-per-run-and-shared-as-an-artifact.md) · ADR-0310 (runner budget)
+- **Related:** REQ-OPS-027 · spec REQ-UI-009 ([`ui-design-system.md`](../specs/ui-design-system.md)), REQ-XCH-036 · [ADR-0169](0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md), [ADR-0200](0200-e2e-images-are-built-once-per-run-and-shared-as-an-artifact.md) · ADR-0310 (runner budget)
 
 ## Context
 

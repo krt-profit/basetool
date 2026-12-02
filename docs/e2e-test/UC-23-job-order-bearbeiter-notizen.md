@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                            |
 |----------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-23                                                                                                                                      |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                      |
 | **Testklasse** | [`JobOrderAssigneeNotesE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderAssigneeNotesE2eTest.java) |
 | **Basis-Flow** | [UC-03](UC-03-job-order-anlegen.md)                                                                                                        |

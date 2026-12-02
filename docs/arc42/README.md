@@ -1,7 +1,7 @@
 # Architecture documentation (arc42)
 
-**Doc type:** living spec · **Baseline:** production **as it runs since release 1.26.0
-(2026-11-18)**, on the Podman runtime of the cutover of 2026-09-22 · **Last reviewed:** 2026-11-21
+**Doc type:** living spec · **Baseline:** the production architecture defined in this checkout,
+on the Podman runtime introduced on 2026-09-22.
 
 This folder documents the architecture of the **Profit Basetool** along the
 [arc42](https://arc42.org) template. It is the map, not the territory: where a subject already has

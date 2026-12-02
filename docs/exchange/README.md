@@ -1,9 +1,8 @@
 # Profit Basetool — Exchange API
 
-The Exchange API lets **approved** third-party applications exchange a member's own data with the
-Profit Basetool: their blueprints, their stock, their ships, the anonymous open demand of
-their units, and drafts the member reviews in the browser. It is not a general-purpose API. Every
-client is approved publicly and case by case, and every member decides which client may do what.
+The Exchange API lets **approved** third-party applications sync member data and work with the
+units, job orders and bank accounts the member may access. Each client is approved publicly and
+case by case. Members choose which capabilities to grant.
 
 ## At a glance
 
@@ -11,8 +10,8 @@ client is approved publicly and case by case, and every member decides which cli
 | --- | --- |
 | Base URL | `https://ingest.profit-base.online/exchange/v1` |
 | Sign-in | OAuth 2.0 device authorization grant against `https://profit-base.online/auth/realms/basetool`, public client, no secret — [authentication](authentication.md) |
-| Proof of possession | DPoP (RFC 9449, ES256) on every token request and every call |
-| Formats | JSON Schema 2020-12, served at `https://ingest.profit-base.online/exchange/v1/schemas/<name>.schema.json` |
+| Proof of possession | DPoP (RFC 9449, ES256) on token requests and authenticated exchange calls. The schema and OpenAPI reads are public. |
+| Formats | JSON Schema 2020-12. From the gateway, `GET /exchange/v1/openapi.json` returns the contract and `GET /exchange/v1/schemas/{name}.schema.json` returns a schema. |
 | Reference | [OpenAPI reference](reference/) · [OpenAPI document](reference/exchange-v1.openapi.json) · [schemas](schemas/) |
 | Errors | RFC 9457 problem+json with a stable `code` — [error registry](errors.md) |
 | Versioning | additive within `v1` — [versioning](versioning.md) |
@@ -37,6 +36,11 @@ the registry grants it to the client.
 | `exchange.refinery.read` / `.write` | reading the member's own refinery orders, and creating, updating, picking up, cancelling and deleting them and their goods |
 | `exchange.refinery.store` | booking a picked-up refinery order's yield into stock, and reading the store choices |
 | `exchange.drafts.blueprints` / `.refinery` | staging blueprints or refinery orders for review in the browser |
+| `exchange.bank.read` | reading accessible accounts, bookings, balance series and the member's own requests |
+| `exchange.bank.request` | raising, correcting and cancelling the member's own booking requests |
+| `exchange.bank.queue` | reading the bank-staff queue within the member's bank authority |
+| `exchange.joborders.read` | reading orders the member relates to through their units or as an assignee |
+| `exchange.joborders.write` | reading create options and creating, cancelling, retargeting or commenting on aUEC orders within the member's authority |
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
 
 `catalog/resolve` and `catalog/locations` are open to any exchange scope.

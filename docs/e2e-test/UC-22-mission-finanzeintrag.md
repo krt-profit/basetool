@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                        |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-22                                                                                                                                  |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                  |
 | **Testklasse** | [`MissionFinanceEntryE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MissionFinanceEntryE2eTest.java) |
 

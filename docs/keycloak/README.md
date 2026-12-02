@@ -6,8 +6,9 @@ without ever committing secrets or PII. Last reviewed: 2026-11-21.
 
 ## The realm at a glance
 
-The realm values below are those of the 2026-09-09 snapshot with the hand-corrections listed in
-its `_comment`. Keycloak 26.8.2 (`quay.io/keycloak/keycloak:26.8`, pinned by digest),
+The table lists the first-party clients. The reference captures the 2026-09-09 export with the
+corrections listed in its `_comment`; the provisioner defines the target configuration.
+Keycloak 26.8.2 (`quay.io/keycloak/keycloak:26.8`, pinned by digest),
 serving under `/auth` on the web origin since ADR-0166; in production it runs as the Quadlet unit
 `quadlet/systemd/keycloak.container` (rootless Podman, **read-only root filesystem**, `start`
 without `--import-realm` — the Keycloak database, not `realm-export.json`, is the source of truth).
@@ -16,7 +17,7 @@ without `--import-realm` — the Keycloak database, not `realm-export.json`, is 
 |---------------------------|---------------------------------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `basetool-frontend`       | confidential, authorization code, client secret + PKCE `S256` required | the web app's login (Spring OAuth2 client)                  | [ADR-0001](../adr/0001-frontend-confidential-oauth2-client.md), REQ-SEC-069 |
 | `backend-service`         | confidential, service account   | the backend's user sync and Discord linking (Admin API)                      | [below](#backend-service-service-account-roles-admin-api)                          |
-| `basetool-sc-extractor`   | public, device grant            | the desktop SC Extractor (ingest)                                            | [`INGEST_KEYCLOAK_SETUP.md`](../archive/INGEST_KEYCLOAK_SETUP.md)                          |
+| `basetool-sc-extractor` | public, device grant | the discontinued desktop extractor's Exchange API client | [Approved clients](../legal/approved-clients.md), [realm provisioner](../../scripts/provision-keycloak-realm.py) |
 | `basetool-ingest-gateway` | confidential, service account   | the ingest gateway's own identity towards the backend (ADR-0129)             | [`INGEST_KEYCLOAK_SETUP.md` step 9](../archive/INGEST_KEYCLOAK_SETUP.md)                   |
 | `grafana`                 | confidential, authorization code | Grafana's OAuth login                                                        | set up once by the archived [`MONITORING_ROLLOUT_RUNBOOK.md`](../archive/MONITORING_ROLLOUT_RUNBOOK.md) |
 
@@ -29,8 +30,8 @@ becomes the `login` SPI's default by its `order()`, so no `KC_SPI_LOGIN__PROVIDE
 Keycloak logs `KC-SERVICES0047` for it at start, as for every provider of the JAR. On a Keycloak
 upgrade, re-check the classes it extends and render one device consent page (the sandbox smoke test
 does). The login and account theme is
-`krt-theme` from `keycloak-theme/`. Realm hardening and its per-step status:
-[`KEYCLOAK_HARDENING_RUNBOOK.md`](../archive/KEYCLOAK_HARDENING_RUNBOOK.md).
+`krt-theme` from `keycloak-theme/`. The archived [hardening runbook](../archive/KEYCLOAK_HARDENING_RUNBOOK.md)
+records the rollout. The [hardening script](../../scripts/harden-keycloak-realm.py) defines the managed flows.
 
 Three scripts read a realm without changing it: `scripts/keycloak-realm-fingerprint.sh` prints a
 secret-free identity list of the realm's database (clients, roles, flows, mappers) to `diff` two
@@ -75,26 +76,42 @@ it is no realm default client scope. It gives `basetool-frontend` the `amr` mapp
 (`oidc-amr-mapper`, access token only), which names a login's second factor once hardening step 11
 has marked every OTP Form with the reference `otp` (REQ-SEC-082; order on production and testing:
 [`deployment.md` → *Admin OTP in the access token*](../deployment.md#admin-otp-in-the-access-token-amr)).
-Procedure:
-[`INGEST_KEYCLOAK_SETUP.md` → *New or out-of-date realm*](../archive/INGEST_KEYCLOAK_SETUP.md#new-or-out-of-date-realm-run-the-provisioner);
-the kcadm session it needs on production: [below](#runbook--a-kcadm-session-on-the-production-container).
+
+## Provision a realm
+
+Use the [provisioner](../../scripts/provision-keycloak-realm.py) from the release being deployed.
+The [archived rollout](../archive/INGEST_KEYCLOAK_SETUP.md) records the original setup.
+
+1. Rehearse on the testing realm. Use the script with its sibling `keycloak_kcadm.py` and
+   `keycloak/` directory, which holds the session settings and the approved external-client list.
+   Use the target environment's web origin and realm. Pass `--grafana-origin` to manage Grafana
+   and `--seed-client` only for the testing host.
+2. Open the [kcadm session](#runbook--a-kcadm-session-on-the-production-container) using the
+   temporary provisioning account with `manage-clients`, `manage-realm` and the default
+   `kc-admin-api` scope. Keep the frontend confidential in production. A switch from public to
+   confidential requires the matching `KEYCLOAK_FRONTEND_CLIENT_SECRET` in the operator's
+   environment. Review [host access](../agents/production-host-access.md) before acting on production.
+3. Run the command in step 3 of the session example below without `--apply`. Read the entire
+   plan, including withdrawals and manual actions. Exit 2 means changes are planned. Exit 1 means
+   an error. Exit 3 requires a manual service-account role check or change.
+4. After the review, repeat with the same arguments and `--apply`. Each production write,
+   including session setup and cleanup, needs the owner's approval for that action. Apply
+   re-reads the realm. Resolve any reported manual roles in the Admin Console and run the dry
+   check again. Exit 0 with no changes or manual actions is the completion check. For newly
+   created confidential clients, configure the secrets in the environment variables named in the
+   report. Remove the session file and provisioning identity as described below.
 
 ## Files
 
 - [`realm-config.reference.json`](realm-config.reference.json) — a **sanitized reference** of the
   prod `basetool` realm. It is **not** an importable realm dump and **must not** be used to provision a
   realm directly. It captures the configuration that matters for this codebase (token/session
-  lifetimes, the application clients, the `extractor-ingest` audience scope and the
-  extractor-exclusive `extractor-ingest-only` scope behind the ingest client-identity gate, roles,
-  security headers) and nothing else.
+  lifetimes, application clients, role and scope mappings, and security headers) from the snapshot.
 
-  > **Do not merge the two ingest scopes.** `extractor-ingest` is a **default scope on both**
-  > `basetool-frontend` and `basetool-sc-extractor` and carries `include.in.token.scope: false`;
-  > `extractor-ingest-only` is assigned to the extractor **alone** and emits its name into the
-  > `scope` claim. That separation is exactly what lets the gateway tell an extractor token from a
-  > browser session token (`REQ-INGEST-011`) — putting the `basetool-ingest` audience on the shared
-  > scope, or assigning the exclusive scope to the frontend, silently disables the gate. See
-  > [`INGEST_KEYCLOAK_SETUP.md` step 7a](../archive/INGEST_KEYCLOAK_SETUP.md).
+  The snapshot predates the extractor's move to the Exchange API. The provisioner gives
+  `basetool-sc-extractor` only `basic` by default, offers its approved exchange scopes and
+  `offline_access` on request, and withholds both legacy ingest scopes. See
+  [the provisioner](../../scripts/provision-keycloak-realm.py) and [the desktop ingest spec](../specs/desktop-ingest.md).
 
 The throwaway **test** realm used by the Playwright e2e suite lives elsewhere, at
 [`frontend/src/e2e/resources/realm-export.e2e.json`](../../frontend/src/e2e/resources/realm-export.e2e.json).
@@ -125,7 +142,8 @@ not hand-edit the output, and do not cross-contaminate it with this reference.
 
 ## Provenance & sanitization
 
-`realm-config.reference.json` is **generated**, not hand-edited. Refresh it with:
+Generate a sanitized `realm-config.reference.json` from an export with the command below.
+The committed reference's `_comment` records subsequent corrections.
 
 ```bash
 # 1. Export the basetool realm from the Admin Console into a file OUTSIDE the repository
@@ -134,18 +152,10 @@ python scripts/sanitize-realm-export.py RAW_EXPORT.json docs/keycloak/realm-conf
 # 3. Delete the raw export
 ```
 
-Automating this is the point. The previous file was a hand-curated subset from **2026-06-18**, and
-by August it had drifted far enough that two security documents contradicted the code (2026-08-17
-audit). A generated snapshot refreshes in seconds, so it stays true; it is also fuller than the old
-curated subset — more noise in exchange for no drift.
-
-**What the snapshot deliberately does not carry.** `DROP_SECTIONS` removes `users`, `components`,
-`keys`, `authenticationFlows`, `authenticatorConfig`, `requiredActions`, `clientScopeMappings`,
-`groups` and `federatedUsers`. The three after `keys` matter to a reader of
-the hardening runbook: **an authentication flow built by hand in the Console is not recorded here**,
-so the conditional-OTP sub-flow of WP-K2 step 11 exists in exactly one place. Keeping them would
-mean establishing first that `authenticatorConfig` carries nothing sensitive — this realm's
-`discord-guild-role-gate` has configuration of its own — which is a decision, not a flag flip.
+The sanitizer's `DROP_SECTIONS` excludes users and federated users, groups, components, keys,
+authentication flows, authenticator configuration, required actions and client scope mappings.
+In particular, the reference cannot establish which OTP flow is active. The intended flow is
+defined by the [hardening script](../../scripts/harden-keycloak-realm.py).
 
 **`scopeMappings` are kept since 2026-09-28** (owner decision). They name only client scopes,
 clients and realm roles — which client scope or client may put which realm role into a token — and
@@ -157,13 +167,10 @@ scope mapped the role all along, and what it lacked was the `offline_access` com
 next regeneration brings every entry. `scripts/sanitize-realm-export.py --selftest` (in
 `repo-lint.yml`) pins what is kept and dropped.
 
-**Current snapshot: 2026-09-09**, still a sanitized reference and still **not** importable, taken
-mid-procedure during WP-K2. It therefore records an
-intermediate state: steps 1 and 3–10 of the hardening runbook are applied, step 11 is not, and steps
-2 and 12 are open decisions. It also contains `basetool-provisioner` — the short-lived provisioning
-client the procedure creates and deletes — which is an artifact of the export's timing and **not**
-part of the realm's intended shape. Regenerate once the procedure is finished and that client is
-gone.
+The source export was taken mid-procedure on 2026-09-09. It included the temporary
+`basetool-provisioner` client. The committed reference omits that client. For current
+provisioning and hardening use the [realm provisioner](../../scripts/provision-keycloak-realm.py)
+and [hardening script](../../scripts/harden-keycloak-realm.py).
 
 The script strips or replaces the following — **never commit any of them**:
 
@@ -264,14 +271,9 @@ since RFC 9700 requires public-client refresh tokens to be either rotated or bou
 inside the Keycloak container. Run them against a **test realm first**; production only after that
 reads clean.
 
-**Three things about kcadm on the production container that cost a procedure attempt if assumed.**
-Production Keycloak serves **HTTPS only on 18443** (`--http-enabled=false`), so the usual
-`http://localhost:8080` answers `Connection refused` — there is no cleartext listener anywhere. And
-because the connector uses the shared **self-signed** `keystore.p12`, kcadm rejects the connection
-with a PKIX path error until a truststore is configured; the keystore itself serves as one. Both
-were verified against a Keycloak 26.7 started with the production command line and a throwaway
-keystore (2026-08-17). `KC_HOSTNAME_STRICT=true` does **not** interfere — `https://localhost:18443`
-and `https://keycloak:18443` both authenticate.
+The production connector listens on HTTPS port 18443. Configure kcadm to trust its
+per-service certificate before signing in. The session example uses the mounted Keycloak keystore;
+the CA-only internal truststore is described after the example.
 
 And since the rootless-Podman cutover (2026-09-22) the container belongs to the service user `basetool`
 and runs with a **read-only root filesystem**, so kcadm cannot write its default session file
@@ -306,12 +308,11 @@ sudo -u basetool podman exec -it keycloak /opt/keycloak/bin/kcadm.sh config trus
 sudo -u basetool podman exec -it keycloak /opt/keycloak/bin/kcadm.sh config credentials \
     --server https://localhost:18443/auth --realm basetool --client basetool-provisioner --config "$KCCFG"
 
-# 3. the script's dry run, then its apply — the full argument list is in the procedure linked
-#    under "One script writes the whole Basetool-owned part of a realm" above
-python3 provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
+# 3. Set KC_SCRIPTS to the absolute directory holding the staged release scripts.
+python3 "${KC_SCRIPTS:?set the release scripts directory}/provision-keycloak-realm.py" \
+    --realm basetool --public-origin https://profit-base.online \
     --kcadm-command "$KCADM" --frontend-client confidential
-python3 provision-keycloak-realm.py --realm basetool --public-origin https://profit-base.online \
-    --kcadm-command "$KCADM" --frontend-client confidential --apply
+# After review and approval, repeat the same command with --apply.
 
 # 4. clean up: kcadm.config stores the truststore password AND a token in cleartext.
 sudo -u basetool podman exec keycloak rm -f "$KCCFG"
@@ -447,24 +448,15 @@ that step (`docs/agents/production-host-access.md`).
   web client's tokens; the client withholds the `roles` scope, and the only application role left
   in the realm is `Admin`, the admin-OTP marker the Basetool never reads (ADR-0355 *Amendment 3*). Deliberately not a hardening step: narrowing it belongs to ADR-0001's
   confidential-client migration.
-- **`basetool-sc-extractor` carries an unused authorization-code flow** (`standardFlowEnabled:
-  true`, loopback redirect wildcards, no PKCE) — the extractor uses only the device grant. The
-  hardening runbook's thirteenth item. **Off, redirect URIs removed** — together with the
-  frontend's `http://frontend:18081` pair (ADR-0202 amendment 1; the third entry, both ingest
-  scopes on `basetool-android`, went with that client in #2674).
-  `scripts/provision-keycloak-realm.py` removes both and has applied this to production.
-  `realm-config.reference.json` carries the target shape as a hand-correction named in its
-  `_comment`; a regeneration from an export replaces it.
-- **`basetool-provisioner` is in the 2026-09-09 snapshot** — an artifact of exporting mid-procedure;
-  it goes when WP-K2 finishes, and the snapshot is regenerated then.
 
-The remaining open hardening steps (2, 11, 12) are tracked in the
-[hardening runbook's status table](../archive/KEYCLOAK_HARDENING_RUNBOOK.md#status).
+The [archived hardening status table](../archive/KEYCLOAK_HARDENING_RUNBOOK.md#status) records
+the state at the time of the rollout. For the current OTP setup and its verification see
+[Admin OTP in the access token](../deployment.md#admin-otp-in-the-access-token-amr).
 
 ## Resolved
 
-- **`fullScopeAllowed: false` on `basetool-sc-extractor` (by 2026-09-09).** Hardening step 8; the
-  extractor's tokens carry only its mapped realm roles.
+- The provisioner sets `fullScopeAllowed: false` on `basetool-sc-extractor`, enables the device
+  grant and removes the unused standard flow and loopback redirects.
 - **ROPC disabled on `basetool-frontend` (2026-06-18).** `directAccessGrantsEnabled` is now `false`
   on the frontend client (it used the browser authorization-code flow anyway), so the
   password can never traverse a direct-access (resource-owner-password) grant. The e2e test realm

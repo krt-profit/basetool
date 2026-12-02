@@ -23,7 +23,8 @@ before adding a class, a package or a dependency between modules (ADR-0231, REQ-
   class**; they own an SPI the domain implements. A live-sync room the backend publishes into must
   exist in the frontend's `LiveSyncTopicClass` (`LiveSyncTopicRegistryParityTest`).
 - **A Spring Data fragment `Impl` lies beside its interface** (`RepositoryFragmentPlacementTest`).
-- **No field is `@Autowired`**, except a MapStruct abstract mapper's package-private setter.
+- **Use constructor injection.** A MapStruct abstract mapper receives collaborators through a
+  package-private `@Autowired` setter. Fields never carry `@Autowired`.
 - **A new module package gets its Spring Modulith declarations in the same PR** (REQ-MOD-006):
   `@ApplicationModule(allowedDependencies = …)`, `@NamedInterface("api")` on `api` and every package
   below it, the entry in `ModularityTest.DECLARED_MODULES`.
@@ -51,7 +52,8 @@ check, bulk update or find-or-create.** The rules it holds:
   `StockLotWritePlans` or `PoolEntryCommands.lockLots`. Follow the
   [common resource order](../docs/agents/backend-concurrency.md) (ADR-0229/0360).
 - **`…WithinTransaction` pattern** for an intra-transaction call on the same entity
-  (`@Transactional(propagation = MANDATORY)`, no own `save()`/`flush()`).
+  (`@Transactional(propagation = MANDATORY)`): pass the managed entity and rely on dirty
+  checking. Flush pending changes before a subsequent lock query when ordering requires it.
 - **Never run a `clearAutomatically` bulk update inside a loop** over items of one aggregate;
   collect the ids and run it once after the loop.
 - **Find-or-create races retry in a fresh `REQUIRES_NEW` transaction** through a self-proxy, with a

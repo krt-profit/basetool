@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-34  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`OperationWritesInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OperationWritesInPlaceE2eTest.java) · [`OperationLiveSyncE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OperationLiveSyncE2eTest.java) · [`OperationMissionCrossPublishLiveSyncE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OperationMissionCrossPublishLiveSyncE2eTest.java) |
 | **Spec**       | [`frontend-ajax-mutations.md`](../specs/frontend-ajax-mutations.md) (REQ-FE-001/-015) · [ADR-0094](../adr/0094-tool-wide-topic-room-live-sync-relay.md) |

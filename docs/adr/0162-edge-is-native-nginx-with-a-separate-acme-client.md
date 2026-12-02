@@ -49,6 +49,10 @@ An evaluation of Caddy was carried out with a sibling homelab that migrated NPM 
 2026-09-12 and answered from measurement. Their findings are recorded in the Consequences below;
 their own recommendation was *not* to copy them for a publicly exposed edge with real user data.
 
+The migration also exposed a REQ-SEC-011 header inheritance error on the former API vhost:
+`location /` set its own `proxy_set_header` directives, preventing nginx from inheriting the
+five `X-Forwarded-*` overwrites at server level.
+
 ## Decision
 
 **The edge becomes native nginx, its entire configuration lives in this repository, and ACME moves

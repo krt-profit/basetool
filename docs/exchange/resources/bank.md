@@ -11,9 +11,8 @@ decides every call anew from the member's bank roles, memberships and grants, so
 hides an account at once. An administrator sees through a client only what their bank roles,
 grants and memberships give them, never the whole bank.
 
-The read-only [bank-staff queue](#staff-queue) lies under its own scope `exchange.bank.queue`. The
-scope `exchange.bank.request` (raising, correcting and cancelling the member's own requests) exists;
-its routes are not published yet.
+The read-only [bank-staff queue](#staff-queue) requires `exchange.bank.queue`. A client with
+`exchange.bank.request` can [raise, correct and cancel the member's own requests](#raising-correcting-and-cancelling-a-request).
 
 ## Retention
 
@@ -238,7 +237,7 @@ A deposit of 250 000 aUEC into the account `11111111-…`:
 The answer is `201` with only the request's id, status, version and amount:
 
 ```json
-{ "id": "33333333-4444-4555-8666-777777777777", "status": "PENDING", "version": 0, "amount": 15000 }
+{ "id": "33333333-4444-4555-8666-777777777777", "status": "PENDING", "version": 0, "amount": 250000 }
 ```
 
 Read the rest — the approval need, the accounts — from the [own requests](#own-requests), where the

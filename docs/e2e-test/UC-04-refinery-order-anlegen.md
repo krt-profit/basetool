@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                        |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-04                                                                                                                                  |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                  |
 | **Testklasse** | [`RefineryOrderCreateE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RefineryOrderCreateE2eTest.java) |
 

@@ -11,8 +11,9 @@ Keycloak is the only identity provider; the applications never handle a credenti
 an OAuth2 **resource server**, the frontend an OAuth2 **client**. Authorisation is centralised on
 `@PreAuthorize` so the permission model can be read off the code, and ArchUnit tests enforce the
 invariants that keep it that way. The four application roles are assigned in the Basetool and held
-in `user_roles` with a per-user role-set counter; the backend and the frontend read them from there
-alone, and Keycloak keeps authentication and holds none of them (REQ-SEC-088, ADR-0355). The
+in `user_roles` with a per-user role-set counter. The backend derives authorities from those roles
+and org-unit memberships. The frontend refreshes its roles from the backend. Keycloak authenticates
+the member and uses a synchronised `Admin` realm role to prompt for OTP (REQ-SEC-088, ADR-0355). The
 stored `Admin` confers only to a token whose `amr` claim attests the OTP step, which ties the one
 role Keycloak's flows guard to what the login actually proved (REQ-SEC-082, ADR-0427). The
 ArchUnit tests select by role and class literal rather than by package or name, assert a selection
@@ -35,7 +36,7 @@ one code path with their own refusal order
 ([ADR-0408](../adr/0408-job-order-commands-take-the-writer-rule-the-read-check-and-the-actor-as-parameters.md),
 [REQ-OXCH-005](../specs/orders-exchange.md#req-oxch-005--shared-rules-of-the-job-order-writes)).
 
-Beyond roles there are three mechanisms that are easy to miss:
+Related access controls include the following.
 
 - **Contextual grants** — LOGISTICIAN and MISSION_MANAGER rights, and SK-lead grants, depend on the
   caller's relationship to the object, not only on an application role.

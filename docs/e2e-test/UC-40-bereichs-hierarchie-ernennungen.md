@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-40  |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`OrgHierarchyVisibilityMatrixE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrgHierarchyVisibilityMatrixE2eTest.java) · [`RoleAppointmentMatrixE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RoleAppointmentMatrixE2eTest.java) · [`OfficerReachCrossUnitE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OfficerReachCrossUnitE2eTest.java) |
 | **Spec**       | [`org-unit-tenancy.md`](../specs/org-unit-tenancy.md) (REQ-ORG-004/-015/-016/-017) · [`role-model.md`](../specs/role-model.md) (REQ-ROLE-004) · [`security-and-access.md`](../specs/security-and-access.md) (REQ-SEC-065) |

@@ -117,13 +117,13 @@ command against the host.** In short:
 ## Architecture
 
 - **`backend`** — REST API only. A modular monolith: one package per domain (`orgunit`, `identity`, `mission`, `inventory`, …) with `api` (what other modules use), `internal` and `web` (controllers); the domain map and the Modulith declarations fix who may depend on whom ([`docs/specs/module-boundaries.md`](docs/specs/module-boundaries.md)). Inside a module the layers are `web` → `internal` services → repositories → JPA entities, with `dto` records and MapStruct mappers.
-- **`frontend`** — Thymeleaf server-rendered UI that calls the backend via WebClient. No business logic of its own; `kernel.backend.BackendApiClient` is the single seam. Persistent state across frontend restarts goes in Redis (Spring Session).
-- **`ingest`** — the internet-facing gateway the desktop SC extractor posts to; owns no database and relays to the backend over the internal network ([`docs/specs/desktop-ingest.md`](docs/specs/desktop-ingest.md), `REQ-INGEST-*`).
+- **`frontend`** — Thymeleaf server-rendered UI that calls the backend via WebClient. No business logic of its own; typed domain clients use `kernel.backend.BackendApiClient` for ordinary requests. The notification stream and live-sync probe use `BackendSideChannels`. Persistent state across frontend restarts goes in Redis (Spring Session).
+- **`ingest`** — the internet-facing Exchange gateway for approved clients, including VerseKit. It owns no database and relays to the backend over the internal network. The [Exchange specification](docs/specs/external-exchange.md) defines the client contract; the [ingest specification](docs/specs/desktop-ingest.md) covers gateway concerns and the retired SC Extractor routes.
 - **`keycloak-spi`** — Keycloak provider JAR (Discord federation + the first-login membership gate); a plain library compiled against the Keycloak SPIs, emitting Java-21 bytecode, logging through `@JBossLog`.
 - **`keycloak-theme`** — the Keycloak login/account theme (FreeMarker, not a Gradle module).
 - **`logging-support`** — the one `LogSafe` + PII-masking layout/encoder; a plain library the three apps ship (ADR-0205). Log hygiene only — never domain code.
 - **`technical-support`** — shared normalization and observation-privacy algorithms (ADR-0366). Application bean and security wiring stays in each app.
-- **`test-support`** — test-only helpers shared by the backend and frontend anonymous-surface sweeps; never on a runtime classpath.
+- **`test-support`** — shared test fixtures and checks for routing, Exchange relay parity, test contexts and infrastructure. Applications use it only on test classpaths.
 
 The frontend never talks to PostgreSQL or Keycloak Admin API directly. The backend never serves HTML.
 
@@ -135,13 +135,13 @@ Canonical homes: security and access control —
 N+1); API conventions — [`api-conventions.md`](docs/specs/api-conventions.md) (`REQ-API-*`);
 logging — [`observability.md`](docs/specs/observability.md) (**never log names, emails or tokens**).
 
-**Type-safe configuration** — relevant `application-*.yml` settings live in `@ConfigurationProperties` classes with `@Validated` (Keycloak URIs, backend URLs, limits). Constraints: `@NotBlank`, `@URL`, `@Min`/`@Max`. Test misconfiguration during startup (`test` profile). See `*Properties` classes under `config/`. The frontend's WebClient / Resilience4j / Reactor context-propagation rules are in [`frontend/AGENTS.md`](frontend/AGENTS.md).
+**Type-safe configuration** — relevant `application-*.yml` settings live in `@ConfigurationProperties` classes with `@Validated` (Keycloak URIs, backend URLs, limits). Constraints: `@NotBlank`, `@URL`, `@Min`/`@Max`. Test misconfiguration during startup (`test` profile). Find `*Properties` in the owning module or the app's configuration package. The frontend's WebClient / Resilience4j / Reactor context-propagation rules are in [`frontend/AGENTS.md`](frontend/AGENTS.md).
 
 ### Concurrency — read before touching multi-step transactions
 
-- **Optimistic locking via `@Version`** — every write DTO carries the `version` field; the frontend
-  echoes it back; a concurrent modification is `ObjectOptimisticLockingFailureException` → HTTP 409.
-  Don't strip the version from DTOs to "make it simpler."
+- **Optimistic locking.** Every edit based on a snapshot echoes the observed entity or section
+  version. The backend rejects a stale write with HTTP 409. The concurrency rules below cover
+  explicitly last-writer-wins operations such as the payout-status toggle.
 - **Lock as fine-grained as the data allows.** Every part of the frontend must be locked as narrowly as possible: an edit to one part of a screen must **not** 409 a concurrent edit to an unrelated part. Prefer the smallest optimistic-lock scope an aggregate's parts can carry — split a large aggregate's single coarse lock into **independent per-section version counters**, each bumped and echoed on its own, so editing one section never collides with a concurrent edit of another. Each form / fragment should write the smallest entity that owns the data it touches rather than re-saving the whole aggregate. A coarse, screen-wide lock that forces unrelated concurrent edits to collide is a defect, not a simplification.
 
 The backend landmines (the `kernel.OptimisticLock` family, `Mission`'s section counters, bulk
@@ -151,7 +151,7 @@ multi-step transaction**. The frontend half is in [`frontend/AGENTS.md`](fronten
 
 ## i18n
 
-- **Every** user-visible string comes from `messages.properties` (`messages_de.properties` / `messages_en.properties`). No exceptions — labels, buttons, tooltips, error messages, flash messages, alerts, placeholders, titles. No hardcoded text in HTML, JS, or Java. Translation keys for the personal-inventory feature live under `personalInventory.*` and `admin.personalInventory.*`.
+- Keep **every** UI string in the German and English message bundles. The frontend build generates its default `messages.properties` from `messages_de.properties`. No exceptions — labels, buttons, tooltips, error messages, flash messages, alerts, placeholders, titles. No hardcoded text in HTML, JS, or Java. Translation keys for the personal-inventory feature live under `personalInventory.*` and `admin.personalInventory.*`.
 - **In `.properties` files**, German umlauts (`ä ö ü Ä Ö Ü ß`) MUST be encoded as `\uXXXX` (e.g. `\u00e4` for `ä`).
 - **In Markdown files** (`CHANGELOG.md`, `changelog.d/*.md`, `README.md`, …), German umlauts MUST be literal UTF-8 characters. Never use `\uXXXX` outside `.properties`.
 

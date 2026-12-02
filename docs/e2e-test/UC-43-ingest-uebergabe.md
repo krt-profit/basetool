@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                  |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-43                                                                                                                            |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`                                                                                                                            |
 | **Testklasse** | [`IngestHandoffE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/IngestHandoffE2eTest.java)       |
 | **Spec**       | [`desktop-ingest.md`](../specs/desktop-ingest.md) (REQ-INGEST-003/-004) · Basis-Flow [UC-24](UC-24-refinery-import-extract.md)   |

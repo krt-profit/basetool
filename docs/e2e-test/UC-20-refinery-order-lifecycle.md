@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                              |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-20                                                                                                                                        |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                        |
 | **Testklasse** | [`RefineryOrderLifecycleE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RefineryOrderLifecycleE2eTest.java) · [`RefineryOrderLiveSyncE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RefineryOrderLiveSyncE2eTest.java) |
 

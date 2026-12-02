@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-50  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`DashboardE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DashboardE2eTest.java) · [`DashboardSupplyNeedsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DashboardSupplyNeedsE2eTest.java) · [`AdminDashboardE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AdminDashboardE2eTest.java) |
 | **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-034) · [`supply.md`](../specs/supply.md) |

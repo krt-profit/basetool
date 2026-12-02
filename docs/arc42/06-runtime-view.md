@@ -86,9 +86,9 @@ list section refreshes while open editors retain their inputs and saved revision
 An installed PWA is the frontend in its own window and takes the same `/ws/sync` door as any other
 tab; there is no second door (ADR-0274). Design: ADR-0094.
 
-## 6.5 The desktop extractor sends a refinery order
+## 6.5 An exchange client sends a refinery draft
 
-1. The extractor, holding a sender-constrained (DPoP) token for the member, `POST`s the order as a
+1. The approved client, holding a sender-constrained (DPoP) token for the member, `POST`s the order as a
    draft to `ingest.profit-base.online/exchange/v1/me/drafts/refinery-orders` (or
    `…/drafts/blueprints`).
 2. The **ingest** gateway checks the token and its proof, the client registry and the draft
@@ -97,13 +97,13 @@ tab; there is no second door (ADR-0274). Design: ADR-0094.
 3. It relays to the backend's exchange layer over the internal network under **its own**
    service-account token, naming the member in an on-behalf-of header; the member's bound token
    stops at the gateway. If the backend refuses that token (`401`/`403`), the fault is the
-   gateway's, not the member's: the extractor gets `502 BACKEND_RELAY_FAILED`.
+   gateway's, not the member's: the client gets `502 BACKEND_RELAY_FAILED`.
 4. The backend matches the payload and returns a **draft**. Ingest stages it in Redis for a single
-   browser pickup and answers with the review URL the extractor opens.
+   browser pickup and answers with the review URL the client opens.
 5. The member reviews the pre-filled form and saves it through the **ordinary** create path — so the
    draft route cannot bypass a validation, a permission check or an audit event.
 
-The backend is never exposed to the extractor directly. That is the entire reason this module is
+The client reaches the backend only through ingest. That is the entire reason this module is
 its own deployable. Specification: [`desktop-ingest.md`](../specs/desktop-ingest.md) and
 REQ-XCH-019. *Until 2026-09-28 the extractor posted to the gateway's own `/v1/refinery-extract` and
 `/v1/blueprint-preview`, behind a client allowlist; both are removed (REQ-XCH-033).*

@@ -84,8 +84,9 @@ name (REQ-FE-034); a move is a `git mv` plus a rewrite of every reference.
 Read [`docs/agents/frontend-backend-calls.md`](../docs/agents/frontend-backend-calls.md) before
 adding a backend call or a `ThreadLocal` an outbound call needs. Its rules: only `WebClientConfig`
 builds a `WebClient` (REQ-FE-029); a controller calls the backend only through its domain's typed
-`<Domain>BackendClient`; runtime values go into a URI as template variables (REQ-SEC-051);
-Resilience4j wraps every `webClient` call; **every new `ThreadLocal` an exchange filter needs gets a
+`<Domain>BackendClient`. Use URI template variables for runtime values (REQ-SEC-051).
+Resilience4j wraps calls through `webClient` and `termsDocumentClient`. The notification stream
+and live-sync probe use dedicated clients in `BackendSideChannels`. **Every new `ThreadLocal` an exchange filter needs gets a
 `ThreadLocalAccessor` in `ReactorContextPropagationConfig`**. Test error paths with
 `MockWebServer` / WireMock.
 

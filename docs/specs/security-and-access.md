@@ -22,8 +22,7 @@ read/write is isolated to the calling user unless the caller is privileged.
 > decision (see the renumbering table in [`INDEX.md`](INDEX.md)). **REQ-SEC-054** was never
 > allocated. **REQ-SEC-085** is specified in
 > [`aggregate-edit-modules.md`](aggregate-edit-modules.md) (the edit module authorises an edit on
-> the loaded aggregate). The next free id is **REQ-SEC-084**,
-> and after it **REQ-SEC-086** — re-check `origin/main` and open PRs before claiming one.
+> the loaded aggregate). Allocate new IDs using the [registry convention](INDEX.md#2-requirement-ids-traceability-anchors).
 > Requirements are grouped by subject, not strictly by number.
 
 ### REQ-SEC-001 — OIDC topology
@@ -1824,6 +1823,46 @@ minted when absent) · **Code:** `SessionCookieSerializerConfig`,
 
 ### REQ-SEC-027 — Approved client software is a contractual obligation, not only a gate
 
+**Owner-approved amendment, 2026-12-01.** The terms describe the [Exchange contract](external-exchange.md)
+and its existing access controls. The following applies in both languages.
+
+- **Admission (§§ 1.2, 3.1 and 3.4).** Internal use is for adult members of DAS KARTELL. The operator
+  decides admission. New regular accounts require approval. An external participant whom a member
+  records for a mission has no guest access through that entry. See REQ-SEC-052/-053,
+  [REQ-SEC-016/-017](discord-integration.md) and [ADR-0159](../adr/0159-the-basetool-has-no-anonymous-or-guest-surface.md).
+- **Platform (§ 4.1.5).** The web interface belongs to the platform, including when installed as
+  a PWA. ADR-0268 retired the Android application. External clients, including the operator's own,
+  require separate public approval for their capabilities.
+- **Access (§§ 4.2.1–2).** Each operation requires the operator's approval for the client and the
+  member's consent to that capability. The acting member's role, unit relationship and the
+  resource-specific access rules limit what it can read or change. Alongside the member's own
+  data, the basic demand and shared-stock feeds return aggregates without names or free text.
+  Additional capabilities can expose the names of the member's direct units, and, for the relevant
+  unit's Logisticians, individual orders with the requester and comment or stock entries with
+  holder, pseudonymous reference and note. Shared-stock changes require their own write authority
+  (REQ-XCH-042…048).
+- **Bank and job orders.** Within their separate capabilities, clients may read authorised account
+  and booking data, manage the member's own booking requests and show the queue to eligible bank
+  staff or approvers. A client cannot execute a bank booking. It may show job orders admitted by the
+  Exchange's narrower unit or assignee rules, with authorised comments and assignees, and perform
+  only the explicitly permitted order writes. Each field and action follows the [bank](bank-exchange.md)
+  or [job-order](orders-exchange.md) projection. The terms may refer to section 13 of the privacy
+  notice for the fields and protections.
+- **Name withholding.** From the next request, the profile setting withholds the member's
+  structured identifying fields where the resource supports it. Examples include stock-holder
+  names, references and notes, roster and assignee entries, and names in bank bookings and requests.
+  The underlying records can remain visible. A requester or comment typed as free text is a
+  separate field (REQ-XCH-044/-047, REQ-BXCH-007, REQ-OXCH-002).
+- **Disconnect and undo (§§ 4.2.3–4).** Disconnecting an installation or the client takes effect
+  on its next request. The 90-day undo under *Connected applications* covers journalled blueprint,
+  stock, ship, loaner, shared-stock and refinery-order changes. It skips and reports entries
+  changed afterwards or otherwise ineligible. A reduced or removed Material Exchange offer and
+  a deleted ship's mission-unit assignments are not restored. Bank booking requests and job-order
+  writes follow their own correction or cancellation paths and have no Exchange undo. A patch
+  home-location choice likewise has no undo; later corrections use ordinary rebookings.
+  Extensive deletions subject to the bulk-change guard require browser confirmation
+  (REQ-XCH-008/-021/-022/-046/-056, REQ-OXCH-005, REQ-PATCH-022).
+
 (REQ-SEC-026 — linking a pending Discord registration onto an existing account — is carried by
 [`discord-integration.md`](discord-integration.md); this requirement continues the series at the
 next free number.)
@@ -1839,7 +1878,7 @@ no-reason clause of terms section 8, which reads as arbitrary rather than as a n
 Terms section 4 now carries the obligation as its own bullet (`terms.list_4_1_5`), and it is
 deliberately **broader than the ingest path**: it names the platform's interfaces generally — "in
 particular the ingest interface and the HTTP APIs" — so the next interface inherits it without a
-terms amendment. Three properties are load-bearing and must survive any rewording:
+terms amendment. The following properties apply to any rewording.
 
 - **Develop, distribute *and* use are all covered.** Prohibiting only "use" leaves the author of an
   unapproved client untouched while their users carry the breach.
@@ -1848,36 +1887,24 @@ terms amendment. Three properties are load-bearing and must survive any rewordin
   account. The bullet says so explicitly.
 - **Approval is operator-granted, in text form — the entry in the public list — and revocable.**
   Approval by conduct (a tolerated client) or by a third party would hollow out the allowlist that
-  [`desktop-ingest.md`](desktop-ingest.md) REQ-INGEST-011 enforces technically.
+  the exchange registry enforces (REQ-XCH-002, REQ-XCH-003).
 - **What needs approval is defined, not excepted.** Client software is every program that reaches
-  the interfaces and is not part of the platform; the web interface and the Android app are part of
-  it. An exception for „the operator's own applications" was drafted and rejected (owner decision
-  2026-09-28, #2092): it would let a program of the operator's reach the interfaces with nothing on
-  the public record, so the SC Extractor is listed like any other client.
+  the interfaces from outside the platform. The web interface, including its installed PWA,
+  belongs to the platform. The rule also covers software published by the operator. The public
+  list retains the discontinued SC Extractor's approval.
 
-**Since the exchange go-live on 2026-09-28 (epic #2078, #2092) the clause says what client software
-is, how approval is given, and what an approved client may do.** `terms.list_4_1_5` defines client
-software as any software that reaches the interfaces and is not part of the platform — the web
-interface and the Android app belong to the platform and need no approval, while the SC Extractor,
-a separate program even though the operator publishes it, is the first entry of the list. It states
-that the operator approves in text form by entering a client with its approved capabilities in the
-public list [`docs/legal/approved-clients.md`](../legal/approved-clients.md), whose GitHub address it
-spells out as plain text (the terms are rendered with `th:text` on the web and as plain text in the
-app, owner decision 2026-09-28). The sentence that the operator does not support third-party
-software is gone, because approving third-party clients contradicts it. A paragraph of its own,
-`terms.p_4_2` with `terms.list_4_2_1`–`_5`, states what a connected application may do: only the
-capabilities approved for it and consented to by the member (REQ-XCH-004/-005), only the member's
-own data and anonymised org data (REQ-XCH-009/-018), disconnect on „Verbundene Anwendungen" from the
-next request (REQ-XCH-008/-032), the 90-day journal and undo with its exceptions and the
-confirmation of mass deletions (REQ-XCH-021/-022), and that the provider answers for the software
-and for the processing on the member's device, with no warranty and no support for third-party
-software implied by the approval. It is a paragraph after the obligation list, not a bullet in it,
-because it describes the software, not the member's duties. The list itself is outside the
-`terms.*` keys, so approving, widening or revoking a client asks no member to consent again
-(REQ-SEC-028, REQ-XCH-002).
+**Go-live wording (2026-09-28, epic #2078, #2092).** At launch the definition also named the
+then-supported Android app, and § 4.2.2 described personal data and anonymised org data. The
+amendment above replaces those descriptions. The [public list](../legal/approved-clients.md)
+records the operator's text-form approval. Its plain-text address is in the terms.
+`terms.p_4_2` and `terms.list_4_2_1`–`_5` describe connected applications separately from the
+member's duties. The provider remains responsible for its software and processing on the member's
+device; approval carries no warranty or support commitment for third-party software. The list sits
+outside the `terms.*` keys, so approving, widening or revoking one client does not trigger a new
+acceptance of the terms (REQ-SEC-028, REQ-XCH-002).
 
 The technical gate and the contractual clause are **independent layers with different reach**: the
-gate stops any unapproved client for everyone and is the operative control (REQ-INGEST-011); the
+exchange registry gate refuses an unapproved client (REQ-XCH-002/-003); the
 clause is what makes an individual's conduct a breach and thus supports a sanction under section 8.
 Neither substitutes for the other — removing the gate does not become acceptable because a clause
 exists.
@@ -1906,8 +1933,8 @@ cannot exist in one locale only) · **Text:** `terms.list_4_1_5`, `terms.p_4_2` 
 `terms.list_4_2_1`–`_5` in the **backend's**
 `messages_de.properties` / `messages.properties` / `messages_en.properties`, served by `GET
 /api/v1/terms/document` (REQ-SEC-028) and rendered by the frontend's `templates/identity/terms.html` via
-`identity/fragments/terms-body.html` · **Technical counterpart:** REQ-INGEST-011
-([`desktop-ingest.md`](desktop-ingest.md)), ADR-0018
+`identity/fragments/terms-body.html` · **Technical counterpart:** REQ-XCH-002/-003
+([`external-exchange.md`](external-exchange.md)), ADR-0217
 
 ### REQ-SEC-028 — Terms-of-Use consent is recorded, versioned and enforced
 
@@ -1952,6 +1979,12 @@ state the model the platform enforces: the intro says they apply to every user w
 them and that the platform cannot be used without that agreement (`terms.intro`), and section 12
 says amended terms apply to a member only once they have agreed (`terms.p_12_2`); both are owner
 decisions of 2026-09-28.
+
+**Consent for the 2026-12-01 amendment.** The REQ-SEC-027 changes to admission, client access
+and undo are substantive. Publish the revised wording in the German default, German and English
+backend bundles, update `terms.last_updated`, regenerate the committed version from German, and
+require fresh acceptance. Retain the previous acceptances under their original versions. The web
+and connected-application gates described below use the new version.
 
 **The version is derived from the wording, never declared.** The root Gradle task
 `generateTermsVersion` hashes every `terms.*` entry of the **backend's** German bundle into the
@@ -2876,7 +2909,7 @@ using the app was, in effect, a member with no memberships.
 sites and the nine `hasRole(Roles.ADMIN)` URL matchers in the backend `SecurityConfig` (counted
 2026-09-22) are satisfied by an app-issued token. The app calls none of those paths, but a token is
 not a client — the remaining boundary is the **default-deny vhost allow-list** of
-[REQ-SEC-037](#req-sec-037--the-public-api-vhosts-anonymous-surface-is-enumerated-not-incidental).
+[REQ-SEC-037](#req-sec-037--the-backends-anonymous-surface-is-enumerated-not-incidental).
 When this was written that list lived in the edge proxy's database, out of reach of any test; since
 2026-09-12 it is in this repository, and since 2026-10-03 it is a map generated from the frozen
 set (`docker/edge/include/api-admission.conf`, REQ-API-021), checked by `EdgeAdmissionTest` and
@@ -2897,7 +2930,7 @@ consequences, both load-bearing:
 covers every realm role that is actually assigned to people, but the realm also holds
 `Logistician` and `Mission Manager` (and held `Guest` until ADR-0159) — so `basetool-android` remains a partial-scope client and
 remains named in `app.security.partial-role-scope.client-ids`. That keeps
-[REQ-SEC-036](#req-sec-036--a-clients-role-claim-is-authoritative-only-if-its-scope-is-complete)'s
+[REQ-SEC-036](#req-sec-036--a-clients-role-claim-is-authoritative-only-if-its-scope-is-complete-removed)'s
 two properties in force, and the second of them is what makes this requirement work at all: the
 app's claim never rewrites the stored role set, and the request is **authorised from the token**.
 Were the client taken off that list, authorisation would move back to the database row and the
@@ -5249,7 +5282,11 @@ A section declares `processedAs(activity, retention, sources…)`:
 
 `DataExportInformationService` builds the information from the backend bundles, cut to the member:
 - only the activities, rules and sources the sections use;
-- the recipients of section 18 of the policy, with Discord only for an account linked to Discord;
+- the recipients of section 18 of the policy, with Discord only for an account linked to Discord.
+  The connected-applications entry describes delivery to the connecting member's device. Approved
+  capabilities, member consent and access in the tool determine which personal, unit, bank and
+  job-order data an application receives. This includes the member's data disclosed to another
+  authorised member's application as described in section 13 of the policy;
 - the rights of Art. 16 to 18, 20 and 21;
 - the competent supervisory authority;
 - the statement on Art. 22;

@@ -73,8 +73,10 @@ loses it, drop the entries you kept.
 | `missions` | `[{id, name?, quantity}]`: the missions it is earmarked to. |
 | `free` | `{jobOrders, missions}`: the part not earmarked, per dimension. |
 
+For example, the `entries` field can contain the following array.
+
 ```json
-"entries": [
+[
   {
     "id": "9a7c2e10-4f3b-4d21-8c6e-2b1a0f9d8e31",
     "version": 3,

@@ -1,6 +1,7 @@
 # ADR-0360 — Material promises track uncovered demand and explicit provision
 
-- **Status:** Accepted — S04 implementation under review
+- **Status:** Accepted — contribution credit and capacity reconciliation implemented
+  ([REQ-ORDERS-024](../specs/orders-material-claims.md)).
 - **Date:** 2026-11-09
 - **Deciders:** Repository owner (@greluc)
 - **Related:** [REQ-ORDERS-024](../specs/orders-material-claims.md) · REQ-ORDERS-025/-036/-037/-046 · [ADR-0356](0356-job-orders-use-profit-hierarchy-responsibility-and-participation.md) · amendment to ADR-0092 · issues #3207, #3202, #3203

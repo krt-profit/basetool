@@ -292,7 +292,7 @@ delivery recorded and decided (N5), pause and resume (N6), settlement overdue (N
 revocation (N8, N9). N5 … N9 cannot be muted. Notices carry names, numbers and codes — never a partner,
 a price or a note.
 
-**Enforced by:** `PurchasingNoticesTest`, `NotificationEventTypeTest` · **Code:**
+**Enforced by:** `PurchasingNoticesTest` · **Code:**
 `purchasing/api/events/PurchasingNotices`
 
 ### REQ-PUR-025 — Audit

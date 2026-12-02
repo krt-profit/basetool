@@ -243,6 +243,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_exchange_e2e_label.py --selftest
 
+      - name: e2e-docs / Self-test inventory validation
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_e2e_docs.py --selftest
+
+      - name: e2e-docs / Check the E2E use-case index against the suite
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_e2e_docs.py
+
       - name: e2e-device-matrix / Self-test the comparison
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_e2e_device_matrix.py --selftest

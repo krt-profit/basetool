@@ -12,7 +12,7 @@ $env:GRADLE_USER_HOME = 'D:\Coding\Agents\Temp\codex\basetool-audit-3267\gradle-
 .\gradlew.bat :frontend:resourceProfileTest -PresourceProfileOutput=D:/Coding/Agents/Temp/codex/basetool-audit-3267/frontend/profile
 ```
 
-The opt-in `FrontendResourceProfileTest` runs in a separate Java 25 JVM with a 1 GiB maximum heap.
+The recorded `FrontendResourceProfileTest` run used a separate Java 25 JVM with a 1 GiB maximum heap.
 It writes `frontend-resources.json` under the explicit output directory and deletes its synthetic
 payload. Regular `test` excludes the `resource-profile` tag.
 

@@ -2,14 +2,14 @@
 
 |                |                                                                                                                                          |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-08                                                                                                                                    |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**        | `e2e`                                                                                                                                    |
 | **Testklasse** | [`CrossStaffelJobOrderE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/CrossStaffelJobOrderE2eTest.java) |
 | **Basis-Flow** | [UC-03](UC-03-job-order-anlegen.md) · Scope-Regeln: [Rollen & Scope](rollen-und-scope.md)                                                |
 
 ## Akteure
 
-- **`test-officer`** (OFFICER, Heimat-Staffel IRIDIUM = Staffel A) — treibt die UI.
+- **`test-officer`** holds the Staffelleiter seat in IRIDIUM (squadron A) and drives the browser.
 - **`test-member`** (KRT Member, Mitglied einer frisch angelegten Staffel B „E2E JobOrder B" **und** von IRIDIUM) — Besitzer des verknüpften Lagereintrags; wird nur per REST verwendet.
 
 ## Vorbedingungen
@@ -38,8 +38,5 @@ Staffel A will einen Auftrag erfüllen, zu dem Staffel B Material beigesteuert h
 
 ## Sonderfälle & Lehren
 
-- **Cross-Staffel-Beitrag über verknüpftes Inventar:** Staffel-übergreifend ist nicht die Auftrags-_Sichtbarkeit_ (die richtet sich nach `responsibleOrgUnit.kind`, REQ-ORG-003), sondern das **verknüpfte Inventar** im Auftrags-Kontext — `findByJobOrderIdOrdered` ist ungegated, `findGlobalByFilters` bleibt gegated. Genau dieser Split ermöglicht „A bestellt, B liefert", ohne B's Lager in A's View zu leaken.
-- **Wer verknüpfen darf:** Eine Zuordnung zu einem Auftrag nimmt nur an, wer den Auftrag im Tenancy-Scope sieht (REQ-ORDERS-018); ein reines B-Mitglied bekommt für A's Auftrag `404`. Deshalb ist `test-member` auch Mitglied von A und stempelt den Eintrag ausdrücklich auf B — so entsteht B-Bestand in A's Auftrag auf demselben Weg wie im Betrieb.
-- **Zwei OrgUnit-Referenzen:** `responsible_org_unit_id` (die **bearbeitende** Einheit — muss profit-eligible sein, steuert die Sichtbarkeit) vs. `requesting_org_unit_id` (Auftraggeber, editierbar — akzeptiert jede aktive OrgUnit). Das frühere `creating_org_unit_id` ist entfallen.
-- **Profit-Eligibility-Pflicht:** `POST /api/v1/orders` verlangt ein `responsibleOrgUnitId`, das auf eine profit-eligible Einheit auflöst (sonst 400). Der Stack-Bootstrap schaltet IRIDIUM einmalig profit-eligible — siehe UC-06/Seeder.
-- **Split-Repository** ist der Kern der Isolation: ungegated im Auftrags-Kontext, gegated in der Lager-View.
+- Order readers can see its linked stock across unit boundaries. The separate Lager view still enforces its own unit scope.
+- The fixture gives `test-member` membership in the requesting unit A and stamps the linked stock on B. IRIDIUM is part of the active Profit hierarchy and is both requester and processor here. See [UC-18](UC-18-job-order-mandanten-sichtbarkeit.md) for readership and [shared order rights](../specs/orders-core.md) for eligible unit pairs.

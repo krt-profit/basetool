@@ -2,6 +2,11 @@
 
 Diese Referenz hält die Rollen- und Tenancy-Regeln fest, auf denen die rollen- und staffel-/SK-spezifischen Use Cases (UC-08 ff.) aufbauen. Quelle der Wahrheit sind die `@PreAuthorize`-Annotationen im Backend und [`../../ROLES_AND_PERMISSIONS.md`](../../ROLES_AND_PERMISSIONS.md); diese Datei fasst nur das für die E2E-Szenarien Relevante zusammen.
 
+| | |
+| --- | --- |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
+| **Testklasse** | [`RolePermissionsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RolePermissionsE2eTest.java) |
+
 ## Rollen
 
 |                                    Rolle                                     |                              Herkunft                               |                                                                                               Kurz                                                                                               |
@@ -10,7 +15,7 @@ Diese Referenz hält die Rollen- und Tenancy-Regeln fest, auf denen die rollen- 
 | **Offizier** | Kontextuelle Leitungsreichweite aus aktiven Mitgliedschaften | Rechte folgen dem Rang, dem Einheitenkontext und `KRT Member`. |
 | **Logistician** | Kontextuell aus einem Rang oder `org_unit_membership.is_logistician` | Lager- und Auftragsverwaltung für die zulässigen Einheiten. |
 | **Einsatzleiter** (Code `MISSION_MANAGER`) | Kontextuell aus einem Rang oder `org_unit_membership.is_mission_manager` | Einsatzverwaltung für die zulässigen Einheiten. |
-| **SK Lead**                                                                  | Kontextuell: Mitgliedschaftsrang `org_unit_membership.role = SK_LEAD` (nur auf einer SK-Zeile; seit V187 statt des Flags `is_lead`) | Darf in *diesem einen* SK Mitglieder verwalten — sonst nichts. |
+| **SK Lead** | Active SK membership with the `SK_LEAD` rank and `KRT Member` | Manages eligible SK members and has Logistician and Mission Manager rights in this SK. |
 | **KRT Member** | Basetool-Rolle in `user_roles` | Mitgliedszugriff und Voraussetzung für mitgliedschaftsbasierte Rechte. |
 | **Kein Rollenträger** (`ROLE_NO_ROLE`)                                       | Konto ohne Anwendungsrolle                                          | Erreicht nichts — `403 NO_ROLE` vor jedem Handler (`REQ-SEC-053`). Der Vorgänger hieß `Guest` und war unauthentifiziert; ohne Anmeldung gibt es seit ADR-0159 nur Startseite und Rechtsseiten.   |
 
@@ -25,7 +30,7 @@ dient als Marker für den zweiten Faktor.
 |                   Flow                   |       KRT Member        |      Logistician       |  Einsatzleiter  | Officer | Admin |
 |------------------------------------------|-------------------------|------------------------|-----------------|---------|-------|
 | Einsatz anlegen (UC-02)                  | ✓                       | ✓                      | ✓               | ✓       | ✓     |
-| Job Order anlegen (UC-03)                | ✓                       | ✓                      | ✓               | ✓       | ✓     |
+| Job Order anlegen (UC-03) | ✗ | ✓ (either unit) | ✗ | ✓ (either unit) | ✓ |
 | Job Order bearbeiten (UC-15)             | ✗                       | ✓                      | ✗               | ✓       | ✓     |
 | Job-Order-Status ändern (UC-16)          | ✗                       | ✓                      | ✗               | ✓       | ✓     |
 | Refinery Order anlegen (UC-04)           | ✓ (Owner = self)        | ✓ (Owner frei wählbar) | ✓               | ✓       | ✓     |
@@ -44,7 +49,7 @@ Anwendungsrolle werden gemäß REQ-SEC-053 abgewiesen.
 
 ## Control-Gating je Rolle (`RolePermissionsE2eTest`)
 
-Die Rollen-Matrix oben prüft im Browser [`RolePermissionsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RolePermissionsE2eTest.java) (`@Tag("e2e")`) an einem geseedeten MATERIAL-Auftrag auf `joborder/orders-detail.html`. Drei Nutzer — `test-member`, `test-officer`, `test-admin` — melden sich je in einem eigenen Browser-Kontext an und öffnen denselben Auftrag:
+Der zugeordnete Browsertest prüft die Rollen-Matrix oben (`@Tag("e2e")`) an einem geseedeten MATERIAL-Auftrag auf `joborder/orders-detail.html`. Drei Nutzer — `test-member`, `test-officer`, `test-admin` — melden sich je in einem eigenen Browser-Kontext an und öffnen denselben Auftrag:
 
 | Control (`sec:authorize`)                                          | KRT Member | Officer | Admin |
 |--------------------------------------------------------------------|------------|---------|-------|
@@ -58,11 +63,9 @@ Die Rollen-Matrix oben prüft im Browser [`RolePermissionsE2eTest`](../../fronte
 
 Der Scope wird **im Service-Layer** durchgesetzt (`RequestScopeResolver`, `AccessGateService`), nicht im Controller. Drei Aggregat-Scope-Arten:
 
-- **Strict-Staffel** (kein staffel-übergreifender Zugriff): `Ship`, `InventoryItem` (direkte Lager-View), `RefineryOrder`, **`Operation`**. Listen filtern auf `owning_org_unit_id`; Detail-/Schreibendpunkte gaten über `canSee*`/`canEdit*`.
-- **Cross-Staffel mit organisationsweitem Escape**: `Mission` (Einsatz). Für andere OrgUnits sichtbar, *wenn* `is_internal = false`; editierbar nur durch die besitzende OrgUnit + Admins. → UC-10.
-- **Bedingt staffel-scoped (Sichtbarkeit über `responsibleOrgUnit.kind`, REQ-ORG-003)**: `JobOrder` + verknüpfte `JobOrderMaterial` + `JobOrderHandover`. Responsible = SK → **öffentlich** für alle profit-eligible Mitglieder (geteilte SK-Warteschlange); Responsible = Staffel → **privat** für diese Staffel + Admins. Vorgeschaltet ist das Profit-Gate (`canViewJobOrders`: Admin oder mindestens eine profit-eligible Mitgliedschaft). SK-Auftrags-*Edits* laufen über das Rollen-Gate (LOGISTICIAN+), nicht über den Staffel-Scope. Verknüpftes Inventar ist im Auftrags-Kontext cross-OrgUnit sichtbar (`findByJobOrderIdOrdered`, ungegated), leakt aber nie in eine fremde Lager-View. → UC-08, UC-09, UC-18.
-
-> **Wichtig (Korrektur einer häufigen Annahme):** **Einsätze/Operationen und Refinery Orders sind strict-staffel, NICHT staffel-übergreifend.** Die staffel-übergreifende Zusammenarbeit läuft über **organisationsweite Einsätze** (`is_internal = false`, UC-10) und über den **Job-Order-Workspace** inkl. Handover (UC-08/UC-09) — nicht über Operationen oder Refinery Orders.
+- **Hangar, Lager and refinery:** Unit views follow the active scope. Owners retain access to their personal rows under the owner rules.
+- **Missions and operations:** Non-internal missions are visible across units if all ancestors are visible. Leadership, owner and co-manager grants govern edits. Operations also admit participants of linked missions, and members can see an ownerless operation. See the [mission and operation matrix](../../ROLES_AND_PERMISSIONS.md).
+- **Job orders:** Profit members see orders across unit boundaries. Other readers need a relationship with the specific order. A linked stock entry appears in that order while the normal Lager view keeps its own scope. Creation and processing need current writer rights. See [UC-08](UC-08-job-order-staffel-uebergreifend.md), [UC-09](UC-09-handover-staffel-uebergreifend.md) and [UC-18](UC-18-job-order-mandanten-sichtbarkeit.md).
 
 ## Admin-Pin & Scope-Auflösung (`ScopePredicate`)
 

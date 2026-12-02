@@ -33,6 +33,9 @@ Three further facts make this more than a preference:
 - **Rebuilds are recurring, not one-off.** ADR-0163 chose "rebuild rather than upgrade", and CentOS
   Stream 10 is supported to 2030-05-31. This happens again, by design.
 
+The observed subordinate UID bases were 524288 on the RHEL-family host and 100000 on Debian.
+This is why the role derives host-side IDs from the configured range.
+
 ## Decision
 
 **The host bootstrap is an Ansible role**, run by the operator from their own workstation against a

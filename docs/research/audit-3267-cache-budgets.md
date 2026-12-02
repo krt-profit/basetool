@@ -8,9 +8,10 @@ Run the sanctioned isolated task from the implementation checkout:
 .\gradlew.bat :backend:characterizeCacheBudgets --console=plain
 ```
 
-The task depends on test compilation, starts a separate 512 MiB Java 25 JVM with compact object
-headers, and starts no Spring application or database. Fixtures use real `TerminalDto` values with
-synthetic names/UUIDs. Shapes are one terminal, a page of 50, a page of 1,000 and a complete index of
+The task uses the project's Java toolchain in a separate 512 MiB JVM with compact object headers.
+The recorded measurement used Java 25. The task starts no Spring application or database.
+Fixtures use real `TerminalDto` values with synthetic names/UUIDs. Shapes are one terminal,
+a page of 50, a page of 1,000 and a complete index of
 10,000 family/product keys. Explicit collection before/after a retained batch gives an approximate
 heap delta per value; this is not a graph-layout oracle or a production heap measurement.
 

@@ -33,13 +33,11 @@ so a contract change has to be made twice. Two gates watch for drift (`FrontendD
 
 ## 4.2 Put the internet-facing gateway in its own module
 
-**`ingest`** owns no database. It authenticates the desktop clients, the SC Extractor among them,
-checks the client is an approved one, relays over the internal network to the backend under its own service identity, and
-stages the returned draft in Redis for a one-time browser pickup — saving happens later, in the
-browser, through the ordinary create path. It also fronts the exchange API for approved
-third-party clients — token and DPoP gate, registry gate, limits, idempotency and the Redis budget —
-whose writes the backend applies directly through the domain services, the stock book-in excepted,
-which writes the Lager's rows itself (§5.5, ADR-0216); only drafts go through the browser pickup.
+**`ingest`** owns no database. It serves the exchange API to approved clients, checks the
+member's token and DPoP proof, applies the registry grants, limits, idempotency rules and Redis
+budget, and relays requests under its own service identity over the internal network. Exchange
+writes go to the backend. For a draft, ingest stages the response in Redis for one-time pickup.
+The member reviews it in the browser and saves it through the ordinary create path (§5.5, ADR-0216).
 It exists so that the surface an unauthenticated internet can reach is a small module with one job,
 rather than the module that holds every table.
 

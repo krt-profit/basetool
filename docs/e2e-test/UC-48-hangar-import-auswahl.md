@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                    |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-48                                                                                                                              |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`                                                                                                                              |
 | **Testklasse** | [`HangarImportChoiceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/HangarImportChoiceE2eTest.java) · [`HangarImportLoanerChoiceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/HangarImportLoanerChoiceE2eTest.java) |
 

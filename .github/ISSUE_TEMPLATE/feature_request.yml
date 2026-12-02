@@ -10,9 +10,8 @@ body:
     attributes:
       label: Problem / Use Case
       description: >-
-        Which problem does this feature solve? Who benefits from it?
-        Which role (ADMIN / LOGISTICIAN / MISSION_MANAGER /
-        KRT_MEMBER)?
+        Which problem does this feature solve? Which members, unit roles or delegated roles
+        benefit?
     validations:
       required: true
 

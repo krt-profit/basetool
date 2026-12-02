@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-35  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`JobOrderMaterialDemandE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderMaterialDemandE2eTest.java) · [`JobOrderProductionE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderProductionE2eTest.java) · [`JobOrderInventoryUnlinkInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderInventoryUnlinkInPlaceE2eTest.java) |
 | **Spec**       | [`orders-material-demand.md`](../specs/orders-material-demand.md) (REQ-ORDERS-034) · [`orders-item-production.md`](../specs/orders-item-production.md) (REQ-ORDERS-025/-028/-030/-031) · [`inventory-items.md`](../specs/inventory-items.md) (REQ-INV-032) |

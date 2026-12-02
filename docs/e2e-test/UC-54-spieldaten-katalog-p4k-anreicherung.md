@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-54  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`P4kImportReportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/P4kImportReportE2eTest.java) · [`CatalogueEnrichmentE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/CatalogueEnrichmentE2eTest.java) |
 | **Spec**       | [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (REQ-P4K-015, REQ-P4K-016) · [`data-persistence.md`](../specs/data-persistence.md) (REQ-DATA-037) |

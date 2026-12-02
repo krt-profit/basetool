@@ -4,8 +4,8 @@
 
 This folder holds the **organisational** half of the project's data-protection obligations: the
 documents the GDPR requires a controller to *have*, as opposed to the behaviour it requires the
-software to *implement*. The implementing requirements live where every other requirement lives, in
-[`docs/specs/`](../specs/INDEX.md) under the `SEC` area.
+software to *implement*. The [spec registry](../specs/INDEX.md) lists the security, data,
+audit, notification and exchange requirements behind these records.
 
 |                                    Document                                    |   Obligation   |                                       What it answers                                        |
 |--------------------------------------------------------------------------------|----------------|----------------------------------------------------------------------------------------------|
@@ -41,35 +41,25 @@ A data-protection statement is only worth what the system behind it does. Three 
 the same facts and drift apart silently, so a change to any one of them is incomplete until the
 other two match:
 
-1. **The privacy policy** — `privacy.*` in `frontend/src/main/resources/messages{,_de,_en}.properties`,
+1. **The privacy policy** — `privacy.*` in the frontend’s German and English message bundles,
    rendered at `/privacy`. This is the published promise.
 2. **The code** — retention sweeps, deletion paths, scope gates, log masking.
 3. **These documents** — the internal record of what the other two do.
 
-When they disagree, the **code is right** and the other two are defects. A privacy policy that
-promises more than the code delivers is the worst of the three failure modes, because it is the one
-a supervisory authority reads first.
+Check any discrepancy against the binding requirements and the published policy. Correct the
+implementation or record that diverges. A change to a requirement needs the owner's approval.
 
-> [!important] Retention periods appear in prose in the privacy policy
-> The policy names the numbers (90 and 180 days for notifications, 90 days for a refused
-> registration, 90 days for a disconnected exchange installation and a client revocation after the
-> disconnection, 90 days for the exchange journal and change sequence, 30 and 90 days for an
-> exchange offline session, 1 hour for exchange idempotency results and unconfirmed order money
-drafts, 30 minutes for a staged mass
-> change, 24 months for the audit trails, 31 days for logs, 30 days for Keycloak events and for
-> a session, 14 days for traces, 180 days for metrics, 7 days for a catalogue import job, about six
-> months for backups, 12 months for the erasure register, 3 years for names and free texts in
-> booking requests, job orders, approvals and missions and for a deleted account's name in the
-> bank ledger and its id on admin acts) in sentences,
-> while the code and the platform configuration hold them. Changing a configured window without
-> changing the sentence makes the published policy false. The windows and their configuration keys
-> are tabulated in [`processing-activities.md`](processing-activities.md#retention).
+The [retention table](processing-activities.md#retention) identifies the window, enforcement
+mechanism and configuration for each data category. When a window changes, update the corresponding
+privacy-policy text and verify its enforcement.
 
 ## Scope
 
-These documents cover the Profit Basetool as deployed: backend, frontend, ingest gateway, the
-Keycloak SPI and theme and the desktop extractor, plus the platform they run on —
-since 2026-09-22 a rootless-Podman host on Rocky Linux 10 with the monitoring stack beside it.
+These documents cover the backend, frontend, ingest gateway, Keycloak SPI and theme, and their
+monitoring on the Rocky Linux 10 rootless Podman platform in use since 2026-09-22. The
+[processing record](processing-activities.md#a11--connected-applications-the-exchange-api)
+also covers data exchanged with approved clients, including authorised installations of the
+operator's discontinued SC Extractor.
 They describe **shapes and locations**, never values: no credentials, no internal hostnames, no
 member names, no production subject ids. This is a public repository.
 

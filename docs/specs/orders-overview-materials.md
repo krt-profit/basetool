@@ -374,6 +374,8 @@ query) · **Code:** `templates/joborder/orders-index.html`, `static/js/joborder/
 
 The overview offers the existing segments in this order: Meine, Ich bearbeite, Zu bearbeiten,
 Alle. Each segment narrows the same currently permitted order set; it confers no command authority.
+The assignee segment uses the `canViewAssignedJobOrders` capability in the
+[access rules](security-and-access.md) ([ADR-0301](../adr/0301-being-a-job-order-assignee-grants-read-visibility-of-the-order.md)).
 
 - `MINE` reads `/api/v1/orders/requested`: current requesting units within the caller's effective
   membership, leadership or contextual grant scope. It shows the full permitted facts and progress.

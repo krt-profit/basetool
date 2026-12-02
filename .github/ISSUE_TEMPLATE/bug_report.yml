@@ -74,10 +74,10 @@ body:
     attributes:
       label: Environment
       options:
-        - Local (./gradlew bootRun, dev profile)
+        - Local (Gradle bootRun for the affected module, dev profile)
         - Local Docker stack (--profile dev)
         - Local test stack (.env.test + docker-compose.test.yml)
-        - Staging
+        - Testing host
         - Production
     validations:
       required: true
@@ -130,7 +130,10 @@ body:
         - LOGISTICIAN
         - MISSION_MANAGER
         - ADMIN
-        - Multiple / not relevant
+        - Bank staff
+        - Unit or area lead
+        - Trade delegate
+        - Multiple, other or not relevant
 
   - type: dropdown
     id: browser
@@ -150,10 +153,10 @@ body:
       description: Which of the four KRT device classes was affected?
       options:
         - not relevant
-        - "Smartphone (<= 768px)"
-        - "Tablet (768-1024px)"
-        - "Desktop (1024-1600px)"
-        - "Ultra-wide (1600px+)"
+        - "Smartphone (e.g. 375x812)"
+        - "Tablet (portrait or landscape)"
+        - "Desktop (e.g. 1280x800)"
+        - "Wide (e.g. 1600x900)"
 
   - type: checkboxes
     id: checks

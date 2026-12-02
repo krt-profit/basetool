@@ -1,6 +1,7 @@
 # ADR-0359 — Orders record money operations and replay their outcomes
 
-- **Status:** Accepted - internal Bank-free movements and corrections implemented, optional Bank outcomes pending
+- **Status:** Accepted - both internal and Bank-linked movements use the durable operation and replay rules
+  ([aUEC Bank integration](../specs/orders-auec-bank.md)).
 - **Date:** 2026-11-09
 - **Deciders:** @greluc
 - **Related:** [aUEC orders](../specs/orders-auec.md), REQ-ORDERS-057…068; [edit modules](../specs/aggregate-edit-modules.md), REQ-SEC-085 / REQ-ORDERS-046; [ADR-0287](0287-mission-and-job-order-each-edit-through-one-edit-module.md) (amended for scoped order edits); [ADR-0232](0232-modules-interact-through-commands-observers-and-after-commit-events.md); [technical decision](https://github.com/krt-profit/basetool/issues/3202#issuecomment-6741369845)

@@ -15,7 +15,7 @@
 > [Roll out loaners and announce the exchange contract](https://github.com/krt-profit/basetool/issues/3730).
 >
 > Every write to a host waits for @greluc's explicit yes, in chat, to that exact command
-> (AGENTS.md → *Production host access*). Nothing here is approval.
+> ([production host access](agents/production-host-access.md)). Nothing here is approval.
 
 Shell conventions (`cd /`, `${UCTL}`, `${UPOD}`) are the ones in
 [`deployment.md` → Shell conventions](deployment.md#shell-conventions-used-below).
