@@ -578,14 +578,16 @@ container log, then restore the limit and tear the stack down with `down --volum
 
 ### After a Temurin bump: re-check the AOT-cache class-loader defect
 
-On JDK 27 an AOT cache with class linking loses the built-in class loaders' parallel-capable
+Since JDK 26+17 an AOT cache with class linking loses the built-in class loaders' parallel-capable
 registration, so every start of `backend`, `frontend` and `ingest` logs one
 `Registration of org.apache.catalina.loader.ParallelWebappClassLoader as capable of loading classes in parallel failed`
 ([ADR-0209](../docs/adr/0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md)
-Amendment 3, upstream [adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597),
-tracked in #3893). The warning is expected and not suppressed. Verified present on
-`…@sha256:51f686a5…` (Temurin 27.0.1.1+4) on 2026-12-01. Every bump of the runtime digest in
-`docker/app/Dockerfile` re-checks it, on a workstation:
+Amendment 3, upstream [JDK-8398809](https://bugs.openjdk.org/browse/JDK-8398809) via
+[adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597), tracked in
+#3893). The warning is expected and not suppressed. Verified present on `…@sha256:51f686a5…`
+(Temurin 27.0.1.1+4) on 2026-12-01; JDK 28 early-access builds still have it. The fix version on
+JDK-8398809 names the release to expect it in. Every bump of the runtime digest in
+`docker/app/Dockerfile`, a move to the next JDK included, re-checks it, on a workstation:
 
 1. Take an ingest image built on the **new** digest — the E2E harness's
    `ghcr.io/krt-profit/basetool-ingest:e2e-*` from the bump's branch, or
