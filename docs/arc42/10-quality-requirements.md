@@ -51,7 +51,8 @@ because a quality goal nobody measures is a preference, and a gate that cannot f
   the public surface, HSTS, forced SSL, internal TLS, IPv6 and DNS (A and AAAA) for both public
   names.
 - **CI gates** that assert things review cannot: ADR numbering and registry, Flyway numbering,
-  monitoring image pins, Grafana dashboards, Prometheus rules, the Prometheus, Alertmanager, Alloy
+  monitoring image pins, Grafana dashboards, Prometheus rules and the cost of their unit tests
+  (REQ-OPS-069), the Prometheus, Alertmanager, Alloy
   and Loki configuration files (each checked by its own tool in the pinned image), log masking, the Keycloak issuer,
   Quadlet drift (which also checks the edge's trusted-address pins), the container runtime, the
   logging facade, PID-1 reaping, build-script input paths, ansible-lint, shellcheck,

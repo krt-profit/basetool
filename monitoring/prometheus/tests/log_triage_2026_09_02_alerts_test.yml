@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 2m
 
 tests:
   - name: fires - sustained session-value drops at the storm's observed rate

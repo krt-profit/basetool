@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 15m
 
 tests:
   - name: silent - the web frontend's refreshes are not an exchange client

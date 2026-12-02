@@ -131,7 +131,8 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   `containers-runtime.yml` (the `basetool:container:*` recording rules every container alert and
   `02-containers.json` read, plus the collector-liveness alerts), `apps.yml`, `business.yml`,
   `ops-automation.yml`, `meta.yml`.
-- **`prometheus/tests/*_test.yml`** — `promtool test rules` unit tests for the rules above.
+- **`prometheus/tests/*_test.yml`** — `promtool test rules` unit tests for the rules above, held
+  to a CI cost budget (see *What a rule test costs* below).
 - **`loki/loki-config.yml`** — Loki: 744h (31d) compactor retention for every stream, ingest rate
   caps, `reject_old_samples_max_age: 168h`, 64 MiB gRPC messages so a logs panel of stack traces
   loads.
@@ -874,6 +875,8 @@ docker run --rm --entrypoint promtool \
   check config /etc/prometheus/prometheus.yml
 # Rule syntax and every alert-rule unit test use the compose image's exact digest.
 ./gradlew testPrometheusRules
+# What the unit tests cost: the rule evaluations promtool runs, against the CI budget.
+python3 scripts/check-promtool-test-cost.py
 
 # Loki ruler rules — every file parses and every expr is valid LogQL (CI: repo-lint)
 scripts/check-loki-rules.sh
@@ -916,3 +919,22 @@ scripts/generate-quadlet.test.sh
 python3 scripts/check-grafana-dashboards.py
 scripts/check-grafana-dashboards.test.sh
 ```
+
+### What a rule test costs
+
+promtool evaluates every rule a test file's `rule_files` load once per `evaluation_interval`, from 0
+up to the latest `eval_time` of each test group. A group that runs to 170 hours at the default
+`1m` evaluates `business.yml` 10,201 times. `scripts/check-promtool-test-cost.py` sums these rule
+evaluations over all files and fails `Container checks` above its budget, listing the costliest
+files (REQ-OPS-069, ADR-0434).
+
+A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact when:
+
+- the interval divides every `eval_time` in the file and the `for:` and `keep_firing_for:` of each
+  alert the file tests;
+- the tested alert reads no recorded series (`basetool:*`), which the coarser grid would record
+  more sparsely;
+- every test group sets its own input `interval:`, which otherwise follows `evaluation_interval` and
+  would thin out the input series.
+
+The surge tests, for example, evaluate at `5m` or `15m`, the length of their alerts' `for:`.

@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 5m
 
 tests:
   - name: fires - device logins for one client jump far above its own week

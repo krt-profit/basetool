@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 10m
 
 tests:
   - name: fires - one task is off and the other is dead, and only the dead one fires

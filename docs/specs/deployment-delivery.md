@@ -4371,6 +4371,48 @@ own diagnosis, exceptions and recovery instructions.
   [E2E overview](../../.github/scripts/check_e2e_docs.py) and the
   [alert inventory](../../scripts/monitoring-alert-catalog.py) locally with `--write`.
 
+### REQ-OPS-069 — The alert rule unit tests finish well inside the Container checks limit
+
+**Status:** Accepted
+
+`Container checks` is a required check of `repo-lint.yml` with a 20-minute limit, and its step
+`prometheus-rules / Run alert rule unit tests` runs `promtool test rules` over every file of
+`monitoring/prometheus/tests/`. promtool evaluates every rule a test file loads once per
+`evaluation_interval`, from 0 up to the latest `eval_time` of each test group, so a test spanning a
+week at one minute evaluates its rule files ten thousand times. On 2026-12-02 the files cost 33.5
+million rule evaluations, the step took 10 to 18 minutes and a run was cancelled at the limit
+(ADR-0434).
+
+- **The cost of the unit tests is counted, not timed.** `scripts/check-promtool-test-cost.py` sums
+  over every test file the evaluation steps of each group times the rules its `rule_files` load,
+  and fails `Container checks` above a budget of 12 million rule evaluations, naming the costliest
+  files. 12 million keep the step at about a third of the limit on the slowest runner measured.
+- **A test evaluates no finer than its rule needs.** A file may raise `evaluation_interval` above
+  the default `1m` when the interval divides every `eval_time` in it and the `for:` and
+  `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series. A
+  silent result on that grid is silent on the one-minute grid, and an alert that fires on the
+  one-minute grid fires on it.
+- **Every test group sets its own input `interval:`**, which otherwise follows
+  `evaluation_interval`.
+- **The tests stay in `Container checks`**, so the required check keeps its name.
+
+**Acceptance**
+
+- [x] The check fails above the budget and names the costliest files; it counts the steps from 0 to
+  each group's latest `eval_time`, `promql_expr_test` cases included, reads compound durations and
+  rule-file globs, and fails on an unreadable duration, a missing rule file or an empty test
+  directory instead of counting zero (`check-promtool-test-cost.test.sh`).
+- [x] The 38 test files that cost more than 100,000 rule evaluations each and whose alerts allow it
+  evaluate at 2 to 60 minutes; the total falls from 33.5 to 8.0 million and all 142 files pass.
+- [ ] On the pull request, the unit-test step of `Container checks` takes at most a third of the
+  10.3 to 17.6 minutes it took on 2026-12-02.
+
+**Enforced by:** `scripts/check-promtool-test-cost.py` + `.test.sh` (`repo-lint.yml`,
+`Container checks` → `prometheus-rules / …`) · `monitoring/prometheus/tests/*_test.yml`
+(`evaluation_interval`, per-group `interval`) · **Decision:**
+[ADR-0434](../adr/0434-the-alert-rule-unit-tests-are-held-to-a-counted-cost-budget.md) ·
+**Related:** REQ-OPS-044, REQ-OPS-066
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not
