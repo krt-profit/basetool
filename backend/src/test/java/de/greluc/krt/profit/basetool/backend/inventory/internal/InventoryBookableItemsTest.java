@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryGameItemReferenceDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockItemCatalogue;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import de.greluc.krt.profit.basetool.backend.support.UexTestIds;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -49,9 +50,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Runs the Lager item picker read against PostgreSQL (REQ-INV-029, REQ-P4K-048): every listed
  * blueprint output, every listed item of a stocked type and every turret a listed shop sells is
- * bookable; consumables, clothing, paints, turrets no shop sells, untyped rows, retired rows and
- * rows an admin hid as not obtainable are not. The Materialbörse's read of the stocked items no
- * active recipe produces and its single-item check run here too (ADR-0372).
+ * bookable; consumables, clothing, paints, turrets no shop sells, untyped rows, retired rows, rows
+ * an admin hid as not obtainable and rows every source dropped (REQ-P4K-057) are not. The
+ * Materialbörse's read of the stocked items no active recipe produces and its single-item check run
+ * here too (ADR-0372).
  */
 @SpringBootTest
 @Transactional
@@ -135,6 +137,27 @@ class InventoryBookableItemsTest {
 
     assertThat(bookable(TAG))
         .containsExactlyInAnyOrder(name("Offered Railgun"), name("Unobtainable Railgun"));
+  }
+
+  @Test
+  void anItemEverySourceDroppedIsNotBookable_aUexOnlyRowWhoseListingUexDeletedIncluded() {
+    item("Unstamped Railgun", "WeaponPersonal", "Large");
+    GameItem wikiDropped = item("Wiki Dropped Railgun", "WeaponPersonal", "Large");
+    wikiDropped.setScwikiSyncedAt(RETIRED);
+    wikiDropped.setScwikiDeletedAt(RETIRED);
+    GameItem uexDropped = item("UEX Dropped Railgun", "WeaponPersonal", "Large");
+    uexDropped.setUexItemId(UexTestIds.fresh());
+    uexDropped.setUexDeletedAt(RETIRED);
+    item("UEX Listed Railgun", "WeaponPersonal", "Large").setUexItemId(UexTestIds.fresh());
+    GameItem wikiListed = item("Wiki Listed Railgun", "WeaponPersonal", "Large");
+    wikiListed.setScwikiSyncedAt(RETIRED);
+    wikiListed.setUexItemId(UexTestIds.fresh());
+    wikiListed.setUexDeletedAt(RETIRED);
+    gameItemRepository.flush();
+
+    assertThat(bookable(TAG))
+        .containsExactlyInAnyOrder(
+            name("Unstamped Railgun"), name("UEX Listed Railgun"), name("Wiki Listed Railgun"));
   }
 
   @Test

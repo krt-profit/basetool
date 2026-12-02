@@ -100784,6 +100784,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "bankAccountName" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -101226,6 +101229,9 @@
             }
           },
           "counterpartyName" : {
+            "type" : "string"
+          },
+          "decisionActorName" : {
             "type" : "string"
           },
           "destinationHolderId" : {

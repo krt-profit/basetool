@@ -464,6 +464,34 @@ class JobOrderLinkedBankIntegrationTest {
   }
 
   @Test
+  void linkedOutcomeNamesTheStaffMemberWhoDecidedIt() throws Exception {
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    UUID confirmedOrder = createOrder("1000000");
+    UUID confirmed = UUID.randomUUID();
+    provide(confirmedOrder, authorisation(confirmed, account, custodian, "600000"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("WAITING"))
+        .andExpect(jsonPath("$.decisionActorName").doesNotExist());
+    confirm(ownRequestOfType("AUTHORISATION"), custodian).andExpect(status().isOk());
+    outcome(confirmedOrder, confirmed)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("AUTHORISED"))
+        .andExpect(jsonPath("$.decisionActorName").value(world.username(Actor.EMPLOYEE_WITHDRAW)));
+
+    UUID rejectedOrder = createOrder("1000000");
+    UUID rejected = UUID.randomUUID();
+    provide(rejectedOrder, authorisation(rejected, account, custodian, "300000"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("WAITING"));
+    reject(ownRequestOfType("AUTHORISATION"), "Not covered").andExpect(status().isOk());
+    outcome(rejectedOrder, rejected)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("REJECTED"))
+        .andExpect(jsonPath("$.decisionActorName").value(world.username(Actor.MANAGEMENT)));
+  }
+
+  @Test
   void accountProvisionRequiresCurrentPositionVersionButMatchingReplayDoesNot() throws Exception {
     UUID order = createOrder("600000");
     UUID account = world.account(Account.OWN_ORG_UNIT);
@@ -550,14 +578,18 @@ class JobOrderLinkedBankIntegrationTest {
 
     reportDepositToAccount(order, other, "200000", "Order contributor");
     confirmDepositToAccount("Order contributor", world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER));
+    String otherName =
+        jdbc.queryForObject("SELECT name FROM bank_account WHERE id = ?", String.class, other);
     mvc.perform(get(MONEY, order).with(writer()).header(ACTIVE_ORG_UNIT_HEADER, pin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accountHoldings[?(@.amount == '200000')].id").isNotEmpty())
         .andExpect(
-            jsonPath("$.accountHoldings[*].bankAccountId").value(not(hasItem(other.toString()))));
+            jsonPath("$.accountHoldings[*].bankAccountId").value(not(hasItem(other.toString()))))
+        .andExpect(jsonPath("$.accountHoldings[*].bankAccountName").value(not(hasItem(otherName))));
     money(order)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.accountHoldings[*].bankAccountId").value(hasItem(other.toString())));
+        .andExpect(jsonPath("$.accountHoldings[*].bankAccountId").value(hasItem(other.toString())))
+        .andExpect(jsonPath("$.accountHoldings[*].bankAccountName").value(hasItem(otherName)));
   }
 
   @Test

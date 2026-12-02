@@ -2094,9 +2094,10 @@ game row and one on the twin, and when the item's only live UEX listing sits on 
 older than the game row's P4K import, or one UEX re-listed under a new id without a game UUID while
 the game row kept the old id. Members saw both rows, member stock landed on either, UEX prices went
 to the twin, the SC Wiki item sync reported the pair as `MULTI_MATCH_AMBIGUOUS` every day, and the
-Exchange resolver answered the item's name `ambiguous`. After every complete UEX item fetch
-(REQ-DATA-014) the UEX item sync merges each twin whose listing the fetch holds into the game row
-the first matching rule names, each only on a single candidate:
+Exchange resolver answered the item's name `ambiguous`. A twin whose listing UEX deleted stood
+beside its game row the same way. After every complete UEX item fetch (REQ-DATA-014) the UEX item
+sync merges each twin whose listing the fetch holds into the game row the first matching rule
+names, each only on a single candidate:
 
 1. **Game UUID** (`GAME_UUID`): the twin's listing carries a game UUID that exactly one row holds as
    `p4k_uuid` or `external_uuid`, and that row is a game row carrying the listing's name as its
@@ -2134,11 +2135,17 @@ listing attaches to that row at once and creates no twin. The SC Wiki merge of R
 P4K review keep the strict comparison (`ItemIdentityCompatibility#matches`). A referenced twin is
 merged too.
 
+An **unlisted twin**, a twin whose own UEX item id the complete fetch no longer lists because UEX
+deleted the listing, merges after the same fetch by the name rules alone, compared by its
+`uex_name`, else its `name`: without a listing it carries no game UUID. Once its UEX deletion is
+stamped it counts as sourceless (REQ-P4K-057); the merge also moves its references to the game row.
+One no name rule places stays as it is.
+
 A game row holding a UEX item id of its own that the same fetch lists **keeps its listing**. A game
 row holding none, or one the fetch no longer lists, **takes the twin's listing over**: it takes the
 twin's UEX item id and UEX columns, as the uuid-less merge of REQ-DATA-034 does. It takes a listing
 over only from the one twin of the fetch that names it; when several twins name it, none of them
-merges.
+merges. An unlisted twin has no listing to hand over: the game row keeps its own, live or not.
 
 The merge runs per pair in a transaction of its own, under the row locks of REQ-DATA-034, and
 reuses its steps: both rows are archived in `game_item_redirect`, every module moves its
@@ -2150,8 +2157,8 @@ merge leaves without a row (`game_item_redirect.uex_item_id`): the twin's when t
 its listing, the game row's former one when it takes the listing over. So the merged id still
 resolves through `GameItemRepository#findById`, and no UEX listing of the item creates a row again.
 Each merge is reported as `SOURCE_RECORDS_MERGED` and audited as `CATALOGUE_ITEM_MERGED` with the
-merged id, the rule, the twin's UEX item id, whether the game row took the listing over
-(`takeover`) and the number of moved references.
+merged id, the rule, the twin's UEX item id, whether the fetch listed it (`listed`), whether the
+game row took the listing over (`takeover`) and the number of moved references.
 
 A fetched listing no resolution step places whose id is such a merged id (`isMergedUexItemId`)
 writes nothing and creates no row; it is no rejected write, so it neither marks the census
@@ -2174,6 +2181,12 @@ it counts as a known item for the stale-price sweep (REQ-DATA-005).
   `ItemReconciliationServiceTest`, `UexItemTwinMergeIntegrationTest`).
 - [x] A game row without a live listing that two twins name takes neither (`UexItemTwinsTest`,
   `UexItemTwinMergeIntegrationTest`).
+- [x] An unlisted twin merges by its UEX name into the single visible game row, or the `_GS` row of
+  two, whatever that row lists; it hands over no listing, its UEX item id stays on the redirect, and
+  one without a single visible namesake stays (`UexItemTwinsTest`,
+  `ItemReconciliationServiceTest`, `UexItemTwinMergeIntegrationTest`).
+- [x] An unlisted twin whose UEX manufacturer differs from the one the game files set merges, and
+  the game row keeps its own (`UexItemTwinMergeIntegrationTest`).
 - [x] A name rule refuses a twin whose kind, manufacturer or engine class contradicts the game row,
   and no twin merges into a row that is no game row (`ItemReconciliationServiceTest`,
   `ItemIdentityCompatibilityTest`).

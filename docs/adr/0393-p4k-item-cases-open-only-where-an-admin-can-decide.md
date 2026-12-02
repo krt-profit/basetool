@@ -87,6 +87,21 @@ older Wiki served as items and 69 debris and AI templates. The pickers offered t
 ship names. Such an item is now not selectable, the same way a retired one is not, and selectable
 again once a source lists it.
 
+## Amendment — a UEX-only item whose listing UEX deleted is sourceless (REQ-P4K-057)
+
+The rule above counted an item as dropped by the SC Wiki only when the Wiki had deleted it. A
+`UEX_ONLY` row the Wiki never wrote carries no such stamp, so a row whose only UEX listing UEX had
+deleted stayed selectable. Production on 2026-12-02 held PPB-116 "Pepperbox" twice: the game row
+with the live UEX listing, and an old `UEX_ONLY` row whose UEX id UEX had deleted. The item pickers
+offered both, and Exchange `catalog/resolve` answered the name `ambiguous`. The same read found
+seven more such rows beside a game row of the same name.
+
+The owner decided on 2026-12-02 that such a row merges into the game row of the same name where one
+exists (REQ-DATA-044) and counts as sourceless otherwise. An item is sourceless when no source lists
+it (the P4K never matched it, the Wiki never wrote or deleted it, UEX holds no live id for it) and
+the Wiki or UEX stamped its deletion. The stamp keeps a row no source ever dropped selectable: such
+a row carries no evidence that it left the game.
+
 ## Amendment — an item UEX lists twice keeps one row (REQ-DATA-044)
 
 Production held 995 `UEX_ONLY` items; 301 visible ones stood beside the game row of the same item
@@ -183,3 +198,18 @@ company to the wrong brand.
   merge or in the daily UEX item sync.
 - Its kind follows `GameItemKind#mergeMoreSpecific`: a bomb rack becomes `VEHICLE_WEAPON`, as any
   game row holding a UEX vehicle-weapon listing already does, and an armour piece stays `ARMOR`.
+
+## Amendment — a twin whose listing UEX deleted merges by name (REQ-DATA-044)
+
+The merge needs the twin's listing in the fetch, so a `UEX_ONLY` row whose only listing UEX had
+deleted stayed beside its game row: PPB-116 "Pepperbox" on 2026-12-02, its old row holding the
+deleted UEX id 4495 beside the game row holding the live id 5138, and six more such rows. The
+owner decided on 2026-12-02 that such an unlisted twin merges into the game row of its name, and
+that one without such a game row counts as sourceless (REQ-P4K-057).
+
+An unlisted twin merges by the two name rules only, by its stored UEX name, under the same fact
+check as a listed twin (`ItemIdentityCompatibility#matchesUexListing`, the amendment above): the
+Pepperbox merges although UEX names Behring where the game files name Aegis Dynamics. Without a
+listing it has no game UUID and nothing to hand over, so the game row keeps its own listing, live or
+not, and the twin's dead UEX id stays on the redirect. A later re-listing of that id then writes
+nothing and its prices go to the game row, as for any merged id.

@@ -27,9 +27,16 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the stable order-local holding
  * @param bankAccountId the account identity when independently visible in the Bank
+ * @param bankAccountName the account's display name, under the same visibility as {@code
+ *     bankAccountId}
  * @param amount the booked whole-aUEC balance attributed to this order
  * @param availableAmount the balance usable for new order operations
  * @param version the independent account holding revision
  */
 public record JobOrderMoneyAccountHoldingView(
-    UUID id, @Nullable UUID bankAccountId, String amount, String availableAmount, long version) {}
+    UUID id,
+    @Nullable UUID bankAccountId,
+    @Nullable String bankAccountName,
+    String amount,
+    String availableAmount,
+    long version) {}

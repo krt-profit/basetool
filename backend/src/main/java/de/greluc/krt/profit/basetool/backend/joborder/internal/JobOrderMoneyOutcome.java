@@ -57,6 +57,9 @@ import org.jetbrains.annotations.Nullable;
  * @param accountHoldingId the credited or debited order-local Bank account holding
  * @param patchLabel the current label of the patch change whose currency wipe booked the shortage
  *     or cancelled the attempt, or {@code null}
+ * @param decisionActorName the permitted current label of whoever decided a linked attempt (the
+ *     Bank staff member who confirmed, rejected or reversed it, or whoever cancelled it), or {@code
+ *     null} while undecided and for an operation without the Bank
  */
 public record JobOrderMoneyOutcome(
     UUID operationId,
@@ -86,7 +89,8 @@ public record JobOrderMoneyOutcome(
     @Nullable Boolean activeLinkedRevision,
     @Nullable Boolean clarificationResolved,
     @Nullable UUID accountHoldingId,
-    @Nullable String patchLabel) {
+    @Nullable String patchLabel,
+    @Nullable String decisionActorName) {
 
   static JobOrderMoneyOutcome of(
       JobOrderMoneyOperation operation,
@@ -125,6 +129,7 @@ public record JobOrderMoneyOutcome(
         null,
         null,
         operation.getAccountHoldingId(),
-        patchLabel);
+        patchLabel,
+        null);
   }
 }

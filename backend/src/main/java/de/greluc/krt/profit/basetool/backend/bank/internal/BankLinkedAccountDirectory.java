@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.bank.internal;
 
+import de.greluc.krt.profit.basetool.backend.bank.api.BankAccountRight;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankActor;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankAdmission;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankBookingRequestType;
@@ -91,6 +92,16 @@ class BankLinkedAccountDirectory implements BankLinkedAccountOptions {
             BankBookingRequestType.TRANSFER,
             scope.pin()),
         custodians(staff.staff(), staff.actorId()));
+  }
+
+  @Override
+  @NotNull
+  public Optional<String> viewableName(@NotNull UUID accountId, @Nullable UUID pin) {
+    var actor = caller.actor();
+    return accounts
+        .findById(accountId)
+        .filter(account -> access.accessTo(actor, account, pin).has(BankAccountRight.VIEW))
+        .map(BankAccount::getName);
   }
 
   private List<Account> debitRefs(

@@ -41,7 +41,8 @@ import org.jetbrains.annotations.Nullable;
  * carries the listing's name; else, when no row holds the listing's UUID, to the single visible
  * game row carrying its name, or to the {@code _GS} row of two such rows. A game row holding a live
  * listing of its own keeps it; one holding none takes the twin's listing over, unless several twins
- * of the fetch name it.
+ * of the fetch name it. An unlisted twin, whose own listing left the fetch, merges by a name rule
+ * only and hands no listing over.
  */
 final class UexItemTwins {
 
@@ -167,6 +168,56 @@ final class UexItemTwins {
           ? new Twin(twin.getId(), holder.getId(), UexItemTwinRule.GAME_UUID)
           : null;
     }
+    return byName(twin, name);
+  }
+
+  /**
+   * Finds the game row of every unlisted twin, a UEX-only row whose own UEX item id the complete
+   * fetch no longer lists. Without a listing there is no game UUID, so only the name rules apply,
+   * by the row's {@linkplain #unlistedName UEX name}; such a twin hands no listing over, so the
+   * game row keeps its own, live or not.
+   *
+   * @param twins the UEX-only rows the fetch holds no listing for
+   * @return the merges
+   */
+  @NotNull
+  List<Twin> findAllUnlisted(@NotNull Collection<GameItem> twins) {
+    List<Twin> found = new ArrayList<>();
+    for (GameItem twin : twins) {
+      String name = unlistedName(twin);
+      Twin match =
+          name != null && isTwinCandidate(twin) && !holdsLiveListing(twin, census)
+              ? byName(twin, name)
+              : null;
+      if (match != null) {
+        found.add(match);
+      }
+    }
+    return found;
+  }
+
+  /**
+   * Returns the folded name an unlisted twin goes by: its UEX name, else its name.
+   *
+   * @param twin the UEX-only row
+   * @return the folded name, or {@code null} when the row carries none
+   */
+  @Nullable
+  static String unlistedName(@NotNull GameItem twin) {
+    String uexName = twin.getUexName();
+    return UexIdentityCensus.nameKey(uexName != null ? uexName : twin.getName());
+  }
+
+  /**
+   * Applies the name rules: the single visible game row carrying the name, else the {@code _GS} row
+   * of two such rows.
+   *
+   * @param twin the UEX-only row
+   * @param name the folded name the twin goes by
+   * @return the merge, or {@code null} when no name rule finds a single game row
+   */
+  @Nullable
+  private Twin byName(@NotNull GameItem twin, @NotNull String name) {
     List<GameItem> visible = new ArrayList<>();
     for (UUID id : namesakes.getOrDefault(name, Set.of())) {
       GameItem row = rows.get(id);

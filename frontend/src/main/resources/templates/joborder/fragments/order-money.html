@@ -84,7 +84,7 @@
             <h3 id="order-money-account-holdings" class="card-title" th:text="#{orders.money.bank.holdings}"></h3>
             <ul class="od-ledger">
                 <li class="od-ledger__row" th:each="holding, item : ${money.accountHoldings}"
-                    th:with="label=${#messages.msg('orders.money.bank.holdingLabel', item.count)}"
+                    th:with="label=${holding.bankAccountName ?: #messages.msg('orders.money.bank.holdingLabel', item.count)}"
                     data-testid="order-money-account-holding" th:data-money-account-holding="${holding.id}"
                     th:data-holding-label="${label}" th:data-version="${holding.version}"
                     th:data-available="${holding.availableAmount}">
