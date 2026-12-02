@@ -36,9 +36,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 
 /**
- * Merges the rows second UEX listings created into the game rows of their items after a complete
- * UEX item fetch (REQ-DATA-044). The twins are found in one read; each merge then runs in a
- * transaction of its own, so a failing pair rolls back alone and is retried by the next run.
+ * Merges UEX-only rows without a game UUID into the game rows of their items after a complete UEX
+ * item fetch (REQ-DATA-044). The twins are found in one read; each merge then runs in a transaction
+ * of its own, so a failing pair rolls back alone and is retried by the next run.
  */
 @Slf4j
 @Service
@@ -70,8 +70,7 @@ class UexItemTwinMerger {
     for (UexItemTwins.Twin twin : twins) {
       try {
         if (Boolean.TRUE.equals(
-            chunkWriter.inNewTransaction(() ->
-                reconciliation.mergeUexTwin(twin.twinId(), twin.targetId(), twin.rule(), runId)))) {
+            chunkWriter.inNewTransaction(() -> reconciliation.mergeUexTwin(twin, census, runId)))) {
           merged++;
         }
       } catch (RuntimeException e) {
@@ -99,7 +98,7 @@ class UexItemTwinMerger {
         byId.putIfAbsent(listing.id(), listing);
       }
     }
-    List<Listed> twins = new ArrayList<>();
+    List<UexItemTwins.Listed> twins = new ArrayList<>();
     Set<String> names = new HashSet<>();
     Set<UUID> uuids = new HashSet<>();
     for (GameItem row :
@@ -110,7 +109,7 @@ class UexItemTwinMerger {
       }
       String name = UexIdentityCensus.nameKey(listing.name());
       if (name != null) {
-        twins.add(new Listed(row, listing));
+        twins.add(new UexItemTwins.Listed(row, listing));
         names.add(name);
         UUID uuid = UexValues.parseUuid(listing.uuid());
         if (uuid != null) {
@@ -125,22 +124,6 @@ class UexItemTwinMerger {
     if (!uuids.isEmpty()) {
       candidates.addAll(items.findAllHoldingGameUuids(uuids));
     }
-    UexItemTwins rule = new UexItemTwins(candidates, census);
-    List<UexItemTwins.Twin> found = new ArrayList<>();
-    for (Listed twin : twins) {
-      UexItemTwins.Twin match = rule.find(twin.row(), twin.listing());
-      if (match != null) {
-        found.add(match);
-      }
-    }
-    return found;
+    return new UexItemTwins(candidates, census).findAll(twins);
   }
-
-  /**
-   * A possible twin with its listing of the fetch.
-   *
-   * @param row the UEX-only row
-   * @param listing the fetched listing of its UEX item id
-   */
-  private record Listed(@NotNull GameItem row, @NotNull UexItemDto listing) {}
 }

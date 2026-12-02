@@ -122,11 +122,73 @@ class UexItemTwinsTest {
   }
 
   @Test
-  void aGameRowWhoseOwnListingLeftTheFetchTakesNoTwin() {
+  void aGameRowWhoseOwnListingLeftTheFetchTakesTheTwinOver() {
     GameItem target = gameRow(91, NAME);
     GameItem twin = twin(92);
+    UexItemTwins rule = rule(List.of(target), listing(92, null));
 
-    assertThat(rule(List.of(target), listing(92, null)).find(twin, listing(92, null))).isNull();
+    assertThat(rule.findAll(List.of(new UexItemTwins.Listed(twin, listing(92, null)))))
+        .containsExactly(
+            new UexItemTwins.Twin(twin.getId(), target.getId(), UexItemTwinRule.UNIQUE_NAME));
+    assertThat(UexItemTwins.holdsLiveListing(target, census(listing(92, null)))).isFalse();
+  }
+
+  @Test
+  void aGameRowWithoutAUexListingTakesOverTheTwinItsGameUuidNamesBesideAnotherNamesake() {
+    UUID uuid = UUID.randomUUID();
+    GameItem target = gameRow(null, NAME);
+    target.setP4kUuid(uuid);
+    target.setExternalUuid(uuid);
+    target.setSourceSystems(GameItemSourceSystem.WIKI_ONLY);
+    GameItem variant = gameRow(93, NAME);
+    GameItem twin = twin(92);
+
+    UexItemTwins rule =
+        rule(List.of(target, variant), listing(92, uuid), listing(93, UUID.randomUUID()));
+
+    assertThat(rule.findAll(List.of(new UexItemTwins.Listed(twin, listing(92, uuid)))))
+        .containsExactly(
+            new UexItemTwins.Twin(twin.getId(), target.getId(), UexItemTwinRule.GAME_UUID));
+    assertThat(rule.find(twin, listing(92, null))).isNull();
+  }
+
+  @Test
+  void aGameRowWithoutAUexListingTakesNoTwinWhenSeveralTwinsNameIt() {
+    GameItem target = gameRow(null, NAME);
+    GameItem first = twin(92);
+    GameItem second = twin(94);
+
+    UexItemTwins rule = rule(List.of(target), listing(92, null), listing(94, null));
+
+    assertThat(
+            rule.findAll(
+                List.of(
+                    new UexItemTwins.Listed(first, listing(92, null)),
+                    new UexItemTwins.Listed(second, listing(94, null)))))
+        .isEmpty();
+    assertThat(rule.findAll(List.of(new UexItemTwins.Listed(first, listing(92, null)))))
+        .containsExactly(
+            new UexItemTwins.Twin(first.getId(), target.getId(), UexItemTwinRule.UNIQUE_NAME));
+  }
+
+  @Test
+  void aGameRowHoldingALiveListingTakesEveryTwinNamingIt() {
+    GameItem target = gameRow(91, NAME);
+    GameItem first = twin(92);
+    GameItem second = twin(94);
+
+    UexItemTwins rule =
+        rule(List.of(target), listing(91, null), listing(92, null), listing(94, null));
+
+    assertThat(
+            rule.findAll(
+                List.of(
+                    new UexItemTwins.Listed(first, listing(92, null)),
+                    new UexItemTwins.Listed(second, listing(94, null)))))
+        .containsExactly(
+            new UexItemTwins.Twin(first.getId(), target.getId(), UexItemTwinRule.UNIQUE_NAME),
+            new UexItemTwins.Twin(second.getId(), target.getId(), UexItemTwinRule.UNIQUE_NAME));
+    assertThat(UexItemTwins.holdsLiveListing(target, census(listing(91, null)))).isTrue();
   }
 
   @Test
@@ -143,13 +205,15 @@ class UexItemTwinsTest {
   }
 
   private static UexItemTwins rule(List<GameItem> candidates, UexItemDto... fetched) {
-    return new UexItemTwins(
-        candidates,
-        UexIdentityCensus.of(
-            List.of(fetched), UexItemDto::id, UexItemDto::uuid, UexItemDto::name, true));
+    return new UexItemTwins(candidates, census(fetched));
   }
 
-  private static GameItem gameRow(int uexItemId, String name) {
+  private static UexIdentityCensus census(UexItemDto... fetched) {
+    return UexIdentityCensus.of(
+        List.of(fetched), UexItemDto::id, UexItemDto::uuid, UexItemDto::name, true);
+  }
+
+  private static GameItem gameRow(@Nullable Integer uexItemId, String name) {
     GameItem row = new GameItem();
     row.setId(UUID.randomUUID());
     row.setName(name);

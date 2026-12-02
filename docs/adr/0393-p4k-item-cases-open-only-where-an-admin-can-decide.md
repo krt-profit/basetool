@@ -106,3 +106,25 @@ reads its prices for the game row. Every merge is audited as `CATALOGUE_ITEM_MER
 
 A twin whose game row's own listing left UEX while the twin's listing stays is not merged by a
 name rule; with a game UUID its listing takes the row over instead.
+
+## Amendment — a game row without a live UEX listing takes the twin's over (REQ-DATA-044)
+
+The twin merge above only took twins beside a game row that held a live UEX listing of its own.
+Production held two more kinds of twin on 2026-12-02, both live duplicates of their game row: 65
+twins whose game row held no UEX item id, since the item's only UEX listing had sat on a `UEX_ONLY`
+row since before the P4K import (for example the CF-557 Galdereen Repeater), and 78 twins whose
+game row held a UEX item id UEX had deleted while it re-listed the item under a new id without a
+game UUID. The pickers offered both rows, member stock could land on either, UEX prices went to the
+twin, and the Exchange resolver answered the item's name `ambiguous`. Ranking the twin lower in the
+resolver was rejected, since it hides a live duplicate and leaves a member's stock split.
+
+The owner decided on 2026-12-02 that such a twin merges too, under the same three rules and only on
+a single candidate: a game row holding no UEX item id, or one the complete fetch no longer lists,
+takes the twin's listing over, as the uuid-less merge of REQ-DATA-034 does, keeps the newer price
+at a terminal both rows list, and leaves its former UEX item id on the redirect, so that listing
+never creates a row either. This replaces the sentence above that refused the name rules for a
+game row whose listing left UEX. A game row takes a listing over only from the one twin of a fetch
+that names it; when several twins name it, none of them merges. The rules stay as strict as
+before: a name rule still needs agreeing kind and manufacturer, so a twin whose UEX manufacturer
+differs from the game row's (the Delphi RS-30: UEX says Roberts Space Industries, the game row
+carries the placeholder manufacturer "Unknown") stays apart.
