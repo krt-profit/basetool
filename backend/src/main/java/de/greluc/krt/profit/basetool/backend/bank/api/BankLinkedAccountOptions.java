@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.bank.api;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,6 +36,17 @@ public interface BankLinkedAccountOptions {
    */
   @NotNull
   Options candidates(@NotNull Scope scope);
+
+  /**
+   * Names one account for an actor who may currently view it, under the same rule as the Bank's own
+   * account access.
+   *
+   * @param accountId the account
+   * @param pin the trusted active org unit, or {@code null} without a selection
+   * @return the account's display name, or empty when it is unknown or not viewable
+   */
+  @NotNull
+  Optional<String> viewableName(@NotNull UUID accountId, @Nullable UUID pin);
 
   /**
    * The already authorized Order actions and their owning units.

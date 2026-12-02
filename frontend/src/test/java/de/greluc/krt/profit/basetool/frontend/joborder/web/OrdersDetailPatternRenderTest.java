@@ -525,6 +525,72 @@ class OrdersDetailPatternRenderTest {
   }
 
   /**
+   * A holding on a visible Bank account carries the account's name, a hidden one keeps its position
+   * label, and a decided linked attempt names the staff member who decided it.
+   */
+  @Test
+  void moneyFragmentNamesTheBankAccountOfAHoldingAndWhoDecidedALinkedAttempt() throws Exception {
+    UUID order = UUID.randomUUID();
+    UUID holder = UUID.randomUUID();
+    UUID visibleAccount = UUID.randomUUID();
+    stubOrder(order(order, "AUEC", "IN_PROGRESS", List.of(), List.of(), List.of(), true));
+    JobOrderMoneyView money =
+        JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build()
+            .readValue(
+                """
+                {
+                  "target":"500000","targetVersion":0,"provided":"300000","holdings":"300000",
+                  "netHandedOver":"0","remaining":"500000","fees":"0","overpaid":"0",
+                  "responsibilityValid":true,"history":[],"targetChanges":[],"recipients":[],
+                  "holderIdentityHistory":[],"returnableRecipientIds":[],"holders":[],
+                  "accountHoldings":[{"id":"%s","bankAccountId":"%s","bankAccountName":"KRT Kasse",
+                                      "amount":"200000","availableAmount":"200000","version":1},
+                                     {"id":"%s","amount":"100000","availableAmount":"100000",
+                                      "version":1}],
+                  "linkedAttempts":[{"operationId":"%s","holderId":"%s","amount":"200000",
+                     "bankHandling":true,"recordedAt":"2026-11-11T11:00:00Z","holderName":"Alex",
+                     "actorName":"Sam","kind":"PROVISION","fee":"0","provision":"200000",
+                     "corrections":[],"state":"POSTED","linkedRevision":1,"actualPayment":false,
+                     "decisionActorName":"Rene"},
+                    {"operationId":"%s","holderId":"%s","amount":"50000",
+                     "bankHandling":true,"recordedAt":"2026-11-11T12:00:00Z","holderName":"Alex",
+                     "actorName":"Sam","kind":"PROVISION","fee":"0","provision":"50000",
+                     "corrections":[],"state":"REJECTED","linkedRevision":1,"actualPayment":false,
+                     "decisionActorName":"Toni"},
+                    {"operationId":"%s","holderId":"%s","amount":"75000",
+                     "bankHandling":true,"recordedAt":"2026-11-11T13:00:00Z","holderName":"Alex",
+                     "actorName":"Sam","kind":"PROVISION","fee":"0","provision":"75000",
+                     "corrections":[],"state":"WAITING","linkedRevision":1,"actualPayment":false}]
+                }
+                """
+                    .formatted(
+                        UUID.randomUUID(),
+                        visibleAccount,
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        holder,
+                        UUID.randomUUID(),
+                        holder,
+                        UUID.randomUUID(),
+                        holder),
+                JobOrderMoneyView.class);
+    when(backendApiClient.get(
+            eq("/api/v1/orders/{id}/money"), eq(JobOrderMoneyView.class), eq(order)))
+        .thenReturn(money);
+
+    String html = fragment(order, "money");
+
+    assertThat(html)
+        .contains("data-holding-label=\"KRT Kasse\"", ">KRT Kasse<")
+        .contains("data-holding-label=\"Sammelposition 2 des Auftrags\"")
+        .contains("Gebucht von: Rene", "Abgelehnt von: Toni")
+        .doesNotContain(visibleAccount.toString(), "Sammelposition 1 des Auftrags");
+    assertThat(html.split("data-testid=\"order-money-linked-attempt-decider\"", -1)).hasSize(3);
+  }
+
+  /**
    * The overview marks only the accountless holder, the dialogs' choices keep both labels, and two
    * equal provisions carry their own holder in the facts the correction dialog names them by.
    */
