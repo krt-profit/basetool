@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_BLUEPRINT;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_ITEM;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_SHOP;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItemJpql.SELECTABLE_ITEM;
 
 import jakarta.persistence.LockModeType;
@@ -66,27 +67,40 @@ public interface GameItemRepository
           + ")";
 
   /**
-   * The type of the game item aliased {@code gi} is one of {@code :types}, and its type and
+   * The known item list of a listed shop names the game item aliased {@code gi} (REQ-P4K-044). An
+   * {@code EXISTS}, so an item several shops sell stays one row of a page and of its count.
+   */
+  String SHOP_LISTED =
+      " EXISTS (SELECT 1 FROM ShopItem si JOIN Shop s ON s.id = si.shopId"
+          + " WHERE si.gameItemId = gi.id AND"
+          + LISTED_SHOP
+          + ")";
+
+  /**
+   * The game item aliased {@code gi} belongs to a stocked item group: its type is one of {@code
+   * :types}, or one of {@code :shopListedTypes} and {@link #SHOP_LISTED} holds, and its type and
    * sub-type key is not one of {@code :excludedTypeSubTypes}.
    */
-  String STOCKED_TYPE =
-      " (gi.wikiType IN :types AND CONCAT(gi.wikiType, '"
+  String STOCKED_ITEM =
+      " ((gi.wikiType IN :types OR (gi.wikiType IN :shopListedTypes AND"
+          + SHOP_LISTED
+          + ")) AND CONCAT(gi.wikiType, '"
           + TYPE_KEY_SEPARATOR
           + "', COALESCE(gi.wikiSubType, '')) NOT IN :excludedTypeSubTypes)";
 
   /**
    * The {@code WHERE} clause of the Lager item picker: a selectable, name-matching item that is a
-   * blueprint output or of a stocked type.
+   * blueprint output or a stocked item.
    */
   String STOCKABLE_ITEM_FILTER =
-      SELECTABLE_NAME_MATCH + " AND (" + ACTIVE_BLUEPRINT_OUTPUT + " OR" + STOCKED_TYPE + ")";
+      SELECTABLE_NAME_MATCH + " AND (" + ACTIVE_BLUEPRINT_OUTPUT + " OR" + STOCKED_ITEM + ")";
 
   /**
    * The {@code WHERE} clause of the stocked items no blueprint produces: a selectable,
-   * name-matching item of a stocked type that is no blueprint output.
+   * name-matching stocked item that is no blueprint output.
    */
   String STOCKED_WITHOUT_BLUEPRINT_FILTER =
-      SELECTABLE_NAME_MATCH + " AND NOT" + ACTIVE_BLUEPRINT_OUTPUT + " AND" + STOCKED_TYPE;
+      SELECTABLE_NAME_MATCH + " AND NOT" + ACTIVE_BLUEPRINT_OUTPUT + " AND" + STOCKED_ITEM;
 
   /**
    * Builds the key {@link #findStockable} compares an item's type and sub-type with.
@@ -102,16 +116,16 @@ public interface GameItemRepository
 
   /**
    * Pages the selectable game items the Lager books as item stock (REQ-INV-029, REQ-P4K-048): every
-   * output of a listed active blueprint, and every item of a stocked type outside its excluded
-   * sub-types.
+   * output of a listed active blueprint, and every stocked item ({@link #STOCKED_ITEM}).
    *
-   * <p>Both collections must be non-empty.
+   * <p>Every collection must be non-empty.
    *
    * @param q case-insensitive, LIKE-escaped name substring; must be non-null ({@code ""} = no
    *     filter)
    * @param types the item types the Lager books without a blueprint
-   * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of {@code
-   *     types}
+   * @param shopListedTypes the item types the Lager books when a listed shop's item list names the
+   *     item
+   * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of both
    * @param pageable page request (whitelisted {@code name} / {@code id} sort)
    * @return a page of bookable game items
    */
@@ -123,21 +137,22 @@ public interface GameItemRepository
   Page<GameItem> findStockable(
       @Param("q") String q,
       @Param("types") Collection<String> types,
+      @Param("shopListedTypes") Collection<String> shopListedTypes,
       @Param("excludedTypeSubTypes") Collection<String> excludedTypeSubTypes,
       Pageable pageable);
 
   /**
-   * Pages the selectable game items the Lager books through their type alone: items of a stocked
-   * type outside its excluded sub-types that no listed active blueprint produces (ADR-0372,
-   * REQ-P4K-048).
+   * Pages the selectable game items the Lager books through their stocked item group alone: stocked
+   * items ({@link #STOCKED_ITEM}) no listed active blueprint produces (ADR-0372, REQ-P4K-048).
    *
-   * <p>Both collections must be non-empty.
+   * <p>Every collection must be non-empty.
    *
    * @param q case-insensitive, LIKE-escaped name substring; must be non-null ({@code ""} = no
    *     filter)
    * @param types the item types the Lager books without a blueprint
-   * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of {@code
-   *     types}
+   * @param shopListedTypes the item types the Lager books when a listed shop's item list names the
+   *     item
+   * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of both
    * @param pageable page request (whitelisted {@code name} / {@code id} sort)
    * @return a page of stocked game items without a blueprint
    */
@@ -149,8 +164,29 @@ public interface GameItemRepository
   Page<GameItem> findStockedWithoutBlueprint(
       @Param("q") String q,
       @Param("types") Collection<String> types,
+      @Param("shopListedTypes") Collection<String> shopListedTypes,
       @Param("excludedTypeSubTypes") Collection<String> excludedTypeSubTypes,
       Pageable pageable);
+
+  /**
+   * Tells whether a game item is a stocked item ({@link #STOCKED_ITEM}), whatever its blueprints,
+   * its listing and its name.
+   *
+   * <p>Every collection must be non-empty.
+   *
+   * @param id the item
+   * @param types the item types the Lager books without a blueprint
+   * @param shopListedTypes the item types the Lager books when a listed shop's item list names the
+   *     item
+   * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of both
+   * @return {@code true} when a stocked item group covers the item
+   */
+  @Query("SELECT COUNT(gi) > 0 FROM GameItem gi WHERE gi.id = :id AND" + STOCKED_ITEM)
+  boolean isStockedByGroup(
+      @Param("id") UUID id,
+      @Param("types") Collection<String> types,
+      @Param("shopListedTypes") Collection<String> shopListedTypes,
+      @Param("excludedTypeSubTypes") Collection<String> excludedTypeSubTypes);
 
   /**
    * Pages the game items the P4K lists whose name contains {@code q}, the ones an admin hid as not

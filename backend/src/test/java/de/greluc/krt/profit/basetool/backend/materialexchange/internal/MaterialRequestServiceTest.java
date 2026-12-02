@@ -385,7 +385,7 @@ class MaterialRequestServiceTest {
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
-    when(stockItemCatalogue.isStockedByType(gameItem)).thenReturn(true);
+    when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(true);
     when(requestScopeResolver.currentOrgUnit()).thenReturn(Optional.empty());
 
     MaterialRequestDto dto =
@@ -421,7 +421,7 @@ class MaterialRequestServiceTest {
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
-    when(stockItemCatalogue.isStockedByType(gameItem)).thenReturn(false);
+    when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(false);
 
     UUID gameItemId = gameItem.getId();
     assertThatThrownBy(() ->

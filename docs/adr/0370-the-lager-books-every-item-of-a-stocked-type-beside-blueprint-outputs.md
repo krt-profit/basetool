@@ -1,7 +1,7 @@
 # ADR-0370 — The Lager books every item of a stocked type beside the blueprint outputs
 
 - **Status:** Accepted — the Materialbörse consequence is resolved by ADR-0372; access chips join
-  the groups by Amendment 1 below
+  the groups by Amendment 1 below; turrets a shop sells join by Amendment 2
 - **Date:** 2026-11-11
 - **Deciders:** @greluc
 - **Related:** amends the catalog predicate of ADR-0101 · ADR-0087, ADR-0108 (Materialbörse item
@@ -62,8 +62,8 @@ plus ground-vehicle missile launchers, mining and salvage modules, storage conta
   of an item without a blueprint has no product, and its release is refused with `400`, as it was
   for the rows the exchange booked. Giving the Börse an identity for such items is a separate
   decision.
-- Clothing, paints, decoration and turrets stay out by owner decision. Adding a group is a change
-  to `StockableItemGroup` and to REQ-INV-029.
+- Clothing, paints, decoration and turrets stay out by owner decision (turrets a shop sells join by
+  Amendment 2). Adding a group is a change to `StockableItemGroup` and to REQ-INV-029.
 
 ## Alternatives considered
 
@@ -92,3 +92,45 @@ Materialbörse offers them too, because it offers what the Lager books (ADR-0372
 
 - **Rejected: keeping only the boards by class name** (`Carryable_1H_SQ_…`). It would be a second
   rule beside the type allow-list, and it breaks when the game renames its internal classes.
+
+## Amendment 2 (2026-12-02) — turrets a shop sells join the groups ("Shop jetzt, Ports später")
+
+A VerseKit report showed turrets such as the VariPuck S2 Gimbal Mount and the PPB-116 "Pepperbox"
+in players' local inventories. The exchange already books every item it resolves, so such turrets
+reach the Lager that way, while the web picker left out every `Turret` and `UtilityTurret`.
+
+The game files carry no field that says a turret can be removed and stored. LIVE 4.10.201 holds
+276 `Turret` / `UtilityTurret` records. They show only whether a port in a vehicle's default
+loadout is editable: 178 records sit only on fixed ports, 23 only on editable ports, 5 on both (the
+VariPuck S1 to S5) and 68 in no default loadout. Only the VariPuck S2 to S6 are on a shop's item
+list.
+
+The owner decided on a staged rule:
+
+- **Slice 1 (now): turrets a shop sells.** The group `SHOP_SOLD_TURRETS` names `Turret` and
+  `UtilityTurret` with the admission `SHOP_LISTING`: the Lager books such an item only while the
+  known item list of a listed shop names it (REQ-P4K-044, the shops the item page shows as
+  "available at"). Every other turret stays bookable only as a blueprint output. The other groups
+  keep the admission `TYPE`, the type and sub-type alone.
+- **Slice 2 (later): turrets with an editable port** in a vehicle's default loadout, once p4kx
+  exports a per-item aggregation of the port flags. Not built yet; it needs its own amendment.
+
+Consequences:
+
+- `GameItemRepository.STOCKED_ITEM` is the one predicate of the groups. The picker, the
+  Materialbörse read and the single-item check `StockItemCatalogue#isStockedByGroup` (named
+  `isStockedByType` before) all run it, so the Börse offers the same turrets (ADR-0372). The shop
+  test is an `EXISTS`, so a turret several shops sell stays one row of a page and of its count.
+- A turret a shop stops selling leaves the picker after the next P4K APPLY; Lager rows that already
+  hold it stay.
+
+Alternatives considered:
+
+- **UEX terminal prices as the shop source.** Rejected: the UEX item-price sync is off in
+  production (`krt.uex.item-price-sync-enabled`, no UI reads the prices), its rows are crowd-sourced
+  and keep nulled prices for pairs UEX dropped, and it joins by UEX item id, which twin rows make
+  ambiguous (REQ-DATA-044). The P4K shop lists come from the same game build as the catalogue.
+- **Every turret.** Rejected: most turrets are fixed parts of a ship, such as the Idris's remote
+  camera turrets.
+- **Turrets by class name.** Rejected: a class name does not mark a turret as removable; the
+  VariPuck S1 (`Mount_Gimbal_S1`) follows the pattern of the S2 to S6, yet no shop sells it.
