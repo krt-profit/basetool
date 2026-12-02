@@ -93,6 +93,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityTypeRounding;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RecipeGroupSelection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemManufacturerPrecedence;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemNamePrecedence;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ItemIdentityCompatibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ItemReconciliationIndex;
@@ -418,6 +419,7 @@ class ArchitectureTest {
           de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource.class,
           de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintFactory.class,
           GameItemNamePrecedence.class,
+          GameItemManufacturerPrecedence.class,
           ItemIdentityCompatibility.class,
           ItemReconciliationIndex.class,
           P4kDisplayName.class,

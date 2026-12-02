@@ -211,6 +211,33 @@ class UexItemSyncServiceTest {
   }
 
   @Test
+  void syncItems_neverLetsUexsPlaceholderManufacturerReplaceAKnownOne() {
+    UUID externalUuid = UUID.randomUUID();
+    Manufacturer known = new Manufacturer();
+    known.setId(UUID.randomUUID());
+    known.setName("Clark Defense Systems");
+    Manufacturer unknown = new Manufacturer();
+    unknown.setId(UUID.randomUUID());
+    unknown.setName("Unknown");
+    unknown.setP4kUuid(UUID.fromString("587a3cae-5e66-4f22-b0fc-1a47d41cafef"));
+    GameItem matched = storedItem(7, externalUuid);
+    matched.setManufacturer(known);
+    when(categoryRefService.syncCategoriesResult())
+        .thenReturn(new UexCategoryRefService.CategorySyncResult(List.of(helmetsCategory), true));
+    when(uexClient.getItemsForCategory(3))
+        .thenReturn(fetched(helmetDto(7, "Stored Item", externalUuid.toString(), helmetsCategory)));
+    when(gameItemRepository.findByUexItemId(7)).thenReturn(Optional.of(matched));
+    when(manufacturerAliasRepository.findCompanyRefs())
+        .thenReturn(List.of(ref(1, unknown.getId())));
+    when(manufacturerRepository.getReferenceById(unknown.getId())).thenReturn(unknown);
+    when(gameItemRepository.save(any(GameItem.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    service.syncItems();
+
+    assertSame(known, matched.getManufacturer());
+  }
+
+  @Test
   void syncItems_handlesEmptyUuidByLeavingExternalUuidNull() {
     UexItemDto avionics = helmetDto(99, "Random Flight Blade", "", helmetsCategory);
     helmetsCategory.setSection("Avionics");
@@ -792,6 +819,39 @@ class UexItemSyncServiceTest {
     assertEquals(wikiUuid, wiki.getExternalUuid());
     assertEquals(88, wiki.getUexItemId());
     assertEquals(GameItemSourceSystem.BOTH, wiki.getSourceSystems());
+  }
+
+  @Test
+  void aUuidlessUexItemAdoptsTheWikiRowWhoseKindAndGameFileMakerUexFilesDifferently() {
+    Manufacturer hardin = new Manufacturer();
+    hardin.setId(UUID.randomUUID());
+    GameItem wiki = new GameItem();
+    wiki.setId(UUID.randomUUID());
+    wiki.setExternalUuid(UUID.randomUUID());
+    wiki.setName("FBL-8u Undersuit SecondWind");
+    wiki.setScwikiName("FBL-8u Undersuit SecondWind");
+    wiki.setKind(GameItemKind.ARMOR);
+    wiki.setManufacturer(hardin);
+    wiki.setP4kManufacturer(hardin);
+    wiki.setSourceSystems(GameItemSourceSystem.WIKI_ONLY);
+    helmetsCategory.setSection("Undersuits");
+    helmetsCategory.setName("Undersuits");
+    when(gameItemRepository.findWikiNameCandidates("FBL-8u Undersuit SecondWind"))
+        .thenReturn(List.of(wiki));
+    when(manufacturerAliasRepository.findCompanyRefs()).thenReturn(List.of(ref(1, rsi.getId())));
+    when(manufacturerRepository.getReferenceById(rsi.getId())).thenReturn(rsi);
+    when(gameItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(categoryRefService.syncCategoriesResult())
+        .thenReturn(new UexCategoryRefService.CategorySyncResult(List.of(helmetsCategory), true));
+    when(uexClient.getItemsForCategory(3))
+        .thenReturn(fetched(helmetDto(88, "FBL-8u Undersuit SecondWind", "", helmetsCategory)));
+
+    assertEquals(1, service.syncItems());
+
+    verify(gameItemRepository).save(wiki);
+    assertEquals(88, wiki.getUexItemId());
+    assertEquals(GameItemKind.ARMOR, wiki.getKind());
+    assertSame(hardin, wiki.getManufacturer());
   }
 
   @Test
