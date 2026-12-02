@@ -24,7 +24,7 @@
 > REQ-UI-003, REQ-UI-006, REQ-UI-007) ·
 > [0378](../adr/0378-navigation-and-list-surfaces-have-distinct-edges.md) (navigation, list and dialog
 > composition, REQ-UI-007, REQ-UI-013, REQ-UI-028) ·
-> **Next free id:** `REQ-UI-041` · **Visual source of truth:** the design
+> **Visual source of truth:** the design
 > skill [`.claude/skills/das-kartell-design/README.md`](../../.claude/skills/das-kartell-design/README.md)
 > (+ [`colors_and_type.css`](../../.claude/skills/das-kartell-design/colors_and_type.css)),
 > read at the design system's latest `main` ([ADR-0259](../adr/0259-the-design-system-submodule-follows-its-main.md)).

@@ -1,6 +1,6 @@
 # ADR-0431 — Global blueprint aliases require catalogue evidence or review
 
-- **Status:** Proposed
+- **Status:** Accepted — the owner merged the decision and implementation in [PR #3892](https://github.com/krt-profit/basetool/pull/3892) on 2026-12-01.
 - **Date:** 2026-12-01
 - **Related:** [REQ-INV-014](../specs/blueprint-import-name-matching.md), [issue #3822](https://github.com/krt-profit/basetool/issues/3822)
 

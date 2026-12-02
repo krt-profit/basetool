@@ -2,14 +2,14 @@
 
 |                |                                                                                                                              |
 |----------------|------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-16                                                                                                                        |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                        |
 | **Testklasse** | [`JobOrderStatusE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderStatusE2eTest.java) |
 | **Basis-Flow** | [UC-03](UC-03-job-order-anlegen.md)                                                                                          |
 
 ## Akteur
 
-Authentifizierter User mit der Rolle LOGISTICIAN (oder OFFICER/ADMIN über die Rollenhierarchie) — hier `test-admin`.
+The default actor, `test-admin`, is authorised to change the status of the seeded order. For contextual writer rights see [shared order rights](../specs/orders-core.md).
 
 ## Vorbedingungen
 

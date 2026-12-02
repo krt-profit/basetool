@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                    |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-28                                                                                                                              |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                              |
 | **Testklasse** | [`MemberEditInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MemberEditInPlaceE2eTest.java) · [`MemberHangarE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MemberHangarE2eTest.java) |
 | **Spec**       | REQ-FE-007 (In-Place-Save), [`role-model.md`](../specs/role-model.md) · [`personal-hangar-overview.md`](../specs/personal-hangar-overview.md) (REQ-HANGAR-011/-012) |

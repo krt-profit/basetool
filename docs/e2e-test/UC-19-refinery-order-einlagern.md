@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                      |
 |----------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-19                                                                                                                                |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                |
 | **Testklasse** | [`RefineryOrderStoreE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RefineryOrderStoreE2eTest.java) |
 

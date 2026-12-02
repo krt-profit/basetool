@@ -28,6 +28,9 @@ first). The storage choice and the unified-viewer architecture are recorded in
 
 ### REQ-AUDIT-001 — Immutable, complete, admin-only activity audit log
 
+The Exchange rollout ([#2078](https://github.com/krt-profit/basetool/issues/2078)) extended audit coverage to hangar and blueprint changes.
+[ADR-0301](../adr/0301-being-a-job-order-assignee-grants-read-visibility-of-the-order.md) specifies the external job-order assignee events.
+
 > **JobOrder audit scope:** The order records settlement, corrections, holder maintenance and
 > reciprocal order movements with the financial write. The activity filter and both locales
 > include the event types. Participant history is scoped to permitted order readers. Linked

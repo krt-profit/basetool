@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-23
 - **Deciders:** Repository owner (@greluc)
-- **Related:** spec REQ-XCH-036 ([`external-exchange.md`](../specs/external-exchange.md)) · [ADR-0169](0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md) · ADR-0310 (runner budget)
+- **Related:** REQ-OPS-027 · spec REQ-XCH-036 ([`external-exchange.md`](../specs/external-exchange.md)) · [ADR-0169](0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md) · ADR-0310 (runner budget)
 
 ## Context
 

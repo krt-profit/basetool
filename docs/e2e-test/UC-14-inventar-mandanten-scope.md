@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                  |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-14                                                                                                                            |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**        | `e2e`                                                                                                                            |
 | **Testklasse** | [`InventoryTenancyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/InventoryTenancyE2eTest.java) · [`ActiveOrgUnitContextE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ActiveOrgUnitContextE2eTest.java) |
 

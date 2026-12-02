@@ -63,6 +63,14 @@ body:
         - I18N (i18n / messages)
         - OBS (observability / monitoring)
         - OPS (deployment / operations)
+        - XCH (external client exchange)
+        - BXCH (bank on the exchange)
+        - OXCH (job orders on the exchange)
+        - SUP (material supply)
+        - PUR (purchasing)
+        - MOD (module boundaries)
+        - P4K (P4K catalogue)
+        - PATCH (patch change)
         - Other
     validations:
       required: true

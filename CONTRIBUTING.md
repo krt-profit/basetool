@@ -77,11 +77,11 @@ matches what you are about to change *before* you open a PR:
 
 | Topic                                                                                               | Where                                                                                                                                                                            |
 |:----------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Project overview, prerequisites, local dev/test stack, deployment runbook                           | [`README.md`](README.md)                                                                                                                                                         |
+| Project overview, prerequisites and local dev/test stack                           | [`README.md`](README.md)                                                                                                                                                         |
 | Release notes and every user-visible change                                                         | [`CHANGELOG.md`](CHANGELOG.md), unreleased entries as fragments in [`changelog.d/`](changelog.d/README.md)                                                                          |
 | Security vulnerability reporting, supported versions, scope, safe harbor                            | [`.github/SECURITY.md`](.github/SECURITY.md)                                                                                                                                     |
 | Architectural invariants, build/test commands, AI-assistant guardrails                              | [`AGENTS.md`](AGENTS.md)                                                                                                                                                         |
-| Role and permission matrix (realm roles + contextual `LOGISTICIAN` / `MISSION_MANAGER` grants)       | [`ROLES_AND_PERMISSIONS.md`](ROLES_AND_PERMISSIONS.md)                                                                                                                           |
+| Role and permission matrix (Basetool roles + contextual `LOGISTICIAN` / `MISSION_MANAGER` grants)       | [`ROLES_AND_PERMISSIONS.md`](ROLES_AND_PERMISSIONS.md)                                                                                                                           |
 | Flyway migration conventions (destructive-ops two-phase rule, data migrations, pre-merge checklist) | [`backend/src/main/resources/db/migration/README.md`](backend/src/main/resources/db/migration/README.md)                                                                         |
 | "DAS KARTELL" Corporate Design Manual (brand colours, fonts, department palette)                    | [`.claude/skills/das-kartell-design/README.md`](.claude/skills/das-kartell-design/README.md) (binding rules: [`docs/specs/ui-design-system.md`](docs/specs/ui-design-system.md)) |
 | Pull-request expectations (template + checklist that ships with every PR)                           | [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)                                                                                                           |
@@ -915,10 +915,10 @@ and [`frontend/AGENTS.md`](frontend/AGENTS.md). Highlights:
   `combat` / `research` / `marine` aliases.
 - **Never** use `confirm()`, `alert()`, or any native browser dialog.
   Build a KRT-styled modal or toast instead.
-- **Responsive design is mandatory across four device classes**:
-  Smartphone (≤ 768 px), Tablet (768–1024 px), Desktop (1024–1600 px),
-  Ultra-wide (1600 px+). Minimum touch target 44 px; long-form text
-  capped at `max-width: 80ch`.
+- **Responsive design is mandatory across four device classes.** Wide layouts begin at
+  1440 px. Touch controls have an effective hit area of at least 44 px, with a 32 px
+  floor for the declared dense controls. Cap long-form text at `max-width: 80ch`.
+  See [REQ-UI-009](docs/specs/ui-design-system.md) for all breakpoints and exceptions.
 - **Live update is binding** — every create / update / delete / toggle /
   reorder / filter / paginate interaction updates the DOM in place via
   `krtFetch`, with **no** full-page reload on success, and on shared
@@ -973,15 +973,15 @@ you touch these areas.
 
 - All three apps use Spring Security with Keycloak OIDC. Backend and
   ingest = resource servers (validate JWTs); frontend = OAuth2 client.
-  The whole tool is members-only: the landing page and the legal pages
-  are its only anonymous surface (ADR-0159).
-- **Authorization is centralised in `@PreAuthorize` annotations on
-  services and controllers.** Keep checks out of business logic.
-- `SecurityContextHolder` is forbidden outside the auth-helper service
-  (ArchUnit-enforced,
-  [`ArchitectureTest`](backend/src/test/java/de/greluc/krt/profit/basetool/backend/ArchitectureTest.java)). Every `@RestController` carries at least one
-  `@PreAuthorize`. Controllers do not return JPA entities. The frontend
-  module does not depend on Spring Data JPA.
+  Member data requires authentication. The anonymous landing, legal and infrastructure
+  routes are enumerated in [REQ-SEC-037 and REQ-SEC-052](docs/specs/security-and-access.md).
+  The Exchange gateway also publishes its [contract and schemas](docs/exchange/README.md).
+- Every backend REST handler has a method- or class-level `@PreAuthorize`. Enforce
+  object and field access in the domain's policy and projection. Controllers read the
+  principal from Spring's authentication parameters, business services use
+  `AuthHelperService`, and mappers use a viewer-access interface where needed.
+  [`ArchitectureTest`](backend/src/test/java/de/greluc/krt/profit/basetool/backend/ArchitectureTest.java)
+  guards these boundaries. Controllers return DTOs. The frontend has no Spring Data JPA dependency.
 - In the frontend every handler carries a gate of its own or its class's,
   and the route table with its gates is a committed snapshot
   (`frontend/src/test/resources/security/route-gate-snapshot.txt`). An
@@ -997,14 +997,13 @@ you touch these areas.
 
 ### Multi-user data isolation
 
-- Every read / write must filter by JWT `sub` unless the caller has an
-  elevated role (`ADMIN`, …). Enforce this in the service
-  layer, not the controller.
-- For a member below Logistician, the controller must explicitly clear
-  sensitive fields (e-mail, real name, internal orders / items) via a
-  `cleanup…ForPeer`-style helper (REQ-SEC-007). Returning a full DTO to a peer
-  is an information-disclosure bug, and the ArchUnit rule
-  `peerReadableMissionEndpointsMustRedactPii` fails the build on one.
+- Resolve the authenticated member for personal data. For shared records, apply the
+  domain's read and write policies, including active unit context and ownership.
+- Every non-admin receives the peer projection of other members, including embedded
+  users. `UserMapper.toDto` keeps the full projection for admins and the caller's own
+  record. Mission endpoints returning sensitive DTOs also apply `MissionPeerRedactor`;
+  `peerReadableMissionEndpointsMustRedactPii` checks the affected handlers.
+  See [REQ-SEC-007](docs/specs/security-and-access.md).
 
 ### Multi-squadron tenancy
 
@@ -1014,17 +1013,16 @@ you touch these areas.
   scoped** by `owning_org_unit_id`, with a per-owner escape for the row's
   own owner; `Operation` is strict with two read-only escapes; `Mission`
   is visible beyond its unit unless it is internal.
-- `JobOrder` is intentionally **cross-squadron** and carries a
-  `responsible_org_unit_id` (the processing unit — governs visibility,
-  changed only via `PATCH /{id}/responsible-org-unit`) and a
-  `requesting_org_unit_id` (the customer — grants no visibility). It is
-  conditionally scoped: an SK-responsible order is a public shared queue
-  that squadrons sign up for via material claims, a squadron-responsible
-  order is private to that squadron + admins (reworked in #340, `V129`).
-- Scope is enforced in the service layer via
-  [`AccessGateService`](backend/src/main/java/de/greluc/krt/profit/basetool/backend/scope/api/AccessGateService.java);
-  controllers gate detail / write endpoints with
-  `@PreAuthorize("@accessGateService.canEdit…")`.
+- Current members of eligible Profit units and admins can read every job order. Other
+  readers need a qualifying relationship to the order, such as a requesting, responsible
+  or supporting unit, an assignee entry or retained unit involvement. aUEC orders also
+  admit explicitly account-linked holders and recipients. Processing and requester edits
+  have separate current-writer checks. Exchange, Bank, Inventory, Mission and blueprint
+  producer data each retain their own access rules.
+  See [REQ-ORDERS-052 and REQ-ORDERS-053](docs/specs/orders-core.md).
+- Use [`AccessGateService`](backend/src/main/java/de/greluc/krt/profit/basetool/backend/scope/api/AccessGateService.java)
+  and the domain's scoped queries and policies. Where a mutation uses `MissionEditor`
+  or `JobOrderEditor`, the editor checks access on the loaded aggregate (REQ-SEC-085).
 - ArchUnit rule `staffelScopedServicesMustWireOwnerScopeOrAuthHelper`
   breaks the build if a staffel-scoped service stops injecting
   `AuthHelperService` or a scope-kernel service. Update the whitelist in
@@ -1038,10 +1036,10 @@ The codebase has been bitten by optimistic-locking traps multiple times.
 The rules in [`docs/agents/backend-concurrency.md`](docs/agents/backend-concurrency.md) exist
 because of real bugs that shipped. The short version:
 
-- **Optimistic locking via `@Version`** — every write DTO carries
-  `version`; concurrent modifications surface as
-  `ObjectOptimisticLockingFailureException` → HTTP 409. Do not strip
-  `version` from DTOs.
+- **Optimistic locking.** Every edit based on a snapshot echoes the observed entity
+  or section version. A stale write returns HTTP 409. The
+  [concurrency rules](docs/agents/backend-concurrency.md) cover explicitly
+  last-writer-wins operations such as the payout-status toggle.
 - **`@Modifying` bulk updates with `clearAutomatically = true` detach
   the entire persistence context.** Never run such a bulk update inside
   a loop that mutates more than one item of the same aggregate.
@@ -1155,7 +1153,7 @@ the PR — every box should be reasonably tickable.
 - [ ] Every new / changed public API has Javadoc — concrete, code-specific, no boilerplate.
 - [ ] New / changed code has tests (`*Test`, Given/When/Then); concurrency-sensitive changes test the optimistic-lock path.
 - [ ] No production credentials in test artefacts, stack spin-ups, or screenshots.
-- [ ] A changelog fragment `changelog.d/<name>.md` added in the correct category (`Added` / `Changed` / `Deprecated` / `Removed` / `Fixed` / `Security`), `CHANGELOG.md` itself untouched — entries are written in German, short and user-facing, like the existing ones ([`changelog.d/README.md`](changelog.d/README.md)).
+- [ ] For user-visible changes, a changelog fragment `changelog.d/<name>.md` added in the correct category (`Added` / `Changed` / `Deprecated` / `Removed` / `Fixed` / `Security`), `CHANGELOG.md` itself untouched — entries are written in German, short and user-facing, like the existing ones ([`changelog.d/README.md`](changelog.d/README.md)).
 - [ ] No tokens, passwords, real names, emails, or JWTs in the diff or in logs.
 - [ ] My [CLA](CLA.md) is on file (one-time, signature in [`docs/cla-signatures.md`](docs/cla-signatures.md) or via CLA-Assistant).
 - [ ] **Every** commit in the PR carries a `Signed-off-by:` trailer (DCO; `git commit -s`).

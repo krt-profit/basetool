@@ -1,6 +1,7 @@
 # ADR-0232 — Modules interact through commands, observers and after-commit events
 
-- **Status:** Accepted — implementation pending (plan Phases 1 to 4)
+- **Status:** Accepted — the command, observer and after-commit event boundaries are implemented
+  ([plan completion record](../archive/DOMAIN_MODULARISATION_PLAN.md)).
 - **Date:** 2026-09-29
 - **Deciders:** @greluc (the plan decided on 2026-09-29)
 - **Related:** [domain modularisation plan](../archive/DOMAIN_MODULARISATION_PLAN.md) §5.3, §6 (red lines),

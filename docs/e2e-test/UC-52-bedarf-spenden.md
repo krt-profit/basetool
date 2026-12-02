@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-52  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`SupplyPledgeReceiveE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SupplyPledgeReceiveE2eTest.java) · [`SupplyIncomingUnitSwitchE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SupplyIncomingUnitSwitchE2eTest.java) · [`SupplyStatsLiveE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SupplyStatsLiveE2eTest.java) · [`SupplyItemPickerE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SupplyItemPickerE2eTest.java) · [`SupplyNeedsTableLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SupplyNeedsTableLayoutE2eTest.java) |
 | **Spec**       | [`supply.md`](../specs/supply.md) (REQ-SUP-003/-007/-009/-013/-021) · [`frontend-ajax-mutations.md`](../specs/frontend-ajax-mutations.md) (REQ-FE-001/-010/-016) |

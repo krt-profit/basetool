@@ -1,21 +1,18 @@
 # Release 1.27.4 — production rollout runbook
 
-> **Doc type:** Operator runbook for **one** release, the release that drops the per-ship production
-> status of the hangar import (REQ-HANGAR-015, ADR-0420 decision 6, `V463`). It holds two steps:
-> the read-only query of the concept-ship override candidates, and the deploy.
+> **Doc type:** Release runbook for the hangar migration (`V463`, REQ-HANGAR-015, ADR-0420 decision 6).
+> Follow the prerequisites below on testing first, then on production, before promoting from 1.27.3.
 >
-> The version number assumes *Release · Prepare* runs with `1.27.4`; rename the file and its links
-> if it does not. **Historical once the release is live**: move it to `docs/archive/` then, with a
-> row in [`archive/README.md`](archive/README.md), and let [`deployment.md`](deployment.md) stay
-> the living truth.
+> This procedure applies to tag `v1.27.4`. After production promotion and verification, move it
+> to [the archive](archive/README.md) and add it to the index. [Deployment](deployment.md) covers
+> recurring promotions.
 >
 > The confirmation of the loaner matrix texts and the concept-ship overrides are steps of
 > [Roll out loaners and announce the exchange contract](https://github.com/krt-profit/basetool/issues/3730),
 > not of this runbook.
 >
-> **Step 1 only reads.** Step 2 is the ordinary promotion; every write to the host in it waits for
-> @greluc's explicit yes, in chat, to that exact command (AGENTS.md → *Production host access*).
-> Nothing here is approval.
+> The candidate query is read-only. Each production write needs @greluc's explicit approval in chat
+> for that command ([production host access](agents/production-host-access.md)).
 
 Shell conventions (`cd /`, `${UCTL}`, `${UPOD}`) are the ones in
 [`deployment.md` → Shell conventions](deployment.md#shell-conventions-used-below).
@@ -54,11 +51,16 @@ SQL
 
 ## 2. The deploy
 
-Promote the release as usual ([`deployment.md` → Promoting to production](deployment.md#promoting-to-production)),
-including the host-script check before it. Check (read-only):
+Before promotion, [check the host scripts](deployment.md#before-a-promotion-the-host-scripts) and
+verify the [service](deployment.md#service-database-logins) and [runtime and migration database logins](deployment.md#backend-runtime-login-and-migration-step).
+Complete the [OTP and callback changes](deployment.md#admin-otp-in-the-access-token-amr), verify the admin markers and token,
+and start the [realm signing-key rotation](keycloak/README.md#runbook--rotating-the-realm-keys).
+Verify a fresh [backup and recovery point](backup.md#restoring-disaster-recovery) before the database advances.
+[Promote](deployment.md#promoting-to-production) and check the following read-only signals:
 
 - `deploy.log` ends with `deploy successful`;
-- the backend log names the applied migrations up to and including `V463`;
+- the `backend-migrate` container journal (`journalctl CONTAINER_NAME=backend-migrate`) shows
+  successful Flyway migration through `V477`, the last migration in `v1.27.4`;
 - „Meine Schiffe" shows a concept ship with its type's chip „Konzeptschiff" and no status of its own.
 
 **Rollback.** `V463` drops a column, so a rollback to a version that maps it fails at startup. The

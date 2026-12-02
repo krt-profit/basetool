@@ -51,7 +51,7 @@ container reaches exactly the containers it shares a network with. The units are
 | **acme** (lego) | Issue and renew the certificates the edge serves | Serve traffic |
 | **frontend** | Render the UI, hold session state, drive live update | Talk to PostgreSQL or the Keycloak Admin API; contain business rules |
 | **backend** | The whole domain: REST API, persistence, authorisation, scheduled work | Serve HTML; be reachable from the internet at all — its callers are the frontend, the ingest gateway and the Keycloak SPI (ADR-0268) |
-| **ingest** | Gate, limit and relay the exchange API for approved clients, the SC Extractor included (§5.5); stage a returned draft in Redis for a one-time browser pickup | Own a database or save anything itself |
+| **ingest** | Gate, limit and relay the exchange API for approved clients (§5.5); stage a returned draft in Redis for a one-time browser pickup | Own a database or save anything itself |
 | **keycloak** | Identity, OIDC tokens, the Discord provider and guild/role gate, the KRT theme, the device-grant consent for exchange clients and the `basetool-exchange` admin extension | Store domain data |
 | **db-backend / db-keycloak** | Two separate PostgreSQL instances | Share a cluster — a Keycloak upgrade must not be able to touch domain data |
 | **redis-session** | The Spring Session store, reached by the frontend alone on its own network (ADR-0388) | Hold anything but sessions |

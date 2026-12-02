@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-07-07
 - **Deciders:** @greluc
+- **Delivery:** #1121, #1123, #1124, #1126.
 - **Related:** ADR-0078 (mission-page fragment-gated reads + scale hardening) · REQ-DATA-012 ·
   REQ-DATA-003 · REQ-FE-010 · `OperationFinanceService` · `OperationService` · `OperationController` ·
   `OperationPageController` · `operation-detail.js`

@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                                                                                                                                         |
 |----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-12                                                                                                                                                                                                                                                   |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**        | `e2e`                                                                                                                                                                                                                                                   |
 | **Testklasse** | [`AnonymousSurfaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AnonymousSurfaceE2eTest.java) · [`NoRoleGateE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NoRoleGateE2eTest.java) |
 

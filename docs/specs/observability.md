@@ -1924,7 +1924,8 @@ nothing, so the alert stays silent on a host without one.
   one nothing could see at all. An Art. 17 erasure commits its local half first and deletes
   the Keycloak user last (REQ-SEC-026, ADR-0111); when that last step throws, the account has
   no local row left, so it cannot appear in `basetool_users_pending_deletion_count` — that
-  gauge counts the opposite orphan. The erasure register (REQ-DATA-048) refuses the surviving
+  gauge counts the opposite orphan. The half-finished account erasure is specified by [REQ-SEC-059](security-and-access.md).
+  The erasure register (REQ-DATA-048) refuses the surviving
   account's tokens, the roster sync no longer re-creates its row, and the daily
   `erasure_register` job deletes it. Backs `AccountErasureKeycloakDeleteFailed` (any occurrence
   in 24 h, warning) and is paired with an `ACCOUNT_DELETION_KEYCLOAK_DELETE_FAILED` audit row
@@ -2555,46 +2556,8 @@ nothing, so the alert stays silent on a host without one.
 > named series are untouched — they were only ever told apart by `job`, which is the arrangement
 > described below and the reason nothing else had to move.
 
-The app live-sync bridge (ADR-0143, REQ-FE-019) added a second family on the **backend**, and the
-naming is a deliberate choice rather than an accident. Where the concept is the same as the
-frontend's, the metric is the same: `basetool_livesync_subscribe_total{topic_class,outcome,reason}`,
-`basetool_livesync_invalid_topic_total`, and the three
-`basetool_livesync_redis_{published,consumed,errors}_total` series. The two are separated by `job`,
-so a dashboard shows either half or both and nobody learns a second vocabulary for one thing — and
-the panels and rules already built around those series covered the app the day it shipped. The one
-place that mattered got an explicit split: the *Live-sync subscribe outcomes* panel now groups by
-`job` as well, because "which client is being refused" is the only question anyone asks of it when
-something is wrong, and folding web and app would have thrown exactly that away.
-
-Backend-only, because they have no frontend counterpart: `basetool_livesync_streams` (open app SSE
-streams, unlabelled — one per screen, so it reads as "members on a live surface"),
-`basetool_livesync_streams_evicted_total`, `basetool_livesync_send_failures_total{event,cause}`
-(same bounded `cause` triple as the notification stream), `basetool_livesync_delivered_total`,
-`basetool_livesync_publish_{accepted,rejected}_total` (the client-published half, with `reason`
-separating a client bug from either bucket doing its job),
-`basetool_livesync_redis_skipped_total{reason}`, and — since frames are written off the publishing
-thread through a bounded per-stream queue (BE-PERF-13, 2026-09-23) —
-`basetool_livesync_frames_queued` (frames waiting, summed; hovers near zero) and
-`basetool_livesync_frames_dropped_total{event}` (frames refused by a full queue, `event` the
-bounded `subscribed`/`changed`/`heartbeat` triple). `AppLiveSyncFramesDropped` warned on >3
-drops/h per `event` sustained 15m, the threshold shape of its web-side twin
-`LiveSyncRelayDropsSustained`.
-
-That last one is a distinction worth stating, because merging it would have been the easy mistake:
-the frontend's staff-only rooms ride the same Redis channel, so this backend sees a **steady**
-trickle of frames for rooms it does not serve. Counting those under `…redis_errors_total` would
-have left a permanent non-zero rate beneath the series `LiveSyncRedisFanoutBroken` watches, and a
-warning that is always slightly on is a warning nobody reads.
-
-`AppLiveSyncBridgeSilent` is the rule the bridge actually needs. Its failure has no other signal —
-both halves keep relaying among themselves, every health check stays green, nothing 5xx's, and a
-browser edit merely never reaches a phone while a phone's write never reaches a browser. Three
-conjuncts: the frontend is publishing, an app stream is open (so a quiet night cannot page anyone),
-and the backend has consumed nothing for 30 minutes. The `or vector(0)` on the third is load-bearing
-and is pinned by `monitoring/prometheus/tests/applivesyncbridgesilent_test.yml`: Micrometer creates
-a counter lazily, so a backend that has consumed nothing *ever* exposes no series, the comparison
-drops out of the vector, and without it the rule would be silent in precisely the total-failure case
-it exists for.
+The [bridge metrics and alert rationale at v1.14.0](https://github.com/krt-profit/basetool/blob/v1.14.0/docs/specs/observability.md)
+record the retired Android subscriber's signals, including its [rule test](https://github.com/krt-profit/basetool/blob/v1.14.0/monitoring/prometheus/tests/applivesyncbridgesilent_test.yml).
 
 **Frontend.** `basetool_mission_presence_missions` gauge (missions with a live editor tracked in
 **this JVM** — it deliberately stayed local-only when presence became cross-instance in #1237, so
@@ -3130,7 +3093,7 @@ per `realm` and is pinned by `monitoring/prometheus/tests/keycloak_login_error_s
 audit closed the last three unwatched signals, all in `business-warning`: `basetool_client_error_total`
 → `ClientErrorSpike`, `basetool_session_evicted_total` → `SessionEvictionSpike`, and
 `basetool_external_fetch_errors_total{source="scwiki"}` → `ScWikiCensusIncompleteStreak` (each
-described with its own metric above, and each carrying a runbook row in `monitoring/README.md` plus a
+described with its own metric above, and each listed in the [generated alert catalogue](../../monitoring/alerts.md) with a
 panel on dashboard `07` — 42 session evictions, 43 client errors by `kind`, 44 external fetch errors by
 `source`). Adding, renaming or removing one of these metrics keeps its alert in
 `monitoring/prometheus/alerts/business.yml` in sync in the same change.
@@ -3184,7 +3147,7 @@ minimum" (`basetool_inventory_minimum_levels_below`), „Navigation preference w
 and outcome", „Personalised navigation accounts by section", „Navigation endpoints 5xx rate",
 „Quick-access searches/hour by kind and outcome" and „Quick-access search p95 (seconds)".
 
-**Alerts** in `monitoring/prometheus/alerts/apps.yml`, each with a promtool test and a runbook row:
+**Alerts** in `monitoring/prometheus/alerts/apps.yml`, each with a promtool test and an entry in the [alert catalogue](../../monitoring/alerts.md):
 
 - `QuickAccessSearchSlow` (warning): p95 of the frontend route `/quick-access/search`
   above 1 s for 10 min, pinned by `monitoring/prometheus/tests/quick_access_search_slow_test.yml`.
@@ -3984,8 +3947,7 @@ self-healing restart + the
 `basetool_alertmanager_template_info` textfile metrics; `scripts/lib/deploy-observability.sh`) ·
 `scripts/deploy.test.sh` (config-apply / self-heal / reconcile-disabled / template-hash self-tests) ·
 `monitoring/prometheus/tests/alertmanager_config_not_rendered_test.yml` ·
-`monitoring/grafana/dashboards/13-meta-monitoring.json` (log-pipeline panels) · `monitoring/README.md`
-(alert-response runbook).
+`monitoring/grafana/dashboards/13-meta-monitoring.json` (log-pipeline panels) · [alert catalogue](../../monitoring/alerts.md) and [incident response notes](../../monitoring/incident-response.md).
 
 ### REQ-OBS-015 — Framework false-positive log noise is removed at the source, not muted
 

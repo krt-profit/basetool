@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                      |
 |----------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-27                                                                                                                                |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                |
 | **Testklasse** | [`NotificationCenterE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NotificationCenterE2eTest.java) |
 | **Spec**       | [`notifications.md`](../specs/notifications.md), REQ-FE-001/002                                                                      |

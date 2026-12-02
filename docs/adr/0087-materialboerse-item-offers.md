@@ -7,7 +7,7 @@
   its catalogue row). The discriminated-aggregate model and the free-stated flavour are unchanged.
 - **Date:** 2026-07-10
 - **Deciders:** @greluc
-- **Related:** ADR-0082 (extends D1; the partial-offer amount ADR is a separate D1 amendment) · ADR-0108 (partially supersedes; stock-backed item offers) · spec REQ-MARKET-012 (`docs/specs/materialboerse.md`) · REQ-AUDIT-001 · REQ-OBS-011 · REQ-FE-010
+- **Related:** ADR-0082 (extends D1; [ADR-0086](0086-materialboerse-partial-offer-amount.md) supplies the partial-offer quantity clamp) · ADR-0108 (partially supersedes; stock-backed item offers) · spec REQ-MARKET-012 (`docs/specs/materialboerse.md`) · REQ-AUDIT-001 · REQ-OBS-011 · REQ-FE-010
 
 ## Context
 

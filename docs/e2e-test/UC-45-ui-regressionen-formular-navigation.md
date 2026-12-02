@@ -2,9 +2,9 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-45  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
-| **Testklasse** | [`BfcacheRefreshE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/BfcacheRefreshE2eTest.java) · [`ComboboxBlurRestoresValueE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ComboboxBlurRestoresValueE2eTest.java) · [`MissionDatetimeSplitLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MissionDatetimeSplitLayoutE2eTest.java) · [`UnsavedChangesGuardE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/UnsavedChangesGuardE2eTest.java) · [`PickerSessionLossE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PickerSessionLossE2eTest.java) · [`MissionUserAutocompleteOverflowE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MissionUserAutocompleteOverflowE2eTest.java) · [`NumberFieldLocaleE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NumberFieldLocaleE2eTest.java) |
+| **Testklasse** | [`BfcacheRefreshE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/BfcacheRefreshE2eTest.java) · [`ComboboxBlurRestoresValueE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ComboboxBlurRestoresValueE2eTest.java) · [`MissionDatetimeSplitLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MissionDatetimeSplitLayoutE2eTest.java) · [`UnsavedChangesGuardE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/UnsavedChangesGuardE2eTest.java) · [`PickerSessionLossE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PickerSessionLossE2eTest.java) · [`MissionUserAutocompleteOverflowE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MissionUserAutocompleteOverflowE2eTest.java) · [`NumberFieldLocaleE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NumberFieldLocaleE2eTest.java) · [`AppVersionNoticeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AppVersionNoticeE2eTest.java) · [`FragmentSwapPressE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FragmentSwapPressE2eTest.java) |
 | **Spec**       | [`frontend-ajax-mutations.md`](../specs/frontend-ajax-mutations.md) (REQ-FE-008, REQ-FE-016, REQ-FE-017, REQ-FE-024, REQ-FE-031) · [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-009, REQ-UI-013, REQ-UI-037, REQ-UI-038) · [ADR-0013](../adr/0013-frontend-bfcache-history-restore-reload.md) |
 
 ## Akteur
@@ -60,6 +60,9 @@ Der Browser stellt eine Seite aus dem Zurück-Cache wieder her; der Nutzer verl�
 12. Auf `/org-unit-bank` mit `?lang=en` und `?lang=de` dieselben Ziffern in das Betragsfeld der Einzahlung tippen.
 
 ## Erwartetes Ergebnis
+
+- **AppVersionNoticeE2eTest** — A matching build produces no notice. A search response from another build offers a reload, and the notice disappears after the user reloads (REQ-FE-042).
+- **FragmentSwapPressE2eTest** — The money fragment waits for a pressed control to receive its click, updates immediately for a press outside it and preserves scrolling during loading (REQ-FE-038, REQ-FE-039).
 
 - **Zurück-Cache:** Der globale `pageshow`-Handler reagiert mit `location.reload()`; das frische Dokument hat den Marker nicht mehr (per `waitForFunction`, das die Navigation überlebt, mit 60 s Timeout).
 - **Combobox:** Nach dem Überschreiben ist der abgeschickte Wert **leer** (Zwischenzustand, ausdrücklich geprüft); nach dem Fokusverlust sind Wert und Beschriftung **gemeinsam** wiederhergestellt, und das Feld ist gültig.

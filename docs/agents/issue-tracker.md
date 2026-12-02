@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs live as GitHub issues of `krt-profit/basetool`. Use the `gh` CLI; it infers the repo from `git remote -v`.
+Use GitHub issues in `krt-profit/basetool` for proposals, discussion and tracking. Record binding requirements in the [specifications](../specs/INDEX.md). The `gh` CLI infers the repository from the Git remote.
 
 ## Conventions
 

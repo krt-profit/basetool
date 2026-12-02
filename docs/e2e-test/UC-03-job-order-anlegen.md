@@ -2,13 +2,13 @@
 
 |                |                                                                                                                              |
 |----------------|------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-03                                                                                                                        |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                        |
 | **Testklasse** | [`JobOrderCreateE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderCreateE2eTest.java) |
 
 ## Akteur
 
-Authentifizierter User mit IRIDIUM-Mitgliedschaft.
+The default actor is `test-admin`, with IRIDIUM membership and permission to create the requested order.
 
 ## Vorbedingungen
 
@@ -30,9 +30,9 @@ Der User öffnet das Job-Order-Anlegen-Formular `/orders/create`.
 
 ## Erwartetes Ergebnis
 
-Der Auftrag erscheint in der Liste unter `/orders` als `order-row`.
+A successful POST opens `/orders/{id}` and shows the submitted contact handle. The managed-stack test verifies the ID and handle via the backend. The order also appears in the list under the same ID.
 
 ## Sonderfälle & Lehren
 
-- **Sichtbarkeit über die bearbeitende Einheit (REQ-ORG-003):** Job Orders sind bedingt staffel-scoped — Responsible = SK → öffentlich, Responsible = Staffel → privat für diese Staffel + Admins (siehe [UC-18](UC-18-job-order-mandanten-sichtbarkeit.md)). Das Anlegen selbst verlangt nur eine Anmeldung (`isAuthenticated()`; bis ADR-0149 war es `permitAll` für das öffentliche Anfrageformular); beide Owner-Dropdowns werden aus dem aktiven Org-Unit-Katalog befüllt, das Responsible-Dropdown nur mit profit-eligible Einheiten.
+- A writer for the requesting or responsible unit can create an order. The responsible unit must belong to the active Profit hierarchy. See [shared order rights](../specs/orders-core.md) and [UC-18](UC-18-job-order-mandanten-sichtbarkeit.md).
 - Das Material-Dropdown ist auf `isJobOrder=true` gefiltert; deshalb wird ein eigens geseedetes Job-Order-Material gewählt.

@@ -1,11 +1,10 @@
 # Erkul loadout import — research notes and plan
 
-Doc type: **living plan** (draft, research done 2026-10-20, not approved by @greluc, nothing
-implemented).
+Doc type: **Living spec** — draft proposal for member loadouts. The owner has parked the proposal.
+The Erkul samples and catalogue match below were recorded on 2026-10-20.
 
-**Status: parked.** Continue once the new P4K extractor (`D:\Coding\krt\p4k-extractor`) delivers
-its new output format. The work below depends on the extractor exporting the ship hardpoint tree and
-the default loadouts (see [What the new P4K export must deliver](#what-the-new-p4k-export-must-deliver)).
+The catalogue imports ship types' default loadouts. The next technical check is whether their port
+paths resolve Erkul's overrides, including nested equipment. See [§4](#4-check-the-port-mapping).
 
 **Goal:** a member can store the loadout (fitted components) of a ship in their hangar, and can fill
 it by pasting an [erkul.games](https://erkul.games) share link (`https://erkul.games/s/<id>`)
@@ -146,58 +145,31 @@ Conclusions:
   (`idx_game_item_class_name_upper`, `idx_ship_type_class_name_upper`, migration V140) and the
   P4K import uses the same lookup (`findByClassNameIgnoreCase`).
 - Not tested yet: `missile`, `rack`, `bomb`, `mount`, `paint`, `jumpdrive`, `blade`, `utility`,
-  `module`, `empty`, `fixed`. Paints and racks may well be missing from `game_item`. Re-check with
-  a share that changes those once the new catalogue is in.
-- If the new extractor changes how `class_name` is stored, re-run the match (query in §6).
+  `module`, `empty`, `fixed`. Check these kinds with a share that changes them against a
+  current import. Re-run the class-name match in §6 after a change to catalogue identities.
 
-## 3. What the Basetool has today
+## 3. What the Basetool already stores
 
-Verified against the code on 2026-10-20 (`B` = `backend/src/main/java/de/greluc/krt/profit/basetool/backend`):
+- A member's hangar ship carries the `fitted` flag. Its existing imports cover ownership and
+  pledge data. Member-specific equipment overrides are the subject of this proposal.
+  See [Personal hangar](specs/personal-hangar-overview.md).
+- Each ship type's default equipment comes from the P4K `loadouts` import. A port records its
+  parent, name, size bounds, accepted types, flags, required tags and default item GUID. The GUID
+  survives even where the catalogue lacks the item row. The importer also records which paints fit
+  each ship. See [P4K loadouts and paints](specs/p4k-catalogue.md#loadouts-and-paints)
+  (REQ-P4K-040/041, `P4kLoadoutImportTest`).
+- The SC links menu points to the Erkul calculator. The backend's `UexClient` and `ScWikiClient`
+  are examples of calling an external catalogue with a configured Spring `RestClient`.
 
-- **Owned ship:** `B/hangar/api/Ship.java` — `name`, `shipType` (ManyToOne `ShipType`), `insurance`,
-  `location`, `fitted` (plain boolean, the only loadout-related field), `owner`, `owningOrgUnit` +
-  `owningOrgUnitVersion` (fine-grained lock, ADR-0258, `@DynamicUpdate`).
-  **No loadout, slot, hardpoint or component concept exists anywhere** (entities, migrations, specs).
-- **Hangar services:** `B/hangar/internal/HangarService`, `HangarImportService` (Fleetyards JSON
-  upload via `FleetExportParser` / `FleetyardsEntryDto`), controller `B/hangar/web/HangarController`.
-  Specs: `docs/specs/personal-hangar-overview.md`, `hangar-squadron-overview.md`,
-  `hangar-notifications.md` (REQ-HANGAR-001…014).
-- **Ship catalogue:** `B/catalogue/api/ShipType.java` — `className` ("RSI engine class name"),
-  `p4kUuid`, `uexVehicleId`, `uexSlug`, `scwikiSlug`, `gameName`, `nameKey`.
-- **Component catalogue:** `B/catalogue/api/GameItem.java` (table `game_item`) — `className`,
-  `kind` (`GameItemKind`: `VEHICLE_ITEM`, `VEHICLE_WEAPON`, …), `wikiType` / `wikiSubType`,
-  `sizeClass`, `grade`, `itemClass` (`ShipComponentClass`), `p4kUuid`, `uexItemId`,
-  `linkedShipType`. `B/catalogue/api/ShipComponentType.fromWikiType()` maps Shield / Cooler /
-  PowerPlant / QuantumDrive / WeaponGun / MissileLauncher.
-- **P4K import:** `B/catalogue/internal/P4kImportService.java`, admin upload of a "KRT P4K Reader"
-  export via `B/catalogue/web/AdminP4kImportController` (async job, preview + apply). DTOs
-  `B/catalogue/internal/p4k/P4kItemDto` (guid, className, type, subType, size, grade) and
-  `P4kShipDto` (guid, className, `vehicleDefinition`, …). `className` is filled only where empty.
-  **No hardpoint tree and no default loadout is imported today.**
-- **Outbound HTTP to third parties:** only `B/catalogue/internal/UexClient` and `ScWikiClient`,
-  both Spring `RestClient` from `RestClientConfig.EXTERNAL_REST_CLIENT_BUILDER`
-  (`B/platform/api/RestClientConfig.java`), base URL from a `@ConfigurationProperties` class.
-  An erkul client would follow the same pattern.
-- **Erkul today:** only a static navigation link,
-  `frontend/src/main/java/de/greluc/krt/profit/basetool/frontend/shell/model/ScLink.java`
-  (`https://erkul.games/calculator`).
+## 4. Check the port mapping
 
-## 4. What the new P4K export must deliver
-
-Needed for a complete loadout. Without it an import can only store the overridden slots.
-
-1. **Per ship, the item-port (hardpoint) tree:** port name, the parent path (so `a/b/c` paths can be
-   built the same way erkul does), min/max size, accepted item types/subtypes, editable or fixed.
-2. **Per ship, the default loadout:** port path → entity class name (and/or GUID). Nested: a
-   turret's default loadout includes its sub-ports.
-3. **Per item:** class name and GUID as today, plus type/subtype/size/grade. Items that own ports
-   themselves (turrets, mounts, missile racks) need their own port list.
-4. Coverage for paints, missile racks, missiles, bombs, mounts, utility, modules, blades, jump
-   drives, so every erkul `kind` can be matched.
-
-**Check first when the extractor is ready:** do its port names and path separators produce exactly
-erkul's `slotPath` strings for the Ironclad (compare against sample 2)? If not, a mapping rule is
-needed and must be written down here.
+1. Reconstruct the Ironclad's paths from its stored port names and parent links. Compare them with
+   the `slotPath` strings in sample 2, including nested turret and weapon ports.
+2. Resolve a changed component by class name and check port sizes, accepted types, fixed mounts,
+   empty slots and the default items. Exercise the untested kinds listed in §2.
+3. Try a replacement item that has ports of its own. The importer stores ship trees only.
+   Determine which additional item-port data the swap needs. Record any path conversion or
+   missing source data before designing storage for member overrides.
 
 ## 5. Proposed design (draft, needs @greluc's decisions)
 
@@ -221,14 +193,14 @@ needed and must be written down here.
 ### Repo obligations when this is implemented (root `AGENTS.md`)
 
 - Spec: new `REQ-HANGAR-0NN` entries; ADR for the erkul dependency and the loadout model.
-- Audit: Hangar is an audited area — new `AuditEventType`s for loadout import/edit/clear, viewer
-  filter, DE/EN labels, REQ-AUDIT-001 list. No user free text in details.
+- Audit: add hangar events for loadout import/edit/clear to the area's event enum, viewer filter,
+  DE/EN labels and REQ-AUDIT-001 coverage. Keep user free text out of event details.
 - Monitoring: `basetool_*` metric for import outcomes (bounded labels: success / not_found /
   ship_mismatch / unmatched_items / upstream_error), tracing on the outbound call, alert if the
   upstream error rate is high.
 - Frontend: DAS KARTELL design system, live update via `krtFetch`, i18n DE/EN (umlauts `\uXXXX`).
-- Docs: CHANGELOG, README, ROLES_AND_PERMISSIONS (who may edit a ship's loadout), the German wiki
-  hangar page, arc42 §3 (new external neighbour) and §5.
+- Docs: add a changelog fragment and update the README, role matrix, German hangar wiki and arc42
+  §3 (external neighbour) and §5.
 - Tests for every path; `verification-metadata.xml` only if a new dependency is added
   (`java.util.zip.Inflater` needs none).
 
@@ -245,8 +217,8 @@ needed and must be written down here.
 
 ### Re-running the catalogue match
 
-The read-only query used in §2 (run inside the `db-backend` container with `psql -At -f -`;
-production access follows the root `AGENTS.md` gate — each run needs @greluc's explicit yes):
+The catalogue query used in §2 runs in a read-only session. For production, follow the
+[host access rules](agents/production-host-access.md).
 
 ```sql
 SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;

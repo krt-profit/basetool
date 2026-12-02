@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-36  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`JobOrderQueueLiveSyncE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderQueueLiveSyncE2eTest.java) · [`JobOrderReactivatePriorityInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderReactivatePriorityInPlaceE2eTest.java) · [`OrdersSquadronFilterE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrdersSquadronFilterE2eTest.java) · [`OrdersCreateItemLineRendersE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrdersCreateItemLineRendersE2eTest.java) · [`OrdersCreateScuHintRevealE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrdersCreateScuHintRevealE2eTest.java) · [`OrdersCreateMaterialRowsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrdersCreateMaterialRowsE2eTest.java) · [`OrdersQueueReorderWithoutDragE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OrdersQueueReorderWithoutDragE2eTest.java) |
 | **Basis-Flow** | [UC-03](UC-03-job-order-anlegen.md), [UC-16](UC-16-job-order-status.md) |

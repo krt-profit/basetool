@@ -52,7 +52,7 @@ expect_only_failure() {
   if [[ "$LAST_STATUS" -eq 0 || "$LAST_OUTPUT" != *"::error title=monitoring-configs::${name} failed"* ]]; then
     bad=1
   fi
-  for other in "prometheus: promtool check config" \
+  for other in "alert catalogue" "prometheus: promtool check config" \
     "alertmanager: amtool check-config (rendered template)" \
     "alloy: fmt --test" "alloy: validate (empty output)" "loki: -verify-config"; do
     if [[ "$other" != "$name" && "$LAST_OUTPUT" == *"::error title=monitoring-configs::${other} failed"* ]]; then
@@ -64,6 +64,10 @@ expect_only_failure() {
 
 echo "check-monitoring-configs self-tests"
 
+PYTHON="${PYTHON:-python3}"
+command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python
+"$PYTHON" "${SCRIPT_DIR}/test_monitoring_alert_catalog.py"
+
 root="$(fixture)"
 printf '\nno_such_top_level_key: true\n' >>"${root}/monitoring/prometheus/prometheus.yml"
 run_checker "$root"
@@ -71,8 +75,9 @@ expect_only_failure "prometheus: promtool check config" "an unknown key in prome
 rm -rf "$root"
 
 root="$(fixture)"
-printf 'groups:\n  - name: broken\n    rules:\n      - alert: Broken\n        expr: up ==\n' \
+printf 'groups:\n  - name: broken\n    rules:\n      - alert: Broken\n        expr: up ==\n        annotations: {summary: Broken test rule}\n' \
   >"${root}/monitoring/prometheus/alerts/zz-broken.yml"
+"$PYTHON" "$SCRIPT_DIR/monitoring-alert-catalog.py" --write --monitoring-dir "$root/monitoring"
 run_checker "$root"
 expect_only_failure "prometheus: promtool check config" "a broken rule file under alerts/ fails check config"
 rm -rf "$root"

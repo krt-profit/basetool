@@ -42,16 +42,19 @@ enough; demanding an ID document by default is itself a data-protection problem.
 ### Art. 15 — Access
 
 The member exports their own data in the application: **Profile → Meine Daten exportieren**. The
-export covers every category the tool holds about them. For the categories it deliberately leaves
-out, and why, see [the export's limits](#what-the-export-does-not-contain).
+JSON contains the application records included in the disclosure. The PDF contains the member's
+account details and a section inventory with row counts. For the records compiled separately,
+see [the export's limits](#what-the-export-does-not-contain).
 
 The export also carries the information of Art. 15(1) and (2), cut to the member:
 - per section, the purpose and lawful basis, the retention period and the source;
-- for the whole export, the recipients, the rights, the supervisory authority, the statement on
+- for the whole export, the recipient categories, the rights, the supervisory authority, the statement on
   automated decisions and, for an account linked to Discord, the transfer to the USA (ADR-0413).
 
-A reply to an access request therefore does not have to restate it. A reply that adds the compiled
-logs, sign-in data or e-mails on request does have to say which of them it adds.
+The recipient list describes categories. When the request concerns a particular connected application,
+use the member's connection records and the [Exchange processing record](processing-activities.md)
+to explain which approved capabilities apply, including permitted disclosures involving other
+members. Identify any logs, sign-in data or e-mails compiled separately for the response.
 
 The recorder-related material-claim section includes active and ended promises and their ending
 timestamp. It retains the same subject filter and timestamp/null representation as the other
@@ -216,8 +219,10 @@ which satisfies "structured, commonly used and machine-readable".
 Applies to the processing based on Art. 6(1)(f): the visibility of a member's data to others inside
 the organisation, the audit trail, the retained booking handles, the security logging.
 
-There is no per-feature opt-out, and adding one would in most cases empty the feature — a mission
-roster that hides a participant from the other participants does not work. So an objection is
+In the profile a member can withhold their name from the supported connected-application views,
+including shared stock holders, refinery recipients, Bank counterparties and job-order assignees.
+The setting applies to Exchange projections. It leaves the web roster and names typed into free text
+unchanged ([REQ-XCH-044](../specs/external-exchange.md)). A wider objection is
 decided case by case: assess whether compelling legitimate grounds override the interests of the data
 subject, and if they do not, stop that processing. In practice the honest answer for a member who
 objects to being visible to their own squadron is usually that the tool cannot serve them without it,

@@ -1,6 +1,7 @@
 # ADR-0231 — The backend becomes a modular monolith, one package per domain
 
-- **Status:** Accepted — implementation pending (plan Phases 0 to 5)
+- **Status:** Accepted — domain packages and boundary checks implemented. The owner deferred separate Gradle
+  projects for Exchange and Bank on 2026-10-12 (see the archived plan, §5.8).
 - **Date:** 2026-09-29
 - **Deciders:** @greluc (owner decision D-01)
 - **Related:** [domain modularisation plan](../archive/DOMAIN_MODULARISATION_PLAN.md) §5.1, §5.2, §5.8,

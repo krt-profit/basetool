@@ -339,7 +339,7 @@ production's `.env`; the leftover `/var/iri/code/scripts/lib/container-runtime.s
 >
 > **Still open after that:** the host's `realm-export.json` seed for the confidential client, the
 > Android release (basetool-android #182), and the kcadm truststore question after step 3
-> ([`keycloak/README.md`](../keycloak/README.md#runbook--provisioning-the-mobile-client-basetool-android),
+> ([`keycloak/README.md`](https://github.com/krt-profit/basetool/blob/v1.11.0/docs/keycloak/README.md#runbook--provisioning-the-mobile-client-basetool-android),
 > untested).
 
 ---

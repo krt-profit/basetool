@@ -49,9 +49,8 @@ realm, the same throwaway credentials and the same seeding. The runbook
   (ADR-0139), whose CA the host does not trust. The browser shows a certificate warning for
   `https://localhost:18081`. **An agent does not click past it, turn certificate checks off or
   install the CA.** That is a trust decision for the user. In Claude Code's browser pane, the user
-  proceeds once on the warning page, and the pane remembers it for the session. Installing the CA
-  into the user's trust store removes the warning for good, at the price of trusting a CA whose
-  key is public.
+  proceeds once on the warning page, and the pane remembers it for the session. The committed CA certificate identifies the test issuer. Its signing key was destroyed.
+  Each service's published leaf key covers its local test names. See the [TLS fixtures](../../docker/test-tls/README.md).
 - **Sign-in:** "Anmelden" redirects to the stack's Keycloak at
   `http://keycloak.localhost:18080`. The preview stack stacks `docker-compose.preview.yml`, which
   makes Keycloak advertise that name. A browser resolves every `*.localhost` name to the loopback,

@@ -1,0 +1,62 @@
+# Dependency sweep records
+
+> **Archived.** These are the recorded dependency reviews of September–November 2026. For active holds, floors and version sources, see the [dependency reference](../dependency-pins.md).
+
+## Proposals refused on the 2026-09-28 sweep
+
+
+These refreshVersions proposals were first refused on the 2026-09-25 sweep, when the comments were
+removed, and again unchanged on the 2026-09-28 sweep (#2248), with every reason re-checked. Refusing
+one again on a later sweep needs no new row; a changed reason does.
+
+The 2026-09-28 sweep took the two build-tooling patches it proposed: `spotbugs` (the
+`com.github.spotbugs-base` plugin) 6.5.11 → 6.5.12 and `spotless` 8.10.2 → 8.10.3. Both are Gradle
+plugins only, so neither reaches a runtime classpath or an image.
+
+The 2026-10-19 sweep (#2772) took `flyway` 13.10.0 → 13.10.3 and `axeCorePlaywright` 4.13.0 →
+4.14.0. Its `keycloak` 26.8.1 proposal is not refused: it moves only together with the image pin
+(see the `keycloak` row above), in a change of its own.
+
+The 2026-10-31 sweep took every stable release of the catalog, the Gradle wrapper, the actions, the
+images, the Node.js LTS line and the npm and pip tooling, majors included, except the entries in
+the table below; google-java-format 2.0.0 followed in a change of its own, which reformatted the code base. Boot 4.1.2 manages Tomcat 11.0.27 and Netty 4.2.19.Final, so the `tomcat.version`
+and `netty.version` overrides are gone, and Lombok 1.18.48, so the keycloak-spi pin moved with it.
+refreshVersions does not report every catalog entry (it missed `springBoot`, the plugin versions,
+`googleJavaFormat`, `handlebars`, `kotlinGradlePlugin` and the Jackson keys); a sweep checks the
+catalog against Maven Central and the plugin portal directly.
+
+The 2026-11-09 sweep did the same and took everything stable again, except the entries in the table
+below and the Java 25 and `ansible-core` holds under *Held behind upstream*. The Gradle 9.9.0
+wrapper brings kotlin-gradle-plugin 2.4.21 itself, so the `kotlinGradlePlugin` floor is gone.
+
+The 2026-11-19 sweep took every stable release published since: `playwright` 1.65.1, `errorprone`
+2.53.0, `nullaway` 0.14.4, the rebuilt `postgres:18-alpine` and `redis:8-alpine` digests,
+postgres-exporter v0.21.1, `actions/dependency-review-action` v5.0.1,
+`actions/create-github-app-token` v3.4.0 and the npm lockfile patches. `ubuntu-latest` runs
+ubuntu-26.04 with Python 3.14, so the `ansible-core` hold is gone (2.22.0) and every requirement
+file is compiled for 3.14; the arm64 runner label is held (see *Held behind upstream*). Spring Boot
+4.2.0, Spring Modulith 2.2.0, PostgreSQL 19 and the node-exporter v1.13.0 image were not yet
+published as stable releases.
+
+The 2026-11-29 sweep took every stable release published since: `openapiGenerator` 7.28.0,
+`flyway` 13.13.0, `bucket4j` 8.23.0, `semver4j` 6.1.0, `springdocOpenapi` 3.2.1,
+`axeCorePlaywright` 4.14.1, `zstdJni` 1.6.0-1 (zstd 1.6.0, CVE-2026-124851), `commonmark` 0.33.0,
+the `spotbugs` plugin 6.5.15, `spotless` 8.12.0, keycloak-spi's `mockito` 5.25.0, `ruff` 0.17.6,
+the Grafana 13.3.2, Loki and lokitool 3.7.11, Alertmanager v0.35.1, redis_exporter v1.99.0,
+lego v5.8.1 and nginx 1.31.10 images, the rebuilt `postgres:18-alpine`, `redis:8-alpine` and
+BuildKit digests, `github/codeql-action` v4.39.5, `sigstore/cosign-installer` v4.1.4, Redoc 3.2.0,
+markdownlint-cli 0.50.1, zizmor 1.33.1, ansible-lint 26.11.1, PyYAML 6.0.4 and the npm lockfile
+patches. springdoc 3.2.1 runs on swagger-core 3 and Jackson 3, so it no longer brings Jackson 2's
+`jackson-datatype-jsr310`; the backend needs none, because its JSON columns are mapped by an
+explicit Jackson 3 mapper (REQ-DATA-049, ADR-0417). The markdownlint
+`minimatch` override and keycloak-spi's Byte Buddy flag are gone, their drop conditions met; the Guava and OpenTelemetry floors are recorded under *Security floors and
+overrides*. Still held, each for its written reason: node-exporter v1.13 (both hosts run the EPEL
+package 1.12.1, REQ-OPS-032), PostgreSQL 19 and the arm64 runner label (actionlint 1.7.12 is still
+the newest release). Node.js 27 exists only as an alpha. Libraries the Spring Boot BOM manages
+follow Boot 4.2.0, the newest release, except for the overrides recorded above.
+
+| Entry | Refused proposals | Reason |
+|---|---|---|
+| `mapstruct` | 1.7.0.Beta1, 1.7.0.Beta2 | Betas only. |
+| `plexusUtils` | 4.0.0 … 4.1.0 | Breaks licensee; see *Held behind upstream*. |
+| `protobuf3` | 4.0.0-rc-1 … 4.36.2 | grpc-protobuf is still 1.65.0, built for the 3.x line; 3.25.9 is still the newest 3.25 patch. |

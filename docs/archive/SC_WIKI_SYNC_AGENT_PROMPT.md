@@ -177,7 +177,7 @@ For each migration, write a `V<n>Test` integration test under
 `backend/src/test/.../migration/` that uses the existing TestContainers
 config to apply migrations in sequence and asserts the schema delta. Don't
 use any test stack with production credentials —
-[CLAUDE.md](../../CLAUDE.md#testing) is explicit: `.env.test` and the
+[AGENTS.md](../../AGENTS.md#testing) is explicit: `.env.test` and the
 isolated `docker-compose.test.yml` stack only.
 
 ### 3.2 New `integration/scwiki` package

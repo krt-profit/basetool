@@ -704,7 +704,7 @@ first calls race the wall, which is harmless for showing it.
 > (`APP_ANDROID_*_OVERRIDE`, empty by default, logged at `WARN`, alerted after a day); the old
 > `APP_ANDROID_MINIMUM_VERSION_CODE` / `…_LATEST_VERSION_CODE` / `…_RELEASES_URL` reach no container
 > and bind to nothing. Raising the floor is a change in the wave's pull request, not S8 — procedure in
-> [`deployment.md` → *The Android app floor*](../../deployment.md#the-android-app-floor).
+> [`deployment.md` → *The Android app floor*](https://github.com/krt-profit/basetool/blob/v1.14.0/docs/deployment.md#the-android-app-floor).
 
 - `app.android.minimum-version-code` comes from `APP_ANDROID_MINIMUM_VERSION_CODE` (default `0`,
   meaning no floor), with `…LATEST_VERSION_CODE` and `…RELEASES_URL` beside it

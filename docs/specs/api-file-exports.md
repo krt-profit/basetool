@@ -214,7 +214,7 @@ the bytes are UTF-8 without a byte order mark.
 `PurchasingProxyControllerTest`, `PurchasingTemplateRenderTest` · **Code:**
 `purchasing/internal/PurchasingReportService`, `purchasing/web/PurchasingReportController`,
 `frontend/purchasing/web/PurchasingProxyController`,
-`frontend/templates/purchasing/fragments/purchasing-csv-download.html`
+`frontend/src/main/resources/templates/purchasing/fragments/purchasing-csv-download.html`
 
 ## Out of scope
 

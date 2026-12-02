@@ -1771,6 +1771,9 @@ Optimistic/pessimistic locking and the `…WithinTransaction` patterns — docum
 
 ### REQ-DATA-032 — one Wiki snapshot context governs every request of a sync run
 
+[ADR-0349](../adr/0349-external-catalogue-identity-presence-and-application.md) covers
+REQ-DATA-032 through REQ-DATA-038, from source identity to the recorded outcome of a sync.
+
 A Wiki sync resolves its configured game version, or the API's default game build, once before
 applying any rows. Lists, single-resource details, and follow-up item statistics use that same
 version. Nested sync scopes reuse the outer context; concurrent runs do not share a mutable

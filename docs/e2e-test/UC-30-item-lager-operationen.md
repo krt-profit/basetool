@@ -2,13 +2,13 @@
 
 |                |                                                                                                                                                |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-30                                                                                                                                          |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                          |
 | **Testklasse** | [`ItemInventoryOperationsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ItemInventoryOperationsE2eTest.java) |
 
 ## Akteur
 
-Authentifizierter User mit der Rolle LOGISTICIAN, OFFICER oder ADMIN (IRIDIUM-Mitgliedschaft). Getrieben werden das Einbuchen-Formular im Item-Modus (`/inventory/input`), die Item-Ansicht des persönlichen Lagers (`/inventory/my?view=items`) und die geteilte Item-Ansicht (`/inventory/all?view=items`).
+The default actor is `test-admin`, a member of IRIDIUM. Getrieben werden das Einbuchen-Formular im Item-Modus (`/inventory/input`), die Item-Ansicht des persönlichen Lagers (`/inventory/my?view=items`) und die geteilte Item-Ansicht (`/inventory/all?view=items`).
 
 ## Vorbedingungen
 

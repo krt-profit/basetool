@@ -1257,8 +1257,9 @@ member out):
   This bullet said the save cadence also existed "to keep the `RedisRdbStale` probe green" until
   2026-09-08; **no cadence can do that**, because Redis snapshots only when a key changed, so an idle
   store's save age climbs regardless — which is what made the unguarded probe page twice that night.
-  The probe was corrected instead (see the observability bullet below). Both files live on the
-  `/var/lib/basetool/redis` bind mount and are **excluded from off-site backups** (REQ-OPS-010 — sessions transparently re-login). The
+  The probe checks for pending changes (see Observability below). Each instance keeps its RDB and AOF
+  files on its own mount: `/var/lib/basetool/redis` for sessions and `/var/lib/basetool/redis-shared`
+  for shared data. REQ-OPS-010 excludes both instances' data from off-site backups. The
   `appendfsync always` mode (one fsync per write, the pre-M-7 pathology) is deliberately **not** used.
 - **Bounded memory — explicit ceiling below the cgroup.** `redis-shared` runs `--maxmemory 768mb` (ADR-0221; 384mb until WP 2.1 of epic #2078) below its 1024 MB
   container limit and `redis-session` `384mb` below 512 MB (ADR-0388, ADR-0085's session sizing), leaving copy-on-write headroom for the RDB / AOF-rewrite forks and fragmentation,
@@ -2788,7 +2789,7 @@ there.
 (`.github/workflows/keycloak-provisioner.yml`) · `scripts/keycloak-config-snapshot.sql` ·
 **Decision:**
 [ADR-0202](../adr/0202-a-realm-is-brought-to-the-production-shape-by-a-provisioner-that-never-deletes.md) ·
-**Runbook:** [`INGEST_KEYCLOAK_SETUP.md` → *New or out-of-date realm*](../archive/INGEST_KEYCLOAK_SETUP.md#new-or-out-of-date-realm-run-the-provisioner)
+**Runbook:** [Provision a realm](../keycloak/README.md#provision-a-realm)
 
 ### REQ-OPS-034 — Every artifact the build resolves matches a committed checksum
 
@@ -3791,7 +3792,8 @@ pull requests never conflict over the changelog (ADR-0306).
 ### REQ-OPS-054 — Dependencies are checked against the GitHub Advisory Database on every pull request and on `main`
 
 No CI job matches dependencies through the NVD. Two checks read the GitHub Advisory Database,
-which identifies packages by Package URL and needs no local dataset (ADR-0325).
+which identifies packages by Package URL and needs no local dataset (ADR-0325). This supersedes
+[ADR-0324](../adr/0324-the-dependency-scan-reads-a-cached-nvd-feed-refreshed-on-its-own-schedule.md), which used a cached NVD feed.
 
 - **The pull-request gate.** `dependency-submission.yml` runs on every pull request to `main`: the
   job *Submit the Gradle dependency graph* submits the resolved Gradle graph of the pull request
@@ -4349,6 +4351,25 @@ A migration that breaks an E2E seed script, or a statement the E2E seeder runs o
 · **Code:** `test-support/src/main/java/de/greluc/krt/profit/basetool/testsupport/e2e/` ·
 `BackendSeeder` · `E2eStackExtension.bringUpAndSeed` · **Runbook:**
 [`docs/e2e-test/README.md`](../e2e-test/README.md) · **Related:** REQ-OPS-057, REQ-DATA-051
+
+### REQ-OPS-068 — E2E and monitoring inventories are generated from their sources
+
+Each concrete E2E test class has one entry in its use case, role reference or diagnostic harness
+reference. The [E2E overview](../e2e-test/README.md) is generated from those entries. Each active
+alert in the monitored Prometheus and Loki rule files appears in the
+[alert inventory](../../monitoring/alerts.md) with its rule summary. The
+[operator handbook](../../monitoring/README.md) and [incident response notes](../../monitoring/incident-response.md)
+own diagnosis, exceptions and recovery instructions.
+
+**Acceptance**
+
+- [x] The generated E2E overview matches the set of concrete E2E test classes. Missing, obsolete
+  and duplicate class assignments fail the repository check.
+- [x] Every active alert rule has a summary and one inventory entry. Each `LogStreamSilent` rule
+  has its own stream label. Duplicate names, or duplicate streams for that alert, fail the check.
+- [x] CI compares both checked-in inventories with their sources. Maintainers can regenerate the
+  [E2E overview](../../.github/scripts/check_e2e_docs.py) and the
+  [alert inventory](../../scripts/monitoring-alert-catalog.py) locally with `--write`.
 
 ## Open questions
 

@@ -20,8 +20,7 @@ finances (migration `V42`); the per-mission editing flow itself is unchanged.
 
 A user may store a personal **default payout preference** (`PAYOUT` / `DONATE`) on their own
 profile. When that user signs up to a mission (a registered-user `MissionParticipant` is created),
-the new participant's `payoutPreference` is **seeded from the user's default**. The default is a
-**pre-fill only**:
+the new participant's `payoutPreference` is **seeded from the user's default**. An explicit choice at sign-up takes precedence over that default.
 
 - A user who has expressed **no explicit choice** (default is `null`) signs up as `PAYOUT` — the
   behaviour for everyone who never touches the setting is unchanged.
@@ -30,24 +29,24 @@ the new participant's `payoutPreference` is **seeded from the user's default**. 
 - Changing the profile default is **forward-only** — it never rewrites `payoutPreference` on
   existing participations.
 - **External participants** (a named person without an account, recorded by a member — ADR-0159)
-  have no profile to read a default from, so their row is recorded as `PAYOUT`.
+  default to `PAYOUT` when the person adding them leaves the choice open.
 - A user edits **only their own** default (the value is read for the signing-up user and written for
-  the JWT subject), under the user row's optimistic-lock `version` — a stale write surfaces as a
-  409, not a silent overwrite.
+  the authenticated member), using the version of that member's `member_payout_setting` row.
+  A stale preference write returns HTTP 409. An unrelated profile edit uses its own version.
 
 **Acceptance**
 
 - [ ] A signed-in user can set their default payout preference (`PAYOUT` / `DONATE`) in their profile and it persists across sessions.
 - [ ] A newly created participant for that user is initialised with the user's default; a user with no explicit choice (`null`) is initialised `PAYOUT`.
 - [ ] Changing the profile default does not alter existing participations; the per-mission preference remains editable and overrides the default.
-- [ ] An external participant's row is unaffected (remains `PAYOUT`).
-- [ ] A concurrent profile edit surfaces as a 409 (optimistic lock), not a silent overwrite.
+- [ ] An external participant defaults to `PAYOUT` unless a choice is supplied.
+- [ ] A competing write based on an outdated payout-preference version returns HTTP 409.
 
-**Enforced by:** `MissionServiceTest` (sign-up pre-fill), `MemberPayoutSettingsTest`, `V283MemberSettingsMigrationTest`, `MyPayoutPreferenceControllerTest` (`/me/payout-preference` GET/PUT),
+**Enforced by:** `MissionParticipantServiceTest` (sign-up pre-fill), `MemberPayoutSettingsTest`, `MyPayoutPreferenceControllerTest` (`/me/payout-preference` GET/PUT),
 `UserPayoutPreferenceValidationTest` (`@Valid` → 400 on a missing preference/version),
 `ProfileControllerTest`. **Code:** `MemberPayoutSetting` in `mission.api` (table `member_payout_setting`, migration `V283`, which copied the former `app_user.default_payout_preference` of V142; `V440` dropped the old column),
 `MemberPayoutSettings`, `MyPayoutPreferenceController` `/api/v1/missions/me/payout-preference`,
-`MissionParticipantService#addParticipant` (called by `MissionController`),
+`MissionParticipantService#addParticipant` (called by `MissionRosterController`),
 `frontend/.../ProfileController` (`POST /profile/payout-preference`) + `templates/identity/profile.html`.
 **Issues:** #469.
 

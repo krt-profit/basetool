@@ -48,9 +48,9 @@ exists, a `package` rule assigns its tree (for example `audit`, `kernel`, `orgun
 
 - [x] The map parses: one `base`, every module declared once with a non-negative rank, every rule
       names a declared module, at most one `class` rule per class, every `name` pattern compiles.
-- [x] Today's 1,390 source types are assigned to 26 modules: the 1,389 of the audit with the sizes
-      of the [evidence appendix](../archive/modularisation/evidence.md#target-modules-and-ranks), plus
-      `InventoryMergeCandidatesDto`, which the `name ^(Inventory|…)` rule assigns to `inventory`.
+- [x] Every backend source type belongs to exactly one module, and each of the 29 modules owns at
+      least one type. The [evidence appendix](../archive/modularisation/evidence.md#target-modules-and-ranks)
+      records the initial classification.
 
 **Enforced by:** `DomainMapTest`, `DomainMapChecksTest` · **Code:** `DomainMap`, `ModuleSubjects`
 (test source set, package `…backend.architecture`)
@@ -82,8 +82,8 @@ derives schema names from them, and the module baseline names classes by simple 
 
 **Acceptance**
 
-- [x] At least 1,389 source types and at least 1,438 top-level classes (1,389 plus 49 MapStruct
-      implementations) are checked — a selection floor, so an emptied import fails.
+- [x] At least 1,389 source types, 44 MapStruct implementations and 1,433 top-level classes
+      are checked — a selection floor, so an emptied import fails.
 - [x] A planted unassigned class, a planted dead rule, a planted empty module and two planted
       classes sharing a simple name are each reported (`architecturefixture.domainmap`).
 
@@ -102,8 +102,8 @@ derives schema names from them, and the module baseline names classes by simple 
 An ArchUnit `modules()` rule over the domain map checks every class dependency between two modules:
 module A may depend on itself, on every module of lower rank, and on a same-rank module named by an
 `allow` row. Allow rows exist only between two different modules of the same rank, never in both
-directions; today they are `platform → kernel`, `joborder → materialexchange` and
-`refinery → joborder`. A dependency upward is inverted through an SPI or an observer (plan §5.3)
+directions; today they are `platform → kernel`, `joborder → materialexchange`, `refinery → joborder` and
+`exchange → patchchange`. A dependency upward is inverted through an SPI or an observer (plan §5.3)
 rather than allowed. For example, a catalogue trigger that changes the status of ship types
 (REQ-P4K-081) calls `catalogue.api.ShipTypeStatusObserver` (`@ObserverSpi`) once with all of its
 changes in its transaction, and the hangar implements it (`HangarTypeStatusLiveSync`,
@@ -200,9 +200,9 @@ After the identity slices the file held 26 edges; after plan §7.6 umbrella step
 
 ### REQ-MOD-005 — Spring Modulith verifies the declared modules, in test scope only
 
-Spring Modulith 2.1.1 (`spring-modulith-core` and `spring-modulith-docs`, Apache-2.0) is a
-`testImplementation` dependency of the backend. It runs on the project's ArchUnit 1.5.1, against
-which it was not compiled (it declares 1.4.2). Module detection is `explicitly-annotated`
+The backend declares `spring-modulith-core` and `spring-modulith-docs` (Apache-2.0) as
+`testImplementation` dependencies. The [version catalog](../../gradle/libs.versions.toml) pins
+Spring Modulith and ArchUnit. Module detection is `explicitly-annotated`
 (`spring.modulith.detection-strategy` in the backend's `application-test.yml`): only a package whose
 `package-info` carries `@ApplicationModule` is a Modulith module. `ModularityTest` asserts that the
 detected module set equals its declared list (REQ-MOD-006) and that `ApplicationModules.verify()`

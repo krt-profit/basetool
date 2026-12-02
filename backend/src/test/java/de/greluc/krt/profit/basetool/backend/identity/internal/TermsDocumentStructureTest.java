@@ -35,9 +35,12 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
@@ -226,24 +229,56 @@ class TermsDocumentStructureTest {
   }
 
   /**
-   * Section 4 links the public list of approved clients, no longer disclaims support for approved
-   * software, and states in a paragraph of its own what a connected application may do
-   * (REQ-SEC-027).
+   * Section 4 identifies approved clients, shared-data access and the limits of undo (REQ-SEC-027).
    *
-   * @param language the language tag of the document
+   * @param locale the language of the document
+   * @param accessTerms the access conditions and data categories in clause 4.2.2
+   * @param undoTerms the journal window and exclusions in clause 4.2.4
    */
   @ParameterizedTest
-  @ValueSource(strings = {"de", "en"})
-  @DisplayName("section 4 links the approved-client list and states what a connected app may do")
-  void sectionFourCarriesTheExchangeTerms(String language) {
-    TermsSectionDto section =
-        service().document(Locale.forLanguageTag(language)).sections().get(SECTION_OBLIGATIONS);
+  @MethodSource("exchangeTerms")
+  @DisplayName("section 4 describes approved clients, shared data and the limits of undo")
+  void sectionFourCarriesTheExchangeTerms(Locale locale, String[] accessTerms, String[] undoTerms) {
+    TermsSectionDto section = service().document(locale).sections().get(SECTION_OBLIGATIONS);
 
     assertThat(section.clauses()).hasSize(2);
     assertThat(section.clauses().getFirst().bullets())
         .anySatisfy(bullet -> assertThat(bullet).contains(APPROVED_CLIENTS_URL))
         .noneSatisfy(bullet -> assertThat(bullet).containsAnyOf(DROPPED_DISCLAIMERS));
-    assertThat(section.clauses().get(1).bullets()).hasSize(CONNECTED_APP_RULES);
+    List<String> rules = section.clauses().get(1).bullets();
+    assertThat(rules).hasSize(CONNECTED_APP_RULES);
+    assertThat(rules.get(1)).as("clause 4.2.2 (%s)", locale).contains(accessTerms);
+    assertThat(rules.get(3)).as("clause 4.2.4 (%s)", locale).contains(undoTerms);
+  }
+
+  private static Stream<Arguments> exchangeTerms() {
+    return Stream.of(
+        Arguments.of(
+            Locale.GERMAN,
+            new String[] {
+              "freigegebener Berechtigung",
+              "Rechten des Nutzers",
+              "Auftrags- und Bankdaten",
+              "Namen anderer Mitglieder",
+              "Freitexte",
+              "Abschnitt 13 der Datenschutzerklärung"
+            },
+            new String[] {
+              "90 Tage", "weder Bankanträge", "aUEC-Aufträge", "Wahl des Heimatstandorts"
+            }),
+        Arguments.of(
+            Locale.ENGLISH,
+            new String[] {
+              "permissions granted",
+              "user's access",
+              "job-order and bank data",
+              "other members' names",
+              "free text",
+              "Section 13 of the privacy policy"
+            },
+            new String[] {
+              "90 days", "excludes bank requests", "aUEC job orders", "choice of a home location"
+            }));
   }
 
   /**

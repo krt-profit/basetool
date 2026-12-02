@@ -5,6 +5,9 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-01
 
+- The OpenAPI reference now lists the bank, job-order and patch-change scopes as valid alternatives
+  for both [catalogue lookups](resources/catalog.md), matching the gateway's existing grants.
+
 - **Fixed: a lock conflict or a pending relocation is retried, not replayed.**
   `409 PESSIMISTIC_LOCK` and `409 RELOCATION_PENDING` are no longer cached for their
   `Idempotency-Key`, so the same change set retried under the same key, as the answer asks, runs
