@@ -1192,10 +1192,12 @@ member holds one of the survivor is in `HANGAR_LOANERS_RECONCILED` with `trigger
 (REQ-HANGAR-041). The account merge's `USER_MERGED` counts the loaners it moves and drops under
 `ship.owner_id.loaners` and `ship.owner_id.loaners.dropped`.
 
-The merge of an item UEX lists twice (REQ-DATA-044) moves the twin's references through the same
-owner-domain events and records the merge itself as `CATALOGUE_ITEM_MERGED`, actor `system`,
-subject the surviving item, with `retiredItem`, the rule token (`GAME_UUID`, `UNIQUE_NAME`,
-`GS_RECORD`), the merged `uexItemId` and the number of moved `references`.
+The merge of a UEX-only item into the game row of the same item (REQ-DATA-044) moves the twin's
+references through the same owner-domain events and records the merge itself as
+`CATALOGUE_ITEM_MERGED`, actor `system`, subject the surviving item, with `retiredItem`, the rule
+token (`GAME_UUID`, `UNIQUE_NAME`, `GS_RECORD`), the twin's `uexItemId`, `takeover` (whether the
+game row, holding no live UEX listing of its own, took the twin's over) and the number of moved
+`references`.
 
 The merge of a commodity UEX lists twice (REQ-DATA-046) moves the twin's member references through
 the same owner-domain events, with `retiredMaterial`, `survivorMaterial` and the table as `subject`:

@@ -154,7 +154,7 @@ public enum CatalogueAuditEventType implements AuditEventType {
    * the type status {@code from} and {@code to} (REQ-P4K-081).
    */
   CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED,
-  /** A row a second UEX listing created was merged into the game row of the same item. */
+  /** A UEX-only row without a game UUID was merged into the game row of the same item. */
   CATALOGUE_ITEM_MERGED,
   /** An admin created a location. */
   CATALOGUE_LOCATION_CREATED,

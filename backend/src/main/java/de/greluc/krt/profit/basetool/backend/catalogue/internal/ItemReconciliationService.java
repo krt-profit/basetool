@@ -167,52 +167,82 @@ public class ItemReconciliationService {
   }
 
   /**
-   * Merges a row a second UEX listing created into the game row of the same item (REQ-DATA-044)
-   * inside the caller's transaction. The game row keeps its own UEX listing and its own price at a
-   * terminal both rows list; the twin's UEX item id stays on the redirect, so the UEX item sync
-   * never creates the row again.
+   * Merges a UEX-only row without a game UUID into the game row of the same item (REQ-DATA-044)
+   * inside the caller's transaction. A game row holding a live UEX listing of its own keeps it and
+   * its own price at a terminal both rows list, and the twin's UEX item id stays on the redirect. A
+   * game row holding none takes the twin's listing over, the newer price winning at a shared
+   * terminal, and the UEX item id it held before, if any, stays on the redirect. Either way the UEX
+   * item sync never creates the twin again.
    *
-   * @param twinId the UEX-only row to merge away
-   * @param targetId the game row that stays
-   * @param rule the evidence that both are the same item
+   * @param pair the twin, the game row and the evidence that both are the same item
+   * @param census the complete UEX item fetch's identity census
    * @param runId the UEX item sync run that found the pair
    * @return whether the merge happened; {@code false} when a row is gone or no longer qualifies
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean mergeUexTwin(
-      @NotNull UUID twinId,
-      @NotNull UUID targetId,
-      @NotNull UexItemTwinRule rule,
-      @NotNull UUID runId) {
+      @NotNull UexItemTwins.Twin pair, @NotNull UexIdentityCensus census, @NotNull UUID runId) {
+    UUID twinId = pair.twinId();
+    UUID targetId = pair.targetId();
     if (twinId.equals(targetId)) {
       return false;
     }
     List<GameItem> locked = items.lockReconciliationRows(List.of(twinId, targetId));
     GameItem twin = lockedRow(locked, twinId);
     GameItem target = lockedRow(locked, targetId);
-    if (twin == null || target == null || !twinCompatible(twin, target, rule)) {
+    if (twin == null || target == null || !twinCompatible(twin, target, pair.rule())) {
       return false;
     }
     Integer twinUexId = twin.getUexItemId();
+    boolean takeover = !UexItemTwins.holdsLiveListing(target, census);
     String archive = redirects.snapshot(twinId, targetId);
-    int references = retire(twin, target, archive, twinUexId, (_, _) -> false);
+    int references =
+        takeover
+            ? takeOverListing(twin, target, archive)
+            : retire(twin, target, archive, twinUexId, (_, _) -> false);
     reports.logUexEvent(
         runId,
         SyncEventType.SOURCE_RECORDS_MERGED,
         ExternalSyncReport.GAME_ITEM,
         target.getExternalUuid(),
         target.getName(),
-        mergeDetails(twinId, target).with("rule", rule).with("uexItemId", twinUexId).toString());
+        mergeDetails(twinId, target)
+            .with("rule", pair.rule())
+            .with("uexItemId", twinUexId)
+            .with("takeover", takeover)
+            .toString());
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_ITEM_MERGED,
         targetId,
         target.getName(),
         null,
         AuditDetails.of("retiredItem", twinId)
-            .with("rule", rule)
+            .with("rule", pair.rule())
             .with("uexItemId", twinUexId)
+            .with("takeover", takeover)
             .with("references", references));
     return true;
+  }
+
+  /**
+   * Moves a twin's UEX listing onto a game row holding no live listing of its own and retires the
+   * twin; the UEX item id the game row held before, if any, stays on the redirect.
+   *
+   * @param twin the locked twin
+   * @param target the locked game row
+   * @param archive both rows as JSON, taken before either changed
+   * @return the number of rows whose item reference moved
+   */
+  private int takeOverListing(
+      @NotNull GameItem twin, @NotNull GameItem target, @NotNull String archive) {
+    final Integer listing = twin.getUexItemId();
+    final Integer released = target.getUexItemId();
+    twin.setUexItemId(null);
+    items.saveAndFlush(twin);
+    copyUexColumns(twin, target);
+    target.setUexItemId(listing);
+    items.saveAndFlush(target);
+    return retire(twin, target, archive, released, ItemReconciliationService::isNewer);
   }
 
   /**
@@ -229,8 +259,7 @@ public class ItemReconciliationService {
 
   /**
    * Revalidates a twin pair under the row locks: the twin is still a UEX-only row without a game
-   * UUID, the target is a game row holding another UEX listing, and a name rule needs agreeing item
-   * facts.
+   * UUID, the target is a game row, and a name rule needs agreeing item facts.
    *
    * @param twin the locked twin
    * @param target the locked game row
@@ -239,11 +268,8 @@ public class ItemReconciliationService {
    */
   private static boolean twinCompatible(
       @NotNull GameItem twin, @NotNull GameItem target, @NotNull UexItemTwinRule rule) {
-    Integer own = target.getUexItemId();
     return UexItemTwins.isTwinCandidate(twin)
         && UexItemTwins.isGameRow(target)
-        && own != null
-        && !own.equals(twin.getUexItemId())
         && (!rule.needsCompatibleFacts()
             || ItemIdentityCompatibility.matches(
                 twin, target.getKind(), target.getManufacturer(), target.getClassName()));
@@ -256,7 +282,8 @@ public class ItemReconciliationService {
    * @param source the retired row
    * @param target the surviving row
    * @param archive both rows as JSON, taken before either changed
-   * @param mergedUexItemId the retired row's UEX item id the survivor did not take, or {@code null}
+   * @param mergedUexItemId the UEX item id the merge leaves without a row, kept on the redirect, or
+   *     {@code null}
    * @param sourcePriceWins whether a retired row's price replaces the survivor's at one terminal
    * @return the number of rows whose item reference moved
    */
