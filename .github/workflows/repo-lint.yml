@@ -561,6 +561,14 @@ jobs:
             -v "$PWD/monitoring/prometheus:/work" -w /work \
             "$PROM_IMAGE" -c 'promtool check rules alerts/*.yml'
 
+      - name: prometheus-rules / Self-test the alert rule test cost check
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-promtool-test-cost.test.sh
+
+      - name: prometheus-rules / Keep the alert rule unit tests inside their budget
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-promtool-test-cost.py
+
       - name: prometheus-rules / Run alert rule unit tests
         if: ${{ !cancelled() }}
         env:

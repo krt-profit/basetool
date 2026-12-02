@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 15m
 
 tests:
   - name: silent - an evening peak raises token requests and gateway traffic alike

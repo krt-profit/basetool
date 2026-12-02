@@ -1,0 +1,92 @@
+# ADR-0434 — The alert rule unit tests are held to a counted cost budget
+
+- **Status:** Accepted
+- **Date:** 2026-12-02
+- **Deciders:** Repository owner (@greluc)
+- **Related:** spec REQ-OPS-069 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · REQ-OPS-044 (required checks on the merge group) · [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) (the same problem for the E2E suite)
+
+## Context
+
+`Container checks` in `repo-lint.yml` is a required check with a 20-minute limit. Its step
+`prometheus-rules / Run alert rule unit tests` runs `promtool test rules` once per file of
+`monitoring/prometheus/tests/`, four files at a time (`xargs -P "$(nproc)"` on a four-core runner).
+In the twelve green Repo Lint runs of 2026-12-02 the job took 12.2 to 19.6 minutes and the step
+10.3 to 17.6; a run on a pull request was cancelled at the limit.
+
+promtool evaluates every rule a test file's `rule_files` load once per `evaluation_interval`, from 0
+up to the latest `eval_time` of each test group. A file therefore costs
+
+    sum over its groups of (latest eval_time / evaluation_interval + 1) × rules loaded
+
+rule evaluations. Against the per-file durations of two runs, reconstructed from the log
+timestamps, that count predicts the time of every file within a few percent: about 68 µs per rule
+evaluation on a fast runner, 120 µs on a slow one. The 142 files cost 33.5 million rule
+evaluations, 38 and 64 minutes of CPU time on those two runners. On 2026-11-17 the 118 files of the
+day cost 26.5 million, on 2026-11-24 128 files 29.3 million.
+
+Fifteen files held two thirds of it. The fourteen `exchange_*_surge_*` tests evaluated
+`business.yml` (133 rules) every minute for 170 hours, 10,201 times each, although their input
+samples are 30 minutes apart and their alerts hold for 5 or 15 minutes;
+`scwiki_item_stats_missing_test.yml` did the same for 72 hours in five groups. Production evaluates
+every 30 seconds, so the tests' one-minute grid is already coarser than production's.
+
+The step was parallel already; one container start per file costs about a second, under 3 % of the
+time.
+
+## Decision
+
+**The cost of the alert rule unit tests is counted against a budget, and an expensive test evaluates
+no finer than its rule needs.**
+
+- `scripts/check-promtool-test-cost.py` computes the count above for every test file and fails
+  `Container checks` when the sum exceeds **12 million rule evaluations**, naming the costliest
+  files. It runs before the unit-test step, after its self-test, and takes under a second.
+- 12 million rule evaluations are about six minutes of the step on the slowest runner measured
+  (12 M × 120 µs over four workers): with the job's other steps at about two minutes, a third of
+  the limit stays free.
+- **A test file may raise `evaluation_interval`** when the interval divides every `eval_time` in the
+  file and the `for:` and `keep_firing_for:` of each alert it tests, and the tested alert reads no
+  recorded series. The coarse grid then evaluates the alert at a subset of the one-minute grid's
+  timestamps: a result that is silent on the coarse grid is silent on the fine one, and an alert
+  that fires on the fine grid fires on the coarse one. The coarse grid misses only an expression
+  that drops out for less than one interval inside the `for:` window, the blind spot the one-minute
+  grid already has against production's 30 seconds.
+- **Every test group sets its own input `interval:`**, because it otherwise follows
+  `evaluation_interval` and a coarser grid would thin out the input series. All 142 files already
+  do.
+- The 38 files that cost more than 100,000 rule evaluations each and whose alerts allow it evaluate
+  at the largest such interval of 2, 5, 10, 15, 30 or 60 minutes: the surge tests at 5 or 15, the
+  scheduled-job tests at 10, the multi-day host, drill, container-cleanup and catalogue tests at 60.
+  The total falls to
+  8.0 million and every file passes unchanged.
+- The unit tests stay in `Container checks` and run as before.
+
+## Consequences
+
+- The unit-test step needs about a quarter of the CPU time it needed, roughly 2.5 to 4 minutes on
+  the runners measured.
+- The required check keeps its name; the ruleset of `main` is not touched.
+- A new long test at the default interval fails the budget on its own pull request, with the files
+  to coarsen named, instead of timing out somebody else's.
+- The budget is half again the cost of today's tests. When the tests outgrow it with every file at
+  its coarsest exact interval, the files are sharded across jobs (see below) and this ADR moves the
+  budget with the limit.
+- Seventeen files already evaluated at one hour against alerts that hold for 10 to 30 minutes
+  (`audit_domain_silence_alerts_*`, `loaner_matrix_*`, `staleness_never_succeeded_sentinel_test.yml`).
+  For them the `for:` rounds up to an hour, so their silent cases can pass where the alert would fire
+  at the production grid. This decision does not change them.
+
+## Alternatives considered
+
+- **Raise the limit.** The cost grew by a quarter in 15 days; a higher limit postpones the next
+  cancellation and leaves the cost unseen.
+- **Move the unit tests into a job of their own.** A separate limit, but the same 64 CPU minutes on
+  four cores, and the new check has to join the required checks of `main`, a ruleset change.
+- **Shard the files across a matrix of jobs.** Scales with runners, but adds checks to the ruleset
+  and spends several job set-ups on what one job does once the cost is cut. Kept as the next step.
+- **One container for all files, or more parallelism.** The step already keeps all four cores busy;
+  container starts are under 3 % of the time.
+- **Split `business.yml` so that a test loads fewer rules.** Cuts the cost of every business test,
+  but moves the production rule layout for a CI concern; open on its own merits.
+- **Time the step instead of counting.** The same files took 1.7 times as long on one runner as on
+  another the same day; a timed gate would be flaky where the count is exact.

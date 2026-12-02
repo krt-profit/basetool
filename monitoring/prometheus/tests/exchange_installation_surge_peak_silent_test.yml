@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 5m
 
 tests:
   - name: silent - more than 20 new installations but within the week's busiest hour

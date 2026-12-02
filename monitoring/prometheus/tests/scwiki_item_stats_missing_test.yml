@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 1h
 
 tests:
   - name: silent - both sources carry stat base values

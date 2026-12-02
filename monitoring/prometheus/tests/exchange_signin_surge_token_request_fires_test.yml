@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 15m
 
 tests:
   - name: fires - token requests for one exchange client jump while its gateway traffic stays flat

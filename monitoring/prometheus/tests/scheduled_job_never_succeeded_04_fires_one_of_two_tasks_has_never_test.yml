@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 10m
 
 tests:
   - name: fires - one of two tasks has never succeeded while the other is healthy

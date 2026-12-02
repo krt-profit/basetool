@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 15m
 
 tests:
   - name: silent - fewer than 30 token requests beyond what the gateway traffic explains

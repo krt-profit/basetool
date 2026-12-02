@@ -2,7 +2,7 @@ rule_files:
   - ../alerts/infrastructure.yml
   - ../alerts/ops-automation.yml
 
-evaluation_interval: 1m
+evaluation_interval: 1h
 
 tests:
   - name: "HostRebootRequired - an installed fix waiting a day for a reboot warns; the reboot clears it"
