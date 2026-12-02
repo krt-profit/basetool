@@ -82,6 +82,7 @@ section number, not because it describes the system today.
 | [`OWNER_STEPS_2026-10.md`](OWNER_STEPS_2026-10.md) | The owner-only host and realm steps of October 2026 | Archived 2026-10-13 |
 | [`OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md`](OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md) | The frontend as a confidential OAuth2 client (ADR-0001) | Production 2026-09-25; archived 2026-11-21 |
 | [`REDIS_ACL_AND_SPLIT_ROLLOUT.md`](REDIS_ACL_AND_SPLIT_ROLLOUT.md) | One Redis ACL user per service (REQ-SEC-068), then the session store as its own instance (ADR-0388) | 2026-09-25 and 2026-11-18 (v1.26.0); archived 2026-11-21 |
+| [`RELEASE_1.27.4_PRODUCTION_RUNBOOK.md`](RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) | The upgrade from 1.27.3: database owner and runtime logins, the second factor in the token, the realm key rotation, the override candidates before `V463` | 2026-12-02 on both hosts; production received 1.27.5 |
 
 The three documents marked *restored* had been deleted from the repository in May 2026. They were
 brought back from git history on 2026-09-22 because some 40 Java sources and Flyway migrations
@@ -97,6 +98,5 @@ These are still in use and stay in [`docs/`](../):
 - [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) — the PostgreSQL major upgrade
 - [`keycloak/DISCORD_KEYCLOAK_SETUP.md`](../keycloak/DISCORD_KEYCLOAK_SETUP.md) — the Discord login,
   its verification and secret rotation
-- [Release 1.27.4 rollout](../RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) — pre-migration checks and promotion
 - [Erkul loadout import](../ERKUL_LOADOUT_IMPORT_PLAN.md) — parked draft (#2820)
 - [`privacy/data-breach-runbook.md`](../privacy/data-breach-runbook.md) — the GDPR breach procedure
