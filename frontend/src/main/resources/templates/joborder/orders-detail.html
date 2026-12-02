@@ -141,52 +141,6 @@
             </div>
         </div>
     </th:block></div>
-    <div id="order-participations-results"><th:block th:fragment="participationsSection">
-        <details class="od-support" data-testid="order-support" data-od-support
-                 th:if="${support != null and (!support.participations.isEmpty() or !support.enrollmentOptions.isEmpty())}"
-                 th:with="activeSupport=${support.participations.?[active]}">
-            <summary class="od-support__summary" data-testid="order-support-toggle">
-                <svg class="krt-icon od-support__chevron" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg>
-                <h2 class="od-support__title" th:text="#{orders.support.title}">Staffelunterstützung</h2>
-                <span class="od-support__chips">
-                    <span th:each="participation : ${activeSupport}" class="squadron-badge"
-                          th:title="${participation.unit.orgUnitName}"
-                          th:text="${participation.unit.orgUnitShorthand ?: participation.unit.orgUnitName}">ALP</span>
-                    <span th:if="${activeSupport.isEmpty()}" class="od-support__none"
-                          th:text="#{orders.support.none}">Keine Staffel beteiligt</span>
-                </span>
-            </summary>
-            <div class="od-support__body">
-            <ul class="od-support__list" th:unless="${support.participations.isEmpty()}">
-                <li class="od-support__row" th:each="participation : ${support.participations}">
-                    <div class="cluster gap-2">
-                        <span class="squadron-badge" th:classappend="${participation.active} ? '' : 'squadron-badge-muted'"
-                              th:text="${participation.unit.orgUnitShorthand ?: participation.unit.orgUnitName}">ALP</span>
-                        <span class="od-support__name" th:text="${participation.unit.orgUnitName}"></span>
-                        <span th:unless="${participation.active}" class="status-pill status-cancelled"
-                              th:text="#{orders.support.ended}">Beendet</span>
-                    </div>
-                    <button th:if="${participation.canWithdraw}" type="button" class="btn btn-quiet-danger"
-                            data-testid="order-support-withdraw" data-trigger="od-withdraw-support"
-                            th:data-order-id="${order.id}" th:data-unit-id="${participation.unit.orgUnitId}"
-                            th:data-version="${participation.version}" th:data-error="#{orders.support.error}"
-                            th:data-confirm-title="#{orders.support.withdraw}" th:data-confirm-message="#{orders.support.withdraw.confirm}"
-                            th:aria-label="#{orders.support.withdraw.unit(${participation.unit.orgUnitName})}"
-                            th:text="#{orders.support.withdraw}">Unterstützung beenden</button>
-                </li>
-            </ul>
-            <form th:unless="${support.enrollmentOptions.isEmpty()}" class="krt-form od-support__enroll"
-                  data-testid="order-support-enroll" data-trigger="od-enroll-support"
-                  th:data-order-id="${order.id}" th:data-error="#{orders.support.error}">
-                <div th:replace="~{joborder/fragments/orgunit-select :: orgUnitSelect('support-unit', 'unitId', ${support.enrollmentOptions}, null, 'orders.support.staffel', true)}"></div>
-                <button type="submit" class="btn btn-ghost"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{orders.support.enroll}">Staffel hinzufügen</span></button>
-            </form>
-            </div>
-        </details>
-        <th:block th:if="${order.type == 'AUEC' and support != null}">
-            <th:block th:replace="~{joborder/fragments/order-money-commitments :: commitments}"></th:block>
-        </th:block>
-    </th:block></div>
     </section>
 
     <div th:unless="${order.type == 'AUEC'}" id="order-kpi-results" class="od-kpi"><th:block th:fragment="kpiSection">
@@ -872,6 +826,53 @@
         </section>
 
     </div>
+
+    <div id="order-participations-results" class="card card--flush od-participations"><th:block th:fragment="participationsSection">
+        <details class="od-support" data-testid="order-support" data-od-support
+                 th:if="${support != null and (!support.participations.isEmpty() or !support.enrollmentOptions.isEmpty())}"
+                 th:with="activeSupport=${support.participations.?[active]}">
+            <summary class="od-support__summary" data-testid="order-support-toggle">
+                <svg class="krt-icon od-support__chevron" aria-hidden="true"><use href="#krt-icon-chevron-right"/></svg>
+                <h2 class="od-support__title" th:text="#{orders.support.title}">Staffelunterstützung</h2>
+                <span class="od-support__chips">
+                    <span th:each="participation : ${activeSupport}" class="squadron-badge"
+                          th:title="${participation.unit.orgUnitName}"
+                          th:text="${participation.unit.orgUnitShorthand ?: participation.unit.orgUnitName}">ALP</span>
+                    <span th:if="${activeSupport.isEmpty()}" class="od-support__none"
+                          th:text="#{orders.support.none}">Keine Staffel beteiligt</span>
+                </span>
+            </summary>
+            <div class="od-support__body">
+            <ul class="od-support__list" th:unless="${support.participations.isEmpty()}">
+                <li class="od-support__row" th:each="participation : ${support.participations}">
+                    <div class="cluster gap-2">
+                        <span class="squadron-badge" th:classappend="${participation.active} ? '' : 'squadron-badge-muted'"
+                              th:text="${participation.unit.orgUnitShorthand ?: participation.unit.orgUnitName}">ALP</span>
+                        <span class="od-support__name" th:text="${participation.unit.orgUnitName}"></span>
+                        <span th:unless="${participation.active}" class="status-pill status-cancelled"
+                              th:text="#{orders.support.ended}">Beendet</span>
+                    </div>
+                    <button th:if="${participation.canWithdraw}" type="button" class="btn btn-quiet-danger"
+                            data-testid="order-support-withdraw" data-trigger="od-withdraw-support"
+                            th:data-order-id="${order.id}" th:data-unit-id="${participation.unit.orgUnitId}"
+                            th:data-version="${participation.version}" th:data-error="#{orders.support.error}"
+                            th:data-confirm-title="#{orders.support.withdraw}" th:data-confirm-message="#{orders.support.withdraw.confirm}"
+                            th:aria-label="#{orders.support.withdraw.unit(${participation.unit.orgUnitName})}"
+                            th:text="#{orders.support.withdraw}">Unterstützung beenden</button>
+                </li>
+            </ul>
+            <form th:unless="${support.enrollmentOptions.isEmpty()}" class="krt-form od-support__enroll"
+                  data-testid="order-support-enroll" data-trigger="od-enroll-support"
+                  th:data-order-id="${order.id}" th:data-error="#{orders.support.error}">
+                <div th:replace="~{joborder/fragments/orgunit-select :: orgUnitSelect('support-unit', 'unitId', ${support.enrollmentOptions}, null, 'orders.support.staffel', true)}"></div>
+                <button type="submit" class="btn btn-ghost"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{orders.support.enroll}">Staffel hinzufügen</span></button>
+            </form>
+            </div>
+        </details>
+        <th:block th:if="${order.type == 'AUEC' and support != null}">
+            <th:block th:replace="~{joborder/fragments/order-money-commitments :: commitments}"></th:block>
+        </th:block>
+    </th:block></div>
 </main>
 
 <div id="order-dialogs-results"><th:block th:fragment="orderDialogs">

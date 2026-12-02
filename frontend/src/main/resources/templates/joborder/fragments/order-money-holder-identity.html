@@ -3,24 +3,27 @@
 <body>
 <th:block th:fragment="action">
     <button th:if="${money.canMaintainHolders and currentUserId != null}" type="button"
-            class="btn btn-ghost" data-trigger="od-money-holder-identity"
+            class="btn btn-ghost btn-xs" data-trigger="od-money-holder-identity"
             th:data-holder-id="${holder.id}" data-testid="order-money-holder-maintain"
             th:aria-label="#{orders.money.holder.identity.editNamed(${name})}"
-            th:text="#{orders.money.holder.identity.edit}"></button>
+            th:title="#{orders.money.holder.identity.editNamed(${name})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-edit"/></svg>
+        <span th:text="#{orders.money.row.edit}"></span></button>
 </th:block>
 
 <th:block th:fragment="history">
-    <ul th:unless="${#lists.isEmpty(money.holderIdentityHistory)}" class="od-assignee-list">
-        <li class="od-assignee split" th:each="change : ${money.holderIdentityHistory}"
+    <ul th:unless="${#lists.isEmpty(money.holderIdentityHistory)}" class="od-ledger od-ledger--dated">
+        <li class="od-ledger__row" th:each="change : ${money.holderIdentityHistory}"
             data-testid="order-money-holder-identity-history"
             th:with="previous=${@handles.display(change.previousName) ?: #messages.msg('orders.money.nameUnavailable')},
                      name=${@handles.display(change.name) ?: #messages.msg('orders.money.nameUnavailable')}">
-            <div>
-                <strong th:text="${#messages.msg('orders.money.holder.identity.history.' + change.kind, previous, name)}"></strong>
-                <div th:text="#{orders.money.history.recordedBy(
-                    ${@handles.display(change.actorName) ?: #messages.msg('orders.money.nameUnavailable')})}"></div>
+            <div class="od-ledger__main">
+                <strong class="od-ledger__title" th:text="${#messages.msg('orders.money.holder.identity.history.' + change.kind, previous, name)}"></strong>
+                <ul class="od-ledger__facts">
+                    <li th:text="#{orders.money.history.recordedBy(
+                        ${@handles.display(change.actorName) ?: #messages.msg('orders.money.nameUnavailable')})}"></li>
+                </ul>
             </div>
-            <time class="od-money-date" th:datetime="${change.recordedAt}" th:data-utc="${change.recordedAt}"></time>
+            <time class="od-ledger__date od-money-date" th:datetime="${change.recordedAt}" th:data-utc="${change.recordedAt}"></time>
         </li>
     </ul>
 </th:block>

@@ -524,6 +524,68 @@ class OrdersDetailPatternRenderTest {
         .doesNotContain("Name nicht verfügbar");
   }
 
+  /**
+   * The overview marks only the accountless holder, the dialogs' choices keep both labels, and two
+   * equal provisions carry their own holder in the facts the correction dialog names them by.
+   */
+  @Test
+  void moneyOverviewMarksOnlyAccountlessHoldersAndNamesEachProvisionsHolder() throws Exception {
+    UUID order = UUID.randomUUID();
+    UUID linked = UUID.randomUUID();
+    UUID accountless = UUID.randomUUID();
+    stubOrder(order(order, "AUEC", "IN_PROGRESS", List.of(), List.of(), List.of(), true));
+    JobOrderMoneyView money =
+        JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build()
+            .readValue(
+                """
+                {
+                  "target":"1000000","targetVersion":0,"provided":"1000000","holdings":"1000000",
+                  "netHandedOver":"0","remaining":"1000000","fees":"0","overpaid":"0",
+                  "responsibilityValid":true,"targetChanges":[],"recipients":[],
+                  "holderIdentityHistory":[],"returnableRecipientIds":[],"linkedAttempts":[],
+                  "holders":[{"id":"%s","userId":"%s","displayName":"Alex","amount":"500000",
+                              "availableAmount":"500000","version":1},
+                             {"id":"%s","displayName":"Robin","amount":"500000",
+                              "availableAmount":"500000","version":1}],
+                  "history":[{"operationId":"%s","holderId":"%s","amount":"500000",
+                     "bankHandling":false,"recordedAt":"2026-11-11T11:00:00Z","holderName":"Alex",
+                     "actorName":"Sam","kind":"PROVISION","fee":"0","provision":"0",
+                     "corrections":[],"state":"POSTED"},
+                    {"operationId":"%s","holderId":"%s","amount":"500000",
+                     "bankHandling":false,"recordedAt":"2026-11-11T12:00:00Z","holderName":"Robin",
+                     "actorName":"Sam","kind":"PROVISION","fee":"0","provision":"0",
+                     "corrections":[],"state":"POSTED"}]
+                }
+                """
+                    .formatted(
+                        linked,
+                        UUID.randomUUID(),
+                        accountless,
+                        UUID.randomUUID(),
+                        linked,
+                        UUID.randomUUID(),
+                        accountless),
+                JobOrderMoneyView.class);
+    when(backendApiClient.get(
+            eq("/api/v1/orders/{id}/money"), eq(JobOrderMoneyView.class), eq(order)))
+        .thenReturn(money);
+
+    String html = fragment(order, "money");
+
+    assertThat(html.split(">Ohne Basetool-Konto<", -1)).hasSize(2);
+    assertThat(html)
+        .contains(
+            "data-holder-label=\"Alex (mit Basetool-Konto)\"",
+            "data-holder-label=\"Robin (ohne Basetool-Konto)\"")
+        .doesNotContain(">Alex (mit Basetool-Konto)<", ">Robin (ohne Basetool-Konto)<")
+        .containsPattern(
+            "class=\"od-ledger__facts\">\\s*<li>Geldhalter: Alex · Erfasst von: Sam</li>")
+        .containsPattern(
+            "class=\"od-ledger__facts\">\\s*<li>Geldhalter: Robin · Erfasst von: Sam</li>");
+  }
+
   /** A cancelled order retains its recorded handover without an active fulfillment action. */
   @Test
   void cancelledOrderKeepsHandoverHistoryWithoutRecordingControls() throws Exception {
@@ -610,6 +672,8 @@ class OrdersDetailPatternRenderTest {
             .matcher(html);
     assertThat(summary.find()).isTrue();
     assertThat(summary.group(1)).contains(">OWN<").doesNotContain(">PAST<");
+    assertThat(html.indexOf("id=\"order-participations-results\""))
+        .isGreaterThan(html.indexOf("class=\"tab-panes\""));
   }
 
   /**
