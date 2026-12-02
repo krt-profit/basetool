@@ -97,7 +97,8 @@ promises (REQ-ORDERS-024) or aUEC promise belong to that participation; creating
 also enrolls it. There is no parallel helper registration. Multiple Staffeln may participate.
 
 Responsible-unit writers may enroll/remove supporting Staffeln; writers of a supporting Staffel
-may enroll/remove their own Staffel and maintain its own promises. A responsible Staffel cannot
+may enroll/remove their own Staffel and maintain its own promises. A new assignee also enrolls
+their one eligible Staffel automatically (REQ-ORDERS-080). A responsible Staffel cannot
 also support itself. Eligible Staffeln can enroll while the order is active. Withdrawal uses the
 observed participation version. Making a supporter responsible removes it from active support while
 preserving its contribution lines and history under its responsibility. This role transition is

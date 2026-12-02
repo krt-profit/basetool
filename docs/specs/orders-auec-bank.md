@@ -236,6 +236,9 @@ monetarily unchanged together. The owning JobOrder command checks the active att
 current valid responsibility and permitted lifecycle effect. A refused order effect, including
 invalid responsibility, rolls back the Bank decision and Ledger effect. Bank outcome authority
 confers no general order-edit rights. Missing/ambiguous required outcome handling fails closed.
+A posted or authorised deposit of new provision that names an account as depositor makes that
+account an assignee of the order in the same transaction
+([REQ-ORDERS-080](orders-assignee-notes.md)); a rejected or cancelled attempt assigns nobody.
 
 Retries of an unknown outcome inspect/continue the existing operation. An eligible replacement for
 a rejected/cancelled attempt retains history and prevents the superseded attempt from posting.

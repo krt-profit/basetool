@@ -264,6 +264,8 @@ class JobOrderFingerprintWorkerIntegrationTest {
       UUID order = createAuecOrder();
       drain(order);
       String reserve = provide(order, reader(), "4000000");
+      mvc.perform(post("/api/v1/orders/{id}/assignees/{userId}", order, writer).with(writerCall()))
+          .andExpect(status().isOk());
       drain(order);
       Stored inProgress = Objects.requireNonNull(stored(order));
       double unchangedBefore = fingerprints("unchanged");

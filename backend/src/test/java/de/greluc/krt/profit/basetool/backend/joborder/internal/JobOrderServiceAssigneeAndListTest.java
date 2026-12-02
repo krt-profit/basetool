@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -125,6 +126,8 @@ class JobOrderServiceAssigneeAndListTest {
 
   @Mock private AuditService auditService;
   @Mock private OrgUnitMembershipRepository orgUnitMembershipRepository;
+  @Mock private JobOrderAssigneeSupport assigneeSupport;
+  @Mock private MaterialPromiseCoordinator materialPromises;
 
   @InjectMocks private JobOrderStockProjectionService jobOrderStockProjectionService;
   private JobOrderAssigneeService jobOrderAssigneeService;
@@ -142,9 +145,15 @@ class JobOrderServiceAssigneeAndListTest {
     jobOrderAssigneeService =
         new JobOrderAssigneeService(
             jobOrderRepository,
+            materialPromises,
             responsibilityGuard,
             userRepository,
-            orgUnitMembershipRepository,
+            new JobOrderAssigneeEntries(
+                jobOrderRepository,
+                orgUnitMembershipRepository,
+                auditService,
+                effects,
+                assigneeSupport),
             auditService,
             jobOrderStockProjectionService,
             org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
@@ -839,6 +848,13 @@ class JobOrderServiceAssigneeAndListTest {
   @Nested
   class AddAssigneeTests {
 
+    @BeforeEach
+    void lockedOrderRow() {
+      lenient()
+          .when(jobOrderRepository.lockForScopedEdit(JOB_ORDER_ID))
+          .thenReturn(Optional.of(JOB_ORDER_ID));
+    }
+
     @Test
     void happyPath_addsUserToAssigneesAndSaves() {
       JobOrder order = newJobOrder(JobOrderStatus.OPEN);
@@ -853,6 +869,22 @@ class JobOrderServiceAssigneeAndListTest {
           order.getAssignees().stream().anyMatch(a -> USER_ID.equals(a.getUser().getId())),
           "user must be added as an assignee edge");
       verify(jobOrderRepository).saveAndFlush(order);
+    }
+
+    @Test
+    void newEntry_holdsTheMaterialScopesThenTheOrderRowAndLetsTheAssigneesStaffelFollow() {
+      JobOrder order = newJobOrder(JobOrderStatus.OPEN);
+      when(jobOrderRepository.findById(JOB_ORDER_ID)).thenReturn(Optional.of(order));
+      when(userRepository.findById(USER_ID)).thenReturn(Optional.of(newUser(USER_ID)));
+      when(jobOrderRepository.saveAndFlush(order)).thenReturn(order);
+
+      service.addAssignee(JOB_ORDER_ID, USER_ID);
+
+      var locks = inOrder(materialPromises, jobOrderRepository, assigneeSupport);
+      locks.verify(materialPromises).lockOrder(JOB_ORDER_ID);
+      locks.verify(jobOrderRepository).lockForScopedEdit(JOB_ORDER_ID);
+      locks.verify(jobOrderRepository).findById(JOB_ORDER_ID);
+      locks.verify(assigneeSupport).follow(order, USER_ID);
     }
 
     @Test
@@ -925,7 +957,7 @@ class JobOrderServiceAssigneeAndListTest {
 
     @Test
     void notFoundJobOrder_throwsBeforeUserLookup() {
-      when(jobOrderRepository.findById(JOB_ORDER_ID)).thenReturn(Optional.empty());
+      when(jobOrderRepository.lockForScopedEdit(JOB_ORDER_ID)).thenReturn(Optional.empty());
 
       assertThrows(NotFoundException.class, () -> service.addAssignee(JOB_ORDER_ID, USER_ID));
       verify(userRepository, never()).findById(any());
@@ -956,6 +988,7 @@ class JobOrderServiceAssigneeAndListTest {
           1, order.getAssignees().size(), "re-adding the same user must not duplicate the edge");
       verify(userRepository, never()).findById(any());
       verify(jobOrderRepository, never()).saveAndFlush(any());
+      verifyNoInteractions(assigneeSupport);
     }
   }
 
