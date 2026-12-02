@@ -681,9 +681,8 @@ protection for a host that has not got the check yet, and it is how the first in
 
 > [!note] A release whose PRs need more than this path gets its own runbook
 > Read the release-specific runbook before promoting when additional host steps are required.
-> For **1.27.4**, verify the database logins, prepare the realm's OTP claim and signing-key
-> rotation, identify concept-ship overrides before `V463`, and establish a recovery point before
-> the database advances. [1.27.4 rollout](RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) · [Earlier rollouts](archive/README.md#one-time-runbooks)
+> Executed ones are in [the archive](archive/README.md#one-time-runbooks), the latest being the
+> [1.27.4 upgrade](archive/RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) from 1.27.3.
 
 > [!warning] The first release with ADR-0427 waits for the realm
 > It grants `Admin` only to a token that attests the OTP, so it is promoted only after the

@@ -1,3 +1,7 @@
+> **Archived 2026-12-02.** Doc type: Historical record — frozen, kept as a record and no longer updated. Commands and states below describe the hosts and the code as they were. Testing ran 1.27.4 and then 1.27.5; production went from 1.27.3 straight to **1.27.5** on 2026-12-02, because the promotion gate refused 1.27.4 for CVE-2026-107494 in the base image's OpenSSL. 1.27.5 adds no host step to this runbook.
+>
+> **Current truth:** [`deployment.md`](../deployment.md). Index of the archive: [`README.md`](README.md).
+
 # Release 1.27.4 — production rollout runbook
 
 > **Doc type:** Operator runbook for **one** release, 1.27.4 (release commit `1c831b620`, PR #3898).
@@ -5,20 +9,20 @@
 > host scripts, the database logins (ADR-0428, ADR-0429), the realm step for the second factor in
 > the token (ADR-0427), the realm key rotation, the checks after the deploy and the recovery paths
 > of a release whose migrations rule out a return to 1.27.3. The testing host goes first, production
-> after it. The procedures themselves stay in [`deployment.md`](deployment.md); this file names their
+> after it. The procedures themselves stay in [`deployment.md`](../deployment.md); this file names their
 > order and what this release expects of them.
 >
 > **Historical once the release is live**: move it to `docs/archive/` then, with a row in
-> [`archive/README.md`](archive/README.md), and let [`deployment.md`](deployment.md) stay the living
+> [`archive/README.md`](README.md), and let [`deployment.md`](../deployment.md) stay the living
 > truth. The loaner steps after the deploy (matrix texts, concept-ship overrides, the VerseKit
 > announcement) belong to
 > [Roll out loaners and announce the exchange contract](https://github.com/krt-profit/basetool/issues/3730).
 >
 > Every write to a host waits for @greluc's explicit yes, in chat, to that exact command
-> ([production host access](agents/production-host-access.md)). Nothing here is approval.
+> ([production host access](../agents/production-host-access.md)). Nothing here is approval.
 
 Shell conventions (`cd /`, `${UCTL}`, `${UPOD}`) are the ones in
-[`deployment.md` → Shell conventions](deployment.md#shell-conventions-used-below).
+[`deployment.md` → Shell conventions](../deployment.md#shell-conventions-used-below).
 
 ## What 1.27.4 needs beyond the promotion
 
@@ -64,18 +68,18 @@ role, re-defines the edge, Keycloak's provider JAR and theme and Grafana's envir
   [#3700](https://github.com/krt-profit/basetool/issues/3700) links the posted notice, or by the
   owner's explicit decision to go without it.
 - **Host scripts.** The role runs from the tag on testing **and** production, and the
-  [host scripts comparison](deployment.md#before-a-promotion-the-host-scripts) is clean on both,
+  [host scripts comparison](../deployment.md#before-a-promotion-the-host-scripts) is clean on both,
   before `promote.yml` is dispatched with `-f host_scripts_installed=true`.
 
 ## 2. Per host, testing first
 
-1. **Host scripts**: [`deployment.md` → Before a promotion: the host scripts](deployment.md#before-a-promotion-the-host-scripts),
+1. **Host scripts**: [`deployment.md` → Before a promotion: the host scripts](../deployment.md#before-a-promotion-the-host-scripts),
    step 5 from the tag `v1.27.4`, then steps 1–4 until `diff` prints nothing.
-2. **Owner roles**: [Service database logins](deployment.md#service-database-logins) steps 2–6 (a
+2. **Owner roles**: [Service database logins](../deployment.md#service-database-logins) steps 2–6 (a
    fresh backup, the report, the hand-over of both databases, both passwords, the report again). On
    the hosts of 1.27.3 the report shows the role `missing` and every object `pending`, with
    `foreign=0`.
-3. **Runtime role**: [Backend runtime login and migration step](deployment.md#backend-runtime-login-and-migration-step)
+3. **Runtime role**: [Backend runtime login and migration step](../deployment.md#backend-runtime-login-and-migration-step)
    steps 3–5 (report, grant, password). Both reports then read `summary|pending=0|foreign=0` and no
    `password|` line.
 4. **`basetool.env`**: `BACKEND_DB_USER`, `BACKEND_DB_PASSWORD`, `KEYCLOAK_DB_USER`,
@@ -99,15 +103,15 @@ role, re-defines the edge, Keycloak's provider JAR and theme and Grafana's envir
    The same for `BACKEND_DB_PASSWORD` / `basetool_backend` and, on `db-keycloak` (`-p 15433`), for
    `KEYCLOAK_DB_PASSWORD` / `basetool_keycloak`. Each prints its role name; `password authentication
    failed` stops the rollout until `basetool.env` and the role agree.
-6. **Realm**: [Admin OTP in the access token](deployment.md#admin-otp-in-the-access-token-amr)
+6. **Realm**: [Admin OTP in the access token](../deployment.md#admin-otp-in-the-access-token-amr)
    steps 1–4 with the release's scripts. On a 1.27.3 realm the provisioner's dry run plans the AMR
-   mapper **and** the [narrowed callbacks](deployment.md#narrowing-the-web-logins-callbacks); on the
+   mapper **and** the [narrowed callbacks](../deployment.md#narrowing-the-web-logins-callbacks); on the
    testing host also the seed client's `amr-hardcoded-otp`. Step 11 writes a **new** rollback file.
    On production, check the mapper as in
-   [Admin needs the second factor in the token](deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427),
+   [Admin needs the second factor in the token](../deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427),
    step 1, before the promotion.
 7. **Realm keys, day 1**: in the same session,
-   [`keycloak/README.md` → Rotating the realm keys](keycloak/README.md#runbook--rotating-the-realm-keys)
+   [`keycloak/README.md` → Rotating the realm keys](../keycloak/README.md#runbook--rotating-the-realm-keys)
    steps 1–3. Note the two old providers' ids for day 2.
 8. **Admins and markers in step**, read-only, right before the promotion. The marker sync of #3820
    first runs with this release, while #3831 grants Admin only to a token whose login asked for the
@@ -162,7 +166,7 @@ then reads `subject=CN=basetool`.
 **Before the promotion** nothing of section 2 touches 1.27.3: it keeps logging in as the
 superuser, ignores the new variables, and works with the AMR mapper, the narrowed callbacks, step 11
 and the new keys. Step 11 rolls back with its rollback file as in
-[Admin OTP in the access token](deployment.md#admin-otp-in-the-access-token-amr).
+[Admin OTP in the access token](../deployment.md#admin-otp-in-the-access-token-amr).
 
 **A failed deploy** — establish first, read-only: the run's verdict in `deploy.log` (a refusal before
 the apply, `health check failed … rolling back`, then `rolled back … successfully` or
@@ -181,13 +185,13 @@ containers run and the health of each service.
   `rollback ALSO failed`. The owner chooses between a **forward fix** (fix the cause and apply 1.27.4
   again with `--force`, or a 1.27.5 with the fix), which loses nothing, and a **restore** of the
   database from the restore point of step 9 together with 1.27.3
-  ([`backup.md` → Restoring](backup.md#restoring-disaster-recovery)), which loses every write since
+  ([`backup.md` → Restoring](../backup.md#restoring-disaster-recovery)), which loses every write since
   that backup and needs the owner's approval for exactly that.
 
-The rollback notes of [Service database logins](deployment.md#service-database-logins),
-[Backend runtime login and migration step](deployment.md#backend-runtime-login-and-migration-step)
-and [Admin needs the second factor in the token](deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427)
+The rollback notes of [Service database logins](../deployment.md#service-database-logins),
+[Backend runtime login and migration step](../deployment.md#backend-runtime-login-and-migration-step)
+and [Admin needs the second factor in the token](../deployment.md#admin-needs-the-second-factor-in-the-token-adr-0427)
 offer promoting the previous release; for 1.27.4 that holds only until its first migration ran. The
 migration README's
-[single-phase exception for V463](../backend/src/main/resources/db/migration/README.md#destructive-operations-drop-table--drop-column)
+[single-phase exception for V463](../../backend/src/main/resources/db/migration/README.md#destructive-operations-drop-table--drop-column)
 brings the column back empty, not its values.
