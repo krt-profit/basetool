@@ -198,3 +198,18 @@ company to the wrong brand.
   merge or in the daily UEX item sync.
 - Its kind follows `GameItemKind#mergeMoreSpecific`: a bomb rack becomes `VEHICLE_WEAPON`, as any
   game row holding a UEX vehicle-weapon listing already does, and an armour piece stays `ARMOR`.
+
+## Amendment — a twin whose listing UEX deleted merges by name (REQ-DATA-044)
+
+The merge needs the twin's listing in the fetch, so a `UEX_ONLY` row whose only listing UEX had
+deleted stayed beside its game row: PPB-116 "Pepperbox" on 2026-12-02, its old row holding the
+deleted UEX id 4495 beside the game row holding the live id 5138, and six more such rows. The
+owner decided on 2026-12-02 that such an unlisted twin merges into the game row of its name, and
+that one without such a game row counts as sourceless (REQ-P4K-057).
+
+An unlisted twin merges by the two name rules only, by its stored UEX name, under the same fact
+check as a listed twin (`ItemIdentityCompatibility#matchesUexListing`, the amendment above): the
+Pepperbox merges although UEX names Behring where the game files name Aegis Dynamics. Without a
+listing it has no game UUID and nothing to hand over, so the game row keeps its own listing, live or
+not, and the twin's dead UEX id stays on the redirect. A later re-listing of that id then writes
+nothing and its prices go to the game row, as for any merged id.

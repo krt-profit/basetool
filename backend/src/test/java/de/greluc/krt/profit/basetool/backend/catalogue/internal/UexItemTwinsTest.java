@@ -192,6 +192,65 @@ class UexItemTwinsTest {
   }
 
   @Test
+  void anUnlistedTwinMergesIntoTheOnlyVisibleGameRowOfItsUexNameWhateverThatRowLists() {
+    GameItem listed = gameRow(91, NAME);
+    GameItem unlistedTarget = gameRow(null, "Arclight Rifle");
+    GameItem pistolTwin = twin(92);
+    GameItem rifleTwin = twin(94);
+    rifleTwin.setUexName("Arclight Rifle");
+
+    UexItemTwins rule = rule(List.of(listed, unlistedTarget), listing(91, null));
+
+    assertThat(rule.findAllUnlisted(List.of(pistolTwin, rifleTwin)))
+        .containsExactly(
+            new UexItemTwins.Twin(pistolTwin.getId(), listed.getId(), UexItemTwinRule.UNIQUE_NAME),
+            new UexItemTwins.Twin(
+                rifleTwin.getId(), unlistedTarget.getId(), UexItemTwinRule.UNIQUE_NAME));
+  }
+
+  @Test
+  void anUnlistedTwinWithoutAUexNameGoesByItsName() {
+    GameItem target = gameRow(91, NAME);
+    GameItem twin = twin(92);
+    twin.setUexName(null);
+
+    assertThat(UexItemTwins.unlistedName(twin)).isEqualTo(UexIdentityCensus.nameKey(NAME));
+    assertThat(rule(List.of(target), listing(91, null)).findAllUnlisted(List.of(twin)))
+        .extracting(UexItemTwins.Twin::targetId)
+        .containsExactly(target.getId());
+  }
+
+  @Test
+  void anUnlistedTwinFollowsTheGsRuleAndMergesNothingBesideTwoPlainNamesakes() {
+    GameItem old = gameRow(91, NAME);
+    old.setClassName("KLWE_Pistol_Energy_01");
+    GameItem gs = gameRow(93, NAME);
+    gs.setClassName("klwe_pistol_energy_01_GS");
+    GameItem twin = twin(92);
+
+    assertThat(rule(List.of(old, gs), listing(91, null)).findAllUnlisted(List.of(twin)))
+        .containsExactly(
+            new UexItemTwins.Twin(twin.getId(), gs.getId(), UexItemTwinRule.GS_RECORD));
+
+    gs.setClassName("KLWE_Pistol_Energy_02");
+    assertThat(rule(List.of(old, gs), listing(91, null)).findAllUnlisted(List.of(twin))).isEmpty();
+  }
+
+  @Test
+  void aTwinTheFetchStillListsOrWithoutAVisibleNamesakeIsNoUnlistedMerge() {
+    GameItem hidden = gameRow(91, NAME);
+    hidden.setUnobtainableSince(Instant.parse("2026-11-01T00:00:00Z"));
+    GameItem target = gameRow(93, "Arclight Rifle");
+    GameItem orphan = twin(92);
+    GameItem listedTwin = twin(94);
+    listedTwin.setUexName("Arclight Rifle");
+
+    UexItemTwins rule = rule(List.of(hidden, target), listing(94, null));
+
+    assertThat(rule.findAllUnlisted(List.of(orphan, listedTwin))).isEmpty();
+  }
+
+  @Test
   void aRowHoldingAGameUuidIsNoTwin() {
     GameItem target = gameRow(91, NAME);
     GameItem stamped = twin(92);
