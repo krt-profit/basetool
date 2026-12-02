@@ -340,6 +340,41 @@
             "memberToken": [
               "exchange.drafts.refinery"
             ]
+          },
+          {
+            "memberToken": [
+              "exchange.bank.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.bank.request"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.bank.queue"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.joborders.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.joborders.write"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.patch.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.patch.write"
+            ]
           }
         ],
         "responses": {
@@ -478,6 +513,41 @@
           {
             "memberToken": [
               "exchange.drafts.refinery"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.bank.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.bank.request"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.bank.queue"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.joborders.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.joborders.write"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.patch.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.patch.write"
             ]
           }
         ],

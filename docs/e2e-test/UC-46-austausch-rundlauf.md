@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                              |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-46                                                                                                                                        |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`                                                                                                                                        |
 | **Testklasse** | [`ExchangeRoundTripE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ExchangeRoundTripE2eTest.java) · Registerpflege: [`AdminExchangeClientsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AdminExchangeClientsE2eTest.java) |
 | **Spec**       | [`external-exchange.md`](../specs/external-exchange.md) (REQ-XCH-005/-006, REQ-XCH-029, REQ-XCH-032) · [ADR-0225](../adr/0225-the-e2e-stack-runs-the-sandbox-keycloak-and-the-ingest-gateway.md) |

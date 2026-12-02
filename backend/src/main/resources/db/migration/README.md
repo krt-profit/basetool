@@ -407,8 +407,7 @@ every existing database.
   `ForeignKeyIndexCoverageTest` fails the build otherwise (REQ-DATA-017).
 - [ ] If indexes were added, [`DatabaseIndexMigrationTest`](../../../../test/java/de/greluc/krt/profit/basetool/backend/db/DatabaseIndexMigrationTest.java)
   knows about them.
-- [ ] A user-visible change has a `changelog.d/<name>.md` fragment headed `### Added`
-  / `### Changed` / `### Removed`; `CHANGELOG.md` itself is never edited.
+- [ ] A user-visible change has a [changelog fragment](../../../../../../changelog.d/README.md) with the appropriate category.
 - [ ] Version numbering passes the `Commit & repo gates` CI check (no duplicate
   `V<n>`, new files numbered after the current tip on `main`, every gap listed
   under [Skipped version numbers](#skipped-version-numbers)). Run it

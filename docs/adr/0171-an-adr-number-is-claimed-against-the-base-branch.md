@@ -5,7 +5,7 @@
 - **Deciders:** @greluc (pending)
 - **Related:** [`README.md`](README.md) > *Numbering* · the Flyway twin
   [`check-flyway-migrations.sh`](../../scripts/check-flyway-migrations.sh) and its
-  [`flyway-migrations.yml`](../../.github/workflows/flyway-migrations.yml) gate ·
+  [`flyway-migrations.yml`](https://github.com/krt-profit/basetool/blob/a232cf498c9798072101e3c56c5577b35c1d62c1/.github/workflows/flyway-migrations.yml) gate ·
   [`repo-lint.yml`](../../.github/workflows/repo-lint.yml) (`adr-numbering`) ·
   renumbered by this decision:
   [ADR-0170](0170-self-enrolment-carries-the-sign-up-sheets-answers.md)

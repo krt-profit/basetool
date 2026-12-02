@@ -7,8 +7,8 @@ the way it was, and because code, migrations, alert rules and scripts still cite
 section number, not because it describes the system today.
 
 > [!important] Nothing in here is current
-> Every file opens with an **Archived** banner that says what it recorded and where the current
-> truth lives. For what the system does now, read the specs in [`docs/specs/`](../specs/INDEX.md),
+> The banners on archived documents and the README of each evidence collection point to the
+> current sources. Start with the [specs](../specs/INDEX.md),
 > the decisions in [`docs/adr/`](../adr/README.md), the architecture in
 > [`docs/arc42/`](../arc42/README.md), and the living runbooks listed at the end of this page. A
 > command in an archived runbook describes the host as it was then — several of them were written
@@ -61,6 +61,8 @@ section number, not because it describes the system today.
 
 | Document | What it carried out | Executed |
 | --- | --- | --- |
+| [Internal TLS and network cutovers](deployment-tls-network-cutovers.md) | Data-network isolation, Grafana upstream verification and per-service TLS | Production cutovers recorded September–October 2026; recurring maintenance is in the [deployment runbook](../deployment.md). |
+| [Dependency sweeps](dependency-sweeps.md) | Reviewed and refused upgrade candidates | Decisions through November 2026; active conditions are in the [dependency reference](../dependency-pins.md). |
 | [`SK_ROLLOUT_RUNBOOK.md`](SK_ROLLOUT_RUNBOOK.md) | The staged special-command rollout | May 2026; restored 2026-09-22 |
 | [`SC_WIKI_SYNC_DEPLOYMENT_RUNBOOK.md`](SC_WIKI_SYNC_DEPLOYMENT_RUNBOOK.md) | Enabling the SC Wiki sync phase by phase | June 2026 |
 | [`LIVESYNC_ROLLOUT_RUNBOOK.md`](LIVESYNC_ROLLOUT_RUNBOOK.md) | The Redis fan-out for live sync | Closed 2026-07-11 (epic #1102) |
@@ -95,5 +97,6 @@ These are still in use and stay in [`docs/`](../):
 - [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) — the PostgreSQL major upgrade
 - [`keycloak/DISCORD_KEYCLOAK_SETUP.md`](../keycloak/DISCORD_KEYCLOAK_SETUP.md) — the Discord login,
   its verification and secret rotation
-- [`ERKUL_LOADOUT_IMPORT_PLAN.md`](../ERKUL_LOADOUT_IMPORT_PLAN.md) — a parked draft plan (#2820)
+- [Release 1.27.4 rollout](../RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) — pre-migration checks and promotion
+- [Erkul loadout import](../ERKUL_LOADOUT_IMPORT_PLAN.md) — parked draft (#2820)
 - [`privacy/data-breach-runbook.md`](../privacy/data-breach-runbook.md) — the GDPR breach procedure

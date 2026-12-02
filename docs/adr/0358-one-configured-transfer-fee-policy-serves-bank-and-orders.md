@@ -1,6 +1,7 @@
 # ADR-0358 - One configured transfer-fee policy serves Bank and orders
 
-- **Status:** Accepted — configured fee policy and linked Bank fees implemented, Order composition pending
+- **Status:** Accepted — the shared fee policy is used by Bank and the linked order commands
+  ([REQ-ORDERS-072](../specs/orders-auec-bank.md)).
 - **Date:** 2026-11-09
 - **Deciders:** Repository owner (@greluc)
 - **Amends:** ADR-0052 (shared calculation home and true same-player withdrawal exemption)

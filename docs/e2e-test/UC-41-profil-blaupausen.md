@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-41  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`ProfileDescriptionInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileDescriptionInPlaceE2eTest.java) · [`ProfilePayoutPreferenceInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfilePayoutPreferenceInPlaceE2eTest.java) · [`ProfileBlueprintSharingInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileBlueprintSharingInPlaceE2eTest.java) · [`ProfileNameWithholdingInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileNameWithholdingInPlaceE2eTest.java) · [`DefaultBlueprintsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DefaultBlueprintsE2eTest.java) · [`ProfileRsiHandleInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileRsiHandleInPlaceE2eTest.java) · [`PersonalBlueprintBatchFailureE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PersonalBlueprintBatchFailureE2eTest.java) |
 | **Spec**       | [`frontend-ajax-mutations.md`](../specs/frontend-ajax-mutations.md) (REQ-FE-001/-004) · [`personal-inventory-blueprints.md`](../specs/personal-inventory-blueprints.md) (REQ-INV-016/-017/-018) · [`external-exchange.md`](../specs/external-exchange.md) (REQ-XCH-044) · [`security-and-access.md`](../specs/security-and-access.md) (REQ-SEC-072) |

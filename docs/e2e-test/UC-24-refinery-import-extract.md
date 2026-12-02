@@ -2,7 +2,7 @@
 
 |                |                                                                                                                              |
 |----------------|------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-24                                                                                                                        |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                        |
 | **Testklasse** | [`RefineryImportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RefineryImportE2eTest.java) |
 

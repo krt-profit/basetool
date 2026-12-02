@@ -2,7 +2,7 @@
 
 |                |                                                                                                                              |
 |----------------|------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-07                                                                                                                        |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `smoke` · `smoke` + `e2e` (`ScriptLoadOrderE2eTest`)                                                                         |
 | **Testklasse** | [`CorePagesSmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/CorePagesSmokeE2eTest.java) · [`ScriptLoadOrderE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ScriptLoadOrderE2eTest.java) |
 

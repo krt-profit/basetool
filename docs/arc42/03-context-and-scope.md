@@ -12,8 +12,8 @@
                          │   refinery · Materialbörse · Kartellbank ·    │
                          │   notifications · audit · Leitung             │◄──── UEX · SC Wiki
    Exchange clients ◄───►│                                               │      (game data)
-   (SC Extractor,        │                                               │
-    VerseKit)            │                                               │
+   (desktop tools and    │                                               │
+    browser extensions)  │                                               │
    Maintainer  ─────────►│                                               │
    (@greluc)             │                                               │────► SMTP relay
                          └───────────────────────────────────────────────┘      (account mails)
@@ -28,7 +28,7 @@
 | Neighbour | Direction | What crosses the boundary | Why it is outside |
 | --- | --- | --- | --- |
 | **Member, browser** | in | Interactive use of every feature, over one authenticated session | The primary actor |
-| **Approved exchange clients** (epic #2078) | both | The member's own blueprints, Lager lots (personal and shared, ADR-0230) and ships, both ways, plus a read-only anonymised demand feed (with the single orders for a Logistician of the unit, REQ-XCH-047), the member's direct org units (REQ-XCH-048) and the shared stock of their pools (REQ-XCH-042), which a Logistician of the unit also books into and out of (REQ-XCH-045), the location list and review drafts — and the member's own refinery orders as a feed and written directly, a pickup's yield booked into stock included (REQ-XCH-051…056, ADR-0351) — over `/exchange/v1/**` on the ingest gateway — consent per capability, DPoP-bound tokens, a database client registry ([`external-exchange.md`](../specs/external-exchange.md), ADR-0216 … ADR-0220). Live since the go-live of 2026-09-28 (release 1.13.0) | Programs on the member's PC: third-party tools approved one by one (VerseKit first) and the SC Extractor (repository `basetool-sc-extractor`) as the first-party client, which sends its refinery orders and blueprints as drafts here since release 2.10.0. Its former `/v1` routes on the ingest gateway were removed on 2026-09-28 (REQ-XCH-033) |
+| **Approved exchange clients** | both | Through `/exchange/v1`, clients sync member and org-unit data, submit drafts for review, and access bank or job-order functions within the member's authority and consent. See the [exchange contract](../specs/external-exchange.md). | The owner approves each client and its scopes in the [public list](../legal/approved-clients.md). The runtime registry enforces grants and suspensions. |
 | **GitHub Pages** | out | The third-party documentation at <https://krt-profit.github.io/basetool/> (`docs/exchange/`, rendered OpenAPI reference, schemas), built by `exchange-docs.yml` and deployed from `main` only; the service document's `docsUrl` points there. A static site, no runtime unit — the schemas' permanent `$id`s stay on the ingest host (REQ-XCH-002, REQ-XCH-011) | Documentation hosting |
 | **Discord** | both | OAuth2 social login, guild membership, in-guild role and nickname — all asked by the Keycloak SPI, fail-closed; the applications never call Discord | An identity the organisation already uses; the tool does not own it |
 | **Keycloak** | — | *Inside* the boundary as a deployed component, but *outside* the applications: they never see a credential | See §5 |
@@ -52,7 +52,7 @@ address over PROXY protocol v2; TLS still terminates at the edge, which publishe
 | Public name | Terminates at | Reaches | Notes |
 | --- | --- | --- | --- |
 | `profit-base.online` | edge (nginx) | `frontend`; `keycloak` under `/auth` | The whole interactive UI, and identity on the same origin (ADR-0166). The landing page and the legal pages are the only unauthenticated content (ADR-0159). |
-| `ingest.profit-base.online` | edge | `ingest` | The exchange API (`/exchange/v1`) for the SC Extractor and the approved third-party clients, through the edge's catch-all location. Approved clients only; an unapproved caller gets `403 CLIENT_NOT_ALLOWED`. |
+| `ingest.profit-base.online` | edge | `ingest` | The exchange API (`/exchange/v1`) for approved clients. The OpenAPI document and schemas are public. The registry refuses unapproved clients on member routes (`403 CLIENT_NOT_ALLOWED`). |
 | `grafana.profit-base.online` | edge | `grafana` | Operator-facing, behind Grafana's own OIDC login against the same Keycloak. |
 
 Everything else — the backend's REST API, both PostgreSQL instances, both Redis instances, Prometheus, Loki,

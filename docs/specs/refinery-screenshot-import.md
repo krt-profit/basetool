@@ -17,10 +17,10 @@ backend import endpoint) minted `REQ-REFINERY-001`–`009`, `011` and `012`;
 separately, #517); Phase 2 (#435, the frontend upload + pre-filled review form) added
 `REQ-REFINERY-013`–`016`; `REQ-REFINERY-017` (2026-06-11) derives the order start time
 from the screenshots' capture metadata across both repos; `REQ-REFINERY-018` pins the one-click
-ingest as a transport only, and `REQ-REFINERY-021` below adds the extractor download
-link. The desktop extractor (#436, shipped 2026-06-10 as PR #5 of
+ingest as a transport only. `REQ-REFINERY-021` links the import bar to VerseKit.
+The discontinued desktop extractor (#436, shipped 2026-06-10 as PR #5 of
 [`krt-profit/basetool-sc-extractor`](https://github.com/krt-profit/basetool-sc-extractor), then still
-named `basetool-bp-extractor`) lives in its own repo; its binding desktop-side rules —
+named `basetool-bp-extractor`) has its own archived repository. Its desktop-side rules —
 the frozen read strategy, the deterministic confidence policy, the resource-safety
 guardrails — are recorded there (`AGENTS.md`,
 `docs/refinery-extractor/PHASE0_FINDINGS.md`, the contract test pinning the §5 example),
@@ -369,12 +369,9 @@ refinery-side twin of the Blueprints add bar's `REQ-INV-038`
 ([`personal-inventory-blueprints.md`](personal-inventory-blueprints.md)); both surfaces share one
 message key and one URL.
 
-- Renders as `<a id="refineryVersekitLink" class="btn btn-ghost" data-testid="refinery-versekit-link">`
-  with the `#krt-icon-download` glyph, placed **immediately after** the
-  `refinery-import-button` trigger and before the `.import-extract-help` hint.
-- It renders **inside** `#refineryImportForm`, not as a sibling of the form: `.import-extract-bar`
-  puts the flex row on the *form*, so an element outside it drops out of the row. The anchor
-  submits nothing and reads nothing from the form.
+- The icon link `#refineryVersekitLink` (`data-testid="refinery-versekit-link"`) carries the
+  `#krt-icon-download` glyph. It follows the `refinery-import-button` trigger inside
+  `#refineryImportForm` and opens independently of submitting the form.
 - Targets `https://versekit.xharig.com/`, hardcoded in the template (same external-link pattern as
   `kernel/fragments/footer.html`) — no configuration property.
 - Opens in a new tab (`target="_blank"` with `rel="noopener noreferrer"`), so a draft already

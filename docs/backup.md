@@ -36,7 +36,7 @@ staging directory `…/staging/<UTC timestamp>/`:
 |              Item              |              In the snapshot              |                                                            How                                                             |
 |--------------------------------|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
 | Backend DB `krt_basetool`      | `krt_basetool.dump`                       | `pg_dump -Fc` inside the `db-backend` container                                                                            |
-| Keycloak DB `keycloak`         | `keycloak.dump`                           | `pg_dump -Fc` inside the `db-keycloak` container — **the live source of truth** for realm/users/clients, not `realm-export.json` |
+| Keycloak DB `keycloak` | `keycloak.dump` | `pg_dump -Fc` in `db-keycloak` captures realm, users and clients. The dump omits the data in `event_entity`, `admin_event_entity`, `offline_user_session` and `offline_client_session`. |
 | Edge TLS material + ACME state | `edge-certs.tar.gz`, `edge-acme-state.tar.gz`, `edge-acme-webroot.tar.gz` | `tar` of the three named volumes through a helper container; a volume that does not exist is logged as skipped |
 | Host secrets/config            | `config/dotenv`, `config/keystore.p12`, `config/internal-tls.tar`, `config/realm-export.json`, `config/providers.tar.gz`, `config/session-users.acl`, `config/shared-users.acl` | `basetool.env`, the keystore, the **per-service internal TLS material** (`/etc/basetool/secrets/tls`, only once rolled out — REQ-SEC-070), the realm export, `keycloak/providers`, and the **two Redis ACLs** (access control, not session data — neither instance starts without its file; ADR-0388) |
 | Monitoring plane (ADR-0072)    | `monitoring/grafana.db`, `monitoring/secrets.tar.gz`, `monitoring/alertmanager.tar.gz` | Grafana SQLite (brief `grafana` stop for a consistent copy), `/etc/basetool/monitoring/{secrets,certs}`, Alertmanager silences + notification log |
@@ -60,10 +60,11 @@ success over a snapshot missing the certificates, the ACL and the keystore.
 
 **Excluded by design:**
 
-- **Redis data** (`appendonlydir`, `dump.rdb`) of both instances — `redis-session` holds only Spring
-  sessions, so users transparently re-login after a restore; `redis-shared` holds the exchange and
-  ingest state, which the backend rewrites from Postgres or which expires within the hour. The ACL file
-  beside each *is* captured.
+- **Redis data** (`appendonlydir`, `dump.rdb`) of both instances. Restoring drops frontend sessions
+  and unconfirmed order-money drafts from `redis-session`. Members sign in again and check the
+  order's recorded outcome before resuming an interrupted money operation
+  ([order-money workflow](specs/orders-auec.md)). Exchange and ingest Redis state is rebuilt from
+  PostgreSQL where applicable or expires. Each instance's ACL file is backed up.
 - **Logs** — `/var/log/basetool/{backend,frontend,ingest,keycloak}`.
 - **The Loki log store** — a deliberate data-protection decision (ADR-0072): its GFS retention
   would silently extend the approved 31-day IP retention. Tempo traces and exporter/textfile data
@@ -351,9 +352,10 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    `/etc/basetool/monitoring` — **except** `certs/grafana.{crt,key}`, Grafana's self-signed per-host
    leaf, which must not be overwritten with another host's. The files are owned by container uid
    65534 (`165533` on the host), `secrets/*` mode `600`, `certs/basetool-ca.crt` mode `644`, then
-   `restorecon -RF` both directories. `alertmanager.tar.gz` and `grafana.db` are optional (silences
-   and dashboards edited in the UI); restore them into `/var/lib/basetool/monitoring/{alertmanager,grafana}`
-   with their translated owners before the monitoring stack starts.
+   `restorecon -RF` both directories. To recover Alertmanager's silences and notification log
+   or Grafana's local database (including operator accounts), restore `alertmanager.tar.gz` and
+   `grafana.db` into their respective directories under `/var/lib/basetool/monitoring` with
+   their translated owners before monitoring starts. Dashboards are provisioned from the config bundle.
 
 5. **If the stack has never been deployed on this host, deploy it first.** The Quadlet units
    (`db-backend.service`, …) only exist after the first deploy generates them:
@@ -385,8 +387,8 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    > Restore Keycloak from **`keycloak.dump`**, not `realm-export.json` — the dump is the source of
    > truth (live client secrets + users); the export only seeds an empty realm.
 
-   The services log in as owner roles, not as the superuser (REQ-DATA-050). The init scripts, run
-   again on the recreated database, make the role of `BACKEND_DB_USER` / `KEYCLOAK_DB_USER` its owner
+   The migration step and Keycloak use the database owner roles (REQ-DATA-050). The init scripts,
+   run again on the recreated database, make the role of `BACKEND_DB_USER` / `KEYCLOAK_DB_USER` its owner
    with the password from the restored `basetool.env` (and create the backend's extensions); the
    restore runs as the superuser, so `db-owner-migration.sql` then hands it every restored object. It
    ends with `summary|changed=<n>|foreign=0`; without it the backend's Flyway and Keycloak's

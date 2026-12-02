@@ -70,9 +70,10 @@ correction is:
   this run but its `expectedWrongName` no longer matches (so the override did not fire), the sync
   emits a `SyncEventType.BLUEPRINT_NAME_OVERRIDE_OBSOLETE` event so an operator removes the entry.
 
-The correction is applied identically on the P4K seed path (`P4kImportService.maybeSeedBlueprint`,
-which also writes `output_name`) for consistency. It touches **only** `output_name` — never the
-resolved `output_item`/`game_item` name. The seeded set are the two confirmed CIG bugs:
+The SC Wiki sync applies the correction when it supplies `output_name`, including when the P4K
+left a gap. It preserves the resolved item's name. On P4K APPLY, the resolved produced item's
+catalogue name takes precedence as specified by [REQ-P4K-027](p4k-catalogue.md#req-p4k-027--the-p4k-leads-every-recipe-attribute-and-the-sc-wiki-blueprint-sync-fills-gaps).
+The two curated entries are:
 
 |                  `scwiki_key`                   | wrong `output_name` | corrected (in-game) name |
 |-------------------------------------------------|---------------------|--------------------------|
@@ -93,9 +94,8 @@ of known upstream bugs that need the correct name in code review, not a runtime-
 - [ ] The two seed entries above are present.
 
 **Enforced by:** `BlueprintOutputNameOverridesTest`, `ScWikiBlueprintSyncServiceTest`,
-`P4kImportServiceTest` · **Code:** `BlueprintOutputNameOverrides`,
-`ScWikiBlueprintSyncService.upsertBlueprintWithinTransaction`,
-`P4kImportService.maybeSeedBlueprint` · **Issues:**
+`P4kBlueprintImportTest` · **Code:** `BlueprintOutputNameOverrides`,
+`ScWikiBlueprintSyncService.upsertBlueprintWithinTransaction`, `P4kBlueprintReconciler` · **Issues:**
 [#327](https://github.com/krt-profit/basetool/issues/327)
 
 ### REQ-INV-014 — Tolerant export-envelope parsing (additive v1 evolution)

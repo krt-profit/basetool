@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                          |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-29                                                                                                                                    |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                    |
 | **Testklasse** | [`AdminMissionDataCrudE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AdminMissionDataCrudE2eTest.java) · [`AdminFrequencyTypeReorderWithoutDragE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AdminFrequencyTypeReorderWithoutDragE2eTest.java) |
 | **Spec**       | REQ-FE-002 (In-Place-Swap) · [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-031)                                         |

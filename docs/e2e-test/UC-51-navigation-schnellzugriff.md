@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-51  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`NavigationE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationE2eTest.java) · [`QuickAccessSearchE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/QuickAccessSearchE2eTest.java) · [`NavigationPersonalisationE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationPersonalisationE2eTest.java) · [`NavigationOrderE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationOrderE2eTest.java) · [`NavigationTabBarE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationTabBarE2eTest.java) · [`NavigationStartPageE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationStartPageE2eTest.java) · [`NavigationDataTabGateE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationDataTabGateE2eTest.java) · [`NavigationShortcutsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigationShortcutsE2eTest.java) |
 | **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-026, REQ-UI-032, REQ-UI-033, REQ-UI-034, REQ-UI-035) |

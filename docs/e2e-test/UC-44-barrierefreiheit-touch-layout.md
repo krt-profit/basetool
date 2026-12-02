@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-44  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e` · `smoke` (`AccessibilitySmokeE2eTest`) · `e2e` (alle übrigen) |
 | **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) |
 | **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-009, REQ-UI-013, REQ-UI-020, REQ-UI-027) · [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · [ADR-0177](../adr/0177-the-app-has-exactly-one-dialog-shape.md) · [ADR-0239](../adr/0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) |

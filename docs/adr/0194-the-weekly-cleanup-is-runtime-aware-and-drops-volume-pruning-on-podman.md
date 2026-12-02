@@ -3,8 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-09-21
 - **Deciders:** @greluc
-- **Related:** ADR-0163 (rootless Podman) · ADR-0188 (the host bootstrap is an Ansible role) ·
-  ADR-0049 (config as a promotable OCI artifact) ·
+- **Related:** ADR-0163 (rootless Podman) · [ADR-0188](0188-the-host-bootstrap-is-an-ansible-role.md) (host bootstrap) ·
+  [ADR-0049](0049-config-as-promotable-oci-artifact.md) (promotable configuration) ·
   [`docs/specs/observability.md`](../specs/observability.md) (`REQ-OBS-*`) ·
   [`docs/arc42/07-deployment-view.md`](../arc42/07-deployment-view.md) §7.4a ·
   `scripts/container-cleanup.sh` · `scripts/lib/container-runtime.sh`

@@ -165,6 +165,7 @@ check_grafana_plugins() {
   return "$status"
 }
 
+run_check "alert catalogue" "$PYTHON" "$SCRIPT_DIR/monitoring-alert-catalog.py" --monitoring-dir "$MONITORING_DIR" --check
 run_check "prometheus: promtool check config" check_prometheus
 run_check "alertmanager: amtool check-config (rendered template)" check_alertmanager
 run_check "alloy: fmt --test" check_alloy_fmt

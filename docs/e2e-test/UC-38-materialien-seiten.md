@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-38  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`MaterialsOverviewMatrixRendersE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MaterialsOverviewMatrixRendersE2eTest.java) · [`MaterialsOverviewFilterPersistenceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MaterialsOverviewFilterPersistenceE2eTest.java) · [`MaterialsProfitCalculationRendersE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MaterialsProfitCalculationRendersE2eTest.java) · [`MaterialDetailPriceSortE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MaterialDetailPriceSortE2eTest.java) |
 | **Spec**       | [`materials-pages-completeness.md`](../specs/materials-pages-completeness.md) (REQ-UI-015, REQ-UI-016) · [ADR-0093](../adr/0093-eliminate-inline-style-attributes-csp-style-src-attr-none.md) |

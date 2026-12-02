@@ -1,13 +1,14 @@
 # ADR-0407 — Job orders on the exchange
 
 - **Status:** Accepted — the read with the snapshot (#3644), the feed (#3645), the create (#3646)
-  and its caps (#3647); the writes on an existing order follow with their slices
+  and its caps (#3647). The existing-order writes are implemented under
+  [REQ-OXCH-005…008](../specs/orders-exchange.md).
 - **Date:** 2026-11-23
 - **Deciders:** @greluc
 - **Related:** amends [ADR-0216](0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md)
   (the exchange's resource allow-list) and narrows
   [ADR-0094](0094-tool-wide-topic-room-live-sync-relay.md) (the server-side publish hook's first
-  consumer) · spec [`orders-exchange.md`](../specs/orders-exchange.md) `REQ-OXCH-*` ·
+  consumer) · spec [`orders-exchange.md`](../specs/orders-exchange.md) `REQ-OXCH-001/-002/-004` and the remaining `REQ-OXCH-*` contracts ·
   [`external-exchange.md`](../specs/external-exchange.md) (`REQ-XCH-009`) ·
   [ADR-0257](0257-logisticians-read-and-write-their-units-shared-stock-through-the-exchange.md) and
   [ADR-0354](0354-bank-resources-on-the-exchange.md) (the other exceptions it sits beside) ·

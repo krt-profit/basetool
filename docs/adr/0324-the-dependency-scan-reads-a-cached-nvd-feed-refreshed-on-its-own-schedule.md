@@ -4,8 +4,8 @@
 - **Date:** 2026-11-02
 - **Deciders:** @greluc
 - **Related:** REQ-OPS-054 · REQ-OPS-024 · issue #2775 ·
-  [`dependency-check.yml`](../../.github/workflows/dependency-check.yml) ·
-  [`nvd-feed-refresh.yml`](../../.github/workflows/nvd-feed-refresh.yml)
+  [`dependency-check.yml`](https://github.com/krt-profit/basetool/blob/68539156659f24224c1e08fef8fd5084e96c08c7/.github/workflows/dependency-check.yml) ·
+  [`nvd-feed-refresh.yml`](https://github.com/krt-profit/basetool/blob/68539156659f24224c1e08fef8fd5084e96c08c7/.github/workflows/nvd-feed-refresh.yml)
 
 ## Context
 

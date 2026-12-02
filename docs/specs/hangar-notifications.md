@@ -224,7 +224,8 @@ import locked them; such a client offers their removal itself, based on `GET
 - [x] Every rule of the gap notice's event, the seeded one and an admin's own, matches
   `HANGAR_SHIP_LEFT_MISSION`.
 - [x] One notice per member per reset or purge, with that member's count.
-- [x] An admin's unit change of one or several ships tells the member once per action.
+- [x] An admin's unit change of one or several ships tells the member once per action
+  ([REQ-HANGAR-012](personal-hangar-overview.md)).
 - [x] The default rules exist, are enabled, and use the intended selector kinds.
 
 **Enforced by:** `HangarNoticeIntegrationTest`, `MissionStructureShipNoticeTest`, `MissionUnitShipReleaseTest`,

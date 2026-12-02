@@ -2,14 +2,14 @@
 
 |                |                                                                                                                                          |
 |----------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-17                                                                                                                                    |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                    |
 | **Testklasse** | [`JobOrderItemHandoverE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderItemHandoverE2eTest.java) |
 | **Basis-Flow** | [UC-03](UC-03-job-order-anlegen.md) · Item-Anlegen analog [UC-03](UC-03-job-order-anlegen.md)                                            |
 
 ## Akteur
 
-Authentifizierter User mit der Rolle LOGISTICIAN/OFFICER/ADMIN — hier `test-admin`.
+The default actor, `test-admin`, is authorised to record an item handover for the seeded order. For contextual writer rights see [shared order rights](../specs/orders-core.md).
 
 ## Vorbedingungen
 

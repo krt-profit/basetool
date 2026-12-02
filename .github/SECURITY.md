@@ -39,8 +39,8 @@ issue, please contact me"* — without any technical detail — and we will reac
 out privately to arrange a channel.
 
 The Android app is discontinued (ADR-0268) and no longer accepts reports.
-The desktop SC extractor's repository has no private reporting channel, so
-report extractor findings here and name the component. A finding that only
+The desktop SC extractor's repository is archived. Report extractor findings here and name the
+component. A finding that only
 shows up through a client but lives in the server — an API endpoint, the
 ingest gateway, Keycloak configuration — belongs here in any case.
 
@@ -62,18 +62,12 @@ advisory and the [`CHANGELOG.md`](../CHANGELOG.md) unless you ask us not to.
 
 ## Supported Versions
 
-Profit Basetool is in the `1.x` release line (current release: see
-[`CHANGELOG.md`](../CHANGELOG.md) — `v1.26.6` as of 2026-11-21) and under active
-development. It is operated as a single production deployment, so only the
-latest minor release receives security fixes; older releases do not get
-backports — the fix ships in the next patch release of the current minor.
+Security fixes ship on `main` and in the latest minor release. A fix for a released
+version ships in the next patch of that minor. Older minors receive no backports.
+Find the current release in the [changelog](../CHANGELOG.md).
 
-|                    Version                     |                   Supported                    |
-|------------------------------------------------|------------------------------------------------|
-| Latest `1.x` minor (e.g. `1.26.x`) and `main`  | :white_check_mark:                             |
-| Older `1.x` minors and every `0.x` release     | :x: (please upgrade)                           |
-| Container tags `:edge`, `:sha-<short>`, `:stable` | :white_check_mark:                          |
-| Container tags `:1`, `:1.26`, `:1.26.6`, `:latest` | :white_check_mark: for the *current* minor only |
+For an image tagged `:stable`, `:latest`, `:edge`, `:sha-<short>` or with a version,
+report its digest. Support follows the version or main build behind that digest.
 
 ## Scope
 
@@ -212,7 +206,7 @@ before reporting a finding against it:
   organisation's CI really build this digest?"*:
 
   ```bash
-  gh attestation verify oci://ghcr.io/krt-profit/basetool-backend:1.26.6 --repo krt-profit/basetool
+  gh attestation verify oci://ghcr.io/krt-profit/basetool-backend:stable --repo krt-profit/basetool
   ```
 
   The same works for `basetool-frontend`, `basetool-ingest`,

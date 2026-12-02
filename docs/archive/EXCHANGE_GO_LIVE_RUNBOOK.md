@@ -541,7 +541,7 @@ sign in, open „Mein Lager".
 > later wave raises it in its own pull request, and a rollback restores the previous release's floor
 > without a host step. `APP_ANDROID_MINIMUM_VERSION_CODE` / `…_LATEST_VERSION_CODE` below reach no
 > container of such a release; the host keeps only the break-glass `APP_ANDROID_*_OVERRIDE`. The
-> living procedure is [`deployment.md` → *The Android app floor*](../deployment.md#the-android-app-floor).
+> living procedure is [`deployment.md` → *The Android app floor*](https://github.com/krt-profit/basetool/blob/v1.14.0/docs/deployment.md#the-android-app-floor).
 > The step below is the record of 2026-09-28; the value it set, 17 / 17, is the committed default.
 
 **PRODUCTION WRITE — needs @greluc's explicit per-action yes.** About **one minute of web and app
@@ -628,7 +628,7 @@ files under `/root/kc-realm/`, and a kcadm session file on the Keycloak tmpfs.
   The realm provisioner imports the mobile one **and** reads `keycloak/external-clients.json` beside
   itself by default — copying only the two scripts ends in `cannot read the third-party client list`
   before anything is read. On the host, the empty list: `printf '[]\n' > /root/kc-realm/keycloak/none.json`.
-- **Open the session** (host; [`keycloak/README.md` → provisioning](../keycloak/README.md#runbook--provisioning-the-mobile-client-basetool-android)):
+- **Open the session** (host; [`keycloak/README.md` → provisioning](https://github.com/krt-profit/basetool/blob/v1.11.0/docs/keycloak/README.md#runbook--provisioning-the-mobile-client-basetool-android)):
 
   ```bash
   cd /

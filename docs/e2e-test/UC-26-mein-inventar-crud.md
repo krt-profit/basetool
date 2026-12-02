@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                            |
 |----------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-26                                                                                                                                      |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                      |
 | **Testklasse** | [`PersonalInventoryCrudE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PersonalInventoryCrudE2eTest.java) |
 | **Spec**       | [`audit.md`](../specs/audit.md) (REQ-AUDIT-001, Mein Inventar), REQ-FE-001/002                                                             |

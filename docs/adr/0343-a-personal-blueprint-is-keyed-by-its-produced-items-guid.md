@@ -1,6 +1,7 @@
 # ADR-0343 — A personal blueprint is keyed by its produced item's GUID
 
 - **Status:** Accepted
+- **Amends:** ADR-0017 and ADR-0087 (blueprint product identity).
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-029, REQ-INV-070) · REQ-INV-006 · REQ-INV-019 · the exchange spec · the audit

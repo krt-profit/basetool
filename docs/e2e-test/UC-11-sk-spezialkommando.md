@@ -2,7 +2,7 @@
 
 |                  |                                                                                                                              |
 |------------------|------------------------------------------------------------------------------------------------------------------------------|
-| **ID**           | UC-11                                                                                                                        |
+| **Indexgruppe** | Rollen, Mandanten & staffel-/SK-übergreifend |
 | **Tag**          | `e2e`                                                                                                                        |
 | **Testklasse**   | [`SpecialCommandE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SpecialCommandE2eTest.java) |
 | **Scope-Regeln** | [Rollen & Scope](rollen-und-scope.md)                                                                                        |
@@ -54,4 +54,4 @@ Ein Spezialkommando wird als eigene OrgUnit aufgesetzt, deaktiviert und als bear
 - **Der Papierkorb war tot.** Vor dem Fix hatte der Button weder ein umschließendes Formular noch ein Skript — ein SK ließ sich über die Liste nie löschen. Der Deaktivierungs-Fall bewacht genau das.
 - **Wer was darf:** SK anlegen, umbenennen und löschen ist ADMIN-only. Mitglieder und deren Logistiker-/Einsatzmanager-Flags verwalten **Admin oder SK-Lead mit der Rolle „KRT Member“** (`SpecialCommandSecurityService.canManageMembers`) im Tab „Mitglieder" seines SK auf „Leitung" (`/organisation/leitung?unit={id}`, seit 2026-10-03) und auf `/organisation/special-commands/{id}`, die die Admin-Liste öffnet — nur, solange das SK oder keine einzelne Einheit als aktive Org-Einheit gewählt ist, auch für Admins. Die eigene Zeile und die Zeile eines anderen SK-Leads ändert oder entfernt ein SK-Lead nicht (`canManageMember`); sie erscheinen ihm nur lesend. Den Lead-Rang setzt nie der SK-Lead selbst, sondern ein Admin oder die Bereichsleitung des übergeordneten Bereichs.
 - **Nicht getestet:** die Mitgliederverwaltung durch einen SK-Lead selbst (getestet ist nur, dass der Admin auf der Seite landet) und der SK-Pin als aktiver Kontext. Die Regeln stehen in [Rollen & Scope](rollen-und-scope.md); das SK als besitzende Einheit von Inventar prüft [UC-14](UC-14-inventar-mandanten-scope.md).
-- **Lead-Scope ist eng:** der Rang `SK_LEAD` gilt nur in *diesem einen* SK (kein cross-SK-Carry-over) und nur für die Mitgliederverwaltung — keine sonstigen erhöhten Rechte.
+- The SK lead can manage eligible members of that SK and has Logistician and Mission Manager rights in it. [Role and scope reference](rollen-und-scope.md)

@@ -2,9 +2,9 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-49  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
-| **Testklasse** | [`JobOrderMoneyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderMoneyE2eTest.java) · [`JobOrderBankMoneyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderBankMoneyE2eTest.java) · [`JobOrderSharedWorkspaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderSharedWorkspaceE2eTest.java) · [`MaterialContributionE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MaterialContributionE2eTest.java) |
+| **Testklasse** | [`JobOrderMoneyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderMoneyE2eTest.java) · [`JobOrderBankMoneyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderBankMoneyE2eTest.java) · [`JobOrderSharedWorkspaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderSharedWorkspaceE2eTest.java) · [`MaterialContributionE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/MaterialContributionE2eTest.java) · [`JobOrderClientOriginE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/JobOrderClientOriginE2eTest.java) |
 | **Basis-Flow** | [UC-03](UC-03-job-order-anlegen.md), [UC-06](UC-06-job-order-handover.md) · Spec [`orders-core.md`](../specs/orders-core.md) · [`orders-auec.md`](../specs/orders-auec.md) (REQ-ORDERS-057…065) · [`orders-auec-bank.md`](../specs/orders-auec-bank.md) (REQ-ORDERS-069…076) · [`orders-material-claims.md`](../specs/orders-material-claims.md) (REQ-ORDERS-024) |
 
 ## Akteur
@@ -52,6 +52,8 @@ Mehrere Konten arbeiten gleichzeitig am selben Auftrag: einer stellt Geld oder M
 13. Einen Versionskonflikt am Bestand, eine verspätete Antwort auf eine Qualitätsabfrage und eine gescheiterte Pflichtaktualisierung herbeiführen.
 
 ## Erwartetes Ergebnis
+
+- **JobOrderClientOriginE2eTest** — Seed the client origin of an aUEC order, its target change and comment. A web edit clears the comment marker in place while the creator chip remains (REQ-ORDERS-078).
 
 - **Geld ohne Bank:** Das Formular sendet die kanonische Zieleinheit und leitet weiter; nach Antwortverlust liest die Seite genau das festgeschriebene Ergebnis zurück, ohne doppelt zu buchen. Ein offener Entwurf eines anderen Kontos bleibt bei jeder Peer-Änderung stehen; der Auftrag erscheint erst nach der Wahl eines echten Kontos in dessen offener Warteschlange. Korrekturen schreiben den ursprünglichen Verlauf nicht um, und eine Neuzuordnung aktualisiert beide Auftragsansichten.
 - **Geld über die Bank:** Gutschrift, Rückgabe und Abrechnung laufen über Kontopositionen ohne Auftragsinhaber; die gemeldete Auszahlung steht beim Quellkonto und seinem Verwalter.

@@ -9,7 +9,7 @@
 - **Related:** decided in [#3611](https://github.com/krt-profit/basetool/issues/3611),
   [#3613](https://github.com/krt-profit/basetool/issues/3613) and
   [#3621](https://github.com/krt-profit/basetool/issues/3621) · spec
-  [#3604](https://github.com/krt-profit/basetool/issues/3604) · REQ-ORDERS-053 · REQ-XCH-009 ·
+  [#3604](https://github.com/krt-profit/basetool/issues/3604) · REQ-ORDERS-053/-054/-066 · REQ-XCH-009 ·
   REQ-XCH-045 · ADR-0257 (Logisticians on the exchange) · ADR-0287 (one edit module per aggregate) ·
   ADR-0352 (one explicit bank access policy)
 

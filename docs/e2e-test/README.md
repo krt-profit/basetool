@@ -1,98 +1,98 @@
 # E2E-Test Use Cases
 
-Dieses Verzeichnis dokumentiert die End-to-end-Testszenarien des Profit Basetool als Use Cases. Jeder Use Case beschreibt Akteur, Vorbedingungen, Ablauf und erwartetes Ergebnis und verlinkt die implementierenden Playwright-Testklassen; eng verwandte Klassen eines Bereichs teilen sich einen Use Case. **Jede Testklasse der Suite gehört zu genau einem Use Case** — mit Ausnahme der vier Ad-hoc-Prüfharnische und des Messharnischs am Ende dieser Seite.
+Die Use Cases beschreiben Akteure, Vorbedingungen, Schritte und Ergebnisse. Die Übersicht ordnet jede Testklasse einem Use Case, der Rollenreferenz oder einem Diagnosewerkzeug zu.
 
 Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/java/…/frontend/e2e/`). Für Aufbau, Cross-Browser-Matrix und Befehle siehe auch den Abschnitt *End-to-end (E2E) tests* im [Projekt-README](../../README.md).
 
 ## Übersicht
 
+> **Hinweis zur Abdeckung:** Einsätze/Operationen und Refinery Orders sind **strict-staffel**. Die staffel-übergreifende Zusammenarbeit läuft über organisationsweite Einsätze (UC-10) und den Job-Order-Workspace inkl. Handover (UC-08/UC-09). Details in [Rollen & Scope](rollen-und-scope.md).
+
+<!-- BEGIN generated E2E index -->
+
 ### Grund-Flows
 
-|                         ID                          |                        Use Case                         |   Tag   |                                          Testklasse                                          |
-|-----------------------------------------------------|---------------------------------------------------------|---------|----------------------------------------------------------------------------------------------|
-| [UC-01](UC-01-login.md)                             | Login via Keycloak                                      | `e2e`   | `LoginSmokeE2eTest` · `NavigateCookieJarRestoreE2eTest`                                                                          |
-| [UC-02](UC-02-mission-anlegen.md)                   | Einsatz anlegen                                         | `e2e`   | `MissionCreateE2eTest`                                                                       |
-| [UC-03](UC-03-job-order-anlegen.md)                 | Job Order anlegen                                       | `e2e`   | `JobOrderCreateE2eTest`                                                                      |
-| [UC-04](UC-04-refinery-order-anlegen.md)            | Refinery Order anlegen                                  | `e2e`   | `RefineryOrderCreateE2eTest`                                                                 |
-| [UC-05](UC-05-hangar-schiff-hinzufuegen.md)         | Schiff zum Hangar hinzufügen                            | `e2e`   | `HangarAddShipE2eTest`                                                                       |
-| [UC-06](UC-06-job-order-handover.md)                | Job-Order-Handover protokollieren                       | `e2e`   | `JobOrderHandoverE2eTest`                                                                    |
-| [UC-07](UC-07-kernseiten-smoke.md)                  | Kernseiten-Smoke (nicht-destruktiv)                     | `smoke` `e2e` | `CorePagesSmokeE2eTest` · `ScriptLoadOrderE2eTest`                                                                      |
-| [UC-13](UC-13-inventar-operationen.md)              | Inventar: Ein-/Aus-/Umbuchen, Verkauf, Zuordnung        | `e2e`   | `InventoryOperationsE2eTest`                                                                 |
-| [UC-15](UC-15-job-order-bearbeiten.md)              | Job Order bearbeiten                                    | `e2e`   | `JobOrderEditE2eTest`                                                                        |
-| [UC-16](UC-16-job-order-status.md)                  | Job-Order-Status ändern                                 | `e2e`   | `JobOrderStatusE2eTest`                                                                      |
-| [UC-17](UC-17-item-order-handover.md)               | Item-Auftrag & Item-Handover                            | `e2e`   | `JobOrderItemHandoverE2eTest`                                                                |
-| [UC-19](UC-19-refinery-order-einlagern.md)          | Refinery Order einlagern (in das Lager)                 | `e2e`   | `RefineryOrderStoreE2eTest`                                                                  |
-| [UC-20](UC-20-refinery-order-lifecycle.md)          | Refinery Order: Bearbeiten/Abbrechen/Filter/Live-Sync   | `e2e`   | `RefineryOrderLifecycleE2eTest` · `RefineryOrderLiveSyncE2eTest`                             |
-| [UC-22](UC-22-mission-finanzeintrag.md)             | Einsatz: Finanzeintrag anlegen & Detail erneut öffnen   | `e2e`   | `MissionFinanceEntryE2eTest`                                                                 |
-| [UC-23](UC-23-job-order-bearbeiter-notizen.md)      | Job Order: Bearbeiter ein-/austragen & Notizen          | `e2e`   | `JobOrderAssigneeNotesE2eTest`                                                               |
-| [UC-24](UC-24-refinery-import-extract.md)           | Refinery Order aus Screenshot-Extract importieren       | `e2e`   | `RefineryImportE2eTest`                                                                      |
-| [UC-26](UC-26-mein-inventar-crud.md)                | Mein Inventar: Eintrag anlegen & löschen                | `e2e`   | `PersonalInventoryCrudE2eTest`                                                               |
-| [UC-27](UC-27-benachrichtigung-gelesen.md)          | Benachrichtigung erhalten & als gelesen markieren       | `e2e`   | `NotificationCenterE2eTest`                                                                  |
-| [UC-28](UC-28-mitglied-bearbeiten.md)               | Mitglied bearbeiten (In-Place-Save, zweite Staffel)     | `e2e`   | `MemberEditInPlaceE2eTest` · `MemberHangarE2eTest`                                                                   |
-| [UC-29](UC-29-admin-missions-stammdaten-staffel-crud.md) | Admin Missions-Stammdaten: Staffel anlegen & löschen | `e2e`   | `AdminMissionDataCrudE2eTest` · `AdminFrequencyTypeReorderWithoutDragE2eTest`                                                                |
-| [UC-30](UC-30-item-lager-operationen.md)            | Item-Lager: Ein-/Um-/Ausbuchen, Zuordnungs-Gate, Sync   | `e2e`   | `ItemInventoryOperationsE2eTest`                                                             |
+| Dokument | JUnit-Tags | Testklassen |
+| --- | --- | --- |
+| [UC-01 — Login via Keycloak](UC-01-login.md) | `e2e` | `LoginSmokeE2eTest`, `NavigateCookieJarRestoreE2eTest` |
+| [UC-02 — Einsatz anlegen](UC-02-mission-anlegen.md) | `e2e` | `MissionCreateE2eTest` |
+| [UC-03 — Job Order anlegen](UC-03-job-order-anlegen.md) | `e2e` | `JobOrderCreateE2eTest` |
+| [UC-04 — Refinery Order anlegen](UC-04-refinery-order-anlegen.md) | `e2e` | `RefineryOrderCreateE2eTest` |
+| [UC-05 — Schiff zum Hangar hinzufügen](UC-05-hangar-schiff-hinzufuegen.md) | `e2e` | `HangarAddShipE2eTest` |
+| [UC-06 — Job-Order-Handover protokollieren](UC-06-job-order-handover.md) | `e2e` | `JobOrderHandoverE2eTest` |
+| [UC-07 — Kernseiten-Smoke (nicht-destruktiv)](UC-07-kernseiten-smoke.md) | `e2e`, `smoke` | `CorePagesSmokeE2eTest`, `ScriptLoadOrderE2eTest` |
+| [UC-13 — Inventar-Operationen (Ein-/Aus-/Umbuchen, Verkauf, Zuweisung)](UC-13-inventar-operationen.md) | `e2e` | `InventoryOperationsE2eTest` |
+| [UC-15 — Job Order bearbeiten](UC-15-job-order-bearbeiten.md) | `e2e` | `JobOrderEditE2eTest` |
+| [UC-16 — Job-Order-Status ändern](UC-16-job-order-status.md) | `e2e` | `JobOrderStatusE2eTest` |
+| [UC-17 — Item-Auftrag anlegen & Item-Handover](UC-17-item-order-handover.md) | `e2e` | `JobOrderItemHandoverE2eTest` |
+| [UC-19 — Refinery Order einlagern (in das Lager überführen)](UC-19-refinery-order-einlagern.md) | `e2e` | `RefineryOrderStoreE2eTest` |
+| [UC-20 — Refinery Order: Lifecycle & Edge Cases (Bearbeiten, Abbrechen, Filter, Validierung)](UC-20-refinery-order-lifecycle.md) | `e2e` | `RefineryOrderLifecycleE2eTest`, `RefineryOrderLiveSyncE2eTest` |
+| [UC-22 — Einsatz: Finanzeintrag anlegen & Detailseite erneut öffnen](UC-22-mission-finanzeintrag.md) | `e2e` | `MissionFinanceEntryE2eTest` |
+| [UC-23 — Job-Order-Bearbeiter & Notizen](UC-23-job-order-bearbeiter-notizen.md) | `e2e` | `JobOrderAssigneeNotesE2eTest` |
+| [UC-24 — Refinery Order aus Screenshot-Extract importieren](UC-24-refinery-import-extract.md) | `e2e` | `RefineryImportE2eTest` |
+| [UC-26 — Mein Inventar: Eintrag anlegen & löschen](UC-26-mein-inventar-crud.md) | `e2e` | `PersonalInventoryCrudE2eTest` |
+| [UC-27 — Benachrichtigung: erhalten & als gelesen markieren](UC-27-benachrichtigung-gelesen.md) | `e2e` | `NotificationCenterE2eTest` |
+| [UC-28 — Mitglied bearbeiten (In-Place-Save)](UC-28-mitglied-bearbeiten.md) | `e2e` | `MemberEditInPlaceE2eTest`, `MemberHangarE2eTest` |
+| [UC-29 — Admin Missions-Stammdaten: Staffel anlegen & löschen](UC-29-admin-missions-stammdaten-staffel-crud.md) | `e2e` | `AdminMissionDataCrudE2eTest`, `AdminFrequencyTypeReorderWithoutDragE2eTest` |
+| [UC-30 — Item-Lager-Operationen (Einbuchen, Um-/Ausbuchen, Zuordnungs-Gate, Live-Sync)](UC-30-item-lager-operationen.md) | `e2e` | `ItemInventoryOperationsE2eTest` |
 
 ### Rollen, Mandanten & staffel-/SK-übergreifend
 
-|                      ID                            |                                        Thema                                         |  Tag  |                   Testklasse                   |
-|----------------------------------------------------|---------------------------------------------------------------------------------------|-------|------------------------------------------------|
-| [Rollen & Scope](rollen-und-scope.md)              | Referenz: Rollen × Flow-Matrix, Mandanten-Scope, Admin-Pin, SK-Grundlagen             | `e2e` | `RolePermissionsE2eTest` (Control-Gating je Rolle) |
-| [UC-08](UC-08-job-order-staffel-uebergreifend.md)  | Job Order: Staffel A bestellt, Staffel B liefert                                      | `e2e` | `CrossStaffelJobOrderE2eTest`                  |
-| [UC-09](UC-09-handover-staffel-uebergreifend.md)   | Handover staffel-übergreifend                                                         | `e2e` | `CrossStaffelHandoverE2eTest`                  |
-| [UC-10](UC-10-mission-staffel-uebergreifend.md)    | Organisationsweiter Einsatz, gesehen von einer anderen Staffel                        | `e2e` | `OrgWideMissionCrossStaffelE2eTest`            |
-| [UC-11](UC-11-sk-spezialkommando.md)               | Spezialkommando anlegen/deaktivieren, Grenze der Profit-Eligibility                   | `e2e` | `SpecialCommandE2eTest`                        |
-| [UC-12](UC-12-mitgliederbereich.md)                | Mitgliederbereich: ohne Anmeldung nur Startseite und Rechtsseiten; Konto ohne Rolle   | `e2e` | `AnonymousSurfaceE2eTest` · `NoRoleGateE2eTest` |
-| [UC-14](UC-14-inventar-mandanten-scope.md)         | Inventar-Mandanten-Scope über alle Mitgliedschaftsprofile + Admin-Pin                 | `e2e` | `InventoryTenancyE2eTest` · `ActiveOrgUnitContextE2eTest`                      |
-| [UC-18](UC-18-job-order-mandanten-sichtbarkeit.md) | Job Order: SK-Warteschlange vs. staffel-privat, Requester-Escape                      | `e2e` | `JobOrderTenancyE2eTest`                       |
-| [UC-21](UC-21-refinery-order-mandanten-scope.md)   | Refinery-Mandanten-Scope + Admin-Pin + BAC-004                                        | `e2e` | `RefineryOrderTenancyE2eTest`                  |
-| [UC-40](UC-40-bereichs-hierarchie-ernennungen.md) | Bereichs-Hierarchie & Ernennungen | `e2e` | `OrgHierarchyVisibilityMatrixE2eTest` · `RoleAppointmentMatrixE2eTest` · `OfficerReachCrossUnitE2eTest` |
-
-> **Hinweis zur Abdeckung:** Einsätze/Operationen und Refinery Orders sind **strict-staffel**. Die staffel-übergreifende Zusammenarbeit läuft über organisationsweite Einsätze (UC-10) und den Job-Order-Workspace inkl. Handover (UC-08/UC-09). Details in [Rollen & Scope](rollen-und-scope.md).
+| Dokument | JUnit-Tags | Testklassen |
+| --- | --- | --- |
+| [Rollen & Mandanten-Scope (Referenz)](rollen-und-scope.md) | `e2e` | `RolePermissionsE2eTest` |
+| [UC-08 — Job Order staffel-übergreifend (Staffel A bestellt, Staffel B liefert)](UC-08-job-order-staffel-uebergreifend.md) | `e2e` | `CrossStaffelJobOrderE2eTest` |
+| [UC-09 — Handover staffel-übergreifend (Material von B, Empfänger ggf. dritte Staffel)](UC-09-handover-staffel-uebergreifend.md) | `e2e` | `CrossStaffelHandoverE2eTest` |
+| [UC-10 — Öffentlicher Einsatz staffel-übergreifend (Teilnehmer aus anderer Staffel)](UC-10-mission-staffel-uebergreifend.md) | `e2e` | `OrgWideMissionCrossStaffelE2eTest` |
+| [UC-11 — Spezialkommando (SK) als OrgUnit](UC-11-sk-spezialkommando.md) | `e2e` | `SpecialCommandE2eTest` |
+| [UC-12 — Mitgliederbereich: ohne Anmeldung kommt niemand hinein](UC-12-mitgliederbereich.md) | `e2e` | `AnonymousSurfaceE2eTest`, `NoRoleGateE2eTest` |
+| [UC-14 — Inventar: Mandanten-Scope (wer sieht/erstellt/bearbeitet was)](UC-14-inventar-mandanten-scope.md) | `e2e` | `InventoryTenancyE2eTest`, `ActiveOrgUnitContextE2eTest` |
+| [UC-18 — Job-Order Mandanten-Sichtbarkeit (wer sieht was)](UC-18-job-order-mandanten-sichtbarkeit.md) | `e2e` | `JobOrderTenancyE2eTest` |
+| [UC-21 — Refinery Order: Mandanten-Scope (wer sieht/erstellt/bearbeitet/lagert ein)](UC-21-refinery-order-mandanten-scope.md) | `e2e` | `RefineryOrderTenancyE2eTest` |
+| [UC-40 — Bereichs-Hierarchie & Ernennungen](UC-40-bereichs-hierarchie-ernennungen.md) | `e2e` | `OrgHierarchyVisibilityMatrixE2eTest`, `RoleAppointmentMatrixE2eTest`, `OfficerReachCrossUnitE2eTest` |
 
 ### Weitere Bereiche
 
-|                         ID                           |                              Use Case                               |      Tag      |                                                                                         Testklasse                                                                                         |
-|------------------------------------------------------|----------------------------------------------------------------------|---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [UC-31](UC-31-kartellbank-buchen-dashboard.md)       | Kartellbank: Buchen, Dashboard & Admin-Reset                         | `e2e`         | `BankBookingE2eTest` · `BankDashboardE2eTest` · `BankAdminResetE2eTest`                                                                                                                    |
-| [UC-32](UC-32-kartellbank-antraege-berechtigungen.md) | Kartellbank: Einheiten-Anträge, Berechtigungen & Sichtbarkeit       | `e2e`         | `BankOrgUnitRequestsE2eTest` · `BankPermissionsE2eTest` · `BankRequestsLiveSyncE2eTest` · `OrgUnitBankVisibilityMatrixE2eTest`                                                            |
-| [UC-33](UC-33-einsatz-bearbeiten-live-sync.md)       | Einsatz: In-Place-Bearbeitung, Crew-Board & Live-Sync                | `e2e`         | `MissionCoreEditInPlaceE2eTest` · `MissionUnitResponsibleClearE2eTest` · `MissionParticipantCountE2eTest` · `MissionListFilterInPlaceE2eTest` · `MissionLiveSyncE2eTest` · `MissionOrganisationLiveSyncE2eTest` · `MissionCrewBoardTouchDragE2eTest` · `MissionOwnerChangeE2eTest` · `MissionPhoneHeadE2eTest` · `MissionTemplateEditorE2eTest` |
-| [UC-34](UC-34-operationen-in-place-live-sync.md)     | Operationen: In-Place-Schreibvorgänge & Live-Sync                    | `e2e`         | `OperationWritesInPlaceE2eTest` · `OperationLiveSyncE2eTest` · `OperationMissionCrossPublishLiveSyncE2eTest`                                                                               |
-| [UC-35](UC-35-job-order-materialbedarf-produktion.md) | Job Order: Materialbedarf, Herstellung, Lager-Verknüpfung lösen     | `e2e`         | `JobOrderMaterialDemandE2eTest` · `JobOrderProductionE2eTest` · `JobOrderInventoryUnlinkInPlaceE2eTest`                                                                                    |
-| [UC-36](UC-36-auftragswarteschlange-auftragsformular.md) | Auftragswarteschlange & Auftragsformular                          | `e2e`         | `JobOrderQueueLiveSyncE2eTest` · `JobOrderReactivatePriorityInPlaceE2eTest` · `OrdersSquadronFilterE2eTest` · `OrdersCreateItemLineRendersE2eTest` · `OrdersCreateScuHintRevealE2eTest` · `OrdersCreateMaterialRowsE2eTest` · `OrdersQueueReorderWithoutDragE2eTest`   |
-| [UC-37](UC-37-materialboerse-materialsammlung.md)    | Materialbörse & Materialsammlung eines Auftrags                      | `e2e`         | `MaterialboardItemStockOfferE2eTest` · `MaterialboardOfferedAmountFieldE2eTest` · `MaterialboardPickerServerSearchE2eTest` · `MaterialboardQuantityFieldExclusivityE2eTest` · `MaterialboardReleaseModalOpensE2eTest` · `MaterialboardRequestModalE2eTest` · `MaterialCollectionDeliveredInPlaceE2eTest` · `MaterialCollectionTransferInPlaceE2eTest` · `MaterialboardItemWithoutBlueprintE2eTest` |
-| [UC-38](UC-38-materialien-seiten.md)                 | Materialien: Preisübersicht & Preiskalkulation                        | `e2e`         | `MaterialsOverviewMatrixRendersE2eTest` · `MaterialsOverviewFilterPersistenceE2eTest` · `MaterialsProfitCalculationRendersE2eTest` · `MaterialDetailPriceSortE2eTest`                                                       |
-| [UC-39](UC-39-lager-hangar-ansichten-filter.md)      | Lager & Hangar: Ansichten, Filter, Paginierung & Live-Sync           | `e2e`         | `InventoryStackViewE2eTest` · `InventoryFilterPanelCollapseE2eTest` · `LagerLocationFilterE2eTest` · `InventorySharedLagerLiveSyncE2eTest` · `FilterPersistenceE2eTest` · `HangarPaginationE2eTest` · `LagerTreeDisclosureE2eTest` · `InventoryMultiSelectLabelE2eTest` · `LagerItemAttributeFilterE2eTest` · `LagerTreeLastRowE2eTest` · `LagerViewSwitchFixtureE2eTest` · `HangarBulkUnitE2eTest` |
-| [UC-41](UC-41-profil-blaupausen.md)                  | Profil & Standard-Blaupausen                                         | `e2e`         | `ProfileDescriptionInPlaceE2eTest` · `ProfilePayoutPreferenceInPlaceE2eTest` · `ProfileBlueprintSharingInPlaceE2eTest` · `ProfileNameWithholdingInPlaceE2eTest` · `DefaultBlueprintsE2eTest` · `ProfileRsiHandleInPlaceE2eTest` · `PersonalBlueprintBatchFailureE2eTest`                                        |
-| [UC-42](UC-42-admin-einstellungen-audit-log.md)      | Admin: Systemeinstellungen, Audit-Log & Adminseiten-Smoke            | `e2e`         | `AdminSettingsInPlaceE2eTest` · `AuditLogE2eTest` · `AdminPagesSmokeE2eTest` · `AdminMaterialCreateInPlaceE2eTest` · `CatalogueListSearchInPlaceE2eTest` · `MaterialAliasEmptyStateInPlaceE2eTest`                                                                            |
-| [UC-43](UC-43-ingest-uebergabe.md)                   | Ingest-Übergabe aus dem Desktop-Extractor                            | `e2e`         | `IngestHandoffE2eTest`                                                                                                                                                                      |
-| [UC-44](UC-44-barrierefreiheit-touch-layout.md)      | Barrierefreiheit & Layout je Geräteklasse                            | `e2e` `smoke` | `AccessibilitySmokeE2eTest` (`e2e` + `smoke`) · `TouchClassLayoutE2eTest` (`e2e`) · `OverflowMenuViewportE2eTest` (`e2e`) · `FilterPopoverBottomSheetE2eTest` (`e2e`) · `DialogA11yE2eTest` (`e2e`) · `RowLinkHitAreaE2eTest` (`e2e`) · `FilterResetTouchTargetE2eTest` (`e2e`)                                                                     |
-| [UC-45](UC-45-ui-regressionen-formular-navigation.md) | UI-Regressionen: Zurück-Cache, Formulare, Picker, Zahlenfelder & Datum/Zeit-Layout | `e2e`         | `BfcacheRefreshE2eTest` · `ComboboxBlurRestoresValueE2eTest` · `MissionDatetimeSplitLayoutE2eTest` · `UnsavedChangesGuardE2eTest` · `PickerSessionLossE2eTest` · `MissionUserAutocompleteOverflowE2eTest` · `NumberFieldLocaleE2eTest`                                                                                          |
-| [UC-46](UC-46-austausch-rundlauf.md) | Austausch: Device-Login, Sync über das Gateway, Rücknahme & Trennen | `e2e` | `ExchangeRoundTripE2eTest` · `AdminExchangeClientsE2eTest` |
-| [UC-47](UC-47-austausch-verbindungen-sync-austritt.md) | Austausch: Installation trennen, neu verbinden, Kontoabgleich, Sperre, Korpus, Bestätigung & Austritt | `e2e` | `ExchangeConnectionsE2eTest` · `ExchangeSyncE2eTest` · `ExchangeDepartureE2eTest` |
-| [UC-48](UC-48-hangar-import-auswahl.md) | Schiffsliste importieren: mehrdeutigen Namen und möglichen Loaner im Ergebnis wählen | `e2e` | `HangarImportChoiceE2eTest` · `HangarImportLoanerChoiceE2eTest` |
-| [UC-49](UC-49-job-order-geld-beitraege-arbeitsbereich.md) | Job Order: Geld- und Materialbeiträge im gemeinsamen Arbeitsbereich | `e2e` | `JobOrderMoneyE2eTest` · `JobOrderBankMoneyE2eTest` · `JobOrderSharedWorkspaceE2eTest` · `MaterialContributionE2eTest` |
-| [UC-50](UC-50-dashboard.md) | Dashboard: Startboard, Widgets & Admin-Board | `e2e` | `DashboardE2eTest` · `DashboardSupplyNeedsE2eTest` · `AdminDashboardE2eTest` |
-| [UC-51](UC-51-navigation-schnellzugriff.md) | Navigation: Menü, Schnellzugriff, Personalisierung & Tastenkürzel | `e2e` | `NavigationE2eTest` · `QuickAccessSearchE2eTest` · `NavigationPersonalisationE2eTest` · `NavigationOrderE2eTest` · `NavigationTabBarE2eTest` · `NavigationStartPageE2eTest` · `NavigationDataTabGateE2eTest` · `NavigationShortcutsE2eTest` |
-| [UC-52](UC-52-bedarf-spenden.md) | Bedarf & Spenden: Bedarfe, Zusagen, Empfang & Statistik | `e2e` | `SupplyPledgeReceiveE2eTest` · `SupplyIncomingUnitSwitchE2eTest` · `SupplyStatsLiveE2eTest` · `SupplyItemPickerE2eTest` · `SupplyNeedsTableLayoutE2eTest` |
-| [UC-53](UC-53-ankauf.md) | Ankauf: Partner, Deal, Bankanfrage & Forumsbericht | `e2e` | `PurchasingDealFlowE2eTest` · `PurchasingReportForumCopyE2eTest` |
-| [UC-54](UC-54-spieldaten-katalog-p4k-anreicherung.md) | Spieldaten-Katalog: P4K-Importbericht & Quellanreicherung | `e2e` | `P4kImportReportE2eTest` · `CatalogueEnrichmentE2eTest` |
+| Dokument | JUnit-Tags | Testklassen |
+| --- | --- | --- |
+| [UC-31 — Kartellbank: Buchen, Dashboard & Admin-Reset](UC-31-kartellbank-buchen-dashboard.md) | `e2e` | `BankBookingE2eTest`, `BankDashboardE2eTest`, `BankAdminResetE2eTest` |
+| [UC-32 — Kartellbank: Einheiten-Anträge, Berechtigungen & Sichtbarkeit](UC-32-kartellbank-antraege-berechtigungen.md) | `e2e` | `BankOrgUnitRequestsE2eTest`, `BankPermissionsE2eTest`, `BankRequestsLiveSyncE2eTest`, `OrgUnitBankVisibilityMatrixE2eTest` |
+| [UC-33 — Einsatz: In-Place-Bearbeitung, Crew-Board & Live-Sync](UC-33-einsatz-bearbeiten-live-sync.md) | `e2e` | `MissionCoreEditInPlaceE2eTest`, `MissionUnitResponsibleClearE2eTest`, `MissionParticipantCountE2eTest`, `MissionListFilterInPlaceE2eTest`, `MissionLiveSyncE2eTest`, `MissionOrganisationLiveSyncE2eTest`, `MissionCrewBoardTouchDragE2eTest`, `MissionOwnerChangeE2eTest`, `MissionPhoneHeadE2eTest`, `MissionTemplateEditorE2eTest` |
+| [UC-34 — Operationen: In-Place-Schreibvorgänge & Live-Sync](UC-34-operationen-in-place-live-sync.md) | `e2e` | `OperationWritesInPlaceE2eTest`, `OperationLiveSyncE2eTest`, `OperationMissionCrossPublishLiveSyncE2eTest` |
+| [UC-35 — Job Order: Materialbedarf, Herstellung & Lager-Verknüpfung lösen](UC-35-job-order-materialbedarf-produktion.md) | `e2e` | `JobOrderMaterialDemandE2eTest`, `JobOrderProductionE2eTest`, `JobOrderInventoryUnlinkInPlaceE2eTest` |
+| [UC-36 — Auftragswarteschlange & Auftragsformular: Live-Sync, Filter, Reaktivierung, Zeilen-Rendering](UC-36-auftragswarteschlange-auftragsformular.md) | `e2e` | `JobOrderQueueLiveSyncE2eTest`, `JobOrderReactivatePriorityInPlaceE2eTest`, `OrdersSquadronFilterE2eTest`, `OrdersCreateItemLineRendersE2eTest`, `OrdersCreateScuHintRevealE2eTest`, `OrdersCreateMaterialRowsE2eTest`, `OrdersQueueReorderWithoutDragE2eTest` |
+| [UC-37 — Materialbörse & Materialsammlung eines Auftrags](UC-37-materialboerse-materialsammlung.md) | `e2e` | `MaterialboardItemStockOfferE2eTest`, `MaterialboardOfferedAmountFieldE2eTest`, `MaterialboardPickerServerSearchE2eTest`, `MaterialboardQuantityFieldExclusivityE2eTest`, `MaterialboardReleaseModalOpensE2eTest`, `MaterialboardRequestModalE2eTest`, `MaterialCollectionDeliveredInPlaceE2eTest`, `MaterialCollectionTransferInPlaceE2eTest`, `MaterialboardItemWithoutBlueprintE2eTest` |
+| [UC-38 — Materialien: Preisübersicht & Preiskalkulation](UC-38-materialien-seiten.md) | `e2e` | `MaterialsOverviewMatrixRendersE2eTest`, `MaterialsOverviewFilterPersistenceE2eTest`, `MaterialsProfitCalculationRendersE2eTest`, `MaterialDetailPriceSortE2eTest` |
+| [UC-39 — Lager & Hangar: Ansichten, Filter, Paginierung & Live-Sync](UC-39-lager-hangar-ansichten-filter.md) | `e2e` | `InventoryStackViewE2eTest`, `InventoryFilterPanelCollapseE2eTest`, `LagerLocationFilterE2eTest`, `InventorySharedLagerLiveSyncE2eTest`, `FilterPersistenceE2eTest`, `HangarPaginationE2eTest`, `LagerTreeDisclosureE2eTest`, `InventoryMultiSelectLabelE2eTest`, `LagerItemAttributeFilterE2eTest`, `LagerTreeLastRowE2eTest`, `LagerViewSwitchFixtureE2eTest`, `HangarBulkUnitE2eTest`, `LagerTreeNameChipE2eTest` |
+| [UC-41 — Profil & Standard-Blaupausen](UC-41-profil-blaupausen.md) | `e2e` | `ProfileDescriptionInPlaceE2eTest`, `ProfilePayoutPreferenceInPlaceE2eTest`, `ProfileBlueprintSharingInPlaceE2eTest`, `ProfileNameWithholdingInPlaceE2eTest`, `DefaultBlueprintsE2eTest`, `ProfileRsiHandleInPlaceE2eTest`, `PersonalBlueprintBatchFailureE2eTest` |
+| [UC-42 — Admin: Systemeinstellungen, Audit-Log & Adminseiten-Smoke](UC-42-admin-einstellungen-audit-log.md) | `e2e` | `AdminSettingsInPlaceE2eTest`, `AuditLogE2eTest`, `AdminPagesSmokeE2eTest`, `AdminMaterialCreateInPlaceE2eTest`, `CatalogueListSearchInPlaceE2eTest`, `MaterialAliasEmptyStateInPlaceE2eTest` |
+| [UC-43 — Ingest-Übergabe aus dem Desktop-Extractor (Ein-Klick-Handoff)](UC-43-ingest-uebergabe.md) | `e2e` | `IngestHandoffE2eTest` |
+| [UC-44 — Barrierefreiheit & Layout je Geräteklasse](UC-44-barrierefreiheit-touch-layout.md) | `e2e`, `smoke` | `AccessibilitySmokeE2eTest`, `TouchClassLayoutE2eTest`, `FilterPopoverBottomSheetE2eTest`, `OverflowMenuViewportE2eTest`, `DialogA11yE2eTest`, `RowLinkHitAreaE2eTest`, `FilterResetTouchTargetE2eTest` |
+| [UC-45 — UI-Regressionen: Zurück-Cache, Formulare, Picker, Zahlenfelder & Datum/Zeit-Layout](UC-45-ui-regressionen-formular-navigation.md) | `e2e` | `BfcacheRefreshE2eTest`, `ComboboxBlurRestoresValueE2eTest`, `MissionDatetimeSplitLayoutE2eTest`, `UnsavedChangesGuardE2eTest`, `PickerSessionLossE2eTest`, `MissionUserAutocompleteOverflowE2eTest`, `NumberFieldLocaleE2eTest`, `AppVersionNoticeE2eTest`, `FragmentSwapPressE2eTest` |
+| [UC-46 — Austausch: Device-Login, Sync über das Gateway, Rücknahme & Trennen](UC-46-austausch-rundlauf.md) | `e2e` | `ExchangeRoundTripE2eTest`, `AdminExchangeClientsE2eTest` |
+| [UC-47 — Austausch: Installationen trennen, neu verbinden, Kontoabgleich, Korpus, Bestätigung, Sperre & Austritt](UC-47-austausch-verbindungen-sync-austritt.md) | `e2e` | `ExchangeConnectionsE2eTest`, `ExchangeSyncE2eTest`, `ExchangeDepartureE2eTest` |
+| [UC-48 — Schiffsliste importieren: Auswahl im Ergebnis](UC-48-hangar-import-auswahl.md) | `e2e` | `HangarImportChoiceE2eTest`, `HangarImportLoanerChoiceE2eTest` |
+| [UC-49 — Job Order: Geld- und Materialbeiträge im gemeinsamen Arbeitsbereich](UC-49-job-order-geld-beitraege-arbeitsbereich.md) | `e2e` | `JobOrderMoneyE2eTest`, `JobOrderBankMoneyE2eTest`, `JobOrderSharedWorkspaceE2eTest`, `MaterialContributionE2eTest`, `JobOrderClientOriginE2eTest` |
+| [UC-50 — Dashboard: Startboard, Widgets & Admin-Board](UC-50-dashboard.md) | `e2e` | `DashboardE2eTest`, `DashboardSupplyNeedsE2eTest`, `AdminDashboardE2eTest` |
+| [UC-51 — Navigation: Menü, Schnellzugriff, Personalisierung & Tastenkürzel](UC-51-navigation-schnellzugriff.md) | `e2e` | `NavigationE2eTest`, `QuickAccessSearchE2eTest`, `NavigationPersonalisationE2eTest`, `NavigationOrderE2eTest`, `NavigationTabBarE2eTest`, `NavigationStartPageE2eTest`, `NavigationDataTabGateE2eTest`, `NavigationShortcutsE2eTest` |
+| [UC-52 — Bedarf & Spenden: Bedarfe, Zusagen, Empfang & Statistik](UC-52-bedarf-spenden.md) | `e2e` | `SupplyPledgeReceiveE2eTest`, `SupplyIncomingUnitSwitchE2eTest`, `SupplyStatsLiveE2eTest`, `SupplyItemPickerE2eTest`, `SupplyNeedsTableLayoutE2eTest` |
+| [UC-53 — Ankauf: Partner, Deal, Bankanfrage & Forumsbericht](UC-53-ankauf.md) | `e2e` | `PurchasingDealFlowE2eTest`, `PurchasingReportForumCopyE2eTest` |
+| [UC-54 — Spieldaten-Katalog: P4K-Importbericht & Quellanreicherung](UC-54-spieldaten-katalog-p4k-anreicherung.md) | `e2e` | `P4kImportReportE2eTest`, `CatalogueEnrichmentE2eTest` |
+| [UC-55 — Restore an unsaved form in the same tab](UC-55-form-drafts.md) | `e2e` | `BankDialogDraftE2eTest`, `BankManageDialogDraftE2eTest`, `HangarDialogDraftE2eTest`, `JobOrderCreateDraftE2eTest`, `JobOrderHandoverDraftE2eTest`, `MemberEditDraftE2eTest`, `MissionDialogDraftE2eTest`, `MissionEditDraftE2eTest`, `OperationDialogDraftE2eTest`, `PersonalInventoryDialogDraftE2eTest`, `ProfileDraftE2eTest`, `PurchasingDialogDraftE2eTest`, `RefineryOrderEditDraftE2eTest`, `SupplyDialogDraftE2eTest` |
 
 ### Ad-hoc-Prüfharnische (kein Use Case)
 
-Vier Klassen tragen `@Tag("e2e")`, sind aber keine Tests im Sinne dieser Suite: Sie gehen gegen einen **schon laufenden** lokalen Stack (`E2E_BASE_URL`), schießen Screenshots für einen visuellen Abgleich mit einem Mockup und tun nichts, solange ihre Umgebungsvariable nicht gesetzt ist. Ohne sie überspringt eine JUnit-Annahme (`assumeTrue`) in `@BeforeAll` die ganze Klasse, **bevor** ein Browser startet; in der CI erscheinen sie daher als *skipped*, nicht als grün. Gesetzt starten sie den Browser über `E2eSupport.launchBrowser`, also die Engine aus `-Pe2e.browser`.
-
-Die Reihenfolge ist tragend: `playwrightInstall` installiert nur die Engine der Matrixzelle ([ADR-0200](../adr/0200-e2e-images-are-built-once-per-run-and-shared-as-an-artifact.md)), ein fester Chromium-Start endet daher in jeder Firefox- und WebKit-Zelle mit `initializationError` (`DriverException`). `E2eBrowserLaunchSeamTest` (Frontend-Unit-Tests) verbietet jeden direkten Engine-Start außerhalb von `E2eSupport`.
-
-| Klasse                           | Aktiviert durch            | Prüft                                   |
-|----------------------------------|----------------------------|-----------------------------------------|
-| `BlueprintsMockupCheckE2eTest`   | `BP_CHECK=true`            | Blaupausen-Master-Detail-Seite          |
-| `ItemsMockupCheckE2eTest`        | `PI_CHECK=true`            | Item-Seite von Mein Inventar            |
-| `MissionDesignFixesCheckE2eTest` | `MISSION_FIX_CHECK=true`   | Design-Korrekturen der Einsatzseite     |
-| `MissionTabsMockupCheckE2eTest`  | `MISSION_ID=<uuid>`        | Tabs einer bestimmten Einsatz-Detailseite |
+| Dokument | JUnit-Tags | Testklassen |
+| --- | --- | --- |
+| [Screenshots](harnesses.md#screenshots) | `e2e` | `BlueprintsMockupCheckE2eTest`, `ItemsMockupCheckE2eTest`, `MissionDesignFixesCheckE2eTest`, `MissionTabsMockupCheckE2eTest` |
 
 ### Messharnisch (kein Use Case)
 
-`FrontendAssetProfileE2eTest` trägt nur `@Tag("asset-profile")` und läuft deshalb weder in `e2eTest` noch in `smokeTest`, sondern allein über `./gradlew :frontend:assetProfileTest` mit `-PresourceProfileOutput=<Verzeichnis>` und `-PassetProfileBaselineCss=<Datei>`. Es fährt den ephemeren Stack hoch, misst in frischen Chromium-Kontexten auf einer Rechtsseite die kalt ausgelieferten Bytes der optionalen Frontend-Module und die Skriptkosten gegen eine Vergleichs-CSS und schreibt das Ergebnis in das angegebene Verzeichnis; eine andere Engine als Chromium lehnt es ab.
+| Dokument | JUnit-Tags | Testklassen |
+| --- | --- | --- |
+| [Ressourcenprofil](harnesses.md#ressourcenprofil) | `asset-profile` | `FrontendAssetProfileE2eTest` |
+
+<!-- END generated E2E index -->
 
 ## Gemeinsamer Rahmen
 
@@ -146,4 +146,4 @@ Die Reihenfolge ist tragend: `playwrightInstall` installiert nur die Engine der 
 
 Jedes Dokument folgt demselben Schema: **Akteur**, **Vorbedingungen**, **Auslöser**, **Hauptablauf**, **Erwartetes Ergebnis** und **Sonderfälle & Lehren** — letztere halten die CI-, Timing- und Tenancy-Eigenheiten fest, die der jeweilige Flow beim Aufbau aufgedeckt hat. Ein Use Case mit mehreren Testklassen gliedert seinen Hauptablauf in Abschnitte je Klasse.
 
-Wer eine Testklasse hinzufügt, entfernt oder umbenennt, passt im selben Change den zugehörigen Use Case und diese Übersicht an.
+Pflege jede Testklasse an genau einer Stelle: als Quelllink in der Zeile **Testklasse** eines Use Cases oder in dessen Szenariotabelle. Die [Rollenreferenz](rollen-und-scope.md) und die [Diagnosewerkzeuge](harnesses.md) dokumentieren ihre Klassen ebenso. **Indexgruppe** steuert die Gruppierung, die JUnit-Tags kommen aus dem Java-Quelltext. Erzeuge die Übersicht nach einer Änderung mit `python3 .github/scripts/check_e2e_docs.py --write`. Ohne `--write` prüft das Skript die Zuordnung und den Stand der Übersicht.

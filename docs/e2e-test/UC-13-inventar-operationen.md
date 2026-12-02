@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                        |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-13                                                                                                                                  |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                                  |
 | **Testklasse** | [`InventoryOperationsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/InventoryOperationsE2eTest.java) |
 

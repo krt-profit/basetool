@@ -2,7 +2,7 @@
 
 |                |                                                                                                                      |
 |----------------|----------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-01                                                                                                                |
+| **Indexgruppe** | Grund-Flows |
 | **Tag**        | `e2e`                                                                                                                |
 | **Testklasse** | [`LoginSmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/LoginSmokeE2eTest.java) · [`NavigateCookieJarRestoreE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/NavigateCookieJarRestoreE2eTest.java) |
 

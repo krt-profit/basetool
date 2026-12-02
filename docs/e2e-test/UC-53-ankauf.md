@@ -2,7 +2,7 @@
 
 |                |        |
 |----------------|--------|
-| **ID**         | UC-53  |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
 | **Testklasse** | [`PurchasingDealFlowE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PurchasingDealFlowE2eTest.java) · [`PurchasingReportForumCopyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PurchasingReportForumCopyE2eTest.java) |
 | **Spec**       | [`purchasing.md`](../specs/purchasing.md) (REQ-PUR-004/-007/-012/-022/-023) · [`security-and-access.md`](../specs/security-and-access.md) (REQ-SEC-064) |

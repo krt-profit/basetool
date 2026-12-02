@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                              |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| **ID**         | UC-47                                                                                                                                        |
+| **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`                                                                                                                                        |
 | **Testklassen** | [`ExchangeConnectionsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ExchangeConnectionsE2eTest.java) · [`ExchangeSyncE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ExchangeSyncE2eTest.java) · [`ExchangeDepartureE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ExchangeDepartureE2eTest.java) |
 | **Spec**       | [`external-exchange.md`](../specs/external-exchange.md) (REQ-XCH-003, REQ-XCH-008, REQ-XCH-015, REQ-XCH-021, REQ-XCH-031, REQ-XCH-032) · [ADR-0225](../adr/0225-the-e2e-stack-runs-the-sandbox-keycloak-and-the-ingest-gateway.md) |

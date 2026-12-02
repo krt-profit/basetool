@@ -23,7 +23,7 @@
 
 ## Context & goal
 
-Approved external client software — VerseKit first, our own SC Extractor second — lets a member keep
+[Approved external clients](../legal/approved-clients.md) let a member keep
 blueprints, their stock in the Lager and their ships in step between that program and the
 Basetool, and read what their own units still need. A Logistician of a unit can also read and keep
 that unit's shared stock (REQ-XCH-042…046, ADR-0257), and a client can create, change, pick up,
@@ -53,7 +53,8 @@ sub-issue that implements it.
 > the acceptance line say so; git keeps the text.
 
 The exchange API is served by the ingest gateway at `/exchange/v1/**`
-(`https://ingest.profit-base.online/exchange/v1`). It offers exactly these routes:
+(`https://ingest.profit-base.online/exchange/v1`). The table covers the routes outside the bank.
+The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests and staff queue.
 
 | Method & path | Scope | Purpose |
 | --- | --- | --- |
@@ -101,8 +102,7 @@ paths `/api/v1/exchange/job-orders`, `/api/v1/exchange/job-orders/create-options
 `/api/v1/exchange/job-orders/{id}/cancel`, `/api/v1/exchange/job-orders/{id}/target` and
 `/api/v1/exchange/job-orders/{id}/comment` are on the acting list, the job-order family switch
 gates them and the writes switch the create, the cancel, the target change and the comment change
-(REQ-OXCH-009). The
-bank's routes are listed in [`bank-exchange.md`](bank-exchange.md).
+(REQ-OXCH-009).
 
 Every route is deny-by-default, uses only `GET` or `POST` (the ingest bot filter admits nothing
 else), and no route path collides with a prefix or suffix the bot filter blocks. The backend's
@@ -142,21 +142,24 @@ need no new consent (REQ-SEC-028).
   lists client id, product, maintainer contact, capabilities and the approval issue and PR.
   *The terms clause links it since the go-live (2026-09-28, #2092), and its first entry is the SC
   Extractor, `basetool-sc-extractor`, from 2.10.0 with `connect`, `drafts.*` and `blueprints.*`
-  (owner decision 2026-09-28: the web interface and the Android app are part of the platform, every
-  other program is listed). It records the approved capabilities, not the registry's runtime state.*
+  (owner decision 2026-09-28). At go-live the platform included the then-supported Android app;
+  ADR-0268 retired it. The web interface, including its installed PWA, belongs to the platform
+  under REQ-SEC-027. The list records the approved capabilities separately from the registry's
+  runtime state.*
 - [x] An approval may hold from a Basetool release instead of a client version. *VerseKit's
   job-order scopes are approved from Basetool 1.27.0, under both job-order criteria, and name no
   VerseKit version; VerseKit uses them once it ships its job-order area (owner decision 2026-11-24,
   #3655).*
 - [x] `docs/exchange/onboarding.md` states the criteria, the issue template and the fix deadline.
   *The template is `.github/ISSUE_TEMPLATE/exchange-client-application.yml`.*
-- [x] The privacy notice (the frontend's `privacy.*` keys, DE and EN) states which data flows to an
-  approved client on the member's own device, that the client's own privacy statement governs it
-  there, and how to disconnect and undo. *Section „Verbundene Anwendungen" (`privacy.h2_3_10`,
-  `privacy.p_3_10_1`–`_5`) since 2026-09-28, with the retention of disconnected installations and
-  client revocations (90 days after the disconnection) and the extractor's direct sync in
-  `privacy.p_3_7_1`; `PrivacyControllerTest#rendersTheConnectedApplicationsSection`. The records
-  under `docs/privacy/` carry it as A11.*
+- [x] In both languages, section 13 of the privacy notice (`privacy.s13.*`) describes the data an
+  approved client receives on the member's device, the privacy statement of a third-party provider,
+  and how to disconnect and undo. Section 18 gives the retention periods for disconnected installations
+  and revoked clients. Section 14 (`privacy.s14.b1`) describes the operator's discontinued SC Extractor
+  for members who still use an approved installation, including draft review and the optional direct
+  blueprint sync. The [approval record](../legal/approved-clients.md) identifies the provider and
+  approved versions. See `PrivacyControllerTest#rendersTheConnectedApplicationsSection` and
+  [processing activities A10 and A11](../privacy/processing-activities.md).
 
 The third-party pages are `docs/exchange/`, published on GitHub Pages at
 `https://krt-profit.github.io/basetool/` for developers only, and entirely in English — no German at

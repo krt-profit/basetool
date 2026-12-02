@@ -1,6 +1,8 @@
-> **Archived 2026-09-22.** Doc type: Historical runbook — frozen, kept as a record and no longer updated. Phases A–G were executed on 2026-08-21 and phases H–Y by 2026-09-09, all on the retired Docker/NPM host; its NPM-era procedure no longer applies. Its allow-list block is a historical copy: the authoritative list has been [`docker/edge/include/api-allowlist.conf`](../../docker/edge/include/api-allowlist.conf) since 2026-09-12, and `ExternalContractTest` and `check_probe_against_allowlist.py` read that file, not this one. The per-phase notes below remain the record of *why* each family was admitted.
+> **Archived 2026-09-22.** Historical rollout on the retired Docker/NPM host. Phases A–G ran on
+> 2026-08-21 and phases H–Y by 2026-09-09. The phase notes record why each family was admitted.
 >
-> **Current truth:** [`api-allowlist.conf`](../../docker/edge/include/api-allowlist.conf), [ADR-0135](../adr/0135-public-api-vhost-not-a-gateway.md), [ADR-0162](../adr/0162-edge-is-native-nginx-with-a-separate-acme-client.md), REQ-SEC-037 in [`security-and-access.md`](../specs/security-and-access.md), [`deployment.md`](../deployment.md). Index of the archive: [`README.md`](README.md).
+> [ADR-0268](../adr/0268-the-backend-is-internal-only-and-ingest-is-the-single-public-api-entry-point.md) retired this public backend vhost and its allow-list. The ingest gateway is the public
+> API entry point. See [deployment](../deployment.md) and the [archive index](README.md).
 
 > **Doc type:** Living spec — the operator procedure for exposing `/api/v1` on its own public
 > vhost. Last reviewed: 2026-08-21.

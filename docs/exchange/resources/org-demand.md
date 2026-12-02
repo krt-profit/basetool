@@ -1,9 +1,10 @@
 # Org demand
 
 `GET /exchange/v1/me/org-demand`, scope `exchange.demand.read`: what the member's units still need,
-so a client can show the member where their stock or their crafting helps. It is anonymous and
-read-only; there is no paging and no cursor. With the additional scope `exchange.demand.details`,
-a Logistician of a unit also gets that unit's orders one by one; see [order details](#order-details).
+so a client can show where their stock or crafting helps. The read returns aggregate demand
+without names. A Logistician with `exchange.demand.details` can also receive individual orders
+with the requesting and responsible units, requester and comment. The response is unpaged.
+See [order details](#order-details).
 
 ## Whose demand
 
@@ -91,8 +92,10 @@ one unit they belong to, and then lists that unit's orders by number, possibly n
 without the scope, for every other member and when the demand is withheld. `materials` and `items`
 stay exactly as above, and the orders of the member's other units stay summed there only.
 
+For example, the `orders` field can contain the following array.
+
 ```json
-"orders": [
+[
   {
     "id": "0b9a6f0e-4c1d-4a8e-9a3f-5c2d7e8f9a10",
     "number": 412,
