@@ -87,6 +87,21 @@ older Wiki served as items and 69 debris and AI templates. The pickers offered t
 ship names. Such an item is now not selectable, the same way a retired one is not, and selectable
 again once a source lists it.
 
+## Amendment — a UEX-only item whose listing UEX deleted is sourceless (REQ-P4K-057)
+
+The rule above counted an item as dropped by the SC Wiki only when the Wiki had deleted it. A
+`UEX_ONLY` row the Wiki never wrote carries no such stamp, so a row whose only UEX listing UEX had
+deleted stayed selectable. Production on 2026-12-02 held PPB-116 "Pepperbox" twice: the game row
+with the live UEX listing, and an old `UEX_ONLY` row whose UEX id UEX had deleted. The item pickers
+offered both, and Exchange `catalog/resolve` answered the name `ambiguous`. The same read found
+seven more such rows beside a game row of the same name.
+
+The owner decided on 2026-12-02 that such a row merges into the game row of the same name where one
+exists (REQ-DATA-044) and counts as sourceless otherwise. An item is sourceless when no source lists
+it (the P4K never matched it, the Wiki never wrote or deleted it, UEX holds no live id for it) and
+the Wiki or UEX stamped its deletion. The stamp keeps a row no source ever dropped selectable: such
+a row carries no evidence that it left the game.
+
 ## Amendment — an item UEX lists twice keeps one row (REQ-DATA-044)
 
 Production held 995 `UEX_ONLY` items; 301 visible ones stood beside the game row of the same item
