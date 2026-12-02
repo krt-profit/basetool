@@ -598,6 +598,10 @@ labels are letters and are accepted: the label is always shown after the registe
   /exchange/v1/me/installation` checks the label against `installation.schema.json` before the relay
   (a rule-breaking label never reaches the backend), and the service document takes
   `installationId` from the backend's installation of the relayed key (`ExchangeControllerTest`).*
+- [x] When the backend refuses the installation lookup with a code a client may see, such as
+  `TERMS_NOT_ACCEPTED`, the service document answers that refusal instead of a document without
+  `installationId`; only a failed lookup leaves the id out
+  (`ExchangeControllerTest.theServiceDocumentAnswersTheMembersRefusalInsteadOfLeavingOutTheInstallation`).
   *The backend keeps the id across first sight and labelling
   (`ExchangeInstallationControllerTest.theInstallationIsCreatedOnFirstSightAndKeepsItsIdWhenLabelled`),
   the service document names it
@@ -2164,6 +2168,13 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 
 ### REQ-XCH-025 — Errors are problem+json with a stable code
 
+> [!note] Amended 2026-12-02 (REQ-XCH-007) — the service document answers every refusal it relays
+> The service document answers every refusal of its installation lookup that the relay passes on —
+> a gate code or a member's code such as `403 TERMS_NOT_ACCEPTED` — instead of a document
+> (`ExchangeRelay.passesThrough`); only a failed lookup leaves `installationId` out of a document.
+> Before, a member's refusal was answered as a `200` without `installationId`, which told the client
+> nothing it could act on.
+
 > [!note] Amended 2026-11-30 (REQ-HANGAR-036) — `HANGAR_LOANERS_BUSY` passes through, never cached
 > A ship or loaner change set whose shared loaner-grants lock a catalogue update holds for longer
 > than the backend's 1.5 s bound is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written;
@@ -2232,8 +2243,9 @@ gateway's own codes (`EXCHANGE_DISABLED`, `CLIENT_NOT_ALLOWED`, `CLIENT_SUSPENDE
 `INSTALLATION_REVOKED`, `CLIENT_REVOKED`, `SCOPE_MISSING`, `REGISTRY_UNAVAILABLE`); the relay
 passes each of them only with the status the gateway's gate answers it with
 (`ExchangeRelay.GATE_STATUSES`, a `503` included), with the gateway gate's `detail` and, for the
-two `503`s, its `Retry-After: 30`, and the service document answers such a refusal instead of
-a document. Any other status for such a code, and any other `5xx`, stays `502
+two `503`s, its `Retry-After: 30`. The service document answers every refusal of its installation
+lookup that the relay passes on — such a gate code or a member's code like `TERMS_NOT_ACCEPTED` —
+instead of a document. Any other status for such a code, and any other `5xx`, stays `502
 BACKEND_RELAY_FAILED`. A `401` or `403` without a passed-through code refuses the gateway's own
 service-account token (ADR-0129): it is answered `502 BACKEND_RELAY_FAILED` too, and the relay
 drops the cached token so the next call mints a fresh one (owner decision 2026-09-28). So a request the gateway admitted from its five-second registry cache and
@@ -2265,7 +2277,8 @@ reserves the latter, and `Retry-After` is the header. The schema allowed a `corr
 **Enforced by:** `ExchangeContractTest` (the registry's codes are unique and carry error statuses,
 and every code the gateway answers on its own is registered), `ExchangeRelayTest` (no backend detail
 reaches a client; the gate codes pass with their status only), backend `ExchangeGateTest` and
-`ExchangeCatalogControllerTest` (the backend's gate answers the gateway's codes), `ExchangeChangeRouteTest` and `BotProtectionFilterTest` (the unreadable body, the
+`ExchangeCatalogControllerTest` (the backend's gate answers the gateway's codes), `ExchangeControllerTest`
+(the service document answers a relayed gate or member refusal instead of a document), `ExchangeChangeRouteTest` and `BotProtectionFilterTest` (the unreadable body, the
 media type and the bot filter's answers on exchange paths) · **Status:** registry published — WP 0.2
 (#2080); the gateway's refusal metrics carry the codes as `reason` labels (`ExchangeRefusals`) — WP
 3.2 (#2082)

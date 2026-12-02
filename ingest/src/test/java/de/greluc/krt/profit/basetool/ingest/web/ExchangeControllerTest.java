@@ -320,6 +320,28 @@ class ExchangeControllerTest {
   }
 
   @Test
+  void theServiceDocumentAnswersTheMembersRefusalInsteadOfLeavingOutTheInstallation()
+      throws Exception {
+    when(relay.forward(
+            eq(HttpMethod.GET), eq("/api/v1/exchange/me/installation"), isNull(), any(), any()))
+        .thenReturn(
+            new ExchangeRelay.Result(
+                403,
+                null,
+                "TERMS_NOT_ACCEPTED",
+                "The member has not accepted the current terms of use; they accept them in the"
+                    + " Basetool."));
+
+    ExchangeTestSupport.call(
+            mockMvc, key, TOKEN, HttpMethod.GET, "/exchange/v1", null, "VerseKit/2.1.0")
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("TERMS_NOT_ACCEPTED"))
+        .andExpect(jsonPath("$.apiVersion").doesNotExist())
+        .andExpect(jsonPath("$.installationId").doesNotExist());
+    verify(relay, never()).countPassedOn(anyString());
+  }
+
+  @Test
   void theServiceDocumentNamesTheGrantsLimitsAndInstallation() throws Exception {
     when(relay.forward(
             eq(HttpMethod.GET), eq("/api/v1/exchange/me/installation"), isNull(), any(), any()))

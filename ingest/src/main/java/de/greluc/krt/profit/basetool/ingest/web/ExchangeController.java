@@ -119,10 +119,14 @@ public class ExchangeController {
   /**
    * Returns the service document: what this token may do and what the server expects.
    *
+   * <p>The document names {@code installationId} from the backend's installation lookup; when the
+   * backend refuses that lookup with a code a client may see, such as {@code TERMS_NOT_ACCEPTED} or
+   * {@code CLIENT_SUSPENDED}, the refusal is answered instead of a document (REQ-XCH-007).
+   *
    * @param request the admitted request
    * @param acceptLanguage the caller's language
-   * @return the document, or the refusal when the backend's exchange gate refuses the request with
-   *     a code of the registry gate
+   * @return the document, without {@code installationId} when the lookup failed, or the backend's
+   *     refusal of the lookup
    */
   @GetMapping
   @PreAuthorize("isAuthenticated()")
@@ -140,7 +144,7 @@ public class ExchangeController {
     new TreeSet<>(context.capabilities()).forEach(capabilities::add);
     ExchangeRelay.Result installation =
         relay.forward(HttpMethod.GET, BACKEND + "/me/installation", null, context, acceptLanguage);
-    if (ExchangeRelay.isGateCode(installation.code())) {
+    if (ExchangeRelay.passesThrough(installation.code())) {
       return responses.problem(installation.status(), installation.code(), installation.detail());
     }
     if (installation.isOk() && installation.body().get("installationId") != null) {

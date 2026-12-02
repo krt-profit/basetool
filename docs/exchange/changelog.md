@@ -3,6 +3,16 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-02
+
+- **Fixed: the service document answers a member's refusal instead of leaving out
+  `installationId`.** When the Basetool refuses the installation lookup with a code a client may
+  see — above all `403 TERMS_NOT_ACCEPTED` after new terms of use take effect, or
+  `PENDING_APPROVAL`, `NO_ROLE` and `ACTING_MEMBER_REFUSED` — `GET /exchange/v1` answers that
+  refusal, as every other route does, instead of a `200` without `installationId`
+  ([connect](resources/connect.md#service-document--get-exchangev1), [errors](errors.md)).
+  `installationId` is now absent only when the lookup failed. No schema changes.
+
 ## 2026-12-01
 
 - The OpenAPI reference now lists the bank, job-order and patch-change scopes as valid alternatives

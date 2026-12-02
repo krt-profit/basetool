@@ -594,14 +594,14 @@ public class ExchangeRelay {
   }
 
   /**
-   * Tells whether a code is one the gateway's registry gate answers, so a refusal of the backend's
-   * gate with it means the same as the gateway's own.
+   * Tells whether a code is one a backend refusal reaches a client with: a code of the registry
+   * gate or a code the exchange contract names, such as {@code TERMS_NOT_ACCEPTED}.
    *
    * @param code a problem code, or {@code null}
-   * @return {@code true} for a code of the registry gate
+   * @return {@code true} for a code of {@link #PASSED_THROUGH}; {@code false} for a relay failure
    */
-  public static boolean isGateCode(@Nullable String code) {
-    return code != null && GATE_STATUSES.containsKey(code);
+  public static boolean passesThrough(@Nullable String code) {
+    return code != null && PASSED_THROUGH.contains(code);
   }
 
   /**
