@@ -239,6 +239,33 @@ class ExchangeResolveControllerTest {
   }
 
   @Test
+  void anItemTheP4kRetiredCountsOnlyWhenNoListedItemCarriesTheKey() throws Exception {
+    GameItem listed = gameItemRepository.saveAndFlush(item("Xch Resolve Beam", "XCH_Beam_Listed"));
+    GameItem hidden = item("Xch Resolve Beam", "XCH_Beam_Hidden");
+    hidden.setP4kHiddenAt(Instant.now());
+    gameItemRepository.saveAndFlush(hidden);
+    GameItem swept = item("Xch Resolve Relic", null);
+    swept.setP4kDeletedAt(Instant.now());
+    gameItemRepository.saveAndFlush(swept);
+    String body =
+        """
+        {"kind":"ITEM","refs":[
+          {"name":"Xch Resolve Beam"},
+          {"scRecord":"xch_beam_hidden"},
+          {"name":"Xch Resolve Relic"}
+        ]}
+        """;
+
+    mockMvc
+        .perform(relayed(body))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].status").value("resolved"))
+        .andExpect(jsonPath("$.results[0].ref.bt").value(listed.getId().toString()))
+        .andExpect(jsonPath("$.results[1].ref.bt").value(hidden.getId().toString()))
+        .andExpect(jsonPath("$.results[2].ref.bt").value(swept.getId().toString()));
+  }
+
+  @Test
   void materialsResolveOnlyAmongTheVisibleOnes() throws Exception {
     String body =
         """
