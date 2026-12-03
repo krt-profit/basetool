@@ -186,7 +186,7 @@ class JobOrderBankMoneyE2eTest {
         201,
         seeder.bankDeposit(STAFF, password(STAFF), fixture.collectionAccount(), payer, 1_000_000));
     order.getByTestId("order-money-provide").click();
-    order.getByTestId("order-money-bank-free").check();
+    E2eSupport.chooseSegment(order.getByTestId("order-money-bank-free"));
     order.getByTestId("order-money-amount").fill(ONE_MILLION);
     String holder =
         post(order, money + "/provisions", "order-money-save").get("holderId").getAsString();
@@ -284,7 +284,7 @@ class JobOrderBankMoneyE2eTest {
               order, base, fixture.collectionUnit(), fixture.requesterUnit(), ONE_MILLION);
       String money = orderPath + "/money";
       order.getByTestId("order-money-provide").click();
-      order.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(order.getByTestId("order-money-bank-free"));
       order.getByTestId("order-money-amount").fill(ONE_MILLION);
       String holder =
           post(order, money + "/provisions", "order-money-save").get("holderId").getAsString();
