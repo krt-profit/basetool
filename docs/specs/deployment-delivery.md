@@ -3463,13 +3463,17 @@ isolated projects have nothing to reject and a module added later inherits no de
   files — `pluginManagement` and `dependencyResolutionManagement` in `settings.gradle.kts` and in
   `build-logic/settings.gradle.kts`, four declarations — names
   `maven("https://maven-central.storage-download.googleapis.com/maven2/")` (`Maven Central mirror
-  (Google)`) first, with `content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }`, and the
-  order of the previous item behind it. A build added later with its own settings file declares the
-  same. Central limits consumption per source IP and answers shared CI egress addresses with `429`
-  blocks of about half an hour, which Gradle's three attempts within seconds cannot outlast, and a
-  repository Gradle disables fails the resolution instead of falling through. The mirror never
-  answers a plugin marker, because the portal's generated markers are the bytes the checksums pin
-  and Central's copies differ. The mirror is a cache, not a source of truth: every artifact still
+  (Google)`) first, with
+  `content { excludeModuleByRegex(".*", "(?!app\\.cash\\.licensee\\.gradle\\.plugin$).*\\.gradle\\.plugin") }`,
+  and the order of the previous item behind it. A build added later with its own settings file
+  declares the same. Central limits consumption per source IP and answers shared CI egress addresses
+  with `429` blocks of about half an hour, which Gradle's three attempts within seconds cannot
+  outlast, and a repository Gradle disables fails the resolution instead of falling through. The
+  mirror answers no plugin marker the portal hosts, because the portal's generated markers are the
+  bytes the checksums pin and Central's copies differ. It does answer a marker only Central
+  publishes, which the portal would only redirect to Central: today the licensee marker
+  ([ADR-0436](../adr/0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md)).
+  The mirror is a cache, not a source of truth: every artifact still
   matches its committed checksum (REQ-OPS-034), an artifact it does not hold yet is a `404` that the
   next repository resolves, and Gradle's internal retry properties stay at their defaults
   ([ADR-0401](../adr/0401-maven-central-is-read-through-googles-mirror-first.md)).
@@ -3486,8 +3490,11 @@ isolated projects have nothing to reject and a module added later inherits no de
   their entry on the second run.
 - [x] A cold Gradle user home resolves the whole build under the strict verification metadata.
 - [x] An `assemble` from a cold Gradle user home downloads every library artifact from the Maven
-  Central mirror and every plugin marker from the portal, and nothing from `repo.maven.apache.org`,
-  under the strict verification metadata.
+  Central mirror and every plugin marker the portal hosts from the portal, and nothing from
+  `repo.maven.apache.org`, under the strict verification metadata.
+- [x] A `help` from a cold Gradle user home downloads the licensee marker from the Maven Central
+  mirror, every other plugin marker from the portal and nothing from `repo.maven.apache.org`, under
+  the strict verification metadata.
 - [x] `check_sbom_coverage.py` finds the SBOM convention and each module's application of it.
 
 **Enforced by:** `build-logic/` · `settings.gradle.kts` · `.github/scripts/check_sbom_coverage.py`

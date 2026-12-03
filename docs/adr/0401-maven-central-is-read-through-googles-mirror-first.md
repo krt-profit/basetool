@@ -1,6 +1,7 @@
 # ADR-0401 — Maven Central is read through Google's mirror first
 
-- **Status:** Accepted
+- **Status:** Accepted — **amended by [ADR-0436](0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md)**
+  (the mirror also answers the licensee marker, which the portal does not host)
 - **Date:** 2026-11-21
 - **Deciders:** @greluc
 - **Related:** spec [`deployment-delivery.md`](../specs/deployment-delivery.md) (REQ-OPS-046,

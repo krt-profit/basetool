@@ -467,7 +467,7 @@ either end.
 | [0398](0398-the-stack-leaves-the-java-25-lts-for-java-27.md) | The stack leaves the Java 25 LTS for Java 27 | Accepted |
 | [0399](0399-a-postgresql-major-moves-by-dump-and-restore-beside-the-old-cluster.md) | A PostgreSQL major moves by dump and restore beside the old cluster | Accepted |
 | [0400](0400-a-material-handover-credits-lines-and-keeps-the-requested-amount.md) | A material handover credits its lines and keeps the requested amount | Accepted |
-| [0401](0401-maven-central-is-read-through-googles-mirror-first.md) | Maven Central is read through Google's mirror first | Accepted |
+| [0401](0401-maven-central-is-read-through-googles-mirror-first.md) | Maven Central is read through Google's mirror first | Accepted · amended by [ADR-0436](0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md) |
 | [0402](0402-per-interface-network-sysctls-are-set-by-glob-and-the-boot-is-checked-not-healed.md) | Per-interface network sysctls are set by glob, and the boot is checked, not healed | Accepted |
 | [0403](0403-the-service-users-podman-writes-its-events-to-a-file.md) | The service user's podman writes its events to a file, not to the journal | Accepted |
 | [0404](0404-only-a-ship-type-the-game-files-list-is-offered-and-set-anew.md) | Only a ship type the game files list is offered and set anew | Accepted · amended by [ADR-0420](0420-a-concept-ship-may-be-held-but-never-flown.md) |
@@ -502,3 +502,4 @@ either end.
 | [0433](0433-money-and-assignees-enroll-job-order-workers-automatically.md) | Money and assignees enroll job-order workers automatically | Accepted |
 | [0434](0434-the-alert-rule-unit-tests-are-held-to-a-counted-cost-budget.md) | The alert rule unit tests are held to a counted cost budget | Accepted |
 | [0435](0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md) | An order-account payout leaves the custodian to Bank staff | Accepted |
+| [0436](0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md) | A plugin marker only Maven Central holds is read through the mirror | Accepted |
