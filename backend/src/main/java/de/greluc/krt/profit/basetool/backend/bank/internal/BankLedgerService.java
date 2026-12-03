@@ -25,14 +25,10 @@ import static de.greluc.krt.profit.basetool.backend.bank.internal.BankPostingWri
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankConflictException;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedOutcome;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
-import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipOptionDto;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipQueryService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -75,8 +71,7 @@ public class BankLedgerService {
   private final BankHolderPostingRepository holderPostingRepository;
   private final BankAuditService bankAuditService;
   private final TransferFeePolicy transferFeePolicy;
-  private final UserRepository userRepository;
-  private final OrgUnitMembershipQueryService orgUnitMembershipQueryService;
+  private final BankCounterparties counterparties;
   private final BankPostingWriter writer;
   private final BankBookingGuards guards;
   private final BankLinkedDecisions linkedDecisions;
@@ -137,7 +132,7 @@ public class BankLedgerService {
     guards.requireActiveHolder(holder);
     CounterpartySnapshot counterparty =
         linkedCounterparty == null
-            ? resolveCounterparty(
+            ? counterparties.resolve(
                 request.counterpartyUserId(),
                 request.counterpartyExternalName(),
                 request.counterpartyOrgUnitId())
@@ -241,7 +236,7 @@ public class BankLedgerService {
     BigDecimal namedShare = gross.subtract(distributed);
 
     CounterpartySnapshot counterparty =
-        resolveCounterparty(
+        counterparties.resolve(
             request.counterpartyUserId(),
             request.counterpartyExternalName(),
             request.counterpartyOrgUnitId());
@@ -328,7 +323,7 @@ public class BankLedgerService {
   @NotNull
   @Transactional
   public BankTransactionDto bookWithdrawal(@NotNull BankWithdrawalRequest request) {
-    return postWithdrawal(request, null, null);
+    return postWithdrawal(request, null, null, false);
   }
 
   /**
@@ -345,19 +340,40 @@ public class BankLedgerService {
       @NotNull BankWithdrawalRequest request,
       @NotNull CounterpartySnapshot counterparty,
       @NotNull BigDecimal fee) {
-    return postWithdrawal(request, counterparty, fee);
+    return postWithdrawal(request, counterparty, fee, false);
+  }
+
+  /**
+   * Books a linked account payout whose fee the KRT account bears (ADR-0435): the account loses the
+   * principal, the confirmer's custodian the principal plus fee and the KRT account the fee.
+   *
+   * @param request the validated debit naming the confirmer's custodian
+   * @param counterparty the frozen payee snapshot
+   * @param fee the whole-aUEC fee fixed at submission
+   * @return the posted transaction
+   * @throws BankConflictException with {@code BANK_ACCOUNT_CLOSED} or {@code BANK_OVERDRAFT} when
+   *     the account or the KRT account cannot cover its leg
+   */
+  @NotNull
+  @Transactional(propagation = Propagation.MANDATORY)
+  BankTransactionDto bookLinkedAccountWithdrawal(
+      @NotNull BankWithdrawalRequest request,
+      @NotNull CounterpartySnapshot counterparty,
+      @NotNull BigDecimal fee) {
+    return postWithdrawal(request, counterparty, fee, true);
   }
 
   @NotNull
   private BankTransactionDto postWithdrawal(
       @NotNull BankWithdrawalRequest request,
       @Nullable CounterpartySnapshot linkedCounterparty,
-      @Nullable BigDecimal submittedFee) {
+      @Nullable BigDecimal submittedFee,
+      boolean cartelBearsFee) {
     BankAccount account = lockActiveDebitAccount(request.accountId(), request.justification());
     final BankHolder holder = writer.requireHolder(request.holderId());
-    CounterpartySnapshot counterparty =
+    final CounterpartySnapshot counterparty =
         linkedCounterparty == null
-            ? resolveCounterparty(
+            ? counterparties.resolve(
                 request.counterpartyUserId(),
                 request.counterpartyExternalName(),
                 request.counterpartyOrgUnitId())
@@ -371,7 +387,15 @@ public class BankLedgerService {
     if (request.feeInclusive()) {
       guards.requireAmountExceedsFee(request.amount(), fee);
     }
-    guards.requireAccountCoverage(account, debit);
+    BankAccount cartel = cartelBearsFee ? lockCartelFeeAccount(fee) : null;
+    BankAccount feeAccount =
+        cartel != null && !cartel.getId().equals(account.getId()) ? cartel : null;
+    BigDecimal accountDebit = feeAccount == null ? debit : debit.subtract(fee);
+    guards.requireAccountCoverage(account, accountDebit);
+    if (feeAccount != null) {
+      guards.requireActive(feeAccount);
+      guards.requireAccountCoverage(feeAccount, fee);
+    }
 
     Instant now = Instant.now();
     BankTransaction tx =
@@ -384,7 +408,10 @@ public class BankLedgerService {
             fee,
             now,
             counterparty);
-    writer.persistAccountPosting(tx, account, debit.negate(), now);
+    writer.persistAccountPosting(tx, account, accountDebit.negate(), now);
+    if (feeAccount != null) {
+      writer.persistAccountPosting(tx, feeAccount, fee.negate(), now);
+    }
     writer.persistHolderPosting(tx, holder, debit.negate(), now);
     bankAuditService.record(
         BankAuditEventType.WITHDRAWAL_BOOKED,
@@ -392,7 +419,7 @@ public class BankLedgerService {
         tx.getId(),
         counterparty == null ? null : counterparty.userId(),
         "-"
-            + plain(debit)
+            + plain(accountDebit)
             + " aUEC"
             + (linkedCounterparty == null
                 ? " @" + holder.getHandle() + counterpartyDetail(counterparty, "->")
@@ -658,7 +685,7 @@ public class BankLedgerService {
         submittedFee == null
             ? transferFeePolicy.feeOn(request.amount(), transferFeePolicy.snapshot())
             : submittedFee;
-    BankAccount cartel = lockHolderTransferFeeAccount(fee);
+    BankAccount cartel = lockCartelFeeAccount(fee);
     if (cartel != null) {
       guards.requireActive(cartel);
       guards.requireAccountCoverage(cartel, fee);
@@ -699,7 +726,7 @@ public class BankLedgerService {
   }
 
   /**
-   * Locks the KRT account when it pays a custody-transfer fee.
+   * Locks the KRT account when it pays the fee of a custody transfer or an account payout.
    *
    * @param fee the Bank fee in whole aUEC
    * @return the locked account, or {@code null} when no fee is due
@@ -707,19 +734,30 @@ public class BankLedgerService {
    */
   @Nullable
   @Transactional(propagation = Propagation.MANDATORY)
-  BankAccount lockHolderTransferFeeAccount(@NotNull BigDecimal fee) {
+  BankAccount lockCartelFeeAccount(@NotNull BigDecimal fee) {
+    UUID cartelId = cartelFeeAccountId(fee);
+    return cartelId == null ? null : writer.lockAccount(cartelId);
+  }
+
+  /**
+   * Resolves the KRT account that pays a fee, so callers can lock it in the shared account order.
+   *
+   * @param fee the Bank fee in whole aUEC
+   * @return the KRT account id, or {@code null} when no fee is due
+   * @throws BankConflictException when a fee is due and the KRT account does not exist
+   */
+  @Nullable
+  UUID cartelFeeAccountId(@NotNull BigDecimal fee) {
     if (fee.signum() <= 0) {
       return null;
     }
-    UUID cartelId =
-        accountRepository
-            .findFirstByType(BankAccountType.CARTEL)
-            .map(BankAccount::getId)
-            .orElseThrow(() ->
-                new BankConflictException(
-                    BankConflictException.CODE_BANK_ACCOUNT_CLOSED,
-                    "The KRT (CARTEL) account that bears the Umbuchung fee does not exist"));
-    return writer.lockAccount(cartelId);
+    return accountRepository
+        .findFirstByType(BankAccountType.CARTEL)
+        .map(BankAccount::getId)
+        .orElseThrow(() ->
+            new BankConflictException(
+                BankConflictException.CODE_BANK_ACCOUNT_CLOSED,
+                "The KRT (CARTEL) account that bears the fee does not exist"));
   }
 
   /**
@@ -857,53 +895,6 @@ public class BankLedgerService {
         booked.stashes(),
         booked.total());
     return new BankWipeResetResultDto(booked.accounts(), booked.stashes(), booked.total());
-  }
-
-  /**
-   * Resolves the optional deposit/withdrawal counterparty (REQ-BANK-044) into a header snapshot:
-   * either a registered user, whose org unit must be one of their memberships, or an external
-   * free-text name, whose org unit may be any active one.
-   *
-   * @param userId the registered counterparty user id, or {@code null}
-   * @param externalName the external free-text counterparty name, or {@code null}/blank
-   * @param orgUnitId the counterparty's chosen org unit, or {@code null}
-   * @return the resolved snapshot, or {@code null} when no counterparty was chosen
-   * @throws BadRequestException when both a user and an external name are given, when an org unit
-   *     is named without a counterparty, when a registered user's org unit is not one of their
-   *     memberships, or when an external counterparty's org unit does not exist / is inactive
-   * @throws NotFoundException when the named registered counterparty user does not exist
-   */
-  @Nullable
-  CounterpartySnapshot resolveCounterparty(
-      @Nullable UUID userId, @Nullable String externalName, @Nullable UUID orgUnitId) {
-    String external = StringNormalization.trimToNull(externalName);
-    if (userId != null && external != null) {
-      throw new BadRequestException(
-          "A counterparty is either a registered user or an external free-text name, not both");
-    }
-    if (userId == null && external == null) {
-      if (orgUnitId != null) {
-        throw new BadRequestException("A counterparty org unit requires a counterparty");
-      }
-      return null;
-    }
-    if (userId != null) {
-      return RegisteredCounterpartyResolver.resolve(
-          userRepository, orgUnitMembershipQueryService, userId, orgUnitId);
-    }
-    String externalHandle = Objects.requireNonNull(external);
-    if (orgUnitId == null) {
-      return new CounterpartySnapshot(null, externalHandle, null, null);
-    }
-    OrgUnitMembershipOptionDto orgUnit =
-        orgUnitMembershipQueryService.listAllActiveOrgUnitOptionsAllKinds().stream()
-            .filter(option -> option.orgUnitId().equals(orgUnitId))
-            .findFirst()
-            .orElseThrow(() ->
-                new BadRequestException(
-                    "The selected counterparty org unit does not exist or is inactive"));
-    return new CounterpartySnapshot(
-        null, externalHandle, orgUnit.orgUnitId(), orgUnit.orgUnitName());
   }
 
   /**

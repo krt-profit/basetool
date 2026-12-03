@@ -145,6 +145,20 @@ public sealed interface BankLinkedPayment {
       implements BankLinkedPayment {}
 
   /**
+   * A reported payout from an account whose paying Bank custodian is selected by the confirmer.
+   *
+   * <p>The account bears the principal and the KRT account bears the fee, as for a custody transfer
+   * (ADR-0435).
+   *
+   * @param accountId the funding account
+   * @param payee the actual payee
+   * @param terms the submitted amount and fee basis
+   */
+  record AccountWithdrawal(
+      @NotNull UUID accountId, @NotNull Counterparty payee, @NotNull Terms terms)
+      implements BankLinkedPayment {}
+
+  /**
    * A change of Bank account ownership.
    *
    * @param sourceAccountId the funding account

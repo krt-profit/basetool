@@ -2434,8 +2434,8 @@
         "y": 144
       },
       "type": "timeseries",
-      "title": "External catalogue fetch errors/hour by source",
-      "description": "Swallowed UEX / SC-Wiki fetch, parse and pagination-contract failures (basetool_external_fetch_errors_total). Each is mapped to an empty or incomplete result, so the sync job still records success and the staleness alerts stay quiet. For scwiki this doubles as the only proxy for 'the scwiki_deleted orphan sweep stood down this run': an incomplete page walk always contributes one increment here. A burst of reason=fetch trips ExternalFetchErrors (reason=census, an incomplete page walk, is excluded: it has a standing per-run floor); a line that is non-zero on every daily run trips ScWikiCensusIncompleteStreak, which means orphan detection has been off for days (in 2026-08 that was a defect in the census check itself, not the feed — ADR-0147).",
+      "title": "External catalogue fetch errors and retries/hour by source",
+      "description": "Retried: UEX reads repeated after a failure in transit (basetool_external_fetch_retries_total, REQ-DATA-052); a read that recovered counts here and not as an error, so a retried line with no error line is a flaky upstream the sync rode out. Errors: swallowed UEX / SC-Wiki fetch, parse and pagination-contract failures (basetool_external_fetch_errors_total). Each is mapped to an empty or incomplete result, so the sync job still records success and the staleness alerts stay quiet. For scwiki this doubles as the only proxy for 'the scwiki_deleted orphan sweep stood down this run': an incomplete page walk always contributes one increment here. A burst of reason=fetch trips ExternalFetchErrors (reason=census, an incomplete page walk, is excluded: it has a standing per-run floor); a line that is non-zero on every daily run trips ScWikiCensusIncompleteStreak, which means orphan detection has been off for days (in 2026-08 that was a defect in the census check itself, not the feed — ADR-0147).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2466,7 +2466,16 @@
         {
           "expr": "sum by (source, reason) (rate(basetool_external_fetch_errors_total[1h])) * 3600",
           "refId": "A",
-          "legendFormat": "{{source}}",
+          "legendFormat": "{{source}} error / {{reason}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "sum by (source) (rate(basetool_external_fetch_retries_total[1h])) * 3600",
+          "refId": "B",
+          "legendFormat": "{{source}} retried",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

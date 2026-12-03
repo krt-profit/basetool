@@ -488,8 +488,7 @@ class JobOrderBankMoneyE2eTest {
   private static void confirm(Page staff, String request, String holder) {
     staff.locator(requestAction("confirm", request)).click();
     assertThat(staff.getByTestId("bank-confirm-holder")).isHidden();
-    E2eSupport.selectComboboxByValue(
-        staff.getByTestId("bank-confirm-account-deposit-holder"), holder);
+    E2eSupport.selectComboboxByValue(staff.getByTestId("bank-confirm-account-holder"), holder);
     post(staff, "/api/proxy/bank/requests/" + request + "/confirm", "bank-confirm-submit");
   }
 

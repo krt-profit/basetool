@@ -111,7 +111,11 @@ Grundlage ist das Kontenbuch `bank_posting` (REQ-BANK-004). Die Halterbeine in
   (`HOLDER_TRANSFER`) nur zwischen Haltern. Bankweit bleibt von beiden nur die
   **Transfergebühr** als echter Abfluss übrig; die Gebühr einer Halter-Umbuchung trägt
   immer das KRT-Konto (REQ-BANK-031, REQ-BANK-033). Für das KRT-Konto sind Umbuchungen
-  echte Bewegungen; das Skript zerlegt sie in eingehend, ausgehend und Halter-Gebühren.
+  echte Bewegungen; das Skript zerlegt sie in eingehend, ausgehend und getragene Gebühren.
+- **Eine Auszahlung vom Auftragskonto** belastet das Auftragskonto nur mit dem Betrag; ihre
+  Gebühr trägt das KRT-Konto wie bei einer Halter-Umbuchung (ADR-0435). Bankweit zählt sie
+  als Auszahlung, ihr Gebührenbein auf dem KRT-Konto aber unter den Umbuchungen; für das
+  KRT-Konto ist sie keine Auszahlung, sondern eine getragene Gebühr.
 - **Storno aus Vormonaten** (`REVERSAL` einer Buchung aus einem früheren Monat) und
   **Wipe-Reset** (`WIPE_RESET`) sind eigene Zeilen.
 - **Eine Einzahlung kann auf viele Konten gebucht sein.** Eine Split-Einzahlung
@@ -120,8 +124,8 @@ Grundlage ist das Kontenbuch `bank_posting` (REQ-BANK-004). Die Halterbeine in
   Subtraktion entsteht. 13 Einzahlungen mit 41 Buchungsbeinen sind deshalb **keine**
   Doppelzählung. Näheres in [`docs/specs/bank.md`](../../../docs/specs/bank.md).
 - **Die Transfergebühr steckt in der Auszahlung drin**, sie kommt nicht obendrauf: Das
-  Kontobein trägt Betrag plus Gebühr (REQ-BANK-033). Im Text also „darin X aUEC
-  Transfergebühren", nie „zuzüglich".
+  Kontobein trägt Betrag plus Gebühr (REQ-BANK-033), außer bei der Auszahlung vom
+  Auftragskonto (siehe oben). Im Text also „darin X aUEC Transfergebühren", nie „zuzüglich".
 - **Autorisierungen** (Anträge vom Typ `AUTHORISATION`) bewegen kein Geld und kommen im
   Bericht nicht vor.
 - Das **KRT-Konto** ist das Konto vom Typ `CARTEL`. Nie über die Kontonummer

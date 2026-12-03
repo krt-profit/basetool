@@ -246,7 +246,7 @@ More than 5 member writes that can change loaners were refused with `409 HANGAR_
 
 ### CatalogueAttemptIncomplete
 
-The latest source or aggregate attempt remains `PARTIAL` or `FAILED` for ten minutes, including its first observed failure. Open `/admin/sync-reports` for its actual start/end, pinned build, row counters and census/cleanup decisions. Successful retry clears the state; startup restores the previous outcome. For the RSI loaner article, `PARTIAL` means a reshaped article and `FAILED` a failed read; neither changes a revision.
+The latest source or aggregate attempt remains `PARTIAL` or `FAILED` for ten minutes, including its first observed failure. Open `/admin/sync-reports` for its actual start/end, pinned build, row counters and census/cleanup decisions. Successful retry clears the state; startup restores the previous outcome. For the RSI loaner article, `PARTIAL` means a reshaped article and `FAILED` a failed read; neither changes a revision. For UEX, a slice fails only after its read failed in transit on every attempt (REQ-DATA-052); the backend log line `UEX read of <resource> failed in transit, attempt …` shows each repetition, and a read that failed without one was refused for good (a `4xx`, a `500`, the size cap or a body that does not decode). A failed slice fails the `CATALOGUE` sweep; the next run, 24 h after it ended or at the next backend start, clears both.
 
 ### CatalogueAttemptRunningTooLong
 
@@ -258,7 +258,7 @@ A catalogue sync records successful runs but imported zero rows for 48h — an e
 
 ### ExternalFetchErrors
 
-The named catalogue client swallowed >3 fetch/parse errors (`reason="fetch"`) in 6h; incomplete SC-Wiki page walks (`reason="census"`, a standing floor of about two per run) are excluded and watched by `ScWikiCensusIncompleteStreak`. Check the upstream API and the backend WARN lines from `UexClient` / `ScWikiClient` / `LoanerArticleClient`; for `source="rsi"` the reason is `fetch` for a failed read and `reshaped` for an article whose table broke a shape rule. Before blaming upstream: the counter resets on backend restart and `increase()` adds the pre-reset segment back (check `resets(...[6h])`), and a fixed count repeating every run is a client-side bug, not an outage (the 2026-08-03 false positive).
+The named catalogue client swallowed >3 fetch/parse errors (`reason="fetch"`) in 6h; incomplete SC-Wiki page walks (`reason="census"`, a standing floor of about two per run) are excluded and watched by `ScWikiCensusIncompleteStreak`. Check the upstream API and the backend WARN lines from `UexClient` / `ScWikiClient` / `LoanerArticleClient` (a UEX read counts only after `UexReadRetry` used up its attempts); for `source="rsi"` the reason is `fetch` for a failed read and `reshaped` for an article whose table broke a shape rule. Before blaming upstream: the counter resets on backend restart and `increase()` adds the pre-reset segment back (check `resets(...[6h])`), and a fixed count repeating every run is a client-side bug, not an outage (the 2026-08-03 false positive).
 
 ### ScWikiCensusIncompleteStreak
 

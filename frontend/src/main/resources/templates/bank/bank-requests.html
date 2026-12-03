@@ -227,10 +227,10 @@
                         </select>
                     </div>
 
-                    <div class="bank-form-row" data-confirm-account-deposit-holder hidden>
-                        <label for="bank-confirm-account-deposit-holder" th:text="#{bank.field.holder}">Halter</label>
-                        <select id="bank-confirm-account-deposit-holder" name="holderId" disabled
-                                data-krt-combobox data-testid="bank-confirm-account-deposit-holder">
+                    <div class="bank-form-row" data-confirm-account-holder hidden>
+                        <label for="bank-confirm-account-holder" th:text="#{bank.field.holder}">Halter</label>
+                        <select id="bank-confirm-account-holder" name="holderId" disabled
+                                data-krt-combobox data-testid="bank-confirm-account-holder">
                             <option value="" th:text="#{bank.field.holder.placeholder}">Halter w&auml;hlen &hellip;</option>
                             <option th:each="h : ${activeHolders}" th:if="${h.userId() != null}"
                                     th:value="${h.id()}" th:text="${@handles.display(h.handle())}">greluc</option>

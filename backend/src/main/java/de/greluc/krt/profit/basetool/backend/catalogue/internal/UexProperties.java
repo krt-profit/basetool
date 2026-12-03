@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -58,6 +60,10 @@ import org.springframework.validation.annotation.Validated;
  * @param schedulerEnabled whether the periodic UEX sync runs at all
  * @param schedulerDelay the fixed delay between two sync runs in milliseconds, as a string; {@code
  *     86400000} (one day) by default
+ * @param maxAttempts the most HTTP attempts of one read that keeps failing in transit, the first
+ *     one included (REQ-DATA-052)
+ * @param retryDelayMillis the pause before the first repeated read in milliseconds; it doubles
+ *     before each further one
  */
 @Validated
 @ConfigurationProperties(prefix = "krt.uex")
@@ -85,4 +91,6 @@ public record UexProperties(
     @DefaultValue("/categories") @NotBlank String categoriesEndpoint,
     @DefaultValue("false") @NotNull Boolean itemPriceSyncEnabled,
     @DefaultValue("true") @NotNull Boolean schedulerEnabled,
-    @DefaultValue("86400000") @NotBlank String schedulerDelay) {}
+    @DefaultValue("86400000") @NotBlank String schedulerDelay,
+    @DefaultValue("3") @NotNull @Min(1) @Max(5) Integer maxAttempts,
+    @DefaultValue("2000") @NotNull @Min(1) @Max(10000) Integer retryDelayMillis) {}

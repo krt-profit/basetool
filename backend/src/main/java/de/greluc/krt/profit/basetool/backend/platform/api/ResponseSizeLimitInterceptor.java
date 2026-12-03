@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Serial;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,8 +36,8 @@ import org.springframework.http.client.ClientHttpResponse;
 /**
  * Caps how many response-body bytes a {@code RestClient} reads from one exchange.
  *
- * <p>Reading past the cap throws an {@link IOException}, surfaced by {@code RestClient} as a {@code
- * RestClientException}.
+ * <p>Reading past the cap throws a {@link LimitExceededException}, surfaced by {@code RestClient}
+ * as a {@code RestClientException}.
  */
 @RequiredArgsConstructor
 public final class ResponseSizeLimitInterceptor implements ClientHttpRequestInterceptor {
@@ -143,9 +144,27 @@ public final class ResponseSizeLimitInterceptor implements ClientHttpRequestInte
   }
 
   /**
-   * An input stream that counts what is read through it and throws an {@link IOException} as soon
-   * as the count exceeds the cap. {@code skip} is routed through {@code read} so skipped bytes
-   * count too.
+   * The body of one response passed the cap. A caller that repeats failed reads tells this
+   * deterministic refusal apart from a failure in transit by its type.
+   */
+  public static final class LimitExceededException extends IOException {
+
+    @Serial private static final long serialVersionUID = 1L;
+
+    /**
+     * Creates the refusal for a cap.
+     *
+     * @param maxBytes the cap the body passed
+     */
+    public LimitExceededException(long maxBytes) {
+      super("Response body exceeds the limit of " + maxBytes + " bytes");
+    }
+  }
+
+  /**
+   * An input stream that counts what is read through it and throws a {@link LimitExceededException}
+   * as soon as the count exceeds the cap. {@code skip} is routed through {@code read} so skipped
+   * bytes count too.
    */
   private static final class CappedInputStream extends FilterInputStream {
 
@@ -236,12 +255,12 @@ public final class ResponseSizeLimitInterceptor implements ClientHttpRequestInte
      * Adds to the byte count and fails once it passes the cap.
      *
      * @param n the number of bytes just read
-     * @throws IOException when the count exceeds the cap
+     * @throws LimitExceededException when the count exceeds the cap
      */
-    private void record(int n) throws IOException {
+    private void record(int n) throws LimitExceededException {
       count += n;
       if (count > maxBytes) {
-        throw new IOException("Response body exceeds the limit of " + maxBytes + " bytes");
+        throw new LimitExceededException(maxBytes);
       }
     }
   }

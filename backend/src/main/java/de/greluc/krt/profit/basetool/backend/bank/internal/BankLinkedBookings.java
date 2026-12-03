@@ -36,7 +36,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 class BankLinkedBookings {
   private final BankLedgerService ledger;
+  private final BankCounterparties counterparties;
   private final BankPostingWriter writer;
+  private final BankBookingGuards guards;
   private final BankDirectBookingNotifier notifier;
   private final BankAuditService audit;
   private final BankLinkedAttemptRepository attempts;
@@ -48,12 +50,20 @@ class BankLinkedBookings {
    */
   void lockConfirmationAccounts(@NotNull BankBookingRequest request) {
     if (request.getType() == BankBookingRequestType.HOLDER_TRANSFER) {
-      ledger.lockHolderTransferFeeAccount(Objects.requireNonNull(request.getLinkedFee()));
+      ledger.lockCartelFeeAccount(Objects.requireNonNull(request.getLinkedFee()));
       return;
     }
-    Stream.of(request.getAccount(), request.getTargetAccount())
-        .filter(Objects::nonNull)
-        .map(BankAccount::getId)
+    UUID feeAccount =
+        BankLinkedBooking.cartelBearsWithdrawalFee(
+                request.getType(), request.confirmerSelectsCustodian())
+            ? ledger.cartelFeeAccountId(Objects.requireNonNull(request.getLinkedFee()))
+            : null;
+    Stream.concat(
+            Stream.of(request.getAccount(), request.getTargetAccount())
+                .filter(Objects::nonNull)
+                .map(BankAccount::getId),
+            Stream.ofNullable(feeAccount))
+        .distinct()
         .sorted(BankPostingWriter.ACCOUNT_ID_ORDER)
         .forEach(writer::lockAccount);
   }
@@ -91,7 +101,8 @@ class BankLinkedBookings {
             counterparty,
             request.getAmount(),
             request.getNote(),
-            request.getJustification());
+            request.getJustification(),
+            request.confirmerSelectsCustodian());
     var outcome =
         execute(Objects.requireNonNull(request.getLinkedAttempt()), terms, actor, staffNote, false);
     return new Confirmed(outcome, holder);
@@ -106,11 +117,13 @@ class BankLinkedBookings {
       }
       return fixed;
     }
-    if (request.getType() == BankBookingRequestType.DEPOSIT) {
+    if (request.confirmerSelectsCustodian()) {
       if (selected == null) {
-        throw new BadRequestException("The receiving Bank custodian is required");
+        throw new BadRequestException("The Bank custodian is required");
       }
-      return writer.requireHolder(selected);
+      BankHolder holder = writer.requireHolder(selected);
+      guards.requireActiveHolder(holder);
+      return holder;
     }
     if (selected != null) {
       throw new BadRequestException("This account-only request does not select a Bank custodian");
@@ -140,7 +153,7 @@ class BankLinkedBookings {
         || (unit == null && snapshot.orgUnitName() != null)) {
       throw new BadRequestException("The submitted Bank counterparty is no longer available");
     }
-    ledger.resolveCounterparty(member, member == null ? handle : null, unit);
+    counterparties.resolve(member, member == null ? handle : null, unit);
     return snapshot;
   }
 
@@ -284,7 +297,10 @@ class BankLinkedBookings {
                 party.orgUnitId(),
                 false,
                 null);
-        BankTransactionDto booked = ledger.bookLinkedWithdrawal(request, party, attempt.getFee());
+        BankTransactionDto booked =
+            terms.cartelBearsWithdrawalFee()
+                ? ledger.bookLinkedAccountWithdrawal(request, party, attempt.getFee())
+                : ledger.bookLinkedWithdrawal(request, party, attempt.getFee());
         if (direct) {
           notifier.withdrawalBooked(request, booked, !attempt.isSamePlayer(), booked.id());
         }
