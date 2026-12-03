@@ -48,16 +48,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * Unit tests for {@link KeycloakAdminOtpMarker}: the realm role that conditions the admin OTP
- * follows the Basetool's Admin holders after a role change and after a roster sync, a failed
- * Keycloak call is counted instead of thrown, and nothing is written while the sync is disabled
- * (REQ-SEC-082).
+ * follows a member's Admin after a role change, every Admin holder gets it after a roster sync, a
+ * failed Keycloak call is counted instead of thrown, and nothing is written while the sync is
+ * disabled (REQ-SEC-082).
  */
 @ExtendWith(MockitoExtension.class)
 class KeycloakAdminOtpMarkerTest {
 
   private static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a001");
   private static final UUID MEMBER = UUID.fromString("00000000-0000-0000-0000-00000000a002");
-  private static final UUID FORMER_ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a003");
+  private static final UUID SECOND_ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a003");
 
   @Mock private KeycloakService keycloakService;
   @Mock private UserRepository userRepository;
@@ -117,62 +117,62 @@ class KeycloakAdminOtpMarkerTest {
   }
 
   @Test
-  void theReconciliationMapsMissingAdminsAndRemovesTheMarkerFromOthers() {
-    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN, MEMBER));
-    when(keycloakService.realmRoleHolders(KeycloakAdminOtpMarker.MARKER_ROLE))
-        .thenReturn(Set.of(MEMBER, FORMER_ADMIN));
+  void theReconciliationMapsTheMarkerToEveryAdminAndRemovesItFromNobody() {
+    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN, SECOND_ADMIN));
+    when(keycloakService.grantRealmRole(ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE))
+        .thenReturn(true);
+    when(keycloakService.grantRealmRole(SECOND_ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE))
+        .thenReturn(false);
 
     marker.reconcileAll();
 
     verify(keycloakService).grantRealmRole(ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE);
-    verify(keycloakService).revokeRealmRole(FORMER_ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE);
-    verify(keycloakService, never()).grantRealmRole(MEMBER, KeycloakAdminOtpMarker.MARKER_ROLE);
-    assertThat(meterRegistry.get(IdentityMetricNames.ADMIN_OTP_MARKER_DRIFT).gauge().value())
-        .as("every mismatch was repaired")
-        .isZero();
-  }
-
-  @Test
-  void aRepairThatFailsIsReportedAsRemainingDrift() {
-    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN));
-    when(keycloakService.realmRoleHolders(KeycloakAdminOtpMarker.MARKER_ROLE))
-        .thenReturn(Set.of(FORMER_ADMIN));
-    doThrow(new IllegalStateException("keycloak down"))
-        .when(keycloakService)
-        .grantRealmRole(ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE);
-
-    marker.reconcileAll();
-
-    assertThat(meterRegistry.get(IdentityMetricNames.ADMIN_OTP_MARKER_DRIFT).gauge().value())
-        .isEqualTo(1.0);
-    assertThat(writes(IdentityMetricNames.MARKER_ACTION_REVOKE, "success")).isEqualTo(1.0);
-  }
-
-  @Test
-  void aReconciliationInStepWritesNothingAndReportsNoDrift() {
-    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN));
-    when(keycloakService.realmRoleHolders(KeycloakAdminOtpMarker.MARKER_ROLE))
-        .thenReturn(Set.of(ADMIN));
-
-    marker.reconcileAll();
-
-    verify(keycloakService, never()).grantRealmRole(any(), any());
+    verify(keycloakService).grantRealmRole(SECOND_ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE);
     verify(keycloakService, never()).revokeRealmRole(any(), any());
-    assertThat(meterRegistry.get(IdentityMetricNames.ADMIN_OTP_MARKER_DRIFT).gauge().value())
-        .isZero();
+    assertThat(writes(IdentityMetricNames.MARKER_ACTION_GRANT, "success"))
+        .as("the admin who lacked the marker and the admin who held it are both in step")
+        .isEqualTo(2.0);
+    assertThat(drift()).isZero();
   }
 
   @Test
-  void anUnreadableHolderListIsCountedAndChangesNothing() {
-    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN));
-    when(keycloakService.realmRoleHolders(KeycloakAdminOtpMarker.MARKER_ROLE))
+  void aMappingThatFailsIsReportedAsRemainingDrift() {
+    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN, SECOND_ADMIN));
+    when(keycloakService.grantRealmRole(ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE))
         .thenThrow(new IllegalStateException("keycloak down"));
+    when(keycloakService.grantRealmRole(SECOND_ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE))
+        .thenReturn(true);
 
     assertThatNoException().isThrownBy(marker::reconcileAll);
 
-    verify(keycloakService, never()).grantRealmRole(any(), any());
-    verify(keycloakService, never()).revokeRealmRole(any(), any());
-    assertThat(writes(IdentityMetricNames.MARKER_ACTION_READ, "failure")).isEqualTo(1.0);
+    verify(keycloakService).grantRealmRole(SECOND_ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE);
+    assertThat(drift()).isEqualTo(1.0);
+    assertThat(writes(IdentityMetricNames.MARKER_ACTION_GRANT, "failure")).isEqualTo(1.0);
+    assertThat(writes(IdentityMetricNames.MARKER_ACTION_GRANT, "success")).isEqualTo(1.0);
+  }
+
+  @Test
+  void aLaterReconciliationThatMapsTheMarkerClearsTheDrift() {
+    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of(ADMIN));
+    when(keycloakService.grantRealmRole(ADMIN, KeycloakAdminOtpMarker.MARKER_ROLE))
+        .thenThrow(new IllegalStateException("keycloak down"))
+        .thenReturn(true);
+
+    marker.reconcileAll();
+    assertThat(drift()).isEqualTo(1.0);
+
+    marker.reconcileAll();
+    assertThat(drift()).isZero();
+  }
+
+  @Test
+  void aReconciliationWithoutAdminsCallsNoKeycloakEndpoint() {
+    when(userRepository.findUserIdsByRoleCode(Roles.ADMIN)).thenReturn(Set.of());
+
+    marker.reconcileAll();
+
+    verifyNoInteractions(keycloakService);
+    assertThat(drift()).isZero();
   }
 
   /**
@@ -197,6 +197,15 @@ class KeycloakAdminOtpMarkerTest {
                 "client-secret",
                 "test-secret"));
     return new KeycloakAdminOtpMarker(keycloakService, properties, userRepository, meterRegistry);
+  }
+
+  /**
+   * Reads the drift gauge the last reconciliation left.
+   *
+   * @return the number of Admin holders the last reconciliation could not map the marker to
+   */
+  private double drift() {
+    return meterRegistry.get(IdentityMetricNames.ADMIN_OTP_MARKER_DRIFT).gauge().value();
   }
 
   /**

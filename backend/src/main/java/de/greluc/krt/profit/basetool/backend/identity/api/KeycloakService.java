@@ -19,12 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.identity.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import de.greluc.krt.profit.basetool.backend.kernel.ExternalServiceException;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -52,7 +52,7 @@ import org.springframework.web.client.RestClientResponseException;
  * account-linking writes {@link #linkDiscordIdentity}, {@link #unlinkDiscordIdentity} and {@link
  * #deleteUser} (REQ-SEC-026) and the realm-role mapping of the admin-OTP marker ({@link
  * #grantRealmRole}, {@link #revokeRealmRole}, REQ-SEC-082), which need the {@code manage-users}
- * role.
+ * role. No call needs {@code view-realm}.
  *
  * <p>Authenticates with {@code client_credentials} and pages all users; roles are not read, since
  * they are held in the Basetool (REQ-SEC-088). The Discord link is read only for users without a
@@ -84,6 +84,16 @@ public class KeycloakService {
 
   /** Path segment of the {@code keycloak-spi} admin extension that ends one client's sessions. */
   static final String CLIENT_SESSION_EXTENSION = "basetool-exchange";
+
+  /**
+   * A user's directly mapped realm roles; read with {@code view-users}, written with {@code
+   * manage-users}.
+   */
+  private static final String MAPPED_REALM_ROLES =
+      "/admin/realms/{realm}/users/{id}/role-mappings/realm";
+
+  /** The realm roles the service account may map to a user who does not hold them directly. */
+  private static final String AVAILABLE_REALM_ROLES = MAPPED_REALM_ROLES + "/available";
 
   private final KeycloakSyncProperties properties;
 
@@ -572,74 +582,79 @@ public class KeycloakService {
   }
 
   /**
-   * Lists every user who holds a realm role directly, paging with {@code app.keycloak.sync
-   * .page-size} (REQ-SEC-082).
+   * Maps a realm role to a user unless they hold it directly already (REQ-SEC-082).
    *
+   * <p>The role's id comes from the user's own role mappings, which {@code view-users} may read;
+   * the realm's role endpoints need {@code view-realm}, which {@code backend-service} does not hold
+   * (ADR-0355).
+   *
+   * @param keycloakUserId the Keycloak user id
    * @param roleName the realm role
-   * @return the holders' Keycloak user ids; empty when the role has none
-   * @throws ExternalServiceException when the admin URL is unconfigured
+   * @return {@code true} when this call mapped the role, {@code false} when the user held it
+   * @throws ExternalServiceException when the admin URL is unconfigured or the realm has no such
+   *     role the service account may map
    * @throws org.springframework.web.client.RestClientException when Keycloak cannot be reached or
-   *     the realm has no such role
+   *     refuses a call
    */
-  @NotNull
-  public Set<UUID> realmRoleHolders(@NotNull String roleName) {
+  public boolean grantRealmRole(@NotNull UUID keycloakUserId, @NotNull String roleName) {
     requireAdminUrl();
     String token = getAccessToken();
-    int pageSize = properties.pageSize();
-    Set<UUID> holders = new HashSet<>();
-    int first = 0;
-    while (true) {
-      final int currentFirst = first;
-      List<Map<String, Object>> page =
-          adminClient
-              .get()
-              .uri(uriBuilder ->
-                  uriBuilder
-                      .path("/admin/realms/{realm}/roles/{role}/users")
-                      .queryParam("briefRepresentation", true)
-                      .queryParam("first", currentFirst)
-                      .queryParam("max", pageSize)
-                      .build(properties.realm(), roleName))
-              .header(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + token)
-              .retrieve()
-              .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
-      if (page == null || page.isEmpty()) {
-        return holders;
-      }
-      page.forEach(user -> holders.add(UUID.fromString(String.valueOf(user.get("id")))));
-      if (page.size() < pageSize) {
-        return holders;
-      }
-      first += pageSize;
+    if (findRealmRole(keycloakUserId, MAPPED_REALM_ROLES, roleName, token).isPresent()) {
+      return false;
     }
+    RealmRole role =
+        findRealmRole(keycloakUserId, AVAILABLE_REALM_ROLES, roleName, token)
+            .orElseThrow(() ->
+                new ExternalServiceException(
+                    "Keycloak realm role " + roleName + " does not exist or cannot be mapped"));
+    changeRealmRoleMapping(HttpMethod.POST, keycloakUserId, role, token);
+    return true;
   }
 
   /**
-   * Maps a realm role to a user; mapping a role the user already holds changes nothing.
+   * Removes a realm role from a user if they hold it directly (REQ-SEC-082).
    *
    * @param keycloakUserId the Keycloak user id
    * @param roleName the realm role
-   * @throws ExternalServiceException when the admin URL is unconfigured or the realm has no such
-   *     role
+   * @return {@code true} when this call removed the role, {@code false} when the user did not hold
+   *     it
+   * @throws ExternalServiceException when the admin URL is unconfigured
    * @throws org.springframework.web.client.RestClientException when Keycloak cannot be reached or
-   *     refuses the mapping
+   *     refuses a call
    */
-  public void grantRealmRole(@NotNull UUID keycloakUserId, @NotNull String roleName) {
-    changeRealmRoleMapping(HttpMethod.POST, keycloakUserId, roleName);
+  public boolean revokeRealmRole(@NotNull UUID keycloakUserId, @NotNull String roleName) {
+    requireAdminUrl();
+    String token = getAccessToken();
+    Optional<RealmRole> held = findRealmRole(keycloakUserId, MAPPED_REALM_ROLES, roleName, token);
+    held.ifPresent(role -> changeRealmRoleMapping(HttpMethod.DELETE, keycloakUserId, role, token));
+    return held.isPresent();
   }
 
   /**
-   * Removes a realm role from a user; removing a role the user does not hold changes nothing.
+   * Finds a realm role by name in one of a user's realm role lists.
    *
    * @param keycloakUserId the Keycloak user id
+   * @param listPath {@link #MAPPED_REALM_ROLES} or {@link #AVAILABLE_REALM_ROLES}
    * @param roleName the realm role
-   * @throws ExternalServiceException when the admin URL is unconfigured or the realm has no such
-   *     role
-   * @throws org.springframework.web.client.RestClientException when Keycloak cannot be reached or
-   *     refuses the change
+   * @param token a valid admin access token
+   * @return the role's id and name, or {@link Optional#empty()} when the list does not name it
    */
-  public void revokeRealmRole(@NotNull UUID keycloakUserId, @NotNull String roleName) {
-    changeRealmRoleMapping(HttpMethod.DELETE, keycloakUserId, roleName);
+  private Optional<RealmRole> findRealmRole(
+      @NotNull UUID keycloakUserId,
+      @NotNull String listPath,
+      @NotNull String roleName,
+      @NotNull String token) {
+    List<RealmRole> roles =
+        adminClient
+            .get()
+            .uri(listPath, properties.realm(), keycloakUserId)
+            .header(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + token)
+            .retrieve()
+            .body(new ParameterizedTypeReference<List<RealmRole>>() {});
+    if (roles == null) {
+      return Optional.empty();
+    }
+    return roles.stream().filter(role -> roleName.equals(role.name())).findFirst();
   }
 
   /**
@@ -648,31 +663,20 @@ public class KeycloakService {
    *
    * @param method {@link HttpMethod#POST} to map, {@link HttpMethod#DELETE} to unmap
    * @param keycloakUserId the Keycloak user id
-   * @param roleName the realm role
+   * @param role the realm role as one of the user's role lists names it
+   * @param token a valid admin access token
    */
   private void changeRealmRoleMapping(
-      @NotNull HttpMethod method, @NotNull UUID keycloakUserId, @NotNull String roleName) {
-    requireAdminUrl();
-    String token = getAccessToken();
-    Map<String, Object> role =
-        adminClient
-            .get()
-            .uri("/admin/realms/{realm}/roles/{role}", properties.realm(), roleName)
-            .header(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + token)
-            .retrieve()
-            .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-    if (role == null || role.get("id") == null) {
-      throw new ExternalServiceException("Keycloak realm role " + roleName + " does not exist");
-    }
+      @NotNull HttpMethod method,
+      @NotNull UUID keycloakUserId,
+      @NotNull RealmRole role,
+      @NotNull String token) {
     adminClient
         .method(method)
-        .uri(
-            "/admin/realms/{realm}/users/{id}/role-mappings/realm",
-            properties.realm(),
-            keycloakUserId)
+        .uri(MAPPED_REALM_ROLES, properties.realm(), keycloakUserId)
         .header(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + token)
         .contentType(MediaType.APPLICATION_JSON)
-        .body(List.of(Map.of("id", role.get("id"), "name", roleName)))
+        .body(List.of(role))
         .retrieve()
         .toBodilessEntity();
   }
@@ -743,6 +747,16 @@ public class KeycloakService {
    * @param userName the stored Discord username, or {@code null} when the link carries none
    */
   public record DiscordLink(@NotNull String userId, @Nullable String userName) {}
+
+  /**
+   * A realm role as the Admin API lists it in a user's role mappings, and as a role-mapping write
+   * names it.
+   *
+   * @param id the role's id
+   * @param name the role's name
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record RealmRole(@NotNull String id, @NotNull String name) {}
 
   private String getAccessToken() {
     MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();

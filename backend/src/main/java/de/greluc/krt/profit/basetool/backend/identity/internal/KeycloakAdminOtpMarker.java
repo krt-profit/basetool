@@ -27,9 +27,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.UserRolesChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.extern.slf4j.Slf4j;
@@ -39,14 +37,15 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Maps the realm role {@value #MARKER_ROLE}, the condition of the admin OTP flows, to exactly the
- * holders of the Basetool's Admin (REQ-SEC-082, ADR-0355): after every committed role change of a
- * member and, for the whole realm, after every roster sync.
+ * Maps the realm role {@value #MARKER_ROLE}, the condition of the admin OTP flows, to the holders
+ * of the Basetool's Admin (REQ-SEC-082, ADR-0355): after every committed role change it maps the
+ * role to the member or removes it, and after every roster sync it maps it to every Admin holder
+ * who lacks it.
  *
- * <p>Writes go through {@link KeycloakService} with the {@code backend-service} account's {@code
- * manage-users} role. Nothing is written while the Keycloak sync is disabled. A failed write is
- * logged and counted under {@link IdentityMetricNames#ADMIN_OTP_MARKER_WRITES}; the next sync
- * repairs it.
+ * <p>Calls go through {@link KeycloakService} with the {@code backend-service} account's {@code
+ * view-users} and {@code manage-users} roles. Nothing is written while the Keycloak sync is
+ * disabled. A failed call is logged and counted under {@link
+ * IdentityMetricNames#ADMIN_OTP_MARKER_WRITES}; the next sync maps a marker an admin still lacks.
  */
 @Component
 @Slf4j
@@ -60,8 +59,18 @@ public class KeycloakAdminOtpMarker implements AdminOtpMarker {
   private final UserRepository userRepository;
   private final MeterRegistry meterRegistry;
 
-  /** Mismatches the last full reconciliation could not repair, published as a gauge. */
+  /** Admin holders the last reconciliation could not map the marker to, published as a gauge. */
   private final AtomicInteger lastDrift = new AtomicInteger();
+
+  /** What bringing one account's marker in step did. */
+  private enum Adjustment {
+    /** The account was in step already; nothing was written. */
+    UNCHANGED,
+    /** Keycloak mapped or removed the marker. */
+    CHANGED,
+    /** A Keycloak call failed; the account may still be out of step. */
+    FAILED
+  }
 
   /**
    * Wires the collaborators and registers the {@link IdentityMetricNames#ADMIN_OTP_MARKER_DRIFT}
@@ -95,7 +104,7 @@ public class KeycloakAdminOtpMarker implements AdminOtpMarker {
       return;
     }
     UUID userId = event.userId();
-    write(userId, userRepository.hasAnyRoleCode(userId, List.of(Roles.ADMIN)));
+    adjust(userId, userRepository.hasAnyRoleCode(userId, List.of(Roles.ADMIN)));
   }
 
   @Override
@@ -103,70 +112,47 @@ public class KeycloakAdminOtpMarker implements AdminOtpMarker {
     if (!syncProperties.enabled()) {
       return;
     }
-    Set<UUID> admins = userRepository.findUserIdsByRoleCode(Roles.ADMIN);
-    Set<UUID> markerHolders;
-    try {
-      markerHolders = keycloakService.realmRoleHolders(MARKER_ROLE);
-    } catch (RuntimeException e) {
-      meterRegistry
-          .counter(
-              IdentityMetricNames.ADMIN_OTP_MARKER_WRITES,
-              IdentityMetricNames.TAG_ACTION,
-              IdentityMetricNames.MARKER_ACTION_READ,
-              IdentityMetricNames.TAG_OUTCOME,
-              IdentityMetricNames.MARKER_OUTCOME_FAILURE)
-          .increment();
-      log.warn(
-          "Admin-OTP marker reconcile could not read the holders of realm role {} ({}); the next"
-              + " sync retries",
-          MARKER_ROLE,
-          e.getClass().getSimpleName());
-      return;
-    }
-    Set<UUID> missing = new HashSet<>(admins);
-    missing.removeAll(markerHolders);
-    Set<UUID> extra = new HashSet<>(markerHolders);
-    extra.removeAll(admins);
+    int mapped = 0;
     int unrepaired = 0;
-    for (UUID userId : missing) {
-      unrepaired += write(userId, true) ? 0 : 1;
-    }
-    for (UUID userId : extra) {
-      unrepaired += write(userId, false) ? 0 : 1;
+    for (UUID adminId : userRepository.findUserIdsByRoleCode(Roles.ADMIN)) {
+      Adjustment adjustment = adjust(adminId, true);
+      if (adjustment == Adjustment.CHANGED) {
+        mapped++;
+      } else if (adjustment == Adjustment.FAILED) {
+        unrepaired++;
+      }
     }
     lastDrift.set(unrepaired);
-    if (!missing.isEmpty() || !extra.isEmpty()) {
+    if (mapped > 0) {
       log.warn(
-          "Admin-OTP marker reconcile mapped realm role {} to {} admin(s) and removed it from {}"
-              + " other account(s)",
+          "Admin-OTP marker reconcile mapped realm role {} to {} admin(s) who lacked it",
           MARKER_ROLE,
-          missing.size(),
-          extra.size());
+          mapped);
     }
   }
 
   /**
-   * Maps or removes the marker for one member and counts the outcome; a failure is logged, not
-   * thrown.
+   * Maps or removes the marker for one member and counts the outcome as {@code success} when the
+   * member is in step afterwards; a failure is logged, not thrown.
    *
    * @param userId the member, whose Keycloak id equals the Basetool's
    * @param admin {@code true} to map the marker, {@code false} to remove it
-   * @return {@code true} when Keycloak accepted the write
+   * @return what the adjustment did
    */
-  private boolean write(@NotNull UUID userId, boolean admin) {
+  private Adjustment adjust(@NotNull UUID userId, boolean admin) {
     String action =
         admin ? IdentityMetricNames.MARKER_ACTION_GRANT : IdentityMetricNames.MARKER_ACTION_REVOKE;
-    String outcome = IdentityMetricNames.MARKER_OUTCOME_SUCCESS;
+    Adjustment adjustment;
     try {
-      if (admin) {
-        keycloakService.grantRealmRole(userId, MARKER_ROLE);
-      } else {
-        keycloakService.revokeRealmRole(userId, MARKER_ROLE);
-      }
+      boolean changed =
+          admin
+              ? keycloakService.grantRealmRole(userId, MARKER_ROLE)
+              : keycloakService.revokeRealmRole(userId, MARKER_ROLE);
+      adjustment = changed ? Adjustment.CHANGED : Adjustment.UNCHANGED;
     } catch (RuntimeException e) {
-      outcome = IdentityMetricNames.MARKER_OUTCOME_FAILURE;
+      adjustment = Adjustment.FAILED;
       log.warn(
-          "Admin-OTP marker {} for account {} failed ({}); the next sync retries",
+          "Admin-OTP marker {} for account {} failed ({})",
           action,
           userId,
           e.getClass().getSimpleName());
@@ -177,8 +163,10 @@ public class KeycloakAdminOtpMarker implements AdminOtpMarker {
             IdentityMetricNames.TAG_ACTION,
             action,
             IdentityMetricNames.TAG_OUTCOME,
-            outcome)
+            adjustment == Adjustment.FAILED
+                ? IdentityMetricNames.MARKER_OUTCOME_FAILURE
+                : IdentityMetricNames.MARKER_OUTCOME_SUCCESS)
         .increment();
-    return IdentityMetricNames.MARKER_OUTCOME_SUCCESS.equals(outcome);
+    return adjustment;
   }
 }

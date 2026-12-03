@@ -872,9 +872,15 @@ class KeycloakServiceTest {
     }
   }
 
-  /** Mapping a realm role reads the role and posts its id and name to the user's realm mappings. */
+  /**
+   * Mapping a realm role the user lacks takes its id from the user's available realm roles and
+   * posts it to the user's realm mappings, without any realm role endpoint, which would need {@code
+   * view-realm} (REQ-SEC-082).
+   *
+   * @throws Exception if the mock server cannot be started or stopped.
+   */
   @Test
-  void grantRealmRole_postsTheRoleToTheUsersRealmMappings() throws Exception {
+  void grantRealmRole_ofARoleTheUserLacks_postsTheIdFromTheAvailableRoles() throws Exception {
     when(sslBundles.getBundle("keycloak-trust"))
         .thenThrow(new NoSuchSslBundleException("keycloak-trust", "no such bundle"));
     MockWebServer server = new MockWebServer();
@@ -882,30 +888,104 @@ class KeycloakServiceTest {
     try {
       UUID admin = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
       server.enqueue(jsonResponse("{\"access_token\":\"test-token\"}"));
-      server.enqueue(jsonResponse("{\"id\":\"role-admin-id\",\"name\":\"Admin\"}"));
+      server.enqueue(jsonResponse("[{\"id\":\"default-id\",\"name\":\"default-roles-basetool\"}]"));
+      server.enqueue(
+          jsonResponse(
+              "[{\"id\":\"role-admin-id\",\"name\":\"Admin\",\"composite\":false,"
+                  + "\"clientRole\":false,\"containerId\":\"realm-id\"}]"));
       server.enqueue(new MockResponse().setResponseCode(204));
 
-      new KeycloakService(writeProperties(server), observedBuilder(), sslBundles, meterRegistry)
-          .grantRealmRole(admin, "Admin");
+      boolean mapped =
+          new KeycloakService(writeProperties(server), observedBuilder(), sslBundles, meterRegistry)
+              .grantRealmRole(admin, "Admin");
 
+      assertTrue(mapped);
       server.takeRequest();
-      RecordedRequest role = server.takeRequest();
-      assertEquals("GET", role.getMethod());
-      assertTrue(role.getPath().endsWith("/admin/realms/basetool/roles/Admin"));
+      RecordedRequest held = server.takeRequest();
+      assertEquals("GET", held.getMethod());
+      assertTrue(held.getPath().endsWith("/users/" + admin + "/role-mappings/realm"));
+      RecordedRequest available = server.takeRequest();
+      assertEquals("GET", available.getMethod());
+      assertTrue(
+          available.getPath().endsWith("/users/" + admin + "/role-mappings/realm/available"));
       RecordedRequest mapping = server.takeRequest();
       assertEquals("POST", mapping.getMethod());
       assertTrue(mapping.getPath().endsWith("/users/" + admin + "/role-mappings/realm"));
       String body = mapping.getBody().readUtf8();
       assertTrue(body.contains("\"id\":\"role-admin-id\""), body);
       assertTrue(body.contains("\"name\":\"Admin\""), body);
+      for (RecordedRequest request : List.of(held, available, mapping)) {
+        assertFalse(
+            request.getPath().contains("/admin/realms/basetool/roles"),
+            "a realm role endpoint needs view-realm: " + request.getPath());
+      }
     } finally {
       server.shutdown();
     }
   }
 
-  /** Removing a realm role deletes the same representation from the user's realm mappings. */
+  /**
+   * Mapping a realm role the user holds directly already writes nothing.
+   *
+   * @throws Exception if the mock server cannot be started or stopped.
+   */
   @Test
-  void revokeRealmRole_deletesTheRoleFromTheUsersRealmMappings() throws Exception {
+  void grantRealmRole_ofAHeldRole_writesNothing() throws Exception {
+    when(sslBundles.getBundle("keycloak-trust"))
+        .thenThrow(new NoSuchSslBundleException("keycloak-trust", "no such bundle"));
+    MockWebServer server = new MockWebServer();
+    server.start();
+    try {
+      server.enqueue(jsonResponse("{\"access_token\":\"test-token\"}"));
+      server.enqueue(jsonResponse("[{\"id\":\"role-admin-id\",\"name\":\"Admin\"}]"));
+
+      boolean mapped =
+          new KeycloakService(writeProperties(server), observedBuilder(), sslBundles, meterRegistry)
+              .grantRealmRole(UUID.randomUUID(), "Admin");
+
+      assertFalse(mapped);
+      assertEquals(2, server.getRequestCount());
+    } finally {
+      server.shutdown();
+    }
+  }
+
+  /**
+   * A realm role that neither the user's mappings nor their available roles name fails the mapping
+   * instead of writing anything.
+   *
+   * @throws Exception if the mock server cannot be started or stopped.
+   */
+  @Test
+  void grantRealmRole_ofARoleTheRealmLacks_failsWithoutAMappingWrite() throws Exception {
+    when(sslBundles.getBundle("keycloak-trust"))
+        .thenThrow(new NoSuchSslBundleException("keycloak-trust", "no such bundle"));
+    MockWebServer server = new MockWebServer();
+    server.start();
+    try {
+      server.enqueue(jsonResponse("{\"access_token\":\"test-token\"}"));
+      server.enqueue(jsonResponse("[]"));
+      server.enqueue(jsonResponse("[{\"id\":\"other-id\",\"name\":\"Other\"}]"));
+
+      KeycloakService service =
+          new KeycloakService(
+              writeProperties(server), observedBuilder(), sslBundles, meterRegistry);
+
+      assertThrows(
+          ExternalServiceException.class, () -> service.grantRealmRole(UUID.randomUUID(), "Admin"));
+      assertEquals(3, server.getRequestCount());
+    } finally {
+      server.shutdown();
+    }
+  }
+
+  /**
+   * Removing a realm role the user holds deletes it by the id their mappings name.
+   *
+   * @throws Exception if the mock server cannot be started or stopped.
+   */
+  @Test
+  void revokeRealmRole_ofAHeldRole_deletesItFromTheUsersRealmMappings() throws Exception {
     when(sslBundles.getBundle("keycloak-trust"))
         .thenThrow(new NoSuchSslBundleException("keycloak-trust", "no such bundle"));
     MockWebServer server = new MockWebServer();
@@ -913,14 +993,18 @@ class KeycloakServiceTest {
     try {
       UUID member = UUID.fromString("00000000-0000-0000-0000-0000000000c2");
       server.enqueue(jsonResponse("{\"access_token\":\"test-token\"}"));
-      server.enqueue(jsonResponse("{\"id\":\"role-admin-id\",\"name\":\"Admin\"}"));
+      server.enqueue(jsonResponse("[{\"id\":\"role-admin-id\",\"name\":\"Admin\"}]"));
       server.enqueue(new MockResponse().setResponseCode(204));
 
-      new KeycloakService(writeProperties(server), observedBuilder(), sslBundles, meterRegistry)
-          .revokeRealmRole(member, "Admin");
+      boolean removed =
+          new KeycloakService(writeProperties(server), observedBuilder(), sslBundles, meterRegistry)
+              .revokeRealmRole(member, "Admin");
 
+      assertTrue(removed);
       server.takeRequest();
-      server.takeRequest();
+      RecordedRequest held = server.takeRequest();
+      assertEquals("GET", held.getMethod());
+      assertTrue(held.getPath().endsWith("/users/" + member + "/role-mappings/realm"));
       RecordedRequest mapping = server.takeRequest();
       assertEquals("DELETE", mapping.getMethod());
       assertTrue(mapping.getPath().endsWith("/users/" + member + "/role-mappings/realm"));
@@ -930,72 +1014,28 @@ class KeycloakServiceTest {
     }
   }
 
-  /** A realm without the role fails the mapping instead of writing anything. */
+  /**
+   * Removing a realm role the user does not hold writes nothing, so a role change of a member
+   * without the marker leaves no admin event in Keycloak.
+   *
+   * @throws Exception if the mock server cannot be started or stopped.
+   */
   @Test
-  void grantRealmRole_ofAMissingRole_failsWithoutAMappingWrite() throws Exception {
+  void revokeRealmRole_ofARoleTheUserLacks_writesNothing() throws Exception {
     when(sslBundles.getBundle("keycloak-trust"))
         .thenThrow(new NoSuchSslBundleException("keycloak-trust", "no such bundle"));
     MockWebServer server = new MockWebServer();
     server.start();
     try {
       server.enqueue(jsonResponse("{\"access_token\":\"test-token\"}"));
-      server.enqueue(new MockResponse().setResponseCode(404));
+      server.enqueue(jsonResponse("[{\"id\":\"default-id\",\"name\":\"default-roles-basetool\"}]"));
 
-      KeycloakService service =
-          new KeycloakService(
-              writeProperties(server), observedBuilder(), sslBundles, meterRegistry);
+      boolean removed =
+          new KeycloakService(writeProperties(server), observedBuilder(), sslBundles, meterRegistry)
+              .revokeRealmRole(UUID.randomUUID(), "Admin");
 
-      assertThrows(
-          org.springframework.web.client.HttpClientErrorException.NotFound.class,
-          () -> service.grantRealmRole(UUID.randomUUID(), "Admin"));
+      assertFalse(removed);
       assertEquals(2, server.getRequestCount());
-    } finally {
-      server.shutdown();
-    }
-  }
-
-  /** The holders of a realm role are read page by page until a short page ends the listing. */
-  @Test
-  void realmRoleHolders_pagesThroughTheRolesUsers() throws Exception {
-    when(sslBundles.getBundle("keycloak-trust"))
-        .thenThrow(new NoSuchSslBundleException("keycloak-trust", "no such bundle"));
-    MockWebServer server = new MockWebServer();
-    server.start();
-    try {
-      KeycloakSyncProperties properties =
-          BoundProperties.bind(
-              KeycloakSyncProperties.class,
-              Map.of(
-                  "enabled",
-                  true,
-                  "admin-url",
-                  server.url("/").toString().replaceAll("/+$", ""),
-                  "realm",
-                  "basetool",
-                  "client-id",
-                  "client",
-                  "client-secret",
-                  "secret",
-                  "page-size",
-                  2));
-      UUID first = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
-      UUID second = UUID.fromString("00000000-0000-0000-0000-0000000000d2");
-      UUID third = UUID.fromString("00000000-0000-0000-0000-0000000000d3");
-      server.enqueue(jsonResponse("{\"access_token\":\"test-token\"}"));
-      server.enqueue(jsonResponse("[{\"id\":\"" + first + "\"},{\"id\":\"" + second + "\"}]"));
-      server.enqueue(jsonResponse("[{\"id\":\"" + third + "\"}]"));
-
-      Set<UUID> holders =
-          new KeycloakService(properties, observedBuilder(), sslBundles, meterRegistry)
-              .realmRoleHolders("Admin");
-
-      assertEquals(Set.of(first, second, third), holders);
-      server.takeRequest();
-      RecordedRequest page1 = server.takeRequest();
-      assertTrue(page1.getPath().contains("/admin/realms/basetool/roles/Admin/users"));
-      assertTrue(page1.getPath().contains("briefRepresentation=true"));
-      assertTrue(page1.getPath().contains("first=0"));
-      assertTrue(server.takeRequest().getPath().contains("first=2"));
     } finally {
       server.shutdown();
     }
