@@ -323,6 +323,81 @@ class JobOrderBankMoneyE2eTest {
     }
   }
 
+  /** Pays a named person out of an account position; Bank staff pick the paying custodian. */
+  @Test
+  void paysAPersonOutOfAnAccountPosition() {
+    assumeTrue(STACK.managesStack(), "requires isolated Bank and Order fixtures");
+    var seeder = new BackendSeeder();
+    var fixture = seed(seeder);
+    String writer = seeder.getUserId(WRITER, password(WRITER));
+    String depositor = seeder.registerBankHolder(STAFF, password(STAFF), writer);
+    assertEquals(
+        201,
+        seeder.bankDeposit(
+            STAFF, password(STAFF), fixture.collectionAccount(), depositor, 1_000_000));
+
+    String base = STACK.baseUrl();
+    var options = new Browser.NewContextOptions().setIgnoreHTTPSErrors(true);
+    try (var playwright = Playwright.create();
+        var browser = E2eSupport.launchBrowser(playwright, true);
+        var orderContext = browser.newContext(options);
+        var staffContext = browser.newContext(options)) {
+      var order = orderContext.newPage();
+      var staff = staffContext.newPage();
+      try {
+        E2eSupport.login(order, base, WRITER, password(WRITER));
+        E2eSupport.navigate(order, base + "/orders/create?lang=de");
+        String orderPath =
+            JobOrderMoneyE2eTest.createOrder(
+                order, base, fixture.collectionUnit(), fixture.requesterUnit(), ONE_MILLION);
+        String money = orderPath + "/money";
+        order.getByTestId("order-money-provide").click();
+        order.getByTestId("order-money-bank-purpose").selectOption("AUTHORISATION");
+        order.getByTestId("order-money-bank-account").selectOption(fixture.collectionAccount());
+        order.getByTestId("order-money-amount").fill(ONE_MILLION);
+        var funded = post(order, money + "/provisions", "order-money-save");
+        assertEquals("AUTHORISED", funded.get("state").getAsString());
+        String payee = designatePerson(order, money, "E2E Payee");
+        String position =
+            order
+                .locator("[data-testid='order-money-account-holding'][data-available='1000000']")
+                .getAttribute("data-money-account-holding");
+        assertNotNull(position);
+        order.waitForFunction(
+            "topic => window.krtLiveSync?.subscribedTopics().includes(topic)",
+            "order:" + orderPath.substring("/orders/".length()));
+
+        order.getByTestId("order-money-move").click();
+        assertThat(order.getByTestId("order-money-movement-kind")).hasValue("HANDOVER");
+        assertThat(order.getByTestId("order-money-movement-account")).hasValue(position);
+        assertThat(order.getByTestId("order-money-handover-recipient")).hasValue(payee);
+        assertThat(order.getByTestId("order-money-account-payout-hint")).isVisible();
+        assertThat(order.getByTestId("order-money-source-holder")).isHidden();
+        assertThat(order.getByTestId("order-money-movement-bank-custodian")).isHidden();
+        order.getByTestId("order-money-movement-amount").fill("300000");
+        order.getByTestId("order-money-movement-bank-justification").fill("E2E payout");
+        var payout = post(order, money + "/movements", "order-money-movement-save");
+        assertEquals("WAITING", payout.get("state").getAsString());
+        assertEquals("HANDOVER", payout.get("kind").getAsString());
+        assertEquals("KRT", payout.get("feeFunding").getAsString());
+        assertEquals(position, payout.get("accountHoldingId").getAsString());
+        assertThat(order.getByTestId("order-money-linked-attempt-payee")).hasText("An: E2E Payee");
+
+        E2eSupport.login(staff, base, STAFF, password(STAFF));
+        E2eSupport.navigate(staff, base + "/bank/requests");
+        confirm(
+            staff, pendingRequest(seeder, fixture.collectionAccount(), 300_000), fixture.holderA());
+        figure(order, "order-money-handed-over", "300.000");
+        figure(order, "order-money-holdings", "700.000");
+        assertEquals(700_000, balance(seeder, fixture.collectionAccount()));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(order, "joborder-bank-payout-order");
+        E2eSupport.dump(staff, "joborder-bank-payout-staff");
+        throw failure;
+      }
+    }
+  }
+
   private static Fixture seed(BackendSeeder seeder) {
     String tag = UUID.randomUUID().toString().substring(0, 7);
     String collectionUnit = unit(seeder, "Collection " + tag, "C" + tag);
@@ -420,6 +495,17 @@ class JobOrderBankMoneyE2eTest {
       assertThat(order.locator("[data-money-bank-recipient='" + designation + "']")).isAttached();
       return designation;
     }
+  }
+
+  private static String designatePerson(Page order, String money, String name) {
+    order.getByTestId("order-money-designate-recipient").click();
+    order.getByTestId("order-money-recipient-mode").selectOption("new");
+    order.getByTestId("order-money-recipient-choice").fill(name);
+    order.locator("li[role='option'][data-value='accountless']:visible").click();
+    String designation =
+        post(order, money + "/recipients", "order-money-recipient-save").get("id").getAsString();
+    assertThat(order.locator("[data-money-recipient='" + designation + "']")).isAttached();
+    return designation;
   }
 
   /** Pauses Bank options reads while the form responds to a money fragment update. */

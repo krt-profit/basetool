@@ -111,6 +111,19 @@ export function bankRecipients() {
     }));
 }
 
+/** @returns {{id: string, holderId: string, userId: string, label: string, active: boolean, returnable: boolean}[]} the visible person designations */
+export function orderRecipients() {
+    const rows = orderMoneyProjection()?.querySelectorAll('[data-money-recipient]') || [];
+    return Array.from(rows, (row) => ({
+        id: row.getAttribute('data-money-recipient') || '',
+        holderId: row.getAttribute('data-holder-id') || '',
+        userId: row.getAttribute('data-user-id') || '',
+        label: row.getAttribute('data-recipient-label') || '',
+        active: row.getAttribute('data-money-recipient-active') === 'true',
+        returnable: row.getAttribute('data-money-recipient-returnable') === 'true',
+    }));
+}
+
 /** @returns {{id: string, userId: string, label: string, version: number, funded: boolean}[]} order-local holders */
 export function orderHolders() {
     const rows = orderMoneyProjection()?.querySelectorAll('[data-money-holder]') || [];

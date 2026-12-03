@@ -12,7 +12,10 @@
                      recipient=${@handles.display(attempt.recipientName)},
                      depositor=${@handles.display(attempt.counterpartyName)},
                      decider=${@handles.display(attempt.decisionActorName)},
-                     kindKey=${attempt.kind == 'PURPOSE_HANDOVER' and attempt.accountHoldingId != null ? 'orders.money.bank.kind.accountHandover' : 'orders.money.bank.kind.' + attempt.kind},
+                     payout=${attempt.kind == 'HANDOVER' and attempt.accountHoldingId != null},
+                     kindKey=${payout ? 'orders.money.bank.kind.accountPayout'
+                        : attempt.kind == 'PURPOSE_HANDOVER' and attempt.accountHoldingId != null ? 'orders.money.bank.kind.accountHandover'
+                        : 'orders.money.bank.kind.' + attempt.kind},
                      resolved=${attempt.clarificationResolved == true},
                      statusKey=${resolved ? 'orders.money.bank.clarificationResolved' : 'orders.money.bank.state.' + attempt.state},
                      statusClass=${resolved or attempt.state == 'POSTED' or attempt.state == 'AUTHORISED' ? 'status-active'
@@ -30,12 +33,14 @@
                         th:text="#{orders.money.history.parties(${holder}, ${recipient}, ${actor})}"></li>
                     <li th:if="${attempt.accountHoldingId == null and recipient == null}"
                         th:text="#{orders.money.history.names(${holder}, ${actor})}"></li>
+                    <li th:if="${payout and recipient != null}" data-testid="order-money-linked-attempt-payee"
+                        th:text="#{orders.money.history.payee(${recipient})}"></li>
                     <li th:if="${attempt.accountHoldingId != null}" th:text="#{orders.money.history.recordedBy(${actor})}"></li>
                     <li th:if="${attempt.kind == 'PROVISION' and depositor != null}"
                         th:text="#{orders.money.bank.depositor(${depositor})}"></li>
                     <li th:if="${decider != null}" data-testid="order-money-linked-attempt-decider"
                         th:text="${#messages.msg('orders.money.bank.decidedBy.' + attempt.state, decider)}"></li>
-                    <li th:if="${attempt.actualPayment}" th:text="#{orders.money.bank.actualPayment}"></li>
+                    <li th:if="${attempt.actualPayment and !payout}" th:text="#{orders.money.bank.actualPayment}"></li>
                     <li th:if="${attempt.actualFee != null and attempt.actualFee != '0' and attempt.feeFunding != null}"
                         th:text="${#messages.msg('orders.money.bank.fee.' + attempt.feeFunding, @moneyFormat.exactWhole(attempt.actualFee, #locale))}"></li>
                     <li th:if="${attempt.patchLabel != null}" data-testid="order-money-linked-attempt-patch"

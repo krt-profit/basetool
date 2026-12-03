@@ -1166,7 +1166,7 @@ val testOrdersMoneyPlayerBankJs =
 val testOrdersMoneyAccountMovementJs =
   registerNodeScriptTest(
     "testOrdersMoneyAccountMovementJs",
-    "Regression tests for the Order-account route of a requester handover: with the Kartellbank it needs no holder or custodian and books the account-only transfer.",
+    "Regression tests for the Order-account route of a requester handover: it needs no holder or custodian, books a designated account as the account-only transfer and pays a person as a reported withdrawal.",
     "scripts/orders-money-account-movement.test.mjs",
     "npmSetup",
   ) {

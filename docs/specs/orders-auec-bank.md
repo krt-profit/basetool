@@ -64,7 +64,12 @@ position's account and the person as payee but no custodian. The request always 
 Bank employee other than the submitter, who selects the paying custodian at confirmation; the
 payee cannot be that custodian (ADR-0435, REQ-BANK-061). The order shows neither the custodian
 nor a custody choice, and the payout sends the payee no notice. Confirmation debits the position
-by the principal and records the net handover to that designation.
+by the principal and records the net handover to that designation. In the movement dialog, the
+handover to the requester from a funded collection position lists the active designated accounts
+and the active person designations as recipients: a designated account receives the account
+transfer, a person the payout. For a person the dialog states that Bank staff choose the paying
+custodian when they book it. The order's linked attempts and history name the payout and its
+payee and do not state a reported game payment for it.
 The same collection-account position can receive successfully authorised existing Bank funds.
 A requester-account return reverses the direction and requires debit-equivalent authority on the
 requester account. Its principal is bounded by the still-unreturned receipt from that particular
@@ -87,9 +92,10 @@ The order suggests the responsible unit's eligible collection account. An author
 can use the requesting unit's account or another eligible Bank account. The form uses the order's
 own position and designation to select the accounts for handover and return, including when the
 underlying account identifier is masked. The handover to the requester offers the order's account
-position as the money's source and prefers it while it holds money and a designated account is
-active. A handover from there to the designated account needs neither a personal holder nor a
-Bank custodian and books the account-only transfer. Suggestions contain only permitted references
+position as the money's source and prefers it while it holds money and a designated account or
+person designation is active. A handover from there to the designated account needs neither a
+personal holder nor a Bank custodian and books the account-only transfer; to a person it is the
+payout above. Suggestions contain only permitted references
 and the order's position revision. Account releases and shortages use the existing settlement
 action.
 
@@ -108,7 +114,7 @@ million provision, regardless of how many related Bank records explain it.
 - [x] Ordinary source accounts outside a selected unit are absent and refused in preview and submit. Permitted cross-unit credit destinations remain selectable and the shared order view masks Bank account identifiers outside the active context.
 - [ ] Each new operation preselects Bank handling; an earlier Bank-free choice does not silently carry forward.
 - [ ] A denied, incomplete or unavailable Bank path produces no automatic Bank-free effect and does not bypass existing-fund approvals.
-- [x] With Bank handling, a handover to the requester draws on the order's account position for a designated account without a personal holder or a custodian choice.
+- [x] With Bank handling, a handover to the requester draws on the order's account position for a designated account or a designated person without a personal holder or a custodian choice.
 
 **Enforced by:** The independent-path checkpoint runs both worked examples in
 `JobOrderMoneyIntegrationTest`. It scopes Bank account, holder, grant, request, transaction,
@@ -121,8 +127,11 @@ checks account choices, preview, submission and account visibility through HTTP 
 `JobOrderAccountPayoutIntegrationTest` runs the collection-position payout from submission to
 the second employee's confirmation, and through its rejection, order cancellation, currency wipe
 and reversal; `V480__allow_order_account_payouts.sql` admits its attempt and operation.
-`testOrdersMoneyAccountMovementJs` covers the account route of the requester handover, and
-`JobOrderBankMoneyE2eTest` delivers through it without a holder or custodian.
+`testOrdersMoneyAccountMovementJs` covers the account route of the requester handover with its
+transfer and payout terms, and `OrderMoneyAccountPayoutRenderTest` the payout's labels.
+`JobOrderBankMoneyE2eTest` delivers through the account route without a holder or custodian, and
+`JobOrderBankMoneyE2eTest.paysAPersonOutOfAnAccountPosition` runs the payout through the order
+dialog and the Bank's confirmation.
 
 ### REQ-ORDERS-070 - Existing Bank funds require debit-equivalent authority before availability
 
@@ -374,7 +383,8 @@ holdings are separate figures. A Bank account designation carries its account id
 for an actor who can currently view that account in the Bank. An account holding carries the
 account's identifier and name under the same rule, so the order shows how much of its funds lies
 on each Bank account by name; an actor who cannot view the account sees the amounts under a
-generic label.
+generic label. A designated Bank account the actor cannot view is named by its number among the
+order's designated accounts, the same in the recipient list and in the movement dialog.
 
 ### REQ-ORDERS-076 - Integration preserves access, evidence and external boundaries
 

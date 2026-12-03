@@ -23,25 +23,13 @@ import {
     bindMoneyPartyChoice,
     orderHolders,
     orderMoneyProjection,
+    orderRecipients,
     setMoneyOptions,
 } from '/js/joborder/orders-money-holders.js';
 
 /** @typedef {ReturnType<typeof orderHolders>[number]} Holder */
-/** @typedef {{id: string, holderId: string, userId: string, label: string, active: boolean, returnable: boolean}} Recipient */
+/** @typedef {ReturnType<typeof orderRecipients>[number]} Recipient */
 /** @typedef {Pick<ApiDto<'SettleJobOrderMoneyDto'>, 'destinationHolderId' | 'destinationVersion' | 'destinationUserId' | 'destinationName'>} Destination */
-
-/** @returns {Recipient[]} the visible requester designations */
-function recipients() {
-    const rows = orderMoneyProjection()?.querySelectorAll('[data-money-recipient]') || [];
-    return Array.from(rows, (row) => ({
-        id: row.getAttribute('data-money-recipient') || '',
-        holderId: row.getAttribute('data-holder-id') || '',
-        userId: row.getAttribute('data-user-id') || '',
-        label: row.getAttribute('data-recipient-label') || '',
-        active: row.getAttribute('data-money-recipient-active') === 'true',
-        returnable: row.getAttribute('data-money-recipient-returnable') === 'true',
-    }));
-}
 
 /**
  * Enables only the fields relevant to the selected purpose.
@@ -111,7 +99,7 @@ export function bindMovementParties(form, purpose, url, self, usesBank, canRetur
     const canSpend = () => moveForOthers() || selectedSource()?.userId === self;
     const ownsHolding = () => orderHolders().some(({ userId }) => userId === self);
     const returnableDesignations = () => {
-        const people = recipients().filter(
+        const people = orderRecipients().filter(
             (row) =>
                 row.returnable && (moveForOthers() || requesterReturn() || row.userId === self),
         );
@@ -138,7 +126,7 @@ export function bindMovementParties(form, purpose, url, self, usesBank, canRetur
 
     const sync = () => {
         const holders = orderHolders();
-        const designations = recipients();
+        const designations = orderRecipients();
         const returnable = returning() ? returnableDesignations() : [];
         if (returning()) {
             setMoneyOptions(recipient, returnable);
@@ -266,7 +254,7 @@ export function bindMovementParties(form, purpose, url, self, usesBank, canRetur
         returnFeeAuthority: () =>
             moveForOthers() ||
             requesterReturn() ||
-            recipients().some((row) => row.id === recipient.value && row.userId === self),
+            orderRecipients().some((row) => row.id === recipient.value && row.userId === self),
         setSource(/** @type {string} */ id) {
             source.value = id;
         },

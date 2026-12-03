@@ -21,6 +21,7 @@ import {
     bankRecipients,
     fundedHolders,
     orderMoneyProjection,
+    orderRecipients,
     setMoneyOptions,
 } from '/js/joborder/orders-money-holders.js';
 import { showMovementField } from '/js/joborder/orders-money-movement-parties.js';
@@ -37,6 +38,21 @@ function accountHoldings() {
         version: Number(row.getAttribute('data-version') || 0),
         available: row.getAttribute('data-available') || '0',
     }));
+}
+
+/** @returns {boolean} whether any order position has money that is not bound */
+function hasAvailableHolding() {
+    return accountHoldings().some(({ available }) => available !== '0');
+}
+
+/** @returns {{id: string, label: string}[]} the active person designations a payout can reach */
+function payees() {
+    return orderRecipients().filter(({ active }) => active);
+}
+
+/** @returns {{id: string, label: string}[]} the active designations a handover from a position reaches */
+function handoverDestinations() {
+    return [...bankRecipients().filter(({ active }) => active), ...payees()];
 }
 
 function accountReturns() {
@@ -61,11 +77,13 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
     const recipient = form.elements.namedItem('recipientId');
     const sourceType = form.elements.namedItem('sourceType');
     const justification = form.elements.namedItem('bankJustification');
+    const payoutHint = form.querySelector('[data-money-account-payout-hint]');
     if (
         !(account instanceof HTMLSelectElement) ||
         !(recipient instanceof HTMLSelectElement) ||
         !(sourceType instanceof HTMLSelectElement) ||
-        !(justification instanceof HTMLInputElement)
+        !(justification instanceof HTMLInputElement) ||
+        !(payoutHint instanceof HTMLElement)
     ) {
         throw new Error('The Order account movement controls are missing');
     }
@@ -76,14 +94,13 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         return (
             data?.canRecordSettlement === 'true' &&
             data.canMaintainHolders === 'true' &&
-            accountHoldings().some(({ available }) => available !== '0')
+            hasAvailableHolding()
         );
     };
     const canReturn = () => accountReturns().some(({ available }) => available !== '0');
-    const canHandOver = () =>
-        accountHoldings().some(({ available }) => available !== '0') &&
-        bankRecipients().some(({ active }) => active);
+    const canHandOver = () => hasAvailableHolding() && handoverDestinations().length > 0;
     const handover = () => kind.value === 'HANDOVER';
+    const paysPerson = () => handover() && payees().some(({ id }) => id === recipient.value);
     const relevant = () => adjusting() || (usesBank() && (returning() || handover()));
     const active = () => relevant() && sourceType.value === 'account';
     let currentPurpose = '';
@@ -114,6 +131,7 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         );
         const enabled = active();
         showMovementField(account, enabled);
+        payoutHint.hidden = true;
         if (!enabled) return;
         showMovementField(justification, !adjusting());
         const returns = accountReturns();
@@ -126,20 +144,21 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         if (suggest && !account.value && eligible.length === 1) account.value = eligible[0].id;
         showMovementField(recipient, !adjusting());
         if (!adjusting()) {
-            const options = bankRecipients().filter(({ id, active }) =>
-                returning()
-                    ? returns.some(
+            const options = returning()
+                ? bankRecipients().filter(({ id }) =>
+                      returns.some(
                           (entry) =>
                               entry.account === account.value &&
                               entry.recipient === id &&
                               entry.available !== '0',
-                      )
-                    : active,
-            );
+                      ),
+                  )
+                : handoverDestinations();
             setMoneyOptions(recipient, options);
             if (suggest && !recipient.value && options.length === 1)
                 recipient.value = options[0].id;
         }
+        payoutHint.hidden = !paysPerson();
     };
 
     /**
@@ -165,6 +184,7 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
             };
         }
         if (!recipient.value) return null;
+        const payout = paysPerson();
         /** @type {Pick<ApiDto<'MoveJobOrderMoneyDto'>, 'amount' | 'recipientId' | 'targetVersion' | 'bankHandling' | 'bank'>} */
         const terms = {
             amount,
@@ -172,9 +192,9 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
             targetVersion: Number(orderMoneyProjection()?.dataset.targetVersion || 0),
             bankHandling: true,
             bank: {
-                type: 'TRANSFER',
+                type: payout ? 'WITHDRAWAL' : 'TRANSFER',
                 accountOnly: true,
-                paymentReported: false,
+                paymentReported: payout,
                 ...(justification.value.trim()
                     ? { justification: justification.value.trim() }
                     : {}),
@@ -191,9 +211,12 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
                 },
             };
         }
-        // A requester handover from the Order's account is the fee-free account-only transfer
-        // that the backend books as a same-purpose handover (REQ-ORDERS-069).
-        return { command: 'movements', terms: { ...terms, ...source, kind: 'PURPOSE_HANDOVER' } };
+        // From the Order's account a person is paid through the requester handover, while a
+        // designated account receives the fee-free same-purpose transfer (REQ-ORDERS-069).
+        return {
+            command: 'movements',
+            terms: { ...terms, ...source, kind: payout ? 'HANDOVER' : 'PURPOSE_HANDOVER' },
+        };
     };
 
     /** @param {MovementDraft} draft the refused account effect */

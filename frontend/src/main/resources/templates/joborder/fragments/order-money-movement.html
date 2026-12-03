@@ -61,6 +61,8 @@
                 <select id="order-money-handover-recipient" name="recipientId" data-testid="order-money-handover-recipient" required disabled>
                     <option value="" th:text="#{orders.create.select}"></option>
                 </select>
+                <p class="form-hint" data-money-account-payout-hint data-testid="order-money-account-payout-hint" hidden
+                   th:text="#{orders.money.movement.accountPayout.hint}"></p>
             </div>
             <div class="form-group" hidden>
                 <label for="order-money-destination-number" th:text="#{orders.money.movement.destinationNumber}"></label>
