@@ -179,7 +179,7 @@ class JobOrderMoneyE2eTest {
         assertEquals(GROUPED_AMOUNT, shownAmount(amount));
         assertEquals(AMOUNT, amount.evaluate("field => field.value"));
         assertEquals(AMOUNT, amount.evaluate("field => new FormData(field.form).get(field.name)"));
-        page.getByTestId("order-money-bank-free").check();
+        E2eSupport.chooseSegment(page.getByTestId("order-money-bank-free"));
         page.getByTestId("order-money-save").click();
         assertThat(page.getByTestId("order-money-unknown")).isVisible();
 
@@ -260,7 +260,7 @@ class JobOrderMoneyE2eTest {
       String holder = "E2E Accountless " + suffix;
       writer.getByTestId("order-money-provide").click();
       assertThat(writer.getByTestId("order-money-bank")).isChecked();
-      writer.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       writer.getByTestId("order-money-holder-mode").selectOption("new");
       writer.getByTestId("order-money-holder-choice").fill(holder);
       writer.locator("li[role='option'][data-value='accountless']").click();
@@ -355,7 +355,7 @@ class JobOrderMoneyE2eTest {
 
       writer.getByTestId("order-money-provide").click();
       assertThat(writer.getByTestId("order-money-bank")).isChecked();
-      writer.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       writer.getByTestId("order-money-holder-mode").selectOption("new");
       writer.getByTestId("order-money-amount").fill("25");
       var account = writer.getByTestId("order-money-holder-choice");
@@ -385,7 +385,7 @@ class JobOrderMoneyE2eTest {
 
       writer.getByTestId("order-money-provide").click();
       assertThat(writer.getByTestId("order-money-bank")).isChecked();
-      writer.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       writer.getByTestId("order-money-holder-mode").selectOption("new");
       writer.getByTestId("order-money-holder-choice").fill(memberName);
       writer.locator("li[role='option'][data-value='accountless']").click();
@@ -400,7 +400,7 @@ class JobOrderMoneyE2eTest {
 
       writer.getByTestId("order-money-provide").click();
       assertThat(writer.getByTestId("order-money-bank")).isChecked();
-      writer.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       writer.getByTestId("order-money-holder-mode").selectOption("existing");
       var existing = writer.getByTestId("order-money-existing-holder");
       assertThat(existing.locator("option[value='" + holderId + "']")).hasText(memberName);
@@ -530,7 +530,7 @@ class JobOrderMoneyE2eTest {
 
       page.getByTestId("order-money-provide").click();
       assertThat(page.getByTestId("order-money-bank")).isChecked();
-      page.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(page.getByTestId("order-money-bank-free"));
       page.getByTestId("order-money-holder-mode").selectOption("new");
       chooseAccountless(page, "order-money-holder-choice", "Second holder");
       page.getByTestId("order-money-amount").fill("6");
@@ -647,12 +647,12 @@ class JobOrderMoneyE2eTest {
       assertThat(writer.getByTestId("order-money-bank")).isChecked();
       writer.getByTestId("order-money-amount").fill("4");
       assertThat(writer.getByTestId("order-money-save")).isDisabled();
-      writer.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       String firstHolder =
           json(awaitPost(writer, provisions, "order-money-save")).get("holderId").getAsString();
       writer.getByTestId("order-money-provide").click();
       assertThat(writer.getByTestId("order-money-bank")).isChecked();
-      writer.getByTestId("order-money-bank-free").check();
+      E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       writer.getByTestId("order-money-holder-mode").selectOption("new");
       chooseAccountless(writer, "order-money-holder-choice", "Accountless " + tag);
       writer.getByTestId("order-money-amount").fill("6");
@@ -800,7 +800,7 @@ class JobOrderMoneyE2eTest {
     page.getByTestId("order-money-move").click();
     if (!"REASSIGNMENT".equals(kind)) {
       assertThat(page.getByTestId("order-money-movement-bank")).isChecked();
-      page.getByTestId("order-money-movement-bank-free").check();
+      E2eSupport.chooseSegment(page.getByTestId("order-money-movement-bank-free"));
     }
     fillMovement(page, kind, source, amount);
   }
@@ -818,7 +818,7 @@ class JobOrderMoneyE2eTest {
 
   private static void fillHandover(Page page, String source, String recipient, String amount) {
     assertThat(page.getByTestId("order-money-movement-bank")).isChecked();
-    page.getByTestId("order-money-movement-bank-free").check();
+    E2eSupport.chooseSegment(page.getByTestId("order-money-movement-bank-free"));
     fillMovement(page, "HANDOVER", source, amount);
     page.getByTestId("order-money-handover-recipient").selectOption(recipient);
   }
@@ -1054,7 +1054,7 @@ class JobOrderMoneyE2eTest {
   private static void prepareSelfProvision(Page page, String amount) {
     page.getByTestId("order-money-provide").click();
     page.getByTestId("order-money-amount").fill(amount);
-    page.getByTestId("order-money-bank-free").check();
+    E2eSupport.chooseSegment(page.getByTestId("order-money-bank-free"));
   }
 
   private static Object shownAmount(Locator input) {

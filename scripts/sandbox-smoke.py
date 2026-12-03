@@ -11,7 +11,8 @@ contract. With `--conformance` it also sends every change-set conformance fixtur
 one, which must be refused. With `--proof-limit` it finally sends fresh proofs until the member's
 cap answers `429 DPOP_PROOF_LIMIT`. With `--job-orders`, signed in as `sandbox-logistician`, it
 reads only the job-order snapshot and create options and checks them against the seed; `--selftest`
-runs those checks on the conformance examples without a sandbox. The login and the calls are
+runs those checks on the conformance examples, and checks that the Exchange contract has a route
+for every change-set fixture folder, without a sandbox. The login and the calls are
 `scripts/sandbox_client.py`, which signs with the DPoP reference in `docs/exchange/dpop-reference`,
 standard library only.
 """
@@ -45,6 +46,12 @@ AUEC_ORDER = "5a4d0000-0000-4000-8000-000000002204"
 CLOSED_ORDER = "5a4d0000-0000-4000-8000-000000002205"
 # aUEC the seed hands over to sandbox-logistician on AUEC_ORDER.
 SEEDED_HANDOVER = 100000
+EXAMPLES = ROOT / "docs" / "exchange" / "examples" / "v1"
+EXCHANGE_CONTRACT = (
+    ROOT / "ingest" / "src" / "main" / "resources" / "api" / "exchange-v1.openapi.json"
+)
+# A change route's request body is `$ref`ed as `<schema host>/change-set.schema.json#/$defs/<kind>`.
+CHANGE_SET_DEFS = "change-set.schema.json#/$defs/"
 
 
 class Smoke:
@@ -409,23 +416,15 @@ class Smoke:
 
     def conformance(self) -> None:
         """Sends the change-set fixtures: valid ones as dry runs, invalid ones to be refused."""
-        examples = ROOT / "docs" / "exchange" / "examples" / "v1"
-        routes = {
-            "blueprintChangeSet": "/exchange/v1/me/blueprints/changes",
-            "stockChangeSet": "/exchange/v1/me/stock/changes",
-            "shipChangeSet": "/exchange/v1/me/ships/changes",
-            "refineryOrderChangeSet": "/exchange/v1/me/refinery-orders/changes",
-            "orgStockChangeSet": "/exchange/v1/org-stock/changes",
-        }
-        for folder in sorted(examples.glob("change-set--*")):
-            kind = folder.name.split("--", 1)[1]
-            if kind not in routes:
-                self.step(
-                    f"fixture folder {folder.name} has a route",
-                    False,
-                    f"add {kind} to the routes of scripts/sandbox-smoke.py",
-                )
-            path = routes[kind]
+        routes = change_set_routes()
+        unrouted = unrouted_fixture_folders(routes)
+        self.step(
+            "every change-set fixture folder has a route in the Exchange contract",
+            not unrouted,
+            ", ".join(unrouted),
+        )
+        for folder in sorted(EXAMPLES.glob("change-set--*")):
+            path = routes[folder.name.split("--", 1)[1]]
             for fixture in sorted((folder / "valid").glob("*.json")):
                 body = json.loads(fixture.read_text(encoding="utf-8"))
                 body["dryRun"] = True
@@ -443,6 +442,39 @@ class Smoke:
                     status in (400, 413),
                     f"{status} {json.dumps(answer)[:300]}",
                 )
+
+
+def change_set_routes() -> dict[str, str]:
+    """Maps each change-set kind to the Exchange path that takes it, read from the v1 contract.
+
+    Returns:
+        the path of every POST whose JSON request body is a `$defs` entry of the change-set schema,
+        keyed by the entry's name.
+    """
+    contract = json.loads(EXCHANGE_CONTRACT.read_text(encoding="utf-8"))
+    routes = {}
+    for path, operations in contract["paths"].items():
+        body = operations.get("post", {}).get("requestBody", {})
+        ref = body.get("content", {}).get("application/json", {}).get("schema", {}).get("$ref", "")
+        if CHANGE_SET_DEFS in ref:
+            routes[ref.split(CHANGE_SET_DEFS, 1)[1]] = path
+    return routes
+
+
+def unrouted_fixture_folders(routes: dict[str, str]) -> list[str]:
+    """Names the change-set fixture folders whose kind no route takes.
+
+    Args:
+        routes: the Exchange path of each change-set kind.
+
+    Returns:
+        the name of each `change-set--<kind>` folder of the conformance examples without a route.
+    """
+    return [
+        folder.name
+        for folder in sorted(EXAMPLES.glob("change-set--*"))
+        if folder.name.split("--", 1)[1] not in routes
+    ]
 
 
 def job_order_problems(orders: list[dict]) -> list[str]:
@@ -526,18 +558,18 @@ def names_only(problems: list[str], named: str | None) -> bool:
 
 
 def selftest() -> int:
-    """Runs the job-order seed checks on the documented answer shapes, without a sandbox.
+    """Runs the job-order seed checks and the change-set route check, without a sandbox.
 
     The seeded snapshot and create options are built from the valid conformance examples of
-    `docs/exchange/examples/v1` with the seed's ids, so a renamed field fails here first. Each
-    changed case must name exactly its one difference.
+    `docs/exchange/examples/v1` with the seed's ids, so a renamed field fails here first. Every
+    change-set fixture folder must have a route in the Exchange contract, so a new kind fails here
+    before `--conformance` sends it. Each changed case must name exactly its one difference.
 
     Returns:
         0 when every case passed, 1 otherwise.
     """
-    examples = ROOT / "docs" / "exchange" / "examples" / "v1"
     page = json.loads(
-        (examples / "page--jobOrderPage" / "valid" / "snapshot.json").read_text(encoding="utf-8")
+        (EXAMPLES / "page--jobOrderPage" / "valid" / "snapshot.json").read_text(encoding="utf-8")
     )
     template = {order["kind"]: order for order in page["items"]}
     seeded = [
@@ -557,7 +589,7 @@ def selftest() -> int:
     ]
     material, item, auec, closed = seeded
     options = json.loads(
-        (examples / "job-order-create-options" / "valid" / "logistician.json").read_text(
+        (EXAMPLES / "job-order-create-options" / "valid" / "logistician.json").read_text(
             encoding="utf-8"
         )
     )
@@ -570,6 +602,8 @@ def selftest() -> int:
         responsibleUnits=[profit, squadron],
         suggestedResponsible=SANDBOX_PROFIT,
     )
+    routes = change_set_routes()
+    without_ships = {kind: path for kind, path in routes.items() if kind != "shipChangeSet"}
     cases = [
         ("the seeded snapshot passes", job_order_problems(seeded), None),
         ("a missing order is named", job_order_problems([item, auec, closed]), MATERIAL_ORDER),
@@ -608,6 +642,12 @@ def selftest() -> int:
             "switched-off writes are named",
             create_option_problems(dict(offered, writesEnabled=False)),
             "writes",
+        ),
+        ("every change-set fixture folder has a route", unrouted_fixture_folders(routes), None),
+        (
+            "a change-set fixture folder without a route is named",
+            unrouted_fixture_folders(without_ships),
+            "change-set--shipChangeSet",
         ),
     ]
     failures = [
@@ -662,7 +702,8 @@ def main() -> int:
     parser.add_argument(
         "--selftest",
         action="store_true",
-        help="check the job-order seed checks on the conformance examples, without a sandbox",
+        help="check the job-order seed checks on the conformance examples and that every "
+        "change-set fixture folder has a route, without a sandbox",
     )
     args = parser.parse_args()
     if args.selftest:

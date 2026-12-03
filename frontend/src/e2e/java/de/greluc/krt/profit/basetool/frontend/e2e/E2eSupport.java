@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -47,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Shared helpers for the E2E suite: launching the configured browser (Chromium / Firefox / WebKit),
@@ -428,6 +430,20 @@ final class E2eSupport {
         .locator("li[role='option'][data-value='" + value + "']")
         .first()
         .click();
+  }
+
+  /**
+   * Chooses a radio of a {@code krt-segmented} control by clicking the segment label that holds it
+   * and asserts the radio checked.
+   *
+   * <p>The control's radios take no pointer events, so a user picks a segment through its label;
+   * {@link Locator#check()} on the radio itself never reaches it.
+   *
+   * @param radio the radio input inside a {@code label.krt-segmented__item}
+   */
+  static void chooseSegment(@NotNull Locator radio) {
+    radio.locator("xpath=ancestor::label[1]").click();
+    assertThat(radio).isChecked();
   }
 
   /**

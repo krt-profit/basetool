@@ -2642,7 +2642,10 @@ admin suspension), `ExchangeSyncE2eTest` (corpus round trip, confirmed mass chan
       against the seed. Because that job runs only after a merge, `repo-lint.yml` loads
       `sandbox-smoke.py` and `sandbox-load.py` with `--help` on every pull request, so a script
       that no longer imports fails before the merge, and runs `sandbox-smoke.py --selftest`, which
-      checks the job-order seed checks on the conformance examples. Both take the DPoP reference's keys from `scripts/sandbox_client.py`,
+      checks the job-order seed checks on the conformance examples and that every
+      `change-set--<kind>` fixture folder has a route: `--conformance` reads each kind's path from
+      the POST of `ingest/…/exchange-v1.openapi.json` whose body is that `$defs` entry of the
+      change-set schema. Both take the DPoP reference's keys from `scripts/sandbox_client.py`,
       the one module that puts the reference on `sys.path`.*
 - [x] The E2E stack with the sandbox Keycloak and the ingest gateway, and the exchange round trip on
       it. *`E2eStackExtension`, `docker-compose.e2e.yml`, `ExchangeRoundTripE2eTest`, the
