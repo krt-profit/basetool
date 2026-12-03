@@ -86,8 +86,12 @@ selection and Bank staff authority follow their own Bank rules.
 The order suggests the responsible unit's eligible collection account. An authorised designation
 can use the requesting unit's account or another eligible Bank account. The form uses the order's
 own position and designation to select the accounts for handover and return, including when the
-underlying account identifier is masked. Suggestions contain only permitted references and the
-order's position revision. Account releases and shortages use the existing settlement action.
+underlying account identifier is masked. The handover to the requester offers the order's account
+position as the money's source and prefers it while it holds money and a designated account is
+active. A handover from there to the designated account needs neither a personal holder nor a
+Bank custodian and books the account-only transfer. Suggestions contain only permitted references
+and the order's position revision. Account releases and shortages use the existing settlement
+action.
 
 Entering or leaving the Bank does not repeat an already recorded provision or unit contribution.
 Four million newly contributed and six million first provided from existing Bank funds is ten
@@ -104,6 +108,7 @@ million provision, regardless of how many related Bank records explain it.
 - [x] Ordinary source accounts outside a selected unit are absent and refused in preview and submit. Permitted cross-unit credit destinations remain selectable and the shared order view masks Bank account identifiers outside the active context.
 - [ ] Each new operation preselects Bank handling; an earlier Bank-free choice does not silently carry forward.
 - [ ] A denied, incomplete or unavailable Bank path produces no automatic Bank-free effect and does not bypass existing-fund approvals.
+- [x] With Bank handling, a handover to the requester draws on the order's account position for a designated account without a personal holder or a custodian choice.
 
 **Enforced by:** The independent-path checkpoint runs both worked examples in
 `JobOrderMoneyIntegrationTest`. It scopes Bank account, holder, grant, request, transaction,
@@ -116,6 +121,8 @@ checks account choices, preview, submission and account visibility through HTTP 
 `JobOrderAccountPayoutIntegrationTest` runs the collection-position payout from submission to
 the second employee's confirmation, and through its rejection, order cancellation, currency wipe
 and reversal; `V480__allow_order_account_payouts.sql` admits its attempt and operation.
+`testOrdersMoneyAccountMovementJs` covers the account route of the requester handover, and
+`JobOrderBankMoneyE2eTest` delivers through it without a holder or custodian.
 
 ### REQ-ORDERS-070 - Existing Bank funds require debit-equivalent authority before availability
 
