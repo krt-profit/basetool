@@ -64,7 +64,11 @@ position's account and the person as payee but no custodian. The request always 
 Bank employee other than the submitter, who selects the paying custodian at confirmation; the
 payee cannot be that custodian (ADR-0435, REQ-BANK-061). The order shows neither the custodian
 nor a custody choice, and the payout sends the payee no notice. Confirmation debits the position
-by the principal and records the net handover to that designation.
+by the principal and records the net handover to that designation. The movement dialog offers the
+payout as the requester handover from a funded collection position, lists only active person
+designations as payees and states that Bank staff choose the paying custodian when they book it.
+The order's linked attempts and history name the payout and its payee and do not state a reported
+game payment for it.
 The same collection-account position can receive successfully authorised existing Bank funds.
 A requester-account return reverses the direction and requires debit-equivalent authority on the
 requester account. Its principal is bounded by the still-unreturned receipt from that particular
@@ -116,6 +120,10 @@ checks account choices, preview, submission and account visibility through HTTP 
 `JobOrderAccountPayoutIntegrationTest` runs the collection-position payout from submission to
 the second employee's confirmation, and through its rejection, order cancellation, currency wipe
 and reversal; `V480__allow_order_account_payouts.sql` admits its attempt and operation.
+`orders-money-account-movement.test.mjs` checks the dialog's payout terms and choices,
+`OrderMoneyAccountPayoutRenderTest` its labels, and
+`JobOrderBankMoneyE2eTest.paysAPersonOutOfAnAccountPosition` the payout through the order dialog
+and the Bank's confirmation.
 
 ### REQ-ORDERS-070 - Existing Bank funds require debit-equivalent authority before availability
 
@@ -367,7 +375,8 @@ holdings are separate figures. A Bank account designation carries its account id
 for an actor who can currently view that account in the Bank. An account holding carries the
 account's identifier and name under the same rule, so the order shows how much of its funds lies
 on each Bank account by name; an actor who cannot view the account sees the amounts under a
-generic label.
+generic label. A designated Bank account the actor cannot view is named by its number among the
+order's designated accounts, the same in the recipient list and in the movement dialog.
 
 ### REQ-ORDERS-076 - Integration preserves access, evidence and external boundaries
 

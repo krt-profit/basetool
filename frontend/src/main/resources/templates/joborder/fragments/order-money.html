@@ -109,7 +109,8 @@
             <ul th:if="${money.recipients.?[active].size() > 0}" class="od-ledger">
                 <li class="od-ledger__row" th:each="recipient : ${money.recipients}" th:if="${recipient.active}"
                     th:with="name=${@handles.display(recipient.name) ?: #messages.msg('orders.money.nameUnavailable')},
-                             shown=${recipient.bankDestination ? (recipient.bankAccountName ?: #messages.msg('orders.money.recipient.bankDestination')) : name},
+                             shown=${recipient.bankDestination ? (recipient.bankAccountName ?: #messages.msg('orders.money.bank.designationLabel',
+                               money.recipients.?[bankDestination].indexOf(recipient) + 1)) : name},
                              label=${recipient.bankDestination or recipient.userId != null ? shown :
                                #messages.msg('orders.money.holder.accountlessLabel', name)}"
                     th:data-money-recipient="${recipient.bankDestination ? null : recipient.id}" th:data-holder-id="${recipient.holderId}"
@@ -193,9 +194,14 @@
                             </ul>
                         </th:block>
                         <th:block th:if="${entry.kind != 'PROVISION' and entry.kind != 'CORRECTION'}"
-                                  th:with="kindKey=${entry.kind == 'PURPOSE_HANDOVER' and entry.accountHoldingId != null ? 'orders.money.history.accountHandover' : 'orders.money.history.' + entry.kind}">
+                                  th:with="payout=${entry.kind == 'HANDOVER' and entry.accountHoldingId != null},
+                                           kindKey=${payout ? 'orders.money.history.accountPayout'
+                                             : entry.kind == 'PURPOSE_HANDOVER' and entry.accountHoldingId != null ? 'orders.money.history.accountHandover'
+                                             : 'orders.money.history.' + entry.kind}">
                             <strong class="od-ledger__title" th:text="${#messages.msg(kindKey, principal)}"></strong>
                             <ul class="od-ledger__facts">
+                                <li th:if="${payout and entry.recipientName != null}" data-testid="order-money-history-payee"
+                                    th:text="#{orders.money.history.payee(${@handles.display(entry.recipientName) ?: #messages.msg('orders.money.nameUnavailable')})}"></li>
                                 <li th:if="${entry.accountHoldingId == null and entry.recipientName != null}" th:text="#{orders.money.history.parties(${holder},
                                     ${@handles.display(entry.recipientName) ?: #messages.msg('orders.money.nameUnavailable')}, ${actor})}"></li>
                                 <li th:if="${entry.accountHoldingId == null and entry.recipientName == null and entry.patchLabel == null}"

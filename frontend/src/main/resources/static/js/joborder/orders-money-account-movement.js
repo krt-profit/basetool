@@ -21,6 +21,7 @@ import {
     bankRecipients,
     fundedHolders,
     orderMoneyProjection,
+    orderRecipients,
     setMoneyOptions,
 } from '/js/joborder/orders-money-holders.js';
 import { showMovementField } from '/js/joborder/orders-money-movement-parties.js';
@@ -37,6 +38,16 @@ function accountHoldings() {
         version: Number(row.getAttribute('data-version') || 0),
         available: row.getAttribute('data-available') || '0',
     }));
+}
+
+/** @returns {boolean} whether any order position has money that is not bound */
+function hasAvailableHolding() {
+    return accountHoldings().some(({ available }) => available !== '0');
+}
+
+/** @returns {{id: string, label: string}[]} the active person designations a payout can reach */
+function payees() {
+    return orderRecipients().filter(({ active }) => active);
 }
 
 function accountReturns() {
@@ -61,11 +72,13 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
     const recipient = form.elements.namedItem('recipientId');
     const sourceType = form.elements.namedItem('sourceType');
     const justification = form.elements.namedItem('bankJustification');
+    const payoutHint = form.querySelector('[data-money-account-payout-hint]');
     if (
         !(account instanceof HTMLSelectElement) ||
         !(recipient instanceof HTMLSelectElement) ||
         !(sourceType instanceof HTMLSelectElement) ||
-        !(justification instanceof HTMLInputElement)
+        !(justification instanceof HTMLInputElement) ||
+        !(payoutHint instanceof HTMLElement)
     ) {
         throw new Error('The Order account movement controls are missing');
     }
@@ -76,27 +89,32 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         return (
             data?.canRecordSettlement === 'true' &&
             data.canMaintainHolders === 'true' &&
-            accountHoldings().some(({ available }) => available !== '0')
+            hasAvailableHolding()
         );
     };
     const canReturn = () => accountReturns().some(({ available }) => available !== '0');
-    const canHandOver = () =>
-        accountHoldings().some(({ available }) => available !== '0') &&
-        bankRecipients().some(({ active }) => active);
+    const canHandOver = () => hasAvailableHolding() && bankRecipients().some(({ active }) => active);
+    const canPayOut = () => hasAvailableHolding() && payees().length > 0;
     const handover = () => kind.value === 'PURPOSE_HANDOVER';
-    const relevant = () => adjusting() || (usesBank() && (returning() || handover()));
+    const paying = () => kind.value === 'HANDOVER';
+    const relevant = () =>
+        adjusting() || (usesBank() && (returning() || handover() || paying()));
     const active = () => relevant() && sourceType.value === 'account';
-    const handoverOption = kind.querySelector('option[value="PURPOSE_HANDOVER"]');
+    const accountPurposes = [
+        { value: 'PURPOSE_HANDOVER', selected: handover, possible: canHandOver },
+        { value: 'HANDOVER', selected: paying, possible: canPayOut },
+    ];
     let currentPurpose = '';
 
-    /** Names the same-purpose handover after the booking it currently selects. */
-    const labelHandover = () => {
-        if (!(handoverOption instanceof HTMLOptionElement)) return;
-        const toAccount = handover() ? active() : usesBank() && canHandOver();
-        handoverOption.textContent =
-            (toAccount
-                ? handoverOption.dataset.accountLabel
-                : handoverOption.dataset.holderLabel) || '';
+    /** Names each purpose an order position can carry after the booking it currently selects. */
+    const labelAccountPurposes = () => {
+        for (const { value, selected, possible } of accountPurposes) {
+            const option = kind.querySelector(`option[value="${value}"]`);
+            if (!(option instanceof HTMLOptionElement)) continue;
+            const fromAccount = selected() ? active() : usesBank() && possible();
+            option.textContent =
+                (fromAccount ? option.dataset.accountLabel : option.dataset.holderLabel) || '';
+        }
     };
 
     /** @param {boolean} [fresh] whether a newly opened action resets its account choice */
@@ -107,18 +125,22 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
             ? canAdjust() && fundedHolders().length === 0
             : returning()
               ? canReturn()
-              : handover() && canHandOver();
+              : handover()
+                ? canHandOver()
+                : paying() && canPayOut();
         sourceType.value = preferAccount ? 'account' : 'player';
     };
 
     /** @param {boolean} [suggest] whether to select the sole eligible option on initial open */
     const sync = (suggest = false) => {
-        labelHandover();
+        labelAccountPurposes();
         const accountAvailable = adjusting()
             ? canAdjust()
             : returning()
               ? canReturn()
-              : canHandOver();
+              : paying()
+                ? canPayOut()
+                : canHandOver();
         const playerAvailable = returning() ? canReturnToPlayer() : fundedHolders().length > 0;
         showMovementField(
             sourceType,
@@ -126,6 +148,7 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         );
         const enabled = active();
         showMovementField(account, enabled);
+        payoutHint.hidden = !enabled || !paying();
         if (!enabled) return;
         showMovementField(justification, !adjusting());
         const returns = accountReturns();
@@ -138,16 +161,18 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         if (suggest && !account.value && eligible.length === 1) account.value = eligible[0].id;
         showMovementField(recipient, !adjusting());
         if (!adjusting()) {
-            const options = bankRecipients().filter(({ id, active }) =>
-                returning()
-                    ? returns.some(
-                          (entry) =>
-                              entry.account === account.value &&
-                              entry.recipient === id &&
-                              entry.available !== '0',
-                      )
-                    : active,
-            );
+            const options = paying()
+                ? payees()
+                : bankRecipients().filter(({ id, active }) =>
+                      returning()
+                          ? returns.some(
+                                (entry) =>
+                                    entry.account === account.value &&
+                                    entry.recipient === id &&
+                                    entry.available !== '0',
+                            )
+                          : active,
+                  );
             setMoneyOptions(recipient, options);
             if (suggest && !recipient.value && options.length === 1)
                 recipient.value = options[0].id;
@@ -177,6 +202,7 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
             };
         }
         if (!recipient.value) return null;
+        const payout = paying();
         /** @type {Pick<ApiDto<'MoveJobOrderMoneyDto'>, 'amount' | 'recipientId' | 'targetVersion' | 'bankHandling' | 'bank'>} */
         const terms = {
             amount,
@@ -184,9 +210,9 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
             targetVersion: Number(orderMoneyProjection()?.dataset.targetVersion || 0),
             bankHandling: true,
             bank: {
-                type: 'TRANSFER',
+                type: payout ? 'WITHDRAWAL' : 'TRANSFER',
                 accountOnly: true,
-                paymentReported: false,
+                paymentReported: payout,
                 ...(justification.value.trim()
                     ? { justification: justification.value.trim() }
                     : {}),
@@ -203,7 +229,10 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
                 },
             };
         }
-        return { command: 'movements', terms: { ...terms, ...source, kind: 'PURPOSE_HANDOVER' } };
+        return {
+            command: 'movements',
+            terms: { ...terms, ...source, kind: payout ? 'HANDOVER' : 'PURPOSE_HANDOVER' },
+        };
     };
 
     /** @param {MovementDraft} draft the refused account effect */
@@ -237,6 +266,7 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
         adjusting,
         canAdjust,
         canHandOver,
+        canPayOut,
         canReturn,
         refreshPurpose,
         sync,

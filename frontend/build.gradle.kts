@@ -1163,6 +1163,21 @@ val testOrdersMoneyPlayerBankJs =
     )
   }
 
+val testOrdersMoneyAccountMovementJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyAccountMovementJs",
+    "Regression tests for movements from an order's Bank account position: a handover to a person is a reported withdrawal without a custodian, a handover to a designated account stays a transfer.",
+    "scripts/orders-money-account-movement.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-money-account-movement.js",
+      ),
+    )
+  }
+
 val testBankConfirmModalJs =
   registerNodeScriptTest(
     "testBankConfirmModalJs",
@@ -1644,6 +1659,7 @@ tasks.named("check").configure {
     testHomeLocationJs,
     testOrdersMoneyBankJs,
     testOrdersMoneyPlayerBankJs,
+    testOrdersMoneyAccountMovementJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
     testNumberFormatJs,

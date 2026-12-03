@@ -162,13 +162,17 @@ export function bindMoneyMovement(root, recovery) {
         const active = state?.status === 'OPEN' || state?.status === 'IN_PROGRESS';
         const hasOwnScope = parties.moveForOthers() || parties.ownsHolding();
         const funded = fundedHolders().length > 0;
+        /** @param {string} purpose a movement purpose an order position may carry */
+        const fromAccount = (purpose) =>
+            bank.enabled() &&
+            (purpose === 'PURPOSE_HANDOVER'
+                ? account.canHandOver()
+                : purpose === 'HANDOVER' && account.canPayOut());
         for (const option of kind.options) {
             const permitted = activePurposes.has(option.value)
                 ? active &&
                   state?.canRecordMovement === 'true' &&
-                  (option.value === 'PURPOSE_HANDOVER' && bank.enabled()
-                      ? account.canHandOver() || funded
-                      : funded)
+                  (funded || fromAccount(option.value))
                 : option.value === 'REQUESTER_RETURN'
                   ? parties.canReturn() || (bank.enabled() && account.canReturn())
                   : option.value === 'SHORTAGE' || option.value === 'RELEASE'
@@ -409,9 +413,11 @@ export function bindMoneyMovement(root, recovery) {
                 refused.command === 'movements/reassignment' ? 'REASSIGNMENT' : refused.terms.kind;
         }
         updatePurposes();
-        if (!refused && account.canHandOver()) kind.value = 'PURPOSE_HANDOVER';
-        if (!refused && !account.canHandOver() && account.canReturn())
-            kind.value = 'REQUESTER_RETURN';
+        if (!refused) {
+            if (account.canHandOver()) kind.value = 'PURPOSE_HANDOVER';
+            else if (account.canPayOut()) kind.value = 'HANDOVER';
+            else if (account.canReturn()) kind.value = 'REQUESTER_RETURN';
+        }
         if (!refused && kind.selectedOptions.item(0)?.disabled) {
             kind.value = Array.from(kind.options).find((option) => !option.disabled)?.value || '';
         }
