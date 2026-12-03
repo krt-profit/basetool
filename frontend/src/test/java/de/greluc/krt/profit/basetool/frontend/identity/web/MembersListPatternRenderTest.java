@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,8 +50,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Renders the member list on the list pattern (REQ-UI-027): page head with the admin eyebrow, count
- * and the sync action in the overflow menu, the search-only toolbar, the row-link table with the
- * translated Keycloak status, the list foot, and the empty state.
+ * and the sync action in the overflow menu, the search-only toolbar, the row-link table with both
+ * names (REQ-UI-012) and the translated Keycloak status, the list foot, and the empty state.
  */
 @SpringBootTest
 class MembersListPatternRenderTest {
@@ -91,7 +92,8 @@ class MembersListPatternRenderTest {
   }
 
   /**
-   * A member row as the user listing returns it.
+   * A member row as the user listing returns it, whose username and display name are both {@code
+   * name}.
    *
    * @param id the member id
    * @param name the visible name
@@ -100,11 +102,28 @@ class MembersListPatternRenderTest {
    */
   private static @NotNull UserDto member(
       @NotNull UUID id, @NotNull String name, boolean inKeycloak) {
+    return member(id, name, name, inKeycloak);
+  }
+
+  /**
+   * A member row as the user listing returns it to an admin.
+   *
+   * @param id the member id
+   * @param username the Keycloak username
+   * @param displayName the display name, or {@code null} when none is set
+   * @param inKeycloak whether the account still exists in Keycloak
+   * @return the row, whose effective name is the display name when set, otherwise the username
+   */
+  private static @NotNull UserDto member(
+      @NotNull UUID id,
+      @NotNull String username,
+      @Nullable String displayName,
+      boolean inKeycloak) {
     return new UserDto(
         id,
-        name,
-        name,
-        name,
+        username,
+        displayName,
+        displayName != null ? displayName : username,
         null,
         5,
         null,
@@ -163,6 +182,36 @@ class MembersListPatternRenderTest {
         .contains("class=\"row-chevron\"")
         .contains("data-list-total=\"2\"")
         .contains("1–2 von 2");
+  }
+
+  /**
+   * A member with a display name shows it as the title and the username beneath it; a member
+   * without one shows the username once (REQ-UI-012).
+   */
+  @Test
+  void showsTheUsernameBeneathADisplayName() throws Exception {
+    String html =
+        render(
+            new PageResponse<>(
+                List.of(
+                    member(PRESENT_ID, "valk_login", "Valk", true),
+                    member(MISSING_ID, "bob_login", null, true)),
+                0,
+                20,
+                2L,
+                1,
+                List.of("username,asc")));
+
+    assertThat(html)
+        .containsPattern("<th>Name</th>")
+        .containsPattern("class=\"cell-title\">Valk</span>")
+        .containsPattern(
+            "class=\"cell-sub\" data-testid=\"member-username\"\\s*>Benutzername: valk_login<")
+        .containsPattern("class=\"cell-title\">bob_login</span>")
+        .doesNotContain("Benutzername: bob_login");
+    assertThat(html.split("data-testid=\"member-username\"", -1))
+        .as("only the member with a display name carries the username line")
+        .hasSize(2);
   }
 
   /** An empty result renders the empty state and no table. */

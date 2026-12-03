@@ -51,8 +51,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Full Thymeleaf render test for the member-edit page: the in-place save gate and the GET-safe
- * field-error slots (REQ-FE-007), and the form pattern with the Stammdaten / Mitgliedschaften /
- * Datenauskunft tabs (REQ-UI-027).
+ * field-error slots (REQ-FE-007), the form pattern with the Stammdaten / Mitgliedschaften /
+ * Datenauskunft tabs (REQ-UI-027), and the read-only username beside the display name (REQ-UI-012).
  */
 @SpringBootTest
 class MemberEditPageRenderTest {
@@ -304,6 +304,28 @@ class MemberEditPageRenderTest {
   private void stubRoles(@NotNull UUID id, @NotNull List<AssignableRole> held, long version) {
     when(backendApiClient.get(eq("/api/v1/users/{id}/roles"), eq(UserRoleSetDto.class), eq(id)))
         .thenReturn(new UserRoleSetDto(id, held, List.of(AssignableRole.values()), version));
+  }
+
+  /**
+   * The Stammdaten tab shows the Keycloak username read-only and unsubmitted next to the display
+   * name, whose hint says that an empty field removes it (REQ-UI-012).
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void editPage_showsTheUsernameReadOnlyBesideTheDisplayName() throws Exception {
+    UUID id = stubMember();
+
+    String html = render(id, "members");
+
+    assertThat(html)
+        .containsPattern("<label for=\"member-username\">Benutzername</label>")
+        .containsPattern(
+            "<input type=\"text\" id=\"member-username\""
+                + " readonly\\s+data-testid=\"member-username\"\\s+value=\"pilot\"")
+        .doesNotContain("name=\"username\"")
+        .contains("Anmeldename in Keycloak; hier nur lesbar.")
+        .containsPattern("name=\"displayName\"[^>]*value=\"Pilot\"")
+        .contains("Leer lassen, um den Anzeigenamen zu entfernen");
   }
 
   /** Coming from the profile, the eyebrow leads back to the profile. */

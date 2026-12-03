@@ -33,7 +33,7 @@
             <table class="data-table data-table--stack">
                 <thead>
                     <tr>
-                        <th th:text="#{profile.username}">Username</th>
+                        <th th:text="#{members.list.name}">Name</th>
                         <th th:text="#{members.field.squadron}">Staffel</th>
                         <th th:text="#{members.list.specialcommands}">SK</th>
                         <th class="num" th:text="#{profile.rank}">Rang</th>
@@ -46,7 +46,10 @@
                     <tr th:each="user : ${users}" data-testid="member-row">
                         <td>
                             <a class="row-link" data-testid="row-link" th:href="@{/members/{id}/edit(id=${user.id}, source='members')}">
-                                <span class="cell-title" th:text="${user.effectiveName}">Username</span>
+                                <span class="cell-title" th:text="${user.effectiveName}">Valk</span>
+                                <span class="cell-sub" data-testid="member-username"
+                                      th:if="${!#strings.isEmpty(user.username) and user.username != user.effectiveName}"
+                                      th:text="#{members.list.username(${user.username})}">Benutzername: valk</span>
                             </a>
                         </td>
                         <td th:attr="data-label=#{members.field.squadron}">

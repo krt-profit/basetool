@@ -141,14 +141,15 @@ public class UserService {
   /**
    * Updates a user's rank, description, display name and join date. The version is checked when
    * non-null; a {@code null} version (admin override) skips it. Rank may be any value 1–20,
-   * independent of the account's roles and leadership seats (REQ-ROLE-007); {@code joinDate} may be
-   * cleared with {@code null}, the other fields change only when supplied. A rank that differs from
-   * the stored one records {@link RoleAuditEventType#MEMBER_RANK_CHANGED} in the same transaction
-   * (REQ-AUDIT-001).
+   * independent of the account's roles and leadership seats (REQ-ROLE-007), and changes only when
+   * supplied; description, display name and join date replace the stored values, so {@code null}
+   * clears them (REQ-UI-012). A rank that differs from the stored one records {@link
+   * RoleAuditEventType#MEMBER_RANK_CHANGED} in the same transaction (REQ-AUDIT-001).
    *
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the user is unknown
    * @throws ObjectOptimisticLockingFailureException when the supplied version is stale
-   * @throws IllegalArgumentException when the rank lies outside 1–20
+   * @throws IllegalArgumentException when the rank lies outside 1–20, or the display name is
+   *     reserved or another account's name
    */
   @Transactional
   @NotNull
@@ -176,13 +177,8 @@ public class UserService {
             AuditDetails.of("from", previousRank).with("to", rank));
       }
     }
-    if (description != null) {
-      user.setDescription(description);
-    }
-    if (displayName != null) {
-      requireAssignableDisplayName(displayName, id);
-      user.setDisplayName(displayName.isBlank() ? null : displayName);
-    }
+    user.setDescription(description);
+    replaceDisplayName(user, displayName);
     user.setJoinDate(joinDate);
     return userRepository.save(user);
   }
@@ -200,10 +196,12 @@ public class UserService {
   }
 
   /**
-   * Updates only the self-editable profile fields (description and display name).
+   * Replaces the self-editable profile fields (description and display name); {@code null} clears
+   * them (REQ-UI-012).
    *
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the user is unknown
    * @throws ObjectOptimisticLockingFailureException when the supplied version is stale
+   * @throws IllegalArgumentException when the display name is reserved or another account's name
    */
   @Transactional
   public User updateUserDescription(
@@ -213,14 +211,27 @@ public class UserService {
       @Nullable Long version) {
     User user = Entities.require(userRepository.findById(id), "User not found");
     OptimisticLock.checkOptionalClient(user.getVersion(), version, User.class, id);
-    if (description != null) {
-      user.setDescription(description);
-    }
-    if (displayName != null) {
-      requireAssignableDisplayName(displayName, id);
-      user.setDisplayName(displayName.isBlank() ? null : displayName);
-    }
+    user.setDescription(description);
+    replaceDisplayName(user, displayName);
     return userRepository.saveAndFlush(user);
+  }
+
+  /**
+   * Sets the user's display name, or clears it when {@code displayName} is {@code null} or blank so
+   * the effective name falls back to the username. The JSON layer already turns a blank string into
+   * {@code null}.
+   *
+   * @param user the account being edited
+   * @param displayName the new display name, or {@code null} / blank to clear it
+   * @throws IllegalArgumentException when the name is reserved or already somebody else's
+   */
+  private void replaceDisplayName(@NotNull User user, @Nullable String displayName) {
+    if (displayName == null || displayName.isBlank()) {
+      user.setDisplayName(null);
+      return;
+    }
+    requireAssignableDisplayName(displayName, user.getId());
+    user.setDisplayName(displayName);
   }
 
   /**
@@ -468,7 +479,7 @@ public class UserService {
    * display name, since the Art. 17 erasure matches on this field (REQ-SEC-062). Re-saving one's
    * own unchanged name is allowed.
    *
-   * @param displayName the candidate; a blank one clears the field and never collides
+   * @param displayName the non-blank candidate
    * @param selfId the account being edited
    * @throws IllegalArgumentException when the name is reserved or already somebody else's
    */
@@ -477,9 +488,6 @@ public class UserService {
       throw new IllegalArgumentException("This display name is reserved");
     }
     String candidate = displayName.trim();
-    if (candidate.isEmpty()) {
-      return;
-    }
     if (userRepository.existsOtherAccountWithName(candidate.toLowerCase(Locale.ROOT), selfId)) {
       throw new IllegalArgumentException("This display name is already in use");
     }
