@@ -65,7 +65,9 @@ The document title is the heading of its first page; metadata and heading cannot
 Every text a backend PDF shows — title, labels, headings, column headers, notices and the footer
 line — is resolved in German from the backend message bundle, never written in Java. The footer
 line `pdf.footer.generated` names the generation instant in UTC, the same instant the XMP creation
-date carries.
+date carries. The generation instant is read from the injected application `Clock`
+(`platform.internal.ClockConfig`, the system clock in UTC), never from `Instant.now()`, so a test
+renders with a fixed clock and its assertions cannot depend on the time of day it runs.
 
 **Acceptance**
 
@@ -78,9 +80,12 @@ date carries.
   rules, so a green run means the rules were checked.
 - [x] The header, the `Info` dictionary, the XMP packet, the catalog entries and the embedded
   fonts are asserted directly.
+- [x] The footer line, the `Info` modification date and the XMP dates carry the clock's instant,
+  the footer in UTC whatever zone the clock has; report tests render through
+  `support.BackendPdfDocuments` with a fixed clock.
 
-**Enforced by:** `PdfConformanceProfileTest`, `AuditLogPdfFormatTest`, `BankReportServiceTest`,
-`JobOrderHandoverReportServiceTest`, `JobOrderItemHandoverReportServiceTest`,
+**Enforced by:** `PdfConformanceProfileTest`, `TaggedKrtPdfDocumentsTest`, `AuditLogPdfFormatTest`,
+`BankReportServiceTest`, `JobOrderHandoverReportServiceTest`, `JobOrderItemHandoverReportServiceTest`,
 `DataExportIntegrationTest` (all through `support.PdfConformance`) · **Code:**
 `platform/api/pdf/KrtPdfDocuments`, `platform/internal/pdf/TaggedKrtPdfDocuments`,
 `platform/internal/pdf/PdfConformanceProfile`, `joborder/internal/HandoverReportLabels`

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.platform.internal.pdf;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocument;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocuments;
 import java.io.OutputStream;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -33,7 +34,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Opens every backend PDF as a {@link TaggedKrtPdfDocument} (REQ-API-029), with its footer line
- * resolved in German from the backend message bundle.
+ * resolved in German from the backend message bundle and its generation instant read from the
+ * injected {@link Clock} (REQ-API-026).
  */
 @Component
 @RequiredArgsConstructor
@@ -55,9 +57,12 @@ public class TaggedKrtPdfDocuments implements KrtPdfDocuments {
   /** The backend message bundle the footer line is resolved from. */
   private final MessageSource messageSource;
 
+  /** The clock whose instant becomes the generation time of every document this opens. */
+  private final Clock clock;
+
   @Override
   public @NotNull KrtPdfDocument open(@NotNull OutputStream target, @NotNull String title) {
-    Instant generatedAt = Instant.now();
+    Instant generatedAt = clock.instant();
     return TaggedKrtPdfDocument.open(target, title, generatedAt, footerLine(generatedAt));
   }
 

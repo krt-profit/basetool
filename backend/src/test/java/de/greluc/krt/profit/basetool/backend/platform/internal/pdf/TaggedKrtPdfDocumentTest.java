@@ -28,7 +28,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfTheme;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.PdfDataTable;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.PdfKeyValue;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.PdfTableCell;
-import de.greluc.krt.profit.basetool.backend.support.BackendMessages;
+import de.greluc.krt.profit.basetool.backend.support.BackendPdfDocuments;
 import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import de.greluc.krt.profit.basetool.backend.support.TaggedStructure;
 import java.io.ByteArrayOutputStream;
@@ -56,8 +56,7 @@ import org.verapdf.pdfa.flavours.PDFAFlavour;
  */
 class TaggedKrtPdfDocumentTest {
 
-  private static final KrtPdfDocuments DOCUMENTS =
-      new TaggedKrtPdfDocuments(BackendMessages.bundle());
+  private static final KrtPdfDocuments DOCUMENTS = BackendPdfDocuments.pinned();
 
   private static final int BOOKING_ROWS = 80;
 
