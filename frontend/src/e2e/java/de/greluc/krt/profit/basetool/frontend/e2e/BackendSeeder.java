@@ -51,6 +51,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.jetbrains.annotations.Nullable;
@@ -1241,17 +1242,81 @@ public final class BackendSeeder {
    * @param orgUnitId the owning org unit's id
    * @return the matching account id, or {@code null}
    */
-  private String findOrgUnitBankAccountId(String mgmtUser, String mgmtPassword, String orgUnitId) {
+  private @Nullable String findOrgUnitBankAccountId(
+      String mgmtUser, String mgmtPassword, String orgUnitId) {
+    return findBankAccountId(
+        mgmtUser,
+        mgmtPassword,
+        account -> {
+          if (!account.has("orgUnit") || !account.get("orgUnit").isJsonObject()) {
+            return false;
+          }
+          JsonObject orgUnit = account.getAsJsonObject("orgUnit");
+          return orgUnit.has("id") && orgUnitId.equals(orgUnit.get("id").getAsString());
+        });
+  }
+
+  /**
+   * Get-or-creates the singleton KRT ({@code CARTEL}) account that bears the Bank fee of an account
+   * payout and returns its id. Creating it is a no-op when a concurrent caller created it first.
+   *
+   * @param mgmtUser a {@code BANK_MANAGEMENT} (or admin) Keycloak username
+   * @param mgmtPassword the password
+   * @return the KRT account's id
+   * @throws IllegalStateException when the account neither exists nor could be created
+   */
+  public String ensureCartelBankAccount(String mgmtUser, String mgmtPassword) {
+    String existing = findCartelBankAccountId(mgmtUser, mgmtPassword);
+    if (existing != null) {
+      return existing;
+    }
+    int status =
+        postForStatus(
+            mgmtUser,
+            mgmtPassword,
+            "/api/v1/bank/accounts",
+            "{\"name\":\"KRT\",\"type\":\"CARTEL\"}");
+    String created = findCartelBankAccountId(mgmtUser, mgmtPassword);
+    if (created == null) {
+      throw new IllegalStateException(
+          "BackendSeeder.ensureCartelBankAccount failed: HTTP " + status);
+    }
+    return created;
+  }
+
+  /**
+   * Resolves the id of the KRT ({@code CARTEL}) account from the management account list, or {@code
+   * null} when none exists.
+   *
+   * @param mgmtUser a {@code BANK_MANAGEMENT} (or admin) Keycloak username
+   * @param mgmtPassword the password
+   * @return the KRT account id, or {@code null}
+   */
+  private @Nullable String findCartelBankAccountId(String mgmtUser, String mgmtPassword) {
+    return findBankAccountId(
+        mgmtUser,
+        mgmtPassword,
+        account -> account.has("type") && "CARTEL".equals(account.get("type").getAsString()));
+  }
+
+  /**
+   * Returns the id of the first account in the management account list ({@code GET
+   * /api/v1/bank/accounts}) that the predicate accepts, or {@code null} when none does.
+   *
+   * @param mgmtUser a {@code BANK_MANAGEMENT} (or admin) Keycloak username
+   * @param mgmtPassword the password
+   * @param match the test applied to each account row
+   * @return the matching account id, or {@code null}
+   */
+  private @Nullable String findBankAccountId(
+      String mgmtUser, String mgmtPassword, Predicate<JsonObject> match) {
     JsonObject page =
         JsonParser.parseString(getBody(mgmtUser, mgmtPassword, "/api/v1/bank/accounts?size=500"))
             .getAsJsonObject();
     for (JsonElement element : page.getAsJsonArray("content")) {
       JsonObject account = element.getAsJsonObject();
-      if (account.has("orgUnit") && account.get("orgUnit").isJsonObject()) {
-        JsonObject orgUnit = account.getAsJsonObject("orgUnit");
-        if (orgUnit.has("id") && orgUnitId.equals(orgUnit.get("id").getAsString())) {
-          return account.get("id").getAsString();
-        }
+      if (match.test(account)) {
+        return account.get("id").getAsString();
       }
     }
     return null;
