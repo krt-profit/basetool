@@ -798,6 +798,7 @@ class JobOrderMoneyE2eTest {
 
   private static void beginMovement(Page page, String kind, String source, String amount) {
     page.getByTestId("order-money-move").click();
+    assertThat(page.getByTestId("order-money-movement-top-up")).isHidden();
     if (!"REASSIGNMENT".equals(kind)) {
       assertThat(page.getByTestId("order-money-movement-bank")).isChecked();
       E2eSupport.chooseSegment(page.getByTestId("order-money-movement-bank-free"));
