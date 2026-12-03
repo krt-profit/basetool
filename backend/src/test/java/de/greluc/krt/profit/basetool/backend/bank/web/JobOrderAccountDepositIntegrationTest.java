@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Account;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Actor;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Holder;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Pin;
+import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
@@ -46,6 +47,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -291,6 +294,24 @@ class JobOrderAccountDepositIntegrationTest {
         .andExpect(jsonPath("$.state").value("POSTED"))
         .andExpect(jsonPath("$.holderId").doesNotExist())
         .andExpect(jsonPath("$.destinationAccountHoldingId").isNotEmpty());
+
+    long positionVersion =
+        response(money(order).andExpect(status().isOk()))
+            .path("accountHoldings")
+            .path(0)
+            .path("version")
+            .asLong();
+    assertThat(positionVersion).isPositive();
+    JsonNode accounts =
+        response(
+            mvc.perform(get(MONEY + "/bank-accounts", order).with(writer()))
+                .andExpect(status().isOk()));
+    assertThat(accounts.path("settlementDeposit"))
+        .anySatisfy(candidate -> {
+          assertThat(candidate.path("id").asString())
+              .isEqualTo(world.account(Account.OWN_ORG_UNIT).toString());
+          assertThat(candidate.path("version").asLong()).isEqualTo(positionVersion);
+        });
   }
 
   @Test
@@ -355,6 +376,45 @@ class JobOrderAccountDepositIntegrationTest {
     assertThat(linkedRequests("DEPOSIT", "PENDING")).isEmpty();
     money(order)
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holders[0].availableAmount").value(HELD))
+        .andExpect(jsonPath("$.accountHoldings").isEmpty());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = JobOrderBankSelection.Type.class,
+      names = {"DEPOSIT", "HOLDER_TRANSFER"})
+  void aBankCollectionOntoAPersonalHolderIsRefused(JobOrderBankSelection.Type type)
+      throws Exception {
+    UUID order = heldOrder("1000000", Actor.MANAGEMENT);
+    UUID receivingCustodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    boolean deposit = type == JobOrderBankSelection.Type.DEPOSIT;
+    var bank =
+        new HashMap<String, Object>(
+            Map.of(
+                "type",
+                type,
+                "custodianId",
+                deposit ? receivingCustodian : world.holder(Holder.MANAGEMENT_HOLDER),
+                "paymentReported",
+                true));
+    if (deposit) {
+      bank.put("accountId", world.account(Account.OWN_ORG_UNIT));
+    } else {
+      bank.put("targetCustodianId", receivingCustodian);
+    }
+    Map<String, Object> terms = collection(holder(order));
+    terms.put("destinationUserId", world.user(Actor.EMPLOYEE_DEPOSIT));
+    terms.put("bank", bank);
+
+    send(post(MONEY + "/movements/preview", order).with(writer()), terms)
+        .andExpect(status().isBadRequest());
+    move(order, terms).andExpect(status().isBadRequest());
+
+    assertThat(linkedRequests(type.name(), "PENDING")).isEmpty();
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holders.length()").value(1))
         .andExpect(jsonPath("$.holders[0].availableAmount").value(HELD))
         .andExpect(jsonPath("$.accountHoldings").isEmpty());
   }

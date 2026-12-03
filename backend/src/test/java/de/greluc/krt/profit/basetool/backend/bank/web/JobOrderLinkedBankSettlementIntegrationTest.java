@@ -34,17 +34,21 @@ import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Account;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Actor;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Holder;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Pin;
+import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
 import de.greluc.krt.profit.basetool.backend.support.SecondFactorClaims;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -137,8 +141,11 @@ class JobOrderLinkedBankSettlementIntegrationTest {
         .andExpect(jsonPath("$.settled").value("0"));
   }
 
-  @Test
-  void pendingRequesterReturnBindsDeliveredPrincipalAndReopensOnlyAfterConfirmation()
+  @ParameterizedTest
+  @EnumSource(
+      value = JobOrderBankSelection.Type.class,
+      names = {"DEPOSIT", "HOLDER_TRANSFER"})
+  void aBankRequesterReturnOntoAPersonalHolderIsRefused(JobOrderBankSelection.Type type)
       throws Exception {
     UUID order = fundedOrder("300000");
     JsonNode source = holder(order);
@@ -175,64 +182,59 @@ class JobOrderLinkedBankSettlementIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    UUID receivingCustodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    boolean deposit = type == JobOrderBankSelection.Type.DEPOSIT;
     JsonNode updated = holder(order);
-    var terms =
+    var bank =
         new HashMap<String, Object>(
             Map.of(
-                "operationId",
-                UUID.randomUUID(),
-                "kind",
-                "REQUESTER_RETURN",
-                "recipientId",
-                recipient,
-                "destinationHolderId",
-                updated.path("id").asString(),
-                "destinationVersion",
-                updated.path("version").asLong(),
-                "targetVersion",
-                0,
-                "amount",
-                "150000",
-                "rate",
-                "0.005",
-                "bankHandling",
-                true,
-                "bank",
-                Map.of(
-                    "type",
-                    "DEPOSIT",
-                    "accountId",
-                    world.account(Account.OWN_ORG_UNIT),
-                    "custodianId",
-                    custodian)));
-    send(post(SETTLEMENT, order).with(writer()), terms)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+                "type",
+                type,
+                "custodianId",
+                deposit ? receivingCustodian : world.holder(Holder.MANAGEMENT_HOLDER),
+                "paymentReported",
+                true));
+    if (deposit) {
+      bank.put("accountId", world.account(Account.OWN_ORG_UNIT));
+    } else {
+      bank.put("targetCustodianId", receivingCustodian);
+    }
+    var terms =
+        Map.of(
+            "operationId",
+            UUID.randomUUID(),
+            "kind",
+            "REQUESTER_RETURN",
+            "recipientId",
+            recipient,
+            "destinationHolderId",
+            updated.path("id").asString(),
+            "destinationVersion",
+            updated.path("version").asLong(),
+            "targetVersion",
+            0,
+            "amount",
+            "150000",
+            "rate",
+            "0.005",
+            "bankHandling",
+            true,
+            "bank",
+            bank);
+
+    send(post(SETTLEMENT + "/preview", order).with(writer()), terms)
+        .andExpect(status().isBadRequest());
+    send(post(SETTLEMENT, order).with(writer()), terms).andExpect(status().isBadRequest());
+
+    assertThat(linkedRequests()).isEmpty();
     mvc.perform(get(MONEY, order).with(writer()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.netHandedOver").value("300000"))
-        .andExpect(jsonPath("$.holdings").value("298500"));
-
-    var competing = new HashMap<>(terms);
-    competing.remove("bank");
-    competing.put("bankHandling", false);
-    competing.put("operationId", UUID.randomUUID());
-    competing.put("amount", "200000");
-    competing.put("provision", "1000");
-    send(post(SETTLEMENT, order).with(writer()), competing).andExpect(status().isConflict());
-
-    confirm(linkedRequest("DEPOSIT"), Actor.ADMIN, custodian)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.counterpartyUserId").value(world.user(Actor.MANAGEMENT).toString()));
-    mvc.perform(get(MONEY, order).with(writer()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.netHandedOver").value("150000"))
-        .andExpect(jsonPath("$.holdings").value("448500"))
-        .andExpect(jsonPath("$.fees").value("1500"));
+        .andExpect(jsonPath("$.holdings").value("298500"))
+        .andExpect(jsonPath("$.holders[0].availableAmount").value("298500"));
     mvc.perform(get("/api/v1/orders/{id}", order).with(writer()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        .andExpect(jsonPath("$.status").value("COMPLETED"));
   }
 
   @ParameterizedTest
@@ -421,17 +423,27 @@ class JobOrderLinkedBankSettlementIntegrationTest {
   }
 
   private JsonNode linkedRequest(String type) throws Exception {
+    List<JsonNode> requests = linkedRequests();
+    if (requests.isEmpty()) {
+      throw new AssertionError("No linked request was raised for " + type);
+    }
+    JsonNode request = requests.getFirst();
+    assertThat(request.path("type").asString()).isEqualTo(type);
+    return request;
+  }
+
+  private List<JsonNode> linkedRequests() throws Exception {
     var requests =
         body(
             mvc.perform(get("/api/v1/bank/org-units/requests").with(writer()))
                 .andExpect(status().isOk()));
+    List<JsonNode> linked = new ArrayList<>();
     for (JsonNode request : requests) {
       if ("AUEC_ORDER".equals(request.path("purposeKind").asString())) {
-        assertThat(request.path("type").asString()).isEqualTo(type);
-        return request;
+        linked.add(request);
       }
     }
-    throw new AssertionError("No linked request was raised for " + type);
+    return linked;
   }
 
   private ResultActions confirm(JsonNode request, Actor staff, UUID custodian) throws Exception {

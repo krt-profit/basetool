@@ -81,7 +81,7 @@ public class JobOrderMoneyBankAccountQueries {
                     JobOrderMoneyAccountHolding::getRevision));
     return new JobOrderMoneyBankAccounts(
         active ? refs(choices.collection(), revisions) : List.of(),
-        maySettle ? refs(choices.collection(), Map.of()) : List.of(),
+        maySettle ? refs(choices.collection(), revisions) : List.of(),
         refs(choices.designation(), Map.of()),
         refs(choices.withdrawal(), revisions),
         active ? refs(choices.transfer(), Map.of()) : List.of(),

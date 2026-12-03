@@ -163,6 +163,7 @@ export function bindMoneyMovement(root, recovery) {
         self,
         bank.enabled,
         playerBank.canReturnFromBank,
+        () => depositsToAccount(),
     );
     const account = bindAccountMovement(form, kind, bank.enabled, parties.canReturn);
     const reassignment = bindReassignmentDestination(form, url, (live) => sync(live));
@@ -195,6 +196,7 @@ export function bindMoneyMovement(root, recovery) {
 
     const playerBankEnabled = () =>
         bank.enabled() && !account.active() && !isReassignment() && !account.adjusting();
+    const depositsToAccount = () => playerBankEnabled() && playerBank.depositsToAccount();
 
     /** @returns {MovementDraft | null} the complete Order-side terms before selecting additional funds */
     const readOrderTerms = () => {
@@ -206,7 +208,7 @@ export function bindMoneyMovement(root, recovery) {
         const holder = parties.source();
         const targetVersion = Number(state.targetVersion || 0);
         if (kind.value === 'REQUESTER_RETURN') {
-            const destination = parties.selection();
+            const destination = depositsToAccount() ? {} : parties.selection();
             const recipientId = parties.recipientId();
             return destination && recipientId
                 ? {
@@ -247,7 +249,7 @@ export function bindMoneyMovement(root, recovery) {
                     : null;
             }
             case 'COLLECTION': {
-                const destination = parties.selection();
+                const destination = depositsToAccount() ? {} : parties.selection();
                 return destination
                     ? {
                           command: 'movements',
@@ -281,6 +283,7 @@ export function bindMoneyMovement(root, recovery) {
         if (!selection) return null;
         draft.terms.bankHandling = true;
         draft.terms.bank = selection;
+        if (depositsToAccount()) draft.terms.destinationVersion = playerBank.positionVersion();
         return draft;
     };
 
@@ -338,9 +341,14 @@ export function bindMoneyMovement(root, recovery) {
             const hasDestination =
                 draft.command !== 'movements/settlement' ||
                 (draft.terms.kind !== 'RELEASE' && draft.terms.kind !== 'SHORTAGE');
+            const labels = account.active()
+                ? account.labels()
+                : depositsToAccount()
+                  ? { destinationName: playerBank.accountName() }
+                  : {};
             renderMovement(
                 output,
-                account.active() ? { ...result, ...account.labels() } : result,
+                { ...result, ...labels },
                 handover,
                 returning,
                 hasDestination,
@@ -355,6 +363,7 @@ export function bindMoneyMovement(root, recovery) {
             if (!topUp.checked) {
                 const mayFund =
                     !account.active() &&
+                    !depositsToAccount() &&
                     (returning ? parties.returnFeeAuthority() : parties.canSpend());
                 const feeOnly = draft.command === 'movements/settlement';
                 offered =

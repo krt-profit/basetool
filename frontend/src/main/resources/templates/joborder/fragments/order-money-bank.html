@@ -54,14 +54,9 @@
     </div>
 </th:block>
 <th:block th:fragment="movement">
-    <div class="form-group" hidden>
-        <label for="order-money-movement-bank-effect" th:text="#{orders.money.bank.purpose}"></label>
-        <select id="order-money-movement-bank-effect" name="bankEffect" data-testid="order-money-movement-bank-effect" disabled>
-            <option value="DEPOSIT" th:text="#{orders.money.bank.provision.deposit}"></option>
-            <option value="HOLDER_TRANSFER" th:text="#{orders.money.bank.movement.holderTransfer}"></option>
-        </select>
-    </div>
     <div th:replace="~{joborder/fragments/order-money-bank :: account('order-money-movement-bank-account', 'orders.money.bank.account')}"></div>
+    <p class="form-hint" data-money-account-deposit-hint data-testid="order-money-account-deposit-hint" hidden
+       th:text="#{orders.money.movement.accountDeposit.hint}"></p>
     <div class="form-group" hidden>
         <label for="order-money-movement-bank-custodian" th:text="#{orders.money.bank.custodian}"></label>
         <select id="order-money-movement-bank-custodian" name="bankCustodian" data-testid="order-money-movement-bank-custodian" required disabled>

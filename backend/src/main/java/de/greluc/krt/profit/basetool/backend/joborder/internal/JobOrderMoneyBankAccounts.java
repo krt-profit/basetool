@@ -29,7 +29,7 @@ import java.util.UUID;
  * Authorized candidate groups with no Bank balances.
  *
  * @param collection accounts for deposits
- * @param settlementDeposit accounts for an authorized settlement deposit
+ * @param settlementDeposit accounts a requester return deposits into, with the position revision
  * @param designation accounts for requester designation
  * @param withdrawal accounts for Bank-funded provision and payouts
  * @param transfer accounts for active transfers to a designated account

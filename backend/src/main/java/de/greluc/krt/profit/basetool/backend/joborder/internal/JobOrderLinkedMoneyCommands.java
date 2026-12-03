@@ -219,13 +219,7 @@ class JobOrderLinkedMoneyCommands {
       JobOrderMoneyMovementBasis.Resolved resolved,
       JobOrderBankSelection bank) {
     var counterparty =
-        movementParty(
-            port(),
-            movement.kind(),
-            bank,
-            resolved.source(),
-            resolved.destination(),
-            resolved.recipient());
+        movementParty(port(), movement.kind(), bank, resolved.source(), resolved.recipient());
     var fee = Objects.requireNonNull(resolved.linkedFee());
     return quote(
         bank,
@@ -253,23 +247,16 @@ class JobOrderLinkedMoneyCommands {
       JobOrderMoneyMovementTerms movement,
       JobOrderMoneyMovementBasis.Resolved resolved,
       JobOrderBankSelection bank) {
-    var port = port();
-    var source = resolved.source();
-    var destination = resolved.destination();
     Counterparty counterparty =
-        movementParty(port, movement.kind(), bank, source, destination, resolved.recipient());
+        movementParty(port(), movement.kind(), bank, resolved.source(), resolved.recipient());
     var fee = Objects.requireNonNull(resolved.linkedFee());
     BigDecimal binding =
         movement.amount().add(fee.orderFee()).subtract(movement.provision()).max(BigDecimal.ZERO);
-    if (destination != null && destination.getId() == null) {
-      destination.recordChange();
-      holders.saveAndFlush(destination);
-    }
     var terms =
         new JobOrderLinkedMoneyAttempt.Terms(
             movement.kind(),
             movement.sourceId(),
-            destination == null ? null : destination.getId(),
+            null,
             movement.recipientId(),
             movement.commitmentId(),
             movement.selection(),
@@ -310,43 +297,41 @@ class JobOrderLinkedMoneyCommands {
     return queries.projectLinkedOutcome(attempt);
   }
 
+  /**
+   * Admits a Bank handover from a personal holder; a collection reaches the Bank only as an
+   * account-only deposit, which never comes here.
+   *
+   * @param port the Bank port checking custodians
+   * @param kind the movement purpose
+   * @param bank the submitted Bank selection
+   * @param source the personal holder the money leaves
+   * @param recipient the designation receiving the handover
+   * @return the payee of a withdrawal, or {@code null} for a transfer to a designated account
+   */
   private static @Nullable Counterparty movementParty(
       JobOrderBankPort port,
       JobOrderMoneyKind kind,
       JobOrderBankSelection bank,
       JobOrderMoneyHolder source,
-      @Nullable JobOrderMoneyHolder destination,
       JobOrderMoneyRecipients.Party recipient) {
-    if (bank.counterpartyUserId() != null || bank.counterpartyName() != null) {
+    if (kind == JobOrderMoneyKind.COLLECTION
+        || bank.counterpartyUserId() != null
+        || bank.counterpartyName() != null) {
       throw JobOrderLinkedPaymentTerms.invalid();
     }
     return switch (bank.type()) {
-      case DEPOSIT -> {
-        if (kind != JobOrderMoneyKind.COLLECTION || destination == null) {
-          throw JobOrderLinkedPaymentTerms.invalid();
-        }
-        requireCustodian(port, bank, destination);
-        yield party(source);
-      }
       case WITHDRAWAL -> {
         requireCustodian(port, bank, source);
         yield recipient.payee();
       }
-      case TRANSFER, HOLDER_TRANSFER -> {
+      case TRANSFER -> {
         requireCustodian(port, bank, source);
-        if (destination != null) {
-          UUID user = destination.getUserId();
-          if (user == null) {
-            throw JobOrderLinkedPaymentTerms.invalid();
-          }
-          port.requireCustodian(Objects.requireNonNull(bank.targetCustodianId()), user);
-        } else if (bank.type() == JobOrderBankSelection.Type.HOLDER_TRANSFER
-            || recipient.usable()) {
+        if (recipient.usable()) {
           throw JobOrderLinkedPaymentTerms.invalid();
         }
         yield null;
       }
-      case AUTHORISATION -> throw JobOrderLinkedPaymentTerms.invalid();
+      case DEPOSIT, AUTHORISATION, HOLDER_TRANSFER -> throw JobOrderLinkedPaymentTerms.invalid();
     };
   }
 
