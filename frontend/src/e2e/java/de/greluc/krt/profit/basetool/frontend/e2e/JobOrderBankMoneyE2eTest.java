@@ -133,7 +133,7 @@ class JobOrderBankMoneyE2eTest {
                 .locator("[data-testid='order-money-account-holding'][data-available='11000000']")
                 .getAttribute("data-money-account-holding");
         assertNotNull(position);
-        prepareTransfer(order, "PURPOSE_HANDOVER", position, designation, TEN_MILLION);
+        prepareTransfer(order, "HANDOVER", position, designation, TEN_MILLION);
         var delivery = post(order, money + "/movements", "order-money-movement-save");
         assertEquals("POSTED", delivery.get("state").getAsString());
         assertEquals("0", delivery.get("actualFee").getAsString());
@@ -193,6 +193,7 @@ class JobOrderBankMoneyE2eTest {
 
     order.getByTestId("order-money-move").click();
     order.getByTestId("order-money-movement-kind").selectOption("HANDOVER");
+    order.locator("#order-money-movement-source-type").selectOption("player");
     order.getByTestId("order-money-source-holder").selectOption(holder);
     order.getByTestId("order-money-handover-recipient").selectOption(designation);
     order.getByTestId("order-money-movement-amount").fill("300000");
@@ -543,6 +544,7 @@ class JobOrderBankMoneyE2eTest {
     page.getByTestId("order-money-handover-recipient").selectOption(designation);
     page.getByTestId("order-money-movement-amount").fill(amount);
     assertThat(page.getByTestId("order-money-source-holder")).isHidden();
+    assertThat(page.getByTestId("order-money-movement-bank-custodian")).isHidden();
   }
 
   private static void adjust(

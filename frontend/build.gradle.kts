@@ -1166,7 +1166,7 @@ val testOrdersMoneyPlayerBankJs =
 val testOrdersMoneyAccountMovementJs =
   registerNodeScriptTest(
     "testOrdersMoneyAccountMovementJs",
-    "Regression tests for movements from an order's Bank account position: a handover to a person is a reported withdrawal without a custodian, a handover to a designated account stays a transfer.",
+    "Regression tests for the Order-account route of a requester handover: it needs no holder or custodian, books a designated account as the account-only transfer and pays a person as a reported withdrawal.",
     "scripts/orders-money-account-movement.test.mjs",
     "npmSetup",
   ) {

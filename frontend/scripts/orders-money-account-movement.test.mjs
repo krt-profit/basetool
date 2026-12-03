@@ -18,9 +18,10 @@
  */
 
 /**
- * Regression tests for movements from an order's Bank account position (REQ-ORDERS-069): a
- * handover to a person becomes a reported Bank withdrawal without a custodian, a handover to a
- * designated account stays a transfer, and neither is offered without Bank handling.
+ * Regression tests for the Order-account route of a requester handover (REQ-ORDERS-069): with the
+ * Kartellbank it draws on the Order's account position without a holder or custodian, books a
+ * designated account as the fee-free account-only transfer and pays a person as a reported Bank
+ * withdrawal.
  */
 
 import assert from 'node:assert/strict';
@@ -39,28 +40,23 @@ const STUBS = {
         'function showMovementField(input, enabled) { input.disabled = !enabled; input.shown = enabled; }',
 };
 
-/** An element carrying the state the module writes: visibility, text and data attributes. */
+/** An element carrying the state the module writes: visibility and value. */
 class FakeElement {
-    constructor(dataset = {}) {
-        this.dataset = dataset;
+    constructor() {
         this.hidden = true;
-        this.textContent = '';
         this.disabled = false;
         this.shown = false;
         this.value = '';
     }
 }
 
-/** A purpose option with the two labels the module chooses between. */
-class FakeOption extends FakeElement {}
-
 /** A select that, like the browser's, keeps a value only when one of its options carries it. */
 class FakeSelect extends FakeElement {
-    constructor(options = [''], value = '') {
+    /** @param {string[]} options the values after the placeholder */
+    constructor(options = [], value = '') {
         super();
-        this.options = options;
-        this.current = options.includes(value) ? value : '';
-        this.purposeOptions = {};
+        this.options = ['', ...options];
+        this.current = this.options.includes(value) ? value : '';
     }
 
     get value() {
@@ -71,20 +67,11 @@ class FakeSelect extends FakeElement {
         this.current = this.options?.includes(value) ? value : '';
     }
 
-    get selectedOptions() {
-        return { item: () => ({ label: this.current }) };
-    }
-
     /** @param {string[]} ids the options after the placeholder */
     setOptions(ids) {
         const kept = this.current;
         this.options = ['', ...ids];
         this.current = this.options.includes(kept) ? kept : '';
-    }
-
-    /** @param {string} selector an `option[value="…"]` query */
-    querySelector(selector) {
-        return this.purposeOptions[/value="([^"]+)"/.exec(selector)?.[1] ?? ''] ?? null;
     }
 }
 
@@ -97,39 +84,29 @@ function row(attributes) {
     return { getAttribute: (name) => attributes[name] ?? null };
 }
 
-const PURPOSES = [
-    'COLLECTION',
-    'HANDOVER',
-    'PURPOSE_HANDOVER',
-    'REQUESTER_RETURN',
-    'RELEASE',
-    'SHORTAGE',
-];
+const PURPOSES = ['COLLECTION', 'HANDOVER', 'PURPOSE_HANDOVER', 'REQUESTER_RETURN', 'RELEASE'];
 
 /**
  * Binds the module to a fake movement form.
  *
  * @param {string} purpose the selected movement purpose
  * @param {object} order the positions, designations and holders the order offers
- * @param {boolean} [usesBank] whether the movement uses Bank handling
+ * @param {boolean} [usesBank] whether the movement uses the Kartellbank
  * @returns {object} the binding and the controls it writes
  */
 function load(purpose, order, usesBank = true) {
     const kind = new FakeSelect(PURPOSES, purpose);
-    kind.purposeOptions = {
-        HANDOVER: new FakeOption({ holderLabel: 'Hand over', accountLabel: 'Pay out' }),
-        PURPOSE_HANDOVER: new FakeOption({ holderLabel: 'Same account', accountLabel: 'Transfer' }),
-    };
     const controls = {
         accountHoldingId: new FakeSelect(),
         recipientId: new FakeSelect(),
-        sourceType: new FakeSelect(['player', 'account'], 'player'),
+        sourceType: new FakeSelect(['account', 'player'], 'player'),
         bankJustification: new FakeElement(),
     };
     const hint = new FakeElement();
     const form = {
         elements: { namedItem: (name) => controls[name] },
-        querySelector: (selector) => (selector === '[data-money-account-payout-hint]' ? hint : null),
+        querySelector: (selector) =>
+            selector === '[data-money-account-payout-hint]' ? hint : null,
     };
     const rows = {
         '[data-money-account-holding]': order.holdings.map((holding) =>
@@ -155,7 +132,6 @@ function load(purpose, order, usesBank = true) {
         HTMLElement: FakeElement,
         HTMLSelectElement: FakeSelect,
         HTMLInputElement: FakeElement,
-        HTMLOptionElement: FakeOption,
         Error,
     });
     vm.runInContext(flattenModule('joborder/orders-money-account-movement.js', STUBS), context);
@@ -167,7 +143,7 @@ function load(purpose, order, usesBank = true) {
     );
     binding.refreshPurpose(true);
     binding.sync(true);
-    return { binding, controls, hint, kind };
+    return { binding, controls, hint };
 }
 
 /** @param {unknown} value a result built inside the module's context */
@@ -179,6 +155,7 @@ const POSITION = { id: 'p-1', label: 'KRT Kasse', version: 2, available: '600000
 const ANNA = { id: 'r-anna', label: 'Anna', active: true };
 const RETIRED = { id: 'r-old', label: 'Old', active: false };
 const DESIGNATED_ACCOUNT = { id: 'b-1', label: 'Requester account', active: true };
+const HOLDER = { id: 'h-1' };
 
 let failures = 0;
 
@@ -193,26 +170,68 @@ function test(name, fn) {
     }
 }
 
-test('a funded position and an active person offer the payout from the account', () => {
-    const { binding, controls, hint, kind } = load('HANDOVER', {
+test('a requester handover with the Kartellbank draws on the Order account', () => {
+    const { binding, controls, hint } = load('HANDOVER', {
+        holdings: [POSITION],
+        bankRecipients: [DESIGNATED_ACCOUNT],
+        fundedHolders: [HOLDER],
+    });
+
+    assert.equal(binding.canHandOver(), true);
+    assert.equal(binding.active(), true);
+    assert.equal(controls.sourceType.value, 'account');
+    assert.equal(controls.sourceType.shown, true);
+    assert.equal(controls.accountHoldingId.value, 'p-1');
+    assert.equal(controls.recipientId.value, 'b-1');
+    assert.equal(hint.hidden, true);
+});
+
+test('a handover to a designated account books the fee-free account-only transfer', () => {
+    const { binding } = load('HANDOVER', {
+        holdings: [POSITION],
+        bankRecipients: [DESIGNATED_ACCOUNT],
+    });
+    const draft = plain(binding.selection('400000'));
+
+    assert.equal(draft.command, 'movements');
+    assert.equal(draft.terms.kind, 'PURPOSE_HANDOVER');
+    assert.equal(draft.terms.sourceAccountHoldingId, 'p-1');
+    assert.equal(draft.terms.sourceVersion, 2);
+    assert.equal(draft.terms.recipientId, 'b-1');
+    assert.equal(draft.terms.targetVersion, 3);
+    assert.equal(draft.terms.bank.type, 'TRANSFER');
+    assert.equal(draft.terms.bank.accountOnly, true);
+    assert.equal(draft.terms.bank.paymentReported, false);
+    assert.equal(draft.terms.bank.custodianId, undefined);
+    assert.equal(draft.terms.sourceHolderId, undefined);
+});
+
+test('designated accounts and active persons are both offered, and a person shows the hint', () => {
+    const { binding, controls, hint } = load('HANDOVER', {
         holdings: [POSITION],
         recipients: [ANNA, RETIRED],
         bankRecipients: [DESIGNATED_ACCOUNT],
     });
 
-    assert.equal(binding.canPayOut(), true);
-    assert.equal(controls.sourceType.value, 'account');
-    assert.equal(controls.accountHoldingId.value, 'p-1');
-    assert.deepEqual(controls.recipientId.options, ['', 'r-anna']);
-    assert.equal(controls.recipientId.value, 'r-anna');
+    assert.deepEqual(controls.recipientId.options, ['', 'b-1', 'r-anna']);
+    assert.equal(controls.recipientId.value, '');
+    assert.equal(hint.hidden, true);
+
+    controls.recipientId.value = 'r-anna';
+    binding.sync();
+
     assert.equal(hint.hidden, false);
-    assert.equal(kind.purposeOptions.HANDOVER.textContent, 'Pay out');
 });
 
-test('the payout asks the Bank for a reported withdrawal without a custodian', () => {
-    const { binding, controls } = load('HANDOVER', { holdings: [POSITION], recipients: [ANNA] });
+test('a payout to a person asks the Bank for a reported withdrawal without a custodian', () => {
+    const { binding, controls, hint } = load('HANDOVER', {
+        holdings: [POSITION],
+        recipients: [ANNA],
+    });
     controls.bankJustification.value = ' Pay out collected funds ';
 
+    assert.equal(controls.recipientId.value, 'r-anna');
+    assert.equal(hint.hidden, false);
     assert.deepEqual(plain(binding.selection('400000')), {
         command: 'movements',
         terms: {
@@ -233,40 +252,40 @@ test('the payout asks the Bank for a reported withdrawal without a custodian', (
     });
 });
 
-test('a handover to a designated account stays an unreported transfer', () => {
-    const { binding, controls, hint } = load('PURPOSE_HANDOVER', {
+test('without a funded holder the Order account is used without a source choice', () => {
+    const { binding, controls } = load('HANDOVER', {
         holdings: [POSITION],
-        recipients: [ANNA],
         bankRecipients: [DESIGNATED_ACCOUNT],
     });
 
-    assert.deepEqual(controls.recipientId.options, ['', 'b-1']);
-    assert.equal(hint.hidden, true);
-    const draft = plain(binding.selection('400000'));
-    assert.equal(draft.terms.kind, 'PURPOSE_HANDOVER');
-    assert.equal(draft.terms.bank.type, 'TRANSFER');
-    assert.equal(draft.terms.bank.paymentReported, false);
+    assert.equal(binding.active(), true);
+    assert.equal(controls.sourceType.shown, false);
 });
 
-test('without an active person the handover stays with the order holders', () => {
-    const { binding, controls, hint, kind } = load('HANDOVER', {
+test('without an active destination the handover stays with the order holders', () => {
+    const { binding, controls, hint } = load('HANDOVER', {
         holdings: [POSITION],
         recipients: [RETIRED],
-        fundedHolders: [{ id: 'h-1' }],
+        bankRecipients: [{ ...DESIGNATED_ACCOUNT, active: false }],
+        fundedHolders: [HOLDER],
     });
 
-    assert.equal(binding.canPayOut(), false);
+    assert.equal(binding.canHandOver(), false);
     assert.equal(controls.sourceType.value, 'player');
     assert.equal(controls.sourceType.shown, false);
     assert.equal(controls.accountHoldingId.shown, false);
     assert.equal(hint.hidden, true);
-    assert.equal(kind.purposeOptions.HANDOVER.textContent, 'Hand over');
 });
 
-test('a payout is not offered without Bank handling', () => {
-    const { binding, controls, hint, kind } = load(
+test('a requester handover without the Kartellbank stays with the holders', () => {
+    const { binding, controls, hint } = load(
         'HANDOVER',
-        { holdings: [POSITION], recipients: [ANNA], fundedHolders: [{ id: 'h-1' }] },
+        {
+            holdings: [POSITION],
+            recipients: [ANNA],
+            bankRecipients: [DESIGNATED_ACCOUNT],
+            fundedHolders: [HOLDER],
+        },
         false,
     );
 
@@ -274,11 +293,23 @@ test('a payout is not offered without Bank handling', () => {
     assert.equal(controls.sourceType.shown, false);
     assert.equal(controls.accountHoldingId.shown, false);
     assert.equal(hint.hidden, true);
-    assert.equal(kind.purposeOptions.HANDOVER.textContent, 'Hand over');
+});
+
+test('the same-purpose handover does not offer the Order account', () => {
+    const { binding, controls } = load('PURPOSE_HANDOVER', {
+        holdings: [POSITION],
+        recipients: [ANNA],
+        bankRecipients: [DESIGNATED_ACCOUNT],
+        fundedHolders: [HOLDER],
+    });
+
+    assert.equal(binding.active(), false);
+    assert.equal(controls.sourceType.shown, false);
+    assert.equal(controls.accountHoldingId.shown, false);
 });
 
 test('a refused payout reopens on its position and payee', () => {
-    const { binding, controls } = load('HANDOVER', {
+    const { binding, controls, hint } = load('HANDOVER', {
         holdings: [POSITION, { ...POSITION, id: 'p-2' }],
         recipients: [ANNA, { ...ANNA, id: 'r-ben', label: 'Ben' }],
     });
@@ -293,12 +324,14 @@ test('a refused payout reopens on its position and payee', () => {
             bank: { type: 'WITHDRAWAL', justification: 'Retry' },
         },
     });
+    binding.sync();
 
     assert.equal(restored, true);
     assert.equal(controls.sourceType.value, 'account');
     assert.equal(controls.accountHoldingId.value, 'p-2');
     assert.equal(controls.recipientId.value, 'r-ben');
     assert.equal(controls.bankJustification.value, 'Retry');
+    assert.equal(hint.hidden, false);
 });
 
 if (failures) {

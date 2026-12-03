@@ -111,22 +111,23 @@ class OrderMoneyAccountPayoutRenderTest {
         .doesNotContain(">Kartellbank-Konto<");
   }
 
-  /** The movement dialog carries the payout label and the hint about the Bank's custodian. */
+  /** The movement dialog keeps one handover purpose and hides the Bank-custodian hint at first. */
   @Test
-  void theMovementDialogNamesThePayoutAndWhoChoosesTheCustodian() throws Exception {
+  void theMovementDialogStatesWhoChoosesThePayoutCustodian() throws Exception {
     UUID order = stubMoney();
 
     String html = render(order, Map.of());
 
     assertThat(html)
-        .contains("data-account-label=\"An Zahlungsempfänger auszahlen\"")
+        .contains("<option value=\"HANDOVER\">An Auftraggeber übergeben</option>")
         .contains("data-testid=\"order-money-account-payout-hint\" hidden")
-        .contains("wählt beim Buchen den Bankhalter, der im Spiel zahlt");
+        .contains("wählt beim Buchen den Bankhalter, der im Spiel zahlt")
+        .doesNotContain("data-account-label");
   }
 
   /**
-   * Stubs an aUEC order with one funded account position, two designated accounts, a person and
-   * a waiting and a booked payout.
+   * Stubs an aUEC order with one funded account position, two designated accounts, a person and a
+   * waiting and a booked payout.
    *
    * @return the order id
    */
@@ -208,9 +209,7 @@ class OrderMoneyAccountPayoutRenderTest {
   private @NotNull String render(@NotNull UUID orderId, @NotNull Map<String, String> params)
       throws Exception {
     var request =
-        get("/orders/{id}", orderId)
-            .header("Accept-Language", "de")
-            .with(authentication(token()));
+        get("/orders/{id}", orderId).header("Accept-Language", "de").with(authentication(token()));
     params.forEach(request::param);
     return mockMvc
         .perform(request)
