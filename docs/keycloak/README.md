@@ -225,8 +225,8 @@ REQ-SEC-088):
 
 |     Role     |                                                                                                 Why                                                                                                 |
 |--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `view-users` | list users (`GET /users`) and read a user's federated identity (Discord back-fill).                                                                                                                 |
-| `manage-users` | the admin-side account writes: moving a Discord link during an account merge (`POST`/`DELETE /users/{id}/federated-identity/discord`) and removing the merged-away account (REQ-SEC-026); the exchange disconnect's consent removal, session deletion and the `basetool-exchange` extension below (REQ-XCH-008). |
+| `view-users` | list users (`GET /users`), read a user's federated identity (Discord back-fill) and read a user's realm role mappings and the roles available to them (`GET /users/{id}/role-mappings/realm[/available]`, the admin-OTP marker, REQ-SEC-082). |
+| `manage-users` | the admin-side account writes: moving a Discord link during an account merge (`POST`/`DELETE /users/{id}/federated-identity/discord`) and removing the merged-away account (REQ-SEC-026); the exchange disconnect's consent removal, session deletion and the `basetool-exchange` extension below (REQ-XCH-008); mapping and removing the realm role `Admin`, the admin-OTP marker (`POST`/`DELETE /users/{id}/role-mappings/realm`, REQ-SEC-082). |
 
 **The `basetool-exchange` admin extension** comes with the `keycloak-spi` jar
 (`ExchangeClientSessionResource`, ADR-0226).

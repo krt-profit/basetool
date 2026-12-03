@@ -1,7 +1,8 @@
 # ADR-0355 — Roles are held in the Basetool database
 
 - **Status:** Accepted; the cutover (#3151) is *Amendment 1*, its follow-ups *Amendment 2*, the
-  admin-OTP marker *Amendment 3*, the retired rollback *Amendment 4*
+  admin-OTP marker *Amendment 3*, the retired rollback *Amendment 4*, the backend's own marker
+  mapping *Amendment 5*, and the marker without `view-realm` *Amendment 6*
 - **Date:** 2026-11-08
 - **Deciders:** @greluc
 - **Related:** spec [`security-and-access.md`](../specs/security-and-access.md) (REQ-SEC-088) ·
@@ -120,7 +121,8 @@ forgotten signed in without a second factor, and nothing noticed.
 1. **The backend maps the marker.** After every committed role change it maps the realm role
    `Admin` to the member if they hold the Basetool's `Admin` and removes it otherwise; after every
    roster sync it reconciles the role's holders with the Basetool's `Admin` holders in both
-   directions. The writes use the `manage-users` role `backend-service` already holds.
+   directions. The writes use the `manage-users` role `backend-service` already holds (the
+   reconciliation and the reads are narrowed by *Amendment 6*).
 2. **The Basetool stays the only authority.** It still never reads the realm role; the marker only
    tells Keycloak whom to ask for an OTP. A manual mapping in the console is undone by the next sync.
 3. **A failure is visible.** Failed writes and mismatches the sync could not repair are metered and
@@ -128,3 +130,30 @@ forgotten signed in without a second factor, and nothing noticed.
 
 The backend's own check that an admin's token proves the second factor is a separate decision
 (REQ-SEC-082); this amendment only makes sure Keycloak asks for it.
+
+## Amendment 6 — the marker is kept in step without `view-realm`
+
+- **Date:** 2026-12-03
+- **Deciders:** @greluc (option chosen in chat on `AdminOtpMarkerOutOfStep` in production)
+
+*Amendment 5* read the role's id from `GET /roles/Admin` and its holders from
+`GET /roles/Admin/users`. Keycloak gates both on `view-realm` (`RolePermissions.canView` →
+`canViewRealm`), which `backend-service` gave back under *Amendment 2*, item 3, so every call of the
+marker failed with `403 Forbidden`.
+
+1. **`backend-service` keeps `view-users` and `manage-users` only.** *Amendment 2*, item 3 stands.
+2. **The marker works through the member's own role mappings.** It reads
+   `/users/{id}/role-mappings/realm` (and, to map, its `available` list for the role's id) with
+   `view-users`, and writes only when the mapping changes, with `manage-users`. A role change of a
+   member who neither holds nor needs the marker writes nothing.
+3. **The roster sync maps the marker to every Admin holder who lacks it and removes it from
+   nobody.** Listing the role's holders needs `view-realm`; reading every account's mappings instead
+   would bring back the per-user Admin-API calls ADR-0085 removed. A holder without the Basetool's
+   Admin keeps the marker until their next role change; it only adds an OTP prompt and confers
+   nothing, because the Basetool authorises from `user_roles` alone. *Amendment 5*, item 2's "a
+   manual mapping in the console is undone by the next sync" now holds for a missing mapping only.
+4. **`basetool_admin_otp_marker_drift` counts Admin holders left without the marker**; the
+   `read` action of `basetool_admin_otp_marker_writes_total` is gone.
+
+Rejected: giving `view-realm` back, which would have reversed *Amendment 2*, item 3 and ADR-0202
+*Amendment 10* for one read.

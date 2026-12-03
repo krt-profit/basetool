@@ -19,9 +19,26 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "The admin-OTP realm role is not in step with the Basetool's admins"
-              description: "The backend could not map or remove the Keycloak realm role Admin, which makes the admin login ask for a second factor, or the last roster sync left accounts whose realm role disagrees with their Basetool Admin role (REQ-SEC-082). An admin without the realm role is not asked for an OTP. Read the backend log for \"Admin-OTP marker\", fix the cause (Keycloak reachable, backend-service still holds manage-users, the realm role Admin exists), then run Jetzt synchronisieren on the member page."
+              description: "The backend could not map or remove the Keycloak realm role Admin, which makes the admin login ask for a second factor, or the last roster sync left an admin without it (REQ-SEC-082). An admin without the realm role is not asked for an OTP. Read the backend log for \"Admin-OTP marker\", fix the cause (Keycloak reachable, backend-service still holds view-users and manage-users, the realm role Admin exists), then run Jetzt synchronisieren on the member page."
 
-  - name: fires - the roster sync left an unrepaired mismatch
+  - name: fires - a failed removal counts like a failed mapping
+    interval: 1m
+    input_series:
+      - series: 'basetool_admin_otp_marker_writes_total{action="revoke",outcome="failure"}'
+        values: "0 1x60"
+      - series: 'basetool_admin_otp_marker_drift'
+        values: "0x61"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: AdminOtpMarkerOutOfStep
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+            exp_annotations:
+              summary: "The admin-OTP realm role is not in step with the Basetool's admins"
+              description: "The backend could not map or remove the Keycloak realm role Admin, which makes the admin login ask for a second factor, or the last roster sync left an admin without it (REQ-SEC-082). An admin without the realm role is not asked for an OTP. Read the backend log for \"Admin-OTP marker\", fix the cause (Keycloak reachable, backend-service still holds view-users and manage-users, the realm role Admin exists), then run Jetzt synchronisieren on the member page."
+
+  - name: fires - the roster sync left an admin without the marker
     interval: 1m
     input_series:
       - series: 'basetool_admin_otp_marker_drift'
@@ -34,9 +51,9 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "The admin-OTP realm role is not in step with the Basetool's admins"
-              description: "The backend could not map or remove the Keycloak realm role Admin, which makes the admin login ask for a second factor, or the last roster sync left accounts whose realm role disagrees with their Basetool Admin role (REQ-SEC-082). An admin without the realm role is not asked for an OTP. Read the backend log for \"Admin-OTP marker\", fix the cause (Keycloak reachable, backend-service still holds manage-users, the realm role Admin exists), then run Jetzt synchronisieren on the member page."
+              description: "The backend could not map or remove the Keycloak realm role Admin, which makes the admin login ask for a second factor, or the last roster sync left an admin without it (REQ-SEC-082). An admin without the realm role is not asked for an OTP. Read the backend log for \"Admin-OTP marker\", fix the cause (Keycloak reachable, backend-service still holds view-users and manage-users, the realm role Admin exists), then run Jetzt synchronisieren on the member page."
 
-  - name: silent - every write succeeded and nothing is left out of step
+  - name: silent - every adjustment succeeded and no admin lacks the marker
     interval: 1m
     input_series:
       - series: 'basetool_admin_otp_marker_writes_total{action="grant",outcome="success"}'
