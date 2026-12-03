@@ -46,8 +46,7 @@ ALTER TABLE job_order_linked_money_attempt
         );
 
 CREATE INDEX idx_order_attempt_destination_account_holding
-    ON job_order_linked_money_attempt (order_id, destination_account_holding_id, bank_account_id)
-    WHERE destination_account_holding_id IS NOT NULL;
+    ON job_order_linked_money_attempt (order_id, destination_account_holding_id, bank_account_id);
 
 ALTER TABLE job_order_money_operation
     ADD COLUMN destination_account_holding_id UUID,
@@ -110,5 +109,4 @@ ALTER TABLE job_order_money_operation
     );
 
 CREATE INDEX idx_order_operation_destination_account_holding
-    ON job_order_money_operation (order_id, destination_account_holding_id)
-    WHERE destination_account_holding_id IS NOT NULL;
+    ON job_order_money_operation (order_id, destination_account_holding_id);
