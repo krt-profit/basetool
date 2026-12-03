@@ -32,12 +32,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
+import de.greluc.krt.profit.basetool.backend.bank.api.BankConflictException;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedAttempt;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedEffectHandler;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedOutcome;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountAuthorisation;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountDeposit;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountTransfer;
+import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountWithdrawal;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Authorisation;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Counterparty;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Deposit;
@@ -637,6 +639,129 @@ class BankLinkedPaymentsIntegrationTest {
         .andExpect(jsonPath("$.holderId").value(custodian.toString()))
         .andExpect(jsonPath("$.counterpartyHandle").value("#ANONYMISED#"))
         .andExpect(jsonPath("$.resultingTransactionId").isNotEmpty());
+  }
+
+  @Test
+  void accountWithdrawalWaitsForTheConfirmerCustodianAndTheKrtAccountBearsTheFee()
+      throws Exception {
+    addHandler();
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID cartel = world.account(Account.CARTEL);
+    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    settings.putSettingValue(FEE_SETTING, "0.005");
+    BigDecimal cartelBefore = balance(Ledger.ACCOUNT, cartel);
+    BigDecimal custodyBefore = balance(Ledger.HOLDER, custodian);
+    UUID request = submitAccountWithdrawal(account, Actor.MEMBER, "40000");
+    entityManager.flush();
+
+    assertThat(requestNamesNoCustodian(request)).isTrue();
+    confirm(request, Actor.ADMIN, null, null, true).andExpect(status().isBadRequest());
+    confirm(request, Actor.ADMIN, custodian, null, true)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holderId").value(custodian.toString()))
+        .andExpect(jsonPath("$.resultingTransactionId").isNotEmpty());
+    entityManager.flush();
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("960000");
+    assertThat(balance(Ledger.ACCOUNT, cartel))
+        .isEqualByComparingTo(cartelBefore.subtract(new BigDecimal("200")));
+    assertThat(balance(Ledger.HOLDER, custodian))
+        .isEqualByComparingTo(custodyBefore.subtract(new BigDecimal("40200")));
+  }
+
+  @Test
+  void accountWithdrawalQuoteChargesTheAccountOnlyThePrincipal() {
+    addHandler();
+    settings.putSettingValue(FEE_SETTING, "0.005");
+    var quote =
+        as(
+            Actor.EMPLOYEE_WITHDRAW,
+            () ->
+                payments.quote(
+                    new AccountWithdrawal(
+                        world.account(Account.OWN_ORG_UNIT),
+                        new Counterparty.Member(world.user(Actor.MEMBER), null),
+                        terms("40000")),
+                    null));
+
+    assertThat(quote.pending()).isTrue();
+    assertThat(quote.sourceDebit()).isEqualByComparingTo("40000");
+  }
+
+  @Test
+  void accountWithdrawalOfDirectStaffStillWaitsForASecondEmployee() throws Exception {
+    addHandler();
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID request = submitAccountWithdrawal(account, Actor.EMPLOYEE_WITHDRAW, "400");
+
+    confirm(request, Actor.EMPLOYEE_WITHDRAW, world.holder(Holder.MANAGEMENT_HOLDER), null, false)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(BankConflictException.CODE_BANK_FOUR_EYES_REQUIRED));
+    entityManager.flush();
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("1000000");
+  }
+
+  @Test
+  void accountWithdrawalRefusesThePayeeAsThePayingCustodian() throws Exception {
+    addHandler();
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID request =
+        ((BankLinkedOutcome.Pending)
+                as(
+                    Actor.MEMBER,
+                    () ->
+                        payments.submit(
+                            attempt(),
+                            new AccountWithdrawal(
+                                account,
+                                new Counterparty.Member(world.user(Actor.EMPLOYEE_DEPOSIT), null),
+                                terms("400")),
+                            null)))
+            .requestId();
+
+    confirm(request, Actor.ADMIN, world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER), null, false)
+        .andExpect(status().isBadRequest());
+    entityManager.flush();
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("1000000");
+  }
+
+  @Test
+  void accountWithdrawalRefusesAnInactiveCustodian() throws Exception {
+    addHandler();
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
+    UUID request = submitAccountWithdrawal(account, Actor.MEMBER, "400");
+    entityManager.flush();
+    jdbc.sql("UPDATE bank_holder SET active = FALSE WHERE id = :id")
+        .param("id", custodian)
+        .update();
+    entityManager.clear();
+
+    confirm(request, Actor.ADMIN, custodian, null, false)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(BankConflictException.CODE_BANK_HOLDER_INACTIVE));
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("1000000");
+  }
+
+  private UUID submitAccountWithdrawal(UUID account, Actor applicant, String amount) {
+    return ((BankLinkedOutcome.Pending)
+            as(
+                applicant,
+                () ->
+                    payments.submit(
+                        attempt(),
+                        new AccountWithdrawal(
+                            account,
+                            new Counterparty.Member(world.user(Actor.MEMBER), null),
+                            terms(amount)),
+                        null)))
+        .requestId();
+  }
+
+  private boolean requestNamesNoCustodian(UUID request) {
+    return jdbc.sql("SELECT requested_holder_id IS NULL FROM bank_booking_request WHERE id = :id")
+        .param("id", request)
+        .query(Boolean.class)
+        .single();
   }
 
   @Test

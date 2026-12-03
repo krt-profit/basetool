@@ -444,6 +444,17 @@ public class BankBookingRequest extends AbstractEntity<UUID> {
   }
 
   /**
+   * Tells whether the confirming employee selects the custodian of this request.
+   *
+   * @return {@code true} for a linked deposit or withdrawal submitted without a custodian
+   */
+  boolean confirmerSelectsCustodian() {
+    return linkedAttempt != null
+        && requestedHolder == null
+        && (type == BankBookingRequestType.DEPOSIT || type == BankBookingRequestType.WITHDRAWAL);
+  }
+
+  /**
    * Shortens the request id for audit details.
    *
    * @return the first id segment

@@ -1163,6 +1163,19 @@ val testOrdersMoneyPlayerBankJs =
     )
   }
 
+val testBankConfirmModalJs =
+  registerNodeScriptTest(
+    "testBankConfirmModalJs",
+    "Regression tests for the Bank confirmation modal's custodian choice: a linked deposit or withdrawal without a custodian asks the confirmer for one.",
+    "scripts/bank-confirm-modal.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/bank/bank-confirm-modal.js"),
+    )
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -1626,6 +1639,7 @@ tasks.named("check").configure {
     testFavouriteOrderJs,
     testBoardSyncJs,
     testBankLiveSyncJs,
+    testBankConfirmModalJs,
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,

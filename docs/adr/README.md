@@ -501,3 +501,4 @@ either end.
 | [0432](0432-no-association-is-typed-to-an-orgunit-subclass.md) | No association is typed to an `OrgUnit` subclass | Accepted |
 | [0433](0433-money-and-assignees-enroll-job-order-workers-automatically.md) | Money and assignees enroll job-order workers automatically | Accepted |
 | [0434](0434-the-alert-rule-unit-tests-are-held-to-a-counted-cost-budget.md) | The alert rule unit tests are held to a counted cost budget | Accepted |
+| [0435](0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md) | An order-account payout leaves the custodian to Bank staff | Accepted |
