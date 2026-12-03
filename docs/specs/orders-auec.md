@@ -577,8 +577,16 @@ The ordinary money entry points are provision and movement, with correction on a
 The movement's purpose reveals only needed fields for collection, handover, return, release,
 shortage, beneficiary payment or cross-order purpose change. Suggest one's own holder and existing
 parties. Permit new parties inline under the agreed grants. Explicitly distinguish selected accounts from free-text
-holders. No prior holder directory, setup wizard, collection-account prerequisite or extra
+holders: a linked party shows its plain name, a free-text party carries the "without a Basetool
+account" mark. No prior holder directory, setup wizard, collection-account prerequisite or extra
 exception workflow is required.
+
+A holder whose booked balance is zero remains a stable identity for history, corrections, merges,
+receiving choices and returns. It is neither listed among the order's holders nor offered as a
+paying source. The same-purpose handover is named after its booking: a transfer to the recipient
+account when it moves the order's account position, a handover on the same account otherwise. The
+additional-provision choice carries a help tip: the sender adds the shown amount as new provision
+to cover missing holdings or the fee.
 
 Before one save show net principal, source charge, fee and payer, recipient/purpose and important
 derived consequences. Additional provision is an explicit choice. Changed relevant basis/rate
@@ -627,10 +635,12 @@ every participant.
 - [ ] A completed order with residual money or Bank clarification still shows those facts.
 - [ ] Two equal provisions by different holders appear as distinct originals in the correction dialog.
 - [ ] Opening a correction shows no error while its entries are unchanged.
+- [ ] A holder at zero aUEC is absent from the holder list and every paying source, and remains selectable as a receiving holder or return destination.
+- [x] A linked holder's choice label is the plain name; an accountless holder's label carries the explicit mark.
 
 **Enforced by:** `JobOrderMoneyE2eTest` contains Bank-free recovery, live draft, holder maintenance,
 recipient correction and reassignment journeys. `testOrdersMoneyBankJs` pins the account suggestion
-across a refresh. The Bank-default and coupled result cases belong
+across a refresh. `OrdersDetailPatternRenderTest` pins the holder labels. The Bank-default and coupled result cases belong
 to the Bank integration acceptance.
 
 The workspace exposes the minimal aUEC creation form, booked and available holdings, and the

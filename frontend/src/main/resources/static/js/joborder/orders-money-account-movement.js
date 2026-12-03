@@ -19,7 +19,7 @@
 
 import {
     bankRecipients,
-    orderHolders,
+    fundedHolders,
     orderMoneyProjection,
     setMoneyOptions,
 } from '/js/joborder/orders-money-holders.js';
@@ -86,14 +86,25 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
     const handover = () => kind.value === 'PURPOSE_HANDOVER';
     const relevant = () => adjusting() || (usesBank() && (returning() || handover()));
     const active = () => relevant() && sourceType.value === 'account';
+    const handoverOption = kind.querySelector('option[value="PURPOSE_HANDOVER"]');
     let currentPurpose = '';
+
+    /** Names the same-purpose handover after the booking it currently selects. */
+    const labelHandover = () => {
+        if (!(handoverOption instanceof HTMLOptionElement)) return;
+        const toAccount = handover() ? active() : usesBank() && canHandOver();
+        handoverOption.textContent =
+            (toAccount
+                ? handoverOption.dataset.accountLabel
+                : handoverOption.dataset.holderLabel) || '';
+    };
 
     /** @param {boolean} [fresh] whether a newly opened action resets its account choice */
     const refreshPurpose = (fresh = false) => {
         if (!fresh && kind.value === currentPurpose) return;
         currentPurpose = kind.value;
         const preferAccount = adjusting()
-            ? canAdjust() && orderHolders().length === 0
+            ? canAdjust() && fundedHolders().length === 0
             : returning()
               ? canReturn()
               : handover() && canHandOver();
@@ -102,12 +113,13 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
 
     /** @param {boolean} [suggest] whether to select the sole eligible option on initial open */
     const sync = (suggest = false) => {
+        labelHandover();
         const accountAvailable = adjusting()
             ? canAdjust()
             : returning()
               ? canReturn()
               : canHandOver();
-        const playerAvailable = returning() ? canReturnToPlayer() : orderHolders().length > 0;
+        const playerAvailable = returning() ? canReturnToPlayer() : fundedHolders().length > 0;
         showMovementField(
             sourceType,
             relevant() && playerAvailable && (accountAvailable || active()),

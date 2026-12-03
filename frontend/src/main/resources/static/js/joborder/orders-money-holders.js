@@ -111,7 +111,7 @@ export function bankRecipients() {
     }));
 }
 
-/** @returns {{id: string, userId: string, label: string, version: number}[]} order-local holders */
+/** @returns {{id: string, userId: string, label: string, version: number, funded: boolean}[]} order-local holders */
 export function orderHolders() {
     const rows = orderMoneyProjection()?.querySelectorAll('[data-money-holder]') || [];
     return Array.from(rows, (row) => ({
@@ -119,7 +119,13 @@ export function orderHolders() {
         userId: row.getAttribute('data-user-id') || '',
         label: row.getAttribute('data-holder-label') || '',
         version: Number(row.getAttribute('data-version') || 0),
+        funded: row.getAttribute('data-funded') === 'true',
     }));
+}
+
+/** @returns {ReturnType<typeof orderHolders>} the order-local holders with a booked balance */
+export function fundedHolders() {
+    return orderHolders().filter(({ funded }) => funded);
 }
 
 /**

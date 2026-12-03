@@ -39,6 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * @param correctionActorName label of the original recorder, when permitted
  * @param bankDestination whether executed Bank credit is required for this designation
  * @param bankAccountId the account identity when independently visible in the Bank
+ * @param bankAccountName the account's display name, under the same visibility as {@code
+ *     bankAccountId}
  */
 public record JobOrderMoneyRecipientView(
     UUID id,
@@ -53,4 +55,5 @@ public record JobOrderMoneyRecipientView(
     @Nullable Instant correctedAt,
     @Nullable String correctionActorName,
     boolean bankDestination,
-    @Nullable UUID bankAccountId) {}
+    @Nullable UUID bankAccountId,
+    @Nullable String bankAccountName) {}

@@ -43,13 +43,15 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
     const custodian = form.elements.namedItem('bankCustodian');
     const target = form.elements.namedItem('bankTargetCustodian');
     const justification = form.elements.namedItem('bankJustification');
+    const missing = form.querySelector('[data-money-custodian-missing]');
     if (
         !(effect instanceof HTMLSelectElement) ||
         !(recipient instanceof HTMLSelectElement) ||
         !(account instanceof HTMLSelectElement) ||
         !(custodian instanceof HTMLSelectElement) ||
         !(target instanceof HTMLSelectElement) ||
-        !(justification instanceof HTMLInputElement)
+        !(justification instanceof HTMLInputElement) ||
+        !(missing instanceof HTMLElement)
     ) {
         throw new Error('The player Bank movement controls are missing');
     }
@@ -74,6 +76,8 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
     const withdrawal = () => type() === 'WITHDRAWAL';
     const debit = () => withdrawal() || deliversToAccount();
     const needsReceivingCustodian = () => holderTransfer() || deliversToAccount();
+    const payingFixed = () => !returnAccount;
+    const receivingFixed = () => !deliversToAccount();
     const purpose = () =>
         deliversToAccount()
             ? 'transfer'
@@ -88,7 +92,8 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
     let previousType = type();
 
     /**
-     * Selects only custodians matching the already chosen Order participants.
+     * Sets the custodians fixed by the already chosen Order participants and offers a choice only
+     * where the Bank account, not an Order participant, determines who pays or receives.
      *
      * @param {MovementDraft | null} draft the proposed player movement
      * @param {boolean} enabled whether the personal Bank fields apply
@@ -96,10 +101,11 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
     const sync = (draft, enabled) => {
         const previousReturnAccount = returnAccount;
         returnAccount = returning() ? accounts.personalReturnAccount(recipient.value) : undefined;
+        missing.hidden = true;
         showMovementField(effect, enabled && collecting());
         showMovementField(account, enabled && !holderTransfer());
         if (returnAccount) account.disabled = true;
-        showMovementField(custodian, enabled);
+        showMovementField(custodian, enabled && !payingFixed());
         const nextPurpose = purpose();
         const nextType = type();
         if (
@@ -116,16 +122,20 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
             previousPurpose = nextPurpose;
             accounts.sync();
         }
-        showMovementField(target, enabled && needsReceivingCustodian());
+        showMovementField(target, enabled && needsReceivingCustodian() && !receivingFixed());
         showMovementField(justification, enabled && debit());
         if (accounts.loading() || !enabled || !draft || draft.command === 'movements/reassignment')
             return;
         const terms = draft.terms;
         const holders = orderHolders();
-        const sourceUser = holders.find(({ id }) => id === terms.sourceHolderId)?.userId;
-        const destinationUser =
-            terms.destinationUserId ||
-            holders.find(({ id }) => id === terms.destinationHolderId)?.userId;
+        const source = holders.find(({ id }) => id === terms.sourceHolderId);
+        const destination = holders.find(
+            ({ id, userId }) =>
+                id === terms.destinationHolderId ||
+                (!!terms.destinationUserId && userId === terms.destinationUserId),
+        );
+        const destinationUser = terms.destinationUserId || destination?.userId;
+        const destinationLabel = destination?.label || terms.destinationName || '';
         const choices = accounts.custodians();
         /** @param {string | null | undefined} userId the already selected participant */
         const matching = (userId) =>
@@ -135,13 +145,27 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
         const eligible = choices.flatMap(({ id, name }) =>
             id && name ? [{ id, label: name }] : [],
         );
-        setMoneyOptions(
-            custodian,
-            returnAccount
-                ? eligible
-                : matching(type() === 'DEPOSIT' ? destinationUser : sourceUser),
-        );
-        setMoneyOptions(target, deliversToAccount() ? eligible : matching(destinationUser));
+        const deposit = type() === 'DEPOSIT';
+        const paying = returnAccount
+            ? eligible
+            : matching(deposit ? destinationUser : source?.userId);
+        const receiving = deliversToAccount() ? eligible : matching(destinationUser);
+        setMoneyOptions(custodian, paying);
+        setMoneyOptions(target, receiving);
+        if (payingFixed()) custodian.value = paying[0]?.id || '';
+        if (receivingFixed()) target.value = receiving[0]?.id || '';
+        /** @type {string | null} */
+        const unmatched =
+            payingFixed() && paying.length === 0
+                ? (deposit ? destinationLabel : source?.label) || ''
+                : needsReceivingCustodian() && receivingFixed() && receiving.length === 0
+                  ? destinationLabel
+                  : null;
+        if (unmatched === null) return;
+        missing.textContent = unmatched
+            ? (missing.dataset.named || '').replace('{0}', () => unmatched)
+            : missing.dataset.unnamed || '';
+        missing.hidden = false;
     };
 
     /** @returns {BankSelection | null} complete Bank terms for this purpose */

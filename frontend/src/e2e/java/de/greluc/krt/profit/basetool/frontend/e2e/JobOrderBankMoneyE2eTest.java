@@ -200,7 +200,9 @@ class JobOrderBankMoneyE2eTest {
     handoverAccount.selectOption(fixture.collectionAccount());
     var payingCustodian = order.getByTestId("order-money-movement-bank-custodian");
     var receivingCustodian = order.getByTestId("order-money-movement-bank-target-custodian");
-    payingCustodian.selectOption(payer);
+    assertThat(payingCustodian).isHidden();
+    assertThat(payingCustodian).hasValue(payer);
+    assertThat(order.getByTestId("order-money-movement-custodian-missing")).isHidden();
     receivingCustodian.selectOption(fixture.holderA());
     try (var paused = new PausedBankOptions(order, money)) {
       paused.refresh();
@@ -301,7 +303,9 @@ class JobOrderBankMoneyE2eTest {
       order
           .getByTestId("order-money-movement-bank-account")
           .selectOption(fixture.collectionAccount());
-      order.getByTestId("order-money-movement-bank-custodian").selectOption(custodian);
+      var payingCustodian = order.getByTestId("order-money-movement-bank-custodian");
+      assertThat(payingCustodian).isHidden();
+      assertThat(payingCustodian).hasValue(custodian);
       assertThat(order.getByTestId("order-money-movement-bank-target-custodian")).isHidden();
       order.getByTestId("order-money-movement-bank-justification").fill("E2E beneficiary payment");
 

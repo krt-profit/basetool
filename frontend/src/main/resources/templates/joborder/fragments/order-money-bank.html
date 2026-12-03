@@ -75,6 +75,10 @@
             <option value="" th:text="#{orders.create.select}"></option>
         </select>
     </div>
+    <p class="field-error" role="status" data-money-custodian-missing hidden
+       data-testid="order-money-movement-custodian-missing"
+       th:data-named="#{orders.money.bank.custodian.missing('{0}')}"
+       th:data-unnamed="#{orders.money.bank.custodian.missingUnnamed}"></p>
     <div class="form-group" hidden>
         <label for="order-money-movement-bank-justification" th:text="#{orders.money.bank.justification}"></label>
         <p class="text-muted" th:text="#{orders.money.bank.justification.hint}"></p>

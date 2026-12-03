@@ -152,14 +152,28 @@ Authorised writers on either the requesting or responsible side may designate an
 account as a requester handover target, subject to Bank access. Executed credit to that designated
 account is a handover without a later mandatory payout to a player. Money credited there ceases to
 be procurement holdings. An arbitrary deposit on another account does not fulfil the order.
+A designated account shows its account name wherever the caller may view that account in the
+current Bank context, and a numbered designation label otherwise.
+
+An order participant can fix the Bank custodian: the paying holder of a withdrawal or transfer, the
+receiving holder of a deposit or holder transfer. The movement then sets that participant's
+custodian without offering a choice. When the participant is not a registered custodian, the form
+names them instead of showing an empty choice and cannot be saved. Only a custodian that the Bank
+account rather than an order participant determines remains a choice.
 
 **Acceptance**
 
 - [ ] Recording an accountless member's deposit through another account retains both the real depositor and authenticated requester.
+- [x] A holder who is a registered custodian pays a Bank withdrawal without a custodian choice; a holder who is not is named and the movement cannot be saved.
+- [ ] A designated account shows its name to a caller who may view it and a numbered label to anyone else.
 - [ ] Multiple actual deposits using different registered Bank custodians credit the same order collection-account position without creating a personal order holder.
 - [ ] An account-only transfer of ten million from the collection account to the designated requester account delivers ten million with two account postings and zero custody change.
 - [ ] A request or account-owner approval alone does not credit delivery.
 - [ ] A matching name neither creates a Bank custodian nor proves a no-transfer purpose change.
+
+**Enforced by:** `testOrdersMoneyPlayerBankJs` covers fixed, missing and account-determined
+custodians. `JobOrderBankMoneyE2eTest` checks the automatic paying custodian of a requester
+handover and a beneficiary payment.
 
 ### REQ-ORDERS-072 - One real fee has one funding source and a preserved calculation
 

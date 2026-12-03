@@ -574,7 +574,8 @@ class JobOrderLinkedBankIntegrationTest {
             post(MONEY + "/recipients", order).with(writer()).header(ACTIVE_ORG_UNIT_HEADER, pin),
             Map.of("bankAccountId", other))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.bankAccountId").doesNotExist());
+        .andExpect(jsonPath("$.bankAccountId").doesNotExist())
+        .andExpect(jsonPath("$.bankAccountName").doesNotExist());
 
     reportDepositToAccount(order, other, "200000", "Order contributor");
     confirmDepositToAccount("Order contributor", world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER));
@@ -585,11 +586,13 @@ class JobOrderLinkedBankIntegrationTest {
         .andExpect(jsonPath("$.accountHoldings[?(@.amount == '200000')].id").isNotEmpty())
         .andExpect(
             jsonPath("$.accountHoldings[*].bankAccountId").value(not(hasItem(other.toString()))))
-        .andExpect(jsonPath("$.accountHoldings[*].bankAccountName").value(not(hasItem(otherName))));
+        .andExpect(jsonPath("$.accountHoldings[*].bankAccountName").value(not(hasItem(otherName))))
+        .andExpect(jsonPath("$.recipients[*].bankAccountName").value(not(hasItem(otherName))));
     money(order)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accountHoldings[*].bankAccountId").value(hasItem(other.toString())))
-        .andExpect(jsonPath("$.accountHoldings[*].bankAccountName").value(hasItem(otherName)));
+        .andExpect(jsonPath("$.accountHoldings[*].bankAccountName").value(hasItem(otherName)))
+        .andExpect(jsonPath("$.recipients[*].bankAccountName").value(hasItem(otherName)));
   }
 
   @Test

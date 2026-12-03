@@ -403,8 +403,7 @@ class JobOrderMoneyE2eTest {
       writer.getByTestId("order-money-bank-free").check();
       writer.getByTestId("order-money-holder-mode").selectOption("existing");
       var existing = writer.getByTestId("order-money-existing-holder");
-      assertThat(existing.locator("option[value='" + holderId + "']"))
-          .hasText(memberName + " (mit Basetool-Konto)");
+      assertThat(existing.locator("option[value='" + holderId + "']")).hasText(memberName);
       assertThat(existing.locator("option[value='" + accountlessId + "']"))
           .hasText(memberName + " (ohne Basetool-Konto)");
       existing.selectOption(holderId);

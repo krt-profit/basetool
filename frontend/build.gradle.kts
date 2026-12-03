@@ -1148,6 +1148,21 @@ val testOrdersMoneyBankJs =
     )
   }
 
+val testOrdersMoneyPlayerBankJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyPlayerBankJs",
+    "Regression tests for the Bank custodians of an order movement: a custodian an order participant fixes is set without a choice, a missing one is named.",
+    "scripts/orders-money-player-bank.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-money-player-bank.js",
+      ),
+    )
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -1614,6 +1629,7 @@ tasks.named("check").configure {
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,
+    testOrdersMoneyPlayerBankJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
     testNumberFormatJs,

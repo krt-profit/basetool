@@ -101388,6 +101388,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "bankAccountName" : {
+            "type" : "string"
+          },
           "bankDestination" : {
             "type" : "boolean"
           },
