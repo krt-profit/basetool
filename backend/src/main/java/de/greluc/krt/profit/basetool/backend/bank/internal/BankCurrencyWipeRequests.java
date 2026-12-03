@@ -95,8 +95,7 @@ class BankCurrencyWipeRequests {
     for (BankBookingRequest request : pending) {
       requireOwnerLocked(request, owners);
       cancel(request, patchChangeId);
-      purposeObservers.notify(
-          request, (observer, ref) -> observer.onCancelled(request.getId(), ref));
+      purposeObservers.notify(request, observer -> observer.onCancelled(request.getId()));
     }
     return pending.size();
   }

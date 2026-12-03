@@ -84,7 +84,7 @@ class PurchasingRequestObserverTest {
   void aConfirmedRequestOfATrancheMarksTheTrancheConfirmed() {
     when(trancheRepository.findByBankRequestId(REQUEST)).thenReturn(Optional.of(tranche));
 
-    observer.onConfirmed(REQUEST, DEAL, TRANSACTION);
+    observer.onConfirmed(REQUEST, TRANSACTION);
 
     verify(trancheService).onConfirmed(tranche, TRANSACTION);
     verifyNoInteractions(settlementRepository, settlementService);
@@ -96,7 +96,7 @@ class PurchasingRequestObserverTest {
     when(settlementRepository.findByRemainderRequestId(REQUEST))
         .thenReturn(Optional.of(settlement));
 
-    observer.onConfirmed(REQUEST, DEAL, TRANSACTION);
+    observer.onConfirmed(REQUEST, TRANSACTION);
 
     verify(settlementService).onRemainderConfirmed(settlement);
     verifyNoInteractions(trancheService);
@@ -107,7 +107,7 @@ class PurchasingRequestObserverTest {
     when(trancheRepository.findByBankRequestId(REQUEST)).thenReturn(Optional.empty());
     when(settlementRepository.findByRemainderRequestId(REQUEST)).thenReturn(Optional.empty());
 
-    observer.onConfirmed(REQUEST, DEAL, TRANSACTION);
+    observer.onConfirmed(REQUEST, TRANSACTION);
 
     verifyNoInteractions(trancheService, settlementService);
   }
@@ -116,7 +116,7 @@ class PurchasingRequestObserverTest {
   void aRejectedRequestOfATrancheRefusesTheTranche() {
     when(trancheRepository.findByBankRequestId(REQUEST)).thenReturn(Optional.of(tranche));
 
-    observer.onRejected(REQUEST, DEAL);
+    observer.onRejected(REQUEST);
 
     verify(trancheService).onNotPaid(tranche, TrancheState.REFUSED);
     verifyNoInteractions(settlementRepository, settlementService);
@@ -128,7 +128,7 @@ class PurchasingRequestObserverTest {
     when(settlementRepository.findByRemainderRequestId(REQUEST))
         .thenReturn(Optional.of(settlement));
 
-    observer.onRejected(REQUEST, DEAL);
+    observer.onRejected(REQUEST);
 
     verify(settlementService).onRemainderNotPaid(settlement, "REJECTED");
     verifyNoInteractions(trancheService);
@@ -138,7 +138,7 @@ class PurchasingRequestObserverTest {
   void aCancelledRequestOfATrancheCancelsTheTranche() {
     when(trancheRepository.findByBankRequestId(REQUEST)).thenReturn(Optional.of(tranche));
 
-    observer.onCancelled(REQUEST, DEAL);
+    observer.onCancelled(REQUEST);
 
     verify(trancheService).onNotPaid(tranche, TrancheState.CANCELLED);
     verifyNoInteractions(settlementRepository, settlementService);
@@ -150,7 +150,7 @@ class PurchasingRequestObserverTest {
     when(settlementRepository.findByRemainderRequestId(REQUEST))
         .thenReturn(Optional.of(settlement));
 
-    observer.onCancelled(REQUEST, DEAL);
+    observer.onCancelled(REQUEST);
 
     verify(settlementService).onRemainderNotPaid(settlement, "CANCELLED");
     verifyNoInteractions(trancheService);
@@ -161,8 +161,8 @@ class PurchasingRequestObserverTest {
     when(trancheRepository.findByBankRequestId(REQUEST)).thenReturn(Optional.empty());
     when(settlementRepository.findByRemainderRequestId(REQUEST)).thenReturn(Optional.empty());
 
-    observer.onRejected(REQUEST, DEAL);
-    observer.onCancelled(REQUEST, DEAL);
+    observer.onRejected(REQUEST);
+    observer.onCancelled(REQUEST);
 
     verifyNoInteractions(trancheService, settlementService);
   }

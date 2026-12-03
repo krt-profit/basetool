@@ -3445,7 +3445,8 @@ ordinary cancelled outcome in the same transaction.
 
 For a purchasing request, the Bank calls the purpose's `BookingRequestPurposeObserver` when it
 confirms, rejects or cancels the request. The observer runs inside the Bank's
-transaction, with the request id, the stored reference and, on confirmation, the booked transaction.
+transaction, with the request id and, on confirmation, the booked transaction; the owner finds its
+own record by the request id.
 The owner's state equals the request's state when the transaction commits; an observer that throws
 rolls the bank's decision back. A request without a purpose calls no observer. A cancellation the
 owner itself asked for through `PurposeBoundRequests#cancel` is reported like any other, so an
