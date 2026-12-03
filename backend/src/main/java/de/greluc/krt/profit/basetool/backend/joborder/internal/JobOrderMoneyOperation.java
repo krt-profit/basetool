@@ -63,6 +63,11 @@ class JobOrderMoneyOperation {
   @Column(updatable = false)
   private UUID accountHoldingId;
 
+  /** The order's account position a deposit from outside the Bank credited; {@code null} else. */
+  @Nullable
+  @Column(updatable = false)
+  private UUID destinationAccountHoldingId;
+
   @Nullable private UUID actorId;
 
   @Enumerated(EnumType.STRING)
@@ -279,6 +284,52 @@ class JobOrderMoneyOperation {
             feeRate,
             fee);
     fact.accountHoldingId = accountHoldingId;
+    return fact;
+  }
+
+  /**
+   * Creates the deposit the Bank books into an order's account position from outside the Bank: a
+   * collection from a personal holder or a requester return. It is Bank-handled, carries no new
+   * provision and no order-borne fee, and keeps the attempt's fee rate.
+   *
+   * @param orderId the order
+   * @param operationId the attempt's operation
+   * @param holderId the personal holder a collection leaves, or {@code null} for a return
+   * @param actorId the member who recorded the deposit
+   * @param kind {@link JobOrderMoneyKind#COLLECTION} or {@link JobOrderMoneyKind#REQUESTER_RETURN}
+   * @param recipientId the returning requester designation, or {@code null} for a collection
+   * @param destinationAccountHoldingId the order's position the deposit credits
+   * @param amount the principal, positive whole aUEC
+   * @param feeRate the attempt's fee rate
+   * @return the deposit
+   */
+  static JobOrderMoneyOperation accountDeposit(
+      UUID orderId,
+      UUID operationId,
+      @Nullable UUID holderId,
+      @Nullable UUID actorId,
+      JobOrderMoneyKind kind,
+      @Nullable UUID recipientId,
+      UUID destinationAccountHoldingId,
+      BigDecimal amount,
+      BigDecimal feeRate) {
+    var fact =
+        new JobOrderMoneyOperation(
+            orderId,
+            operationId,
+            holderId,
+            actorId,
+            null,
+            null,
+            true,
+            amount,
+            kind,
+            null,
+            recipientId,
+            BigDecimal.ZERO,
+            feeRate,
+            BigDecimal.ZERO);
+    fact.destinationAccountHoldingId = destinationAccountHoldingId;
     return fact;
   }
 

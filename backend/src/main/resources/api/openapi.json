@@ -101234,6 +101234,10 @@
           "decisionActorName" : {
             "type" : "string"
           },
+          "destinationAccountHoldingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "destinationHolderId" : {
             "type" : "string",
             "format" : "uuid"

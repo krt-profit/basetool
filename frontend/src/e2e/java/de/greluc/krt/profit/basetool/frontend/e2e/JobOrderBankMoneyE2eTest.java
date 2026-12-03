@@ -55,6 +55,9 @@ class JobOrderBankMoneyE2eTest {
   private static final String TEN_MILLION = "10000000";
   private static final String ONE_MILLION = "1000000";
 
+  /** Covers the KRT-borne fee of the account payout at any configured rate up to a third. */
+  private static final long KRT_FEE_RESERVE = 100_000;
+
   /** Handles two real deposits, existing funds and requester transfers without an order holder. */
   @Test
   void creditsAndReturnsThroughAccountPositions() {
@@ -335,6 +338,8 @@ class JobOrderBankMoneyE2eTest {
         201,
         seeder.bankDeposit(
             STAFF, password(STAFF), fixture.collectionAccount(), depositor, 1_000_000));
+    String krt = seeder.ensureCartelBankAccount(STAFF, password(STAFF));
+    assertEquals(201, seeder.bankDeposit(STAFF, password(STAFF), krt, depositor, KRT_FEE_RESERVE));
 
     String base = STACK.baseUrl();
     var options = new Browser.NewContextOptions().setIgnoreHTTPSErrors(true);

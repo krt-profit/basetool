@@ -96,7 +96,7 @@ class JobOrderLinkedMoneyIndependentRepair {
   }
 
   boolean permitsIndependentFacts(JobOrder order, JobOrderLinkedMoneyAttempt attempt) {
-    if (!attempt.isActualPayment() || attempt.getAccountHoldingId() != null) {
+    if (!attempt.isActualPayment() || attempt.accountOnly()) {
       return false;
     }
     var type = attempt.getBankType();

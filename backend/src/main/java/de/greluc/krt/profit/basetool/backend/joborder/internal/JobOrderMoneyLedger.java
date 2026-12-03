@@ -196,14 +196,18 @@ class JobOrderMoneyLedger {
         provision = provision.add(effective.provision());
         fees = fees.add(effective.fee());
         UUID accountHoldingId = fact.getAccountHoldingId();
-        if (accountHoldingId == null) {
-          add(balances, identities, fact.personalHolderId(), fact.holderEffect(effective));
-        } else {
+        UUID depositPosition = fact.getDestinationAccountHoldingId();
+        if (accountHoldingId != null) {
           BigDecimal accountEffect =
               fact.getKind() == JobOrderMoneyKind.REQUESTER_RETURN
                   ? effective.amount()
                   : fact.holderEffect(effective);
           accountBalances.merge(accountHoldingId, accountEffect, BigDecimal::add);
+        } else if (depositPosition == null || fact.getHolderId() != null) {
+          add(balances, identities, fact.personalHolderId(), fact.holderEffect(effective));
+        }
+        if (depositPosition != null) {
+          accountBalances.merge(depositPosition, effective.amount(), BigDecimal::add);
         }
         if (fact.getDestinationHolderId() != null) {
           add(balances, identities, fact.getDestinationHolderId(), effective.amount());

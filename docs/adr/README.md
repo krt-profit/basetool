@@ -503,3 +503,4 @@ either end.
 | [0434](0434-the-alert-rule-unit-tests-are-held-to-a-counted-cost-budget.md) | The alert rule unit tests are held to a counted cost budget | Accepted |
 | [0435](0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md) | An order-account payout leaves the custodian to Bank staff | Accepted |
 | [0436](0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md) | A plugin marker only Maven Central holds is read through the mirror | Accepted |
+| [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |

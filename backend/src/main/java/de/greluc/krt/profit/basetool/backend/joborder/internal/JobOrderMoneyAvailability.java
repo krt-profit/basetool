@@ -55,11 +55,12 @@ final class JobOrderMoneyAvailability {
         continue;
       }
       UUID account = attempt.getAccountHoldingId();
-      UUID holder = account == null ? canonicalHolder.apply(attempt.personalHolderId()) : null;
+      boolean personal = account == null && attempt.getHolderId() != null;
+      UUID holder = personal ? canonicalHolder.apply(attempt.personalHolderId()) : null;
       BigDecimal source = attempt.getSourceBinding();
-      if (account == null) {
+      if (personal) {
         held.merge(Objects.requireNonNull(holder), source, BigDecimal::add);
-      } else {
+      } else if (account != null) {
         onAccounts.merge(account, source, BigDecimal::add);
       }
       UUID recipient = null;

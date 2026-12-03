@@ -208,6 +208,7 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("job_order_linked_money_attempt.bank_target_custodian_id", THIRD_PARTY),
           Map.entry("job_order_linked_money_attempt.commitment_id", INTERNAL_LINK),
           Map.entry("job_order_linked_money_attempt.counterparty_name", ACCOUNTLESS_NAME),
+          Map.entry("job_order_linked_money_attempt.destination_account_holding_id", INTERNAL_LINK),
           Map.entry(
               "job_order_linked_money_attempt.holding_bank_account_id", BANK_ACCOUNT_OF_ATTEMPT),
           Map.entry("job_order_linked_money_attempt.purpose_ref", INTERNAL_LINK),
@@ -223,6 +224,7 @@ class PersonalDataExportColumnCoverageTest {
                   + " is exported in jobOrderMoneyHolderChanges."),
           Map.entry("job_order_money_operation.account_holding_id", INTERNAL_LINK),
           Map.entry("job_order_money_operation.commitment_id", INTERNAL_LINK),
+          Map.entry("job_order_money_operation.destination_account_holding_id", INTERNAL_LINK),
           Map.entry("job_order_money_operation.peer_order_id", INTERNAL_LINK),
           Map.entry("job_order_money_operation.selected_accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.accountless_name", ACCOUNTLESS_NAME),

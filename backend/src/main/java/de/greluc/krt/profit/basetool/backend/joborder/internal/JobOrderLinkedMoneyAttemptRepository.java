@@ -119,7 +119,8 @@ interface JobOrderLinkedMoneyAttemptRepository
             OR (a.state IN ('POSTED', 'AUTHORISED', 'REVERSED', 'CLARIFICATION')) <> (m.id IS NOT NULL)
             OR (m.id IS NOT NULL AND (NOT m.bank_handling OR a.kind <> m.kind OR a.amount <> m.amount
               OR a.holder_id IS DISTINCT FROM m.holder_id
-              OR a.account_holding_id IS DISTINCT FROM m.account_holding_id)))
+              OR a.account_holding_id IS DISTINCT FROM m.account_holding_id
+              OR a.destination_account_holding_id IS DISTINCT FROM m.destination_account_holding_id)))
           """,
       nativeQuery = true)
   long countFinancialContradictions();

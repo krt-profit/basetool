@@ -546,7 +546,8 @@ web holding the order lock, and `JobOrderClientOriginIntegrationTest` against th
 form. The Bank increment owns joint Bank effects.
 
 Personal and Bank collection position revisions start at zero before first insertion. A new Bank
-collection provision checks the echoed position revision before entering the Bank queue. A matching
+collection provision, and a deposit from a holder or requester into the position, checks the
+echoed position revision before entering the Bank queue. A matching
 replay can recover the recorded result even after the revision advances. The contact uses an
 information revision and the comment its own comment revision, both separate from target, lifecycle
 and responsibility. The shared order row stabilizes
