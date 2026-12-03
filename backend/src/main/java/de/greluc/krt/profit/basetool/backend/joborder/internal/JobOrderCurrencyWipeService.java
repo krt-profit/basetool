@@ -107,7 +107,7 @@ class JobOrderCurrencyWipeService implements JobOrderCurrencyWipe {
       boolean bound = attempt.bindingActive();
       attempt.cancelForCurrencyWipe(patchChangeId);
       if (bound != attempt.bindingActive() && attempt.getSourceBinding().signum() > 0) {
-        plan.ledger().recordChange(attempt.personalHolderId(), attempt.getAccountHoldingId());
+        plan.ledger().recordChange(attempt.getHolderId(), attempt.getAccountHoldingId());
       }
       port.cancelForCurrencyWipe(
           Objects.requireNonNull(attempt.getRequestId()),

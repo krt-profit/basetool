@@ -240,6 +240,49 @@ class JobOrderMoneyOperation {
   }
 
   /**
+   * Creates the payout the Bank books from an order's account position to a person: Bank-handled,
+   * with no new provision and the fee rate and order-borne fee of its attempt.
+   *
+   * @param orderId the order
+   * @param operationId the attempt's operation
+   * @param accountHoldingId the order's position the payout leaves
+   * @param actorId the member who recorded the payout
+   * @param recipientId the person designation that receives it
+   * @param amount the principal, positive whole aUEC
+   * @param feeRate the attempt's fee rate
+   * @param fee the part of the fee the order bears, zero when the KRT account funds it
+   * @return the payout
+   */
+  static JobOrderMoneyOperation accountPayout(
+      UUID orderId,
+      UUID operationId,
+      UUID accountHoldingId,
+      @Nullable UUID actorId,
+      UUID recipientId,
+      BigDecimal amount,
+      BigDecimal feeRate,
+      BigDecimal fee) {
+    var fact =
+        new JobOrderMoneyOperation(
+            orderId,
+            operationId,
+            null,
+            actorId,
+            null,
+            null,
+            true,
+            amount,
+            JobOrderMoneyKind.HANDOVER,
+            null,
+            recipientId,
+            BigDecimal.ZERO,
+            feeRate,
+            fee);
+    fact.accountHoldingId = accountHoldingId;
+    return fact;
+  }
+
+  /**
    * Creates the real shortage a currency wipe books on a personal holding (REQ-PATCH-044).
    *
    * @param orderId the order

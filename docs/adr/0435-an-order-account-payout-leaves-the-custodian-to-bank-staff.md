@@ -40,6 +40,12 @@ a custody transfer between custodians (REQ-BANK-031).
 5. The order's outcome callback carries no custodian. Who paid stays a Bank fact.
 6. V479 lets a linked withdrawal omit `requested_holder_id` and requires the confirmed custodian on
    it. A linked custody transfer still needs both custodians.
+7. On the order side the payout is a `HANDOVER` attempt on the account position, to a person
+   designation without a Bank account, with `fee_funding = 'KRT'` and the principal as its only
+   binding. It counts as paid at confirmation (`JobOrderLinkedMoneyAttempt#paidAtConfirmation`):
+   a rejection, a cancellation or a currency wipe releases the binding, closing the order cancels
+   it while it waits, and it has no repair. A reversal of the booked payout is a real-payment
+   reversal and marks the clarification. V480 admits the attempt and its Bank-handled operation.
 
 ## Consequences
 

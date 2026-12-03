@@ -71,7 +71,7 @@ class JobOrderCurrencyWipePlanner {
             .toList();
     Set<UUID> released =
         cancelled.stream()
-            .filter(attempt -> !attempt.isActualPayment())
+            .filter(attempt -> !attempt.paymentPrecedesDecision())
             .map(JobOrderLinkedMoneyAttempt::getId)
             .collect(Collectors.toSet());
     var bound =

@@ -237,7 +237,8 @@ class AuecBankComposition implements JobOrderBankPort, BankLinkedEffectHandler {
             new BankLinkedPayment.AccountTransfer(
                 account, Objects.requireNonNull(selected.targetAccountId()), terms);
         case AUTHORISATION -> new BankLinkedPayment.AccountAuthorisation(account, terms);
-        case WITHDRAWAL, HOLDER_TRANSFER ->
+        case WITHDRAWAL -> new BankLinkedPayment.AccountWithdrawal(account, party(payment), terms);
+        case HOLDER_TRANSFER ->
             throw new IllegalArgumentException("The submitted Bank effect requires a custodian.");
       };
     }

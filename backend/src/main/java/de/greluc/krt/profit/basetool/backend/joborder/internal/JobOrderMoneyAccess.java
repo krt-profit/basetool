@@ -128,6 +128,7 @@ class JobOrderMoneyAccess {
 
   static boolean repairable(JobOrder order, JobOrderLinkedMoneyAttempt attempt) {
     return attempt.replaceable()
+        && !attempt.paidAtConfirmation()
         && order.getStatus() != JobOrderStatus.REJECTED
         && (order.getStatus().isActive() || attempt.permitsTerminalPosting());
   }

@@ -82,26 +82,50 @@ class JobOrderLinkedPaymentTerms {
         || bank.custodianId() != null
         || bank.targetCustodianId() != null
         || bank.orderFundedDepositFee() != null
-        || type == JobOrderBankSelection.Type.WITHDRAWAL
         || type == JobOrderBankSelection.Type.HOLDER_TRANSFER
         || (type == JobOrderBankSelection.Type.TRANSFER) != (bank.targetAccountId() != null)
         || bank.accountId().equals(bank.targetAccountId())
         || (type != JobOrderBankSelection.Type.DEPOSIT
-            && (bank.counterpartyName() != null
-                || bank.counterpartyUserId() != null
-                || Boolean.TRUE.equals(bank.paymentReported())))
-        || (type == JobOrderBankSelection.Type.DEPOSIT
-            && Boolean.FALSE.equals(bank.paymentReported()))) {
+            && (bank.counterpartyName() != null || bank.counterpartyUserId() != null))
+        || !accountOnlyPaymentReport(type, bank.paymentReported())) {
       throw invalid();
     }
   }
 
+  private static boolean accountOnlyPaymentReport(
+      JobOrderBankSelection.Type type, @Nullable Boolean reported) {
+    return switch (type) {
+      case DEPOSIT -> !Boolean.FALSE.equals(reported);
+      case WITHDRAWAL -> Boolean.TRUE.equals(reported);
+      case TRANSFER, AUTHORISATION, HOLDER_TRANSFER -> !Boolean.TRUE.equals(reported);
+    };
+  }
+
   static JobOrderBankSelection resolveAccountTransfer(
       JobOrderBankSelection bank, @Nullable UUID source, @Nullable UUID destination) {
-    if (source == null
-        || destination == null
-        || (bank.accountId() != null && !source.equals(bank.accountId()))
+    if (destination == null
         || (bank.targetAccountId() != null && !destination.equals(bank.targetAccountId()))) {
+      throw invalid();
+    }
+    return resolveAccounts(bank, source, destination);
+  }
+
+  /**
+   * Binds an account payout to the Bank account of the order position it is paid from.
+   *
+   * @param bank the submitted account-only withdrawal
+   * @param source the Bank account of the paying order position
+   * @return the selection naming that account
+   * @throws BadRequestException when the position has no account or the selection names another
+   */
+  static JobOrderBankSelection resolveAccountWithdrawal(
+      JobOrderBankSelection bank, @Nullable UUID source) {
+    return resolveAccounts(bank, source, null);
+  }
+
+  private static JobOrderBankSelection resolveAccounts(
+      JobOrderBankSelection bank, @Nullable UUID source, @Nullable UUID destination) {
+    if (source == null || (bank.accountId() != null && !source.equals(bank.accountId()))) {
       throw invalid();
     }
     var resolved =
@@ -142,10 +166,14 @@ class JobOrderLinkedPaymentTerms {
               Boolean.TRUE.equals(bank.orderFundedDepositFee())
                   ? JobOrderMoneyFeeFunding.ORDER
                   : JobOrderMoneyFeeFunding.DEPOSITOR;
-          case WITHDRAWAL ->
-              kind == JobOrderMoneyKind.PROVISION
-                  ? JobOrderMoneyFeeFunding.BANK_SOURCE
-                  : JobOrderMoneyFeeFunding.ORDER;
+          case WITHDRAWAL -> {
+            if (Boolean.TRUE.equals(bank.accountOnly())) {
+              yield JobOrderMoneyFeeFunding.KRT;
+            }
+            yield kind == JobOrderMoneyKind.PROVISION
+                ? JobOrderMoneyFeeFunding.BANK_SOURCE
+                : JobOrderMoneyFeeFunding.ORDER;
+          }
           case TRANSFER -> JobOrderMoneyFeeFunding.ORDER;
           case AUTHORISATION -> throw invalid();
         };

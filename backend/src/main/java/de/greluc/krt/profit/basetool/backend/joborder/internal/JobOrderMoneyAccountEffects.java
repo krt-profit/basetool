@@ -51,7 +51,7 @@ class JobOrderMoneyAccountEffects {
     UUID orderId = order.getId();
     var position = position(attempt);
     UUID positionId = Objects.requireNonNull(position.getId());
-    boolean delivers = attempt.getKind() == JobOrderMoneyKind.PURPOSE_HANDOVER;
+    boolean delivers = attempt.getKind().delivers();
     boolean returning = attempt.getKind() == JobOrderMoneyKind.REQUESTER_RETURN;
     if (delivers || returning) {
       var current = ledger.read(orderId);
@@ -64,16 +64,7 @@ class JobOrderMoneyAccountEffects {
         throw JobOrderLinkedMoneyAttempt.conflict();
       }
     }
-    operations.saveAndFlush(
-        JobOrderMoneyOperation.accountOperation(
-            orderId,
-            attempt.getOperationId(),
-            positionId,
-            attempt.getActorId(),
-            attempt.getCommitmentId(),
-            attempt.getKind(),
-            attempt.getRecipientId(),
-            attempt.getAmount()));
+    operations.saveAndFlush(operation(attempt, orderId, positionId));
     if (attempt.getCommitmentId() != null) {
       credits.recordDelayedProvision(
           order, attempt.getOperationId(), attempt.getCommitmentId(), attempt.getAmount());
@@ -149,6 +140,38 @@ class JobOrderMoneyAccountEffects {
       lifecycle.completeJobOrderWithinTransaction(order);
     }
     effects.accountMoneyChanged(order, reopens || completes);
+  }
+
+  /**
+   * Builds the booked operation of a confirmed account attempt: a payout to a person carries the
+   * Bank handling and the attempt's fee terms, every other kind the plain account fact.
+   *
+   * @param attempt the confirmed attempt
+   * @param orderId the attempt's order
+   * @param positionId the order's position the attempt books on
+   * @return the operation to save
+   */
+  private static JobOrderMoneyOperation operation(
+      JobOrderLinkedMoneyAttempt attempt, UUID orderId, UUID positionId) {
+    return attempt.getKind() == JobOrderMoneyKind.HANDOVER
+        ? JobOrderMoneyOperation.accountPayout(
+            orderId,
+            attempt.getOperationId(),
+            positionId,
+            attempt.getActorId(),
+            Objects.requireNonNull(attempt.getRecipientId()),
+            attempt.getAmount(),
+            attempt.getRate(),
+            attempt.orderFee())
+        : JobOrderMoneyOperation.accountOperation(
+            orderId,
+            attempt.getOperationId(),
+            positionId,
+            attempt.getActorId(),
+            attempt.getCommitmentId(),
+            attempt.getKind(),
+            attempt.getRecipientId(),
+            attempt.getAmount());
   }
 
   private boolean targetMet(UUID orderId, BigDecimal delivered) {

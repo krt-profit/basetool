@@ -70,7 +70,7 @@ class JobOrderLinkedMoneyCommands {
               || attempt.getAmount().compareTo(amount) != 0
               || !selection.equals(attempt.selection())
               || !Objects.equals(dto.commitmentId(), attempt.getCommitmentId())
-              || !matchesProvisionRate(dto.rate(), attempt.rateSnapshot())) {
+              || !matchesObservedRate(dto.rate(), attempt.rateSnapshot())) {
             throw new BusinessConflictException("orders.money.operation.termsMismatch");
           }
           return queries.projectLinkedOutcome(attempt);
@@ -86,7 +86,7 @@ class JobOrderLinkedMoneyCommands {
       JobOrderMoneyHolder holder,
       JobOrderBankSelection bank) {
     Counterparty counterparty = provisionParty(holder, bank);
-    var rate = provisionRate(dto.rate());
+    var rate = observedRate(dto.rate());
     if (holder.getId() == null) {
       holder.recordChange();
       holders.saveAndFlush(holder);
@@ -122,15 +122,15 @@ class JobOrderLinkedMoneyCommands {
     return quote(bank, amount, rate, fee, counterparty, BigDecimal.ZERO);
   }
 
-  RateSnapshot provisionRate(@Nullable String observed) {
+  RateSnapshot observedRate(@Nullable String observed) {
     var rate = fees.snapshot();
-    if (!matchesProvisionRate(observed, rate)) {
+    if (!matchesObservedRate(observed, rate)) {
       throw new BusinessConflictException("orders.money.movement.rateRequired");
     }
     return rate;
   }
 
-  static boolean matchesProvisionRate(@Nullable String observed, RateSnapshot rate) {
+  static boolean matchesObservedRate(@Nullable String observed, RateSnapshot rate) {
     return observed == null || rate.equals(JobOrderMoneyMovementTerms.submittedRate(observed));
   }
 
@@ -330,8 +330,7 @@ class JobOrderLinkedMoneyCommands {
       }
       case WITHDRAWAL -> {
         requireCustodian(port, bank, source);
-        UUID recipientUser = recipient.accountId();
-        yield new Counterparty(recipientUser, recipientUser == null ? recipient.name() : null);
+        yield recipient.payee();
       }
       case TRANSFER, HOLDER_TRANSFER -> {
         requireCustodian(port, bank, source);
