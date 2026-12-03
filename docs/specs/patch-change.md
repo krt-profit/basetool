@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-14.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-03.
 > **Owner area:** PATCH
 > **Status:** The record, the options, the trigger with the refinery effect, the admin page with
 > its history, the audit area, the `patch` change source and the no-mixing rule are implemented
@@ -1035,14 +1035,17 @@ change as its reason (`job_order_linked_money_attempt.cancelled_by_patch_change`
 pending Bank request with it (`BankLinkedPayments#cancelForCurrencyWipe`). The order decides by
 the attempt's submission time and cancels the request itself, so the Bank is not called back.
 Under [REQ-ORDERS-075](orders-auec-bank.md#req-orders-075---failure-cancellation-and-reversal-preserve-actual-money-facts)
-this creates no booking and releases the attempt's binding; an attempt with a reported actual
-payment keeps its money unavailable until a correction or a replacement. The attempt history
-shows the patch label.
+this creates no booking and releases the attempt's binding; an attempt whose actual payment was
+reported before the decision keeps its money unavailable until a correction or a replacement. A
+payout from an order's Bank account position, which the Bank pays only at confirmation, releases
+its binding on that position. The attempt history shows the patch label.
 
 **Acceptance**
 
 - [x] An attempt waiting since before the live time and its Bank request are cancelled with the
   patch change as their reason; a later attempt stays waiting.
+- [x] A waiting payout from an order's account position is cancelled and its position's money is
+  booked as the shortage.
 
 **Enforced by:** `JobOrderLinkedBankIntegrationTest` · **Code:** `JobOrderCurrencyWipeService`,
 `JobOrderLinkedMoneyAttempt#cancelForCurrencyWipe`, `AuecBankComposition`, `V424`

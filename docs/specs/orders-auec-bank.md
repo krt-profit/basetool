@@ -1,10 +1,11 @@
-> **Doc type:** Living spec. Last reviewed: 2026-12-02.
+> **Doc type:** Living spec. Last reviewed: 2026-12-03.
 > **Owner area:** ORDERS / BANK
 > **Status:** The ordinary order actions use the synchronous Bank integration and its
 > [Bank-owned capabilities](bank.md#req-bank-061--purpose-reference). Acceptance evidence is
 > recorded against each requirement below.
 > **Related ADRs:** [ADR-0357](../adr/0357-optional-auec-bank-effects-use-a-thin-composition-adapter.md),
 > [ADR-0358](../adr/0358-one-configured-transfer-fee-policy-serves-bank-and-orders.md),
+> [ADR-0435](../adr/0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md),
 > ADR-0232, ADR-0251, ADR-0254, ADR-0352, ADR-0353.
 
 # Optional Kartellbank use for aUEC job orders
@@ -45,7 +46,7 @@ The actual economic boundary selects the representation:
 | Economic change | Optional Bank representation | Order effect |
 | --- | --- | --- |
 | Money first enters the collection account | DEPOSIT to the selected account, with the registered receiving custodian confirmed in Bank | Provision in the order's collection-account position on first attribution |
-| Money leaves Bank custody | WITHDRAWAL from the selected account and paying custodian to the actual counterparty | The provision, movement, handover or return the operation represents |
+| Money leaves Bank custody | WITHDRAWAL from the selected account and paying custodian to the actual counterparty; from a collection-account position, the confirming Bank employee selects the custodian | The provision, movement, handover or return the operation represents |
 | Account ownership changes without a game payment | Account-only TRANSFER between the collection account and the designated requester account | Debit the collection position and record net handover, or credit the original position and reduce net handover on a requester return |
 | Account ownership changes with a game payment | TRANSFER between the selected accounts with actual custodians | Reallocation or designated requester handover/return, with the actual payment terms |
 | Custody changes between Bank custodians, principal account ownership unchanged | HOLDER_TRANSFER under REQ-BANK-031 | Collection/holder change; no repeat provision or fulfilment |
@@ -57,6 +58,13 @@ that account after Bank confirmation. A subsequent account-only transfer deliver
 designated requester account. The order records both effects without a personal money holder.
 Bank staff select or confirm the actual registered receiving custodian for the deposit.
 The account transfer changes account balances and leaves custody and game fees unchanged.
+A collection-account position can also pay out to a person designated as requester recipient,
+with or without a member account. The order submits an account-only WITHDRAWAL that names the
+position's account and the person as payee but no custodian. The request always waits for a
+Bank employee other than the submitter, who selects the paying custodian at confirmation; the
+payee cannot be that custodian (ADR-0435, REQ-BANK-061). The order shows neither the custodian
+nor a custody choice, and the payout sends the payee no notice. Confirmation debits the position
+by the principal and records the net handover to that designation.
 The same collection-account position can receive successfully authorised existing Bank funds.
 A requester-account return reverses the direction and requires debit-equivalent authority on the
 requester account. Its principal is bounded by the still-unreturned receipt from that particular
@@ -96,6 +104,7 @@ million provision, regardless of how many related Bank records explain it.
 - [ ] The same provision is not counted again when later deposited, withdrawn or transferred in the Bank.
 - [ ] Ordinary progress/completion creates no implicit Bank transaction.
 - [ ] A receipt funded by a collection account is unavailable to a return into a personal holding and remains returnable to its original position.
+- [x] A payout from a collection position to a designated person waits without a custodian; a second Bank employee selects the paying custodian, and confirmation debits the position the principal and delivers it.
 - [x] Ordinary source accounts outside a selected unit are absent and refused in preview and submit. Permitted cross-unit credit destinations remain selectable and the shared order view masks Bank account identifiers outside the active context.
 - [ ] Each new operation preselects Bank handling; an earlier Bank-free choice does not silently carry forward.
 - [ ] A denied, incomplete or unavailable Bank path produces no automatic Bank-free effect and does not bypass existing-fund approvals.
@@ -109,6 +118,9 @@ Profit Logistician and an ordinary member exercise the direct-handover path in
 `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest` and `TableOwnershipTest` enforce the
 JobOrder module's independent boundary. `JobOrderLinkedBankIntegrationTest.linkedBankFundingHonoursTheActiveOrgUnit`
 checks account choices, preview, submission and account visibility through HTTP and PostgreSQL.
+`JobOrderAccountPayoutIntegrationTest` runs the collection-position payout from submission to
+the second employee's confirmation, and through its rejection, order cancellation, currency wipe
+and reversal; `V480__allow_order_account_payouts.sql` admits its attempt and operation.
 `testOrdersMoneyAccountMovementJs` covers the account route of the requester handover, and
 `JobOrderBankMoneyE2eTest` delivers through it without a holder or custodian.
 
@@ -199,6 +211,12 @@ requires another order fee provision nor counts as procurement nor consumes orde
 For four million at an illustrative 0.5%, order holdings move A=4/C=0 to A=0/C=4; the Bank charges
 20,000 to CARTEL and A's global custody. This is one game cost represented in both views.
 
+A payout from a collection-account position to a person is KRT-funded the same way (ADR-0435).
+The position loses the principal only and the designation receives it; the fee, fixed at
+submission from the current rate, is visible separately as KRT-funded. Four million at 0.5%
+debits the position 4,000,000, delivers 4,000,000 and charges 20,000 to CARTEL and the
+custodian the Bank employee selects.
+
 When an actual Bank withdrawal first provides funds to a player, the receiving principal is the
 new order provision and the Bank funding account bears the separate fee. At 0.5%, a 4,000,000
 aUEC payment requires 4,020,000 aUEC of Bank coverage. The order credits 4,000,000 aUEC as
@@ -214,6 +232,7 @@ an editable fee override.
 
 - [ ] A later configured rate does not reprice a submitted coupled attempt or its ordinary retry.
 - [ ] A KRT-funded holder-transfer fee changes neither principal provision nor order holdings beyond principal.
+- [x] A collection-position payout binds and debits only the principal and shows its KRT-funded fee separately.
 - [ ] Source-order-funded and KRT-funded expenses reconcile separately.
 - [ ] A first-provision Bank withdrawal credits 4,000,000 aUEC and displays its separate 20,000 aUEC Bank-account-funded fee after successful debit coverage of 4,020,000 aUEC.
 - [ ] A proven same-player purpose change charges zero while retaining debit-equivalent authority.
@@ -227,7 +246,9 @@ handover.
 
 Document known actual payment facts and parties immediately. A player who records a Bank-coupled
 payment states with that entry that the game payment is made; the form asks for no separate payment
-confirmation, because the Bank employee's confirmation of the request verifies it. An unchanged booked source holding
+confirmation, because the Bank employee's confirmation of the request verifies it. A payout from
+a collection-account position is the exception: the custodian the Bank employee selects pays it
+in the game at confirmation, so no game payment precedes the Bank decision. An unchanged booked source holding
 must not imply that spent money remains physically present. Make affected money unavailable for
 further spending within the order, at source and recipient. A pending new provision is not already
 booked stock; a binding against booked holdings can use only existing source funds. Include
@@ -293,6 +314,12 @@ release of its local binding. After an actual payment, keep its destination/fact
 unavailable pending the normal correction or suitable replacement attempt. Do not invent a refund,
 free source money or another game payment.
 
+A waiting payout from a collection-account position counts as before any game payment, because
+the Bank pays it only at confirmation. Its rejection or cancellation releases the position's
+binding, and completing, rejecting or cancelling the order cancels it while it waits. It has no
+repair editor; a corrected payout is a new operation. A reversal of a booked payout follows the
+real-payment rule below.
+
 Completion/cancellation stops unexecuted ordinary procurement intentions. Actual payments and
 necessary correction/settlement facts may still be recorded under valid responsibility and their
 agreed rights. Cancellation of a pending attempt that wins a race prevents its later posting; a
@@ -314,9 +341,10 @@ authorised actions; no separate revocation queue or workflow is introduced.
 A patch change's currency wipe cancels every attempt waiting since before its live time,
 together with its pending Bank request, with the patch change as the reason. The cancellation
 follows this requirement: it creates no booking and releases the attempt's local binding,
-while an attempt with a reported actual payment keeps its money unavailable until a correction
-or a replacement. It runs whatever the order's status and responsibility, and the attempt
-history shows the patch label.
+while an attempt whose actual payment was reported before the decision keeps its money
+unavailable until a correction or a replacement. A collection-position payout releases its
+binding. It runs whatever the order's status and responsibility, and the attempt history shows
+the patch label.
 
 For reversal of a Bank record linked to an actual player payment, retain effective order amounts
 until a targeted authorised correction establishes the correct facts. Add the visible clarification
@@ -331,6 +359,7 @@ or settlement workflow.
 - [ ] Confirmation/cancellation/replacement races have exactly one effective result.
 - [ ] Pure Bank-only handover reversal restores the same holder and reopens only when appropriate; cancellation is never automatically undone.
 - [ ] Real-payment Bank reversal flags clarification while retaining posted order amounts until explicit correction.
+- [x] A rejected, wiped or order-cancelled collection-position payout releases its binding; a reversed one flags clarification and keeps the delivery.
 - [ ] Cleanup of a cancelled order respects both its limited scope and the strict invalid-responsibility gate.
 
 The order retains each submitted attempt and its decision. The same operation identity can

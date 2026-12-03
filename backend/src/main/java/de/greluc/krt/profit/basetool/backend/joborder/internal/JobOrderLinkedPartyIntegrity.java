@@ -85,6 +85,10 @@ class JobOrderLinkedPartyIntegrity {
             || bankType == JobOrderBankSelection.Type.AUTHORISATION)) {
       return;
     }
+    if (attempt.paidAtConfirmation()) {
+      requireCurrentPayee(orderId, attempt);
+      return;
+    }
     boolean returning = attempt.getKind() == JobOrderMoneyKind.REQUESTER_RETURN;
     if ((!returning && attempt.getKind() != JobOrderMoneyKind.PURPOSE_HANDOVER)
         || bankType != JobOrderBankSelection.Type.TRANSFER
@@ -99,6 +103,25 @@ class JobOrderLinkedPartyIntegrity {
         designation, returning ? attempt.getBankAccountId() : attempt.getBankTargetAccountId());
   }
 
+  /**
+   * Requires an account payout to still go to the person it was submitted for: its designation is
+   * active, current and names no Bank account, and its payee is unchanged.
+   *
+   * @param orderId the order
+   * @param attempt the account payout
+   */
+  private void requireCurrentPayee(UUID orderId, JobOrderLinkedMoneyAttempt attempt) {
+    var designation = recipients.require(orderId, required(attempt.getRecipientId()));
+    if (attempt.getKind() != JobOrderMoneyKind.HANDOVER
+        || !attempt.isActualPayment()
+        || !designation.isActive()
+        || designation.isSuperseded()
+        || designation.getBankAccountId() != null) {
+      throw JobOrderLinkedMoneyAttempt.conflict();
+    }
+    requireCounterparty(attempt, recipients.party(designation).payee());
+  }
+
   private void deposit(JobOrderBankPort port, JobOrderLinkedMoneyAttempt attempt, Parties parties) {
     var receivingHolder =
         attempt.getKind() == JobOrderMoneyKind.PROVISION
@@ -111,8 +134,7 @@ class JobOrderLinkedPartyIntegrity {
       case COLLECTION ->
           requireCounterparty(attempt, JobOrderLinkedMoneyCommands.party(parties.source()));
       case REQUESTER_RETURN ->
-          requireCounterparty(
-              attempt, counterparty(recipients.party(required(parties.designation()))));
+          requireCounterparty(attempt, recipients.party(required(parties.designation())).payee());
       case HANDOVER,
           PURPOSE_HANDOVER,
           SETTLEMENT,
@@ -151,8 +173,7 @@ class JobOrderLinkedPartyIntegrity {
       case PROVISION -> JobOrderLinkedMoneyCommands.party(parties.source());
       case COLLECTION, REQUESTER_RETURN ->
           JobOrderLinkedMoneyCommands.party(required(parties.destination()));
-      case HANDOVER, PURPOSE_HANDOVER ->
-          counterparty(recipients.party(required(parties.designation())));
+      case HANDOVER, PURPOSE_HANDOVER -> recipients.party(required(parties.designation())).payee();
       case SETTLEMENT -> selectionParty(attempt.selection());
       case RELEASE, SHORTAGE, PURPOSE_INFLOW, PURPOSE_OUTFLOW, CORRECTION ->
           throw JobOrderLinkedMoneyAttempt.conflict();
@@ -202,10 +223,6 @@ class JobOrderLinkedPartyIntegrity {
       case ACCOUNTLESS -> new Counterparty(null, selection.name());
       case EXISTING, SELF -> throw JobOrderLinkedMoneyAttempt.conflict();
     };
-  }
-
-  private static Counterparty counterparty(JobOrderMoneyRecipients.Party party) {
-    return new Counterparty(party.accountId(), party.accountId() == null ? party.name() : null);
   }
 
   private static void requireCounterparty(

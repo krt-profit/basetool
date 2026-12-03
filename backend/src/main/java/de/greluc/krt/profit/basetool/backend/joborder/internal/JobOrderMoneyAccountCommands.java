@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
+import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankPort.Counterparty;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
@@ -34,7 +35,10 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
-/** Admits account-only provision and handover against the order's own Bank account positions. */
+/**
+ * Admits account-only provision, transfers to Bank designations and payouts to persons against the
+ * order's own Bank account positions.
+ */
 @Component
 @RequiredArgsConstructor
 class JobOrderMoneyAccountCommands {
@@ -149,7 +153,7 @@ class JobOrderMoneyAccountCommands {
         attempts.findByOrderIdAndOperationIdAndActiveTrue(order.getId(), dto.operationId());
     if (previous.isPresent()) {
       var attempt = previous.orElseThrow();
-      if (!JobOrderLinkedMoneyCommands.matchesProvisionRate(dto.rate(), attempt.rateSnapshot())) {
+      if (!JobOrderLinkedMoneyCommands.matchesObservedRate(dto.rate(), attempt.rateSnapshot())) {
         throw new BusinessConflictException("orders.money.operation.termsMismatch");
       }
       return replay(
@@ -164,7 +168,7 @@ class JobOrderMoneyAccountCommands {
     }
     Counterparty depositor = provisionParty(bank);
     UUID accountId = Objects.requireNonNull(bank.accountId());
-    var rate = linked.provisionRate(dto.rate());
+    var rate = linked.observedRate(dto.rate());
     var basis = provisionBasis(order.getId(), bank, dto.holderVersion());
     var position =
         basis
@@ -200,10 +204,11 @@ class JobOrderMoneyAccountCommands {
     }
     var request = movement(dto, bank);
     UUID actor = access.actorId();
-    identities.lockAccounts(actor);
+    identities.lockAccounts(
+        actor, request.payout() ? recipients.accountFor(orderId, request.recipientId()) : null);
     return editor.editMoney(
         orderId,
-        order -> queueImpact.posting(order, JobOrderMoneyKind.PURPOSE_HANDOVER, request.amount()),
+        order -> queueImpact.posting(order, request.kind(), request.amount()),
         (order, queueLocked) -> moveGuarded(order, operationId, request, actor, queueLocked));
   }
 
@@ -213,7 +218,8 @@ class JobOrderMoneyAccountCommands {
     var request = movement(dto, bank);
     access.requireActiveActor();
     access.requireUnitWriter(order);
-    var current = basis(order, request, coordinates(orderId, request));
+    var coordinates = coordinates(orderId, request);
+    var current = basis(order, request, coordinates);
     BigDecimal remaining = current.available().subtract(request.amount());
     BigDecimal overpayment =
         current
@@ -221,10 +227,11 @@ class JobOrderMoneyAccountCommands {
             .add(request.amount())
             .subtract(current.target().getAmount())
             .max(BigDecimal.ZERO);
+    var rate = request.payout() ? fees.snapshot() : new RateSnapshot(BigDecimal.ZERO);
     return new JobOrderMoneyMovementPreview(
         request.amount().toPlainString(),
         "0",
-        "0",
+        rate.rate().toPlainString(),
         "0",
         remaining.max(BigDecimal.ZERO).toPlainString(),
         null,
@@ -234,7 +241,15 @@ class JobOrderMoneyAccountCommands {
         null,
         current.delivered().add(request.amount()).compareTo(current.target().getAmount()) >= 0,
         false,
-        linked.previewAccountTransfer(current.bank(), request.amount()));
+        request.payout()
+            ? linked.quote(
+                current.bank(),
+                request.amount(),
+                rate,
+                paymentTerms.feeFor(request.kind(), current.bank(), request.amount(), rate),
+                coordinates.payee(),
+                request.amount())
+            : linked.previewAccountTransfer(current.bank(), request.amount()));
   }
 
   private JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> moveGuarded(
@@ -244,12 +259,18 @@ class JobOrderMoneyAccountCommands {
     var coordinates = coordinates(order.getId(), request);
     var previous = attempts.findByOrderIdAndOperationIdAndActiveTrue(order.getId(), operationId);
     if (previous.isPresent()) {
+      var attempt = previous.orElseThrow();
+      if (request.payout()
+          && !JobOrderLinkedMoneyCommands.matchesObservedRate(
+              request.observedRate(), attempt.rateSnapshot())) {
+        throw new BusinessConflictException("orders.money.operation.termsMismatch");
+      }
       return replay(
           order,
-          previous.orElseThrow(),
+          attempt,
           coordinates.bank(),
           new Expected(
-              JobOrderMoneyKind.PURPOSE_HANDOVER,
+              request.kind(),
               actor,
               request.amount(),
               request.sourceId(),
@@ -259,28 +280,52 @@ class JobOrderMoneyAccountCommands {
     assertFresh(order, operationId);
     var current = basis(order, request, coordinates);
     if (current.available().compareTo(request.amount()) < 0
-        || (!queueLocked
-            && queueImpact.posting(order, JobOrderMoneyKind.PURPOSE_HANDOVER, request.amount()))) {
+        || (!queueLocked && queueImpact.posting(order, request.kind(), request.amount()))) {
       throw JobOrderLinkedMoneyAttempt.conflict();
     }
-    var terms =
-        new JobOrderLinkedMoneyAttempt.Terms(
-            JobOrderMoneyKind.PURPOSE_HANDOVER,
-            null,
-            null,
-            request.recipientId(),
-            null,
-            null,
-            request.amount(),
-            BigDecimal.ZERO,
-            fees.snapshot(),
-            BigDecimal.ZERO,
-            JobOrderMoneyFeeFunding.NONE,
-            request.amount(),
-            false,
-            request.sourceId());
     return accepted(
-        order, linked.submitPrepared(order, operationId, actor, terms, coordinates.bank(), null));
+        order,
+        linked.submitPrepared(
+            order,
+            operationId,
+            actor,
+            movementTerms(request, coordinates.bank()),
+            coordinates.bank(),
+            coordinates.payee()));
+  }
+
+  /**
+   * Freezes the order-side terms of an account movement: a transfer to a Bank designation moves the
+   * principal without a fee, a payout to a person carries the current rate and the fee the KRT
+   * account bears, and both bind only the principal on the position.
+   *
+   * @param request the submitted movement
+   * @param bank the resolved Bank selection
+   * @return the attempt terms
+   */
+  private JobOrderLinkedMoneyAttempt.Terms movementTerms(
+      Movement request, JobOrderBankSelection bank) {
+    RateSnapshot rate =
+        request.payout() ? linked.observedRate(request.observedRate()) : fees.snapshot();
+    var fee =
+        request.payout()
+            ? paymentTerms.feeFor(request.kind(), bank, request.amount(), rate)
+            : new JobOrderLinkedPaymentTerms.Fee(BigDecimal.ZERO, JobOrderMoneyFeeFunding.NONE);
+    return new JobOrderLinkedMoneyAttempt.Terms(
+        request.kind(),
+        null,
+        null,
+        request.recipientId(),
+        null,
+        null,
+        request.amount(),
+        BigDecimal.ZERO,
+        rate,
+        fee.amount(),
+        fee.funding(),
+        request.amount().add(fee.orderFee()),
+        JobOrderLinkedPaymentTerms.reported(bank),
+        request.sourceId());
   }
 
   private Coordinates coordinates(UUID orderId, Movement request) {
@@ -289,11 +334,27 @@ class JobOrderMoneyAccountCommands {
             .findByOrderIdAndId(orderId, request.sourceId())
             .orElseThrow(JobOrderLinkedMoneyAttempt::conflict);
     var designation = recipients.require(orderId, request.recipientId());
+    if (!request.payout()) {
+      return new Coordinates(
+          position,
+          designation,
+          JobOrderLinkedPaymentTerms.resolveAccountTransfer(
+              request.bank(), position.getBankAccountId(), designation.getBankAccountId()),
+          null);
+    }
+    if (designation.getBankAccountId() != null) {
+      throw JobOrderLinkedPaymentTerms.invalid();
+    }
+    var party = recipients.party(designation);
+    if (party.accountId() == null && !party.usable()) {
+      throw new BusinessConflictException("orders.money.recipient.inactive");
+    }
     return new Coordinates(
         position,
         designation,
-        JobOrderLinkedPaymentTerms.resolveAccountTransfer(
-            request.bank(), position.getBankAccountId(), designation.getBankAccountId()));
+        JobOrderLinkedPaymentTerms.resolveAccountWithdrawal(
+            request.bank(), position.getBankAccountId()),
+        party.payee());
   }
 
   private Basis basis(JobOrder order, Movement request, Coordinates coordinates) {
@@ -355,12 +416,26 @@ class JobOrderMoneyAccountCommands {
     return new JobOrderEditor.MoneyEdit<>(Optional.of(outcome), JobOrderEdit.unchanged(order));
   }
 
+  /**
+   * Validates the shape of an account movement: a transfer to a Bank designation is a purpose
+   * handover, a payout to a person is a handover through a withdrawal, and neither carries a
+   * holder, a destination, a commitment or new provision; any other shape is a bad request.
+   *
+   * @param dto the submitted movement
+   * @param bank the submitted account-only Bank selection
+   * @return the movement
+   */
   private static Movement movement(MoveJobOrderMoneyDto dto, JobOrderBankSelection bank) {
     UUID source = dto.sourceAccountHoldingId();
     UUID recipient = dto.recipientId();
+    boolean payout =
+        dto.kind() == JobOrderMoneyKind.HANDOVER
+            && bank.type() == JobOrderBankSelection.Type.WITHDRAWAL;
+    boolean transfer =
+        dto.kind() == JobOrderMoneyKind.PURPOSE_HANDOVER
+            && bank.type() == JobOrderBankSelection.Type.TRANSFER;
     if (!dto.bankHandling()
-        || bank.type() != JobOrderBankSelection.Type.TRANSFER
-        || dto.kind() != JobOrderMoneyKind.PURPOSE_HANDOVER
+        || !(payout || transfer)
         || source == null
         || dto.sourceHolderId() != null
         || recipient == null
@@ -370,33 +445,67 @@ class JobOrderMoneyAccountCommands {
         || dto.destinationVersion() != null
         || dto.commitmentId() != null
         || (dto.provision() != null && WholeAuec.nonnegative(dto.provision()).signum() != 0)
-        || (dto.rate() != null
+        || (!payout
+            && dto.rate() != null
             && JobOrderMoneyMovementTerms.submittedRate(dto.rate()).rate().signum() != 0)) {
       throw JobOrderLinkedPaymentTerms.invalid();
     }
     return new Movement(
+        dto.kind(),
         source,
         recipient,
         dto.sourceVersion(),
         dto.targetVersion(),
         WholeAuec.positive(dto.amount()),
+        payout ? dto.rate() : null,
         bank);
   }
 
-  /** The submitted movement and scoped client observations. */
+  /**
+   * The submitted movement and scoped client observations.
+   *
+   * @param kind the purpose handover of a transfer or the handover of a payout
+   * @param sourceId the order's paying position
+   * @param recipientId the receiving designation
+   * @param sourceVersion the observed position revision
+   * @param targetVersion the observed target version
+   * @param amount the principal, positive whole aUEC
+   * @param observedRate the fee rate the client was shown for a payout, or {@code null}
+   * @param bank the submitted account-only Bank selection
+   */
   private record Movement(
+      JobOrderMoneyKind kind,
       UUID sourceId,
       UUID recipientId,
       @Nullable Long sourceVersion,
       @Nullable Long targetVersion,
       BigDecimal amount,
-      JobOrderBankSelection bank) {}
+      @Nullable String observedRate,
+      JobOrderBankSelection bank) {
 
-  /** The scoped positions and their corresponding Bank coordinates. */
+    /**
+     * Tells whether this movement pays the principal out to a person.
+     *
+     * @return whether it is a payout rather than a transfer to a Bank designation
+     */
+    boolean payout() {
+      return kind == JobOrderMoneyKind.HANDOVER;
+    }
+  }
+
+  /**
+   * The scoped positions and their corresponding Bank coordinates.
+   *
+   * @param position the order's paying position
+   * @param designation the receiving designation
+   * @param bank the resolved Bank selection
+   * @param payee the person a payout goes to, or {@code null} for a transfer
+   */
   private record Coordinates(
       JobOrderMoneyAccountHolding position,
       JobOrderMoneyRecipient designation,
-      JobOrderBankSelection bank) {}
+      JobOrderBankSelection bank,
+      @Nullable Counterparty payee) {}
 
   /** Current account availability and the fulfilment basis for the target. */
   private record Basis(

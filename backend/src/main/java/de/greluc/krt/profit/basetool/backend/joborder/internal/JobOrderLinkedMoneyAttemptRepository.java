@@ -59,14 +59,14 @@ interface JobOrderLinkedMoneyAttemptRepository
   @Query(
       """
       SELECT a FROM JobOrderLinkedMoneyAttempt a
-      WHERE a.orderId = :orderId AND a.active = true AND a.actualPayment = false
+      WHERE a.orderId = :orderId AND a.active = true
         AND a.state = de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderLinkedMoneyState.WAITING
         AND a.kind NOT IN (
           de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderMoneyKind.REQUESTER_RETURN,
           de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderMoneyKind.SETTLEMENT)
       ORDER BY a.requestId
       """)
-  List<JobOrderLinkedMoneyAttempt> unexecutedWaiting(UUID orderId);
+  List<JobOrderLinkedMoneyAttempt> waitingProcurement(UUID orderId);
 
   @Query(
       """
@@ -134,16 +134,6 @@ interface JobOrderLinkedMoneyAttemptRepository
           """,
       nativeQuery = true)
   long countUnresolvedClarifications();
-
-  @Query(
-      value =
-          """
-          SELECT EXISTS (SELECT 1 FROM job_order_linked_money_attempt
-          WHERE order_id = :orderId AND active AND actual_payment
-            AND state IN ('WAITING', 'REJECTED', 'CANCELLED'))
-          """,
-      nativeQuery = true)
-  boolean hasUnresolvedActualPayment(UUID orderId);
 
   @Query(
       value =

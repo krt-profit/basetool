@@ -82,7 +82,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
       JobOrder order = orders.findById(orderId).orElseThrow(JobOrderLinkedMoneyAttempt::conflict);
       if ((action == Action.SUBMIT && !actorId.equals(attempt.getActorId()))
           || (action == Action.CANCEL_UNEXECUTED
-              && (attempt.isActualPayment() || order.getStatus().isActive()))) {
+              && (attempt.paymentPrecedesDecision() || order.getStatus().isActive()))) {
         throw JobOrderLinkedMoneyAttempt.conflict();
       }
       if (action == Action.SUBMIT) {

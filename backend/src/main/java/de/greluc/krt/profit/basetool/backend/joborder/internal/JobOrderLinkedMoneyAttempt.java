@@ -293,8 +293,40 @@ class JobOrderLinkedMoneyAttempt {
     return HandleAnonymisation.isAnonymised(counterpartyName) ? null : counterparty();
   }
 
+  /**
+   * Tells whether the Bank custodian pays this attempt only once Bank staff confirm it: a payout
+   * from an order account position, whose custodian the confirming employee selects (ADR-0435).
+   *
+   * @return whether no game payment precedes the Bank decision
+   */
+  boolean paidAtConfirmation() {
+    return accountHoldingId != null && bankType == JobOrderBankSelection.Type.WITHDRAWAL;
+  }
+
+  /**
+   * Tells whether the reported game payment was made before the Bank decided, so that a rejection
+   * or cancellation leaves the money spent.
+   *
+   * @return whether the attempt reports a payment that precedes its decision
+   */
+  boolean paymentPrecedesDecision() {
+    return actualPayment && !paidAtConfirmation();
+  }
+
+  /**
+   * Tells whether a game payment was made for this attempt while the Bank has not booked it, so the
+   * order cannot be rejected before the payment is settled.
+   *
+   * @return whether the attempt holds a reported payment that is waiting, rejected or cancelled
+   */
+  boolean paymentUnresolved() {
+    return paymentPrecedesDecision()
+        && active
+        && (state == JobOrderLinkedMoneyState.WAITING || replaceable());
+  }
+
   boolean permitsTerminalPosting() {
-    return actualPayment
+    return paymentPrecedesDecision()
         || kind == JobOrderMoneyKind.REQUESTER_RETURN
         || kind == JobOrderMoneyKind.SETTLEMENT;
   }
@@ -316,7 +348,7 @@ class JobOrderLinkedMoneyAttempt {
     return active
         && (state == JobOrderLinkedMoneyState.WAITING
             || state == JobOrderLinkedMoneyState.SUBMITTING
-            || (actualPayment && replaceable()));
+            || (paymentPrecedesDecision() && replaceable()));
   }
 
   void decide(Decision decision, UUID actor) {
@@ -384,7 +416,8 @@ class JobOrderLinkedMoneyAttempt {
 
   /**
    * Cancels the waiting attempt for a currency wipe with the patch change as its reason
-   * (REQ-PATCH-043); a reported actual payment keeps its binding, as after any cancellation.
+   * (REQ-PATCH-043); a payment reported before the decision keeps its binding, as after any
+   * cancellation.
    *
    * @param patchChangeId the patch change
    */
