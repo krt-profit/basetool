@@ -55,7 +55,7 @@ public class JobOrderLinkedMoneyRepair {
   private final JobOrderMoneyRecipients recipients;
   private final JobOrderLinkedMoneyQueueImpact queueImpact;
   private final JobOrderLinkedMoneyIndependentRepair independent;
-  private final JobOrderMoneyAccountHoldingRepository accountHoldings;
+  private final JobOrderMoneyDepositPositions positions;
 
   /**
    * Admits a corrected request for a durable failed operation or recovers its identical retry.
@@ -305,13 +305,13 @@ public class JobOrderLinkedMoneyRepair {
     var retained =
         new JobOrderBankSelection(
             prior.getBankType(),
-            prior.getAccountHoldingId() != null,
+            prior.accountOnly(),
             account == null ? prior.getBankAccountId() : account,
             prior.getBankCustodianId(),
             prior.getBankTargetAccountId(),
             prior.getBankTargetCustodianId(),
             prior.isActualPayment(),
-            (deposit && prior.getAccountHoldingId() == null)
+            (deposit && !prior.accountOnly())
                 ? prior.getFeeFunding() == JobOrderMoneyFeeFunding.ORDER
                 : null,
             depositor == null ? null : depositor.userId(),
@@ -335,8 +335,10 @@ public class JobOrderLinkedMoneyRepair {
 
   private static boolean accountChangeAllowed(JobOrderLinkedMoneyAttempt prior) {
     return prior.getBankAccountId() != null
-        && prior.getKind() != JobOrderMoneyKind.REQUESTER_RETURN
-        && (prior.getAccountHoldingId() == null || prior.getKind() == JobOrderMoneyKind.PROVISION);
+        && (prior.depositsIntoAccount()
+            || (prior.getKind() != JobOrderMoneyKind.REQUESTER_RETURN
+                && (prior.getAccountHoldingId() == null
+                    || prior.getKind() == JobOrderMoneyKind.PROVISION)));
   }
 
   private static JobOrderMoneyRepairQuote quote(
@@ -363,7 +365,12 @@ public class JobOrderLinkedMoneyRepair {
       }
       return amount;
     }
-    return dto.provision() == null ? prior.getProvision() : WholeAuec.nonnegative(dto.provision());
+    BigDecimal provision =
+        dto.provision() == null ? prior.getProvision() : WholeAuec.nonnegative(dto.provision());
+    if (prior.depositsIntoAccount() && provision.signum() != 0) {
+      throw JobOrderLinkedPaymentTerms.invalid();
+    }
+    return provision;
   }
 
   private JobOrderLinkedMoneyAttempt createReplacement(
@@ -378,6 +385,10 @@ public class JobOrderLinkedMoneyRepair {
     validateLineage(order, prior, bank, fee.funding());
     BigDecimal binding = replacementBinding(order, prior, amount, provision, fee.orderFee());
     UUID accountHolding = accountPosition(order, prior, bank);
+    UUID depositPosition =
+        prior.depositsIntoAccount()
+            ? positions.openId(order.getId(), Objects.requireNonNull(bank.accountId()))
+            : null;
     var terms =
         new JobOrderLinkedMoneyAttempt.Terms(
             prior.getKind(),
@@ -385,7 +396,7 @@ public class JobOrderLinkedMoneyRepair {
             prior.getDestinationHolderId(),
             prior.getRecipientId(),
             prior.getCommitmentId(),
-            accountHolding == null ? prior.selection() : null,
+            prior.accountOnly() ? null : prior.selection(),
             amount,
             provision,
             rate,
@@ -393,7 +404,8 @@ public class JobOrderLinkedMoneyRepair {
             fee.funding(),
             binding,
             prior.isActualPayment(),
-            accountHolding);
+            accountHolding,
+            depositPosition);
     prior.supersede();
     attempts.flush();
     var next =
@@ -441,7 +453,7 @@ public class JobOrderLinkedMoneyRepair {
       JobOrderBankSelection bank,
       JobOrderMoneyFeeFunding funding) {
     if (prior.getBankType() != bank.type()
-        || (prior.getAccountHoldingId() != null) != Boolean.TRUE.equals(bank.accountOnly())
+        || prior.accountOnly() != Boolean.TRUE.equals(bank.accountOnly())
         || !Objects.equals(prior.getBankCustodianId(), bank.custodianId())
         || !Objects.equals(prior.getBankTargetCustodianId(), bank.targetCustodianId())
         || prior.isActualPayment() != JobOrderLinkedPaymentTerms.reported(bank)
@@ -471,13 +483,7 @@ public class JobOrderLinkedMoneyRepair {
     }
     UUID accountId = Objects.requireNonNull(bank.accountId());
     if (prior.getKind() == JobOrderMoneyKind.PROVISION) {
-      var position =
-          accountHoldings
-              .findByOrderIdAndBankAccountId(order.getId(), accountId)
-              .orElseGet(() ->
-                  accountHoldings.saveAndFlush(
-                      new JobOrderMoneyAccountHolding(order.getId(), accountId)));
-      return Objects.requireNonNull(position.getId());
+      return positions.openId(order.getId(), accountId);
     }
     if (!accountId.equals(prior.getBankAccountId())
         || (prior.getKind() == JobOrderMoneyKind.REQUESTER_RETURN
@@ -498,10 +504,15 @@ public class JobOrderLinkedMoneyRepair {
     }
     var current = ledger.read(order.getId());
     UUID account = prior.getAccountHoldingId();
-    BigDecimal available =
-        account == null
-            ? current.availableBalance(prior.personalHolderId(), prior.getId())
-            : current.availableAccountBalance(account, prior.getId());
+    UUID holder = prior.getHolderId();
+    BigDecimal available;
+    if (account != null) {
+      available = current.availableAccountBalance(account, prior.getId());
+    } else if (holder != null) {
+      available = current.availableBalance(holder, prior.getId());
+    } else {
+      available = BigDecimal.ZERO;
+    }
     boolean returning = prior.getKind() == JobOrderMoneyKind.REQUESTER_RETURN;
     BigDecimal principal = returning ? BigDecimal.ZERO : amount;
     BigDecimal shortage = principal.subtract(available).max(BigDecimal.ZERO);

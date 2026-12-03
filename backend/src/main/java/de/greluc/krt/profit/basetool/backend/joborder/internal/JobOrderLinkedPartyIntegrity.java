@@ -42,6 +42,10 @@ class JobOrderLinkedPartyIntegrity {
 
   void requireCurrent(JobOrder order, JobOrderLinkedMoneyAttempt attempt) {
     UUID orderId = order.getId();
+    if (attempt.depositsIntoAccount()) {
+      requireCurrentDepositor(orderId, attempt);
+      return;
+    }
     if (attempt.getAccountHoldingId() != null) {
       requireCurrentAccountParties(orderId, attempt);
       return;
@@ -101,6 +105,45 @@ class JobOrderLinkedPartyIntegrity {
     }
     requireBankDesignation(
         designation, returning ? attempt.getBankAccountId() : attempt.getBankTargetAccountId());
+  }
+
+  /**
+   * Requires a deposit into an account position to still come from the party it was submitted for:
+   * the current holder of a collection, or the requester's current designation without a Bank
+   * account.
+   *
+   * @param orderId the order
+   * @param attempt the deposit into an account position
+   */
+  private void requireCurrentDepositor(UUID orderId, JobOrderLinkedMoneyAttempt attempt) {
+    if (attempt.getBankType() != JobOrderBankSelection.Type.DEPOSIT) {
+      throw JobOrderLinkedMoneyAttempt.conflict();
+    }
+    switch (attempt.getKind()) {
+      case null -> throw JobOrderLinkedMoneyAttempt.conflict();
+      case COLLECTION ->
+          requireCounterparty(
+              attempt,
+              JobOrderLinkedMoneyCommands.party(
+                  canonicalHolder(orderId, attempt.personalHolderId())));
+      case REQUESTER_RETURN -> {
+        var designation = recipients.require(orderId, required(attempt.getRecipientId()));
+        if (designation.isSuperseded() || designation.getBankAccountId() != null) {
+          throw JobOrderLinkedMoneyAttempt.conflict();
+        }
+        requireCounterparty(attempt, recipients.party(designation).payee());
+      }
+      case PROVISION,
+          HANDOVER,
+          PURPOSE_HANDOVER,
+          SETTLEMENT,
+          RELEASE,
+          SHORTAGE,
+          PURPOSE_INFLOW,
+          PURPOSE_OUTFLOW,
+          CORRECTION ->
+          throw JobOrderLinkedMoneyAttempt.conflict();
+    }
   }
 
   /**

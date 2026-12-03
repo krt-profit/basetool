@@ -62,6 +62,8 @@ import org.jetbrains.annotations.Nullable;
  * @param decisionActorName the permitted current label of whoever decided a linked attempt (the
  *     Bank staff member who confirmed, rejected or reversed it, or whoever cancelled it), or {@code
  *     null} while undecided and for an operation without the Bank
+ * @param destinationAccountHoldingId the order-local Bank account holding a deposit from outside
+ *     the Bank credits, or {@code null}
  */
 @DtoMirror
 public record JobOrderMoneyOutcome(
@@ -93,4 +95,5 @@ public record JobOrderMoneyOutcome(
     @Nullable Boolean clarificationResolved,
     @Nullable UUID accountHoldingId,
     @Nullable String patchLabel,
-    @Nullable String decisionActorName) {}
+    @Nullable String decisionActorName,
+    @Nullable UUID destinationAccountHoldingId) {}

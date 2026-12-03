@@ -57,6 +57,7 @@ public class JobOrderMoneyMovements {
   private final JobOrderMoneyMovementWriter writer;
   private final JobOrderLinkedMoneyCommands linked;
   private final JobOrderMoneyAccountCommands accountCommands;
+  private final JobOrderMoneyAccountCollections accountCollections;
   private final JobOrderMoneyCommitmentCredit commitmentCredit;
 
   /**
@@ -69,6 +70,9 @@ public class JobOrderMoneyMovements {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public JobOrderMoneyMovementPreview preview(UUID orderId, MoveJobOrderMoneyDto dto) {
     var bank = dto.bank();
+    if (JobOrderLinkedPaymentTerms.accountDeposit(bank)) {
+      return accountCollections.preview(orderId, dto);
+    }
     if (bank != null && Boolean.TRUE.equals(bank.accountOnly())) {
       return accountCommands.preview(orderId, dto, bank);
     }
@@ -103,6 +107,9 @@ public class JobOrderMoneyMovements {
    */
   public Optional<JobOrderMoneyOutcome> record(UUID orderId, MoveJobOrderMoneyDto dto) {
     var bank = dto.bank();
+    if (JobOrderLinkedPaymentTerms.accountDeposit(bank)) {
+      return accountCollections.move(orderId, dto);
+    }
     if (bank != null && Boolean.TRUE.equals(bank.accountOnly())) {
       return accountCommands.move(orderId, dto, bank);
     }

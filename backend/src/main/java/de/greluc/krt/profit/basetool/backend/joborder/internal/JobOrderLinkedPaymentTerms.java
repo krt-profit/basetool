@@ -50,6 +50,35 @@ class JobOrderLinkedPaymentTerms {
     return StringNormalization.trimToNull(bank.counterpartyName());
   }
 
+  /**
+   * Tells whether a selection deposits money from outside the Bank into an order account position,
+   * leaving the receiving custodian to the confirming Bank employee.
+   *
+   * @param bank the submitted selection, or {@code null} without Bank handling
+   * @return whether the selection is an account-only deposit
+   */
+  static boolean accountDeposit(@Nullable JobOrderBankSelection bank) {
+    return bank != null
+        && Boolean.TRUE.equals(bank.accountOnly())
+        && bank.type() == JobOrderBankSelection.Type.DEPOSIT;
+  }
+
+  /**
+   * Requires a depositor the Bank can name: a member account or a written name that is not reserved
+   * for an erased handle.
+   *
+   * @param depositor the order party who pays the money in
+   * @return the same depositor
+   * @throws BadRequestException when the party has neither
+   */
+  static Counterparty namedDepositor(Counterparty depositor) {
+    String name = StringNormalization.trimToNull(depositor.name());
+    if (depositor.userId() == null && (name == null || HandleAnonymisation.isReserved(name))) {
+      throw invalid();
+    }
+    return depositor;
+  }
+
   static void validate(JobOrderBankSelection bank) {
     if (Boolean.TRUE.equals(bank.accountOnly())) {
       validateAccountOnly(bank);

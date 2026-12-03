@@ -81,6 +81,11 @@ class JobOrderLinkedMoneyAttempt {
   @Column(updatable = false)
   private UUID accountHoldingId;
 
+  /** The order's account position a deposit from outside the Bank credits; {@code null} else. */
+  @Nullable
+  @Column(updatable = false)
+  private UUID destinationAccountHoldingId;
+
   @Nullable
   @Column(updatable = false)
   private UUID destinationHolderId;
@@ -191,6 +196,7 @@ class JobOrderLinkedMoneyAttempt {
     this.kind = terms.kind();
     this.holderId = terms.holderId();
     this.accountHoldingId = terms.accountHoldingId();
+    this.destinationAccountHoldingId = terms.destinationAccountHoldingId();
     this.destinationHolderId = terms.destinationHolderId();
     this.recipientId = terms.recipientId();
     this.commitmentId = terms.commitmentId();
@@ -241,7 +247,7 @@ class JobOrderLinkedMoneyAttempt {
 
   boolean matchesBank(JobOrderBankSelection bank) {
     return bankType == bank.type()
-        && (accountHoldingId != null) == Boolean.TRUE.equals(bank.accountOnly())
+        && accountOnly() == Boolean.TRUE.equals(bank.accountOnly())
         && Objects.equals(bankAccountId, bank.accountId())
         && Objects.equals(bankCustodianId, bank.custodianId())
         && Objects.equals(bankTargetAccountId, bank.targetAccountId())
@@ -257,6 +263,26 @@ class JobOrderLinkedMoneyAttempt {
 
   UUID personalHolderId() {
     return Objects.requireNonNull(holderId);
+  }
+
+  /**
+   * Tells whether this attempt deposits money from outside the Bank into an order account position:
+   * a collection from a personal holder or a requester return, whose receiving custodian the
+   * confirming Bank employee selects.
+   *
+   * @return whether the attempt credits a destination account position
+   */
+  boolean depositsIntoAccount() {
+    return destinationAccountHoldingId != null;
+  }
+
+  /**
+   * Tells whether the attempt's Bank request names order account positions and no custodian.
+   *
+   * @return whether the attempt books on or into an order account position
+   */
+  boolean accountOnly() {
+    return accountHoldingId != null || depositsIntoAccount();
   }
 
   @Nullable
@@ -445,7 +471,26 @@ class JobOrderLinkedMoneyAttempt {
     return new BusinessConflictException("orders.money.bank.attemptChanged");
   }
 
-  /** Validated order effect, party selection and monetary terms of a submitted attempt. */
+  /**
+   * Validated order effect, party selection and monetary terms of a submitted attempt.
+   *
+   * @param kind the order effect
+   * @param holderId the personal holder the attempt books on, or {@code null}
+   * @param destinationHolderId the receiving personal holder, or {@code null}
+   * @param recipientId the requester designation, or {@code null}
+   * @param commitmentId the attributed commitment, or {@code null}
+   * @param selection the recorded holder selection, or {@code null} without a personal holder
+   * @param amount the principal, positive whole aUEC
+   * @param provision the new provision
+   * @param rate the frozen fee rate
+   * @param actualFee the game fee
+   * @param feeFunding the game fee's single funding source
+   * @param sourceBinding the amount bound on the source until the decision
+   * @param actualPayment whether a game payment is reported
+   * @param accountHoldingId the order account position the attempt books on, or {@code null}
+   * @param destinationAccountHoldingId the order account position a deposit credits, or {@code
+   *     null}
+   */
   record Terms(
       JobOrderMoneyKind kind,
       @Nullable UUID holderId,
@@ -460,7 +505,8 @@ class JobOrderLinkedMoneyAttempt {
       JobOrderMoneyFeeFunding feeFunding,
       BigDecimal sourceBinding,
       boolean actualPayment,
-      @Nullable UUID accountHoldingId) {
+      @Nullable UUID accountHoldingId,
+      @Nullable UUID destinationAccountHoldingId) {
 
     Terms(
         JobOrderMoneyKind kind,
@@ -490,6 +536,7 @@ class JobOrderLinkedMoneyAttempt {
           feeFunding,
           sourceBinding,
           actualPayment,
+          null,
           null);
     }
   }

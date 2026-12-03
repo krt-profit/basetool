@@ -128,7 +128,10 @@ class JobOrderLinkedMoneySettlements {
   private @Nullable Counterparty bankCounterparty(
       JobOrderMoneySettlementBasis.Resolved settled, JobOrderBankSelection bank) {
     JobOrderBankPort port = linked.port();
-    UUID sourceCustodian = Objects.requireNonNull(bank.custodianId());
+    UUID sourceCustodian = bank.custodianId();
+    if (sourceCustodian == null) {
+      throw JobOrderLinkedPaymentTerms.invalid();
+    }
     UUID payerBankAccount = settled.payerBankAccount();
     if (payerBankAccount != null) {
       if (!payerBankAccount.equals(bank.accountId())

@@ -57,6 +57,7 @@ class JobOrderMoneyAccountCommands {
   private final JobOrderLinkedMoneyQueueImpact queueImpact;
   private final JobOrderLinkedPaymentTerms paymentTerms;
   private final TransferFeePolicy fees;
+  private final JobOrderMoneyDepositPositions positions;
 
   Optional<JobOrderMoneyOutcome> provide(
       UUID orderId, ProvideJobOrderMoneyDto dto, JobOrderBankSelection bank) {
@@ -75,7 +76,9 @@ class JobOrderMoneyAccountCommands {
       commitmentCredit.assertCurrentTarget(order, dto.commitmentId());
     }
     BigDecimal amount = WholeAuec.positive(dto.amount());
-    var basis = provisionBasis(order.getId(), bank, dto.holderVersion());
+    var basis =
+        positions.observe(
+            order.getId(), Objects.requireNonNull(bank.accountId()), dto.holderVersion());
     BigDecimal current =
         basis
             .position()
@@ -124,22 +127,6 @@ class JobOrderMoneyAccountCommands {
         : null;
   }
 
-  private ProvisionBasis provisionBasis(
-      UUID orderId, JobOrderBankSelection bank, @Nullable Long version) {
-    var position =
-        holdings.findByOrderIdAndBankAccountId(orderId, Objects.requireNonNull(bank.accountId()));
-    long revision = position.map(JobOrderMoneyAccountHolding::getRevision).orElse(0L);
-    OptimisticLock.check(
-        revision,
-        version,
-        JobOrderMoneyAccountHolding.class,
-        position.map(JobOrderMoneyAccountHolding::getId).orElse(null));
-    return new ProvisionBasis(position, revision);
-  }
-
-  /** The existing collection position and observed Order-local revision. */
-  private record ProvisionBasis(Optional<JobOrderMoneyAccountHolding> position, long revision) {}
-
   private JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> provideGuarded(
       JobOrder order,
       ProvideJobOrderMoneyDto dto,
@@ -167,14 +154,11 @@ class JobOrderMoneyAccountCommands {
       commitmentCredit.assertCurrentTarget(order, commitmentId);
     }
     Counterparty depositor = provisionParty(bank);
-    UUID accountId = Objects.requireNonNull(bank.accountId());
     var rate = linked.observedRate(dto.rate());
-    var basis = provisionBasis(order.getId(), bank, dto.holderVersion());
-    var position =
-        basis
-            .position()
-            .orElseGet(() ->
-                holdings.saveAndFlush(new JobOrderMoneyAccountHolding(order.getId(), accountId)));
+    var basis =
+        positions.observe(
+            order.getId(), Objects.requireNonNull(bank.accountId()), dto.holderVersion());
+    UUID positionId = positions.openId(basis);
     var fee = paymentTerms.feeFor(JobOrderMoneyKind.PROVISION, bank, amount, rate);
     var terms =
         new JobOrderLinkedMoneyAttempt.Terms(
@@ -191,7 +175,8 @@ class JobOrderMoneyAccountCommands {
             fee.funding(),
             BigDecimal.ZERO,
             JobOrderLinkedPaymentTerms.reported(bank),
-            Objects.requireNonNull(position.getId()));
+            positionId,
+            null);
     return accepted(
         order, linked.submitPrepared(order, dto.operationId(), actor, terms, bank, depositor));
   }
@@ -325,7 +310,8 @@ class JobOrderMoneyAccountCommands {
         fee.funding(),
         request.amount().add(fee.orderFee()),
         JobOrderLinkedPaymentTerms.reported(bank),
-        request.sourceId());
+        request.sourceId(),
+        null);
   }
 
   private Coordinates coordinates(UUID orderId, Movement request) {

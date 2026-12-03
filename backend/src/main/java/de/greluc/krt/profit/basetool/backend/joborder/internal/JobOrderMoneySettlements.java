@@ -59,6 +59,7 @@ public class JobOrderMoneySettlements {
   private final JobOrderLinkedMoneySettlements linked;
   private final JobOrderMoneyAccountAdjustments accountAdjustments;
   private final JobOrderMoneyAccountReturns accountReturns;
+  private final JobOrderMoneyAccountDepositReturns depositReturns;
 
   /**
    * Calculates a settlement at its observed basis without creating a fact.
@@ -70,6 +71,9 @@ public class JobOrderMoneySettlements {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public JobOrderMoneyMovementPreview preview(UUID orderId, SettleJobOrderMoneyDto dto) {
     JobOrder order = readableSettlement(orderId);
+    if (JobOrderLinkedPaymentTerms.accountDeposit(dto.bank())) {
+      return depositReturns.preview(orderId, dto);
+    }
     if (hasAccountReturn(dto)) {
       return accountReturns.preview(orderId, dto);
     }
@@ -164,6 +168,9 @@ public class JobOrderMoneySettlements {
     UUID id = dto.operationId();
     if (id == null) {
       throw new BadRequestException("orders.money.movement.operationRequired");
+    }
+    if (JobOrderLinkedPaymentTerms.accountDeposit(dto.bank())) {
+      return depositReturns.record(orderId, dto);
     }
     if (hasAccountReturn(dto)) {
       return accountReturns.record(orderId, dto);

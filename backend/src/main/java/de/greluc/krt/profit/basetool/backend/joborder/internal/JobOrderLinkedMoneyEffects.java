@@ -58,6 +58,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
   private final JobOrderLinkedMoneyQueueImpact queueImpact;
   private final JobOrderLinkedPartyIntegrity partyIntegrity;
   private final JobOrderMoneyAccountEffects accountEffects;
+  private final JobOrderMoneyAccountDepositPosting deposits;
   private final JobOrderMoneyAssignees assignees;
 
   @Override
@@ -155,10 +156,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
       case null -> throw JobOrderLinkedMoneyAttempt.conflict();
       case POSTED, AUTHORISED -> {
         changes.linkBankCause(order.getId(), decision.id());
-        editor.recordOutcome(
-            attempt.getAccountHoldingId() == null
-                ? posting.post(order, attempt, actorId)
-                : accountEffects.post(order, attempt));
+        editor.recordOutcome(post(order, attempt, actorId));
         assignees.bankPosted(order, attempt);
       }
       case REVERSED -> {
@@ -183,6 +181,15 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
         recordDecision(order, attempt, decision.kind() == Outcome.WAITING);
       }
     }
+  }
+
+  private JobOrderEdit post(JobOrder order, JobOrderLinkedMoneyAttempt attempt, UUID actorId) {
+    if (attempt.depositsIntoAccount()) {
+      return deposits.post(order, attempt, actorId);
+    }
+    return attempt.getAccountHoldingId() == null
+        ? posting.post(order, attempt, actorId)
+        : accountEffects.post(order, attempt);
   }
 
   private void recordDecision(JobOrder order, JobOrderLinkedMoneyAttempt attempt, boolean waiting) {

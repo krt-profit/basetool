@@ -187,14 +187,20 @@ class JobOrderMoneyCorrectionPlans {
     boolean responsible = access.responsible(order);
     for (var fact : originals.values()) {
       UUID positionId = fact.getAccountHoldingId();
+      UUID depositPosition = fact.getDestinationAccountHoldingId();
+      if ((positionId != null || depositPosition != null) && !responsible) {
+        throw new AccessDeniedException(
+            "Only the current responsible writer may correct a Bank account position.");
+      }
       if (positionId != null) {
-        if (!responsible) {
-          throw new AccessDeniedException(
-              "Only the current responsible writer may correct a Bank account position.");
-        }
         accounts.put(positionId, Objects.requireNonNull(current.accountHoldings().get(positionId)));
-      } else {
+      } else if (depositPosition == null || fact.getHolderId() != null) {
         addAffected(affected, current.holder(fact.personalHolderId()), actor, responsible);
+      }
+      if (depositPosition != null) {
+        accounts.put(
+            depositPosition,
+            Objects.requireNonNull(current.accountHoldings().get(depositPosition)));
       }
       if (fact.getDestinationHolderId() != null) {
         addAffected(affected, current.holder(fact.getDestinationHolderId()), actor, responsible);
@@ -260,7 +266,8 @@ class JobOrderMoneyCorrectionPlans {
     JobOrderMoneyKind kind = fact.getKind();
     if ((fact.getFeeRate() == null
             || kind == JobOrderMoneyKind.PURPOSE_HANDOVER
-            || fact.getAccountHoldingId() != null)
+            || fact.getAccountHoldingId() != null
+            || fact.getDestinationAccountHoldingId() != null)
         && newFunds.signum() != 0) {
       throw new BadRequestException("orders.money.correction.provision");
     }
@@ -270,6 +277,7 @@ class JobOrderMoneyCorrectionPlans {
     }
     if (kind == JobOrderMoneyKind.REQUESTER_RETURN
         && fact.getAccountHoldingId() == null
+        && fact.getDestinationAccountHoldingId() == null
         && fact.personalHolderId().equals(fact.getDestinationHolderId())
         && newFunds.compareTo(fee) != 0) {
       throw new BadRequestException("orders.money.correction.provision");

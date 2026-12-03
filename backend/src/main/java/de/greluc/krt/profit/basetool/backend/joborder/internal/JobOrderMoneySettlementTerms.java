@@ -176,6 +176,7 @@ record JobOrderMoneySettlementTerms(
 
   boolean matches(JobOrderMoneyOperation fact, RateSnapshot rate) {
     if (fact.getAccountHoldingId() != null
+        || fact.getDestinationAccountHoldingId() != null
         || kind != fact.getKind()
         || !Objects.equals(requesterRecipientId, fact.getRecipientId())
         || !fact.matchesSelection(recordedSelection())
@@ -194,7 +195,7 @@ record JobOrderMoneySettlementTerms(
   }
 
   boolean matches(JobOrderLinkedMoneyAttempt attempt, RateSnapshot rate) {
-    if (kind != attempt.getKind() || attempt.getAccountHoldingId() != null) {
+    if (kind != attempt.getKind() || attempt.accountOnly()) {
       return false;
     }
     UUID holderId = attempt.personalHolderId();

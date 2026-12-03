@@ -158,7 +158,8 @@ web, naming its client (REQ-AUDIT-005):
   A Bank-free movement records
   `JOB_ORDER_MONEY_MOVED` with its logical operation ID, purpose, net amount, exact fee and explicit
   new funds. A requester return, release, shortage or beneficiary payment uses the same event with
-  its own purpose. `JOB_ORDER_MONEY_REASSIGNED` records each order's purpose leg in the same
+  its own purpose. A confirmed deposit from a holder or requester into an order's Bank account
+  position uses it too, with zero fee and the attempt ID. `JOB_ORDER_MONEY_REASSIGNED` records each order's purpose leg in the same
   transaction. `JOB_ORDER_MONEY_CORRECTED` links a correction to its original operations, with one
   record per affected order. `JOB_ORDER_MONEY_HOLDER_IDENTITY_CHANGED` records the identity action
   and holder references. `JOB_ORDER_MONEY_RECIPIENT_CHANGED` records the designation ID and whether

@@ -323,6 +323,10 @@ public class JobOrderMoneyQueries {
           ? correctionBasis(operation, booked, List.of(accountHoldingId), accountHoldingId)
           : null;
     }
+    UUID depositPosition = operation.getDestinationAccountHoldingId();
+    if (depositPosition != null) {
+      return responsible ? depositCorrectionBasis(operation, booked, depositPosition) : null;
+    }
     var source = booked.holder(Objects.requireNonNull(operation.getHolderId()));
     UUID destinationId = operation.getDestinationHolderId();
     var destination = destinationId == null ? source : booked.holder(destinationId);
@@ -359,6 +363,27 @@ public class JobOrderMoneyQueries {
         accountHoldingId);
   }
 
+  /**
+   * Builds the basis for correcting a deposit into an account position: the paying holder, if any,
+   * and the credited position.
+   *
+   * @param operation the deposit into an account position
+   * @param booked the order's current ledger
+   * @param depositPosition the credited account position
+   * @return the editable basis for the order's responsible writer
+   */
+  private static JobOrderMoneyCorrectionBasisView depositCorrectionBasis(
+      JobOrderMoneyOperation operation, JobOrderMoneyLedger.Ledger booked, UUID depositPosition) {
+    UUID holderId = operation.getHolderId();
+    return correctionBasis(
+        operation,
+        booked,
+        holderId == null
+            ? List.of(depositPosition)
+            : List.of(Objects.requireNonNull(booked.holder(holderId).getId()), depositPosition),
+        depositPosition);
+  }
+
   private static @Nullable String sourceName(
       JobOrderMoneyOperation operation,
       JobOrderMoneyLedger.Ledger booked,
@@ -384,7 +409,7 @@ public class JobOrderMoneyQueries {
       return label(booked.holder(destinationId), names);
     }
     UUID recipientId = operation.getRecipientId();
-    return recipientId == null
+    return recipientId == null || operation.getDestinationAccountHoldingId() != null
         ? null
         : Objects.requireNonNull(designations.get(recipientId)).name();
   }
@@ -556,7 +581,8 @@ public class JobOrderMoneyQueries {
         clarified,
         attempt.getAccountHoldingId(),
         patchLabel(causes, attempt.getCancelledByPatchChange()),
-        decider == null ? null : names.get(decider));
+        decider == null ? null : names.get(decider),
+        attempt.getDestinationAccountHoldingId());
   }
 
   JobOrderMoneyOutcome projectOutcome(JobOrderMoneyOperation operation) {
@@ -615,7 +641,7 @@ public class JobOrderMoneyQueries {
           canonicalId == null ? destination : holders.findById(canonicalId).orElseThrow());
     }
     UUID recipientId = operation.getRecipientId();
-    return recipientId == null
+    return recipientId == null || operation.getDestinationAccountHoldingId() != null
         ? null
         : recipients.party(recipients.require(operation.getOrderId(), recipientId)).name();
   }
