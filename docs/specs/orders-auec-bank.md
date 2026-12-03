@@ -113,9 +113,9 @@ Profit Logistician and an ordinary member exercise the direct-handover path in
 `DomainMapTest`, `ModuleBaselineTest`, `ModularityTest` and `TableOwnershipTest` enforce the
 JobOrder module's independent boundary. `JobOrderLinkedBankIntegrationTest.linkedBankFundingHonoursTheActiveOrgUnit`
 checks account choices, preview, submission and account visibility through HTTP and PostgreSQL.
-`JobOrderLinkedBankIntegrationTest` runs the collection-position payout from submission to the
-second employee's confirmation; `V480__allow_order_account_payouts.sql` admits its attempt and
-operation.
+`JobOrderAccountPayoutIntegrationTest` runs the collection-position payout from submission to
+the second employee's confirmation, and through its rejection, order cancellation, currency wipe
+and reversal; `V480__allow_order_account_payouts.sql` admits its attempt and operation.
 
 ### REQ-ORDERS-070 - Existing Bank funds require debit-equivalent authority before availability
 
