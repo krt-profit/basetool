@@ -53,6 +53,20 @@ const handovers = new Set(['HANDOVER', 'PURPOSE_HANDOVER']);
 const activePurposes = new Set(['COLLECTION', ...handovers]);
 
 /**
+ * Names the purpose that offers a refused draft: a handover from the Order's account books as a
+ * same-purpose transfer but is chosen as a handover to the requester.
+ *
+ * @param {MovementDraft} draft the refused movement terms
+ * @returns {string} the purpose option to select
+ */
+function purposeOf(draft) {
+    if (draft.command === 'movements/reassignment') return 'REASSIGNMENT';
+    return draft.command === 'movements' && draft.terms.sourceAccountHoldingId
+        ? 'HANDOVER'
+        : draft.terms.kind;
+}
+
+/**
  * Shows exact server-calculated amounts, parties and the applicable lifecycle effect.
  *
  * @param {HTMLElement} output the shared preview
@@ -166,7 +180,7 @@ export function bindMoneyMovement(root, recovery) {
             const permitted = activePurposes.has(option.value)
                 ? active &&
                   state?.canRecordMovement === 'true' &&
-                  (option.value === 'PURPOSE_HANDOVER' && bank.enabled()
+                  (option.value === 'HANDOVER' && bank.enabled()
                       ? account.canHandOver() || funded
                       : funded)
                 : option.value === 'REQUESTER_RETURN'
@@ -405,11 +419,10 @@ export function bindMoneyMovement(root, recovery) {
             bank.restore(
                 refused.command === 'movements/reassignment' || refused.terms.bankHandling,
             );
-            kind.value =
-                refused.command === 'movements/reassignment' ? 'REASSIGNMENT' : refused.terms.kind;
+            kind.value = purposeOf(refused);
         }
         updatePurposes();
-        if (!refused && account.canHandOver()) kind.value = 'PURPOSE_HANDOVER';
+        if (!refused && account.canHandOver()) kind.value = 'HANDOVER';
         if (!refused && !account.canHandOver() && account.canReturn())
             kind.value = 'REQUESTER_RETURN';
         if (!refused && kind.selectedOptions.item(0)?.disabled) {

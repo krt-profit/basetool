@@ -83,21 +83,10 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
     const canHandOver = () =>
         accountHoldings().some(({ available }) => available !== '0') &&
         bankRecipients().some(({ active }) => active);
-    const handover = () => kind.value === 'PURPOSE_HANDOVER';
+    const handover = () => kind.value === 'HANDOVER';
     const relevant = () => adjusting() || (usesBank() && (returning() || handover()));
     const active = () => relevant() && sourceType.value === 'account';
-    const handoverOption = kind.querySelector('option[value="PURPOSE_HANDOVER"]');
     let currentPurpose = '';
-
-    /** Names the same-purpose handover after the booking it currently selects. */
-    const labelHandover = () => {
-        if (!(handoverOption instanceof HTMLOptionElement)) return;
-        const toAccount = handover() ? active() : usesBank() && canHandOver();
-        handoverOption.textContent =
-            (toAccount
-                ? handoverOption.dataset.accountLabel
-                : handoverOption.dataset.holderLabel) || '';
-    };
 
     /** @param {boolean} [fresh] whether a newly opened action resets its account choice */
     const refreshPurpose = (fresh = false) => {
@@ -113,7 +102,6 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
 
     /** @param {boolean} [suggest] whether to select the sole eligible option on initial open */
     const sync = (suggest = false) => {
-        labelHandover();
         const accountAvailable = adjusting()
             ? canAdjust()
             : returning()
@@ -203,6 +191,8 @@ export function bindAccountMovement(form, kind, usesBank, canReturnToPlayer) {
                 },
             };
         }
+        // A requester handover from the Order's account is the fee-free account-only transfer
+        // that the backend books as a same-purpose handover (REQ-ORDERS-069).
         return { command: 'movements', terms: { ...terms, ...source, kind: 'PURPOSE_HANDOVER' } };
     };
 

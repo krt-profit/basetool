@@ -583,10 +583,11 @@ exception workflow is required.
 
 A holder whose booked balance is zero remains a stable identity for history, corrections, merges,
 receiving choices and returns. It is neither listed among the order's holders nor offered as a
-paying source. The same-purpose handover is named after its booking: a transfer to the recipient
-account when it moves the order's account position, a handover on the same account otherwise. The
-additional-provision choice carries a help tip: the sender adds the shown amount as new provision
-to cover missing holdings or the fee.
+paying source. With Bank handling, the handover to the requester offers the order's account
+position as the money's source beside the personal holders (REQ-ORDERS-069); the same-purpose
+handover stays a handover on the same account between personal holders. The additional-provision
+choice carries a help tip: the sender adds the shown amount as new provision to cover missing
+holdings or the fee.
 
 Before one save show net principal, source charge, fee and payer, recipient/purpose and important
 derived consequences. Additional provision is an explicit choice. Changed relevant basis/rate
