@@ -1163,6 +1163,21 @@ val testOrdersMoneyPlayerBankJs =
     )
   }
 
+val testOrdersMoneyAccountMovementJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyAccountMovementJs",
+    "Regression tests for the Order-account route of a requester handover: with the Kartellbank it needs no holder or custodian and books the account-only transfer.",
+    "scripts/orders-money-account-movement.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-money-account-movement.js",
+      ),
+    )
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -1630,6 +1645,7 @@ tasks.named("check").configure {
     testHomeLocationJs,
     testOrdersMoneyBankJs,
     testOrdersMoneyPlayerBankJs,
+    testOrdersMoneyAccountMovementJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
     testNumberFormatJs,
