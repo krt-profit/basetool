@@ -2,6 +2,59 @@
 
 ## [Unreleased]
 
+## [v1.27.9](https://github.com/krt-profit/basetool/releases/tag/v1.27.9) - 2026-12-03
+
+### Added
+
+- **Star-Citizen-Links: Loot Verse.** Loot Verse (wo ein Item spawnt und mit welcher Chance, wer es dabeihat und wer es verkauft) steht unter „Datenbanken & Crafting" (REQ-UI-025).
+
+- **Aufträge – Geld bewegen.** Mit der Kartellbank zahlt „An Auftraggeber übergeben“ Geld vom
+  Auftragskonto auch an eine hinterlegte Person aus. Die Kartellbank wählt beim Buchen den
+  Bankhalter, die Gebühr trägt das Kartellkonto.
+
+### Changed
+
+- **Aufträge – Geld bewegen.** Der Bankhalter wird automatisch gesetzt, wenn er durch den
+  Geldhalter feststeht; ist dieser kein registrierter Bankhalter, sagt ein Hinweis das statt einer
+  leeren Auswahl.
+
+- **Aufträge – Geld bewegen.** Empfängerkonten zeigen ihren echten Kontonamen und „Zusätzlich
+  bereitstellen“ erklärt sich über ein „?“.
+
+- **Aufträge – Geldhalter.** Geldhalter mit 0 aUEC erscheinen weder in der Liste noch als
+  abgebender Geldhalter; Namen mit Basetool-Konto stehen ohne Zusatz.
+
+- **Aufträge – Geld bewegen.** Mit der Kartellbank nimmt „An Auftraggeber übergeben“ das Geld vom
+  Auftragskonto und bucht es gebührenfrei auf das Empfängerkonto um; ein abgebender Geldhalter oder
+  Bankhalter ist dafür nicht nötig.
+
+- **Aufträge – Zahlungsempfänger.** Ein hinterlegtes Konto, dessen Namen du nicht sehen darfst,
+  heißt „Hinterlegtes Empfängerkonto 1“, „… 2“ und so weiter statt nur „Kartellbank-Konto“.
+
+### Fixed
+
+- **UEX-Abgleich.** Ein kurzer Aussetzer bei UEX lässt den täglichen Abgleich nicht mehr scheitern:
+  Ein abgebrochener Abruf wird nach einer kurzen Pause bis zu zweimal wiederholt. Bisher fehlten
+  danach bis zum nächsten Lauf, also bis zu einen Tag lang, etwa die Raffinerie-Ausbeuten.
+
+- **Oberfläche.** Ausgeblendete Elemente in Layout-Gruppen bleiben verborgen: „Zusätzlich
+  bereitstellen“ im Dialog „Geld bewegen“ erscheint erst, wenn es etwas bereitzustellen gibt, und
+  der Hinweis auf eine veraltete Missionsvorlage sowie der leere Blaupausen-Detailbereich zeigen sich
+  nur noch, wenn sie gebraucht werden.
+
+- **Admin-OTP-Rolle in Keycloak.** Das Backend hält die Keycloak-Rolle `Admin`, die beim Admin-Login
+  den zweiten Faktor verlangt, wieder selbst aktuell. Bisher lehnte Keycloak jeden Abgleich mit 403
+  ab, weil `backend-service` kein `view-realm` hat; der Alert `AdminOtpMarkerOutOfStep` blieb
+  deshalb dauerhaft an. Der Abgleich nutzt jetzt nur noch `view-users` und `manage-users`.
+
+- **Mitgliederverwaltung.** Hat ein Mitglied einen Anzeigenamen, stehen in der Liste beide Namen:
+  der Anzeigename und darunter der Benutzername aus Keycloak. Die Bearbeiten-Seite zeigt den
+  Benutzernamen schreibgeschützt.
+
+- **Anzeigename.** Ein geleerter Anzeigename oder eine geleerte Beschreibung wird beim Speichern
+  wieder entfernt, in der Mitgliederverwaltung wie im eigenen Profil. Dann erscheint wieder der
+  Benutzername.
+
 ## [v1.27.8](https://github.com/krt-profit/basetool/releases/tag/v1.27.8) - 2026-12-02
 
 ### Fixed
