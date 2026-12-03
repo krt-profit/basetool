@@ -54,16 +54,14 @@ class KeycloakAuthorizationRequestCustomizerTest {
   /**
    * A login-starting request in German with the given query parameters.
    *
-   * @param parameters alternating parameter names and values
+   * @param parameters the query parameters by name
    * @return the request
    */
-  private static MockHttpServletRequest login(String... parameters) {
+  private static MockHttpServletRequest login(Map<String, String> parameters) {
     MockHttpServletRequest request =
         new MockHttpServletRequest("GET", "/oauth2/authorization/keycloak");
     request.addPreferredLocale(Locale.GERMAN);
-    for (int i = 0; i < parameters.length; i += 2) {
-      request.addParameter(parameters[i], parameters[i + 1]);
-    }
+    parameters.forEach(request::addParameter);
     return request;
   }
 
@@ -82,7 +80,7 @@ class KeycloakAuthorizationRequestCustomizerTest {
 
   @Test
   void theSecondFactorStepUpAsksKeycloakToAuthenticateAgain() {
-    assertThat(parametersFor(login("step_up", "second-factor")))
+    assertThat(parametersFor(login(Map.of("step_up", "second-factor"))))
         .containsEntry("prompt", "login")
         .containsEntry("ui_locales", "de")
         .containsEntry("nonce", "nonce-1");
@@ -93,7 +91,7 @@ class KeycloakAuthorizationRequestCustomizerTest {
   void theStepUpPromptReachesTheRedirectUri() {
     OAuth2AuthorizationRequest customised =
         KeycloakAuthorizationRequestCustomizer.customize(
-            resolved(), login("step_up", "second-factor"));
+            resolved(), login(Map.of("step_up", "second-factor")));
 
     assertThat(customised).isNotNull();
     assertThat(customised.getAuthorizationRequestUri()).contains("prompt=login");
@@ -102,12 +100,12 @@ class KeycloakAuthorizationRequestCustomizerTest {
   @ParameterizedTest
   @ValueSource(strings = {"", "Second-Factor", "second-factor ", "otp", "login", "true"})
   void anyOtherStepUpValueAddsNoPrompt(String value) {
-    assertThat(parametersFor(login("step_up", value))).doesNotContainKey("prompt");
+    assertThat(parametersFor(login(Map.of("step_up", value)))).doesNotContainKey("prompt");
   }
 
   @Test
   void aPlainLoginAddsNoPrompt() {
-    assertThat(parametersFor(login()))
+    assertThat(parametersFor(login(Map.of())))
         .doesNotContainKey("prompt")
         .doesNotContainKey("kc_idp_hint")
         .containsEntry("ui_locales", "de");
@@ -116,31 +114,31 @@ class KeycloakAuthorizationRequestCustomizerTest {
   /** A forwarded {@code prompt=login} is not honoured; only the step-up parameter asks for it. */
   @Test
   void aForwardedPromptLoginIsNotHonoured() {
-    assertThat(parametersFor(login("prompt", "login"))).doesNotContainKey("prompt");
+    assertThat(parametersFor(login(Map.of("prompt", "login")))).doesNotContainKey("prompt");
   }
 
   @Test
   void theSilentSsoProbeKeepsPromptNone() {
-    assertThat(parametersFor(login("prompt", "none"))).containsEntry("prompt", "none");
+    assertThat(parametersFor(login(Map.of("prompt", "none")))).containsEntry("prompt", "none");
   }
 
   /** A silent probe could never show the second-factor step, so the step-up wins. */
   @Test
   void theStepUpWinsOverASilentProbe() {
-    assertThat(parametersFor(login("prompt", "none", "step_up", "second-factor")))
+    assertThat(parametersFor(login(Map.of("prompt", "none", "step_up", "second-factor"))))
         .containsEntry("prompt", "login");
   }
 
   @Test
   void theDiscordSignInKeepsItsIdentityProviderHint() {
-    assertThat(parametersFor(login("idp", "discord", "step_up", "second-factor")))
+    assertThat(parametersFor(login(Map.of("idp", "discord", "step_up", "second-factor"))))
         .containsEntry("kc_idp_hint", "discord")
         .containsEntry("prompt", "login");
   }
 
   @Test
   void noResolvedRequestStaysNone() {
-    MockHttpServletRequest request = login("step_up", "second-factor");
+    MockHttpServletRequest request = login(Map.of("step_up", "second-factor"));
 
     assertThat(KeycloakAuthorizationRequestCustomizer.customize(null, request)).isNull();
   }
