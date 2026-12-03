@@ -121,6 +121,7 @@ public enum ScLink {
   SCMDB("scmdb", "https://scmdb.net/", "scmdb.svg", ScLinkCategory.DATABASES),
   SC_CRAFT("scCraft", "https://sc-craft.tools/", "sc-craft.png", ScLinkCategory.DATABASES),
   LOOTMASTER("lootmaster", "https://lootmaster.org/", "lootmaster.svg", ScLinkCategory.DATABASES),
+  LOOT_VERSE("lootVerse", "https://loot-verse.com/", "loot-verse.svg", ScLinkCategory.DATABASES),
   VERSEGUIDE("verseguide", "https://verseguide.com/", "verseguide.png", ScLinkCategory.UNIVERSE),
   UEEXI("ueexi", "https://ueexi.com/", "ueexi.svg", ScLinkCategory.UNIVERSE),
   SC_CHARACTERS(
