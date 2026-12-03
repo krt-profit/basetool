@@ -182,8 +182,8 @@ public class UserProfileController {
    * Body for {@link #updateUserAttributes}.
    *
    * @param rank the member's rank
-   * @param description the profile description
-   * @param displayName the display name
+   * @param description the profile description, or {@code null} / blank to clear it
+   * @param displayName the display name, or {@code null} / blank to clear it
    * @param version the user row's expected version
    * @param joinDate the join date, or {@code null} to clear it
    */
@@ -197,8 +197,8 @@ public class UserProfileController {
   /**
    * Body for {@link #updateMyDescription}.
    *
-   * @param description the profile description
-   * @param displayName the display name
+   * @param description the profile description, or {@code null} / blank to clear it
+   * @param displayName the display name, or {@code null} / blank to clear it
    * @param version the user row's expected version
    */
   public record UserDescriptionRequest(

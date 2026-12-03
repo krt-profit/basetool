@@ -21,13 +21,15 @@ package de.greluc.krt.profit.basetool.backend.identity.api;
 
 /**
  * Keeps the Keycloak realm role that conditions the admin OTP in step with the Basetool's Admin
- * holders (REQ-SEC-082): every holder of the Basetool's Admin carries it, nobody else does.
+ * holders (REQ-SEC-082): every holder of the Basetool's Admin carries it, and a member loses it
+ * with the Basetool's Admin.
  */
 public interface AdminOtpMarker {
 
   /**
-   * Maps the marker to every Admin holder that lacks it and removes it from everyone else who holds
-   * it; a failure is logged and counted, never thrown.
+   * Maps the marker to every Admin holder that lacks it; a failure is logged and counted, never
+   * thrown. Other holders of the marker are not looked for, because listing a realm role's holders
+   * needs {@code view-realm} (ADR-0355).
    */
   void reconcileAll();
 }

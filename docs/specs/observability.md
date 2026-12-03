@@ -1954,12 +1954,12 @@ nothing, so the alert stays silent on a host without one.
   who it was is in the ROLE audit trail. Backs `AdminAccountAutoActivated` (any occurrence in
   24 h, warning; added 2026-09-17).
 - `basetool_admin_otp_marker_writes_total{action,outcome}` counter (`KeycloakAdminOtpMarker`,
-  `action` `grant` / `revoke` / `read`, `outcome` `success` / `failure`) counts every Keycloak call
-  that keeps the realm role `Admin`, the admin-OTP marker, in step with the Basetool's `Admin`
-  holders (REQ-SEC-082); `basetool_admin_otp_marker_drift` gauge holds the mismatches the last roster
-  sync could not repair. Both back `AdminOtpMarkerOutOfStep` (a failed write within 26 h or a
-  remaining mismatch, for 30 minutes, warning), because an admin without the marker is not asked
-  for a second factor.
+  `action` `grant` / `revoke`, `outcome` `success` / `failure`) counts every account whose realm
+  role `Admin`, the admin-OTP marker, is brought in step with the Basetool's `Admin`, `success` also
+  when the account was in step without a write (REQ-SEC-082); `basetool_admin_otp_marker_drift`
+  gauge holds the `Admin` holders the last roster sync could not map the marker to. Both back
+  `AdminOtpMarkerOutOfStep` (a failed call within 26 h or an admin left without the marker, for 30
+  minutes, warning), because an admin without the marker is not asked for a second factor.
 - `basetool_user_role_changes_total{role,action}` counter (`RoleChangeRecorder`, `role` bounded by the
   four assignable roles, `action` `assigned` / `withdrawn`) counts every role written in the Basetool,
   the bootstrap grant and the KRT Member an approval grants included (REQ-SEC-088); who and whom is in the ROLE audit trail. A panel on

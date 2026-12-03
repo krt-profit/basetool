@@ -6783,15 +6783,19 @@ dry run by default, with a rollback file, never deleting.
 - **The realm role `Admin` is the OTP marker only** ([ADR-0355](../adr/0355-roles-are-held-in-the-basetool-database.md)
   *Amendment 3*). The Basetool authorises from `user_roles` and never reads it; the realm keeps the
   role, and the provisioner never deletes it and lists a realm without it as a manual step.
-- **The Basetool keeps the marker in step with its own `Admin`** (ADR-0355 *Amendment 5*).
+- **The Basetool keeps the marker in step with its own `Admin`** (ADR-0355 *Amendments 5 and 6*).
   `KeycloakAdminOtpMarker` maps the realm role to a member after every committed role change that
-  leaves them holding `Admin` and removes it otherwise, and after every roster sync it compares the
-  role's holders with the Basetool's `Admin` holders and repairs both directions, the bootstrap grant
-  included. It writes through `backend-service`'s `manage-users` role and only while the Keycloak
-  sync is enabled. A failed write is logged and counted in
-  `basetool_admin_otp_marker_writes_total{outcome="failure"}`, a mismatch the sync could not repair
-  is `basetool_admin_otp_marker_drift`, and `AdminOtpMarkerOutOfStep` alerts on either; the next
-  sync, or *Jetzt synchronisieren*, retries.
+  leaves them holding `Admin` and removes it otherwise, and after every roster sync it maps it to
+  every `Admin` holder who lacks it, the bootstrap grant included. It works through the member's own
+  role mappings (`/users/{id}/role-mappings/realm`, its `available` list for the role's id): it
+  reads them with `backend-service`'s `view-users`, writes them with its `manage-users`, writes only
+  when the mapping changes, and calls no realm role endpoint, which would need `view-realm`. So it
+  never lists the role's holders, and a holder without the Basetool's `Admin` keeps the marker until
+  their next role change; that only adds an OTP prompt and confers nothing. It runs only while the
+  Keycloak sync is enabled. A failed call is logged and counted in
+  `basetool_admin_otp_marker_writes_total{outcome="failure"}`, an `Admin` holder the sync could not
+  map the marker to is `basetool_admin_otp_marker_drift`, and `AdminOtpMarkerOutOfStep` alerts on
+  either; the next sync, or *Jetzt synchronisieren*, retries.
 - **The Basetool grants Admin only with an attested second factor
   ([ADR-0427](../adr/0427-admin-rights-require-a-second-factor-the-identity-provider-attests-in-the-token.md)).**
   The stored `Admin` confers `ROLE_ADMIN` and the permissions only it grants only when the access

@@ -590,7 +590,7 @@ An erasure deleted the local data and not the Keycloak account, or an account ea
 
 ### AdminOtpMarkerOutOfStep
 
-The backend could not map or remove the Keycloak realm role `Admin` (the admin-OTP marker), or the last roster sync left a mismatch it could not repair; an admin without the marker is not asked for a second factor. Read the backend log for `Admin-OTP marker`, fix Keycloak's reachability, `backend-service`'s `manage-users` or the missing realm role, then press *Jetzt synchronisieren* (REQ-SEC-082).
+The backend could not map or remove the Keycloak realm role `Admin` (the admin-OTP marker), or the last roster sync left an admin without it; an admin without the marker is not asked for a second factor. Read the backend log for `Admin-OTP marker`: `Forbidden` means `backend-service` lacks `view-users` or `manage-users` of `realm-management`. Fix Keycloak's reachability, those two roles or the missing realm role, then press *Jetzt synchronisieren* (REQ-SEC-082). The alert clears 26 hours after the last failed call.
 
 ## Imports, orders and live updates
 

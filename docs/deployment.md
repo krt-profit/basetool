@@ -1876,13 +1876,17 @@ the Admin Console; this release's provisioner removes them again on its next run
 The four roles — `Admin`, `KRT Member`, `Bank Employee`, `Bank Management` — are assigned in the
 Basetool alone (ADR-0355, REQ-SEC-088); neither the login nor the roster sync writes a role. The
 realm role `Admin` stays in Keycloak only as the condition of the admin OTP (REQ-SEC-082, ADR-0355
-*Amendment 3*); the Basetool never reads it. The backend maps it itself (ADR-0355 *Amendment 5*):
-after every role change on the member page, after the bootstrap grant, and for the whole realm after
-every roster sync, so nobody maps or unmaps it by hand, and a mapping made in the console is undone
-by the next sync. When `AdminOtpMarkerOutOfStep` fires, read the backend log for `Admin-OTP marker`,
-fix the cause (Keycloak unreachable, `backend-service` lost `manage-users`, the realm role `Admin`
-missing) and press *Jetzt synchronisieren* on the member page; `basetool_admin_otp_marker_drift`
-returns to 0 once every mismatch is repaired. The one-time switch to the role model is recorded in
+*Amendment 3*); the Basetool never reads it. The backend maps it itself (ADR-0355 *Amendments 5
+and 6*): after every role change on the member page it maps or removes it, after the bootstrap
+grant it maps it, and after every roster sync it maps it to every admin who lacks it, so nobody maps
+it by hand. It works through each account's role mappings with `backend-service`'s `view-users` and
+`manage-users`; it never lists the role's holders, which would need `view-realm`, so a mapping made
+in the console for someone who is no admin stays until that member's next role change. When
+`AdminOtpMarkerOutOfStep` fires, read the backend log for `Admin-OTP marker`, fix the cause
+(Keycloak unreachable, `backend-service` lost `view-users` or `manage-users` — the log then says
+`Forbidden` —, the realm role `Admin` missing) and press *Jetzt synchronisieren* on the member page;
+`basetool_admin_otp_marker_drift` returns to 0 once every admin holds the marker. The alert clears
+26 hours after the last failed call. The one-time switch to the role model is recorded in
 [`RELEASE_1.23.0_PRODUCTION_RUNBOOK.md`](archive/RELEASE_1.23.0_PRODUCTION_RUNBOOK.md).
 
 #### Admin needs the second factor in the token (ADR-0427)

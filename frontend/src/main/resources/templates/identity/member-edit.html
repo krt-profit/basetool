@@ -62,8 +62,18 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="member-username" th:text="#{profile.username}">Benutzername</label>
+                        <input type="text" id="member-username" readonly
+                               data-testid="member-username"
+                               th:value="${user.username}" />
+                        <p class="form-hint" th:text="#{members.username.hint}">Anmeldename in Keycloak; hier nur lesbar.</p>
+                    </div>
+
+                    <div class="form-group">
                         <label for="member-display-name" th:text="#{profile.display_name}">Anzeigename</label>
-                        <input type="text" id="member-display-name" name="displayName" th:value="*{displayName}" />
+                        <input type="text" id="member-display-name" name="displayName" th:value="*{displayName}"
+                               aria-describedby="member-display-name-hint" />
+                        <p class="form-hint" id="member-display-name-hint" th:text="#{members.displayName.hint}">Leer lassen, um den Anzeigenamen zu entfernen; dann erscheint der Benutzername.</p>
                         <div class="field-error" data-error-for="displayName"
                              th:text="${#fields.hasErrors('displayName') ? #fields.errors('displayName')[0] : ''}"></div>
                     </div>
