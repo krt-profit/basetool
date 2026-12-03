@@ -64,8 +64,7 @@ class PurchasingRequestObserver implements BookingRequestPurposeObserver {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void onConfirmed(
-      @NotNull UUID requestId, @NotNull UUID purposeRef, @NotNull UUID transactionId) {
+  public void onConfirmed(@NotNull UUID requestId, @NotNull UUID transactionId) {
     trancheRepository
         .findByBankRequestId(requestId)
         .ifPresentOrElse(
@@ -78,13 +77,13 @@ class PurchasingRequestObserver implements BookingRequestPurposeObserver {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void onRejected(@NotNull UUID requestId, @NotNull UUID purposeRef) {
+  public void onRejected(@NotNull UUID requestId) {
     notPaid(requestId, TrancheState.REFUSED, "REJECTED");
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void onCancelled(@NotNull UUID requestId, @NotNull UUID purposeRef) {
+  public void onCancelled(@NotNull UUID requestId) {
     notPaid(requestId, TrancheState.CANCELLED, "CANCELLED");
   }
 

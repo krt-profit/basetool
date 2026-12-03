@@ -54,24 +54,21 @@ public interface BookingRequestPurposeObserver {
    * A purpose-bound request was confirmed and booked.
    *
    * @param requestId the request
-   * @param purposeRef the owner's reference stored on the request
    * @param transactionId the ledger transaction the confirmation booked
    */
-  void onConfirmed(@NotNull UUID requestId, @NotNull UUID purposeRef, @NotNull UUID transactionId);
+  void onConfirmed(@NotNull UUID requestId, @NotNull UUID transactionId);
 
   /**
    * A purpose-bound request was rejected; no money moved.
    *
    * @param requestId the request
-   * @param purposeRef the owner's reference stored on the request
    */
-  void onRejected(@NotNull UUID requestId, @NotNull UUID purposeRef);
+  void onRejected(@NotNull UUID requestId);
 
   /**
    * A purpose-bound request was cancelled, by its requester or by the owner itself; no money moved.
    *
    * @param requestId the request
-   * @param purposeRef the owner's reference stored on the request
    */
-  void onCancelled(@NotNull UUID requestId, @NotNull UUID purposeRef);
+  void onCancelled(@NotNull UUID requestId);
 }

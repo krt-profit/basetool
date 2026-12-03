@@ -26,12 +26,19 @@ import org.jetbrains.annotations.Nullable;
  * The filters of one read of a hangar's entries (REQ-HANGAR-002, REQ-HANGAR-017, REQ-HANGAR-042,
  * REQ-HANGAR-044), each {@code null} when it does not filter.
  *
- * @param fitted the fitted state to list, or {@code null} for both
- * @param origin the origin to list, or {@code null} for every origin
- * @param kind the kind of entry to list, or {@code null} for the own ships and the loaners
- * @param visibility which entries the hide marks let through, or {@code null} for the own ships and
- *     the shown loaners
- * @param search the ship-type/manufacturer search term, or {@code null} for none
+ * <dl>
+ *   <dt>{@code fitted}
+ *   <dd>the fitted state to list, or {@code null} for both
+ *   <dt>{@code origin}
+ *   <dd>the origin to list, or {@code null} for every origin
+ *   <dt>{@code kind}
+ *   <dd>the kind of entry to list, or {@code null} for the own ships and the loaners
+ *   <dt>{@code visibility}
+ *   <dd>which entries the hide marks let through, or {@code null} for the own ships and the shown
+ *       loaners
+ *   <dt>{@code search}
+ *   <dd>the ship-type/manufacturer search term, or {@code null} for none
+ * </dl>
  */
 @With
 public record ShipListQuery(

@@ -27,9 +27,8 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * A column of the {@code ship} table a test reads, each through a fixed query of its own.
- *
- * @param <T> the column's Java type
+ * A column of the {@code ship} table a test reads, each through a fixed query of its own; the
+ * column's Java type is {@code T}.
  */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ShipColumn<T> {

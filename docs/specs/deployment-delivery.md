@@ -3463,13 +3463,17 @@ isolated projects have nothing to reject and a module added later inherits no de
   files — `pluginManagement` and `dependencyResolutionManagement` in `settings.gradle.kts` and in
   `build-logic/settings.gradle.kts`, four declarations — names
   `maven("https://maven-central.storage-download.googleapis.com/maven2/")` (`Maven Central mirror
-  (Google)`) first, with `content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }`, and the
-  order of the previous item behind it. A build added later with its own settings file declares the
-  same. Central limits consumption per source IP and answers shared CI egress addresses with `429`
-  blocks of about half an hour, which Gradle's three attempts within seconds cannot outlast, and a
-  repository Gradle disables fails the resolution instead of falling through. The mirror never
-  answers a plugin marker, because the portal's generated markers are the bytes the checksums pin
-  and Central's copies differ. The mirror is a cache, not a source of truth: every artifact still
+  (Google)`) first, with
+  `content { excludeModuleByRegex(".*", "(?!app\\.cash\\.licensee\\.gradle\\.plugin$).*\\.gradle\\.plugin") }`,
+  and the order of the previous item behind it. A build added later with its own settings file
+  declares the same. Central limits consumption per source IP and answers shared CI egress addresses
+  with `429` blocks of about half an hour, which Gradle's three attempts within seconds cannot
+  outlast, and a repository Gradle disables fails the resolution instead of falling through. The
+  mirror answers no plugin marker the portal hosts, because the portal's generated markers are the
+  bytes the checksums pin and Central's copies differ. It does answer a marker only Central
+  publishes, which the portal would only redirect to Central: today the licensee marker
+  ([ADR-0436](../adr/0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md)).
+  The mirror is a cache, not a source of truth: every artifact still
   matches its committed checksum (REQ-OPS-034), an artifact it does not hold yet is a `404` that the
   next repository resolves, and Gradle's internal retry properties stay at their defaults
   ([ADR-0401](../adr/0401-maven-central-is-read-through-googles-mirror-first.md)).
@@ -3486,8 +3490,11 @@ isolated projects have nothing to reject and a module added later inherits no de
   their entry on the second run.
 - [x] A cold Gradle user home resolves the whole build under the strict verification metadata.
 - [x] An `assemble` from a cold Gradle user home downloads every library artifact from the Maven
-  Central mirror and every plugin marker from the portal, and nothing from `repo.maven.apache.org`,
-  under the strict verification metadata.
+  Central mirror and every plugin marker the portal hosts from the portal, and nothing from
+  `repo.maven.apache.org`, under the strict verification metadata.
+- [x] A `help` from a cold Gradle user home downloads the licensee marker from the Maven Central
+  mirror, every other plugin marker from the portal and nothing from `repo.maven.apache.org`, under
+  the strict verification metadata.
 - [x] `check_sbom_coverage.py` finds the SBOM convention and each module's application of it.
 
 **Enforced by:** `build-logic/` · `settings.gradle.kts` · `.github/scripts/check_sbom_coverage.py`
@@ -4254,16 +4261,22 @@ resolve and reports reads, parameters and format arguments in that code as unuse
 - **The daemon may print the JDK's `sun.misc.Unsafe` notice.** It names a call that Lombok makes
   inside the compiler. The notice is only a warning, and it does not justify a daemon option that
   JDK 17 rejects.
+- **Every classpath resolves without the project's JDK installed.** The runner has no JDK 27.
+  Gradle derives a classpath's target JVM from the compile task's `--release`, or else from its
+  toolchain compiler, which it cannot find there. So every `JavaCompile` task sets `--release`:
+  the module's `basetool.javaRelease`, which defaults to the toolchain's language version.
 
 **Acceptance**
 
 - [x] `./gradlew --no-daemon --no-configuration-cache help` passes with JDK 17 as `JAVA_HOME`, and
   fails while `org.gradle.jvmargs` carries `--sun-misc-unsafe-memory-access=allow`.
+- [x] `./gradlew dependencies` passes on a JDK older than 27 with toolchain auto-detection off,
+  and fails with `Cannot find a Java installation … languageVersion=27` while the release is unset.
 - [ ] The next Code Quality run on `main` logs the resolved dependency graph and no
   `Running gradle to determine the project dependency graph failed`.
 
-**Enforced by:** `gradle.properties` · `.github/workflows/codeql.yml` (the JDK 17 configuration
-step) · **Related:** REQ-OPS-046
+**Enforced by:** `gradle.properties` · `build-logic/src/main/kotlin/basetool.java-conventions.gradle.kts`
+· `.github/workflows/codeql.yml` (the JDK 17 resolution step) · **Related:** REQ-OPS-046
 
 ### REQ-OPS-066 — Every E2E cell runs in shards that finish well inside the job limit
 
