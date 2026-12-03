@@ -313,6 +313,16 @@ public class JobOrderMoneyRecipients {
       return name != null && !HandleAnonymisation.isReserved(name);
     }
 
+    /**
+     * Names this party as the payee of a Bank withdrawal: the member's account, or the recorded
+     * name of a person without one.
+     *
+     * @return the payee
+     */
+    JobOrderBankPort.Counterparty payee() {
+      return new JobOrderBankPort.Counterparty(accountId, accountId == null ? name : null);
+    }
+
     boolean sameKnownPerson(Party other) {
       return (holderId != null && holderId.equals(other.holderId))
           || (accountId != null && accountId.equals(other.accountId));

@@ -199,7 +199,7 @@ public class JobOrderMoneyQueries {
             .map(attempt -> projectLinkedOutcome(attempt, booked, names, recipientsById, causes))
             .toList(),
         accountHoldingViews(booked),
-        unitWriter ? accountReturns(booked) : List.of(),
+        unitWriter ? accountReturns(booked, recipientsById) : List.of(),
         actor == null
             ? List.of()
             : linked.stream()
@@ -210,9 +210,21 @@ public class JobOrderMoneyQueries {
                 .toList());
   }
 
+  /**
+   * Lists the open returns from a designated Bank account to the collection position that paid it;
+   * a payout to a person offers none.
+   *
+   * @param booked the order's ledger
+   * @param designations the order's designations by id
+   * @return the return choices in position and designation order
+   */
   private static List<JobOrderMoneyAccountReturnView> accountReturns(
-      JobOrderMoneyLedger.Ledger booked) {
+      JobOrderMoneyLedger.Ledger booked, Map<UUID, JobOrderMoneyRecipientView> designations) {
     return booked.accountRequesterBalances().keySet().stream()
+        .filter(receipt -> {
+          var designation = designations.get(receipt.recipientId());
+          return designation != null && designation.bankDestination();
+        })
         .sorted(
             Comparator.comparing(JobOrderMoneyAvailability.AccountReceipt::holdingId)
                 .thenComparing(JobOrderMoneyAvailability.AccountReceipt::recipientId))

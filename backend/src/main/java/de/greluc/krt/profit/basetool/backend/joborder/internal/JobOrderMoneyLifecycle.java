@@ -50,7 +50,8 @@ class JobOrderMoneyLifecycle {
     }
     UUID orderId = order.getId();
     if (order.getStatus() == JobOrderStatus.REJECTED
-        && attempts.hasUnresolvedActualPayment(orderId)) {
+        && attempts.findAllByOrderIdAndActiveTrue(orderId).stream()
+            .anyMatch(JobOrderLinkedMoneyAttempt::paymentUnresolved)) {
       throw new BusinessConflictException("orders.money.bank.paymentRequiresSettlement");
     }
     cancelUnexecuted(orderId);
@@ -62,7 +63,10 @@ class JobOrderMoneyLifecycle {
   }
 
   private void cancelUnexecuted(UUID orderId) {
-    var waiting = attempts.unexecutedWaiting(orderId);
+    var waiting =
+        attempts.waitingProcurement(orderId).stream()
+            .filter(attempt -> !attempt.paymentPrecedesDecision())
+            .toList();
     if (waiting.isEmpty()) {
       return;
     }
