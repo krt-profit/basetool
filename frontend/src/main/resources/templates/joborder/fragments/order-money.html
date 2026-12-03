@@ -61,14 +61,16 @@
             <p th:if="${money.linkedAttempts == null or #lists.isEmpty(money.linkedAttempts)}"
                class="form-hint od-money-note" th:text="#{orders.money.manual}"></p>
         </div>
-        <section class="card" th:unless="${#lists.isEmpty(money.holders)}" aria-labelledby="order-money-holders">
+        <section class="card" th:unless="${#lists.isEmpty(money.holders)}"
+                 th:hidden="${#lists.isEmpty(money.holders.?[amount != '0'])}" aria-labelledby="order-money-holders">
             <h3 id="order-money-holders" class="card-title" th:text="#{orders.money.holders}"></h3>
             <ul class="od-ledger">
                 <li class="od-ledger__row" th:each="holder : ${money.holders}"
                     th:with="name=${@handles.display(holder.displayName) ?: #messages.msg('orders.money.nameUnavailable')},
-                             label=${#messages.msg(holder.userId != null ? 'orders.money.holder.linkedLabel' : 'orders.money.holder.accountlessLabel', name)}"
+                             label=${holder.userId != null ? name : #messages.msg('orders.money.holder.accountlessLabel', name)}"
                     th:data-money-holder="${holder.id}" th:data-user-id="${holder.userId}"
-                    th:data-version="${holder.version}" th:data-holder-label="${label}">
+                    th:data-version="${holder.version}" th:data-holder-label="${label}"
+                    th:data-funded="${holder.amount != '0'}" th:hidden="${holder.amount == '0'}">
                     <div th:replace="~{joborder/fragments/order-money :: party(${name}, ${holder.userId == null})}"></div>
                     <div class="od-ledger__value">
                         <th:block th:replace="~{joborder/fragments/order-money :: balances(${holder.amount}, ${holder.availableAmount})}"></th:block>
@@ -107,21 +109,21 @@
             <ul th:if="${money.recipients.?[active].size() > 0}" class="od-ledger">
                 <li class="od-ledger__row" th:each="recipient : ${money.recipients}" th:if="${recipient.active}"
                     th:with="name=${@handles.display(recipient.name) ?: #messages.msg('orders.money.nameUnavailable')},
-                             label=${recipient.bankDestination ? #messages.msg('orders.money.recipient.bankDestination') :
-                               #messages.msg(recipient.userId != null ? 'orders.money.holder.linkedLabel' : 'orders.money.holder.accountlessLabel', name)}"
+                             shown=${recipient.bankDestination ? (recipient.bankAccountName ?: #messages.msg('orders.money.recipient.bankDestination')) : name},
+                             label=${recipient.bankDestination or recipient.userId != null ? shown :
+                               #messages.msg('orders.money.holder.accountlessLabel', name)}"
                     th:data-money-recipient="${recipient.bankDestination ? null : recipient.id}" th:data-holder-id="${recipient.holderId}"
                     th:data-user-id="${recipient.userId}" th:data-recipient-label="${label}"
                     th:data-money-recipient-active="${recipient.active}"
                     th:data-money-recipient-returnable="${money.returnableRecipientIds.contains(recipient.id)}">
-                    <div th:replace="~{joborder/fragments/order-money :: party(
-                        ${recipient.bankDestination ? #messages.msg('orders.money.recipient.bankDestination') : name},
+                    <div th:replace="~{joborder/fragments/order-money :: party(${shown},
                         ${!recipient.bankDestination and recipient.userId == null})}"></div>
                     <div class="od-ledger__actions">
                         <th:block th:replace="~{joborder/fragments/order-money-recipient-identity :: action}"></th:block>
                         <button th:if="${money.canDesignateRecipient and currentUserId != null}" type="button"
                                 class="btn btn-quiet-danger btn-xs" data-trigger="od-money-remove-recipient"
-                                th:data-recipient-id="${recipient.id}" th:aria-label="#{orders.money.recipient.removeNamed(${name})}"
-                                th:title="#{orders.money.recipient.removeNamed(${name})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg>
+                                th:data-recipient-id="${recipient.id}" th:aria-label="#{orders.money.recipient.removeNamed(${shown})}"
+                                th:title="#{orders.money.recipient.removeNamed(${shown})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg>
                             <span th:text="#{orders.money.recipient.remove}"></span></button>
                     </div>
                 </li>
@@ -131,7 +133,7 @@
         <span hidden th:each="recipient, item : ${money.recipients.?[bankDestination]}"
               th:data-money-bank-recipient="${recipient.id}"
               th:data-active="${recipient.active}"
-              th:data-label="#{orders.money.bank.designationLabel(${item.count})}"></span>
+              th:data-label="${recipient.bankAccountName ?: #messages.msg('orders.money.bank.designationLabel', item.count)}"></span>
         <span hidden th:if="${money.canRecordRequesterReturn}" th:each="entry : ${money.accountReturns}"
               th:data-money-account-return="${entry.accountHoldingId}"
               th:data-recipient-id="${entry.recipientId}" th:data-available="${entry.availableAmount}"></span>

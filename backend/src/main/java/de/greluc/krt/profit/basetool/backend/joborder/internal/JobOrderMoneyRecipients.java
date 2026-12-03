@@ -108,9 +108,9 @@ public class JobOrderMoneyRecipients {
     return new JobOrderEditor.MoneyEdit<>(view(saved), designationAudit(order, saved));
   }
 
-  private boolean bankAccountVisible(UUID accountId) {
+  private @Nullable String visibleBankAccountName(@Nullable UUID accountId) {
     JobOrderBankPort port = bankPort.getIfUnique();
-    return port != null && port.canSeeAccount(accountId);
+    return accountId == null || port == null ? null : port.visibleAccountName(accountId);
   }
 
   private JobOrderEditor.MoneyEdit<JobOrderMoneyRecipientView> designateLocked(
@@ -256,6 +256,8 @@ public class JobOrderMoneyRecipients {
     Party party = party(currentRecipient(recipient, find), names);
     UUID previousId = recipient.getCorrectsId();
     UUID actor = recipient.getCorrectionActorId();
+    UUID bankAccount = recipient.getBankAccountId();
+    String bankAccountName = visibleBankAccountName(bankAccount);
     return new JobOrderMoneyRecipientView(
         Objects.requireNonNull(recipient.getId()),
         party.accountId(),
@@ -268,10 +270,9 @@ public class JobOrderMoneyRecipients {
         previousId == null ? null : recordedName(recipient, names),
         recipient.getCorrectedAt(),
         actor == null ? null : names.apply(actor),
-        recipient.getBankAccountId() != null,
-        recipient.getBankAccountId() != null && bankAccountVisible(recipient.getBankAccountId())
-            ? recipient.getBankAccountId()
-            : null);
+        bankAccount != null,
+        bankAccountName == null ? null : bankAccount,
+        bankAccountName);
   }
 
   private static JobOrderMoneyRecipient currentRecipient(

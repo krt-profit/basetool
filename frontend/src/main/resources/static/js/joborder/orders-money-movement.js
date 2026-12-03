@@ -23,7 +23,11 @@ import { bindBankMode } from '/js/joborder/orders-money-bank.js';
 import { bindPlayerBankMovement } from '/js/joborder/orders-money-player-bank.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtNumberInput } from '/js/kernel/krt-number-input.js';
-import { orderHolders, orderMoneyProjection } from '/js/joborder/orders-money-holders.js';
+import {
+    fundedHolders,
+    orderHolders,
+    orderMoneyProjection,
+} from '/js/joborder/orders-money-holders.js';
 import {
     bindMoneyPreview,
     showBankPreview,
@@ -157,18 +161,19 @@ export function bindMoneyMovement(root, recovery) {
             !!state && state.responsibilityValid !== 'false' && state.status !== 'REJECTED';
         const active = state?.status === 'OPEN' || state?.status === 'IN_PROGRESS';
         const hasOwnScope = parties.moveForOthers() || parties.ownsHolding();
+        const funded = fundedHolders().length > 0;
         for (const option of kind.options) {
             const permitted = activePurposes.has(option.value)
                 ? active &&
                   state?.canRecordMovement === 'true' &&
                   (option.value === 'PURPOSE_HANDOVER' && bank.enabled()
-                      ? account.canHandOver() || orderHolders().length > 0
-                      : orderHolders().length > 0)
+                      ? account.canHandOver() || funded
+                      : funded)
                 : option.value === 'REQUESTER_RETURN'
                   ? parties.canReturn() || (bank.enabled() && account.canReturn())
                   : option.value === 'SHORTAGE' || option.value === 'RELEASE'
                     ? hasOwnScope || account.canAdjust()
-                    : hasOwnScope && orderHolders().length > 0;
+                    : hasOwnScope && funded;
             option.disabled = !valid || !permitted;
             option.hidden = option.disabled && option.value !== kind.value;
         }

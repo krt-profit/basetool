@@ -591,6 +591,55 @@ class OrdersDetailPatternRenderTest {
   }
 
   /**
+   * A holder at zero aUEC keeps its row for the dialogs' receiving choices but is hidden and not
+   * marked funded, and the holder card hides once no holder holds money.
+   */
+  @Test
+  void moneyOverviewHidesHoldersWithoutBalance() throws Exception {
+    UUID order = UUID.randomUUID();
+    UUID funded = UUID.randomUUID();
+    UUID empty = UUID.randomUUID();
+    stubOrder(order(order, "AUEC", "IN_PROGRESS", List.of(), List.of(), List.of(), true));
+    String template =
+        """
+        {
+          "target":"1000000","targetVersion":0,"provided":"1000000","holdings":"%s",
+          "netHandedOver":"0","remaining":"1000000","fees":"0","overpaid":"0",
+          "responsibilityValid":true,"targetChanges":[],"recipients":[],"history":[],
+          "holderIdentityHistory":[],"returnableRecipientIds":[],"linkedAttempts":[],
+          "holders":[{"id":"%s","userId":"%s","displayName":"Alex","amount":"%s",
+                      "availableAmount":"%s","version":1},
+                     {"id":"%s","displayName":"Robin","amount":"0",
+                      "availableAmount":"0","version":1}]
+        }
+        """;
+    var mapper =
+        JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+    UUID account = UUID.randomUUID();
+    when(backendApiClient.get(
+            eq("/api/v1/orders/{id}/money"), eq(JobOrderMoneyView.class), eq(order)))
+        .thenReturn(
+            mapper.readValue(
+                template.formatted("500000", funded, account, "500000", "500000", empty),
+                JobOrderMoneyView.class),
+            mapper.readValue(
+                template.formatted("0", funded, account, "0", "0", empty),
+                JobOrderMoneyView.class));
+
+    String partly = fragment(order, "money");
+    String none = fragment(order, "money");
+    String hiddenCard =
+        "<section class=\"card\"(?=[^>]*aria-labelledby=\"order-money-holders\")[^>]*\\shidden=";
+
+    assertThat(partly)
+        .containsPattern("data-money-holder=\"" + funded + "\"[^>]*data-funded=\"true\"")
+        .containsPattern("data-money-holder=\"" + empty + "\"[^>]*data-funded=\"false\" hidden")
+        .containsPattern("<section class=\"card\"[^>]*aria-labelledby=\"order-money-holders\"")
+        .doesNotContainPattern(hiddenCard);
+    assertThat(none).containsPattern(hiddenCard);
+  }
+
+  /**
    * The overview marks only the accountless holder, the dialogs' choices keep both labels, and two
    * equal provisions carry their own holder in the facts the correction dialog names them by.
    */
@@ -642,10 +691,8 @@ class OrdersDetailPatternRenderTest {
 
     assertThat(html.split(">Ohne Basetool-Konto<", -1)).hasSize(2);
     assertThat(html)
-        .contains(
-            "data-holder-label=\"Alex (mit Basetool-Konto)\"",
-            "data-holder-label=\"Robin (ohne Basetool-Konto)\"")
-        .doesNotContain(">Alex (mit Basetool-Konto)<", ">Robin (ohne Basetool-Konto)<")
+        .contains("data-holder-label=\"Alex\"", "data-holder-label=\"Robin (ohne Basetool-Konto)\"")
+        .doesNotContain("mit Basetool-Konto", ">Robin (ohne Basetool-Konto)<")
         .containsPattern(
             "class=\"od-ledger__facts\">\\s*<li>Geldhalter: Alex · Erfasst von: Sam</li>")
         .containsPattern(

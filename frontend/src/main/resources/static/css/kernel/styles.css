@@ -8651,7 +8651,11 @@
     .alert[hidden],
     .pagination[hidden],
     .krt-switch[hidden],
-    .card[hidden] {
+    .card[hidden],
+    .stack[hidden],
+    .cluster[hidden],
+    .split[hidden],
+    .grid-auto[hidden] {
         display: none;
     }
 

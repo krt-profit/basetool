@@ -708,8 +708,7 @@
         color: var(--color-white);
     }
 
-    .krt-bp-detail-section[hidden],
-    .krt-bp-craft[hidden] {
+    .krt-bp-detail-section[hidden] {
         display: none;
     }
 

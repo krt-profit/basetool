@@ -403,8 +403,7 @@ class JobOrderMoneyE2eTest {
       E2eSupport.chooseSegment(writer.getByTestId("order-money-bank-free"));
       writer.getByTestId("order-money-holder-mode").selectOption("existing");
       var existing = writer.getByTestId("order-money-existing-holder");
-      assertThat(existing.locator("option[value='" + holderId + "']"))
-          .hasText(memberName + " (mit Basetool-Konto)");
+      assertThat(existing.locator("option[value='" + holderId + "']")).hasText(memberName);
       assertThat(existing.locator("option[value='" + accountlessId + "']"))
           .hasText(memberName + " (ohne Basetool-Konto)");
       existing.selectOption(holderId);
@@ -799,6 +798,7 @@ class JobOrderMoneyE2eTest {
 
   private static void beginMovement(Page page, String kind, String source, String amount) {
     page.getByTestId("order-money-move").click();
+    assertThat(page.getByTestId("order-money-movement-top-up")).isHidden();
     if (!"REASSIGNMENT".equals(kind)) {
       assertThat(page.getByTestId("order-money-movement-bank")).isChecked();
       E2eSupport.chooseSegment(page.getByTestId("order-money-movement-bank-free"));

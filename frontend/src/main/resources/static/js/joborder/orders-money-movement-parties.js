@@ -153,7 +153,7 @@ export function bindMovementParties(form, purpose, url, self, usesBank, canRetur
                     designations.some(({ active, userId }) => active && userId === self)));
         const sourceRows = returning()
             ? holders.filter((holder) => samePlayer(holder, currentRecipient))
-            : holders.filter((row) => foreignSource || row.userId === self);
+            : holders.filter((row) => row.funded && (foreignSource || row.userId === self));
         setMoneyOptions(source, sourceRows);
         source.required = !returning();
         showMovementField(source, !returning() || sourceRows.length > 0);

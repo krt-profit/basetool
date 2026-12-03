@@ -13,7 +13,9 @@
                 <select id="order-money-movement-kind" name="kind" data-testid="order-money-movement-kind">
                     <option value="COLLECTION" th:text="#{orders.money.movement.collection}"></option>
                     <option value="HANDOVER" th:text="#{orders.money.movement.handover}"></option>
-                    <option value="PURPOSE_HANDOVER" th:text="#{orders.money.movement.purposeHandover}"></option>
+                    <option value="PURPOSE_HANDOVER" th:text="#{orders.money.movement.purposeHandover}"
+                            th:data-holder-label="#{orders.money.movement.purposeHandover}"
+                            th:data-account-label="#{orders.money.movement.accountHandover}"></option>
                     <option value="REQUESTER_RETURN" th:text="#{orders.money.movement.requesterReturn}"></option>
                     <option value="RELEASE" th:text="#{orders.money.movement.release}"></option>
                     <option value="SHORTAGE" th:text="#{orders.money.movement.shortage}"></option>
@@ -22,7 +24,7 @@
                 </select>
             </div>
             <div class="form-group" hidden>
-                <label for="order-money-movement-source-type" th:text="#{orders.money.movement.source}"></label>
+                <label for="order-money-movement-source-type" th:text="#{orders.money.movement.sourceType}"></label>
                 <select id="order-money-movement-source-type" name="sourceType" disabled>
                     <option value="player" th:text="#{orders.money.holder}"></option>
                     <option value="account" th:text="#{orders.money.bank.account}"></option>
@@ -97,6 +99,7 @@
                 <input type="checkbox" name="topUp" data-testid="order-money-movement-top-up">
                 <span><span th:text="#{orders.money.movement.topUp}"></span>
                     <strong data-preview-value="offer"></strong></span>
+                <th:block th:replace="~{kernel/fragments/scu-hint :: fieldHint('orders.money.movement.topUp.hint')}"></th:block>
             </label>
             <div class="form-group" hidden>
                 <label for="order-money-movement-commitment" th:text="#{orders.money.commitment.attribution}"></label>
