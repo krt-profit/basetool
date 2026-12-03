@@ -61,11 +61,11 @@ import org.springframework.web.client.RestClient;
 /**
  * Read-only, fail-soft HTTP client for the UEX (uexcorp.space) catalog API.
  *
- * <p>Every fetch is a plain GET that returns empty rows on any error; callers must treat an empty
- * result as "skip this run", never as an empty catalogue. UEX serves no {@code ETag} or {@code
- * Last-Modified}, so there is no conditional request. An {@code ok} envelope with {@code data:
- * null} is UEX's empty result set, not a fault. Response bodies are capped at {@value
- * #MAX_RESPONSE_BYTES} bytes (ADR-0204).
+ * <p>Every fetch is a plain GET, repeated by {@link UexReadRetry} while it fails in transit, that
+ * returns empty rows on any error left; callers must treat an empty result as "skip this run",
+ * never as an empty catalogue. UEX serves no {@code ETag} or {@code Last-Modified}, so there is no
+ * conditional request. An {@code ok} envelope with {@code data: null} is UEX's empty result set,
+ * not a fault. Response bodies are capped at {@value #MAX_RESPONSE_BYTES} bytes (ADR-0204).
  */
 @Slf4j
 @Component
@@ -112,9 +112,9 @@ public class UexClient {
 
   /**
    * Micrometer registry for the swallowed-fetch-error counter ({@link
-   * CatalogueMetricNames#EXTERNAL_FETCH_ERRORS}). Injected so a transient-or-sustained upstream
-   * failure — which {@link #fetchList} maps to an empty list — still leaves a metric trail
-   * (REQ-OBS-011).
+   * CatalogueMetricNames#EXTERNAL_FETCH_ERRORS}) and the retry counter of {@link UexReadRetry}.
+   * Injected so a transient-or-sustained upstream failure — which {@link #fetchList} maps to an
+   * empty list — still leaves a metric trail (REQ-OBS-011).
    */
   private final MeterRegistry meterRegistry;
 
@@ -126,7 +126,10 @@ public class UexClient {
    */
   private RestClient client;
 
-  /** Builds the shared {@link RestClient} once after dependency injection. */
+  /** Repeats a read that failed in transit, bounded by {@code krt.uex.max-attempts}. */
+  private UexReadRetry retry;
+
+  /** Builds the shared {@link RestClient} and its retry policy once after dependency injection. */
   @PostConstruct
   void initClient() {
     this.client =
@@ -134,6 +137,7 @@ public class UexClient {
             .baseUrl(uexProperties.apiUrl())
             .requestInterceptor(new ResponseSizeLimitInterceptor(MAX_RESPONSE_BYTES))
             .build();
+    this.retry = new UexReadRetry(uexProperties, meterRegistry);
   }
 
   /**
@@ -371,11 +375,12 @@ public class UexClient {
   }
 
   /**
-   * Shared request pipeline for every UEX list endpoint: GET, envelope unwrapping, and a fail-soft
-   * fallback.
+   * Shared request pipeline for every UEX list endpoint: GET with bounded repetition, envelope
+   * unwrapping, and a fail-soft fallback.
    *
-   * <p>A {@code 2xx} goes through {@link #unwrapEnvelope}; any error is logged at WARN, counted on
-   * {@link CatalogueMetricNames#EXTERNAL_FETCH_ERRORS} and yields empty rows.
+   * <p>A {@code 2xx} goes through {@link #unwrapEnvelope}; an error the last attempt still met is
+   * logged at WARN, counted on {@link CatalogueMetricNames#EXTERNAL_FETCH_ERRORS} and yields empty
+   * rows.
    *
    * @param <T> the per-row payload type inside {@code UexResponseDto.data}
    * @param endpoint UEX endpoint path
@@ -389,7 +394,8 @@ public class UexClient {
       String resourceLabel) {
     log.info("Fetching all {} from UEX API", resourceLabel);
     try {
-      UexResponseDto<T> body = client.get().uri(endpoint).retrieve().body(typeRef);
+      UexResponseDto<T> body =
+          retry.read(resourceLabel, () -> client.get().uri(endpoint).retrieve().body(typeRef));
       FetchResult<T> result =
           body == null
               ? FetchResult.partial(Collections.emptyList())

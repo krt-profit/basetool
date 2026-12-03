@@ -120,6 +120,12 @@ public final class CatalogueMetricNames {
    */
   public static final String EXTERNAL_FETCH_ERRORS = "basetool.external.fetch.errors";
 
+  /**
+   * Counter {@code basetool_external_fetch_retries_total} — tag {@code source} ({@link
+   * #SOURCE_UEX}): one per repeated read after a failure in transit (REQ-DATA-052, REQ-OBS-011).
+   */
+  public static final String EXTERNAL_FETCH_RETRIES = "basetool.external.fetch.retries";
+
   /** Gauge {@code basetool_p4k_import_job_pending_count} — tag {@code status}. */
   public static final String P4K_IMPORT_JOB_PENDING = "basetool.p4k.import.job.pending.count";
 
