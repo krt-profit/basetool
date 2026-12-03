@@ -26,8 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditLogPdfFormat;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocument;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocuments;
-import de.greluc.krt.profit.basetool.backend.platform.internal.pdf.TaggedKrtPdfDocuments;
-import de.greluc.krt.profit.basetool.backend.support.BackendMessages;
+import de.greluc.krt.profit.basetool.backend.support.BackendPdfDocuments;
 import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import de.greluc.krt.profit.basetool.backend.support.TaggedStructure;
 import java.io.IOException;
@@ -37,7 +36,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -52,9 +50,8 @@ import org.openpdf.text.pdf.parser.PdfTextExtractor;
  */
 class AuditLogPdfFormatTest {
 
-  /** The production PDF layer, which opens the tagged documents. */
-  private static final KrtPdfDocuments PDF_DOCUMENTS =
-      new TaggedKrtPdfDocuments(BackendMessages.bundle());
+  /** The production PDF layer, generating at {@link BackendPdfDocuments#GENERATED_AT}. */
+  private static final KrtPdfDocuments PDF_DOCUMENTS = BackendPdfDocuments.pinned();
 
   /** The most rows an audit-log export may hold (REQ-AUDIT-001). */
   private static final int ROW_CAP = 100_000;
@@ -86,17 +83,16 @@ class AuditLogPdfFormatTest {
         new AuditLogPdfFormat.Row(
             OCCURRED_AT, "actorhandle", "eventlabel", "subjectlabel", "detailspayload");
 
-    Instant before = Instant.now();
+    ZoneId berlin = ZoneId.of("Europe/Berlin");
     byte[] pdf =
         AuditLogPdfFormat.render(
             PDF_DOCUMENTS,
             "AUDIT LOG TITLE",
             FROM,
             TO,
-            ZoneId.of("Europe/Berlin"),
+            berlin,
             List.of(row),
             UnaryOperator.identity());
-    Instant after = Instant.now();
 
     String text = extractText(pdf);
 
@@ -108,21 +104,11 @@ class AuditLogPdfFormatTest {
 
     String footer = footerLine(text);
     assertTrue(footer.contains(" UTC"), "footer keeps its UTC marker");
-    Set<String> utcNow =
-        Set.copyOf(
-            List.of(
-                PATTERN.withZone(ZoneOffset.UTC).format(before),
-                PATTERN.withZone(ZoneOffset.UTC).format(after)));
-    Set<String> berlinNow =
-        Set.copyOf(
-            List.of(
-                PATTERN.withZone(ZoneId.of("Europe/Berlin")).format(before),
-                PATTERN.withZone(ZoneId.of("Europe/Berlin")).format(after)));
     assertTrue(
-        utcNow.stream().anyMatch(footer::contains),
+        footer.contains(PATTERN.withZone(ZoneOffset.UTC).format(BackendPdfDocuments.GENERATED_AT)),
         "footer stamps the generation time in UTC (" + footer + ")");
-    assertTrue(
-        berlinNow.stream().noneMatch(footer::contains),
+    assertFalse(
+        footer.contains(PATTERN.withZone(berlin).format(BackendPdfDocuments.GENERATED_AT)),
         "footer is NOT re-zoned into the user zone (" + footer + ")");
   }
 

@@ -29,8 +29,8 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderHandover;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderHandoverItem;
 import de.greluc.krt.profit.basetool.backend.kernel.HandleAnonymisation;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
-import de.greluc.krt.profit.basetool.backend.platform.internal.pdf.TaggedKrtPdfDocuments;
 import de.greluc.krt.profit.basetool.backend.support.BackendMessages;
+import de.greluc.krt.profit.basetool.backend.support.BackendPdfDocuments;
 import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import de.greluc.krt.profit.basetool.backend.support.PdfText;
 import de.greluc.krt.profit.basetool.backend.support.TaggedStructure;
@@ -74,7 +74,7 @@ class JobOrderHandoverReportServiceTest {
         new JobOrderHandoverReportService(
             jobOrderHandoverRepository,
             new HandoverReportLabels(messages),
-            new TaggedKrtPdfDocuments(messages));
+            BackendPdfDocuments.pinned());
 
     jobOrderId = UUID.randomUUID();
     handoverId = UUID.randomUUID();
