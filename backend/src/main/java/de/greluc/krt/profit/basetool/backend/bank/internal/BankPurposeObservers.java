@@ -24,8 +24,7 @@ import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.BookingRequestPurposeObserver;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.UUID;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.ObjectProvider;
@@ -68,19 +67,14 @@ class BankPurposeObservers {
    * Calls the observers of the request's purpose kind; nothing for a request without a purpose.
    *
    * @param request the request that just reached its terminal state
-   * @param call the observer call, given the observer and the stored purpose reference
+   * @param call the observer call
    */
   void notify(
-      @NotNull BankBookingRequest request,
-      @NotNull BiConsumer<BookingRequestPurposeObserver, UUID> call) {
+      @NotNull BankBookingRequest request, @NotNull Consumer<BookingRequestPurposeObserver> call) {
     BankPurposeKind kind = request.getPurposeKind();
-    UUID ref = request.getPurposeRef();
-    if (kind == null || ref == null) {
+    if (kind == null || request.getPurposeRef() == null) {
       return;
     }
-    observers
-        .orderedStream()
-        .filter(observer -> observer.kind() == kind)
-        .forEach(observer -> call.accept(observer, ref));
+    observers.orderedStream().filter(observer -> observer.kind() == kind).forEach(call);
   }
 }

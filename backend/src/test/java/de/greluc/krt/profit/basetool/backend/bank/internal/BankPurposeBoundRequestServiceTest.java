@@ -276,7 +276,7 @@ class BankPurposeBoundRequestServiceTest {
 
     service.confirm(requestId, holderId, null, false, null, 0L);
 
-    verify(observer).onConfirmed(requestId, dealId, txId);
+    verify(observer).onConfirmed(requestId, txId);
   }
 
   @Test
@@ -287,7 +287,7 @@ class BankPurposeBoundRequestServiceTest {
     service.confirm(requestId, holderId, null, false, null, 0L);
 
     verify(purposeObservers, never()).orderedStream();
-    verify(observer, never()).onConfirmed(any(), any(), any());
+    verify(observer, never()).onConfirmed(any(), any());
   }
 
   @Test
@@ -296,7 +296,7 @@ class BankPurposeBoundRequestServiceTest {
     UUID holderId = confirmSetup(request, UUID.randomUUID(), UUID.randomUUID());
     doThrow(new IllegalStateException("deal state is wrong"))
         .when(observer)
-        .onConfirmed(any(), any(), any());
+        .onConfirmed(any(), any());
 
     assertThrows(
         IllegalStateException.class,
@@ -318,7 +318,7 @@ class BankPurposeBoundRequestServiceTest {
 
     service.reject(requestId, "duplicate", 0L);
 
-    verify(observer).onRejected(requestId, dealId);
+    verify(observer).onRejected(requestId);
   }
 
   @Test
@@ -328,7 +328,7 @@ class BankPurposeBoundRequestServiceTest {
     service.cancelOwn(requester, requestId, 0L);
 
     assertThat(request.getStatus()).isEqualTo(BankBookingRequestStatus.CANCELLED);
-    verify(observer).onCancelled(requestId, dealId);
+    verify(observer).onCancelled(requestId);
   }
 
   @Test
@@ -395,7 +395,7 @@ class BankPurposeBoundRequestServiceTest {
             eq(null),
             eq(requester),
             any());
-    verify(observer).onCancelled(requestId, dealId);
+    verify(observer).onCancelled(requestId);
     ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
     verify(eventPublisher).publishEvent(published.capture());
     assertThat(published.getValue()).isInstanceOf(BankBookingRequestCancelledEvent.class);
@@ -421,6 +421,6 @@ class BankPurposeBoundRequestServiceTest {
     assertThrows(
         BankConflictException.class,
         () -> service.cancelForPurpose(requestId, BankPurposeKind.PURCHASING_DEAL));
-    verify(observer, never()).onCancelled(any(), any());
+    verify(observer, never()).onCancelled(any());
   }
 }

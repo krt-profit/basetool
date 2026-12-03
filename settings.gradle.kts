@@ -1,10 +1,16 @@
 pluginManagement {
   includeBuild("build-logic")
   repositories {
-    // Google's Central mirror first; plugin markers from the portal only (ADR-0401).
+    // Google's Central mirror first; plugin markers from the portal, except the licensee marker,
+    // which only Central has (ADR-0401, ADR-0436).
     maven("https://maven-central.storage-download.googleapis.com/maven2/") {
       name = "Maven Central mirror (Google)"
-      content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }
+      content {
+        excludeModuleByRegex(
+          ".*",
+          "(?!app\\.cash\\.licensee\\.gradle\\.plugin$).*\\.gradle\\.plugin",
+        )
+      }
     }
     gradlePluginPortal()
     mavenCentral()
@@ -22,7 +28,12 @@ dependencyResolutionManagement {
   repositories {
     maven("https://maven-central.storage-download.googleapis.com/maven2/") {
       name = "Maven Central mirror (Google)"
-      content { excludeModuleByRegex(".*", ".*\\.gradle\\.plugin") }
+      content {
+        excludeModuleByRegex(
+          ".*",
+          "(?!app\\.cash\\.licensee\\.gradle\\.plugin$).*\\.gradle\\.plugin",
+        )
+      }
     }
     mavenCentral()
     ivy {

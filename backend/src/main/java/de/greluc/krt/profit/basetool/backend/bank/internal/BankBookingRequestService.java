@@ -541,8 +541,7 @@ public class BankBookingRequestService {
       linkedLiveSync.changed();
     } else {
       eventPublisher.publishEvent(event);
-      purposeObservers.notify(
-          request, (observer, ref) -> observer.onCancelled(request.getId(), ref));
+      purposeObservers.notify(request, observer -> observer.onCancelled(request.getId()));
     }
   }
 
@@ -696,8 +695,7 @@ public class BankBookingRequestService {
     eventPublisher.publishEvent(
         confirmation.record(request, holder, transaction, staffNote, decider));
     purposeObservers.notify(
-        request,
-        (observer, ref) -> observer.onConfirmed(request.getId(), ref, transaction.getId()));
+        request, observer -> observer.onConfirmed(request.getId(), transaction.getId()));
     return toDto(request);
   }
 
@@ -830,8 +828,7 @@ public class BankBookingRequestService {
       linkedLiveSync.changed();
     } else {
       eventPublisher.publishEvent(event);
-      purposeObservers.notify(
-          request, (observer, ref) -> observer.onRejected(request.getId(), ref));
+      purposeObservers.notify(request, observer -> observer.onRejected(request.getId()));
     }
     return toDto(request);
   }
