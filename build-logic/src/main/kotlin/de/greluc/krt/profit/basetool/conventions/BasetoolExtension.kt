@@ -11,7 +11,7 @@ import org.gradle.api.provider.Property
  * [moduleBuildSettings].
  */
 abstract class BasetoolExtension {
-  /** The Java release the module compiles for; unset means the toolchain's own release. */
+  /** The Java release the module compiles for; defaults to the toolchain's language version. */
   abstract val javaRelease: Property<Int>
 
   /**

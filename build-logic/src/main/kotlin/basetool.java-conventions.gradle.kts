@@ -12,6 +12,9 @@ val catalog = project.catalog()
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(27) } }
 
+// A set release gives the classpaths their target JVM without locating the toolchain (REQ-OPS-065).
+basetool.javaRelease.convention(java.toolchain.languageVersion.map { it.asInt() })
+
 listOf("compileOnly", "annotationProcessor", "testCompileOnly", "testAnnotationProcessor").forEach {
   dependencies.addProvider(it, lombokNotation())
 }

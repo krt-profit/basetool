@@ -4261,16 +4261,22 @@ resolve and reports reads, parameters and format arguments in that code as unuse
 - **The daemon may print the JDK's `sun.misc.Unsafe` notice.** It names a call that Lombok makes
   inside the compiler. The notice is only a warning, and it does not justify a daemon option that
   JDK 17 rejects.
+- **Every classpath resolves without the project's JDK installed.** The runner has no JDK 27.
+  Gradle derives a classpath's target JVM from the compile task's `--release`, or else from its
+  toolchain compiler, which it cannot find there. So every `JavaCompile` task sets `--release`:
+  the module's `basetool.javaRelease`, which defaults to the toolchain's language version.
 
 **Acceptance**
 
 - [x] `./gradlew --no-daemon --no-configuration-cache help` passes with JDK 17 as `JAVA_HOME`, and
   fails while `org.gradle.jvmargs` carries `--sun-misc-unsafe-memory-access=allow`.
+- [x] `./gradlew dependencies` passes on a JDK older than 27 with toolchain auto-detection off,
+  and fails with `Cannot find a Java installation … languageVersion=27` while the release is unset.
 - [ ] The next Code Quality run on `main` logs the resolved dependency graph and no
   `Running gradle to determine the project dependency graph failed`.
 
-**Enforced by:** `gradle.properties` · `.github/workflows/codeql.yml` (the JDK 17 configuration
-step) · **Related:** REQ-OPS-046
+**Enforced by:** `gradle.properties` · `build-logic/src/main/kotlin/basetool.java-conventions.gradle.kts`
+· `.github/workflows/codeql.yml` (the JDK 17 resolution step) · **Related:** REQ-OPS-046
 
 ### REQ-OPS-066 — Every E2E cell runs in shards that finish well inside the job limit
 
