@@ -42,10 +42,12 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
 import okhttp3.mockwebserver.SocketPolicy;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,16 +71,29 @@ class UexClientTest {
     server.start();
 
     properties =
-        BoundProperties.bind(UexProperties.class, Map.of("api-url", server.url("/").toString()));
+        BoundProperties.bind(
+            UexProperties.class,
+            Map.of("api-url", server.url("/").toString(), "retry-delay-millis", "1"));
 
     meterRegistry = new SimpleMeterRegistry();
-    client =
+    client = clientFor(properties);
+  }
+
+  /**
+   * Builds and initialises a client over the unfiltered local builder and this test's registry.
+   *
+   * @param uexProperties the configuration the client reads
+   * @return the initialised client
+   */
+  private UexClient clientFor(UexProperties uexProperties) {
+    UexClient built =
         new UexClient(
             new RestClientConfig().restClientBuilder(ObservationRegistry.NOOP),
-            properties,
+            uexProperties,
             meterRegistry,
             new SyncRunProgress());
-    client.initClient();
+    built.initClient();
+    return built;
   }
 
   @AfterEach
@@ -153,6 +168,8 @@ class UexClientTest {
             .tag(CatalogueMetricNames.TAG_SOURCE, CatalogueMetricNames.SOURCE_UEX)
             .counter()
             .count());
+    assertEquals(1, server.getRequestCount(), "an oversized body is refused, not read again");
+    assertEquals(0.0, retryCount());
   }
 
   @Test
@@ -202,16 +219,99 @@ class UexClientTest {
             .count(),
         "a swallowed UEX fetch error must increment"
             + " basetool_external_fetch_errors_total{source=uex}");
+    assertEquals(1, server.getRequestCount(), "a 500 is not a failure in transit");
   }
 
+  /**
+   * A connection dropped on every request is repeated up to the attempt bound and then falls into
+   * the counted fallback. The JDK client repeats a GET on a closed connection once by itself, so
+   * the server sees at least one request per attempt.
+   */
   @Test
-  void getCommodities_connectionDropped_returnsEmptyList() {
-    server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_REQUEST_BODY));
+  void getCommodities_connectionDroppedOnEveryAttempt_returnsEmptyList() {
+    server.setDispatcher(
+        new Dispatcher() {
+          @Override
+          public @NotNull MockResponse dispatch(@NotNull RecordedRequest request) {
+            return new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST);
+          }
+        });
 
-    List<UexCommodityDto> commodities = client.getCommodities().data();
+    UexClient.FetchResult<UexCommodityDto> result = client.getCommodities();
 
-    assertNotNull(commodities);
-    assertTrue(commodities.isEmpty());
+    assertTrue(result.data().isEmpty());
+    assertFalse(result.complete(), "a read no attempt completed cannot vouch for its rows");
+    assertEquals(properties.maxAttempts() - 1.0, retryCount());
+    assertTrue(server.getRequestCount() >= properties.maxAttempts());
+    assertEquals(1.0, fetchErrorCount(), "only the read that stayed failed counts as an error");
+  }
+
+  /**
+   * A body cut off in transit, as a read timeout during the body leaves it, is read again; the
+   * second answer applies as a complete fetch with no fetch error (REQ-DATA-052).
+   */
+  @Test
+  void getRefineriesYields_bodyCutOffInTransit_isReadAgainAndTheSecondAnswerApplies() {
+    String body = "{\"status\":\"ok\",\"data\":[{\"id\":7,\"id_commodity\":1,\"id_terminal\":42}]}";
+    List<ILoggingEvent> events =
+        captureLog(
+            UexReadRetry.class,
+            () -> {
+              server.enqueue(
+                  jsonOk(body).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY));
+              server.enqueue(jsonOk(body));
+            },
+            () -> assertEquals(1, client.getRefineriesYields().size()));
+
+    assertEquals(2, server.getRequestCount());
+    assertEquals(0.0, fetchErrorCount(), "a read that recovered is no fetch error");
+    assertEquals(1.0, retryCount());
+    assertTrue(
+        events.stream()
+            .anyMatch(e ->
+                e.getLevel() == Level.WARN
+                    && e.getFormattedMessage()
+                        .startsWith(
+                            "UEX read of refineries yields failed in transit, attempt 2 of 3")),
+        "each repetition must name the read and its attempt: " + messages(events));
+  }
+
+  /** A gateway status is read again, and a later healthy answer is a complete fetch. */
+  @Test
+  void getItemsForCategory_gatewayTimeoutThenHealthy_isComplete() {
+    server.enqueue(new MockResponse().setResponseCode(504));
+    server.enqueue(jsonOk("{\"status\":\"ok\",\"data\":[{\"id\":42,\"name\":\"Helmet\"}]}"));
+
+    UexClient.FetchResult<UexItemDto> result = client.getItemsForCategory(3);
+
+    assertTrue(result.complete(), "the repeated read got a usable answer");
+    assertEquals(1, result.data().size());
+    assertEquals(1.0, retryCount());
+  }
+
+  /** A body that does not decode is the upstream's answer, not a failure in transit. */
+  @Test
+  void getCommodities_bodyThatDoesNotDecode_isNotReadAgain() {
+    server.enqueue(jsonOk("{\"status\":\"ok\",\"data\":[{\"id\":"));
+
+    assertTrue(client.getCommodities().data().isEmpty());
+    assertEquals(1, server.getRequestCount());
+    assertEquals(1.0, fetchErrorCount());
+  }
+
+  /** One configured attempt reads once, even after a failure in transit. */
+  @Test
+  void oneConfiguredAttempt_readsOnce() {
+    UexClient singleAttempt =
+        clientFor(
+            BoundProperties.bind(
+                UexProperties.class,
+                Map.of("api-url", server.url("/").toString(), "max-attempts", "1")));
+    server.enqueue(new MockResponse().setResponseCode(503));
+
+    assertTrue(singleAttempt.getCommodities().data().isEmpty());
+    assertEquals(1, server.getRequestCount());
+    assertEquals(0.0, retryCount());
   }
 
   @Test
@@ -286,9 +386,15 @@ class UexClientTest {
   }
 
   @Test
-  void getCommoditiesPricesAll_serverError_returnsEmptyList() {
-    server.enqueue(new MockResponse().setResponseCode(503));
+  void getCommoditiesPricesAll_unavailableOnEveryAttempt_returnsEmptyList() {
+    for (int attempt = 0; attempt < properties.maxAttempts(); attempt++) {
+      server.enqueue(new MockResponse().setResponseCode(503));
+    }
+
     assertTrue(client.getCommoditiesPricesAll().data().isEmpty());
+    assertEquals(properties.maxAttempts(), server.getRequestCount());
+    assertEquals(properties.maxAttempts() - 1.0, retryCount());
+    assertEquals(1.0, fetchErrorCount());
   }
 
   @Test
@@ -313,6 +419,7 @@ class UexClientTest {
   void getStarSystems_clientError_returnsEmptyList() {
     server.enqueue(new MockResponse().setResponseCode(404));
     assertTrue(client.getStarSystems().data().isEmpty());
+    assertEquals(1, server.getRequestCount(), "a 4xx is not a failure in transit");
   }
 
   @Test
@@ -554,17 +661,45 @@ class UexClientTest {
    * @return the log events the client emitted during {@code arrange} and {@code call}
    */
   private List<ILoggingEvent> captureUexLog(Runnable arrange, Runnable call) {
-    Logger uexLog = (Logger) LoggerFactory.getLogger(UexClient.class);
+    return captureLog(UexClient.class, arrange, call);
+  }
+
+  /**
+   * Runs {@code arrange} then {@code call} with a {@link ListAppender} attached to the logger of
+   * {@code type} and returns everything it logged.
+   *
+   * @param type the class whose logger is captured
+   * @param arrange enqueues the responses the scenario needs
+   * @param call the client call under test
+   * @return the log events of that logger during {@code arrange} and {@code call}
+   */
+  private static List<ILoggingEvent> captureLog(Class<?> type, Runnable arrange, Runnable call) {
+    Logger logger = (Logger) LoggerFactory.getLogger(type);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
-    uexLog.addAppender(appender);
+    logger.addAppender(appender);
     try {
       arrange.run();
       call.run();
       return List.copyOf(appender.list);
     } finally {
-      uexLog.detachAppender(appender);
+      logger.detachAppender(appender);
     }
+  }
+
+  /**
+   * Reads the current {@code basetool_external_fetch_retries_total{source=uex}} value.
+   *
+   * @return the counter value, or {@code 0} when nothing was repeated
+   */
+  private double retryCount() {
+    return meterRegistry
+        .find(CatalogueMetricNames.EXTERNAL_FETCH_RETRIES)
+        .tag(CatalogueMetricNames.TAG_SOURCE, CatalogueMetricNames.SOURCE_UEX)
+        .counters()
+        .stream()
+        .mapToDouble(io.micrometer.core.instrument.Counter::count)
+        .sum();
   }
 
   /**

@@ -2629,3 +2629,35 @@ credential and cannot alter, truncate or drop its schema.
 **Runbooks:** [`deployment.md` → *Backend runtime login and migration step*](../deployment.md#backend-runtime-login-and-migration-step),
 [`backup.md`](../backup.md), [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) ·
 **Decision:** [ADR-0429](../adr/0429-the-backend-serves-as-a-dml-only-runtime-role-and-migrates-in-a-one-shot-step.md)
+
+### REQ-DATA-052 — a UEX read that failed in transit is repeated, bounded
+
+A UEX read is repeated when it failed in transit: an I/O failure while connecting, waiting for the
+answer or reading its body — the read timeout of `RestClientConfig` included, which can close a
+body mid-transfer — or a `502`, `503` or `504` answer. The read runs at most
+`krt.uex.max-attempts` times (default 3, at most 5), the first pause is `krt.uex.retry-delay-millis`
+(default 2000 ms, at most 10 000 ms) and doubles before each further attempt. A body past the size
+cap, an address the external filter refuses, any other status — `429` included — and a body that
+does not decode fail at once, because repeating them gets the same answer.
+
+A read that succeeds on a repetition is a complete fetch: it counts no fetch error, and its slice
+applies as if the first attempt had answered. Only a read that is still failed after the last
+attempt falls into the fail-soft empty result and counts on
+`basetool_external_fetch_errors_total{source="uex"}`; its slice records `PARTIAL` or `FAILED` as
+before (REQ-DATA-038). Each repetition logs one `WARN` naming the read, the attempt and the cause
+and counts on `basetool_external_fetch_retries_total{source="uex"}` (REQ-OBS-011).
+
+**Acceptance**
+
+- [x] A body cut off in transit is read again and the second answer applies with no fetch error; a
+  gateway status followed by a healthy answer is a complete fetch (`UexClientTest`).
+- [x] A read failing in transit on every attempt reads `max-attempts` times and counts one fetch
+  error; one configured attempt reads once (`UexClientTest`).
+- [x] A body past the size cap, a `4xx`, a `500` and a body that does not decode are read once
+  (`UexClientTest`); the body closed by the read timeout, a transport failure before the answer and
+  the three transient statuses are failures in transit, the size cap, a refused address, `400`,
+  `404`, `429`, `500` and a decode failure are not (`UexReadRetryTest`).
+
+**Enforced by:** the tests above · **Code:** `UexReadRetry`, `UexClient`, `UexProperties`,
+`ResponseSizeLimitInterceptor` · **Related:** REQ-DATA-014, REQ-DATA-032, REQ-DATA-038,
+REQ-OBS-011, REQ-SEC-081

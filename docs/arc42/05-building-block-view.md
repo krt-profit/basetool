@@ -589,7 +589,8 @@ the P4K GUID; `UexCommodityTwins` and `UexCommodityTwinMerger` find the pairs in
 sync, and `material_redirect` keeps the merged id and its UEX commodity id (REQ-DATA-046).
 
 `ScWikiRequestExecutor` owns pacing/retry transport, `ScWikiClient` owns the scoped game build,
-and `SyncChunkWriter` owns isolated application transactions. `SyncRunService` persists attempt
+`UexReadRetry` repeats a UEX read that failed in transit (REQ-DATA-052), and `SyncChunkWriter`
+owns isolated application transactions. `SyncRunService` persists attempt
 outcomes separately from anomaly reports; the frontend's sync report reader joins those views.
 Typed API enrichment records keep source units and relationship loading state at the boundary.
 See [ADR-0349](../adr/0349-external-catalogue-identity-presence-and-application.md) and

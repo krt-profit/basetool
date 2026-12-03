@@ -430,6 +430,18 @@ Deployment environment variables remain subject to the compose/Quadlet allow-lis
 Failed or partial source evidence never authorizes absence cleanup. The sync report distinguishes
 the latest attempt from the last complete source apply. See the [Wiki snapshot and cleanup requirements](docs/specs/data-persistence.md#req-data-032--one-wiki-snapshot-context-governs-every-request-of-a-sync-run).
 
+### UEX read retry
+
+A UEX read that failed in transit — an I/O failure or read timeout, or a `502`/`503`/`504` — is
+repeated before its slice records `PARTIAL` or `FAILED`; any other failure is final at once
+([REQ-DATA-052](docs/specs/data-persistence.md#req-data-052--a-uex-read-that-failed-in-transit-is-repeated-bounded)).
+These canonical Spring properties bound it:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
+| `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
+
 ### Loaner matrix read
 
 The backend reads the RSI Knowledge Base article "Loaner Ship Matrix" through the anonymous Zendesk

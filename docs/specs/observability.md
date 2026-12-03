@@ -430,6 +430,10 @@ is `DEBUG`, because at any higher level it is a log-flood vector; an operator-ac
 - **UEX requests are unconditional** — UEX serves neither `ETag` nor `Last-Modified`, so
   `UexClient` sends plain GETs and every run imports the full payload; there is no `304` outcome to
   log.
+- **UEX read retry** (`UexReadRetry`) — one `WARN` per repetition of a read that failed in transit,
+  naming the read, the attempt that follows and the most specific cause (bounded by `LogSafe`), no
+  stack trace; a read that is still failed after the last attempt keeps the client's `WARN` with the
+  stack trace and the fetch-error count (REQ-DATA-052).
 - **User reconciliation** (`UserSyncTask`, `UserSyncService`) synchronizes the Keycloak roster
   and account state. The scheduler reports the `user_sync` outcome, processed items and last
   success. Application roles are assigned in the Basetool (REQ-SEC-088).
@@ -1813,7 +1817,8 @@ nothing, so the alert stays silent on a host without one.
   wired to the `ObservationRegistry` (REQ-OBS-009) so these same calls also emit
   `http_client_requests_seconds` + client spans. A response body past the clients' 16 MiB cap
   (`ResponseSizeLimitInterceptor`) fails the fetch into this same counted fallback — it is never
-  truncated into a partial parse.
+  truncated into a partial parse. A UEX read that failed in transit is repeated first
+  (REQ-DATA-052); only a read still failed after its last attempt counts here.
   **Known gap, to close:** since the 2026-08 audit this one undifferentiated series carries three
   distinct causes — a transport failure, a non-`ok` envelope `status`, and the SC-Wiki
   pagination/`total` anomalies (REQ-OBS-001) — so the counter can no longer say *what* failed. The
@@ -1868,6 +1873,12 @@ nothing, so the alert stays silent on a host without one.
   down, and the proxy stopped being equivalent to a stand-down. `ScWikiCensusIncompleteStreak` still
   fires on three incomplete walks in a row — `/api/vehicle-items` is incomplete on every run, a
   known floor — while `ScWikiOrphanSweepStandingDown` below is the one that means the sweep stopped.
+- `basetool_external_fetch_retries_total{source}` counter incremented by `UexReadRetry` before each
+  repetition of a UEX read that failed in transit (`source` = `uex`; REQ-DATA-052). A recovered
+  read leaves this counter and no fetch error, so it shows a flaky upstream that the sync rode out.
+  No alert: a repetition needs no action, and the read that stays failed already feeds
+  `ExternalFetchErrors` and the `CatalogueAttemptIncomplete` outcome. Panel 44 on dashboard `07`
+  draws it per `source` beside the fetch errors.
 - `basetool_catalogue_orphan_sweep_skipped_total{sweep,reason}` counter
   (`ScWikiItemSyncService`), bumped where the cross-kind `scwiki_deleted` sweep stands itself down.
   The stand-down is the correct answer to a fetch that is not a full census — sweeping a half-walked
