@@ -73,6 +73,7 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
   private final BankHolderRepository holders;
   private final BankBookingGuards guards;
   private final BankLedgerService ledger;
+  private final BankCounterparties counterparties;
   private final TransferFeePolicy feePolicy;
   private final EntityManager entityManager;
   private final BankLinkedRequestLiveSync liveSync;
@@ -154,7 +155,7 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
         new BankLinkedAttemptRecord(prepared.attempt(), rate.rate(), fee, samePlayer);
     BankAdmission.Admitted routing = pendingRouting(actor, staff, booking, pin);
     if (routing == null && booking.type() == BankBookingRequestType.HOLDER_TRANSFER) {
-      ledger.lockHolderTransferFeeAccount(fee);
+      ledger.lockCartelFeeAccount(fee);
       if (!decisions.rights().staff()) {
         throw new AccessDeniedException(
             "Direct holder transfer requires current Bank staff authority");
@@ -220,6 +221,7 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
       case BankLinkedPayment.Transfer transfer -> transfer.gamePayment() == GamePayment.SAME_PLAYER;
       case BankLinkedPayment.Deposit _,
           BankLinkedPayment.AccountDeposit _,
+          BankLinkedPayment.AccountWithdrawal _,
           BankLinkedPayment.AccountTransfer _,
           BankLinkedPayment.AccountAuthorisation _,
           BankLinkedPayment.HolderTransfer _,
@@ -242,7 +244,9 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
   private static BigDecimal sourceDebit(BankLinkedBooking booking, BigDecimal fee) {
     return switch (booking.type()) {
       case AUTHORISATION, DEPOSIT -> BigDecimal.ZERO;
-      case WITHDRAWAL, TRANSFER -> booking.amount().add(fee);
+      case WITHDRAWAL ->
+          booking.cartelBearsWithdrawalFee() ? booking.amount() : booking.amount().add(fee);
+      case TRANSFER -> booking.amount().add(fee);
       case HOLDER_TRANSFER -> fee;
     };
   }
@@ -361,6 +365,8 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
                   BankBookingRequestType.AUTHORISATION, authorisation.accountId(), null);
           case BankLinkedPayment.AccountDeposit deposit ->
               new AccountSelection(BankBookingRequestType.DEPOSIT, deposit.accountId(), null);
+          case BankLinkedPayment.AccountWithdrawal withdrawal ->
+              new AccountSelection(BankBookingRequestType.WITHDRAWAL, withdrawal.accountId(), null);
           case BankLinkedPayment.AccountTransfer transfer ->
               new AccountSelection(
                   BankBookingRequestType.TRANSFER,
@@ -416,7 +422,7 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
     if (account == null) {
       return staff.staff() ? null : BankAdmission.Admitted.UNROUTED;
     }
-    if (booking.type() == BankBookingRequestType.DEPOSIT && booking.holder() == null) {
+    if (booking.type() == BankBookingRequestType.DEPOSIT && booking.confirmerSelectsCustodian()) {
       return BankAdmission.Admitted.UNROUTED;
     }
     boolean direct = staff.canBook(booking.type(), account.getId());
@@ -424,7 +430,10 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
       boolean overCeiling =
           booking.type() != BankBookingRequestType.DEPOSIT
               && policy.exceedsDirectBookingCeiling(actor, account.getId(), booking.amount());
-      return overCeiling ? policy.routeCartelDirectBooking(actor, account, booking.amount()) : null;
+      if (overCeiling) {
+        return policy.routeCartelDirectBooking(actor, account, booking.amount());
+      }
+      return booking.confirmerSelectsCustodian() ? BankAdmission.Admitted.UNROUTED : null;
     }
     return requireAdmitted(policy.admit(actor, account, pin, booking.type(), booking.amount()));
   }
@@ -503,6 +512,15 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
               null,
               null,
               depositor(previous, null, deposit.depositor()),
+              terms);
+      case BankLinkedPayment.AccountWithdrawal withdrawal ->
+          booking(
+              BankBookingRequestType.WITHDRAWAL,
+              account.apply(withdrawal.accountId()),
+              null,
+              null,
+              null,
+              resolve(withdrawal.payee()),
               terms);
       case BankLinkedPayment.AccountAuthorisation authorisation ->
           booking(
@@ -603,7 +621,10 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
         counterparty,
         terms.amount(),
         terms.note(),
-        terms.justification());
+        terms.justification(),
+        holderId == null
+            && (type == BankBookingRequestType.DEPOSIT
+                || type == BankBookingRequestType.WITHDRAWAL));
   }
 
   /**
@@ -659,9 +680,9 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
     CounterpartySnapshot snapshot =
         switch (party) {
           case Counterparty.Member member ->
-              ledger.resolveCounterparty(member.userId(), null, member.orgUnitId());
+              counterparties.resolve(member.userId(), null, member.orgUnitId());
           case Counterparty.Accountless external ->
-              ledger.resolveCounterparty(null, external.name(), external.orgUnitId());
+              counterparties.resolve(null, external.name(), external.orgUnitId());
           case Counterparty.Retained _ ->
               throw new BadRequestException(
                   "A retained depositor requires a failed linked deposit");

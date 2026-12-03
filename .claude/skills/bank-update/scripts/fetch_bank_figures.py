@@ -94,7 +94,7 @@ OUTFLOW_QUERY = f"""SELECT 'abgang', live.type, to_char(live.created_at AT TIME 
   FROM live
        JOIN bank_posting p ON p.transaction_id = live.id
        JOIN krt ON krt.id = p.account_id
- WHERE live.type IN ('WITHDRAWAL', 'TRANSFER') AND p.amount < 0
+ WHERE live.type IN ('WITHDRAWAL', 'TRANSFER') AND p.amount < 0 AND NOT live.krt_fee_only
  ORDER BY live.created_at"""
 
 OPEN_QUERY = f"""SELECT 'offen', r.type, round(r.amount)::text,
@@ -149,32 +149,45 @@ krt AS (SELECT id FROM bank_account WHERE type = 'CARTEL')"""
 
 # mt: the month's transactions with category and flags; live: its deposits, withdrawals and
 # transfers no reversal before the cut-off undid; mp: its account legs with their category.
+# An order-account payout debits its account the principal and the KRT account the fee
+# (ADR-0435): krt_fee_only marks it, and fee_cat reports that fee leg like a holder-transfer fee.
 LEDGER_CTES = """mt AS (
-  SELECT t.id, t.type, t.created_at, t.transfer_fee, t.reversed_transaction_id,
-         CASE
-           WHEN t.type = 'REVERSAL' AND o.created_at < b.f THEN 'REVERSAL_PRIOR'
-           WHEN COALESCE(o.type, t.type) = 'HOLDER_TRANSFER' THEN 'TRANSFER'
-           ELSE COALESCE(o.type, t.type)
-         END AS cat,
-         EXISTS (SELECT 1 FROM bank_transaction r
-                  WHERE r.reversed_transaction_id = t.id AND r.created_at < b.t) AS reversed,
-         EXISTS (SELECT 1 FROM bank_posting kp JOIN krt ON krt.id = kp.account_id
-                  WHERE kp.transaction_id = t.id) AS touches_krt,
-         EXISTS (SELECT 1 FROM bank_posting kp JOIN krt ON krt.id = kp.account_id
-                  WHERE kp.transaction_id = t.id AND kp.amount < 0) AS debits_krt,
-         EXISTS (SELECT 1 FROM bank_booking_request rq
-                  WHERE rq.resulting_transaction_id = t.id) AS from_request
-    FROM bank_transaction t
-         LEFT JOIN bank_transaction o ON o.id = t.reversed_transaction_id
-         CROSS JOIN b
-   WHERE t.created_at >= b.f AND t.created_at < b.t
+  SELECT x.*,
+         CASE WHEN x.cat = 'WITHDRAWAL' AND x.krt_fee_only THEN 'TRANSFER' ELSE x.cat END
+           AS fee_cat
+    FROM (
+      SELECT t.id, t.type, t.created_at, t.transfer_fee, t.reversed_transaction_id,
+             CASE
+               WHEN t.type = 'REVERSAL' AND o.created_at < b.f THEN 'REVERSAL_PRIOR'
+               WHEN COALESCE(o.type, t.type) = 'HOLDER_TRANSFER' THEN 'TRANSFER'
+               ELSE COALESCE(o.type, t.type)
+             END AS cat,
+             EXISTS (SELECT 1 FROM bank_transaction r
+                      WHERE r.reversed_transaction_id = t.id AND r.created_at < b.t) AS reversed,
+             EXISTS (SELECT 1 FROM bank_posting kp JOIN krt ON krt.id = kp.account_id
+                      WHERE kp.transaction_id = t.id) AS touches_krt,
+             EXISTS (SELECT 1 FROM bank_posting kp JOIN krt ON krt.id = kp.account_id
+                      WHERE kp.transaction_id = t.id AND kp.amount < 0) AS debits_krt,
+             COALESCE(o.type, t.type) = 'WITHDRAWAL'
+               AND EXISTS (SELECT 1 FROM bank_posting kp JOIN krt ON krt.id = kp.account_id
+                            WHERE kp.transaction_id = t.id)
+               AND EXISTS (SELECT 1 FROM bank_posting np LEFT JOIN krt ON krt.id = np.account_id
+                            WHERE np.transaction_id = t.id AND krt.id IS NULL) AS krt_fee_only,
+             EXISTS (SELECT 1 FROM bank_booking_request rq
+                      WHERE rq.resulting_transaction_id = t.id) AS from_request
+        FROM bank_transaction t
+             LEFT JOIN bank_transaction o ON o.id = t.reversed_transaction_id
+             CROSS JOIN b
+       WHERE t.created_at >= b.f AND t.created_at < b.t
+    ) x
 ),
 live AS (
   SELECT * FROM mt
    WHERE type IN ('DEPOSIT', 'WITHDRAWAL', 'TRANSFER', 'HOLDER_TRANSFER') AND NOT reversed
 ),
 mp AS (
-  SELECT p.amount, mt.cat, krt.id IS NOT NULL AS is_krt
+  SELECT p.amount, CASE WHEN krt.id IS NULL THEN mt.cat ELSE mt.fee_cat END AS cat,
+         krt.id IS NOT NULL AS is_krt
     FROM bank_posting p
          JOIN mt ON mt.id = p.transaction_id
          LEFT JOIN krt ON krt.id = p.account_id
@@ -191,17 +204,20 @@ def scalar_sql() -> str:
             " FROM bank_posting p JOIN mt ON mt.id = p.transaction_id"
         ),
     ]
+    # Bank-wide an order-account payout counts as a withdrawal; for the KRT account, which only
+    # pays its fee, it counts with the transfers. Fees always follow the leg that carries them.
     scopes = (
-        ("bank", "", "", "", ""),
+        ("bank", "", "", "cat", "", ""),
         (
             "krt",
             " JOIN krt ON krt.id = p.account_id",
             " AND is_krt",
+            "fee_cat",
             " AND touches_krt",
             " AND debits_krt",
         ),
     )
-    for prefix, account, leg, touching, payer in scopes:
+    for prefix, account, leg, counted, touching, payer in scopes:
         for label, bound in (("open", "b.f"), ("close", "b.t")):
             rows.append(
                 f"SELECT '{prefix}_{label}', COALESCE(SUM(p.amount), 0)::text"
@@ -214,12 +230,13 @@ def scalar_sql() -> str:
                 f" FROM mp WHERE cat = '{cat}'{leg}"
             )
             rows.append(
-                f"SELECT '{prefix}_n_{cat}', COUNT(*)::text FROM {source} WHERE cat = '{cat}'{touching}"
+                f"SELECT '{prefix}_n_{cat}', COUNT(*)::text"
+                f" FROM {source} WHERE {counted} = '{cat}'{touching}"
             )
         for cat in FEE_CATEGORIES:
             rows.append(
                 f"SELECT '{prefix}_fee_{cat}', COALESCE(SUM(transfer_fee), 0)::text"
-                f" FROM live WHERE cat = '{cat}'{payer}"
+                f" FROM live WHERE fee_cat = '{cat}'{payer}"
             )
     for label, sign in (("in", ">"), ("out", "<")):
         legs = (
@@ -230,8 +247,8 @@ def scalar_sql() -> str:
         rows.append(f"SELECT 'krt_xfer_{label}', COALESCE(SUM(p.amount), 0)::text{legs}")
         rows.append(f"SELECT 'krt_xfer_{label}_n', COUNT(DISTINCT live.id)::text{legs}")
     rows.append(
-        "SELECT 'krt_holder_fee', COALESCE(SUM(transfer_fee), 0)::text"
-        " FROM live WHERE type = 'HOLDER_TRANSFER' AND debits_krt"
+        "SELECT 'krt_borne_fee', COALESCE(SUM(transfer_fee), 0)::text"
+        " FROM live WHERE (type = 'HOLDER_TRANSFER' AND debits_krt) OR krt_fee_only"
     )
     for label, kind in (("buy_out", "WITHDRAWAL"), ("buy_in", "DEPOSIT")):
         deals = (
@@ -382,7 +399,7 @@ def print_sheet(title: str, prefix: str, figures: Figures, opening: str, closing
 
 
 def print_krt_transfers(figures: Figures) -> None:
-    """Print how the KRT account's net transfers split into incoming, outgoing and holder fees."""
+    """Print how the KRT account's net transfers split into incoming, outgoing and borne fees."""
     print(
         figure_line(
             "  davon Umbuchungen eingehend",
@@ -397,7 +414,12 @@ def print_krt_transfers(figures: Figures) -> None:
             f"({figures.count('krt_xfer_out_n')})",
         )
     )
-    print(figure_line("  davon Halter-Umbuchungsgebuehren", -figures.num("krt_holder_fee")))
+    print(
+        figure_line(
+            "  davon getragene Gebuehren (Halter-Umbuchungen, Auftragskonto-Auszahlungen)",
+            -figures.num("krt_borne_fee"),
+        )
+    )
 
 
 def type_label(kind: str) -> str:
@@ -481,10 +503,8 @@ def reconciliations(figures: Figures) -> list[tuple[str, Decimal, Decimal]]:
     )
     checks.append(
         (
-            "KRT-Umbuchungen = ein + aus - Haltergebuehren",
-            figures.num("krt_xfer_in")
-            + figures.num("krt_xfer_out")
-            - figures.num("krt_holder_fee"),
+            "KRT-Umbuchungen = ein + aus - getragene Gebuehren",
+            figures.num("krt_xfer_in") + figures.num("krt_xfer_out") - figures.num("krt_borne_fee"),
             figures.num("krt_sum_TRANSFER"),
         )
     )

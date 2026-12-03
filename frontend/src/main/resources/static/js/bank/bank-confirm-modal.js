@@ -111,19 +111,17 @@ function applyCustodianState(form, requestRow, type) {
     const holderId = requestRow?.dataset.linkedHolderId ?? '';
     const destinationId = requestRow?.dataset.linkedDestinationId ?? '';
     const linked = requestRow?.dataset.linkedRequest === 'true';
-    const selectDepositCustodian = linked && type === 'DEPOSIT' && holderId === '';
+    const selectCustodian =
+        linked && (type === 'DEPOSIT' || type === 'WITHDRAWAL') && holderId === '';
     toggleRequiredPicker(form.querySelector('[data-confirm-source-holder]'), !linked);
-    toggleRequiredPicker(
-        form.querySelector('[data-confirm-account-deposit-holder]'),
-        selectDepositCustodian,
-    );
+    toggleRequiredPicker(form.querySelector('[data-confirm-account-holder]'), selectCustodian);
     toggleRequiredPicker(
         form.querySelector('[data-confirm-destination-holder]'),
         !linked && type === 'TRANSFER',
     );
     const hint = /** @type {HTMLElement} */ (form.querySelector('[data-confirm-picker-hint]'));
     const fixed = /** @type {HTMLElement} */ (form.querySelector('[data-confirm-fixed-parties]'));
-    hint.hidden = linked && !selectDepositCustodian;
+    hint.hidden = linked && !selectCustodian;
     fixed.hidden = !linked;
     setFixedCustodian(fixed, 'holder', holderId, requestRow?.dataset.linkedHolder ?? '');
     setFixedCustodian(
