@@ -81,6 +81,7 @@ public class User extends AbstractEntity<UUID> {
   @Column(name = "user_rank")
   private Integer rank;
 
+  @Nullable
   @Column(columnDefinition = "TEXT")
   private String description;
 

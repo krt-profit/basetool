@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -146,6 +147,26 @@ class UserServiceSyncTest {
           user.getDisplayName(),
           "blank-only displayName is stored as null so getEffectiveName() "
               + "falls through to username");
+    }
+
+    /**
+     * A {@code null} display name and description clear the member's own stored values, since the
+     * JSON layer turns an emptied field into {@code null} (REQ-UI-012).
+     */
+    @Test
+    void nullDisplayNameAndDescription_clearTheStoredValues() {
+      User user = newUser(USER_ID, "alice");
+      user.setVersion(1L);
+      user.setDisplayName("previous");
+      user.setDescription("old bio");
+      when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.saveAndFlush(user)).thenReturn(user);
+
+      userService.updateUserDescription(USER_ID, null, null, 1L);
+
+      assertNull(user.getDisplayName());
+      assertNull(user.getDescription());
+      assertEquals("alice", user.getEffectiveName());
     }
 
     @Test

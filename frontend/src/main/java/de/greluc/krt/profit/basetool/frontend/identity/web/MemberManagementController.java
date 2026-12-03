@@ -50,7 +50,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -458,20 +457,13 @@ public class MemberManagementController {
    * PATCH. The PATCH is skipped when the Staffel detail did not load, so memberships are never
    * cleared by accident (REQ-ORG-017).
    *
-   * <p>An emptied display name or description is sent as the empty string, which clears it; the
-   * backend reads {@code null} as "unchanged" (REQ-UI-012).
-   *
    * @param id user id
    * @param form the validated member edit form
    */
   private void applyMemberUpdate(@NotNull UUID id, @NotNull MemberEditForm form) {
     UserAttributesUpdateDto body =
         new UserAttributesUpdateDto(
-            form.rank(),
-            Objects.requireNonNullElse(form.description(), ""),
-            Objects.requireNonNullElse(form.displayName(), ""),
-            form.version(),
-            form.joinDate());
+            form.rank(), form.description(), form.displayName(), form.version(), form.joinDate());
     identityClient.updateAttributes(id, body);
 
     if (!Boolean.TRUE.equals(form.staffelDetailLoaded())) {

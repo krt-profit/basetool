@@ -605,29 +605,6 @@ class MemberManagementControllerTest {
           "notification.success.save", redirectAttributes.getFlashAttributes().get("successToast"));
     }
 
-    /**
-     * An emptied display name and description reach the backend as empty strings, which clear them;
-     * {@code null} would leave the stored values unchanged (REQ-UI-012).
-     */
-    @Test
-    void emptiedDisplayNameAndDescription_areSentAsEmptyStrings() {
-      UUID id = UUID.randomUUID();
-      Model model = new ConcurrentModel();
-      MemberEditForm form =
-          new MemberEditForm(5, null, null, 1L, null, null, null, null, null, null, null, null);
-      BindingResult br = mock(BindingResult.class);
-      when(br.hasErrors()).thenReturn(false);
-
-      controller.updateMember(id, form, br, null, model, redirectAttributes);
-
-      ArgumentCaptor<UserAttributesUpdateDto> body =
-          ArgumentCaptor.forClass(UserAttributesUpdateDto.class);
-      verify(backendApiClient)
-          .put(eq("/api/v1/users/{id}/attributes"), body.capture(), eq(Void.class), eq(id));
-      assertEquals("", body.getValue().displayName());
-      assertEquals("", body.getValue().description());
-    }
-
     @Test
     void happyPath_withProfileSource_redirectsToProfile() {
       UUID id = UUID.randomUUID();

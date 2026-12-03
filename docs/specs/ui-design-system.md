@@ -1161,8 +1161,9 @@ it to bind.
   `displayName` because the username *is* the datum being managed there, not a label standing in
   for a person. An admin finds the account in Keycloak by it. The member list keeps the effective
   name as the row title and, when a display name is set, shows `Benutzername: <username>` beneath
-  it; the member-edit form shows the username read-only beside the editable display name, and
-  emptying the display name there clears it, so the username is the effective name again.
+  it; the member-edit form shows the username read-only beside the editable display name.
+  Emptying the display name on the member-edit form or the profile clears it, so the username is
+  the effective name again.
 - **Search / disambiguation as a secondary term, not the primary label.** The shared searchable user
   pickers (REQ-FE-011, ADR-0053) display the display name as the option label and fold the username
   into the filter haystack (`data-search`) so a person is findable by login handle; the username stays
@@ -1179,14 +1180,16 @@ it to bind.
   as the label.
 - [x] The admin member list shows a member's username beneath the display name when one is set, and
   the username once when none is; the member-edit form shows the username read-only and unsubmitted.
-- [x] Emptying the display name (or the description) on the admin member-edit form clears it rather
-  than leaving the stored value unchanged.
+- [x] Emptying the display name (or the description) on the admin member-edit form or the profile
+  clears it rather than leaving the stored value unchanged: `PUT /api/v1/users/{id}/attributes` and
+  `PUT /api/v1/users/me/description` replace both fields, and the JSON layer turns an empty string
+  into `null`.
 
 **Enforced by:** code/design review · `MembersListPatternRenderTest`, `MemberEditPageRenderTest`,
-`MemberManagementControllerTest` (admin carve-out) · **Code:** `User.getEffectiveName()`, the
-`effectiveName` field on `UserDto` / `UserReferenceDto` and downstream DTOs, the per-feature
-Thymeleaf templates, `MemberManagementController.applyMemberUpdate` · **Related:** REQ-FE-011,
-ADR-0053.
+`UserServiceAttributesTest`, `UserServiceSyncTest` (admin carve-out, clearing) · **Code:**
+`User.getEffectiveName()`, the `effectiveName` field on `UserDto` / `UserReferenceDto` and
+downstream DTOs, the per-feature Thymeleaf templates, `UserService.updateUserAttributes` /
+`updateUserDescription` · **Related:** REQ-FE-011, ADR-0053.
 
 ### REQ-UI-017 — Filter selections persist per browser (app-wide convention)
 

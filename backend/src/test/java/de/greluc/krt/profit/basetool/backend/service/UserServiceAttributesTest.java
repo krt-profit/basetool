@@ -167,6 +167,26 @@ class UserServiceAttributesTest {
               + "falls back to username");
     }
 
+    /**
+     * A {@code null} display name and description clear the stored values, since the JSON layer
+     * turns an emptied field into {@code null} (REQ-UI-012).
+     */
+    @Test
+    void nullDisplayNameAndDescription_clearTheStoredValues() {
+      User user = newUser(USER_ID);
+      user.setVersion(1L);
+      user.setDisplayName("had-one");
+      user.setDescription("old desc");
+      when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+      when(userRepository.save(user)).thenReturn(user);
+
+      userService.updateUserAttributes(USER_ID, null, null, null, 1L, null);
+
+      assertNull(user.getDisplayName());
+      assertNull(user.getDescription());
+      assertEquals(user.getUsername(), user.getEffectiveName());
+    }
+
     @Test
     void joinDateProvided_isSet() {
       User user = newUser(USER_ID);
