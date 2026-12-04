@@ -18,10 +18,10 @@
  */
 
 /**
- * Regression tests for the Bank custodians of an order movement (REQ-ORDERS-071): a custodian fixed
- * by the chosen order participant is set without a choice, a missing one is named instead of an
- * empty list, only a custodian the Bank account determines stays a choice, and money paid into the
- * Bank from a holder or a requester's person goes to the account position without any custodian.
+ * Regression tests for the Bank forms of a movement from personal holdings (REQ-ORDERS-071,
+ * ADR-0438): money enters the Bank only as an account-only deposit, a designated account returns a
+ * personal receipt by a transfer into the picked account position, no form names a custodian, and a
+ * handover to a person explains why it has no Bank form.
  */
 
 import assert from 'node:assert/strict';
@@ -30,89 +30,63 @@ import { flattenModule } from './flatten-module.mjs';
 
 const STUBS = {
     '/js/joborder/orders-money-bank.js': [
-        'function bindBankAccounts() {',
+        'function bindBankAccounts(url, select, purpose, onChange, excluded) {',
+        '    __bank.purpose = purpose;',
+        '    __bank.excluded = excluded;',
         '    return {',
         '        load() {},',
         '        refreshSelection() {},',
         '        sync() {},',
         '        loading: () => false,',
-        '        custodians: () => __bank.custodians,',
         '        personalReturnAccount: (id) => __bank.returnAccounts?.[id],',
         '        selection: () => __bank.account,',
         '    };',
         '}',
     ].join('\n'),
-    '/js/joborder/orders-money-holders.js': [
+    '/js/joborder/orders-money-holders.js':
         'function bankRecipients() { return __bank.bankRecipients; }',
-        'function orderHolders() { return __bank.holders; }',
-        'function setMoneyOptions(select, rows) { select.setOptions(rows.map(({ id }) => id)); }',
-    ].join('\n'),
     '/js/joborder/orders-money-movement-parties.js':
         'function showMovementField(input, enabled) { input.disabled = !enabled; input.shown = enabled; }',
 };
 
-/** An element carrying the state the module writes: visibility, text and data attributes. */
+/** An element carrying the state the module writes: visibility and value. */
 class FakeElement {
-    constructor(dataset = {}) {
-        this.dataset = dataset;
+    constructor() {
         this.hidden = true;
-        this.textContent = '';
         this.disabled = false;
         this.shown = false;
+        this.value = '';
     }
 }
 
-/** A select that, like the browser's, keeps a value only when one of its options carries it. */
-class FakeSelect extends FakeElement {
-    constructor(value = '') {
-        super();
-        this.options = [''];
-        this.current = '';
-        this.value = value;
-        this.fixedValue = value;
-    }
-
-    get value() {
-        return this.fixedValue ?? this.current;
-    }
-
-    set value(value) {
-        this.fixedValue = undefined;
-        this.current = this.options.includes(value) ? value : '';
-    }
-
-    /** @param {string[]} ids the options after the placeholder */
-    setOptions(ids) {
-        const kept = this.current;
-        this.options = ['', ...ids];
-        this.current = this.options.includes(kept) ? kept : '';
-    }
-}
+/** A select whose value the test sets directly. */
+class FakeSelect extends FakeElement {}
 
 /**
  * Binds the module to a fake movement form.
  *
  * @param {{kind: string, recipient?: string}} purpose the selected purpose fields
- * @param {object} bank the custodians, holders, Bank designations and selected account the order offers
+ * @param {object} bank the Bank designations, return accounts and selected account the order offers
  * @returns {object} the binding and the controls it writes
  */
 function load(purpose, bank) {
-    const kind = new FakeSelect(purpose.kind);
+    const kind = Object.assign(new FakeSelect(), { value: purpose.kind });
     const controls = {
-        recipientId: new FakeSelect(purpose.recipient || ''),
-        bankAccountId: new FakeSelect('account'),
-        bankCustodian: new FakeSelect(),
-        bankTargetCustodian: new FakeSelect(),
-        bankJustification: Object.assign(new FakeElement(), { value: '' }),
+        recipientId: Object.assign(new FakeSelect(), { value: purpose.recipient || '' }),
+        bankAccountId: new FakeSelect(),
+        bankJustification: new FakeElement(),
     };
-    const missing = new FakeElement({
-        named: '{0} ist kein registrierter Bankhalter.',
-        unnamed: 'Der Geldhalter ist kein registrierter Bankhalter.',
-    });
-    const depositHint = new FakeElement();
+    const hints = {
+        deposit: new FakeElement(),
+        handover: new FakeElement(),
+        returning: new FakeElement(),
+        unavailable: new FakeElement(),
+    };
     const marked = {
-        '[data-money-custodian-missing]': missing,
-        '[data-money-account-deposit-hint]': depositHint,
+        '[data-money-account-deposit-hint]': hints.deposit,
+        '[data-money-account-handover-hint]': hints.handover,
+        '[data-money-account-return-hint]': hints.returning,
+        '[data-money-holder-bank-unavailable]': hints.unavailable,
     };
     const form = {
         elements: { namedItem: (name) => controls[name] },
@@ -129,44 +103,24 @@ function load(purpose, bank) {
     const binding = context.bindPlayerBankMovement(form, kind, '/orders/o-1/money', () => {});
     return {
         binding,
-        missing,
-        depositHint,
-        custodian: controls.bankCustodian,
-        target: controls.bankTargetCustodian,
+        hints,
+        account: controls.bankAccountId,
         justification: controls.bankJustification,
     };
 }
 
-const HOLDERS = [
-    { id: 'h-wolpi', userId: 'u-wolpi', label: 'Wolpi', version: 1 },
-    { id: 'h-vagabound', userId: 'u-vagabound', label: 'Vagabound', version: 1 },
-];
-const CUSTODIANS = [
-    { id: 'c-wolpi', name: 'Wolpi', userId: 'u-wolpi' },
-    { id: 'c-staff', name: 'Staff', userId: 'u-staff' },
-];
+const DESIGNATED = { id: 'r-account', label: 'KRT', active: true };
 const BANK = {
-    custodians: CUSTODIANS,
-    holders: HOLDERS,
-    bankRecipients: [],
-    account: { id: 'account', name: 'Kollektenkonto', version: 3 },
+    bankRecipients: [DESIGNATED],
+    returnAccounts: { 'r-account': 'designated-account' },
+    account: { id: 'position-account', name: 'Kollektenkonto', version: 3 },
 };
 const ACCOUNT_DEPOSIT = {
     type: 'DEPOSIT',
     accountOnly: true,
-    accountId: 'account',
+    accountId: 'position-account',
     paymentReported: true,
 };
-
-/**
- * A requester handover of the given source holder.
- *
- * @param {string} sourceHolderId the paying order holder
- * @param {string} recipientId the requester designation
- */
-function handover(sourceHolderId, recipientId) {
-    return { command: 'movements', terms: { kind: 'HANDOVER', sourceHolderId, recipientId } };
-}
 
 let failures = 0;
 
@@ -181,130 +135,116 @@ function test(name, fn) {
     }
 }
 
-test('a paying holder who is a custodian is set without a choice', () => {
-    const { binding, missing, custodian } = load({ kind: 'HANDOVER', recipient: 'r-person' }, BANK);
-    binding.sync(handover('h-wolpi', 'r-person'), true);
-
-    assert.equal(custodian.value, 'c-wolpi');
-    assert.equal(custodian.shown, false);
-    assert.equal(missing.hidden, true);
-    assert.equal(binding.selection().custodianId, 'c-wolpi');
-});
-
-test('a paying holder who is no custodian is named instead of an empty choice', () => {
-    const { binding, missing, custodian } = load({ kind: 'HANDOVER', recipient: 'r-person' }, BANK);
-    binding.sync(handover('h-vagabound', 'r-person'), true);
-
-    assert.equal(custodian.value, '');
-    assert.equal(custodian.shown, false);
-    assert.equal(missing.hidden, false);
-    assert.equal(missing.textContent, 'Vagabound ist kein registrierter Bankhalter.');
-    assert.equal(binding.selection(), null);
-});
-
-test('a credit to a designated account keeps the receiving custodian a choice', () => {
-    const bank = { ...BANK, bankRecipients: [{ id: 'r-account', label: 'KRT', active: true }] };
-    const { binding, missing, custodian, target } = load(
+test('a handover to a designated account deposits into it without a custodian', () => {
+    const { binding, hints, account, justification } = load(
         { kind: 'HANDOVER', recipient: 'r-account' },
-        bank,
-    );
-    binding.sync(handover('h-wolpi', 'r-account'), true);
-
-    assert.equal(custodian.value, 'c-wolpi');
-    assert.equal(target.shown, true);
-    assert.deepEqual(target.options, ['', 'c-wolpi', 'c-staff']);
-    assert.equal(target.value, '');
-    assert.equal(missing.hidden, true);
-});
-
-test('a collection deposits into the account position and leaves the custodian to the Bank', () => {
-    const { binding, missing, depositHint, custodian, target, justification } = load(
-        { kind: 'COLLECTION' },
         BANK,
     );
-    binding.sync(
-        { command: 'movements', terms: { kind: 'COLLECTION', sourceHolderId: 'h-vagabound' } },
-        true,
-    );
+    binding.sync(true);
 
-    assert.equal(binding.depositsToAccount(), true);
-    assert.equal(custodian.shown, false);
-    assert.equal(target.shown, false);
+    assert.deepEqual(
+        { ...binding.selection() },
+        { type: 'DEPOSIT', accountOnly: true, paymentReported: true },
+    );
+    assert.equal(binding.entersAccountPosition(), false);
+    assert.equal(account.shown, false);
     assert.equal(justification.shown, false);
-    assert.equal(missing.hidden, true);
-    assert.equal(depositHint.hidden, false);
+    assert.equal(hints.handover.hidden, false);
+    assert.equal(hints.unavailable.hidden, true);
+});
+
+test('a handover to a person has no Bank form and says why', () => {
+    const { binding, hints } = load({ kind: 'HANDOVER', recipient: 'r-person' }, BANK);
+    binding.sync(true);
+
+    assert.equal(binding.selection(), null);
+    assert.equal(hints.unavailable.hidden, false);
+    assert.equal(hints.handover.hidden, true);
+});
+
+test('a handover before choosing its recipient explains nothing yet', () => {
+    const { binding, hints } = load({ kind: 'HANDOVER' }, BANK);
+    binding.sync(true);
+
+    assert.equal(binding.selection(), null);
+    assert.equal(hints.unavailable.hidden, true);
+});
+
+test('a collection deposits into the picked account position', () => {
+    const { binding, hints, account } = load({ kind: 'COLLECTION' }, BANK);
+    binding.sync(true);
+
+    assert.equal(binding.entersAccountPosition(), true);
+    assert.equal(BANK.purpose(), 'collection');
+    assert.equal(account.shown, true);
+    assert.equal(hints.deposit.hidden, false);
     assert.deepEqual({ ...binding.selection() }, ACCOUNT_DEPOSIT);
     assert.equal(binding.positionVersion(), 3);
     assert.equal(binding.accountName(), 'Kollektenkonto');
 });
 
-test("a return of the requester's personal receipt deposits into the account position", () => {
-    const { binding, missing, depositHint, custodian } = load(
-        { kind: 'REQUESTER_RETURN', recipient: 'r-person' },
-        BANK,
-    );
-    binding.sync(
-        {
-            command: 'movements/settlement',
-            terms: { kind: 'REQUESTER_RETURN', recipientId: 'r-person' },
-        },
-        true,
-    );
+test("a return of a requester's personal receipt deposits into the picked position", () => {
+    const { binding, hints } = load({ kind: 'REQUESTER_RETURN', recipient: 'r-person' }, BANK);
+    binding.sync(true);
 
-    assert.equal(binding.depositsToAccount(), true);
-    assert.equal(custodian.shown, false);
-    assert.equal(missing.hidden, true);
-    assert.equal(depositHint.hidden, false);
+    assert.equal(binding.entersAccountPosition(), true);
+    assert.equal(BANK.purpose(), 'settlementDeposit');
+    assert.equal(BANK.excluded(), undefined);
+    assert.equal(hints.deposit.hidden, false);
+    assert.equal(hints.returning.hidden, true);
     assert.deepEqual({ ...binding.selection() }, ACCOUNT_DEPOSIT);
 });
 
-test('a return from a designated account keeps the paying custodian a choice', () => {
-    const bank = {
-        ...BANK,
-        bankRecipients: [{ id: 'r-account', label: 'KRT', active: true }],
-        returnAccounts: { 'r-account': 'account' },
-    };
-    const { binding, depositHint, custodian } = load(
+test('a designated account returns a personal receipt by a transfer into the picked position', () => {
+    const { binding, hints, justification } = load(
         { kind: 'REQUESTER_RETURN', recipient: 'r-account' },
-        bank,
+        BANK,
     );
-    binding.sync(
+    binding.sync(true);
+
+    assert.equal(binding.entersAccountPosition(), true);
+    assert.equal(BANK.purpose(), 'settlementDeposit');
+    assert.equal(BANK.excluded(), 'designated-account');
+    assert.equal(hints.returning.hidden, false);
+    assert.equal(hints.deposit.hidden, true);
+    assert.equal(justification.shown, true);
+    assert.deepEqual(
+        { ...binding.selection() },
         {
-            command: 'movements/settlement',
-            terms: {
-                kind: 'REQUESTER_RETURN',
-                recipientId: 'r-account',
-                destinationHolderId: 'h-wolpi',
-            },
+            type: 'TRANSFER',
+            accountOnly: true,
+            accountId: 'designated-account',
+            targetAccountId: 'position-account',
         },
-        true,
     );
+    justification.value = ' Rückgabe ';
+    assert.equal(binding.selection().justification, 'Rückgabe');
+});
 
-    assert.equal(binding.depositsToAccount(), false);
-    assert.equal(depositHint.hidden, true);
-    assert.equal(custodian.shown, true);
-    assert.deepEqual(custodian.options, ['', 'c-wolpi', 'c-staff']);
+test('a designated account without a returnable receipt offers no transfer', () => {
+    const { binding } = load(
+        { kind: 'REQUESTER_RETURN', recipient: 'r-account' },
+        { ...BANK, returnAccounts: {} },
+    );
+    binding.sync(true);
+
     assert.equal(binding.selection(), null);
-    custodian.value = 'c-staff';
-    assert.equal(binding.selection().type, 'WITHDRAWAL');
-    assert.equal(binding.selection().custodianId, 'c-staff');
 });
 
-test('a disabled Bank choice hides the deposit hint', () => {
-    const { binding, depositHint } = load({ kind: 'COLLECTION' }, BANK);
-    binding.sync(
-        { command: 'movements', terms: { kind: 'COLLECTION', sourceHolderId: 'h-wolpi' } },
-        false,
-    );
+test('a disabled Bank choice hides every explanation and control', () => {
+    for (const purpose of [
+        { kind: 'COLLECTION' },
+        { kind: 'HANDOVER', recipient: 'r-account' },
+        { kind: 'HANDOVER', recipient: 'r-person' },
+        { kind: 'REQUESTER_RETURN', recipient: 'r-account' },
+    ]) {
+        const { binding, hints, account, justification } = load(purpose, BANK);
+        binding.sync(false);
 
-    assert.equal(depositHint.hidden, true);
-});
-
-test('a disabled Bank choice shows no custodian message', () => {
-    const { binding, missing } = load({ kind: 'HANDOVER', recipient: 'r-person' }, BANK);
-    binding.sync(handover('h-vagabound', 'r-person'), false);
-
-    assert.equal(missing.hidden, true);
+        assert.equal(account.shown, false);
+        assert.equal(justification.shown, false);
+        for (const hint of Object.values(hints)) assert.equal(hint.hidden, true);
+    }
 });
 
 if (failures) {

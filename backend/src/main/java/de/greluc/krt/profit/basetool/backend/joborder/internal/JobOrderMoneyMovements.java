@@ -70,10 +70,10 @@ public class JobOrderMoneyMovements {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public JobOrderMoneyMovementPreview preview(UUID orderId, MoveJobOrderMoneyDto dto) {
     var bank = dto.bank();
-    if (JobOrderLinkedPaymentTerms.accountDeposit(bank)) {
+    if (collectsIntoAccount(dto)) {
       return accountCollections.preview(orderId, dto);
     }
-    if (bank != null && Boolean.TRUE.equals(bank.accountOnly())) {
+    if (bank != null && booksOnAccountPosition(dto)) {
       return accountCommands.preview(orderId, dto, bank);
     }
     JobOrder order = queries.requireReadableMoneyOrder(orderId);
@@ -107,10 +107,10 @@ public class JobOrderMoneyMovements {
    */
   public Optional<JobOrderMoneyOutcome> record(UUID orderId, MoveJobOrderMoneyDto dto) {
     var bank = dto.bank();
-    if (JobOrderLinkedPaymentTerms.accountDeposit(bank)) {
+    if (collectsIntoAccount(dto)) {
       return accountCollections.move(orderId, dto);
     }
-    if (bank != null && Boolean.TRUE.equals(bank.accountOnly())) {
+    if (bank != null && booksOnAccountPosition(dto)) {
       return accountCommands.move(orderId, dto, bank);
     }
     UUID operationId = dto.operationId();
@@ -197,20 +197,54 @@ public class JobOrderMoneyMovements {
     return post(order, attempt, resolved);
   }
 
+  /**
+   * Tells whether a movement deposits a personal holder's collection into an order account
+   * position.
+   *
+   * @param dto the submitted movement
+   * @return whether the account collection path books it
+   */
+  private static boolean collectsIntoAccount(MoveJobOrderMoneyDto dto) {
+    return JobOrderLinkedPaymentTerms.accountDeposit(dto.bank()) && !dto.kind().delivers();
+  }
+
+  /**
+   * Tells whether a movement leaves an order account position: an account-only selection other than
+   * a deposit.
+   *
+   * @param dto the submitted movement
+   * @return whether the account movement path books it
+   */
+  private static boolean booksOnAccountPosition(MoveJobOrderMoneyDto dto) {
+    var bank = dto.bank();
+    return bank != null
+        && Boolean.TRUE.equals(bank.accountOnly())
+        && bank.type() != JobOrderBankSelection.Type.DEPOSIT;
+  }
+
+  /**
+   * Resolves the Bank selection of a movement from a personal holder, whose only Bank form is a
+   * handover deposit into the account the designation names (ADR-0438).
+   *
+   * @param orderId the order
+   * @param bank the submitted selection, or {@code null} without Bank handling
+   * @param terms the movement
+   * @return the resolved selection, or {@code null} without Bank handling
+   * @throws BadRequestException for any other Bank selection
+   */
   private @Nullable JobOrderBankSelection resolveBank(
       UUID orderId, @Nullable JobOrderBankSelection bank, JobOrderMoneyMovementTerms terms) {
     if (bank == null) {
       return null;
     }
-    if (bank.type() == JobOrderBankSelection.Type.TRANSFER
-        && terms.kind().delivers()
-        && bank.targetAccountId() == null) {
-      var designation = recipients.require(orderId, Objects.requireNonNull(terms.recipientId()));
-      return JobOrderLinkedPaymentTerms.resolveAccountTransfer(
-          bank, bank.accountId(), designation.getBankAccountId());
+    UUID recipientId = terms.recipientId();
+    if (terms.kind() != JobOrderMoneyKind.HANDOVER
+        || recipientId == null
+        || !JobOrderLinkedPaymentTerms.accountDeposit(bank)) {
+      throw JobOrderLinkedPaymentTerms.invalid();
     }
-    JobOrderLinkedPaymentTerms.validate(bank);
-    return bank;
+    return JobOrderLinkedPaymentTerms.resolveAccountDeposit(
+        bank, recipients.require(orderId, recipientId).getBankAccountId());
   }
 
   private JobOrderEditor.MoneyEdit<Optional<JobOrderMoneyOutcome>> post(

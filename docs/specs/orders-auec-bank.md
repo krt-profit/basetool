@@ -1,4 +1,4 @@
-> **Doc type:** Living spec. Last reviewed: 2026-12-03.
+> **Doc type:** Living spec. Last reviewed: 2026-12-04.
 > **Owner area:** ORDERS / BANK
 > **Status:** The ordinary order actions use the synchronous Bank integration and its
 > [Bank-owned capabilities](bank.md#req-bank-061--purpose-reference). Acceptance evidence is
@@ -7,6 +7,7 @@
 > [ADR-0358](../adr/0358-one-configured-transfer-fee-policy-serves-bank-and-orders.md),
 > [ADR-0435](../adr/0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md),
 > [ADR-0437](../adr/0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md),
+> [ADR-0438](../adr/0438-personal-holders-reach-the-bank-only-through-accounts.md),
 > ADR-0232, ADR-0251, ADR-0254, ADR-0352, ADR-0353.
 
 # Optional Kartellbank use for aUEC job orders
@@ -48,11 +49,12 @@ The actual economic boundary selects the representation:
 | --- | --- | --- |
 | Money first enters the collection account | DEPOSIT to the selected account, with the registered receiving custodian confirmed in Bank | Provision in the order's collection-account position on first attribution |
 | Order money held outside the Bank enters the collection account | Account-only DEPOSIT naming the personal holder or the requester as depositor; the confirming Bank employee selects the receiving custodian | Collection from the holder, or a requester return, into the order's collection-account position; no new provision |
-| Money leaves Bank custody | WITHDRAWAL from the selected account and paying custodian to the actual counterparty; from a collection-account position, the confirming Bank employee selects the custodian | The provision, movement, handover or return the operation represents |
-| Account ownership changes without a game payment | Account-only TRANSFER between the collection account and the designated requester account | Debit the collection position and record net handover, or credit the original position and reduce net handover on a requester return |
+| A personal holder hands order money over to the designated requester account | Account-only DEPOSIT into the designated account naming the holder as depositor; the confirming Bank employee selects the receiving custodian | Net handover to that designation; no new provision |
+| Money leaves Bank custody | WITHDRAWAL from the selected account to the actual payee; Bank staff name the paying custodian of a new provision, otherwise the confirming Bank employee selects it | A new provision onto a personal holder, or a payout from a collection-account position to a designated person |
+| Account ownership changes without a game payment | Account-only TRANSFER between the collection account and the designated requester account | Debit the collection position and record net handover, or credit a collection position and reduce net handover on a requester return |
 | Account ownership changes with a game payment | TRANSFER between the selected accounts with actual custodians | Reallocation or designated requester handover/return, with the actual payment terms |
-| Custody changes between Bank custodians, principal account ownership unchanged | HOLDER_TRANSFER under REQ-BANK-031 | Settlement to a beneficiary; no repeat provision or fulfilment. A collection or requester return does not use it |
-| Existing Bank funds are authorised for this order without an account/custody movement | Successful authorisation under REQ-BANK-022/-023/-024, without a ledger transaction | First authorised order provision once, to the selected account position or explicitly selected player holding |
+| Custody changes between Bank custodians, principal account ownership unchanged | No new order form; only the Bank replacement of an earlier HOLDER_TRANSFER attempt under REQ-BANK-031 keeps it | Settlement to a beneficiary of that earlier attempt; no repeat provision or fulfilment |
+| Existing Bank funds are authorised for this order without an account/custody movement | Successful authorisation under REQ-BANK-022/-023/-024, without a ledger transaction | First authorised order provision once, to the selected account position |
 | Both sides remain outside Bank custody | No Bank posting; explicitly select Bank-free handling | The independent order action under that explicit choice |
 
 An order can use the collection account throughout. A deposit credits the order's position in
@@ -83,24 +85,41 @@ collection binds the principal at the holder, the return counts as pending, and 
 shows nothing. Confirmation debits the holder, or reduces the net handover and reopens a completed
 order whose delivery falls below the target, and credits the position with the principal. Such a
 deposit takes no new provision, receiving holder, custodian or chosen depositor.
-With Bank handling, a collection and a requester return of a personal receipt have no other form:
-the order refuses a deposit, holder transfer or withdrawal that books them onto a personal holder,
-in preview and submit. A Bank replacement of a rejected attempt keeps that attempt's form. The
-movement dialog offers neither a receiving holder nor a choice of Bank effect for them. It states
-that the money goes onto the order's account position and that Bank staff choose the receiving
-custodian, and its preview names the account as destination.
+With Bank handling, a collection and a requester return of a personal receipt book only into an
+order account position: the order refuses a deposit, holder transfer or withdrawal that books them
+onto a personal holder, in preview and submit. A Bank replacement of a rejected attempt keeps that
+attempt's form. The movement dialog offers neither a receiving holder nor a choice of Bank effect
+for them. It states that the money goes onto the order's account position and that Bank staff
+choose the receiving custodian, and its preview names the account as destination.
+A handover from a personal holder to a designated requester account with Bank handling is an
+account-only DEPOSIT into the account the designation names. It names the holder as depositor and
+no custodian, always waits, and the confirming employee selects the receiving custodian
+(ADR-0438). Until confirmation it binds the principal at the holder and credits no handover;
+confirmation debits the holder and records the net handover to that designation. A personal holder
+has no other Bank form: the order refuses a withdrawal, transfer or holder transfer from a personal
+holder for a handover, purpose handover or settlement to a beneficiary, in preview and submit. The
+movement dialog offers no Bank choice for a purpose handover or a settlement. For a handover with
+Bank handling to a person designation it states that personal holders hold only money outside the
+Bank and that such a handover is recorded without the Bank.
 The same collection-account position can receive successfully authorised existing Bank funds.
 A requester-account return reverses the direction and requires debit-equivalent authority on the
 requester account. Its principal is bounded by the still-unreturned receipt from that particular
 collection position, with pending returns deducted. Final confirmation restores that position and
 reduces the net handover without new provision or unit credit.
-Returns to a personal holding draw only from receipts funded by personal holdings, even when
-the same requester designation also received money from a collection account. Each path deducts
-its own pending returns from the corresponding receipts.
-For a return from a designated Bank account to a personal holding, the ordinary return action
-uses that designation's account as the withdrawal source. The action offers the designation to
-current order unit writers with Bank access for that withdrawal and an available personal receipt.
-The Bank options disclose the source only when it is among that caller's admitted withdrawal
+Returns of a personal receipt, onto a personal holding without the Bank or into an account
+position through it, draw only from receipts funded by personal holdings, even when the same
+requester designation also received money from a collection account. Each path deducts its own
+pending returns from the corresponding receipts.
+A designated Bank account returns a personal receipt with Bank handling by an account-only TRANSFER
+from that account into an order account position the member picks, without custodian, fee or game
+payment (ADR-0438). It requires debit-equivalent authority on the designated account and follows
+that account's transfer route: a permitted direct booking posts it, otherwise it waits for the
+Bank's decision. Until then it counts as pending; confirmation credits the picked position, reduces
+the net handover and reopens a completed order whose delivery falls below the target. The order
+refuses a return from a designated account onto a personal holder. The return action offers the
+designation to current order unit writers with a transfer route on that account and an available
+personal receipt, and it does not offer the designation's own account as the target. The Bank
+options disclose the source only when it is among that caller's admitted transfer
 accounts. The general order view checks independent Bank account visibility in the current
 active org-unit context (REQ-ORG-032). The same context governs ordinary source-account choices,
 previews, new submissions and replacements, including authorisation-only provision. A member
@@ -136,6 +155,9 @@ million provision, regardless of how many related Bank records explain it.
 - [x] With Bank handling, a handover to the requester draws on the order's account position for a designated account or a designated person without a personal holder or a custodian choice.
 - [x] A collection from a personal holder and a requester return of a personal receipt deposit into the order's collection-account position: they wait for the confirmer's custodian, then credit the position without a receiving personal holder or new provision.
 - [x] With Bank handling, a collection or a requester return of a personal receipt onto a personal holder is refused in preview and submit, and the movement dialog sends both as the deposit into the account position.
+- [x] With Bank handling, a handover from a personal holder to a designated account deposits into that account: it waits for the confirmer's custodian, then debits the holder and records the net handover.
+- [x] A designated account returns a personal receipt by an account-only transfer into the order account position the member picks, without a fee, and reduces the net handover.
+- [x] A Bank withdrawal, transfer or holder transfer from a personal holder, a Bank settlement and a Bank return onto a personal holder are refused in preview and submit; the movement dialog offers no Bank choice for a purpose handover or a settlement.
 
 **Enforced by:** The independent-path checkpoint runs both worked examples in
 `JobOrderMoneyIntegrationTest`. It scopes Bank account, holder, grant, request, transaction,
@@ -157,6 +179,15 @@ admits the attempt and operation. Its `aBankCollectionOntoAPersonalHolderIsRefus
 refuse the Bank forms that book onto a personal holder, and
 `JobOrderBankMoneyE2eTest.depositsPersonalMoneyIntoTheAccountPosition` runs both deposits through
 the order dialog and the Bank's confirmation.
+`V483__book_personal_holder_bank_payments_through_accounts.sql` admits the handover deposit into a
+designated account and the transfer back from it. `JobOrderBankMoneyE2eTest.creditsAndReturnsThroughAccountPositions`
+hands a personal holding over into the designated account, confirms it in the Bank, and returns it
+by the transfer into a collection position, and
+`JobOrderBankMoneyE2eTest.settlesWithAnAccountlessBeneficiaryOutsideTheBank` settles without a Bank
+choice. `testOrdersMoneyPlayerBankJs` covers the handover deposit, the transfer back and the
+explanation for a handover to a person. `JobOrderLinkedBankSettlementIntegrationTest` runs the
+transfer back from submission through confirmation, rejection and reversal, bounds it by the
+personal receipt and refuses every Bank settlement and withdrawal from a personal holder.
 `testOrdersMoneyAccountMovementJs` covers the account route of the requester handover with its
 transfer and payout terms, and `OrderMoneyAccountPayoutRenderTest` the payout's labels.
 `JobOrderBankMoneyE2eTest` delivers through the account route without a holder or custodian, and
@@ -170,9 +201,9 @@ Profit unit for an early deposit or the requesting unit for delivery. Explicit a
 pass the Bank's rules. Do not create an account for each order.
 
 Existing funds may remain in the selected Bank account. Account-only authorisation records the
-order's position in that account. An explicitly selected player holding retains the actual
-registered custodian as provenance. Bank custody remains the independent global dimension of
-REQ-BANK-003/-006.
+order's position in that account. The order refuses an authorisation or a deposit of new
+provision onto a personal holder, because a personal holder holds only money outside the Bank
+(ADR-0438). Bank custody remains the independent global dimension of REQ-BANK-003/-006.
 
 The Bank's authorisation-only contract in REQ-BANK-022/-023/-024 applies before provision becomes
 available. Account selection or order write rights do not authorise spending. A pending account-owner
@@ -213,18 +244,20 @@ be procurement holdings. An arbitrary deposit on another account does not fulfil
 A designated account shows its account name wherever the caller may view that account in the
 current Bank context, and a numbered designation label otherwise.
 
-An order participant can fix the Bank custodian: the paying holder of a withdrawal or transfer, the
-receiving holder of a provision deposit. The movement then sets that participant's
-custodian without offering a choice. When the participant is not a registered custodian, the form
-names them instead of showing an empty choice and cannot be saved. Only a custodian that the Bank
-account rather than an order participant determines remains a choice. A deposit into the order's
-collection-account position names its depositor but no custodian; the confirming Bank employee
-selects the receiving custodian (ADR-0437).
+Only Bank staff name a Bank custodian when they submit an order's Bank effect (ADR-0438). A new
+provision paid out of a Bank account to a personal holder names the paying custodian when a Bank
+employee submits it, and books directly under that employee's Bank authority. Anyone else submits
+it without a custodian: it waits, and the confirming Bank employee selects the paying custodian.
+The order offers custodian choices only to Bank staff. A deposit into an order account position
+or a designated account names its depositor but no custodian; the confirming Bank employee selects
+the receiving custodian (ADR-0437, ADR-0438). A Bank replacement of an earlier attempt keeps that
+attempt's custodians.
 
 **Acceptance**
 
 - [ ] Recording an accountless member's deposit through another account retains both the real depositor and authenticated requester.
-- [x] A holder who is a registered custodian pays a Bank withdrawal without a custodian choice; a holder who is not is named and the movement cannot be saved.
+- [x] A Bank employee names the paying custodian of a provision payout to a personal holder and books it directly; anyone else submits it without a custodian, and it waits for the confirmer's choice.
+- [x] A new submission that names a custodian is refused for a submitter without Bank staff authority; a Bank replacement keeps the earlier custodian.
 - [ ] A designated account shows its name to a caller who may view it and a numbered label to anyone else.
 - [ ] Multiple actual deposits using different registered Bank custodians credit the same order collection-account position without creating a personal order holder.
 - [ ] An account-only transfer of ten million from the collection account to the designated requester account delivers ten million with two account postings and zero custody change.
@@ -232,10 +265,14 @@ selects the receiving custodian (ADR-0437).
 - [ ] A matching name neither creates a Bank custodian nor proves a no-transfer purpose change.
 - [x] A deposit from a personal holder or a requester into the collection-account position names the actual depositor and no custodian; the confirming Bank employee selects it.
 
-**Enforced by:** `testOrdersMoneyPlayerBankJs` covers fixed, missing and account-determined
-custodians and the collection and return deposits that name none. `JobOrderBankMoneyE2eTest` checks the automatic paying custodian of a requester
-handover and a beneficiary payment. `JobOrderAccountDepositIntegrationTest` checks the depositor
-and the confirmer's custodian of a deposit into the collection-account position.
+**Enforced by:** `testOrdersMoneyPlayerBankJs` covers the deposits and the transfer back that name
+no custodian, and `testOrdersMoneyBankJs` the provision payout with and without a custodian.
+`BankLinkedPaymentsIntegrationTest` refuses a custodian named without Bank staff authority, also in
+a replacement that changes the failed request's effect or custodians.
+`JobOrderBankMoneyE2eTest.paysANewProvisionOutToAHolderWithoutACustodian` runs a member's provision
+payout without a custodian through the dialog and the Bank's confirmation.
+`JobOrderAccountDepositIntegrationTest` checks the depositor and the confirmer's custodian of a
+deposit into the collection-account position.
 
 ### REQ-ORDERS-072 - One real fee has one funding source and a preserved calculation
 
@@ -248,8 +285,8 @@ For ordinary source-order-funded transfers, the source order holding covers reci
 plus the fee under the core aUEC rules. Explicit genuinely additional fee provision may be part of
 the same permitted action.
 
-For Bank HOLDER_TRANSFER, which the order uses for a settlement to a beneficiary, REQ-BANK-031
-continues to charge CARTEL. The order source loses principal only, the beneficiary receives the
+For Bank HOLDER_TRANSFER, which a Bank replacement of an earlier settlement to a beneficiary keeps,
+REQ-BANK-031 continues to charge CARTEL. The order source loses principal only, the beneficiary receives the
 principal, and the KRT-funded fee is visible separately. It neither requires another order fee
 provision nor counts as procurement nor consumes order stock twice. For four million at an
 illustrative 0.5%, holder A moves from 4 to 0 and the settlement records 4 paid; the Bank charges
@@ -265,9 +302,15 @@ A deposit into a collection-account position from a personal holder or a request
 receipt is depositor-funded (ADR-0437): the depositor pays the in-game fee privately on top
 (REQ-BANK-065), and the order books no fee. Collecting four million into the position at 0.5%
 debits the holder 4,000,000 and credits the position 4,000,000; the depositor transfers 4,020,000.
+A handover deposit from a personal holder into a designated account is depositor-funded the same
+way (ADR-0438): handing over four million debits the holder 4,000,000 and delivers 4,000,000.
+A transfer back from a designated account into an order account position is fee-free, because no
+custodian and no game payment take part.
 
 When an actual Bank withdrawal first provides funds to a player, the receiving principal is the
-new order provision and the Bank funding account bears the separate fee. At 0.5%, a 4,000,000
+new order provision and the Bank funding account bears the separate fee. This holds also when the
+confirming Bank employee selects the paying custodian: the Bank records the funding account, not
+the KRT account, as the fee bearer of that payout (ADR-0438, REQ-BANK-033). At 0.5%, a 4,000,000
 aUEC payment requires 4,020,000 aUEC of Bank coverage. The order credits 4,000,000 aUEC as
 available provision and eligible unit credit. Its history shows the 20,000 aUEC Bank-funded fee
 separately. The Bank applies its established withdrawal authority and approval limits.
@@ -283,6 +326,8 @@ an editable fee override.
 - [ ] A KRT-funded holder-transfer fee changes neither principal provision nor order holdings beyond principal.
 - [x] A collection-position payout binds and debits only the principal and shows its KRT-funded fee separately.
 - [x] A collection into the collection-account position debits the holder the principal only and books no order fee.
+- [x] A handover deposit into a designated account books no order fee, and the transfer back from it books none either.
+- [x] A provision payout whose custodian the confirmer selects debits the funding account principal and fee and charges the KRT account nothing.
 - [ ] Source-order-funded and KRT-funded expenses reconcile separately.
 - [ ] A first-provision Bank withdrawal credits 4,000,000 aUEC and displays its separate 20,000 aUEC Bank-account-funded fee after successful debit coverage of 4,020,000 aUEC.
 - [ ] A proven same-player purpose change charges zero while retaining debit-equivalent authority.
@@ -375,7 +420,13 @@ receipt is an actual payment made before the decision. Its rejection or cancella
 holder's binding, or the pending return, until a Bank replacement or a correction. The
 replacement keeps the depositor and the position, and Bank staff select the custodian again; a
 repair outside the Bank is refused. A reversal of the booked deposit follows the real-payment rule
-below, and only a writer of the responsible unit corrects it.
+below, and only a writer of the responsible unit corrects it. A handover deposit from a personal
+holder into a designated account follows the same rule (ADR-0438).
+
+A transfer back from a designated account into an order account position involves no game payment.
+Its rejection or cancellation releases the pending return, and a reversal of the booked transfer
+follows the pure Bank rule below: it removes the amount from the position and restores the
+handover.
 
 Completion/cancellation stops unexecuted ordinary procurement intentions. Actual payments and
 necessary correction/settlement facts may still be recorded under valid responsibility and their
@@ -418,6 +469,7 @@ or settlement workflow.
 - [ ] Real-payment Bank reversal flags clarification while retaining posted order amounts until explicit correction.
 - [x] A rejected, wiped or order-cancelled collection-position payout releases its binding; a reversed one flags clarification and keeps the delivery.
 - [x] A rejected deposit into a collection-account position keeps its binding until a confirmed Bank replacement; a reversed one flags clarification that the responsible writer's correction resolves.
+- [x] A rejected transfer back from a designated account releases the pending return; a reversed one removes the amount from the position and restores the handover.
 - [ ] Cleanup of a cancelled order respects both its limited scope and the strict invalid-responsibility gate.
 
 The order retains each submitted attempt and its decision. The same operation identity can

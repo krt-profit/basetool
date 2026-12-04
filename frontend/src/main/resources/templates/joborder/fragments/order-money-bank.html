@@ -47,6 +47,8 @@
             <option value="" th:text="#{orders.create.select}"></option>
         </select>
     </div>
+    <p class="form-hint" data-money-provision-payout-hint data-testid="order-money-provision-payout-hint" hidden
+       th:text="#{orders.money.bank.provision.payout.hint}"></p>
     <div class="form-group" hidden>
         <label for="order-money-bank-justification" th:text="#{orders.money.bank.justification}"></label>
         <textarea id="order-money-bank-justification" name="bankJustification" maxlength="1000"
@@ -57,23 +59,13 @@
     <div th:replace="~{joborder/fragments/order-money-bank :: account('order-money-movement-bank-account', 'orders.money.bank.account')}"></div>
     <p class="form-hint" data-money-account-deposit-hint data-testid="order-money-account-deposit-hint" hidden
        th:text="#{orders.money.movement.accountDeposit.hint}"></p>
-    <div class="form-group" hidden>
-        <label for="order-money-movement-bank-custodian" th:text="#{orders.money.bank.custodian}"></label>
-        <select id="order-money-movement-bank-custodian" name="bankCustodian" data-testid="order-money-movement-bank-custodian" required disabled>
-            <option value="" th:text="#{orders.create.select}"></option>
-        </select>
-    </div>
-    <div class="form-group" hidden>
-        <label for="order-money-movement-bank-target-custodian" th:text="#{orders.money.bank.movement.receivingCustodian}"></label>
-        <select id="order-money-movement-bank-target-custodian" name="bankTargetCustodian"
-                data-testid="order-money-movement-bank-target-custodian" required disabled>
-            <option value="" th:text="#{orders.create.select}"></option>
-        </select>
-    </div>
-    <p class="field-error" role="status" data-money-custodian-missing hidden
-       data-testid="order-money-movement-custodian-missing"
-       th:data-named="#{orders.money.bank.custodian.missing('{0}')}"
-       th:data-unnamed="#{orders.money.bank.custodian.missingUnnamed}"></p>
+    <p class="form-hint" data-money-account-handover-hint data-testid="order-money-account-handover-hint" hidden
+       th:text="#{orders.money.movement.accountHandover.hint}"></p>
+    <p class="form-hint" data-money-account-return-hint data-testid="order-money-account-return-hint" hidden
+       th:text="#{orders.money.movement.accountReturn.hint}"></p>
+    <p class="field-error" role="status" data-money-holder-bank-unavailable hidden
+       data-testid="order-money-holder-bank-unavailable"
+       th:text="#{orders.money.movement.holderBankUnavailable}"></p>
     <div class="form-group" hidden>
         <label for="order-money-movement-bank-justification" th:text="#{orders.money.bank.justification}"></label>
         <p class="text-muted" th:text="#{orders.money.bank.justification.hint}"></p>

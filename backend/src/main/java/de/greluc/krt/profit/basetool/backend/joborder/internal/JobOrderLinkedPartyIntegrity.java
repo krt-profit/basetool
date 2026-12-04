@@ -108,14 +108,18 @@ class JobOrderLinkedPartyIntegrity {
   }
 
   /**
-   * Requires a deposit into an account position to still come from the party it was submitted for:
-   * the current holder of a collection, or the requester's current designation without a Bank
-   * account.
+   * Requires money paid into an account position to still come from the party it was submitted for:
+   * the current holder of a collection, the requester's current designation without a Bank account
+   * for a deposit, or the account the requester's designation names for a transfer back.
    *
    * @param orderId the order
-   * @param attempt the deposit into an account position
+   * @param attempt the deposit or return into an account position
    */
   private void requireCurrentDepositor(UUID orderId, JobOrderLinkedMoneyAttempt attempt) {
+    if (attempt.getBankType() == JobOrderBankSelection.Type.TRANSFER) {
+      requireCurrentReturningAccount(orderId, attempt);
+      return;
+    }
     if (attempt.getBankType() != JobOrderBankSelection.Type.DEPOSIT) {
       throw JobOrderLinkedMoneyAttempt.conflict();
     }
@@ -147,6 +151,23 @@ class JobOrderLinkedPartyIntegrity {
   }
 
   /**
+   * Requires a return of a personal receipt to still leave the account the requester's current
+   * designation names.
+   *
+   * @param orderId the order
+   * @param attempt the transfer from the designated account into an account position
+   */
+  private void requireCurrentReturningAccount(UUID orderId, JobOrderLinkedMoneyAttempt attempt) {
+    var designation = recipients.require(orderId, required(attempt.getRecipientId()));
+    if (attempt.getKind() != JobOrderMoneyKind.REQUESTER_RETURN
+        || attempt.isActualPayment()
+        || designation.isSuperseded()) {
+      throw JobOrderLinkedMoneyAttempt.conflict();
+    }
+    requireBankDesignation(designation, attempt.getBankAccountId());
+  }
+
+  /**
    * Requires an account payout to still go to the person it was submitted for: its designation is
    * active, current and names no Bank account, and its payee is unchanged.
    *
@@ -166,6 +187,14 @@ class JobOrderLinkedPartyIntegrity {
   }
 
   private void deposit(JobOrderBankPort port, JobOrderLinkedMoneyAttempt attempt, Parties parties) {
+    if (attempt.accountOnly()) {
+      if (attempt.getKind() != JobOrderMoneyKind.HANDOVER) {
+        throw JobOrderLinkedMoneyAttempt.conflict();
+      }
+      requireBankDesignation(required(parties.designation()), attempt.getBankAccountId());
+      requireCounterparty(attempt, JobOrderLinkedMoneyCommands.party(parties.source()));
+      return;
+    }
     var receivingHolder =
         attempt.getKind() == JobOrderMoneyKind.PROVISION
             ? parties.source()

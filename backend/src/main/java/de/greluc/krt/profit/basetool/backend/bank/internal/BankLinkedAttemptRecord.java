@@ -59,6 +59,10 @@ class BankLinkedAttemptRecord {
   @Column(nullable = false, updatable = false)
   private boolean samePlayer;
 
+  /** Whether the KRT account bears the fee of an account payout instead of its funding account. */
+  @Column(nullable = false, updatable = false)
+  private boolean cartelBearsWithdrawalFee;
+
   @Nullable @Setter private UUID transactionId;
 
   /**
@@ -68,18 +72,21 @@ class BankLinkedAttemptRecord {
    * @param feeRate the shared frozen rate
    * @param fee the whole-aUEC fee
    * @param samePlayer whether this is a verified purpose change without a game transfer
+   * @param cartelBearsWithdrawalFee whether the KRT account bears the fee of an account payout
    */
   BankLinkedAttemptRecord(
       @NotNull BankLinkedAttempt attempt,
       @NotNull BigDecimal feeRate,
       @NotNull BigDecimal fee,
-      boolean samePlayer) {
+      boolean samePlayer,
+      boolean cartelBearsWithdrawalFee) {
     id = attempt.id();
     purposeKind = attempt.purpose().kind();
     purposeRef = attempt.purpose().ref();
     this.feeRate = feeRate;
     this.fee = fee;
     this.samePlayer = samePlayer;
+    this.cartelBearsWithdrawalFee = cartelBearsWithdrawalFee;
   }
 
   /**

@@ -64,7 +64,7 @@ function samePlayer(holder, recipient) {
  * @param {string} self the signed-in account
  * @param {() => boolean} usesBank whether the action uses Bank handling
  * @param {(id: string) => boolean} canReturnFromBank whether the designation can fund a personal return
- * @param {() => boolean} depositsToAccount whether the money goes into the Order's account position
+ * @param {() => boolean} entersAccountPosition whether the money goes into the Order's account position
  */
 export function bindMovementParties(
     form,
@@ -73,7 +73,7 @@ export function bindMovementParties(
     self,
     usesBank,
     canReturnFromBank,
-    depositsToAccount,
+    entersAccountPosition,
 ) {
     const source = form.elements.namedItem('sourceHolderId');
     const mode = form.elements.namedItem('destinationMode');
@@ -153,7 +153,10 @@ export function bindMovementParties(
             : holders.filter((row) => row.funded && (foreignSource || row.userId === self));
         setMoneyOptions(source, sourceRows);
         source.required = !returning();
-        showMovementField(source, !returning() || (sourceRows.length > 0 && !depositsToAccount()));
+        showMovementField(
+            source,
+            !returning() || (sourceRows.length > 0 && !entersAccountPosition()),
+        );
         if (sourceLabel) {
             sourceLabel.textContent = returning()
                 ? sourceLabel.dataset.feePayerLabel || ''
@@ -184,7 +187,7 @@ export function bindMovementParties(
                 : recipientLabel.dataset.recipientLabel || '';
         }
 
-        const destinationRequired = (collecting() || returning()) && !depositsToAccount();
+        const destinationRequired = (collecting() || returning()) && !entersAccountPosition();
         const canChooseNew = returning()
             ? !!currentRecipient &&
               (moveForOthers() || requesterReturn() || currentRecipient.userId === self)

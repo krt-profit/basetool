@@ -134,30 +134,25 @@ class JobOrderLinkedMoneyCommands {
     return observed == null || rate.equals(JobOrderMoneyMovementTerms.submittedRate(observed));
   }
 
-  private @Nullable Counterparty provisionParty(
-      JobOrderMoneyHolder holder, JobOrderBankSelection bank) {
+  /**
+   * Admits a Bank provision onto a personal holder, which only a withdrawal from a Bank account
+   * makes: Bank staff name the paying custodian, everyone else leaves it to the confirming
+   * employee.
+   *
+   * @param holder the personal holder receiving the money
+   * @param bank the submitted Bank selection
+   * @return the holder as the payee of the withdrawal
+   * @throws BadRequestException for any other Bank effect
+   */
+  private Counterparty provisionParty(JobOrderMoneyHolder holder, JobOrderBankSelection bank) {
     JobOrderLinkedPaymentTerms.validate(bank);
-    var port = port();
-    return switch (bank.type()) {
-      case AUTHORISATION -> {
-        requireCustodian(port, bank, holder);
-        yield null;
-      }
-      case DEPOSIT -> {
-        if (Boolean.TRUE.equals(bank.orderFundedDepositFee())) {
-          throw JobOrderLinkedPaymentTerms.invalid();
-        }
-        requireCustodian(port, bank, holder);
-        yield JobOrderLinkedPaymentTerms.depositor(bank);
-      }
-      case WITHDRAWAL -> {
-        if (!JobOrderLinkedPaymentTerms.reported(bank)) {
-          requireCustodian(port, bank, holder);
-        }
-        yield party(holder);
-      }
-      case TRANSFER, HOLDER_TRANSFER -> throw JobOrderLinkedPaymentTerms.invalid();
-    };
+    if (bank.type() != JobOrderBankSelection.Type.WITHDRAWAL) {
+      throw JobOrderLinkedPaymentTerms.invalid();
+    }
+    if (!JobOrderLinkedPaymentTerms.reported(bank)) {
+      requireCustodian(port(), bank, holder);
+    }
+    return party(holder);
   }
 
   JobOrderMoneyBankPreview quote(
@@ -171,7 +166,12 @@ class JobOrderLinkedMoneyCommands {
         port()
             .quote(
                 new JobOrderBankPort.Terms(
-                    bank, amount, rate, JobOrderLinkedPaymentTerms.reported(bank), counterparty));
+                    bank,
+                    amount,
+                    rate,
+                    JobOrderLinkedPaymentTerms.reported(bank),
+                    counterparty,
+                    JobOrderLinkedPaymentTerms.payoutFeeBearer(bank, fee.funding())));
     return new JobOrderMoneyBankPreview(
         quote.pending()
             ? JobOrderMoneyBankPreview.Disposition.PENDING
@@ -219,7 +219,7 @@ class JobOrderLinkedMoneyCommands {
       JobOrderMoneyMovementBasis.Resolved resolved,
       JobOrderBankSelection bank) {
     var counterparty =
-        movementParty(port(), movement.kind(), bank, resolved.source(), resolved.recipient());
+        movementParty(movement.kind(), bank, resolved.source(), resolved.recipient());
     var fee = Objects.requireNonNull(resolved.linkedFee());
     return quote(
         bank,
@@ -248,7 +248,7 @@ class JobOrderLinkedMoneyCommands {
       JobOrderMoneyMovementBasis.Resolved resolved,
       JobOrderBankSelection bank) {
     Counterparty counterparty =
-        movementParty(port(), movement.kind(), bank, resolved.source(), resolved.recipient());
+        movementParty(movement.kind(), bank, resolved.source(), resolved.recipient());
     var fee = Objects.requireNonNull(resolved.linkedFee());
     BigDecimal binding =
         movement.amount().add(fee.orderFee()).subtract(movement.provision()).max(BigDecimal.ZERO);
@@ -290,7 +290,8 @@ class JobOrderLinkedMoneyCommands {
                 terms.amount(),
                 terms.rate(),
                 terms.actualPayment(),
-                counterparty));
+                counterparty,
+                JobOrderLinkedPaymentTerms.payoutFeeBearer(bank, terms.feeFunding())));
     if (attempt.getState() == JobOrderLinkedMoneyState.SUBMITTING) {
       throw JobOrderLinkedMoneyAttempt.conflict();
     }
@@ -298,41 +299,29 @@ class JobOrderLinkedMoneyCommands {
   }
 
   /**
-   * Admits a Bank handover from a personal holder; a collection reaches the Bank only as an
-   * account-only deposit, which never comes here.
+   * Admits a Bank handover from a personal holder, which only a deposit into the account the
+   * designation names makes; the holder pays it in as the depositor (ADR-0438).
    *
-   * @param port the Bank port checking custodians
    * @param kind the movement purpose
    * @param bank the submitted Bank selection
    * @param source the personal holder the money leaves
    * @param recipient the designation receiving the handover
-   * @return the payee of a withdrawal, or {@code null} for a transfer to a designated account
+   * @return the holder as the depositor
+   * @throws BadRequestException for any other Bank effect or a designation without an account
    */
-  private static @Nullable Counterparty movementParty(
-      JobOrderBankPort port,
+  private static Counterparty movementParty(
       JobOrderMoneyKind kind,
       JobOrderBankSelection bank,
       JobOrderMoneyHolder source,
       JobOrderMoneyRecipients.Party recipient) {
-    if (kind == JobOrderMoneyKind.COLLECTION
+    if (kind != JobOrderMoneyKind.HANDOVER
+        || !JobOrderLinkedPaymentTerms.accountDeposit(bank)
         || bank.counterpartyUserId() != null
-        || bank.counterpartyName() != null) {
+        || bank.counterpartyName() != null
+        || recipient.usable()) {
       throw JobOrderLinkedPaymentTerms.invalid();
     }
-    return switch (bank.type()) {
-      case WITHDRAWAL -> {
-        requireCustodian(port, bank, source);
-        yield recipient.payee();
-      }
-      case TRANSFER -> {
-        requireCustodian(port, bank, source);
-        if (recipient.usable()) {
-          throw JobOrderLinkedPaymentTerms.invalid();
-        }
-        yield null;
-      }
-      case DEPOSIT, AUTHORISATION, HOLDER_TRANSFER -> throw JobOrderLinkedPaymentTerms.invalid();
-    };
+    return JobOrderLinkedPaymentTerms.namedDepositor(party(source));
   }
 
   JobOrderBankPort port() {

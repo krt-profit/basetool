@@ -57,6 +57,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -103,6 +104,12 @@ class JobOrderLinkedBankIntegrationTest {
   private static final String STAFF_REQUESTS = "/api/v1/bank/requests";
   private static final String ACCOUNTS = "/api/v1/bank/accounts";
   private static final String FEE_SETTING = "operation.transfer_fee_rate";
+  private static final String HANDOVER_RATE = "0.005";
+  private static final Map<String, ?> HANDOVER_DEPOSIT =
+      Map.of("type", "DEPOSIT", "accountOnly", true, "paymentReported", true);
+  private static final String ACCOUNTLESS_DEPOSITOR = "Actual accountless depositor";
+  private static final String TERMS_INVALID =
+      "The selected Bank terms do not match this order action.";
   private static final Instant WIPE_LIVE_AT = Instant.parse("2000-01-01T00:00:00Z");
   private static final Instant WIPE_BEFORE = Instant.parse("1999-06-01T00:00:00Z");
 
@@ -125,7 +132,6 @@ class JobOrderLinkedBankIntegrationTest {
   private UUID responsible;
   private UUID committedOrder;
   private UUID noticeApprover;
-  private UUID noticeCustodian;
   private boolean ownsProfit;
   private boolean committedWorld;
 
@@ -169,13 +175,6 @@ class JobOrderLinkedBankIntegrationTest {
         removeNoticeRows();
       }
       removeBankRows();
-      if (noticeCustodian != null) {
-        jdbc.update("DELETE FROM bank_holder WHERE id = ?", noticeCustodian);
-        jdbc.update(
-            "DELETE FROM bank_audit_event WHERE event_type = 'HOLDER_REGISTERED' AND target_user_id"
-                + " = ?",
-            world.user(Actor.MEMBER));
-      }
       if (noticeApprover != null) {
         users.deleteById(noticeApprover);
       }
@@ -277,9 +276,7 @@ class JobOrderLinkedBankIntegrationTest {
         jwt()
             .jwt(token(approver.getId(), approver.getUsername()))
             .authorities(authorities::convert);
-    UUID applicant = world.user(Actor.MEMBER);
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    noticeCustodian = registerNoticeCustodian(applicant);
     perform(
             post("/api/v1/bank/deposits").with(as(Actor.MANAGEMENT)),
             Map.of(
@@ -302,20 +299,7 @@ class JobOrderLinkedBankIntegrationTest {
 
     UUID order = createOrder("10000");
     UUID operation = UUID.randomUUID();
-    Map<String, ?> terms =
-        Map.of(
-            "operationId",
-            operation,
-            "amount",
-            "4000",
-            "holderVersion",
-            0,
-            "holderUserId",
-            applicant,
-            "bankHandling",
-            true,
-            "bank",
-            Map.of("type", "AUTHORISATION", "accountId", account, "custodianId", noticeCustodian));
+    Map<String, ?> terms = accountAuthorisationTerms(operation, account, "4000");
     provide(order, terms)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"));
@@ -346,7 +330,7 @@ class JobOrderLinkedBankIntegrationTest {
     JsonNode ready = pendingStaffRequest(requestId);
     assertThat(ready.path("ownerApprovalGranted").asBoolean()).isTrue();
     assertThat(ready.path("version").asLong()).isGreaterThan(request.path("version").asLong());
-    confirm(ready, Actor.MANAGEMENT, noticeCustodian)
+    confirm(ready, Actor.MANAGEMENT, null, null)
         .andExpect(result -> {
           var response = result.getResponse();
           assertThat(response.getStatus())
@@ -384,16 +368,6 @@ class JobOrderLinkedBankIntegrationTest {
     throw new AssertionError("The Bank staff queue lacks pending request " + requestId);
   }
 
-  private UUID registerNoticeCustodian(UUID applicant) throws Exception {
-    JsonNode holder =
-        response(
-            perform(
-                    post("/api/v1/bank/holders").with(as(Actor.MANAGEMENT)),
-                    Map.of("userId", applicant))
-                .andExpect(status().isCreated()));
-    return UUID.fromString(holder.path("id").asString());
-  }
-
   private List<String> noticeTypes(RequestPostProcessor identity, UUID entityId) throws Exception {
     JsonNode inbox =
         response(
@@ -420,9 +394,8 @@ class JobOrderLinkedBankIntegrationTest {
     UUID order = createOrder("1000000");
     UUID operation = UUID.randomUUID();
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     long bookings = accountBookingCount(account);
-    Map<String, ?> terms = authorisation(operation, account, custodian, "600000");
+    Map<String, ?> terms = accountAuthorisationTerms(operation, account, "600000");
 
     provide(order, terms)
         .andExpect(status().isOk())
@@ -441,7 +414,7 @@ class JobOrderLinkedBankIntegrationTest {
     assertThat(request.path("type").asString()).isEqualTo("AUTHORISATION");
     assertThat(request.path("status").asString()).isEqualTo("PENDING");
 
-    confirm(request, custodian)
+    confirm(request, Actor.EMPLOYEE_WITHDRAW, null, null)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("CONFIRMED"))
         .andExpect(jsonPath("$.resultingTransactionId").doesNotExist())
@@ -458,22 +431,165 @@ class JobOrderLinkedBankIntegrationTest {
     money(order)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.provided").value("600000"))
-        .andExpect(jsonPath("$.holdings").value("600000"));
+        .andExpect(jsonPath("$.holdings").value("600000"))
+        .andExpect(jsonPath("$.holders").isEmpty())
+        .andExpect(jsonPath("$.accountHoldings[0].availableAmount").value("600000"));
     assertThat(onlyOwnRequest().path("id").asString()).isEqualTo(request.path("id").asString());
     assertThat(accountBookingCount(account)).isEqualTo(bookings);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"DEPOSIT", "AUTHORISATION"})
+  void provisionOntoPersonalHolderRefusesCustodianDepositAndAuthorisation(String type)
+      throws Exception {
+    UUID order = createOrder("1000000");
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
+    Map<String, ?> bank =
+        "DEPOSIT".equals(type)
+            ? Map.of(
+                "type", type,
+                "accountId", account,
+                "custodianId", custodian,
+                "counterpartyName", ACCOUNTLESS_DEPOSITOR,
+                "paymentReported", true)
+            : Map.of(
+                "type", type,
+                "accountId", account,
+                "custodianId", custodian,
+                "justification", "Provide order funds");
+    performInEnglish(
+            post(MONEY + "/provisions", order).with(writer()),
+            Map.of(
+                "operationId",
+                UUID.randomUUID(),
+                "amount",
+                "600000",
+                "holderVersion",
+                0,
+                "holderUserId",
+                world.user(Actor.EMPLOYEE_DEPOSIT),
+                "bankHandling",
+                true,
+                "bank",
+                bank))
+        .andExpect(refusedAsInvalidTerms());
+    assertNothingProvided(order);
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void memberNamingTheCustodianOfAProvisionWithdrawalIsRefusedWithoutATrace() throws Exception {
+    UUID order = createOrder("10000");
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    provide(
+            order,
+            Map.of(
+                "operationId",
+                UUID.randomUUID(),
+                "amount",
+                "4000",
+                "holderVersion",
+                0,
+                "holderUserId",
+                world.user(Actor.MEMBER),
+                "bankHandling",
+                true,
+                "bank",
+                withdrawal(account, world.holder(Holder.MANAGEMENT_HOLDER))))
+        .andExpect(status().isForbidden());
+    assertNothingProvided(order);
+    assertThat(accountBookingCount(account, Actor.MANAGEMENT)).isZero();
+  }
+
+  private void assertNothingProvided(UUID order) throws Exception {
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.provided").value("0"))
+        .andExpect(jsonPath("$.holders").isEmpty())
+        .andExpect(jsonPath("$.linkedAttempts").isEmpty());
+    assertThat(ownLinkedRequests()).isEmpty();
+  }
+
+  @Test
+  void memberProvisionWithdrawalWaitsForItsCustodianAndChargesTheFundingAccount() throws Exception {
+    setFeeRate(HANDOVER_RATE);
+    UUID order = createOrder("1000000");
+    UUID funding = world.account(Account.OWN_ORG_UNIT);
+    UUID krt = world.account(Account.CARTEL);
+    UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
+    long fundingBalance = accountBalance(funding);
+    long krtBalance = accountBalance(krt);
+    UUID operation = UUID.randomUUID();
+    Map<String, ?> terms =
+        Map.of(
+            "operationId",
+            operation,
+            "amount",
+            "400000",
+            "holderVersion",
+            0,
+            "holderUserId",
+            world.user(Actor.EMPLOYEE_DEPOSIT),
+            "bankHandling",
+            true,
+            "bank",
+            Map.of(
+                "type",
+                "WITHDRAWAL",
+                "accountOnly",
+                true,
+                "accountId",
+                funding,
+                "paymentReported",
+                true,
+                "justification",
+                "Pay out to the order holder"));
+    perform(post(MONEY + "/provisions/preview", order).with(writer()), terms)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.fee").value("0"))
+        .andExpect(jsonPath("$.resultingHolding").value("400000"))
+        .andExpect(jsonPath("$.bank.disposition").value("PENDING"))
+        .andExpect(jsonPath("$.bank.actualFee").value("2000"))
+        .andExpect(jsonPath("$.bank.feeFunding").value("BANK_SOURCE"))
+        .andExpect(jsonPath("$.bank.bankSourceDebit").value("402000"))
+        .andExpect(jsonPath("$.bank.orderSourceCharge").value("0"));
+    provide(order, terms)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("WAITING"));
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.provided").value("0"))
+        .andExpect(jsonPath("$.holdings").value("0"));
+
+    confirm(ownRequestOfType("WITHDRAWAL"), Actor.MANAGEMENT, custodian)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CONFIRMED"))
+        .andExpect(jsonPath("$.holderId").value(custodian.toString()));
+    outcome(order, operation)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("POSTED"))
+        .andExpect(jsonPath("$.amount").value("400000"));
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.provided").value("400000"))
+        .andExpect(jsonPath("$.holders[0].amount").value("400000"))
+        .andExpect(jsonPath("$.fees").value("0"));
+    assertThat(accountBalance(funding)).isEqualTo(fundingBalance - 402000);
+    assertThat(accountBalance(krt)).isEqualTo(krtBalance);
   }
 
   @Test
   void linkedOutcomeNamesTheStaffMemberWhoDecidedIt() throws Exception {
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     UUID confirmedOrder = createOrder("1000000");
     UUID confirmed = UUID.randomUUID();
-    provide(confirmedOrder, authorisation(confirmed, account, custodian, "600000"))
+    provide(confirmedOrder, accountAuthorisationTerms(confirmed, account, "600000"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"))
         .andExpect(jsonPath("$.decisionActorName").doesNotExist());
-    confirm(ownRequestOfType("AUTHORISATION"), custodian).andExpect(status().isOk());
+    confirm(ownRequestOfType("AUTHORISATION"), Actor.EMPLOYEE_WITHDRAW, null, null)
+        .andExpect(status().isOk());
     outcome(confirmedOrder, confirmed)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("AUTHORISED"))
@@ -481,7 +597,7 @@ class JobOrderLinkedBankIntegrationTest {
 
     UUID rejectedOrder = createOrder("1000000");
     UUID rejected = UUID.randomUUID();
-    provide(rejectedOrder, authorisation(rejected, account, custodian, "300000"))
+    provide(rejectedOrder, accountAuthorisationTerms(rejected, account, "300000"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"));
     reject(ownRequestOfType("AUTHORISATION"), "Not covered").andExpect(status().isOk());
@@ -615,7 +731,8 @@ class JobOrderLinkedBankIntegrationTest {
             money(order)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.returnableRecipientIds").isEmpty()));
-    perform(
+    long targetVersion = delivered.path("targetVersion").asLong();
+    performInEnglish(
             post(MONEY + "/movements/settlement", order).with(writer()),
             Map.of(
                 "operationId",
@@ -629,7 +746,7 @@ class JobOrderLinkedBankIntegrationTest {
                 "destinationVersion",
                 0,
                 "targetVersion",
-                delivered.path("targetVersion").asLong(),
+                targetVersion,
                 "amount",
                 "200000",
                 "rate",
@@ -638,6 +755,20 @@ class JobOrderLinkedBankIntegrationTest {
                 true,
                 "bank",
                 withdrawal(requester, world.holder(Holder.MANAGEMENT_HOLDER))))
+        .andExpect(refusedAsInvalidTerms());
+    Map<String, ?> personalReturn =
+        personalReceiptReturn(
+            UUID.randomUUID(),
+            designation,
+            targetVersion,
+            accountPosition(delivered, collection).path("version").asLong(),
+            "200000",
+            accountTransferTerms(requester, collection));
+    perform(post(MONEY + "/movements/settlement/preview", order).with(writer()), personalReturn)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sourceAfter").value("0"))
+        .andExpect(jsonPath("$.shortfall").value("200000"));
+    perform(post(MONEY + "/movements/settlement", order).with(writer()), personalReturn)
         .andExpect(status().isConflict());
 
     UUID returned = UUID.randomUUID();
@@ -712,10 +843,12 @@ class JobOrderLinkedBankIntegrationTest {
   }
 
   private String designateBankRequester(UUID order, UUID requester) throws Exception {
+    return designate(order, Map.of("bankAccountId", requester));
+  }
+
+  private String designate(UUID order, Map<String, ?> recipient) throws Exception {
     return response(
-            perform(
-                    post(MONEY + "/recipients", order).with(writer()),
-                    Map.of("bankAccountId", requester))
+            perform(post(MONEY + "/recipients", order).with(writer()), recipient)
                 .andExpect(status().isCreated()))
         .path("id")
         .asString();
@@ -831,6 +964,32 @@ class JobOrderLinkedBankIntegrationTest {
         target,
         "justification",
         "Transfer the attributed funds");
+  }
+
+  private static Map<String, ?> personalReceiptReturn(
+      UUID operation,
+      String designation,
+      long targetVersion,
+      long positionVersion,
+      String amount,
+      Map<String, ?> bank) {
+    return Map.of(
+        "operationId",
+        operation,
+        "kind",
+        "REQUESTER_RETURN",
+        "recipientId",
+        designation,
+        "targetVersion",
+        targetVersion,
+        "destinationVersion",
+        positionVersion,
+        "amount",
+        amount,
+        "bankHandling",
+        true,
+        "bank",
+        bank);
   }
 
   @Test
@@ -1209,11 +1368,16 @@ class JobOrderLinkedBankIntegrationTest {
 
   private void reportDepositToAccount(UUID order, UUID account, String amount, String depositor)
       throws Exception {
+    reportDepositToAccount(order, UUID.randomUUID(), account, amount, depositor);
+  }
+
+  private void reportDepositToAccount(
+      UUID order, UUID operation, UUID account, String amount, String depositor) throws Exception {
     provide(
             order,
             Map.of(
                 "operationId",
-                UUID.randomUUID(),
+                operation,
                 "amount",
                 amount,
                 "holderVersion",
@@ -1275,9 +1439,7 @@ class JobOrderLinkedBankIntegrationTest {
     UUID operation = UUID.randomUUID();
     UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    provide(order, deposit(operation, account, custodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+    reportDepositToAccount(order, operation, account, "600000", ACCOUNTLESS_DEPOSITOR);
     JsonNode request = onlyOwnRequest();
     UUID requestId = UUID.fromString(request.path("id").asString());
     JsonNode result =
@@ -1320,9 +1482,7 @@ class JobOrderLinkedBankIntegrationTest {
     UUID operation = UUID.randomUUID();
     UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    provide(order, deposit(operation, account, custodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+    reportDepositToAccount(order, operation, account, "600000", ACCOUNTLESS_DEPOSITOR);
     JsonNode request = onlyOwnRequest();
     Callable<ResultActions> preceding =
         switch (winner) {
@@ -1435,12 +1595,9 @@ class JobOrderLinkedBankIntegrationTest {
     UUID operation = UUID.randomUUID();
     UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    provide(order, deposit(operation, account, custodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+    reportDepositToAccount(order, operation, account, "600000", ACCOUNTLESS_DEPOSITOR);
     JsonNode request = onlyOwnRequest();
-    assertThat(request.path("counterpartyHandle").asString())
-        .isEqualTo("Actual accountless depositor");
+    assertThat(request.path("counterpartyHandle").asString()).isEqualTo(ACCOUNTLESS_DEPOSITOR);
     assertThat(request.path("requesterHandle").asString()).isEqualTo(world.username(Actor.MEMBER));
     try (var _ =
         switch (failure) {
@@ -1500,48 +1657,44 @@ class JobOrderLinkedBankIntegrationTest {
   }
 
   @Test
-  void recordsAReportedDepositOutsideBankOnceWhenTheRejectedRequestWasUnnecessary()
-      throws Exception {
+  void rejectedAccountDepositCannotBeRecordedOutsideBank() throws Exception {
     UUID order = createOrder("1000000");
     UUID operation = UUID.randomUUID();
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
     long bookings = accountBookingCount(account, Actor.MANAGEMENT);
-    provide(order, deposit(operation, account, custodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+    reportDepositToAccount(order, operation, account, "600000", ACCOUNTLESS_DEPOSITOR);
     JsonNode request = onlyOwnRequest();
     reject(request, "Payment was made outside Bank custody")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("REJECTED"));
 
+    mvc.perform(
+            get(MONEY + "/operations/{operation}/bank-replacement", order, operation)
+                .with(writer()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.actualPayment").value(true))
+        .andExpect(jsonPath("$.outsideBankAllowed").value(false));
     Map<String, ?> repair = Map.of("revision", 1, "amount", "600000", "outsideBank", true);
-    perform(
+    performInEnglish(
+            post(MONEY + "/operations/{operation}/bank-replacement/preview", order, operation)
+                .with(writer()),
+            repair)
+        .andExpect(refusedAsInvalidTerms());
+    performInEnglish(
             post(MONEY + "/operations/{operation}/bank-replacement", order, operation)
                 .with(writer()),
             repair)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.operationId").value(operation.toString()))
-        .andExpect(jsonPath("$.bankHandling").value(false))
-        .andExpect(jsonPath("$.state").value("POSTED"));
-    perform(
-            post(MONEY + "/operations/{operation}/bank-replacement", order, operation)
-                .with(writer()),
-            repair)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.bankHandling").value(false));
+        .andExpect(refusedAsInvalidTerms());
     outcome(order, operation)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.amount").value("600000"))
-        .andExpect(jsonPath("$.bankHandling").value(false));
+        .andExpect(jsonPath("$.state").value("REJECTED"));
     money(order)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.provided").value("600000"))
-        .andExpect(jsonPath("$.holdings").value("600000"))
-        .andExpect(jsonPath("$.history.length()").value(1))
+        .andExpect(jsonPath("$.provided").value("0"))
+        .andExpect(jsonPath("$.holdings").value("0"))
+        .andExpect(jsonPath("$.history").isEmpty())
         .andExpect(jsonPath("$.linkedAttempts.length()").value(1))
-        .andExpect(jsonPath("$.linkedAttempts[0].state").value("REJECTED"))
-        .andExpect(jsonPath("$.linkedAttempts[0].activeLinkedRevision").value(false));
+        .andExpect(jsonPath("$.linkedAttempts[0].state").value("REJECTED"));
     assertThat(onlyOwnRequest().path("id").asString()).isEqualTo(request.path("id").asString());
     assertThat(accountBookingCount(account, Actor.MANAGEMENT)).isEqualTo(bookings);
   }
@@ -1553,14 +1706,10 @@ class JobOrderLinkedBankIntegrationTest {
     UUID unpaid = UUID.randomUUID();
     UUID paid = UUID.randomUUID();
     UUID receivingCustodian = world.holder(Holder.MANAGEMENT_HOLDER);
-    provide(
-            order,
-            authorisation(unpaid, account, world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER), "200000"))
+    provide(order, accountAuthorisationTerms(unpaid, account, "200000"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"));
-    provide(order, deposit(paid, account, receivingCustodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+    reportDepositToAccount(order, paid, account, "600000", ACCOUNTLESS_DEPOSITOR);
     JsonNode beforeCancel =
         response(
             mvc.perform(get("/api/v1/orders/{id}", order).with(writer()))
@@ -1592,14 +1741,10 @@ class JobOrderLinkedBankIntegrationTest {
     UUID account = world.account(Account.OWN_ORG_UNIT);
     UUID earlier = UUID.randomUUID();
     UUID later = UUID.randomUUID();
-    provide(
-            order,
-            authorisation(earlier, account, world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER), "200000"))
+    provide(order, accountAuthorisationTerms(earlier, account, "200000"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"));
-    provide(order, deposit(later, account, world.holder(Holder.MANAGEMENT_HOLDER), "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
+    reportDepositToAccount(order, later, account, "600000", ACCOUNTLESS_DEPOSITOR);
     entityManager.flush();
     jdbc.update(
         "UPDATE job_order_linked_money_attempt SET submitted_at = ?"
@@ -1647,107 +1792,67 @@ class JobOrderLinkedBankIntegrationTest {
     assertThat(ownRequestOfType("DEPOSIT").path("status").asString()).isEqualTo("PENDING");
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void bankReversalRestoresPureHandoverButPreservesActualPayment(boolean gamePayment)
-      throws Exception {
-    setFeeRate("0.005");
+  @Test
+  void bankReversalOfPaidHandoverDepositPreservesTheActualPayment() throws Exception {
+    setFeeRate(HANDOVER_RATE);
     UUID order = createOrder("400000");
-    UUID sourceAccount = world.account(Account.OWN_ORG_UNIT);
-    UUID targetAccount = world.account(Account.SPECIAL_SHARED);
-    UUID sourceCustodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    UUID targetCustodian = gamePayment ? world.holder(Holder.MANAGEMENT_HOLDER) : sourceCustodian;
-    provide(order, authorisation(UUID.randomUUID(), sourceAccount, sourceCustodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
-    confirm(onlyOwnRequest(), sourceCustodian).andExpect(status().isOk());
-    JsonNode basis = response(money(order).andExpect(status().isOk()));
-    JsonNode holder = basis.path("holders").path(0);
-    JsonNode recipient =
-        response(
-            perform(
-                    post(MONEY + "/recipients", order).with(writer()),
-                    Map.of("bankAccountId", targetAccount))
-                .andExpect(status().isCreated()));
+    UUID designatedAccount = world.account(Account.SPECIAL_SHARED);
+    UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
+    fundHolder(order, "600000");
+    String designation = designateBankRequester(order, designatedAccount);
+    long designatedBalance = accountBalance(designatedAccount);
     UUID operation = UUID.randomUUID();
-    Map<String, Object> bank =
-        new HashMap<>(
-            Map.of(
-                "type", "TRANSFER",
-                "accountId", sourceAccount,
-                "custodianId", sourceCustodian,
-                "targetCustodianId", targetCustodian,
-                "paymentReported", gamePayment,
-                "justification", "Handover to requester account"));
-    if (!gamePayment) {
-      bank.put("targetAccountId", targetAccount);
-    }
-    Map<String, Object> movement =
-        Map.of(
-            "operationId",
-            operation,
-            "kind",
-            gamePayment ? "HANDOVER" : "PURPOSE_HANDOVER",
-            "sourceHolderId",
-            holder.path("id").asString(),
-            "sourceVersion",
-            holder.path("version").asLong(),
-            "targetVersion",
-            basis.path("targetVersion").asLong(),
-            "recipientId",
-            recipient.path("id").asString(),
-            "amount",
-            "400000",
-            "rate",
-            gamePayment ? "0.005" : "0",
-            "bankHandling",
-            true,
-            "bank",
-            bank);
+    Map<String, Object> movement = handoverDeposit(order, operation, designation, "400000");
     perform(post(MONEY + "/movements/preview", order).with(writer()), movement)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.bank.actualFee").value(gamePayment ? "2000" : "0"))
-        .andExpect(jsonPath("$.bank.disposition").value("PENDING"));
+        .andExpect(jsonPath("$.fee").value("0"))
+        .andExpect(jsonPath("$.sourceAfter").value("200000"))
+        .andExpect(jsonPath("$.bank.disposition").value("PENDING"))
+        .andExpect(jsonPath("$.bank.actualFee").value("2000"))
+        .andExpect(jsonPath("$.bank.feeFunding").value("DEPOSITOR"))
+        .andExpect(jsonPath("$.bank.bankSourceDebit").value("0"))
+        .andExpect(jsonPath("$.bank.orderSourceCharge").value("400000"));
     perform(post(MONEY + "/movements", order).with(writer()), movement)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"));
     assertFigures(order, "600000", "0", "0", "IN_PROGRESS");
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holders[0].availableAmount").value("200000"));
     mvc.perform(get(MONEY + "/bank-accounts", order).with(as(Actor.ADMIN)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.personalReturnAccounts").isEmpty());
 
     setFeeRate("0.01");
-    if (gamePayment) {
-      perform(post(MONEY + "/movements", order).with(writer()), movement)
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.operationId").value(operation.toString()))
-          .andExpect(jsonPath("$.state").value("WAITING"));
-      bank.put("targetAccountId", world.account(Account.CARTEL));
-      perform(post(MONEY + "/movements", order).with(writer()), movement)
-          .andExpect(status().isConflict());
-      bank.remove("targetAccountId");
-    }
+    perform(post(MONEY + "/movements", order).with(writer()), movement)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.operationId").value(operation.toString()))
+        .andExpect(jsonPath("$.state").value("WAITING"));
+    movement.put("amount", "300000");
+    perform(post(MONEY + "/movements", order).with(writer()), movement)
+        .andExpect(status().isConflict());
     JsonNode booked =
         response(
-            confirm(
-                    ownRequestOfType("TRANSFER"),
-                    Actor.MANAGEMENT,
-                    sourceCustodian,
-                    targetCustodian)
-                .andExpect(status().isOk()));
+            confirm(ownRequestOfType("DEPOSIT"), Actor.MANAGEMENT, custodian)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.holderId").value(custodian.toString())));
     String transaction = booked.path("resultingTransactionId").asString();
     assertThat(transaction).isNotEmpty();
-    String heldAfterHandover = gamePayment ? "198000" : "200000";
-    String fee = gamePayment ? "2000" : "0";
-    assertFigures(order, heldAfterHandover, "400000", fee, "COMPLETED");
+    outcome(order, operation)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("POSTED"))
+        .andExpect(jsonPath("$.fee").value("0"));
+    // The depositor pays the 2000 game fee privately, so the order books no fee.
+    assertFigures(order, "200000", "400000", "0", "COMPLETED");
+    assertThat(accountBalance(designatedAccount)).isEqualTo(designatedBalance + 400000);
     money(order)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.returnableRecipientIds[0]").value(recipient.path("id").asString()))
-        .andExpect(jsonPath("$.recipients[0].bankAccountId").value(targetAccount.toString()));
-    String designation = "$.personalReturnAccounts['" + recipient.path("id").asString() + "']";
+        .andExpect(jsonPath("$.returnableRecipientIds[0]").value(designation))
+        .andExpect(jsonPath("$.recipients[0].bankAccountId").value(designatedAccount.toString()));
+    String returnAccount = "$.personalReturnAccounts['" + designation + "']";
     mvc.perform(get(MONEY + "/bank-accounts", order).with(as(Actor.ADMIN)))
         .andExpect(status().isOk())
-        .andExpect(jsonPath(designation).value(targetAccount.toString()));
+        .andExpect(jsonPath(returnAccount).value(designatedAccount.toString()));
     mvc.perform(get(MONEY + "/bank-accounts", order).with(writer()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.personalReturnAccounts").isEmpty());
@@ -1758,72 +1863,79 @@ class JobOrderLinkedBankIntegrationTest {
         .andExpect(status().isCreated());
     outcome(order, operation)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value(gamePayment ? "CLARIFICATION" : "REVERSED"));
-    if (gamePayment) {
-      assertFigures(order, heldAfterHandover, "400000", fee, "COMPLETED");
-    } else {
-      assertFigures(order, "600000", "0", "0", "IN_PROGRESS");
-      money(order)
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.returnableRecipientIds").isEmpty());
-      mvc.perform(get(MONEY + "/bank-accounts", order).with(as(Actor.ADMIN)))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.personalReturnAccounts").isEmpty());
+        .andExpect(jsonPath("$.state").value("CLARIFICATION"));
+    assertFigures(order, "200000", "400000", "0", "COMPLETED");
+  }
+
+  @ParameterizedTest
+  @EnumSource(RetiredHandover.class)
+  void personalHolderHandsOverThroughTheBankOnlyAsDepositIntoADesignatedAccount(
+      RetiredHandover shape) throws Exception {
+    setFeeRate(HANDOVER_RATE);
+    UUID order = createOrder("400000");
+    UUID source = world.account(Account.OWN_ORG_UNIT);
+    UUID designatedAccount = world.account(Account.SPECIAL_SHARED);
+    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    fundHolder(order, "600000");
+    String recipient =
+        switch (shape) {
+          case DEPOSIT_TO_PERSON, CUSTODIAN_WITHDRAWAL_TO_PERSON ->
+              designate(order, Map.of("name", "Requester who was paid"));
+          case CUSTODIAN_TRANSFER, PURPOSE_TRANSFER ->
+              designateBankRequester(order, designatedAccount);
+        };
+    Map<String, Object> movement = handoverDeposit(order, UUID.randomUUID(), recipient, "400000");
+    movement.put(
+        "bank",
+        switch (shape) {
+          case DEPOSIT_TO_PERSON -> HANDOVER_DEPOSIT;
+          case CUSTODIAN_WITHDRAWAL_TO_PERSON -> withdrawal(source, custodian);
+          case CUSTODIAN_TRANSFER -> custodianTransfer(source, designatedAccount, custodian, true);
+          case PURPOSE_TRANSFER -> custodianTransfer(source, designatedAccount, custodian, false);
+        });
+    if (shape == RetiredHandover.PURPOSE_TRANSFER) {
+      movement.put("kind", "PURPOSE_HANDOVER");
+      movement.put("rate", "0");
     }
+
+    performInEnglish(post(MONEY + "/movements", order).with(writer()), movement)
+        .andExpect(refusedAsInvalidTerms());
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holders[0].availableAmount").value("600000"))
+        .andExpect(jsonPath("$.netHandedOver").value("0"))
+        .andExpect(jsonPath("$.linkedAttempts").isEmpty());
+    assertThat(ownLinkedRequests()).isEmpty();
+  }
+
+  /** A Bank selection that a movement from a personal holder no longer admits. */
+  private enum RetiredHandover {
+    DEPOSIT_TO_PERSON,
+    CUSTODIAN_WITHDRAWAL_TO_PERSON,
+    CUSTODIAN_TRANSFER,
+    PURPOSE_TRANSFER
   }
 
   @Test
-  void rejectedPaidHandoverRetainsItsBindingUntilWholeRequestReplacement() throws Exception {
-    setFeeRate("0.005");
+  void rejectedHandoverDepositRetainsItsBindingUntilWholeRequestReplacement() throws Exception {
+    setFeeRate(HANDOVER_RATE);
     UUID order = createOrder("500000");
-    UUID wrongAccount = world.account(Account.OWN_ORG_UNIT);
-    UUID correctAccount = world.account(Account.CARTEL);
-    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    long wrongBookings = accountBookingCount(wrongAccount, Actor.MANAGEMENT);
-    long correctBookings = accountBookingCount(correctAccount, Actor.MANAGEMENT);
-    provide(order, authorisation(UUID.randomUUID(), correctAccount, custodian, "600000"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("WAITING"));
-    confirm(onlyOwnRequest(), Actor.MANAGEMENT, custodian).andExpect(status().isOk());
-    JsonNode basis = response(money(order).andExpect(status().isOk()));
-    JsonNode holder = basis.path("holders").path(0);
-    JsonNode recipient =
-        response(
-            perform(
-                    post(MONEY + "/recipients", order).with(writer()),
-                    Map.of("name", "Requester who was paid"))
-                .andExpect(status().isCreated()));
+    UUID designatedAccount = world.account(Account.SPECIAL_SHARED);
+    UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
+    long designatedBookings = accountBookingCount(designatedAccount, Actor.MANAGEMENT);
+    fundHolder(order, "600000");
+    String designation = designateBankRequester(order, designatedAccount);
     UUID operation = UUID.randomUUID();
     perform(
             post(MONEY + "/movements", order).with(writer()),
-            Map.of(
-                "operationId",
-                operation,
-                "kind",
-                "HANDOVER",
-                "sourceHolderId",
-                holder.path("id").asString(),
-                "sourceVersion",
-                holder.path("version").asLong(),
-                "targetVersion",
-                basis.path("targetVersion").asLong(),
-                "recipientId",
-                recipient.path("id").asString(),
-                "amount",
-                "500000",
-                "rate",
-                "0.005",
-                "bankHandling",
-                true,
-                "bank",
-                withdrawal(wrongAccount, custodian)))
+            handoverDeposit(order, operation, designation, "500000"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"))
         .andExpect(jsonPath("$.linkedRevision").value(1));
-    JsonNode original = ownRequestOfType("WITHDRAWAL", "PENDING");
+    JsonNode original = ownRequestOfType("DEPOSIT", "PENDING");
     assertReleaseRefused(order);
 
-    reject(original, "Wrong debit account")
+    reject(original, "No payment arrived in custody")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("REJECTED"));
     outcome(order, operation)
@@ -1831,63 +1943,48 @@ class JobOrderLinkedBankIntegrationTest {
         .andExpect(jsonPath("$.state").value("REJECTED"))
         .andExpect(jsonPath("$.amount").value("500000"))
         .andExpect(jsonPath("$.rejectReason").doesNotExist());
-    mvc.perform(
-            get(MONEY + "/operations/{operation}/bank-replacement", order, operation)
-                .with(writer()))
+    String repairPath = MONEY + "/operations/{operation}/bank-replacement";
+    mvc.perform(get(repairPath, order, operation).with(writer()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revision").value(1))
         .andExpect(jsonPath("$.amount").value("500000"))
-        .andExpect(jsonPath("$.rate").value("0.005"))
+        .andExpect(jsonPath("$.rate").value(HANDOVER_RATE))
         .andExpect(jsonPath("$.actualFee").value("2500"))
-        .andExpect(jsonPath("$.accountChangeAllowed").value(true))
+        .andExpect(jsonPath("$.feeFunding").value("DEPOSITOR"))
+        .andExpect(jsonPath("$.accountChangeAllowed").value(false))
+        .andExpect(jsonPath("$.outsideBankAllowed").value(false))
         .andExpect(jsonPath("$.custodianId").doesNotExist())
         .andExpect(jsonPath("$.rejectReason").doesNotExist());
     assertReleaseRefused(order);
     assertFigures(order, "600000", "0", "0", "IN_PROGRESS");
 
     setFeeRate("0.01");
-    Map<String, ?> repair =
-        Map.of(
-            "revision",
-            1,
-            "amount",
-            "300000",
-            "accountId",
-            correctAccount,
-            "justification",
-            "Handover to named requester");
-    perform(
-            post(MONEY + "/operations/{operation}/bank-replacement/preview", order, operation)
-                .with(writer()),
-            repair)
+    performInEnglish(
+            post(repairPath, order, operation).with(writer()),
+            Map.of("revision", 1, "amount", "300000", "accountId", world.account(Account.CARTEL)))
+        .andExpect(refusedAsInvalidTerms());
+    Map<String, ?> repair = Map.of("revision", 1, "amount", "300000");
+    perform(post(repairPath + "/preview", order, operation).with(writer()), repair)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.rate").value("0.005"))
+        .andExpect(jsonPath("$.rate").value(HANDOVER_RATE))
         .andExpect(jsonPath("$.actualFee").value("1500"))
+        .andExpect(jsonPath("$.feeFunding").value("DEPOSITOR"))
+        .andExpect(jsonPath("$.orderSourceCharge").value("300000"))
         .andExpect(jsonPath("$.bank.disposition").value("PENDING"))
-        .andExpect(jsonPath("$.bank.bankSourceDebit").value("301500"));
-    perform(
-            post(MONEY + "/operations/{operation}/bank-replacement", order, operation)
-                .with(writer()),
-            repair)
+        .andExpect(jsonPath("$.bank.bankSourceDebit").value("0"));
+    perform(post(repairPath, order, operation).with(writer()), repair)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("WAITING"))
         .andExpect(jsonPath("$.linkedRevision").value(2));
-    perform(
-            post(MONEY + "/operations/{operation}/bank-replacement", order, operation)
-                .with(writer()),
-            repair)
+    perform(post(repairPath, order, operation).with(writer()), repair)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.linkedRevision").value(2));
     perform(
-            post(MONEY + "/operations/{operation}/bank-replacement", order, operation)
-                .with(writer()),
-            Map.of(
-                "revision", 1,
-                "amount", "300000",
-                "justification", "Handover to named requester"))
+            post(repairPath, order, operation).with(writer()),
+            Map.of("revision", 1, "amount", "250000"))
         .andExpect(status().isConflict());
-    JsonNode old = ownRequestOfType("WITHDRAWAL", "REJECTED");
-    JsonNode replacement = ownRequestOfType("WITHDRAWAL", "PENDING");
+    JsonNode old = ownRequestOfType("DEPOSIT", "REJECTED");
+    JsonNode replacement = ownRequestOfType("DEPOSIT", "PENDING");
     assertThat(old.path("id").asString()).isEqualTo(original.path("id").asString());
     assertThat(old.path("amount").asInt()).isEqualTo(500000);
     assertThat(replacement.path("id").asString()).isNotEqualTo(old.path("id").asString());
@@ -1899,11 +1996,130 @@ class JobOrderLinkedBankIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("POSTED"))
         .andExpect(jsonPath("$.amount").value("300000"))
-        .andExpect(jsonPath("$.fee").value("1500"));
-    assertFigures(order, "298500", "300000", "1500", "IN_PROGRESS");
-    assertThat(accountBookingCount(wrongAccount, Actor.MANAGEMENT)).isEqualTo(wrongBookings);
-    assertThat(accountBookingCount(correctAccount, Actor.MANAGEMENT))
-        .isEqualTo(correctBookings + 1);
+        .andExpect(jsonPath("$.fee").value("0"));
+    assertFigures(order, "300000", "300000", "0", "IN_PROGRESS");
+    assertThat(accountBookingCount(designatedAccount, Actor.MANAGEMENT))
+        .isEqualTo(designatedBookings + 1);
+  }
+
+  @Test
+  void designatedAccountReturnsItsPersonalReceiptOntoAnOrderAccountPosition() throws Exception {
+    setFeeRate(HANDOVER_RATE);
+    UUID order = createOrder("400000");
+    UUID designatedAccount = world.account(Account.CARTEL);
+    UUID collection = world.account(Account.OWN_ORG_UNIT);
+    fundHolder(order, "600000");
+    String designation = designateBankRequester(order, designatedAccount);
+    perform(
+            post(MONEY + "/movements", order).with(writer()),
+            handoverDeposit(order, UUID.randomUUID(), designation, "400000"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("WAITING"));
+    confirm(ownRequestOfType("DEPOSIT"), Actor.MANAGEMENT, world.holder(Holder.MANAGEMENT_HOLDER))
+        .andExpect(status().isOk());
+    assertFigures(order, "200000", "400000", "0", "COMPLETED");
+    long designatedBalance = accountBalance(designatedAccount);
+    long collectionBalance = accountBalance(collection);
+
+    UUID operation = UUID.randomUUID();
+    Map<String, ?> personalReturn =
+        personalReceiptReturn(
+            operation,
+            designation,
+            response(money(order).andExpect(status().isOk())).path("targetVersion").asLong(),
+            accountProvisionVersion(order, collection),
+            "100000",
+            Map.of(
+                "type",
+                "TRANSFER",
+                "accountOnly",
+                true,
+                "targetAccountId",
+                collection,
+                "justification",
+                "Return the requester's receipt"));
+    perform(post(MONEY + "/movements/settlement/preview", order).with(writer()), personalReturn)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.fee").value("0"))
+        .andExpect(jsonPath("$.sourceAfter").value("300000"))
+        .andExpect(jsonPath("$.shortfall").value("0"))
+        .andExpect(jsonPath("$.destinationAfter").value("100000"))
+        .andExpect(jsonPath("$.reopens").value(true))
+        .andExpect(jsonPath("$.bank.disposition").value("PENDING"))
+        .andExpect(jsonPath("$.bank.actualFee").value("0"))
+        .andExpect(jsonPath("$.bank.feeFunding").value("NONE"))
+        .andExpect(jsonPath("$.bank.bankSourceDebit").value("100000"));
+    perform(post(MONEY + "/movements/settlement", order).with(writer()), personalReturn)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("WAITING"));
+    assertFigures(order, "200000", "400000", "0", "COMPLETED");
+
+    UUID transaction = confirmAccountTransfer();
+    assertAccountOnlyPosting(transaction);
+    outcome(order, operation)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("POSTED"));
+    // The holder keeps its 200000; the order position holds the 100000 returned.
+    assertFigures(order, "300000", "300000", "0", "IN_PROGRESS");
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.returnableRecipientIds[0]").value(designation))
+        .andExpect(jsonPath("$.accountHoldings[0].availableAmount").value("100000"));
+    assertThat(accountBalance(designatedAccount)).isEqualTo(designatedBalance - 100000);
+    assertThat(accountBalance(collection)).isEqualTo(collectionBalance + 100000);
+
+    perform(
+            post("/api/v1/bank/transactions/{id}/reversal", transaction).with(as(Actor.MANAGEMENT)),
+            Map.of())
+        .andExpect(status().isCreated());
+    assertFigures(order, "200000", "400000", "0", "COMPLETED");
+    assertThat(accountBalance(designatedAccount)).isEqualTo(designatedBalance);
+    assertThat(accountBalance(collection)).isEqualTo(collectionBalance);
+  }
+
+  private void fundHolder(UUID order, String amount) throws Exception {
+    provide(
+            order,
+            Map.of(
+                "operationId",
+                UUID.randomUUID(),
+                "amount",
+                amount,
+                "holderVersion",
+                0,
+                "holderUserId",
+                world.user(Actor.EMPLOYEE_DEPOSIT),
+                "bankHandling",
+                false))
+        .andExpect(status().isOk());
+  }
+
+  private Map<String, Object> handoverDeposit(
+      UUID order, UUID operation, String recipient, String amount) throws Exception {
+    JsonNode money = response(money(order).andExpect(status().isOk()));
+    JsonNode holder = money.path("holders").path(0);
+    return new HashMap<>(
+        Map.of(
+            "operationId",
+            operation,
+            "kind",
+            "HANDOVER",
+            "sourceHolderId",
+            holder.path("id").asString(),
+            "sourceVersion",
+            holder.path("version").asLong(),
+            "targetVersion",
+            money.path("targetVersion").asLong(),
+            "recipientId",
+            recipient,
+            "amount",
+            amount,
+            "rate",
+            HANDOVER_RATE,
+            "bankHandling",
+            true,
+            "bank",
+            HANDOVER_DEPOSIT));
   }
 
   private Map<String, ?> withdrawal(UUID account, UUID custodian) {
@@ -1920,10 +2136,23 @@ class JobOrderLinkedBankIntegrationTest {
         "Handover to named requester");
   }
 
+  private static Map<String, ?> custodianTransfer(
+      UUID source, UUID target, UUID custodian, boolean reported) {
+    return Map.of(
+        "type", "TRANSFER",
+        "accountId", source,
+        "custodianId", custodian,
+        "targetAccountId", target,
+        "targetCustodianId", custodian,
+        "paymentReported", reported,
+        "justification", "Handover to requester account");
+  }
+
   private void assertReleaseRefused(UUID order) throws Exception {
     JsonNode holder = response(money(order).andExpect(status().isOk())).path("holders").path(0);
+    // The handover deposit binds 500000 of the 600000 held; its order fee is 0.
     assertThat(holder.path("amount").asString()).isEqualTo("600000");
-    assertThat(holder.path("availableAmount").asString()).isEqualTo("97500");
+    assertThat(holder.path("availableAmount").asString()).isEqualTo("100000");
     perform(
             post(MONEY + "/movements/settlement", order).with(writer()),
             Map.of(
@@ -1936,12 +2165,24 @@ class JobOrderLinkedBankIntegrationTest {
                 "sourceVersion",
                 holder.path("version").asLong(),
                 "amount",
-                "100000",
+                "200000",
                 "rate",
                 "0",
                 "bankHandling",
                 false))
         .andExpect(status().isConflict());
+  }
+
+  private ResultActions performInEnglish(MockHttpServletRequestBuilder request, Map<String, ?> body)
+      throws Exception {
+    return perform(request.locale(Locale.ENGLISH), body);
+  }
+
+  private static ResultMatcher refusedAsInvalidTerms() {
+    return result -> {
+      status().isBadRequest().match(result);
+      jsonPath("$.detail").value(TERMS_INVALID).match(result);
+    };
   }
 
   private void setFeeRate(String rate) {
@@ -1985,57 +2226,6 @@ class JobOrderLinkedBankIntegrationTest {
       committedOrder = id;
     }
     return id;
-  }
-
-  private Map<String, ?> authorisation(
-      UUID operation, UUID account, UUID custodian, String amount) {
-    return Map.of(
-        "operationId",
-        operation,
-        "amount",
-        amount,
-        "bankHandling",
-        true,
-        "holderVersion",
-        0,
-        "holderUserId",
-        world.user(Actor.EMPLOYEE_DEPOSIT),
-        "bank",
-        Map.of(
-            "type",
-            "AUTHORISATION",
-            "accountId",
-            account,
-            "custodianId",
-            custodian,
-            "justification",
-            "Provide order funds"));
-  }
-
-  private Map<String, ?> deposit(UUID operation, UUID account, UUID custodian, String amount) {
-    return Map.of(
-        "operationId",
-        operation,
-        "amount",
-        amount,
-        "bankHandling",
-        true,
-        "holderVersion",
-        0,
-        "holderUserId",
-        world.user(Actor.MANAGEMENT),
-        "bank",
-        Map.of(
-            "type",
-            "DEPOSIT",
-            "accountId",
-            account,
-            "custodianId",
-            custodian,
-            "counterpartyName",
-            "Actual accountless depositor",
-            "paymentReported",
-            true));
   }
 
   private ResultActions provide(UUID order, Map<String, ?> terms) throws Exception {
@@ -2082,10 +2272,6 @@ class JobOrderLinkedBankIntegrationTest {
       }
     }
     return linked;
-  }
-
-  private ResultActions confirm(JsonNode request, UUID custodian) throws Exception {
-    return confirm(request, Actor.EMPLOYEE_WITHDRAW, custodian);
   }
 
   private ResultActions confirm(JsonNode request, Actor actor, UUID custodian) throws Exception {

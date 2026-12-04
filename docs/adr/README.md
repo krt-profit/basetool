@@ -504,3 +504,4 @@ either end.
 | [0435](0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md) | An order-account payout leaves the custodian to Bank staff | Accepted |
 | [0436](0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md) | A plugin marker only Maven Central holds is read through the mirror | Accepted |
 | [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |
+| [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |

@@ -277,12 +277,24 @@ class JobOrderLinkedMoneyAttempt {
   }
 
   /**
-   * Tells whether the attempt's Bank request names order account positions and no custodian.
+   * Names the order account position the attempt books on: the position it pays from, or the one a
+   * deposit or return into the order credits.
    *
-   * @return whether the attempt books on or into an order account position
+   * @return the position, or {@code null} for an attempt that only moves personal holdings
+   */
+  @Nullable
+  UUID accountPositionId() {
+    return accountHoldingId != null ? accountHoldingId : destinationAccountHoldingId;
+  }
+
+  /**
+   * Tells whether the attempt's Bank request names no custodian: it books between Bank accounts, or
+   * the confirming Bank employee selects the custodian who pays or receives the money.
+   *
+   * @return whether the attempt was submitted as an account-only Bank selection
    */
   boolean accountOnly() {
-    return accountHoldingId != null || depositsIntoAccount();
+    return bankCustodianId == null;
   }
 
   @Nullable
@@ -320,13 +332,13 @@ class JobOrderLinkedMoneyAttempt {
   }
 
   /**
-   * Tells whether the Bank custodian pays this attempt only once Bank staff confirm it: a payout
-   * from an order account position, whose custodian the confirming employee selects (ADR-0435).
+   * Tells whether the Bank custodian pays this attempt only once Bank staff confirm it: a
+   * withdrawal whose custodian the confirming employee selects (ADR-0435, ADR-0438).
    *
    * @return whether no game payment precedes the Bank decision
    */
   boolean paidAtConfirmation() {
-    return accountHoldingId != null && bankType == JobOrderBankSelection.Type.WITHDRAWAL;
+    return bankType == JobOrderBankSelection.Type.WITHDRAWAL && accountOnly();
   }
 
   /**

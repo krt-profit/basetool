@@ -73,7 +73,7 @@ public interface BankLinkedAccountOptions {
    * @param designation visible accounts that can be designated
    * @param withdrawal accounts with a permitted withdrawal route
    * @param transfer accounts with a permitted transfer route
-   * @param custodians selectable registered custody actors
+   * @param custodians registered custody actors Bank staff may name, empty for everyone else
    */
   record Options(
       List<Account> collection,

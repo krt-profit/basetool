@@ -86,14 +86,22 @@ public class JobOrderMoneyBankAccountQueries {
         refs(choices.withdrawal(), revisions),
         active ? refs(choices.transfer(), Map.of()) : List.of(),
         choices.custodians(),
-        unitWriter ? personalReturnAccounts(orderId, choices.withdrawal()) : Map.of());
+        unitWriter ? personalReturnAccounts(orderId, choices.transfer()) : Map.of());
   }
 
-  private Map<UUID, UUID> personalReturnAccounts(UUID orderId, List<AccountRef> withdrawal) {
-    if (withdrawal.isEmpty()) {
+  /**
+   * Maps each requester designation whose Bank account can transfer a personal receipt back to that
+   * account (REQ-ORDERS-069, ADR-0438).
+   *
+   * @param orderId the order
+   * @param transfer the accounts the caller may book or request a transfer from
+   * @return the designation's Bank account by designation, for designations with a receipt left
+   */
+  private Map<UUID, UUID> personalReturnAccounts(UUID orderId, List<AccountRef> transfer) {
+    if (transfer.isEmpty()) {
       return Map.of();
     }
-    var admitted = withdrawal.stream().map(AccountRef::id).collect(Collectors.toUnmodifiableSet());
+    var admitted = transfer.stream().map(AccountRef::id).collect(Collectors.toUnmodifiableSet());
     var eligible =
         designations.findAllByOrderIdAndBankAccountIdInAndCorrectedIntoIdIsNull(orderId, admitted);
     if (eligible.isEmpty()) {

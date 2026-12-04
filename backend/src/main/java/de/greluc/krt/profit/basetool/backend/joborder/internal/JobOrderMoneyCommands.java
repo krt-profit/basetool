@@ -68,7 +68,7 @@ public class JobOrderMoneyCommands {
    */
   public Optional<JobOrderMoneyOutcome> provide(UUID orderId, ProvideJobOrderMoneyDto dto) {
     var bank = dto.bank();
-    if (bank != null && Boolean.TRUE.equals(bank.accountOnly())) {
+    if (bank != null && JobOrderLinkedPaymentTerms.providesOntoAccount(bank)) {
       return accountCommands.provide(orderId, dto, bank);
     }
     BigDecimal amount = WholeAuec.positive(dto.amount());
@@ -103,7 +103,7 @@ public class JobOrderMoneyCommands {
     if (!order.getStatus().isActive()) {
       throw new BusinessConflictException("orders.money.provision.inactive");
     }
-    if (bank != null && Boolean.TRUE.equals(bank.accountOnly())) {
+    if (bank != null && JobOrderLinkedPaymentTerms.providesOntoAccount(bank)) {
       return accountCommands.previewProvision(order, dto, bank);
     }
     final UUID actor = requireActor();

@@ -1617,8 +1617,10 @@ table and pagination share one list panel.
 > same basis. Historical correction uses its historical basis; a genuinely new payment uses its
 > new applicable rate. There is no user-entered fee/rate override. HOLDER_TRANSFER retains
 > REQ-BANK-031's KRT funding. A linked withdrawal from an account whose paying custodian staff
-> select at confirmation is KRT-funded the same way: the account is debited the principal, the
-> custodian the principal plus fee and the KRT account the fee (ADR-0435).
+> select at confirmation records its fee bearer with the submitted attempt. An Order-account payout
+> is KRT-funded the same way: the account is debited the principal, the custodian the principal
+> plus fee and the KRT account the fee (ADR-0435). A new Order provision paid out of an account
+> leaves the fee with that account, which is debited principal plus fee (ADR-0438).
 >
 > A true same-player purpose change without a game transfer is also fee-free when represented as a
 > linked withdrawal. Debit principal only from account/custody and retain debit permissions and
@@ -1632,6 +1634,7 @@ table and pagination share one list panel.
 - [ ] Genuine same-player no-transfer withdrawal charges zero and retains account authority/approvals.
 - [ ] KRT reconciliation, order-funded costs and unrelated fee-inclusive modes retain distinct semantics.
 - [x] A linked account withdrawal with a staff-selected custodian debits the account only the principal and the KRT account the fee.
+- [x] A linked account withdrawal whose account bears the fee debits that account principal and fee, in the quote and at confirmation, and charges the KRT account nothing.
 
 Star Citizen charges an in-game fee on every aUEC transfer a holder actively initiates, so the
 bank factors that fee in wherever a holder physically sends money — and **only** there — so the
@@ -3379,8 +3382,12 @@ requires an active registered custodian and records the usual account and custod
 A linked withdrawal from an Order account holding enters the queue the same way: it names the
 actual payee but no custodian, and it always waits for a confirming employee, also when the
 applicant could book directly. That employee selects the paying active registered custodian, who
-must not be the payee. The KRT account bears the fee (REQ-BANK-033) and its coverage is checked
-with the account's at confirmation.
+must not be the payee. The submitted payment names the fee bearer: for an Order-account payout
+the KRT account bears the fee and its coverage is checked with the account's at confirmation; for
+a new Order provision the funding account bears principal and fee (REQ-BANK-033, ADR-0438).
+Only Bank staff name a custodian in a new linked submission; for anyone else the Bank refuses it
+(403), and the linked account options offer custodians to Bank staff only. A replacement by anyone
+else keeps the effect and the custodians of the failed request it replaces.
 A linked account-only transfer checks source coverage and records a zero-fee debit and credit
 between active accounts. Custody totals remain unchanged. Account-only authorisation applies
 the same debit controls and records the authorising actor and account.
@@ -3390,6 +3397,7 @@ the same debit controls and records the authorising actor and account.
 - [ ] The internal contract covers approved actions/accounts/outcomes with opaque linkage and actual parties, without foreign aggregates.
 - [ ] Duplicate/replacement attempts cannot create a second effective Bank posting or logical payment.
 - [x] A linked Order-account withdrawal waits for the confirmer's custodian, refuses the payee and inactive custodians, and keeps four-eyes for staff applicants.
+- [x] A new linked submission naming a custodian is refused without Bank staff authority, and the linked custodian options are empty for non-staff callers.
 
 A purchasing request carries `purpose_kind` (`PURCHASING_DEAL`) and
 `purpose_ref` (an id the bank never reads), both or neither (a check constraint). They are set only
@@ -3410,9 +3418,11 @@ staff queue shows a chip for the kind. The booked transaction is reached through
 `BankLinkedPaymentsIntegrationTest` (account withdrawals) · **Code:**
 `bank/api/PurposeBoundRequests`, `bank/internal/BankPurposeBoundRequestsService`,
 `bank/internal/OrgUnitBankRequestService#raisePurposeBoundRequest`, `V287__bank_booking_request_purpose.sql`,
-`bank/internal/BankLinkedBookings`, `V479__allow_linked_withdrawals_with_confirmer_custodian.sql`
+`bank/internal/BankLinkedBookings`, `V479__allow_linked_withdrawals_with_confirmer_custodian.sql`,
+`V482__record_the_fee_bearer_of_linked_account_payouts.sql`
 · **ADR:** [ADR-0254](../adr/0254-a-bank-booking-request-may-carry-an-opaque-purpose.md),
-[ADR-0435](../adr/0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md)
+[ADR-0435](../adr/0435-an-order-account-payout-leaves-the-custodian-to-bank-staff.md),
+[ADR-0438](../adr/0438-personal-holders-reach-the-bank-only-through-accounts.md)
 
 ### REQ-BANK-063 — Purpose observer
 

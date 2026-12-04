@@ -21,7 +21,8 @@
  * Regression tests for the order money editors' Bank account choice (REQ-ORDERS-067): an editor that
  * opens suggests the responsible unit's first account, also when a live refresh of the money
  * section reloads the accounts before the opening read answers, and never replaces a choice the
- * member made.
+ * member made. A transfer never offers the account it leaves, and a provision payout names its
+ * custodian only where the Bank lists custodians to its staff (ADR-0438).
  */
 
 import assert from 'node:assert/strict';
@@ -32,15 +33,37 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'const krtFetch = { getJson(url) { return __bank.read(url); } };',
     '/js/joborder/orders-money-holders.js': [
         'function setMoneyOptions(select, rows) { select.setOptions(rows.map(({ id }) => id)); }',
-        'function bindMoneyPartyChoice() { return {}; }',
+        'function bindMoneyPartyChoice() { return { setEnabled() {}, clear() {} }; }',
         'function orderMoneyProjection() { return null; }',
     ].join('\n'),
-    '/js/joborder/orders-money-movement-parties.js': 'function showMovementField() {}',
+    '/js/joborder/orders-money-movement-parties.js':
+        'function showMovementField(input, enabled) { input.shown = enabled; }',
 };
+
+/** An element carrying the state the module writes: visibility, value and enablement. */
+class FakeElement {
+    constructor() {
+        this.hidden = true;
+        this.disabled = false;
+        this.shown = false;
+        this.value = '';
+    }
+
+    closest() {
+        return null;
+    }
+
+    querySelectorAll() {
+        return [];
+    }
+}
 
 /** A select that, like the browser's, keeps a value only when one of its options carries it. */
 class FakeSelect {
     constructor() {
+        this.hidden = true;
+        this.disabled = false;
+        this.shown = false;
         this.options = [''];
         this.current = '';
         this.listeners = {};
@@ -81,29 +104,73 @@ class FakeSelect {
  *
  * @returns {object} the bound account choice, its select and the pending reads
  */
-function load() {
+function context() {
     /** @type {{ url: string, settle: (accounts: object) => void }[]} */
     const reads = [];
-    const context = vm.createContext({
+    const sandbox = vm.createContext({
         __bank: {
             read: (url) =>
                 new Promise((resolve) => {
                     reads.push({ url, settle: resolve });
                 }),
         },
-        HTMLElement: class {},
+        HTMLElement: FakeElement,
+        HTMLInputElement: FakeElement,
         HTMLSelectElement: FakeSelect,
+        HTMLTextAreaElement: FakeElement,
         Error,
     });
-    vm.runInContext(flattenModule('joborder/orders-money-bank.js', STUBS), context);
+    vm.runInContext(flattenModule('joborder/orders-money-bank.js', STUBS), sandbox);
+    return { sandbox, reads };
+}
+
+/**
+ * Binds one account choice over a fake transport.
+ *
+ * @param {() => string | undefined} [excluded] the account a transfer leaves
+ * @returns {object} the bound account choice, its select and the pending reads
+ */
+function load(excluded) {
+    const { sandbox, reads } = context();
     const select = new FakeSelect();
-    const choice = context.bindBankAccounts(
+    const choice = sandbox.bindBankAccounts(
         '/orders/o-1/money',
         select,
         () => 'collection',
         () => {},
+        excluded,
     );
     return { choice, select, reads };
+}
+
+/**
+ * Binds the provision editor's Bank fields with the Bank choice switched on.
+ *
+ * @returns {object} the binding, its controls and the pending reads
+ */
+function loadProvision() {
+    const { sandbox, reads } = context();
+    const mode = new FakeElement();
+    const useBank = Object.assign(new FakeElement(), { checked: true, closest: () => mode });
+    const payoutHint = new FakeElement();
+    const controls = {
+        bankPurpose: Object.assign(new FakeSelect(), { current: 'WITHDRAWAL' }),
+        bankAccountId: new FakeSelect(),
+        bankDepositor: new FakeSelect(),
+        bankPayer: new FakeSelect(),
+        bankCustodian: new FakeSelect(),
+        bankJustification: new FakeElement(),
+    };
+    const marked = {
+        '[data-money-use-bank]': useBank,
+        '[data-money-provision-payout-hint]': payoutHint,
+    };
+    const form = {
+        elements: { namedItem: (name) => controls[name] },
+        querySelector: (selector) => marked[selector] || null,
+    };
+    const provision = sandbox.bindBankProvision(form, { dataset: { orderId: 'o-1' } }, () => {});
+    return { provision, reads, payoutHint, ...controls };
 }
 
 /** The accounts the order's money route offers: the responsible unit's first, then another. */
@@ -173,6 +240,74 @@ await test('a live refresh after the member cleared the choice suggests nothing'
     await refreshed;
 
     assert.equal(select.value, '');
+});
+
+await test('a transfer never offers the account it leaves', async () => {
+    const { choice, select, reads } = load(() => 'unit-account');
+    const opened = choice.load('', true);
+    reads[0].settle(ACCOUNTS);
+    await opened;
+
+    assert.deepEqual(select.options, ['', 'other']);
+    assert.equal(select.value, 'other');
+});
+
+await test('the return accounts the order offers are taken as they are', async () => {
+    const { choice, reads } = load();
+    const opened = choice.load();
+    reads[0].settle({ ...ACCOUNTS, personalReturnAccounts: { 'r-account': 'designated' } });
+    await opened;
+
+    assert.equal(choice.personalReturnAccount('r-account'), 'designated');
+});
+
+const PAYOUT_ACCOUNTS = { withdrawal: [{ id: 'funding', name: 'Funding', version: 0 }] };
+
+await test('a provision payout without listed custodians leaves the custodian to the Bank', async () => {
+    const { provision, reads, payoutHint, bankAccountId, bankCustodian } = loadProvision();
+    const opened = provision.refresh();
+    reads[0].settle({ ...PAYOUT_ACCOUNTS, custodians: [] });
+    await opened;
+    bankAccountId.pick('funding');
+    provision.sync();
+
+    assert.equal(bankCustodian.shown, false);
+    assert.equal(payoutHint.hidden, false);
+    assert.deepEqual(JSON.parse(JSON.stringify(provision.selection())), {
+        bankHandling: true,
+        bank: {
+            accountId: 'funding',
+            type: 'WITHDRAWAL',
+            accountOnly: true,
+            paymentReported: true,
+        },
+    });
+});
+
+await test('a provision payout by Bank staff names the paying custodian', async () => {
+    const { provision, reads, payoutHint, bankAccountId, bankCustodian } = loadProvision();
+    const opened = provision.refresh();
+    reads[0].settle({
+        ...PAYOUT_ACCOUNTS,
+        custodians: [{ id: 'c-staff', name: 'Staff', userId: 'u-staff' }],
+    });
+    await opened;
+    bankAccountId.pick('funding');
+    provision.sync();
+
+    assert.equal(bankCustodian.shown, true);
+    assert.equal(payoutHint.hidden, true);
+    assert.equal(provision.selection(), null);
+    bankCustodian.pick('c-staff');
+    assert.deepEqual(JSON.parse(JSON.stringify(provision.selection())), {
+        bankHandling: true,
+        bank: {
+            accountId: 'funding',
+            type: 'WITHDRAWAL',
+            custodianId: 'c-staff',
+            paymentReported: true,
+        },
+    });
 });
 
 if (failures) {

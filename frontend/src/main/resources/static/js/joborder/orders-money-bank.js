@@ -73,9 +73,15 @@ export function bindBankMode(form) {
  * @param {HTMLSelectElement} select the account control
  * @param {() => Exclude<keyof BankAccounts, 'custodians' | 'personalReturnAccounts'>} purpose the current purpose
  * @param {() => void} onChange the editor's draft refresh
- * @param {() => string | undefined} [fixedAccount] the source fixed by the selected designation
+ * @param {() => string | undefined} [excludedAccount] the account a transfer leaves, which cannot also receive it
  */
-export function bindBankAccounts(url, select, purpose, onChange, fixedAccount = () => undefined) {
+export function bindBankAccounts(
+    url,
+    select,
+    purpose,
+    onChange,
+    excludedAccount = () => undefined,
+) {
     const group = select.closest('.form-group');
     const problem = group?.querySelector('[data-money-bank-account-error]');
     /** @type {BankAccounts} */
@@ -89,8 +95,8 @@ export function bindBankAccounts(url, select, purpose, onChange, fixedAccount = 
 
     const eligibleAccounts = () => {
         const rows = accounts[purpose()] || [];
-        const fixed = fixedAccount();
-        return fixed ? rows.filter(({ id }) => id === fixed) : rows;
+        const excluded = excludedAccount();
+        return excluded ? rows.filter(({ id }) => id !== excluded) : rows;
     };
 
     const sync = () => {
@@ -100,9 +106,7 @@ export function bindBankAccounts(url, select, purpose, onChange, fixedAccount = 
             select,
             rows.flatMap(({ id, name }) => (id && name ? [{ id, label: name }] : [])),
         );
-        const fixed = fixedAccount();
-        if (fixed && rows.some(({ id }) => id === fixed)) select.value = fixed;
-        else if (desired && rows.some(({ id }) => id === desired)) select.value = desired;
+        if (desired && rows.some(({ id }) => id === desired)) select.value = desired;
         else if (suggest && !current && rows[0]?.id) select.value = rows[0].id;
     };
 
@@ -134,12 +138,7 @@ export function bindBankAccounts(url, select, purpose, onChange, fixedAccount = 
             const result = await krtFetch.getJson(`${url}/bank-accounts`);
             if (request !== generation) return;
             accounts = result || emptyAccounts;
-            const withdrawableIds = new Set((accounts.withdrawal || []).map(({ id }) => id));
-            personalReturnAccounts = Object.fromEntries(
-                Object.entries(accounts.personalReturnAccounts || {}).filter(([, id]) =>
-                    withdrawableIds.has(id),
-                ),
-            );
+            personalReturnAccounts = accounts.personalReturnAccounts || {};
         } catch (error) {
             if (request !== generation) return;
             accounts = emptyAccounts;
@@ -191,13 +190,15 @@ export function bindBankProvision(form, root, onChange) {
     const payerMode = form.elements.namedItem('bankPayer');
     const custodian = form.elements.namedItem('bankCustodian');
     const justification = form.elements.namedItem('bankJustification');
+    const payoutHint = form.querySelector('[data-money-provision-payout-hint]');
     if (
         !(purpose instanceof HTMLSelectElement) ||
         !(account instanceof HTMLSelectElement) ||
         !(depositor instanceof HTMLSelectElement) ||
         !(payerMode instanceof HTMLSelectElement) ||
         !(custodian instanceof HTMLSelectElement) ||
-        !(justification instanceof HTMLTextAreaElement)
+        !(justification instanceof HTMLTextAreaElement) ||
+        !(payoutHint instanceof HTMLElement)
     ) {
         throw new Error('The Bank provision fields are missing');
     }
@@ -217,6 +218,9 @@ export function bindBankProvision(form, root, onChange) {
 
     let desiredCustodian = '';
     const canNamePayer = () => orderMoneyProjection()?.dataset.canProvideOnBehalf === 'true';
+    // The Bank lists custodians only to its staff; everyone else leaves the paying custodian to
+    // the confirming employee (ADR-0438).
+    const namesCustodian = () => accounts.custodians().length > 0;
     const sync = () => {
         const enabled = mode.enabled();
         setMoneyOptions(
@@ -231,7 +235,8 @@ export function bindBankProvision(form, root, onChange) {
         ) {
             custodian.value = desiredCustodian;
         }
-        showMovementField(custodian, enabled && withdrawal());
+        showMovementField(custodian, enabled && withdrawal() && namesCustodian());
+        payoutHint.hidden = !(enabled && withdrawal() && !accounts.loading() && !namesCustodian());
         form.querySelector('[data-money-bank-free-note]')?.toggleAttribute('hidden', enabled);
         showMovementField(purpose, enabled);
         showMovementField(account, enabled);
@@ -275,19 +280,19 @@ export function bindBankProvision(form, root, onChange) {
                 type: withdrawal() ? 'WITHDRAWAL' : deposit() ? 'DEPOSIT' : 'AUTHORISATION',
             };
             if (withdrawal()) {
-                return custodian.value
-                    ? {
-                          bankHandling: true,
-                          bank: {
-                              ...common,
-                              ...(justification.value.trim()
-                                  ? { justification: justification.value.trim() }
-                                  : {}),
-                              custodianId: custodian.value,
-                              paymentReported: true,
-                          },
-                      }
-                    : null;
+                if (accounts.loading() || (namesCustodian() && !custodian.value)) return null;
+                const reason = justification.value.trim();
+                return {
+                    bankHandling: true,
+                    bank: {
+                        ...common,
+                        ...(reason ? { justification: reason } : {}),
+                        ...(namesCustodian()
+                            ? { custodianId: custodian.value }
+                            : { accountOnly: true }),
+                        paymentReported: true,
+                    },
+                };
             }
             if (payerMode.value === 'other' && !canNamePayer()) return null;
             const party =

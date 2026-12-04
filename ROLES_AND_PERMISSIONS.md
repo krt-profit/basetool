@@ -482,8 +482,10 @@ order require reopening. Permitted settlement and corrections preserve the cance
 linked participant can recover accepted outcomes under the current order read scope. An accepted
 monetary submission closes the administrator's hard-delete path. Either current unit writer can
 designate an active Bank account they are authorised to view. A current responsible writer
-may attribute approved existing Bank funds to the order's collection account. Bank staff
-confirm an actual deposit with its registered custodian. Account-only handover retains existing
+may attribute approved existing Bank funds to the order's collection account. Only Bank staff
+name a Bank custodian for an order's Bank effect: they confirm an actual deposit or payout with
+its registered custodian, and a new provision payout another member submits waits for their
+choice (ADR-0438). Account-only handover retains existing
 order and Bank rights and changes the two account balances. A Bank decision uses current Bank
 authority and can affect only its linked order attempt under valid responsibility. Order staff
 may recover or replace a failed request under the applicable money-action grants.

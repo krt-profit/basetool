@@ -88,10 +88,9 @@ class JobOrderMoneyMovementBasis {
     }
     if (destinationAccount != null) {
       if (bank == null
-          || bank.type() != JobOrderBankSelection.Type.TRANSFER
-          || !destinationAccount.equals(bank.targetAccountId())
-          || (terms.kind() == JobOrderMoneyKind.PURPOSE_HANDOVER)
-              == JobOrderLinkedPaymentTerms.reported(bank)) {
+          || terms.kind() != JobOrderMoneyKind.HANDOVER
+          || !JobOrderLinkedPaymentTerms.accountDeposit(bank)
+          || !destinationAccount.equals(bank.accountId())) {
         throw JobOrderLinkedPaymentTerms.invalid();
       }
     } else {
