@@ -1113,7 +1113,7 @@ scenario_mixed_release_past_grace_is_refused() {
   tmp="$(mktmp)"
   setup_host "${tmp}"
   write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
-  printf '%d\n' "$(($(date +%s) - 1000))" >"${T_STATE_DIR}/mixed-release.since"
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${MARKER}" >"${T_STATE_DIR}/mixed-release.since"
   mapfile -t fake < <(converged_env)
   run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
   assert_exit 1 "$rc" "a mixed release past the grace fails the deploy"
@@ -1131,6 +1131,39 @@ scenario_mixed_release_past_grace_is_refused() {
     record 1 "a mixed release is not recorded as a bad target, so the next tick retries without backoff"
   fi
   rm -rf "${tmp}"
+}
+
+check_stale_mixed_sighting_restarts_the_grace() {
+  local label="$1" sighting="$2" tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  printf '%s\n' "${sighting}" >"${T_STATE_DIR}/mixed-release.since"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
+  assert_exit 0 "$rc" "${label}: the mixed set is waited out, not refused"
+  assert_contains "waiting for it to finish (0s/" "${label}: the grace starts at this sighting"
+  assert_no_apply "${label}: the stack is not recreated for a mixed release"
+  if grep -q 'basetool_deploy_last_failure_timestamp [1-9]' "${T_STATE_DIR}/textfile/deploy.prom" 2>/dev/null; then
+    record 0 "${label}: no deploy failure is stamped"
+  else
+    record 1 "${label}: no deploy failure is stamped"
+  fi
+  if grep -qF " ${MARKER}" "${T_STATE_DIR}/mixed-release.since"; then
+    record 1 "${label}: the record now names the current target set"
+  else
+    record 0 "${label}: the record now names the current target set"
+  fi
+  rm -rf "${tmp}"
+}
+
+scenario_mixed_sighting_of_another_set_restarts_the_grace() {
+  echo "Scenario: a mixed sighting recorded for another target set does not count toward the grace"
+  local hours_ago
+  hours_ago="$(($(date +%s) - 9 * 3600))"
+  check_stale_mixed_sighting_restarts_the_grace "another mixed set" \
+    "${hours_ago} sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|sha256:config-old|${DIG_KCSPI}"
+  check_stale_mixed_sighting_restarts_the_grace "a record that names no set" "${hours_ago}"
 }
 
 scenario_one_release_clears_the_mixed_sighting() {
@@ -1460,6 +1493,7 @@ scenario_signature_verified_on_apply
 scenario_signature_failure_aborts
 scenario_mixed_release_is_waited_out
 scenario_mixed_release_past_grace_is_refused
+scenario_mixed_sighting_of_another_set_restarts_the_grace
 scenario_one_release_clears_the_mixed_sighting
 scenario_missing_revision_label_is_refused
 scenario_one_release_deploys

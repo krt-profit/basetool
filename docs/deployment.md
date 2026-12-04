@@ -718,8 +718,9 @@ The host enforces the same on its side: `deploy.sh` refuses a target set whose i
 different commits (or lack the label) and the next timer tick retries, so a promotion that is half done
 never reaches the stack. A tick that lands while `promote` is still moving the five tags sees such a
 set; it logs `is not one release yet … waiting`, applies nothing and does **not** count as a failed
-deploy. Only a set that stays mixed past `BASETOOL_MIXED_RELEASE_GRACE` (900 s) fails and raises
-`DeployFailed` — then the promotion was interrupted. A missing label fails at once. Break-glass:
+deploy. Only the same mixed set standing past `BASETOOL_MIXED_RELEASE_GRACE` (900 s) fails and
+raises `DeployFailed` — then the promotion was interrupted; a different mixed set starts the grace
+anew. A missing label fails at once. Break-glass:
 `BASETOOL_REQUIRE_ONE_RELEASE=false`. If a promotion dies after re-tagging some artifacts, re-run
 `promote.yml` with the same version to finish it.
 

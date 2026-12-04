@@ -67,15 +67,18 @@ release_revision_problem() {
   return 0
 }
 
+# Prints how long this exact mixed target set has stood: the record is "<epoch> <EXPECTED_MARKER>",
+# and a record taken for any other set restarts the clock.
 mixed_release_waited_seconds() {
-  local now since=""
+  local now since="" seen_set=""
   now="$(date +%s)"
   if [[ -f "${MIXED_RELEASE_FILE}" ]]; then
-    read -r since _ <"${MIXED_RELEASE_FILE}" || true
+    read -r since seen_set _ <"${MIXED_RELEASE_FILE}" || true
   fi
-  if ! [[ "${since}" =~ ^[0-9]+$ ]] || ((10#${since} > now)); then
+  if [[ "${seen_set}" != "${EXPECTED_MARKER}" ]] \
+    || ! [[ "${since}" =~ ^[0-9]+$ ]] || ((10#${since} > now)); then
     since="${now}"
-    printf '%d\n' "${since}" >"${MIXED_RELEASE_FILE}"
+    printf '%d %s\n' "${since}" "${EXPECTED_MARKER}" >"${MIXED_RELEASE_FILE}"
   fi
   echo $((now - 10#${since}))
 }

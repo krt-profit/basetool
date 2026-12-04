@@ -2929,10 +2929,12 @@ resolve; an unresolvable one keeps its existing "no change this tick" behaviour.
 The single `promote` job still moves the five tags one after another, so a tick can land inside
 that window (about 30 s per promotion). Labels that **differ** are therefore first waited out as a
 promotion in progress: the tick applies nothing, exits 0 and stamps no failure, and
-`mixed-release.since` in the state directory records when the mixed set was first seen. Only a
-mixed set that outlasts `BASETOOL_MIXED_RELEASE_GRACE` (default 900 s) fails the deploy, because then
-a promotion was interrupted. A **missing** label is never waited out. One release removes the
-record.
+`mixed-release.since` in the state directory records when that set of digests was first seen,
+together with the set. Only the **same** mixed set outlasting `BASETOOL_MIXED_RELEASE_GRACE`
+(default 900 s) fails the deploy, because then a promotion was interrupted; a record taken for any
+other set restarts the clock, so a sighting left over from an earlier mix — one that ended on a
+tick that never reached the gate — never counts against a later promotion. A **missing** label is
+never waited out. One release removes the record.
 
 **Acceptance**
 
@@ -2942,9 +2944,11 @@ record.
   is missing, and leaves no `failed.digests` record.
 - [ ] Differing labels inside the grace exit 0 without a deploy-failure stamp; past the grace, and
   for a missing label at once, the tick exits non-zero and writes the deploy-failure metric.
+- [ ] The grace is measured per mixed set: a `mixed-release.since` record that names another set of
+  digests, or none, starts the grace anew at this tick.
 - [ ] `--check-only` reports the same refusal; `--reapply` is not gated (it re-applies the deployed set).
-- [ ] `scripts/deploy.test.sh` covers the wait, the refusal past the grace, missing label, success,
-  break-glass and check-only.
+- [ ] `scripts/deploy.test.sh` covers the wait, the refusal past the grace, the restart for another
+  set's record, missing label, success, break-glass and check-only.
 
 **Enforced by:** `.github/workflows/promote.yml` (`verify`, `same-revision`, `promote`) ·
 `.github/actions/retag-verified-digest` (`verify-only`) · `scripts/deploy.sh`
