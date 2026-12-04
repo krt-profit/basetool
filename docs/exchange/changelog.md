@@ -5,6 +5,17 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-04
 
+- **Clarified: a ship type's `name` keeps its manufacturer word.** `catalog/resolve` and the ship
+  change sets compare a `SHIP_TYPE` `name` with the type's full in-game name, such as
+  `Anvil Carrack`. Unlike the Basetool's hangar import they never drop the manufacturer word, so a
+  bare `Carrack` answers `ambiguous`; send the name as the game spells it
+  ([catalogue](resources/catalog.md)). No schema or behaviour changes.
+- **New: a change a client must act on is posted on its application issue first.** A new issuer or
+  sign-in endpoint, a minimum-version bump or an answer that changes for a request that succeeded
+  before is posted on the application issue of every client it concerns, an open application
+  included, before it reaches production, and the changelog's history is an Atom feed
+  ([versioning](versioning.md#where-changes-are-announced), [onboarding](onboarding.md)). No schema
+  changes.
 - **Clarified: a tombstone's `key` in the ship and loaner feeds.** In `GET /exchange/v1/me/ships`
   it is the `shipId` of the ship that is gone, in `GET /exchange/v1/me/loaners` the `loanerId` of
   the loaner that ended ([ships](resources/ships.md#reading-the-ships--get-exchangev1meships),

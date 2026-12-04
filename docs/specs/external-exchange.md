@@ -897,7 +897,7 @@ candidate, is cut to the 200 characters `item-ref` allows (REQ-XCH-026). Per cat
 | `BLUEPRINT` | the product key (the produced item's GUID, else the normalized output name), or a name key a client stored before its product moved to the GUID (deprecated) | `blueprint.scwiki_key` | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's `name_key` | the web import's chain: exact, alias, pack-tag strip, fuzzy |
 | `ITEM` | the item id, or the id of an item merged into it | `class_name` | Wiki or game-file UUID | UEX item id | `name_key` | exact, case-insensitive; listed items before retired ones; duplicates `ambiguous` |
 | `MATERIAL` | the material id, or the id of a material merged into it (REQ-DATA-046) | `scwiki_key` | Wiki or game-file UUID | UEX commodity id | `name_key` | exact, canonical (`MaterialNameCanonicalizer`), external alias, fuzzy — visible materials only |
-| `SHIP_TYPE` | the ship type id, or the id of a ship type merged into it (REQ-DATA-042) | `class_name`, else the `variantOf` group base | P4K GUID or Wiki UUID | UEX vehicle id, then the ADR-0307 alias | `name_key` | the hangar import's `ShipTypeMatcher` name stages; duplicates `ambiguous` |
+| `SHIP_TYPE` | the ship type id, or the id of a ship type merged into it (REQ-DATA-042) | `class_name`, else the `variantOf` group base | P4K GUID or Wiki UUID | UEX vehicle id, then the ADR-0307 alias | `name_key` | `ShipTypeMatcher#resolveName` on the full name, manufacturer word included: exact, normalised, token subsets; duplicates `ambiguous` |
 
 **A retired item counts only where no listed item matches.** Under every `ITEM` key but `bt` —
 `scRecord`, `scGuid`, `uexId`, `locKey` and `name` — an item the P4K import swept or hid
@@ -910,9 +910,13 @@ retired or not.
 Ship types resolve through `ShipTypeMatcher`, which the hangar import shares (REQ-P4K-032,
 [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md)):
 the P4K GUID (`ship_type.p4k_uuid`) or Wiki UUID and the class name first, then the UEX vehicle id
-and the curated class-name alias of ADR-0307, then the name as the last step. A step that finds
-several ship types answers `ambiguous` with at most ten `{bt, name}` candidates, never the first
-duplicate. A class name resolves to the ship type that carries exactly that class name; when none
+and the curated class-name alias of ADR-0307, then the name as the last step. The name step compares
+the full catalogue name, the in-game name that opens with the manufacturer word (REQ-HANGAR-019):
+exact ignoring case, then normalised, then by token subsets in both directions. It runs none of the
+hangar import's stages on the name without that word, so `Talon` stays `ambiguous` between
+`Esperia Talon` and `Esperia Talon Shrike`, which the import resolves to the first; `catalog.md`
+tells clients to send the name with its manufacturer word. A step that finds several ship types
+answers `ambiguous` with at most ten `{bt, name}` candidates, never the first duplicate. A class name resolves to the ship type that carries exactly that class name; when none
 does and the catalogue lists the class name as a variant (`ship_type_p4k_variant`, written by the
 P4K import from `variantOf`), it resolves to the ship type of its group base. Variants are never
 merged. Narrowing what `name` resolves is a behaviour change within `v1` that changes no schema;
@@ -952,6 +956,9 @@ gateway reports unknown request fields as `UNKNOWN_FIELD` warnings (WP 3.2).
   flight-ready, a hidden, a retired, a concept, a hidden concept and a not-in-game type, and an
   entry of another kind carries neither; the answer matches the published schema.
   *`ExchangeResolveControllerTest`, `ExchangeSchemasTest` (fixtures `resolve-response/*`).*
+- [x] The name step keeps the manufacturer word: a bare model name the hangar import resolves to one
+  ship type stays `ambiguous` between the types whose names contain it.
+  *`ShipTypeMatcherTest#theHangarImportMatchesACatalogueNameWithoutItsManufacturerWord`.*
 
 **Enforced by:** `ExchangeResolveCorpusTest`, `ExchangeResolveServiceTest`,
 `ExchangeResolveControllerTest`, `ExchangeStockWriteControllerTest`, `ShipTypeMatcherTest`,
@@ -2334,6 +2341,16 @@ cut: every item, material, ship-type and blueprint reference a read sends carrie
 blueprint its `guid`), which the resolver tries before the name, and missions, holders and org
 units are written by id or `ref`.
 
+**Every contract change is dated, and a change a client must act on is told to it first.**
+`docs/exchange/changelog.md` lists every contract change under the date it is merged; production
+receives it with a later release, and `versioning.md` names the file's Atom feed on GitHub. A change
+a client must act on — a new issuer or sign-in endpoint, a minimum-version bump, or an answer that
+changes for a request that succeeded before — is also posted on the application issue of every
+approved client it concerns and of every client whose application is open, before it reaches
+production and naming the release that brings it; in a security emergency the notice comes with
+the change. The approval comment names the production issuer the client pins, and the application
+template's issuer checkbox carries it.
+
 **The release baseline is mandatory in CI.** The *Fetch the previous release's exchange schemas*
 step of `ci.yml` copies the newest `vX.Y.Z` tag's v1 schemas to `ingest/build/exchange-baseline/`,
 which `ingest/build.gradle.kts` passes to the tests as `-Dexchange.baseline`. The step fails the job
@@ -2363,6 +2380,9 @@ reason to skip. A local build fetches no baseline, and the comparison skips.
   refused, a place with `LOCATION_UNKNOWN` and a method with `AMBIGUOUS`; an exact name wins.
   *`ExchangeStockWriteControllerTest`, `ExchangeRefineryOrderWriteControllerTest`,
   `ExchangeNamesTest`.*
+- [x] `docs/exchange/versioning.md` names the changelog, its Atom feed and the notice on the
+  application issue; `docs/exchange/onboarding.md` states that the approval comment names the
+  production issuer, and `.github/ISSUE_TEMPLATE/exchange-client-application.yml` carries it.
 
 > [!note] 2026-10-03 — `refinery-draft` requires at least one order
 > `refinery-draft.schema.json` gains `"minItems": 1` on `orders`, and the fixture
