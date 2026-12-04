@@ -322,7 +322,7 @@ an editable fee override.
 
 **Acceptance**
 
-- [ ] A later configured rate does not reprice a submitted coupled attempt or its ordinary retry.
+- [x] A later configured rate does not reprice a submitted coupled attempt or its ordinary retry.
 - [ ] A KRT-funded holder-transfer fee changes neither principal provision nor order holdings beyond principal.
 - [x] A collection-position payout binds and debits only the principal and shows its KRT-funded fee separately.
 - [x] A collection into the collection-account position debits the holder the principal only and books no order fee.
@@ -331,6 +331,11 @@ an editable fee override.
 - [ ] Source-order-funded and KRT-funded expenses reconcile separately.
 - [ ] A first-provision Bank withdrawal credits 4,000,000 aUEC and displays its separate 20,000 aUEC Bank-account-funded fee after successful debit coverage of 4,020,000 aUEC.
 - [ ] A proven same-player purpose change charges zero while retaining debit-equivalent authority.
+
+**Enforced by:** For attempts in the retired holder-based forms,
+`JobOrderLegacyLinkedAttemptIntegrationTest` binds a Bank settlement from a personal holder to its
+principal plus the order-funded fee until the Bank pays the beneficiary, and keeps the submitted
+rate and fee in the Bank replacement of a rejected handover after the configured rate changed.
 
 ### REQ-ORDERS-073 - Bank waiting protects local availability without fabricating financial effects
 
@@ -428,6 +433,16 @@ Its rejection or cancellation releases the pending return, and a reversal of the
 follows the pure Bank rule below: it removes the amount from the position and restores the
 handover.
 
+An attempt submitted in a holder-based form ADR-0438 retired keeps that form: a Bank withdrawal,
+transfer or holder transfer from a personal holder, a Bank settlement, a Bank return onto a
+personal holder, and an authorisation or deposit of new provision onto one. Its confirmation still
+requires the parties it was submitted for: a custodian registered for the current user of the
+paying or receiving holder, the recorded payee or depositor and the current designation. A
+rejected one after an actual payment keeps its binding until a Bank replacement in the same form,
+which may name another account but keeps the custodians and the rate, or until a reported deposit
+of new provision, collection or handover to a person is recorded outside the Bank. A reversal of
+the booked attempt follows the pure Bank or the real-payment rule below.
+
 Completion/cancellation stops unexecuted ordinary procurement intentions. Actual payments and
 necessary correction/settlement facts may still be recorded under valid responsibility and their
 agreed rights. Cancellation of a pending attempt that wins a race prevents its later posting; a
@@ -463,13 +478,14 @@ or settlement workflow.
 
 **Acceptance**
 
-- [ ] A failed attempt after actual payment does not free source money or repeat the payment.
+- [x] A failed attempt after actual payment does not free source money or repeat the payment.
 - [ ] Confirmation/cancellation/replacement races have exactly one effective result.
 - [ ] Pure Bank-only handover reversal restores the same holder and reopens only when appropriate; cancellation is never automatically undone.
-- [ ] Real-payment Bank reversal flags clarification while retaining posted order amounts until explicit correction.
+- [x] Real-payment Bank reversal flags clarification while retaining posted order amounts until explicit correction.
 - [x] A rejected, wiped or order-cancelled collection-position payout releases its binding; a reversed one flags clarification and keeps the delivery.
 - [x] A rejected deposit into a collection-account position keeps its binding until a confirmed Bank replacement; a reversed one flags clarification that the responsible writer's correction resolves.
 - [x] A rejected transfer back from a designated account releases the pending return; a reversed one removes the amount from the position and restores the handover.
+- [x] An attempt in a retired holder-based form is not confirmed once its holder, payee, depositor or designation changed; a rejected one keeps its binding until a replacement in the same form or a record outside the Bank.
 - [ ] Cleanup of a cancelled order respects both its limited scope and the strict invalid-responsibility gate.
 
 The order retains each submitted attempt and its decision. The same operation identity can
@@ -486,6 +502,17 @@ account's identifier and name under the same rule, so the order shows how much o
 on each Bank account by name; an actor who cannot view the account sees the amounts under a
 generic label. A designated Bank account the actor cannot view is named by its number among the
 order's designated accounts, the same in the recipient list and in the movement dialog.
+
+**Enforced by:** For attempts in the retired holder-based forms, `JobOrderLinkedPartyIntegrityTest`
+checks every party their confirmation requires: the custodian of the paying or receiving holder,
+also after a merge, the recorded payee or depositor, the designated account of a handover transfer,
+a superseded or inactive designation and the settlement beneficiary; it refuses an effect that
+pays nobody. `JobOrderLegacyLinkedAttemptIntegrationTest` seeds such attempts through
+`LegacyLinkedMoneyAttempts` and runs them through HTTP and PostgreSQL. A corrected source holder
+is not paid through the stale custodian. A rejected handover keeps its binding until a Bank
+replacement in the same form, and a rejected handover or provision deposit is recorded outside the
+Bank. A Bank reversal of a handover transfer restores a pure handover to the same holder and
+reopens the order, while one paid in the game keeps its figures and flags clarification.
 
 ### REQ-ORDERS-076 - Integration preserves access, evidence and external boundaries
 
