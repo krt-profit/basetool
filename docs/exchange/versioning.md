@@ -48,4 +48,14 @@ of the `User-Agent`.
 
 ## Where changes are announced
 
-Every contract change is listed, dated, in the [changelog](changelog.md).
+Every contract change is listed in the [changelog](changelog.md) under the date it is merged;
+production receives it with a later Basetool release. To follow the changelog, subscribe to its
+history as an Atom feed:
+<https://github.com/krt-profit/basetool/commits/main/docs/exchange/changelog.md.atom>.
+
+A change your client must act on is also posted as a comment on your application issue before it
+reaches production, naming the release that brings it. Such a change is a new issuer or sign-in
+endpoint, a minimum-version bump, or an answer that changes for a request that succeeded before,
+such as an op moving from `unmatched` to `rejected`. The notice goes to every approved client it
+concerns and to every client whose application is still open. In a security emergency it comes with
+the change.

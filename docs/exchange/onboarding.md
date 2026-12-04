@@ -13,7 +13,8 @@ is public, case by case, and for the capabilities a client actually needs.
 3. A pull request adds your client to the [approved-clients list][approved] and to the list the
    Keycloak provisioner reads. **Its merge is the approval.** An administrator then registers the
    client with the approved capabilities under *Connected applications* in the Basetool's
-   administration.
+   administration. The approval comment names the production issuer your client pins
+   ([authentication](authentication.md)).
 
 ## Criteria
 
@@ -61,8 +62,11 @@ is public, case by case, and for the capabilities a client actually needs.
   client is suspended, or restricted to a minimum version that has the fix.
 - Administrators can suspend a client, revoke it for every member, or require a minimum version at
   any time; members can disconnect it themselves.
-- Contract changes are announced; a future `v2` runs alongside `v1` for at least 12 months, and a
-  minimum-version bump is announced in advance except in a security emergency.
+- Every contract change is dated in the [changelog](changelog.md). A change your client must act on,
+  such as a new issuer, a minimum-version bump or an answer that changes, is also posted on your
+  application issue before it goes live, while your application is still open too, except in a
+  security emergency ([versioning](versioning.md#where-changes-are-announced)). A future `v2` runs
+  alongside `v1` for at least 12 months.
 
 ## Terms of the integration
 

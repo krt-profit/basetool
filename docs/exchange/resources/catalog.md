@@ -29,7 +29,7 @@ What each field is matched against, per kind:
 | `BLUEPRINT` | the produced item's GUID, the product's key | the product key, the same value as a blueprint's feed `key`, or a name key stored earlier (deprecated) | the blueprint's Wiki key | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's name key | the web import's chain: exact, alias, pack-tag strip, fuzzy |
 | `ITEM` | — | the item id, or the id of an item merged into it | the class name | the Wiki or game-file UUID | the UEX item id | the name key | exact, ignoring case; current items before retired ones |
 | `MATERIAL` | — | the material id, or the id of a material merged into it | the Wiki key | the Wiki or game-file UUID | the UEX commodity id | the name key | exact, canonical, alias, fuzzy |
-| `SHIP_TYPE` | — | the ship type id, or the id of a ship type merged into it | the class name, else the base of its variant group | the game-file GUID or the Wiki UUID | the UEX vehicle id, else its curated class-name alias | the name key | the hangar import's ship-type matching; a name several ship types share is `ambiguous` |
+| `SHIP_TYPE` | — | the ship type id, or the id of a ship type merged into it | the class name, else the base of its variant group | the game-file GUID or the Wiki UUID | the UEX vehicle id, else its curated class-name alias | the name key | the full name, manufacturer word included: exact ignoring case, folded, then word by word (below); a name several ship types share is `ambiguous` |
 
 A reference takes the first of its fields, in the order `guid`, `bt`, `scRecord`, `scGuid`, `uexId`,
 `locKey`, that resolves to exactly one entry. If none does, a `name` that resolves to exactly one
@@ -42,6 +42,16 @@ For `ITEM`, an item the game no longer has, or one the Basetool hid, counts unde
 twin therefore never makes the current item `ambiguous`, while a value only such items carry still
 resolves, so a member can lower or move the stock they hold. Booking such an item in is refused with
 `ITEM_RETIRED`.
+
+For `SHIP_TYPE`, the `name` of a type is its in-game name, which opens with the manufacturer word:
+`Anvil Carrack`, `MISC Starlancer TAC`, `Mirai Guardian QI`. A `name` you send is compared with that
+full name: first exactly, ignoring case, then folded to letters and digits, then word by word, first
+the ship types whose name contains all the words of yours and, only when there are none, those whose
+name consists of words yours contains. Unlike the Basetool's own hangar import, `resolve` never drops
+the manufacturer word, so a bare model name such as `Carrack` is found only word by word and answers
+`ambiguous` between `Anvil Carrack` and `Anvil Carrack Expedition`. Send the name with its
+manufacturer word, as the game spells it. A type found word by word resolves under a `name` other
+than the one you sent: compare `ref.name` with yours when only an exact match may be taken.
 
 When the Basetool merges two entries of one thing, such as a commodity UEX listed twice, the `bt`
 of the merged entry keeps resolving to the one that stays. The answer carries the current `bt`;

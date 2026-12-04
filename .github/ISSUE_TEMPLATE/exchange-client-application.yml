@@ -121,7 +121,7 @@ body:
       label: Client security requirements
       description: Each point of docs/exchange/client-security.md.
       options:
-        - label: Device grant against the pinned production issuer; another issuer only through a developer environment variable.
+        - label: Device grant against the pinned production issuer https://profit-base.online/auth/realms/basetool; another issuer only through a developer environment variable.
           required: true
         - label: The login shows the user code and the bare verification_uri; it never opens, shows or sends verification_uri_complete.
           required: true
