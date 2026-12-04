@@ -1347,7 +1347,7 @@ applies.
 - [x] A batch naming another member's ship never locks its row: the owner's concurrent edit does not
   hold it up. *`ExchangeShipWriteControllerTest`.*
 - [x] The feed carries the member's own ships only, without purchase data beyond the coarse origin
-  (REQ-XCH-057), and answers a ship given to another member as a tombstone.
+  (REQ-XCH-057), and answers a ship given to another member as a tombstone keyed by its `shipId`.
   *`ExchangeShipControllerTest`.*
 - [x] A ship carries its org unit and `orgUnitVersion`, a ship without one no `orgUnit`; a change
   of a ship's unit, and a rename of a unit, bring its ships into the next delta pull and no other
@@ -4351,10 +4351,10 @@ feed (REQ-XCH-017).
 - **`grantedBy` is never stale.** The reconciler keeps each loaner's granting types on its row
   and, after every trigger (REQ-HANGAR-036), rewrites the ones that changed, which logs the loaner.
   The rewrite moves no `version`.
-- **Tombstones.** A loaner that stops being held is a tombstone; one that returns is a new entry
-  with a new `loanerId`. An account merge moving a loaner gives the source a tombstone and the
-  target an entry (REQ-HANGAR-041); a ship-type merge carrying a loaner over brings it with the
-  survivor's `shipType`.
+- **Tombstones.** A loaner that stops being held is a tombstone whose `key` is its `loanerId`; one
+  that returns is a new entry with a new `loanerId`. An account merge moving a loaner gives the
+  source a tombstone and the target an entry (REQ-HANGAR-041); a ship-type merge carrying a loaner
+  over brings it with the survivor's `shipType`.
 - **Scope.** `exchange.hangar.read`, no new capability; its label reads „Schiffe und Loaner im
   Hangar lesen" / "Read the ships and loaners in the hangar". Existing consents keep covering it:
   the loaners reveal nothing beyond the concept ships the ship feed already carries. Every page
@@ -4367,10 +4367,10 @@ feed (REQ-XCH-017).
 - [x] The snapshot carries the member's loaners in the contract shape, hidden ones with their
   mark, and never another member's; it pages by loaner and ends at the feed.
   *`ExchangeLoanerControllerTest`.*
-- [x] The feed answers an edited loaner, a tombstone for one no longer held and a new entry for one
-  that returns; a rename of its place or unit and a hide or show bring it in; a move to another
-  account is a tombstone for one and an entry for the other; a ship-type merge brings the
-  survivor's type. *`ExchangeLoanerControllerTest`.*
+- [x] The feed answers an edited loaner, a tombstone keyed by its `loanerId` for one no longer held
+  and a new entry for one that returns; a rename of its place or unit and a hide or show bring it
+  in; a move to another account is a tombstone for one and an entry for the other; a ship-type
+  merge brings the survivor's type. *`ExchangeLoanerControllerTest`.*
 - [x] Loaners stay out of the ship feed and ships out of the loaner feed.
   *`ExchangeLoanerControllerTest`.*
 - [x] A new loaner keeps its granting types; a ship write, a mapping edit, an account merge and a
