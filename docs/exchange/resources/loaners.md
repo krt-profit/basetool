@@ -53,10 +53,11 @@ ship, when a type becomes a concept ship or flight ready, when the loaner matrix
 two accounts or two ship types are merged. Follow the feed and hold the loaners as it says.
 
 - **New and ended loaners.** A loaner the member newly holds arrives as an entry; one the member no
-  longer holds arrives as a tombstone. One granted again later is a new entry with a new
-  `loanerId`. When the Basetool merges two accounts of one member, a loaner moving to the kept
-  account is a tombstone in the feed of the emptied one and an entry in the feed of the kept one;
-  when it merges two ship types, a loaner of the merged type arrives with the surviving `shipType`.
+  longer holds arrives as a tombstone whose `key` is its `loanerId`. One granted again later is a
+  new entry with a new `loanerId`. When the Basetool merges two accounts of one member, a loaner
+  moving to the kept account is a tombstone in the feed of the emptied one and an entry in the feed
+  of the kept one; when it merges two ship types, a loaner of the merged type arrives with the
+  surviving `shipType`.
 - **Never stale.** A loaner is in the feed again when its location, fitted mark or unit changes,
   when its unit is renamed or gets a new shorthand, when the `name`, `uex` or `guid` of its
   `location` changes, when it is hidden or shown, and when its `grantedBy` changes, for example

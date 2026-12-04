@@ -45,8 +45,9 @@ grows, so treat a value you do not know like `CONCEPT_SHIP`. Use it in place of 
 
 A snapshot without `cursor`, the changes since it with one: the same `cursor`, `limit`, paging and
 tombstones as [blueprints](blueprints.md#reading-the-set--get-exchangev1meblueprints). Only the
-member's own ships are in it; a ship given to another member arrives as a tombstone. The member's
-loaners are never in it; they have [a feed of their own](loaners.md).
+member's own ships are in it; a ship given to another member arrives as a tombstone. A tombstone's
+`key` is the `shipId` of the ship that is gone. The member's loaners are never in the feed; they
+have [a feed of their own](loaners.md).
 
 A ship is in the feed again when its unit changes, and when its unit is renamed or gets a new
 shorthand; so the `orgUnit` you hold is never stale. It is also in the feed again when the

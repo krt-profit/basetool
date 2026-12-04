@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-04
+
+- **Clarified: a tombstone's `key` in the ship and loaner feeds.** In `GET /exchange/v1/me/ships`
+  it is the `shipId` of the ship that is gone, in `GET /exchange/v1/me/loaners` the `loanerId` of
+  the loaner that ended ([ships](resources/ships.md#reading-the-ships--get-exchangev1meships),
+  [loaners](resources/loaners.md#reading-the-loaners--get-exchangev1meloaners)). No schema changes.
+
 ## 2026-12-02
 
 - **Fixed: a retired twin no longer makes an item's name `ambiguous`.** For `ITEM`, an item the
