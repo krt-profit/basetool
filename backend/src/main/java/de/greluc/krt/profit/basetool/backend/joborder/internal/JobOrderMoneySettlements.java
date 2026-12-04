@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrder;
+import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -56,7 +57,7 @@ public class JobOrderMoneySettlements {
   private final JobOrderMoneyQueries queries;
   private final JobOrderMoneySettlementBasis basis;
   private final JobOrderMoneySettlementWriter writer;
-  private final JobOrderLinkedMoneySettlements linked;
+  private final JobOrderLinkedMoneyAttemptRepository attempts;
   private final JobOrderMoneyAccountAdjustments accountAdjustments;
   private final JobOrderMoneyAccountReturns accountReturns;
   private final JobOrderMoneyAccountDepositReturns depositReturns;
@@ -71,7 +72,7 @@ public class JobOrderMoneySettlements {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public JobOrderMoneyMovementPreview preview(UUID orderId, SettleJobOrderMoneyDto dto) {
     JobOrder order = readableSettlement(orderId);
-    if (JobOrderLinkedPaymentTerms.accountDeposit(dto.bank())) {
+    if (returnsPersonalReceiptIntoAccount(dto)) {
       return depositReturns.preview(orderId, dto);
     }
     if (hasAccountReturn(dto)) {
@@ -84,8 +85,7 @@ public class JobOrderMoneySettlements {
     }
     try {
       var resolved = basis.resolve(order, dto, terms, access.requireActiveActor(), null);
-      var quote = dto.bank() == null ? null : linked.preview(terms, resolved, dto.bank());
-      return resolved.preview(terms, quote);
+      return resolved.preview(terms);
     } catch (JobOrderMoneySettlementBasis.UnavailableSettlement unavailable) {
       throw unavailable.previewProblem();
     } catch (JobOrderMoneyHolders.UnavailableHolderException unavailable) {
@@ -169,7 +169,7 @@ public class JobOrderMoneySettlements {
     if (id == null) {
       throw new BadRequestException("orders.money.movement.operationRequired");
     }
-    if (JobOrderLinkedPaymentTerms.accountDeposit(dto.bank())) {
+    if (returnsPersonalReceiptIntoAccount(dto)) {
       return depositReturns.record(orderId, dto);
     }
     if (hasAccountReturn(dto)) {
@@ -188,6 +188,22 @@ public class JobOrderMoneySettlements {
         orderId,
         order -> mayReopen(order, attempt),
         (order, queueLocked) -> recordLocked(order, attempt, queueLocked));
+  }
+
+  /**
+   * Tells whether a settlement returns a receipt from personal holdings into an order account
+   * position the member picks: an account-only deposit or transfer that names no funding position.
+   *
+   * @param dto the submitted settlement
+   * @return whether the personal-receipt return path books it
+   */
+  private static boolean returnsPersonalReceiptIntoAccount(SettleJobOrderMoneyDto dto) {
+    var bank = dto.bank();
+    return bank != null
+        && Boolean.TRUE.equals(bank.accountOnly())
+        && dto.destinationAccountHoldingId() == null
+        && (bank.type() == JobOrderBankSelection.Type.DEPOSIT
+            || bank.type() == JobOrderBankSelection.Type.TRANSFER);
   }
 
   private static boolean hasAccountReturn(SettleJobOrderMoneyDto dto) {
@@ -210,7 +226,7 @@ public class JobOrderMoneySettlements {
     if (!attempt.terms().requesterReturn()
         || order.getStatus() != JobOrderStatus.COMPLETED
         || operations.existsByOrderIdAndOperationId(orderId, attempt.id())
-        || linked.hasAttempt(orderId, attempt.id())
+        || attempts.existsByOrderIdAndOperationIdAndActiveTrue(orderId, attempt.id())
         || operations.isRefused(orderId, attempt.id())) {
       return false;
     }
@@ -224,15 +240,6 @@ public class JobOrderMoneySettlements {
       JobOrder order, Attempt attempt, boolean queueLocked) {
     access.requireActiveActor();
     UUID orderId = order.getId();
-    var bank = attempt.dto().bank();
-    if (bank != null) {
-      var previous =
-          linked.replay(
-              order, attempt.id(), attempt.actor(), attempt.terms(), attempt.rate(), bank);
-      if (previous.isPresent()) {
-        return unchanged(order, previous);
-      }
-    }
     var accepted = operations.findByOrderIdAndOperationId(orderId, attempt.id());
     if (accepted.isPresent()) {
       return replay(order, attempt, accepted.orElseThrow());
@@ -262,12 +269,6 @@ public class JobOrderMoneySettlements {
     if (settled.sourceAfter().signum() < 0 || (settled.reopens() && !queueLocked)) {
       return refuse(order, attempt.id());
     }
-    if (bank != null) {
-      return unchanged(
-          order,
-          Optional.of(
-              linked.submit(order, attempt.id(), attempt.actor(), attempt.terms(), settled, bank)));
-    }
     return writer.post(order, settled.source(), settled.destination(), effect(attempt, settled));
   }
 
@@ -295,9 +296,7 @@ public class JobOrderMoneySettlements {
     if (!attempt.actor().equals(fact.getActorId())) {
       throw new AccessDeniedException("Caller may not replay this operation.");
     }
-    if (attempt.dto().bank() != null
-        || fact.isBankHandling()
-        || !attempt.terms().matches(fact, attempt.rate())) {
+    if (fact.isBankHandling() || !attempt.terms().matches(fact, attempt.rate())) {
       throw new BusinessConflictException("orders.money.operation.termsMismatch");
     }
     var current = ledger.read(order.getId());

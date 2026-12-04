@@ -144,18 +144,27 @@ public sealed interface BankLinkedPayment {
       @NotNull Terms terms)
       implements BankLinkedPayment {}
 
+  /** The account that bears the game fee of a payout whose custodian the confirmer selects. */
+  enum FeeBearer {
+    /** The KRT account bears the fee and the funding account the principal (ADR-0435). */
+    KRT,
+    /** The funding account bears principal and fee (ADR-0438). */
+    ACCOUNT
+  }
+
   /**
    * A reported payout from an account whose paying Bank custodian is selected by the confirmer.
    *
-   * <p>The account bears the principal and the KRT account bears the fee, as for a custody transfer
-   * (ADR-0435).
-   *
    * @param accountId the funding account
    * @param payee the actual payee
+   * @param feeBearer the account that bears the game fee
    * @param terms the submitted amount and fee basis
    */
   record AccountWithdrawal(
-      @NotNull UUID accountId, @NotNull Counterparty payee, @NotNull Terms terms)
+      @NotNull UUID accountId,
+      @NotNull Counterparty payee,
+      @NotNull FeeBearer feeBearer,
+      @NotNull Terms terms)
       implements BankLinkedPayment {}
 
   /**

@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
-import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -100,37 +99,15 @@ record JobOrderMoneySettlementTerms(
     };
   }
 
+  /**
+   * Requires a settlement from personal holdings to stay outside the Bank: a personal holder has no
+   * Bank form, and a return through the Bank books into an account position elsewhere (ADR-0438).
+   *
+   * @param dto the submitted settlement
+   * @throws BadRequestException when the settlement asks for Bank handling
+   */
   private static void validateBank(SettleJobOrderMoneyDto dto) {
-    JobOrderBankSelection bank = dto.bank();
-    if (Boolean.TRUE.equals(dto.bankHandling()) != (bank != null)) {
-      throw JobOrderLinkedPaymentTerms.invalid();
-    }
-    if (bank == null) {
-      return;
-    }
-    JobOrderLinkedPaymentTerms.validate(bank);
-    if (bank.counterpartyName() != null || bank.counterpartyUserId() != null) {
-      throw JobOrderLinkedPaymentTerms.invalid();
-    }
-    boolean supported =
-        switch (dto.kind()) {
-          case SETTLEMENT ->
-              JobOrderLinkedPaymentTerms.reported(bank)
-                  && (bank.type() == JobOrderBankSelection.Type.WITHDRAWAL
-                      || bank.type() == JobOrderBankSelection.Type.TRANSFER);
-          case REQUESTER_RETURN -> bank.type() != JobOrderBankSelection.Type.AUTHORISATION;
-          case PROVISION,
-              COLLECTION,
-              HANDOVER,
-              PURPOSE_HANDOVER,
-              RELEASE,
-              SHORTAGE,
-              PURPOSE_INFLOW,
-              PURPOSE_OUTFLOW,
-              CORRECTION ->
-              false;
-        };
-    if (!supported) {
+    if (dto.bank() != null || Boolean.TRUE.equals(dto.bankHandling())) {
       throw JobOrderLinkedPaymentTerms.invalid();
     }
   }
@@ -192,23 +169,6 @@ record JobOrderMoneySettlementTerms(
         && (hasFee()
             ? rate.rate().compareTo(Objects.requireNonNull(fact.getFeeRate())) == 0
             : rate.rate().signum() == 0);
-  }
-
-  boolean matches(JobOrderLinkedMoneyAttempt attempt, RateSnapshot rate) {
-    if (kind != attempt.getKind() || attempt.accountOnly()) {
-      return false;
-    }
-    UUID holderId = attempt.personalHolderId();
-    boolean sameHolding = requesterReturn() && holderId.equals(attempt.getDestinationHolderId());
-    boolean sourceMatches =
-        Objects.equals(sourceId, holderId)
-            || (sourceId == null && sameHolding && attempt.getSourceBinding().signum() == 0);
-    return sourceMatches
-        && Objects.equals(requesterRecipientId, attempt.getRecipientId())
-        && recordedSelection().equals(attempt.selection())
-        && amount.compareTo(attempt.getAmount()) == 0
-        && provision.compareTo(attempt.getProvision()) == 0
-        && rate.equals(attempt.rateSnapshot());
   }
 
   static BadRequestException invalidSelection() {

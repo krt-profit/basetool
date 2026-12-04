@@ -66,13 +66,24 @@ public interface JobOrderBankPort {
    * @param rate configured fee basis
    * @param actualPayment whether the operation reports a game payment
    * @param counterparty the actual depositor or payee
+   * @param payoutFeeBearer who bears the game fee of an account-only withdrawal, absent for every
+   *     other effect
    */
   record Terms(
       @NotNull JobOrderBankSelection selection,
       @NotNull BigDecimal amount,
       @NotNull RateSnapshot rate,
       boolean actualPayment,
-      @Nullable Counterparty counterparty) {}
+      @Nullable Counterparty counterparty,
+      @Nullable PayoutFeeBearer payoutFeeBearer) {}
+
+  /** The account that bears the game fee of an account-only withdrawal. */
+  enum PayoutFeeBearer {
+    /** The KRT account bears the fee and the paying account the principal. */
+    KRT,
+    /** The paying account bears principal and fee. */
+    PAYING_ACCOUNT
+  }
 
   /**
    * Expected Bank result if the terms and admission remain current.
@@ -181,7 +192,7 @@ public interface JobOrderBankPort {
    * @param designation accounts for requester designation
    * @param withdrawal accounts for withdrawing Bank funds
    * @param transfer accounts for transferring Bank funds
-   * @param custodians registered custody actors
+   * @param custodians registered custody actors Bank staff may name, empty for everyone else
    */
   record AccountOptions(
       List<AccountRef> collection,
@@ -218,6 +229,8 @@ public interface JobOrderBankPort {
    * @param rate the retained configured fee rate
    * @param actualPayment whether a payment was reported between players
    * @param counterparty the depositor or payee, when applicable
+   * @param payoutFeeBearer who bears the game fee of an account-only withdrawal, absent for every
+   *     other effect
    */
   record Payment(
       @NotNull UUID attemptId,
@@ -226,7 +239,8 @@ public interface JobOrderBankPort {
       @NotNull BigDecimal amount,
       @NotNull RateSnapshot rate,
       boolean actualPayment,
-      @Nullable Counterparty counterparty) {}
+      @Nullable Counterparty counterparty,
+      @Nullable PayoutFeeBearer payoutFeeBearer) {}
 
   /**
    * The actual non-custodian party to a deposit or withdrawal.

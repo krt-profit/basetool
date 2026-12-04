@@ -98,7 +98,10 @@ class JobOrderMoneyAccountEffects {
 
   void reverse(JobOrder order, JobOrderLinkedMoneyAttempt attempt, UUID actor) {
     UUID orderId = order.getId();
-    var position = position(attempt);
+    var position =
+        holdings
+            .findByOrderIdAndId(orderId, Objects.requireNonNull(attempt.accountPositionId()))
+            .orElseThrow(JobOrderLinkedMoneyAttempt::conflict);
     var current = ledger.read(orderId);
     var original =
         operations

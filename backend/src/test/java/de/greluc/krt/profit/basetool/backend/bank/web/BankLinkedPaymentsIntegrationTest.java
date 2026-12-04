@@ -21,10 +21,8 @@ package de.greluc.krt.profit.basetool.backend.bank.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,9 +31,11 @@ import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankConflictException;
+import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedAccountOptions;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedAttempt;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedEffectHandler;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedOutcome;
+import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountAuthorisation;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountDeposit;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountTransfer;
@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.AccountW
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Authorisation;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Counterparty;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Deposit;
+import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.FeeBearer;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.GamePayment;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.HolderTransfer;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankLinkedPayment.Terms;
@@ -55,6 +56,7 @@ import de.greluc.krt.profit.basetool.backend.bank.internal.BankLedgerService;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Account;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Actor;
 import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Holder;
+import de.greluc.krt.profit.basetool.backend.bank.web.BankAccessMatrix.Pin;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService;
@@ -85,6 +87,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -110,6 +113,7 @@ class BankLinkedPaymentsIntegrationTest {
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcClient jdbc;
   @Autowired private BankLinkedPayments payments;
+  @Autowired private BankLinkedAccountOptions accountOptions;
   @Autowired private BankLedgerService ledger;
   @Autowired private TransactionTemplate transactions;
   @Autowired private SystemSettings settings;
@@ -184,21 +188,13 @@ class BankLinkedPaymentsIntegrationTest {
   void finalAuthorisationOfTenMillionCannotUseSixMillionOfBankCoverage() throws Exception {
     addHandler();
     UUID account = fundSixMillion();
-    UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     BankLinkedAttempt attempt = attempt();
-    UUID request =
-        ((BankLinkedOutcome.Pending)
-                as(
-                    Actor.MEMBER,
-                    () ->
-                        payments.submit(
-                            attempt, new Authorisation(account, holder, terms("10000000")), null)))
-            .requestId();
+    UUID request = submitAccountAuthorisation(attempt, Actor.MEMBER, "10000000");
 
-    confirm(request, Actor.EMPLOYEE_WITHDRAW, holder, null, false)
+    confirm(request, Actor.EMPLOYEE_WITHDRAW, null, null, false)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("BANK_OWNER_APPROVAL_REQUIRED"));
-    confirm(request, Actor.EMPLOYEE_WITHDRAW, holder, null, true)
+    confirm(request, Actor.EMPLOYEE_WITHDRAW, null, null, true)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("BANK_OVERDRAFT"));
     assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("6000000");
@@ -244,23 +240,22 @@ class BankLinkedPaymentsIntegrationTest {
     FixtureHandler handler = addHandler();
     UUID account = world.account(Account.FOREIGN_ORG_UNIT);
     UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    BankLinkedAttempt attempt = attempt();
     UUID request =
         ((BankLinkedOutcome.Pending)
                 as(
                     Actor.MEMBER,
                     () ->
                         payments.submit(
-                            attempt,
-                            new Deposit(
+                            attempt(),
+                            new AccountDeposit(
                                 account,
-                                holder,
                                 new Counterparty.Accountless("Unnamed Tool Account", null),
                                 terms("400")),
                             null)))
             .requestId();
     confirm(request, Actor.MANAGEMENT, holder, null, false)
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holderId").value(holder.toString()))
         .andExpect(jsonPath("$.requesterHandle").value(world.username(Actor.MEMBER)))
         .andExpect(jsonPath("$.counterpartyHandle").value("Unnamed Tool Account"))
         .andExpect(jsonPath("$.counterpartyUserId").doesNotExist());
@@ -300,32 +295,28 @@ class BankLinkedPaymentsIntegrationTest {
   }
 
   @Test
-  void holderTransferUsesTheStoredKrtFeeAndNeedsNoAccountGrant() throws Exception {
-    addHandler();
+  void holderTransferOfStaffWithoutAnyAccountGrantPostsWithTheKrtFee() {
+    FixtureHandler handler = addHandler();
     UUID source = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     UUID target = world.holder(Holder.MANAGEMENT_HOLDER);
     UUID cartel = world.account(Account.CARTEL);
     BigDecimal original = balance(Ledger.ACCOUNT, cartel);
     settings.putSettingValue(FEE_SETTING, "0.005");
     Terms submitted = new Terms(new BigDecimal("4000000"), feePolicy.snapshot(), null, null);
-    UUID request =
-        ((BankLinkedOutcome.Pending)
-                as(
-                    Actor.MEMBER,
-                    () ->
-                        payments.submit(
-                            attempt(), new HolderTransfer(source, target, submitted), null)))
-            .requestId();
-    settings.putSettingValue(FEE_SETTING, "0.01");
-    assertThat(feePolicy.snapshot().rate()).isEqualByComparingTo("0.01");
-    mvc.perform(
-            get(REQUESTS).with(jwt().jwt(token(Actor.EMPLOYEE)).authorities(authorities::convert)))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[*].id").value(hasItem(request.toString())));
-    confirm(request, Actor.EMPLOYEE, source, target, false)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.accountId").doesNotExist())
-        .andExpect(jsonPath("$.requiresOwnerApproval").value(false));
+    assertThat(
+            jdbc.sql("SELECT count(*) FROM bank_account_grant WHERE user_id = :employee")
+                .param("employee", world.user(Actor.EMPLOYEE))
+                .query(Integer.class)
+                .single())
+        .isZero();
+
+    BankLinkedOutcome outcome =
+        as(
+            Actor.EMPLOYEE,
+            () -> payments.submit(attempt(), new HolderTransfer(source, target, submitted), null));
+
+    assertThat(outcome).isInstanceOf(BankLinkedOutcome.Posted.class);
+    assertThat(handler.outcomes).containsExactly(outcome);
     entityManager.flush();
     assertThat(balance(Ledger.ACCOUNT, cartel))
         .isEqualByComparingTo(original.subtract(new BigDecimal("20000")));
@@ -335,74 +326,103 @@ class BankLinkedPaymentsIntegrationTest {
   @Test
   void replacementUsesTheFailedAttemptRateAndOnlyTheRevisedWholeAmount() throws Exception {
     addHandler();
-    UUID source = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
-    UUID target = world.holder(Holder.MANAGEMENT_HOLDER);
+    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     UUID cartel = world.account(Account.CARTEL);
     BigDecimal original = balance(Ledger.ACCOUNT, cartel);
+    BigDecimal custody = balance(Ledger.HOLDER, custodian);
     settings.putSettingValue(FEE_SETTING, "0.005");
     RateSnapshot originalRate = feePolicy.snapshot();
     BankLinkedAttempt first = attempt();
+    UUID failed = cancelledCartelPayout(first, originalRate);
+    settings.putSettingValue(FEE_SETTING, "0.01");
+    BankLinkedAttempt next = new BankLinkedAttempt(UUID.randomUUID(), first.purpose());
+    Withdrawal revised = cartelPayout("3000", originalRate);
+
+    var quote = as(Actor.MEMBER, () -> payments.quoteReplacement(revised, failed, first, null));
+    assertThat(quote.pending()).isTrue();
+    assertThat(quote.sourceDebit()).isEqualByComparingTo("3015");
+    UUID replacement =
+        ((BankLinkedOutcome.Pending)
+                as(Actor.MEMBER, () -> payments.replace(failed, first, next, revised, null)))
+            .requestId();
+
+    assertThat(requestNamesCustodian(replacement, custodian)).isTrue();
+    confirm(failed, Actor.MANAGEMENT, custodian, null, true)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("BANK_REQUEST_NOT_PENDING"));
+    confirm(replacement, Actor.MANAGEMENT, custodian, null, true).andExpect(status().isOk());
+    entityManager.flush();
+    assertThat(balance(Ledger.ACCOUNT, cartel))
+        .isEqualByComparingTo(original.subtract(new BigDecimal("3015")));
+    assertThat(balance(Ledger.HOLDER, custodian))
+        .isEqualByComparingTo(custody.subtract(new BigDecimal("3015")));
+  }
+
+  @Test
+  void replacementWithoutBankStaffAuthorityKeepsTheFailedEffectAndCustodians() {
+    addHandler();
+    RateSnapshot rate = feePolicy.snapshot();
+    BankLinkedAttempt first = attempt();
+    UUID failed = cancelledCartelPayout(first, rate);
+    Withdrawal otherCustodian =
+        new Withdrawal(
+            world.account(Account.CARTEL),
+            world.holder(Holder.MANAGEMENT_HOLDER),
+            new Counterparty.Member(world.user(Actor.MEMBER), null),
+            GamePayment.REPORTED,
+            terms("3000", rate));
+
+    for (BankLinkedPayment revised : List.of(otherCustodian, linkedHolderTransfer())) {
+      BankLinkedAttempt next = new BankLinkedAttempt(UUID.randomUUID(), first.purpose());
+      assertThatThrownBy(
+              () -> as(Actor.MEMBER, () -> payments.quoteReplacement(revised, failed, first, null)))
+          .isInstanceOf(AccessDeniedException.class)
+          .hasMessageContaining("Only Bank staff name the custodian");
+      assertThatThrownBy(
+              () -> as(Actor.MEMBER, () -> payments.replace(failed, first, next, revised, null)))
+          .isInstanceOf(AccessDeniedException.class)
+          .hasMessageContaining("Only Bank staff name the custodian");
+    }
+  }
+
+  /**
+   * Files a KRT-account payout that names its custodian and cancels it: above the KRT ceiling the
+   * employee's payout waits for the Bankleitung.
+   *
+   * @param attempt the attempt of the payout
+   * @param rate the fee basis of the payout
+   * @return the cancelled request
+   */
+  private UUID cancelledCartelPayout(BankLinkedAttempt attempt, RateSnapshot rate) {
     UUID failed =
         ((BankLinkedOutcome.Pending)
                 as(
-                    Actor.MEMBER,
-                    () ->
-                        payments.submit(
-                            first,
-                            new HolderTransfer(
-                                source,
-                                target,
-                                new Terms(new BigDecimal("4000000"), originalRate, null, null)),
-                            null)))
+                    Actor.EMPLOYEE_WITHDRAW,
+                    () -> payments.submit(attempt, cartelPayout("4000", rate), null)))
             .requestId();
     as(
-        Actor.MEMBER,
+        Actor.EMPLOYEE_WITHDRAW,
         () -> {
-          payments.cancel(failed, first);
+          payments.cancel(failed, attempt);
           return null;
         });
-    settings.putSettingValue(FEE_SETTING, "0.01");
-    BankLinkedAttempt next = new BankLinkedAttempt(UUID.randomUUID(), first.purpose());
-    UUID replacement =
-        ((BankLinkedOutcome.Pending)
-                as(
-                    Actor.MEMBER,
-                    () ->
-                        payments.replace(
-                            failed,
-                            first,
-                            next,
-                            new HolderTransfer(
-                                source,
-                                target,
-                                new Terms(new BigDecimal("3000000"), originalRate, null, null)),
-                            null)))
-            .requestId();
+    return failed;
+  }
 
-    confirm(failed, Actor.EMPLOYEE, source, target, false)
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("BANK_REQUEST_NOT_PENDING"));
-    confirm(replacement, Actor.EMPLOYEE, source, target, false).andExpect(status().isOk());
-    entityManager.flush();
-    assertThat(balance(Ledger.ACCOUNT, cartel))
-        .isEqualByComparingTo(original.subtract(new BigDecimal("15000")));
-    assertThat(balance(Ledger.HOLDER, target)).isEqualByComparingTo("3000000");
+  private Withdrawal cartelPayout(String amount, RateSnapshot rate) {
+    return new Withdrawal(
+        world.account(Account.CARTEL),
+        world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER),
+        new Counterparty.Member(world.user(Actor.MEMBER), null),
+        GamePayment.REPORTED,
+        terms(amount, rate));
   }
 
   @Test
   void guardedTerminalCancellationPreventsLaterBankConfirmation() throws Exception {
     FixtureHandler handler = addHandler();
-    UUID account = world.account(Account.OWN_ORG_UNIT);
-    UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     BankLinkedAttempt attempt = attempt();
-    UUID request =
-        ((BankLinkedOutcome.Pending)
-                as(
-                    Actor.MEMBER,
-                    () ->
-                        payments.submit(
-                            attempt, new Authorisation(account, holder, terms("100")), null)))
-            .requestId();
+    UUID request = submitAccountAuthorisation(attempt, Actor.MEMBER, "100");
     handler.preparation =
         action -> {
           if (action == BankLinkedEffectHandler.Action.CANCEL) {
@@ -416,7 +436,7 @@ class BankLinkedPaymentsIntegrationTest {
           return null;
         });
 
-    confirm(request, Actor.EMPLOYEE_WITHDRAW, holder, null, false)
+    confirm(request, Actor.EMPLOYEE_WITHDRAW, null, null, false)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("BANK_REQUEST_NOT_PENDING"));
     assertThat(authorisationCount(attempt)).isZero();
@@ -680,11 +700,55 @@ class BankLinkedPaymentsIntegrationTest {
                     new AccountWithdrawal(
                         world.account(Account.OWN_ORG_UNIT),
                         new Counterparty.Member(world.user(Actor.MEMBER), null),
+                        FeeBearer.KRT,
                         terms("40000")),
                     null));
 
     assertThat(quote.pending()).isTrue();
     assertThat(quote.sourceDebit()).isEqualByComparingTo("40000");
+  }
+
+  @Test
+  void accountWithdrawalWhoseAccountBearsTheFeeChargesItPrincipalAndFee() throws Exception {
+    addHandler();
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    UUID cartel = world.account(Account.CARTEL);
+    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    settings.putSettingValue(FEE_SETTING, "0.005");
+    BigDecimal cartelBefore = balance(Ledger.ACCOUNT, cartel);
+    BigDecimal custodyBefore = balance(Ledger.HOLDER, custodian);
+    UUID request = submitAccountWithdrawal(account, Actor.MEMBER, "40000", FeeBearer.ACCOUNT);
+    entityManager.flush();
+
+    assertThat(requestNamesNoCustodian(request)).isTrue();
+    confirm(request, Actor.ADMIN, custodian, null, true)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.holderId").value(custodian.toString()));
+    entityManager.flush();
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo("959800");
+    assertThat(balance(Ledger.ACCOUNT, cartel)).isEqualByComparingTo(cartelBefore);
+    assertThat(balance(Ledger.HOLDER, custodian))
+        .isEqualByComparingTo(custodyBefore.subtract(new BigDecimal("40200")));
+  }
+
+  @Test
+  void accountWithdrawalQuoteChargesABearingAccountPrincipalAndFee() {
+    addHandler();
+    settings.putSettingValue(FEE_SETTING, "0.005");
+    var quote =
+        as(
+            Actor.EMPLOYEE_WITHDRAW,
+            () ->
+                payments.quote(
+                    new AccountWithdrawal(
+                        world.account(Account.OWN_ORG_UNIT),
+                        new Counterparty.Member(world.user(Actor.MEMBER), null),
+                        FeeBearer.ACCOUNT,
+                        terms("40000")),
+                    null));
+
+    assertThat(quote.pending()).isTrue();
+    assertThat(quote.sourceDebit()).isEqualByComparingTo("40200");
   }
 
   @Test
@@ -714,6 +778,7 @@ class BankLinkedPaymentsIntegrationTest {
                             new AccountWithdrawal(
                                 account,
                                 new Counterparty.Member(world.user(Actor.EMPLOYEE_DEPOSIT), null),
+                                FeeBearer.KRT,
                                 terms("400")),
                             null)))
             .requestId();
@@ -743,6 +808,11 @@ class BankLinkedPaymentsIntegrationTest {
   }
 
   private UUID submitAccountWithdrawal(UUID account, Actor applicant, String amount) {
+    return submitAccountWithdrawal(account, applicant, amount, FeeBearer.KRT);
+  }
+
+  private UUID submitAccountWithdrawal(
+      UUID account, Actor applicant, String amount, FeeBearer feeBearer) {
     return ((BankLinkedOutcome.Pending)
             as(
                 applicant,
@@ -752,14 +822,29 @@ class BankLinkedPaymentsIntegrationTest {
                         new AccountWithdrawal(
                             account,
                             new Counterparty.Member(world.user(Actor.MEMBER), null),
+                            feeBearer,
                             terms(amount)),
                         null)))
         .requestId();
   }
 
   private boolean requestNamesNoCustodian(UUID request) {
+    entityManager.flush();
     return jdbc.sql("SELECT requested_holder_id IS NULL FROM bank_booking_request WHERE id = :id")
         .param("id", request)
+        .query(Boolean.class)
+        .single();
+  }
+
+  private boolean requestNamesCustodian(UUID request, UUID custodian) {
+    entityManager.flush();
+    return jdbc.sql(
+            """
+            SELECT count(*) = 1 FROM bank_booking_request
+            WHERE id = :id AND requested_holder_id = :custodian
+            """)
+        .param("id", request)
+        .param("custodian", custodian)
         .query(Boolean.class)
         .single();
   }
@@ -768,16 +853,8 @@ class BankLinkedPaymentsIntegrationTest {
   void confirmationUsesTheGrantAfterTheOwningEffectPreparation() throws Exception {
     FixtureHandler handler = addHandler();
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     BankLinkedAttempt attempt = attempt();
-    UUID request =
-        ((BankLinkedOutcome.Pending)
-                as(
-                    Actor.MEMBER,
-                    () ->
-                        payments.submit(
-                            attempt, new Authorisation(account, holder, terms("100")), null)))
-            .requestId();
+    UUID request = submitAccountAuthorisation(attempt, Actor.MEMBER, "100");
     handler.preparation =
         action -> {
           if (action == BankLinkedEffectHandler.Action.CONFIRM) {
@@ -792,9 +869,17 @@ class BankLinkedPaymentsIntegrationTest {
           }
         };
 
-    confirm(request, Actor.EMPLOYEE_WITHDRAW, holder, null, false)
-        .andExpect(status().isForbidden());
+    confirm(request, Actor.EMPLOYEE_WITHDRAW, null, null, false).andExpect(status().isForbidden());
     assertThat(authorisationCount(attempt)).isZero();
+  }
+
+  private UUID submitAccountAuthorisation(
+      BankLinkedAttempt attempt, Actor applicant, String amount) {
+    var authorisation =
+        new AccountAuthorisation(world.account(Account.OWN_ORG_UNIT), terms(amount));
+    return ((BankLinkedOutcome.Pending)
+            as(applicant, () -> payments.submit(attempt, authorisation, null)))
+        .requestId();
   }
 
   @Test
@@ -837,17 +922,13 @@ class BankLinkedPaymentsIntegrationTest {
   void hiddenLinkedRequestDoesNotConsumeTheVisibleExchangeCap() throws Exception {
     addHandler();
     UUID account = world.account(Account.OWN_ORG_UNIT);
-    UUID holder = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
     as(
         Actor.STAFFELLEITER,
         () ->
             payments.submit(
                 attempt(),
-                new Deposit(
-                    account,
-                    holder,
-                    new Counterparty.Accountless("Cap Depositor", null),
-                    terms("500")),
+                new AccountDeposit(
+                    account, new Counterparty.Accountless("Cap Depositor", null), terms("500")),
                 null));
     entityManager.flush();
     BankExchangeRelay relay = new BankExchangeRelay(context);
@@ -1021,25 +1102,119 @@ class BankLinkedPaymentsIntegrationTest {
   }
 
   /**
-   * A linked deposit of an actor without Bank booking rights on the account ends as a pending
-   * request and posts nothing (REQ-BANK-019).
+   * A linked deposit of a member without Bank staff authority names no custodian, ends as a pending
+   * request whose custodian the confirmer selects, and posts nothing (REQ-BANK-019).
    *
-   * @param actor the submitting actor, none of whom may book a deposit on the own unit's account
+   * @param actor the submitting member, none of whom may book a deposit on the own unit's account
    */
   @ParameterizedTest
   @EnumSource(
       value = Actor.class,
-      names = {"MEMBER", "STAFFELLEITER", "OL_MEMBER", "EMPLOYEE_VIEW"})
+      names = {"MEMBER", "STAFFELLEITER", "OL_MEMBER"})
   void aLinkedDepositWithoutBookingRightsOnlyFilesARequest(Actor actor) {
     FixtureHandler handler = addHandler();
     UUID account = world.account(Account.OWN_ORG_UNIT);
     BigDecimal original = balance(Ledger.ACCOUNT, account);
 
-    BankLinkedOutcome outcome = as(actor, () -> payments.submit(attempt(), linkedDeposit(), null));
+    BankLinkedOutcome outcome =
+        as(actor, () -> payments.submit(attempt(), linkedAccountDeposit(), null));
 
-    assertThat(outcome).isInstanceOf(BankLinkedOutcome.Pending.class);
+    assertThat(outcome)
+        .isInstanceOfSatisfying(
+            BankLinkedOutcome.Pending.class,
+            pending -> assertThat(requestNamesNoCustodian(pending.requestId())).isTrue());
     assertThat(handler.outcomes).noneMatch(BankLinkedOutcome.Posted.class::isInstance);
     assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo(original);
+  }
+
+  /**
+   * Bank staff without booking rights on the account may name the receiving custodian of a linked
+   * deposit; both the quote and the submission end as a pending request that posts nothing
+   * (REQ-BANK-019).
+   *
+   * @param actor the submitting Bank employee, none of whom may book a deposit on that account
+   */
+  @ParameterizedTest
+  @EnumSource(
+      value = Actor.class,
+      names = {"EMPLOYEE", "EMPLOYEE_VIEW"})
+  void bankStaffWithoutBookingRightsNameTheCustodianAndOnlyFileARequest(Actor actor) {
+    FixtureHandler handler = addHandler();
+    UUID account = world.account(Account.OWN_ORG_UNIT);
+    BigDecimal original = balance(Ledger.ACCOUNT, account);
+
+    var quote = as(actor, () -> payments.quote(linkedDeposit(), null));
+    BankLinkedOutcome outcome = as(actor, () -> payments.submit(attempt(), linkedDeposit(), null));
+
+    assertThat(quote.pending()).isTrue();
+    assertThat(outcome)
+        .isInstanceOfSatisfying(
+            BankLinkedOutcome.Pending.class,
+            pending ->
+                assertThat(
+                        requestNamesCustodian(
+                            pending.requestId(), world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER)))
+                    .isTrue());
+    assertThat(handler.outcomes).noneMatch(BankLinkedOutcome.Posted.class::isInstance);
+    assertThat(balance(Ledger.ACCOUNT, account)).isEqualByComparingTo(original);
+  }
+
+  /**
+   * A new submission or quote that names a custodian is refused for a member without Bank staff
+   * authority before the Bank records an attempt.
+   *
+   * @param actor the member without Bank staff authority
+   */
+  @ParameterizedTest
+  @EnumSource(
+      value = Actor.class,
+      names = {"MEMBER", "STAFFELLEITER", "OL_MEMBER"})
+  void onlyBankStaffNameTheCustodianOfANewSubmissionOrQuote(Actor actor) {
+    addHandler();
+    List<UUID> attempts = new ArrayList<>();
+
+    for (BankLinkedPayment payment : List.of(linkedDeposit(), linkedHolderTransfer())) {
+      BankLinkedAttempt attempt = attempt();
+      attempts.add(attempt.id());
+      assertThatThrownBy(() -> as(actor, () -> payments.quote(payment, null)))
+          .isInstanceOf(AccessDeniedException.class)
+          .hasMessageContaining("Only Bank staff name the custodian");
+      assertThatThrownBy(() -> as(actor, () -> payments.submit(attempt, payment, null)))
+          .isInstanceOf(AccessDeniedException.class)
+          .hasMessageContaining("Only Bank staff name the custodian");
+    }
+
+    assertThat(
+            jdbc.sql("SELECT count(*) FROM bank_linked_attempt WHERE id IN (:ids)")
+                .param("ids", attempts)
+                .query(Integer.class)
+                .single())
+        .isZero();
+  }
+
+  @Test
+  void onlyBankStaffAreOfferedTheCustodiansTheyMayName() {
+    UUID staffel = Objects.requireNonNull(world.pinned(Pin.OWN_STAFFEL));
+    var scope = new BankLinkedAccountOptions.Scope(staffel, staffel, true, true, true, null);
+
+    var member = as(Actor.MEMBER, () -> accountOptions.candidates(scope));
+    List<UUID> offered =
+        as(Actor.EMPLOYEE_VIEW, () -> accountOptions.candidates(scope)).custodians().stream()
+            .map(BankLinkedAccountOptions.Custodian::id)
+            .toList();
+
+    assertThat(member.custodians()).isEmpty();
+    assertThat(offered).isNotEmpty();
+    assertThat(
+            jdbc.sql(
+                    """
+                    SELECT count(*) FROM bank_holder
+                    WHERE id IN (:ids) AND active AND user_id IS NOT NULL
+                    """)
+                .param("ids", offered)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(offered.size());
   }
 
   /**
@@ -1059,7 +1234,7 @@ class BankLinkedPaymentsIntegrationTest {
     BigDecimal original = balance(Ledger.ACCOUNT, account);
     UUID request =
         ((BankLinkedOutcome.Pending)
-                as(Actor.MEMBER, () -> payments.submit(attempt(), linkedDeposit(), null)))
+                as(Actor.MEMBER, () -> payments.submit(attempt(), linkedAccountDeposit(), null)))
             .requestId();
 
     confirm(request, decider, holder, null, false).andExpect(status().isForbidden());
@@ -1078,6 +1253,20 @@ class BankLinkedPaymentsIntegrationTest {
         world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER),
         new Counterparty.Accountless("Linked Depositor", null),
         terms("500"));
+  }
+
+  private AccountDeposit linkedAccountDeposit() {
+    return new AccountDeposit(
+        world.account(Account.OWN_ORG_UNIT),
+        new Counterparty.Accountless("Linked Depositor", null),
+        terms("500"));
+  }
+
+  private HolderTransfer linkedHolderTransfer() {
+    return new HolderTransfer(
+        world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER),
+        world.holder(Holder.MANAGEMENT_HOLDER),
+        terms("4000"));
   }
 
   private String requestStatus(UUID request) {
@@ -1183,7 +1372,11 @@ class BankLinkedPaymentsIntegrationTest {
   }
 
   private Terms terms(String amount) {
-    return new Terms(new BigDecimal(amount), feePolicy.snapshot(), null, "Linked effect evidence");
+    return terms(amount, feePolicy.snapshot());
+  }
+
+  private static Terms terms(String amount, RateSnapshot rate) {
+    return new Terms(new BigDecimal(amount), rate, null, "Linked effect evidence");
   }
 
   /** A ledger whose balance the tests read, summed through a fixed query over one owner. */

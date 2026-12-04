@@ -38,6 +38,8 @@ import org.jetbrains.annotations.Nullable;
  * @param justification the debit justification
  * @param confirmerSelectsCustodian whether the confirming employee selects the custodian of a
  *     deposit or withdrawal that was submitted without one
+ * @param cartelBearsWithdrawalFee whether the KRT account bears the fee of an account payout
+ *     instead of its funding account (ADR-0435)
  */
 record BankLinkedBooking(
     @NotNull BankBookingRequestType type,
@@ -49,26 +51,5 @@ record BankLinkedBooking(
     @NotNull BigDecimal amount,
     @Nullable String note,
     @Nullable String justification,
-    boolean confirmerSelectsCustodian) {
-
-  /**
-   * Tells whether the KRT account bears the fee instead of the principal account.
-   *
-   * @return {@code true} for an account payout whose custodian the confirmer selects (ADR-0435)
-   */
-  boolean cartelBearsWithdrawalFee() {
-    return cartelBearsWithdrawalFee(type, confirmerSelectsCustodian);
-  }
-
-  /**
-   * Tells whether the KRT account bears the fee of a linked effect.
-   *
-   * @param type the Bank effect
-   * @param confirmerSelectsCustodian whether the confirming employee selects the custodian
-   * @return {@code true} for an account payout whose custodian the confirmer selects (ADR-0435)
-   */
-  static boolean cartelBearsWithdrawalFee(
-      @NotNull BankBookingRequestType type, boolean confirmerSelectsCustodian) {
-    return confirmerSelectsCustodian && type == BankBookingRequestType.WITHDRAWAL;
-  }
-}
+    boolean confirmerSelectsCustodian,
+    boolean cartelBearsWithdrawalFee) {}

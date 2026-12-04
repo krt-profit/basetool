@@ -123,13 +123,13 @@ class JobOrderBankDepositAssigneeIntegrationTest {
   void aPostedDepositMakesItsDepositorAnAssigneeOnceAndBringsTheirStaffel() throws Exception {
     UUID order = createOrder();
     UUID custodian = world.holder(Holder.MANAGEMENT_HOLDER);
-    provide(order, deposit(custodian, 0)).andExpect(status().isOk());
+    provide(order, deposit(0)).andExpect(status().isOk());
 
     assertThat(assigneeIds(order)).doesNotContain(depositor.getId().toString());
     confirm(pendingDeposit(), custodian).andExpect(status().isOk());
     assertThat(assigneeIds(order)).containsOnlyOnce(depositor.getId().toString());
 
-    provide(order, deposit(custodian, holderVersion(order))).andExpect(status().isOk());
+    provide(order, deposit(positionVersion(order))).andExpect(status().isOk());
     confirm(pendingDeposit(), custodian).andExpect(status().isOk());
 
     assertThat(assigneeIds(order)).containsOnlyOnce(depositor.getId().toString());
@@ -148,7 +148,7 @@ class JobOrderBankDepositAssigneeIntegrationTest {
   @Test
   void aRejectedDepositAssignsNobody() throws Exception {
     UUID order = createOrder();
-    provide(order, deposit(world.holder(Holder.MANAGEMENT_HOLDER), 0)).andExpect(status().isOk());
+    provide(order, deposit(0)).andExpect(status().isOk());
 
     JsonNode request = pendingDeposit();
     send(
@@ -165,7 +165,7 @@ class JobOrderBankDepositAssigneeIntegrationTest {
         .andExpect(jsonPath("$.participations").isEmpty());
   }
 
-  private Map<String, ?> deposit(UUID custodian, long holderVersion) {
+  private Map<String, ?> deposit(long positionVersion) {
     return Map.of(
         "operationId",
         UUID.randomUUID(),
@@ -174,26 +174,24 @@ class JobOrderBankDepositAssigneeIntegrationTest {
         "bankHandling",
         true,
         "holderVersion",
-        holderVersion,
-        "holderUserId",
-        world.user(Actor.MANAGEMENT),
+        positionVersion,
         "bank",
         Map.of(
             "type",
             "DEPOSIT",
+            "accountOnly",
+            true,
             "accountId",
             world.account(Account.OWN_ORG_UNIT),
-            "custodianId",
-            custodian,
             "counterpartyUserId",
             depositor.getId(),
             "paymentReported",
             true));
   }
 
-  private long holderVersion(UUID order) throws Exception {
+  private long positionVersion(UUID order) throws Exception {
     return body(mvc.perform(get(MONEY, order).with(writer())).andExpect(status().isOk()))
-        .path("holders")
+        .path("accountHoldings")
         .get(0)
         .path("version")
         .asLong();

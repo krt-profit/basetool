@@ -54,8 +54,7 @@ class BankLinkedBookings {
       return;
     }
     UUID feeAccount =
-        BankLinkedBooking.cartelBearsWithdrawalFee(
-                request.getType(), request.confirmerSelectsCustodian())
+        Objects.requireNonNull(request.getLinkedAttempt()).isCartelBearsWithdrawalFee()
             ? ledger.cartelFeeAccountId(Objects.requireNonNull(request.getLinkedFee()))
             : null;
     Stream.concat(
@@ -91,6 +90,7 @@ class BankLinkedBookings {
       throw new BadRequestException("Confirmation must use the submitted Bank custodians");
     }
     CounterpartySnapshot counterparty = linkedCounterparty(request);
+    BankLinkedAttemptRecord attempt = Objects.requireNonNull(request.getLinkedAttempt());
     BankLinkedBooking terms =
         new BankLinkedBooking(
             request.getType(),
@@ -102,9 +102,9 @@ class BankLinkedBookings {
             request.getAmount(),
             request.getNote(),
             request.getJustification(),
-            request.confirmerSelectsCustodian());
-    var outcome =
-        execute(Objects.requireNonNull(request.getLinkedAttempt()), terms, actor, staffNote, false);
+            request.confirmerSelectsCustodian(),
+            attempt.isCartelBearsWithdrawalFee());
+    var outcome = execute(attempt, terms, actor, staffNote, false);
     return new Confirmed(outcome, holder);
   }
 

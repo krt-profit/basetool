@@ -162,7 +162,7 @@ class JobOrderLinkedMoneyEffects implements JobOrderBankEffects {
       case REVERSED -> {
         changes.linkBankCause(order.getId(), decision.id());
         if (!attempt.isActualPayment()) {
-          if (attempt.getAccountHoldingId() == null) {
+          if (attempt.accountPositionId() == null) {
             reversals.reverse(order, attempt, actorId);
           } else {
             accountEffects.reverse(order, attempt, actorId);

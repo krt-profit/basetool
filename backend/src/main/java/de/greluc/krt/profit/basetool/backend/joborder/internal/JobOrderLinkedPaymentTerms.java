@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.joborder.internal;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy;
 import de.greluc.krt.profit.basetool.backend.admin.api.TransferFeePolicy.RateSnapshot;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankPort.Counterparty;
+import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankPort.PayoutFeeBearer;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderBankSelection;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.HandleAnonymisation;
@@ -61,6 +62,18 @@ class JobOrderLinkedPaymentTerms {
     return bank != null
         && Boolean.TRUE.equals(bank.accountOnly())
         && bank.type() == JobOrderBankSelection.Type.DEPOSIT;
+  }
+
+  /**
+   * Tells whether a provision selection books onto the order's own Bank account position: an
+   * account-only deposit or authorisation. An account-only withdrawal pays a personal holder.
+   *
+   * @param bank the submitted selection
+   * @return whether the provision credits an order account position
+   */
+  static boolean providesOntoAccount(JobOrderBankSelection bank) {
+    return Boolean.TRUE.equals(bank.accountOnly())
+        && bank.type() != JobOrderBankSelection.Type.WITHDRAWAL;
   }
 
   /**
@@ -152,6 +165,19 @@ class JobOrderLinkedPaymentTerms {
     return resolveAccounts(bank, source, null);
   }
 
+  /**
+   * Binds a handover deposit from a personal holder to the Bank account its designation names.
+   *
+   * @param bank the submitted account-only deposit
+   * @param designated the Bank account of the receiving designation
+   * @return the selection naming that account
+   * @throws BadRequestException when the designation has no account or the selection names another
+   */
+  static JobOrderBankSelection resolveAccountDeposit(
+      JobOrderBankSelection bank, @Nullable UUID designated) {
+    return resolveAccounts(bank, designated, null);
+  }
+
   private static JobOrderBankSelection resolveAccounts(
       JobOrderBankSelection bank, @Nullable UUID source, @Nullable UUID destination) {
     if (source == null || (bank.accountId() != null && !source.equals(bank.accountId()))) {
@@ -196,17 +222,40 @@ class JobOrderLinkedPaymentTerms {
                   ? JobOrderMoneyFeeFunding.ORDER
                   : JobOrderMoneyFeeFunding.DEPOSITOR;
           case WITHDRAWAL -> {
-            if (Boolean.TRUE.equals(bank.accountOnly())) {
-              yield JobOrderMoneyFeeFunding.KRT;
+            if (kind == JobOrderMoneyKind.PROVISION) {
+              yield JobOrderMoneyFeeFunding.BANK_SOURCE;
             }
-            yield kind == JobOrderMoneyKind.PROVISION
-                ? JobOrderMoneyFeeFunding.BANK_SOURCE
+            yield Boolean.TRUE.equals(bank.accountOnly())
+                ? JobOrderMoneyFeeFunding.KRT
                 : JobOrderMoneyFeeFunding.ORDER;
           }
           case TRANSFER -> JobOrderMoneyFeeFunding.ORDER;
           case AUTHORISATION -> throw invalid();
         };
     return new Fee(fees.feeOn(amount, rate), funding);
+  }
+
+  /**
+   * Names the account that bears the game fee of an account-only withdrawal.
+   *
+   * @param bank the submitted selection
+   * @param funding the fee funding {@link #feeFor} attributed to it
+   * @return the fee bearer, or {@code null} when the selection is not an account-only withdrawal
+   * @throws IllegalStateException when an account-only withdrawal carries a funding no account
+   *     bears
+   */
+  static @Nullable PayoutFeeBearer payoutFeeBearer(
+      JobOrderBankSelection bank, JobOrderMoneyFeeFunding funding) {
+    if (!Boolean.TRUE.equals(bank.accountOnly())
+        || bank.type() != JobOrderBankSelection.Type.WITHDRAWAL) {
+      return null;
+    }
+    return switch (funding) {
+      case KRT -> PayoutFeeBearer.KRT;
+      case BANK_SOURCE -> PayoutFeeBearer.PAYING_ACCOUNT;
+      case NONE, ORDER, DEPOSITOR ->
+          throw new IllegalStateException("An account payout fee needs an account to bear it");
+    };
   }
 
   static BadRequestException invalid() {

@@ -148,11 +148,13 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
     BankLinkedBooking booking = normalize(payment, previous, this::lockActive);
     actor = caller.freshActorOf(prepared.actor());
     BankStaffRights staff = policy.staffRights(actor);
+    requireStaffForCustodian(staff, booking, previous);
     boolean samePlayer = samePlayer(payment);
     bookings.validateParties(booking, samePlayer);
     BigDecimal fee = bankFee(payment, booking, rate);
     BankLinkedAttemptRecord record =
-        new BankLinkedAttemptRecord(prepared.attempt(), rate.rate(), fee, samePlayer);
+        new BankLinkedAttemptRecord(
+            prepared.attempt(), rate.rate(), fee, samePlayer, booking.cartelBearsWithdrawalFee());
     BankAdmission.Admitted routing = pendingRouting(actor, staff, booking, pin);
     if (routing == null && booking.type() == BankBookingRequestType.HOLDER_TRANSFER) {
       ledger.lockCartelFeeAccount(fee);
@@ -205,6 +207,7 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
     BankLinkedBooking booking = normalize(payment, previous, this::readActive);
     bookings.validateParties(booking, samePlayer(payment));
     BankStaffRights staff = policy.staffRights(actor);
+    requireStaffForCustodian(staff, booking, previous);
     boolean pending = pendingRouting(actor, staff, booking, pin) != null;
     BigDecimal debit = sourceDebit(booking, bankFee(payment, booking, payment.terms().rate()));
     if (!pending) {
@@ -249,6 +252,35 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
       case TRANSFER -> booking.amount().add(fee);
       case HOLDER_TRANSFER -> fee;
     };
+  }
+
+  /**
+   * Requires Bank staff authority for a submission that names a custodian, unless it replaces a
+   * failed request of the same effect with the same custodians (ADR-0438).
+   *
+   * @param staff the submitter's current staff grants
+   * @param booking the normalized booking
+   * @param previous the failed request a replacement replaces, {@code null} for a new submission
+   * @throws AccessDeniedException when a submitter without staff authority names a custodian the
+   *     replaced request did not name
+   */
+  private static void requireStaffForCustodian(
+      BankStaffRights staff, BankLinkedBooking booking, @Nullable BankBookingRequest previous) {
+    if (staff.staff() || (booking.holder() == null && booking.targetHolder() == null)) {
+      return;
+    }
+    if (previous == null
+        || previous.getType() != booking.type()
+        || !sameHolder(previous.getRequestedHolder(), booking.holder())
+        || !sameHolder(previous.getRequestedTargetHolder(), booking.targetHolder())) {
+      throw new AccessDeniedException("Only Bank staff name the custodian of a linked payment");
+    }
+  }
+
+  private static boolean sameHolder(@Nullable BankHolder stored, @Nullable BankHolder submitted) {
+    return stored == null
+        ? submitted == null
+        : submitted != null && Objects.equals(stored.getId(), submitted.getId());
   }
 
   private static void requireDirectTarget(BankStaffRights staff, BankLinkedBooking booking) {
@@ -521,7 +553,8 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
               null,
               null,
               resolve(withdrawal.payee()),
-              terms);
+              terms,
+              withdrawal.feeBearer() == BankLinkedPayment.FeeBearer.KRT);
       case BankLinkedPayment.AccountAuthorisation authorisation ->
           booking(
               BankBookingRequestType.AUTHORISATION,
@@ -598,7 +631,7 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
    * @param targetHolderId the second custodian
    * @param counterparty the actual depositor or payee
    * @param terms the submitted amount and notes
-   * @return the normalized booking
+   * @return the normalized booking, whose principal account bears any fee
    */
   @NotNull
   private BankLinkedBooking booking(
@@ -609,6 +642,32 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
       @Nullable UUID targetHolderId,
       @Nullable CounterpartySnapshot counterparty,
       @NotNull BankLinkedPayment.Terms terms) {
+    return booking(type, account, target, holderId, targetHolderId, counterparty, terms, false);
+  }
+
+  /**
+   * Creates normalized terms and checks debit justification.
+   *
+   * @param type the Bank effect
+   * @param account the principal account
+   * @param target the destination account
+   * @param holderId the custodian
+   * @param targetHolderId the second custodian
+   * @param counterparty the actual depositor or payee
+   * @param terms the submitted amount and notes
+   * @param cartelBearsWithdrawalFee whether the KRT account bears the fee of an account payout
+   * @return the normalized booking
+   */
+  @NotNull
+  private BankLinkedBooking booking(
+      @NotNull BankBookingRequestType type,
+      @Nullable BankAccount account,
+      @Nullable BankAccount target,
+      @Nullable UUID holderId,
+      @Nullable UUID targetHolderId,
+      @Nullable CounterpartySnapshot counterparty,
+      @NotNull BankLinkedPayment.Terms terms,
+      boolean cartelBearsWithdrawalFee) {
     if (account != null && type != BankBookingRequestType.DEPOSIT) {
       BankBookingGuards.requireDebitJustification(account, terms.justification());
     }
@@ -624,7 +683,8 @@ class BankLinkedPaymentsService implements BankLinkedPayments {
         terms.justification(),
         holderId == null
             && (type == BankBookingRequestType.DEPOSIT
-                || type == BankBookingRequestType.WITHDRAWAL));
+                || type == BankBookingRequestType.WITHDRAWAL),
+        cartelBearsWithdrawalFee);
   }
 
   /**

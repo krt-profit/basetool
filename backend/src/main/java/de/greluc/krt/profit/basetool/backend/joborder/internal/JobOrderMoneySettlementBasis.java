@@ -47,7 +47,6 @@ class JobOrderMoneySettlementBasis {
   private final JobOrderMoneyTargetRepository targets;
   private final JobOrderMoneyLedger ledger;
   private final TransferFeePolicy feePolicy;
-  private final JobOrderLinkedPaymentTerms paymentTerms;
 
   Resolved resolve(
       JobOrder order,
@@ -75,16 +74,13 @@ class JobOrderMoneySettlementBasis {
     JobOrderMoneyHolder destination =
         terms.requesterReturn() ? holders.resolve(orderId, actor, terms.destination()) : null;
     var beneficiary = destination == null ? beneficiary(terms.destination()) : party(destination);
-    UUID payerBankAccount = designation == null ? null : designation.getBankAccountId();
-    var bank = dto.bank();
     if (designation != null && designation.isSuperseded()) {
       throw new UnavailableSettlement("orders.money.recipient.identity.changed");
     }
-    boolean personReturn = terms.requesterReturn() && payerBankAccount == null;
-    boolean gamePayment = bank == null || JobOrderLinkedPaymentTerms.reported(bank);
-    if ((payerBankAccount != null && bank == null)
+    boolean personReturn = terms.requesterReturn();
+    if ((designation != null && designation.getBankAccountId() != null)
         || (personReturn && !payer.usable())
-        || (terms.hasFee() && gamePayment && payer.sameKnownPerson(beneficiary))
+        || (terms.hasFee() && payer.sameKnownPerson(beneficiary))
         || (personReturn && source != null && !payer.sameKnownPerson(party(source)))) {
       throw JobOrderMoneySettlementTerms.invalidSelection();
     }
@@ -118,10 +114,7 @@ class JobOrderMoneySettlementBasis {
     if (expectedRate != null && !expectedRate.equals(rate)) {
       throw new UnavailableSettlement("orders.money.movement.rateRequired");
     }
-    var linkedFee =
-        bank == null ? null : paymentTerms.feeFor(terms.kind(), bank, terms.amount(), rate);
-    BigDecimal fee =
-        linkedFee == null ? feePolicy.feeOn(terms.amount(), rate) : linkedFee.orderFee();
+    BigDecimal fee = feePolicy.feeOn(terms.amount(), rate);
     if (terms.provision().compareTo(fee) > 0) {
       throw new BadRequestException("orders.money.settlement.feeProvision.excess");
     }
@@ -140,10 +133,8 @@ class JobOrderMoneySettlementBasis {
         destination,
         payer,
         beneficiary,
-        payerBankAccount,
         rate,
         fee,
-        linkedFee,
         sourceAfter,
         overpayment,
         destinationAfter,
@@ -194,10 +185,8 @@ class JobOrderMoneySettlementBasis {
    * @param destination receiving order holder for a return
    * @param payer the actual sending player
    * @param beneficiary the actual recipient
-   * @param payerBankAccount the exact Bank account designated for the original handover
    * @param rate the current fee policy snapshot
    * @param fee order-funded fee
-   * @param linkedFee actual game fee and funding for a linked settlement
    * @param sourceAfter remaining funds after the movement
    * @param overpayment amount remaining above target after a return
    * @param destinationAfter resulting receiving holding for a return
@@ -208,17 +197,14 @@ class JobOrderMoneySettlementBasis {
       @Nullable JobOrderMoneyHolder destination,
       JobOrderMoneyRecipients.Party payer,
       JobOrderMoneyRecipients.Party beneficiary,
-      @Nullable UUID payerBankAccount,
       RateSnapshot rate,
       BigDecimal fee,
-      @Nullable JobOrderLinkedPaymentTerms.Fee linkedFee,
       BigDecimal sourceAfter,
       BigDecimal overpayment,
       @Nullable BigDecimal destinationAfter,
       boolean reopens) {
 
-    JobOrderMoneyMovementPreview preview(
-        JobOrderMoneySettlementTerms terms, @Nullable JobOrderMoneyBankPreview bank) {
+    JobOrderMoneyMovementPreview preview(JobOrderMoneySettlementTerms terms) {
       return new JobOrderMoneyMovementPreview(
           terms.amount().toPlainString(),
           fee.toPlainString(),
@@ -232,7 +218,7 @@ class JobOrderMoneySettlementBasis {
           destinationAfter == null ? null : destinationAfter.toPlainString(),
           false,
           reopens,
-          bank);
+          null);
     }
   }
 

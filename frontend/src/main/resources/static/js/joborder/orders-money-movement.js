@@ -51,6 +51,8 @@ import {
 const modalId = 'order-money-movement-modal';
 const handovers = new Set(['HANDOVER', 'PURPOSE_HANDOVER']);
 const activePurposes = new Set(['COLLECTION', ...handovers]);
+// A personal holder keeps only money outside the Bank; these purposes have no Bank form (ADR-0438).
+const holderOnlyPurposes = new Set(['PURPOSE_HANDOVER', 'SETTLEMENT']);
 
 /**
  * Names the purpose that offers a refused draft: a handover from the Order's account books as a
@@ -163,7 +165,7 @@ export function bindMoneyMovement(root, recovery) {
         self,
         bank.enabled,
         playerBank.canReturnFromBank,
-        () => depositsToAccount(),
+        () => entersAccountPosition(),
     );
     const account = bindAccountMovement(form, kind, bank.enabled, parties.canReturn);
     const reassignment = bindReassignmentDestination(form, url, (live) => sync(live));
@@ -194,9 +196,10 @@ export function bindMoneyMovement(root, recovery) {
         }
     };
 
-    const playerBankEnabled = () =>
-        bank.enabled() && !account.active() && !isReassignment() && !account.adjusting();
-    const depositsToAccount = () => playerBankEnabled() && playerBank.depositsToAccount();
+    const bankApplies = () =>
+        !isReassignment() && !account.adjusting() && !holderOnlyPurposes.has(kind.value);
+    const playerBankEnabled = () => bank.enabled() && bankApplies() && !account.active();
+    const entersAccountPosition = () => playerBankEnabled() && playerBank.entersAccountPosition();
 
     /** @returns {MovementDraft | null} the complete Order-side terms before selecting additional funds */
     const readOrderTerms = () => {
@@ -208,7 +211,7 @@ export function bindMoneyMovement(root, recovery) {
         const holder = parties.source();
         const targetVersion = Number(state.targetVersion || 0);
         if (kind.value === 'REQUESTER_RETURN') {
-            const destination = depositsToAccount() ? {} : parties.selection();
+            const destination = entersAccountPosition() ? {} : parties.selection();
             const recipientId = parties.recipientId();
             return destination && recipientId
                 ? {
@@ -249,7 +252,7 @@ export function bindMoneyMovement(root, recovery) {
                     : null;
             }
             case 'COLLECTION': {
-                const destination = depositsToAccount() ? {} : parties.selection();
+                const destination = entersAccountPosition() ? {} : parties.selection();
                 return destination
                     ? {
                           command: 'movements',
@@ -283,7 +286,7 @@ export function bindMoneyMovement(root, recovery) {
         if (!selection) return null;
         draft.terms.bankHandling = true;
         draft.terms.bank = selection;
-        if (depositsToAccount()) draft.terms.destinationVersion = playerBank.positionVersion();
+        if (entersAccountPosition()) draft.terms.destinationVersion = playerBank.positionVersion();
         return draft;
     };
 
@@ -343,7 +346,7 @@ export function bindMoneyMovement(root, recovery) {
                 (draft.terms.kind !== 'RELEASE' && draft.terms.kind !== 'SHORTAGE');
             const labels = account.active()
                 ? account.labels()
-                : depositsToAccount()
+                : entersAccountPosition()
                   ? { destinationName: playerBank.accountName() }
                   : {};
             renderMovement(
@@ -363,7 +366,7 @@ export function bindMoneyMovement(root, recovery) {
             if (!topUp.checked) {
                 const mayFund =
                     !account.active() &&
-                    !depositsToAccount() &&
+                    !entersAccountPosition() &&
                     (returning ? parties.returnFeeAuthority() : parties.canSpend());
                 const feeOnly = draft.command === 'movements/settlement';
                 offered =
@@ -390,11 +393,11 @@ export function bindMoneyMovement(root, recovery) {
     const sync = (live = false, refreshPeer = false) => {
         updatePurposes();
         account.refreshPurpose();
-        bank.show(!isReassignment() && !account.adjusting());
+        bank.show(bankApplies());
         const accountAction = account.active();
         if (accountAction) parties.hide();
         else parties.sync();
-        playerBank.sync(accountAction ? null : readOrderTerms(), playerBankEnabled());
+        playerBank.sync(playerBankEnabled());
         account.sync();
         reassignment.refresh(isReassignment(), parties.source(), refreshPeer);
         const next = JSON.stringify(readBase());

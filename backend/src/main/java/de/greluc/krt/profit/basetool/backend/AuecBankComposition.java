@@ -221,7 +221,8 @@ class AuecBankComposition implements JobOrderBankPort, BankLinkedEffectHandler {
         payment.amount(),
         payment.rate(),
         payment.actualPayment(),
-        payment.counterparty());
+        payment.counterparty(),
+        payment.payoutFeeBearer());
   }
 
   private static BankLinkedPayment toBank(Terms payment) {
@@ -237,7 +238,9 @@ class AuecBankComposition implements JobOrderBankPort, BankLinkedEffectHandler {
             new BankLinkedPayment.AccountTransfer(
                 account, Objects.requireNonNull(selected.targetAccountId()), terms);
         case AUTHORISATION -> new BankLinkedPayment.AccountAuthorisation(account, terms);
-        case WITHDRAWAL -> new BankLinkedPayment.AccountWithdrawal(account, party(payment), terms);
+        case WITHDRAWAL ->
+            new BankLinkedPayment.AccountWithdrawal(
+                account, party(payment), feeBearer(payment), terms);
         case HOLDER_TRANSFER ->
             throw new IllegalArgumentException("The submitted Bank effect requires a custodian.");
       };
@@ -268,6 +271,13 @@ class AuecBankComposition implements JobOrderBankPort, BankLinkedEffectHandler {
       case HOLDER_TRANSFER ->
           new BankLinkedPayment.HolderTransfer(
               custodian, Objects.requireNonNull(selected.targetCustodianId()), terms);
+    };
+  }
+
+  private static BankLinkedPayment.FeeBearer feeBearer(Terms payment) {
+    return switch (Objects.requireNonNull(payment.payoutFeeBearer())) {
+      case KRT -> BankLinkedPayment.FeeBearer.KRT;
+      case PAYING_ACCOUNT -> BankLinkedPayment.FeeBearer.ACCOUNT;
     };
   }
 

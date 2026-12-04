@@ -231,7 +231,8 @@ public class JobOrderLinkedMoneyRepair {
                     amount,
                     prior.rateSnapshot(),
                     prior.isActualPayment(),
-                    counterparty(prior)),
+                    counterparty(prior),
+                    JobOrderLinkedPaymentTerms.payoutFeeBearer(bank, fee.funding())),
                 prior.getPurposeRef(),
                 previous(prior));
     var bankQuote =
@@ -333,12 +334,28 @@ public class JobOrderLinkedMoneyRepair {
             .anyMatch(account -> accountId.equals(account.id()));
   }
 
+  /**
+   * Tells whether a replacement may name another Bank account: the receiving account of a deposit
+   * into an account position, the funding account of a provision and the custodian's account of a
+   * legacy holder effect. An account a designation or a position fixes stays.
+   *
+   * @param prior the failed attempt
+   * @return whether the replacement may change its account
+   */
   private static boolean accountChangeAllowed(JobOrderLinkedMoneyAttempt prior) {
-    return prior.getBankAccountId() != null
-        && (prior.depositsIntoAccount()
-            || (prior.getKind() != JobOrderMoneyKind.REQUESTER_RETURN
-                && (prior.getAccountHoldingId() == null
-                    || prior.getKind() == JobOrderMoneyKind.PROVISION)));
+    if (prior.getBankAccountId() == null) {
+      return false;
+    }
+    if (prior.depositsIntoAccount()) {
+      return prior.getBankType() == JobOrderBankSelection.Type.DEPOSIT;
+    }
+    if (prior.getKind() == JobOrderMoneyKind.REQUESTER_RETURN) {
+      return false;
+    }
+    if (prior.getKind() == JobOrderMoneyKind.PROVISION) {
+      return true;
+    }
+    return prior.getAccountHoldingId() == null && !prior.accountOnly();
   }
 
   private static JobOrderMoneyRepairQuote quote(
@@ -387,7 +404,7 @@ public class JobOrderLinkedMoneyRepair {
     UUID accountHolding = accountPosition(order, prior, bank);
     UUID depositPosition =
         prior.depositsIntoAccount()
-            ? positions.openId(order.getId(), Objects.requireNonNull(bank.accountId()))
+            ? positions.openId(order.getId(), Objects.requireNonNull(receivingAccount(bank)))
             : null;
     var terms =
         new JobOrderLinkedMoneyAttempt.Terms(
@@ -396,7 +413,7 @@ public class JobOrderLinkedMoneyRepair {
             prior.getDestinationHolderId(),
             prior.getRecipientId(),
             prior.getCommitmentId(),
-            prior.accountOnly() ? null : prior.selection(),
+            prior.getSelectionKind() == null ? null : prior.selection(),
             amount,
             provision,
             rate,
@@ -428,7 +445,8 @@ public class JobOrderLinkedMoneyRepair {
                 amount,
                 rate,
                 prior.isActualPayment(),
-                counterparty(prior)),
+                counterparty(prior),
+                JobOrderLinkedPaymentTerms.payoutFeeBearer(bank, fee.funding())),
             previous(prior));
     if (next.getState() == JobOrderLinkedMoneyState.SUBMITTING) {
       throw JobOrderLinkedMoneyAttempt.conflict();
@@ -468,11 +486,25 @@ public class JobOrderLinkedMoneyRepair {
     UUID recipientId = prior.getRecipientId();
     if (recipientId != null) {
       UUID destination = recipients.require(order.getId(), recipientId).getBankAccountId();
-      UUID selected = prior.getKind().delivers() ? bank.targetAccountId() : bank.accountId();
+      UUID selected = prior.getKind().delivers() ? receivingAccount(bank) : bank.accountId();
       if (destination != null && !destination.equals(selected)) {
         throw JobOrderLinkedPaymentTerms.invalid();
       }
     }
+  }
+
+  /**
+   * Names the Bank account a selection credits: the target of a transfer, the account of a deposit.
+   *
+   * @param bank the selection
+   * @return the credited account, or {@code null} for an effect that credits no account
+   */
+  private static @Nullable UUID receivingAccount(JobOrderBankSelection bank) {
+    return switch (bank.type()) {
+      case TRANSFER -> bank.targetAccountId();
+      case DEPOSIT -> bank.accountId();
+      case WITHDRAWAL, HOLDER_TRANSFER, AUTHORISATION -> null;
+    };
   }
 
   private @Nullable UUID accountPosition(

@@ -91,7 +91,7 @@ class BankLinkedAccountDirectory implements BankLinkedAccountOptions {
             staff,
             BankBookingRequestType.TRANSFER,
             scope.pin()),
-        custodians(staff.staff(), staff.actorId()));
+        custodians(staff));
   }
 
   @Override
@@ -152,13 +152,11 @@ class BankLinkedAccountDirectory implements BankLinkedAccountOptions {
         .toList();
   }
 
-  private List<Custodian> custodians(boolean staff, @Nullable UUID actor) {
-    if (actor == null) {
+  private List<Custodian> custodians(BankStaffRights staff) {
+    if (!staff.staff() || staff.actorId() == null) {
       return List.of();
     }
-    Stream<BankHolder> permitted =
-        staff ? holders.findAllWithUser().stream() : holders.findByUserId(actor).stream();
-    return permitted
+    return holders.findAllWithUser().stream()
         .filter(holder -> holder.isActive() && holder.getUser() != null)
         .sorted(Comparator.comparing(BankHolder::getHandle, String.CASE_INSENSITIVE_ORDER))
         .limit(LIMIT)
