@@ -543,15 +543,13 @@ class JobOrderMoneyE2eTest {
       chooseAccountless(page, "order-money-destination-choice", "Collector");
       assertThat(page.getByTestId("order-money-movement-preview")).containsText("Collector");
       String collector =
-          json(awaitPost(page, movements, "order-money-movement-save"))
-              .get("destinationHolderId")
-              .getAsString();
+          json(MoneyMovementDialog.save(page, movements)).get("destinationHolderId").getAsString();
       assertThat(page.locator("[data-money-holder='" + collector + "']")).containsText("4 aUEC");
 
       beginMovement(page, "COLLECTION", secondHolder, "6");
       page.getByTestId("order-money-destination-mode").selectOption("existing");
       page.getByTestId("order-money-destination-holder").selectOption(collector);
-      awaitPost(page, movements, "order-money-movement-save");
+      MoneyMovementDialog.save(page, movements);
       assertThat(page.locator("[data-money-holder='" + collector + "']")).containsText("10 aUEC");
       assertThat(page.getByTestId("order-money-provided")).containsText("10 aUEC");
       assertThat(page.getByTestId("order-money-handed-over")).containsText("0 aUEC");
@@ -569,7 +567,7 @@ class JobOrderMoneyE2eTest {
       assertThat(page.getByTestId("order-money-holdings")).containsText("7 aUEC");
       assertThat(page.locator("#order-status-badge.status-active")).isVisible();
       fillHandover(page, collector, recipientId, "7");
-      awaitPost(page, movements, "order-money-movement-save");
+      MoneyMovementDialog.save(page, movements);
       assertThat(page.locator("#order-status-badge.status-completed")).isVisible();
       assertThat(page.getByTestId("order-money-provided")).containsText("10 aUEC");
       assertThat(page.getByTestId("order-money-holdings")).containsText("0 aUEC");
@@ -686,7 +684,7 @@ class JobOrderMoneyE2eTest {
       assertOneMovementAudit(seeder, writerId, orderId, recoveredOperation);
 
       fillHandover(writer, secondHolder, recipient, "6");
-      awaitPost(writer, movements, "order-money-movement-save");
+      MoneyMovementDialog.save(writer, movements);
       assertThat(writer.locator("#order-status-badge.status-completed")).isVisible();
       assertThat(reader.locator("#order-status-badge.status-completed")).hasText("Abgeschlossen");
       assertThat(draft).isVisible();
@@ -747,7 +745,7 @@ class JobOrderMoneyE2eTest {
           route.abort();
         });
     prepareHandover(page, holder, recipient, amount);
-    page.getByTestId("order-money-movement-save").click();
+    MoneyMovementDialog.submit(page, movements);
     assertThat(page.getByTestId("order-money-unknown")).isVisible();
     assertNotNull(accepted.get());
     String outcome = orderPath + "/money/operations/" + accepted.get();
@@ -960,7 +958,7 @@ class JobOrderMoneyE2eTest {
       assertThat(source.locator("#order-money-movement-form [data-money-basis-changed]"))
           .isVisible();
 
-      awaitPost(source, reassignment, "order-money-movement-save");
+      MoneyMovementDialog.save(source, reassignment);
       assertThat(source.getByTestId("order-money-holdings")).containsText("2.000.000");
       assertThat(source.getByTestId("order-money-provided")).containsText("10.000.000");
       assertThat(destination.getByTestId("order-money-holdings")).containsText("8.000.001");
@@ -1022,7 +1020,7 @@ class JobOrderMoneyE2eTest {
       page.getByTestId("order-money-destination-mode").selectOption("new");
       chooseAccountless(page, "order-money-destination-choice", "Correction collector");
       String collector =
-          json(awaitPost(page, path + "/money/movements", "order-money-movement-save"))
+          json(MoneyMovementDialog.save(page, path + "/money/movements"))
               .get("destinationHolderId")
               .getAsString();
 

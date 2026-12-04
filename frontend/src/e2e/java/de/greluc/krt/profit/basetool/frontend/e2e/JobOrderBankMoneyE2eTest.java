@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
@@ -138,7 +139,7 @@ class JobOrderBankMoneyE2eTest {
                 .getAttribute("data-money-account-holding");
         assertNotNull(position);
         prepareTransfer(order, "HANDOVER", position, designation, TEN_MILLION);
-        var delivery = post(order, money + "/movements", "order-money-movement-save");
+        var delivery = move(order, money + "/movements");
         assertEquals("POSTED", delivery.get("state").getAsString());
         assertEquals("0", delivery.get("actualFee").getAsString());
         assertThat(order.locator("#order-status-badge.status-completed")).isVisible();
@@ -152,7 +153,7 @@ class JobOrderBankMoneyE2eTest {
 
         E2eSupport.navigate(staff, base + orderPath + "?lang=de");
         prepareTransfer(staff, "REQUESTER_RETURN", position, designation, ONE_MILLION);
-        var returned = post(staff, money + "/movements/settlement", "order-money-movement-save");
+        var returned = move(staff, money + "/movements/settlement");
         assertEquals("POSTED", returned.get("state").getAsString());
         figure(order, "order-money-handed-over", "9.000.000");
         figure(order, "order-money-holdings", "1.000.000");
@@ -199,7 +200,7 @@ class JobOrderBankMoneyE2eTest {
     assertThat(order.getByTestId("order-money-movement-bank-account")).isHidden();
     assertThat(order.getByTestId("order-money-account-handover-hint")).isVisible();
     assertThat(order.getByTestId("order-money-holder-bank-unavailable")).isHidden();
-    var handover = post(order, money + "/movements", "order-money-movement-save");
+    var handover = move(order, money + "/movements");
     assertEquals("WAITING", handover.get("state").getAsString());
     assertEquals("DEPOSITOR", handover.get("feeFunding").getAsString());
     E2eSupport.navigate(staff, STACK.baseUrl() + "/bank/requests");
@@ -221,7 +222,7 @@ class JobOrderBankMoneyE2eTest {
     assertThat(staff.getByTestId("order-money-destination-holder")).isHidden();
     assertThat(staff.getByTestId("order-money-account-return-hint")).isVisible();
     staff.getByTestId("order-money-movement-bank-justification").fill("E2E requester return");
-    var returned = post(staff, money + "/movements/settlement", "order-money-movement-save");
+    var returned = move(staff, money + "/movements/settlement");
     assertEquals("POSTED", returned.get("state").getAsString());
     assertEquals("REQUESTER_RETURN", returned.get("kind").getAsString());
     assertFalse(returned.get("actualPayment").getAsBoolean());
@@ -284,7 +285,7 @@ class JobOrderBankMoneyE2eTest {
       order.locator("li[role='option'][data-value='accountless']:visible").click();
       order.getByTestId("order-money-movement-amount").fill("300000");
 
-      var settled = post(order, money + "/movements/settlement", "order-money-movement-save");
+      var settled = move(order, money + "/movements/settlement");
       assertEquals("POSTED", settled.get("state").getAsString());
       assertEquals("SETTLEMENT", settled.get("kind").getAsString());
       assertFalse(settled.get("bankHandling").getAsBoolean());
@@ -348,7 +349,7 @@ class JobOrderBankMoneyE2eTest {
         assertThat(order.getByTestId("order-money-source-holder")).isHidden();
         order.getByTestId("order-money-movement-amount").fill("300000");
         order.getByTestId("order-money-movement-bank-justification").fill("E2E payout");
-        var payout = post(order, money + "/movements", "order-money-movement-save");
+        var payout = move(order, money + "/movements");
         assertEquals("WAITING", payout.get("state").getAsString());
         assertEquals("HANDOVER", payout.get("kind").getAsString());
         assertEquals("KRT", payout.get("feeFunding").getAsString());
@@ -443,7 +444,8 @@ class JobOrderBankMoneyE2eTest {
 
   /**
    * Collects a personal holding and takes back a personal receipt into the account position; Bank
-   * staff pick the receiving custodian of both deposits (ADR-0437).
+   * staff pick the receiving custodian of both deposits (ADR-0437). A live refresh landing on the
+   * return's save click costs one more click, not the save.
    */
   @Test
   void depositsPersonalMoneyIntoTheAccountPosition() {
@@ -477,7 +479,7 @@ class JobOrderBankMoneyE2eTest {
 
         prepareAccountDeposit(order, "COLLECTION", fixture.collectionAccount(), "400000");
         order.getByTestId("order-money-source-holder").selectOption(holder);
-        var collected = post(order, money + "/movements", "order-money-movement-save");
+        var collected = move(order, money + "/movements");
         assertEquals("WAITING", collected.get("state").getAsString());
         assertEquals("COLLECTION", collected.get("kind").getAsString());
         E2eSupport.navigate(staff, base + "/bank/requests");
@@ -494,14 +496,16 @@ class JobOrderBankMoneyE2eTest {
         order.getByTestId("order-money-source-holder").selectOption(holder);
         order.getByTestId("order-money-handover-recipient").selectOption(designation);
         order.getByTestId("order-money-movement-amount").fill("500000");
-        var handover = post(order, money + "/movements", "order-money-movement-save");
+        var handover = move(order, money + "/movements");
         assertEquals("POSTED", handover.get("state").getAsString());
         figure(order, "order-money-handed-over", "500.000");
 
         prepareAccountDeposit(order, "REQUESTER_RETURN", fixture.collectionAccount(), "200000");
         order.getByTestId("order-money-handover-recipient").selectOption(designation);
         assertThat(order.getByTestId("order-money-source-holder")).isHidden();
-        var returned = post(order, money + "/movements/settlement", "order-money-movement-save");
+        var save = refreshMoneyOnFirstSavePress(order);
+        var returned = move(order, money + "/movements/settlement");
+        assertThat(save).hasAttribute("data-e2e-presses", "2");
         assertEquals("WAITING", returned.get("state").getAsString());
         assertEquals("REQUESTER_RETURN", returned.get("kind").getAsString());
         E2eSupport.navigate(staff, base + "/bank/requests");
@@ -515,6 +519,25 @@ class JobOrderBankMoneyE2eTest {
         throw failure;
       }
     }
+  }
+
+  /**
+   * Lands a live refresh of the money section on the first press of the movement save, which resets
+   * the dialog's preview under the click, and counts the presses in {@code data-e2e-presses}.
+   *
+   * @param page the order page with the open movement dialog
+   * @return the movement save control
+   */
+  private static Locator refreshMoneyOnFirstSavePress(Page page) {
+    var save = page.getByTestId("order-money-movement-save");
+    save.evaluate(
+        "save => { save.dataset.e2ePresses = '0'; save.addEventListener('pointerdown', () => {"
+            + " const presses = Number(save.dataset.e2ePresses) + 1;"
+            + " save.dataset.e2ePresses = String(presses);"
+            + " if (presses === 1) { const container ="
+            + " document.getElementById('order-money-results'); document.dispatchEvent("
+            + " new CustomEvent('krt:swapped', { detail: { container } })); } }); }");
+    return save;
   }
 
   private static void prepareAccountDeposit(Page page, String kind, String account, String amount) {
@@ -693,7 +716,7 @@ class JobOrderBankMoneyE2eTest {
     assertThat(order.getByTestId("order-money-movement-bank")).isHidden();
     order.getByTestId("order-money-movement-account").selectOption(position);
     order.getByTestId("order-money-movement-amount").fill(amount);
-    var result = post(order, money + "/movements/settlement", "order-money-movement-save");
+    var result = move(order, money + "/movements/settlement");
     assertFalse(result.get("bankHandling").getAsBoolean());
     assertEquals(kind, result.get("kind").getAsString());
   }
@@ -733,6 +756,10 @@ class JobOrderBankMoneyE2eTest {
             () -> page.getByTestId(testId).click());
     assertTrue(response.ok(), () -> response.status() + " " + response.text());
     return json(response.text());
+  }
+
+  private static JsonObject move(Page page, String path) {
+    return json(MoneyMovementDialog.save(page, path));
   }
 
   private static void figure(Page page, String testId, String amount) {
