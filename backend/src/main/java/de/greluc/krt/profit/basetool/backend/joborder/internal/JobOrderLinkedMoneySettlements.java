@@ -81,7 +81,7 @@ class JobOrderLinkedMoneySettlements {
       JobOrderMoneySettlementTerms terms,
       JobOrderMoneySettlementBasis.Resolved settled,
       JobOrderBankSelection bank) {
-    var counterparty = bankCounterparty(settled, bank);
+    var counterparty = bankCounterparty(terms, settled, bank);
     var fee = Objects.requireNonNull(settled.linkedFee());
     BigDecimal principal = terms.requesterReturn() ? BigDecimal.ZERO : terms.amount();
     return linked.quote(
@@ -95,7 +95,7 @@ class JobOrderLinkedMoneySettlements {
       JobOrderMoneySettlementTerms terms,
       JobOrderMoneySettlementBasis.Resolved settled,
       JobOrderBankSelection bank) {
-    Counterparty counterparty = bankCounterparty(settled, bank);
+    Counterparty counterparty = bankCounterparty(terms, settled, bank);
     var fee = Objects.requireNonNull(settled.linkedFee());
     var source = settled.source();
     var destination = settled.destination();
@@ -125,14 +125,30 @@ class JobOrderLinkedMoneySettlements {
     return linked.submitPrepared(order, operationId, actor, effect, bank, counterparty);
   }
 
+  /**
+   * Admits a Bank settlement from a personal holder or a requester designation. A requester return
+   * reaches the Bank here only as a withdrawal from the designation's account; a return of a
+   * personal receipt is an account-only deposit, which never comes here.
+   *
+   * @param terms the settlement terms
+   * @param settled the resolved settlement parties
+   * @param bank the submitted Bank selection
+   * @return the actual counterparty, or {@code null} for a transfer
+   */
   private @Nullable Counterparty bankCounterparty(
-      JobOrderMoneySettlementBasis.Resolved settled, JobOrderBankSelection bank) {
+      JobOrderMoneySettlementTerms terms,
+      JobOrderMoneySettlementBasis.Resolved settled,
+      JobOrderBankSelection bank) {
     JobOrderBankPort port = linked.port();
     UUID sourceCustodian = bank.custodianId();
     if (sourceCustodian == null) {
       throw JobOrderLinkedPaymentTerms.invalid();
     }
     UUID payerBankAccount = settled.payerBankAccount();
+    if (terms.requesterReturn()
+        && (payerBankAccount == null || bank.type() != JobOrderBankSelection.Type.WITHDRAWAL)) {
+      throw JobOrderLinkedPaymentTerms.invalid();
+    }
     if (payerBankAccount != null) {
       if (!payerBankAccount.equals(bank.accountId())
           || (bank.type() != JobOrderBankSelection.Type.WITHDRAWAL

@@ -20,7 +20,8 @@
 /**
  * Regression tests for the Bank custodians of an order movement (REQ-ORDERS-071): a custodian fixed
  * by the chosen order participant is set without a choice, a missing one is named instead of an
- * empty list, and only a custodian the Bank account determines stays a choice.
+ * empty list, only a custodian the Bank account determines stays a choice, and money paid into the
+ * Bank from a holder or a requester's person goes to the account position without any custodian.
  */
 
 import assert from 'node:assert/strict';
@@ -36,8 +37,8 @@ const STUBS = {
         '        sync() {},',
         '        loading: () => false,',
         '        custodians: () => __bank.custodians,',
-        '        personalReturnAccount: () => undefined,',
-        "        selection: () => ({ id: 'account' }),",
+        '        personalReturnAccount: (id) => __bank.returnAccounts?.[id],',
+        '        selection: () => __bank.account,',
         '    };',
         '}',
     ].join('\n'),
@@ -91,14 +92,13 @@ class FakeSelect extends FakeElement {
 /**
  * Binds the module to a fake movement form.
  *
- * @param {{kind: string, recipient?: string, effect?: string}} purpose the selected purpose fields
- * @param {object} bank the custodians, holders and Bank designations the order offers
+ * @param {{kind: string, recipient?: string}} purpose the selected purpose fields
+ * @param {object} bank the custodians, holders, Bank designations and selected account the order offers
  * @returns {object} the binding and the controls it writes
  */
 function load(purpose, bank) {
     const kind = new FakeSelect(purpose.kind);
     const controls = {
-        bankEffect: new FakeSelect(purpose.effect || 'DEPOSIT'),
         recipientId: new FakeSelect(purpose.recipient || ''),
         bankAccountId: new FakeSelect('account'),
         bankCustodian: new FakeSelect(),
@@ -109,10 +109,14 @@ function load(purpose, bank) {
         named: '{0} ist kein registrierter Bankhalter.',
         unnamed: 'Der Geldhalter ist kein registrierter Bankhalter.',
     });
+    const depositHint = new FakeElement();
+    const marked = {
+        '[data-money-custodian-missing]': missing,
+        '[data-money-account-deposit-hint]': depositHint,
+    };
     const form = {
         elements: { namedItem: (name) => controls[name] },
-        querySelector: (selector) =>
-            selector === '[data-money-custodian-missing]' ? missing : null,
+        querySelector: (selector) => marked[selector] || null,
     };
     const context = vm.createContext({
         __bank: bank,
@@ -126,8 +130,10 @@ function load(purpose, bank) {
     return {
         binding,
         missing,
+        depositHint,
         custodian: controls.bankCustodian,
         target: controls.bankTargetCustodian,
+        justification: controls.bankJustification,
     };
 }
 
@@ -139,7 +145,18 @@ const CUSTODIANS = [
     { id: 'c-wolpi', name: 'Wolpi', userId: 'u-wolpi' },
     { id: 'c-staff', name: 'Staff', userId: 'u-staff' },
 ];
-const BANK = { custodians: CUSTODIANS, holders: HOLDERS, bankRecipients: [] };
+const BANK = {
+    custodians: CUSTODIANS,
+    holders: HOLDERS,
+    bankRecipients: [],
+    account: { id: 'account', name: 'Kollektenkonto', version: 3 },
+};
+const ACCOUNT_DEPOSIT = {
+    type: 'DEPOSIT',
+    accountOnly: true,
+    accountId: 'account',
+    paymentReported: true,
+};
 
 /**
  * A requester handover of the given source holder.
@@ -200,27 +217,87 @@ test('a credit to a designated account keeps the receiving custodian a choice', 
     assert.equal(missing.hidden, true);
 });
 
-test('a holder transfer names a receiving holder who is no custodian', () => {
-    const { binding, missing, target } = load(
-        { kind: 'COLLECTION', effect: 'HOLDER_TRANSFER' },
+test('a collection deposits into the account position and leaves the custodian to the Bank', () => {
+    const { binding, missing, depositHint, custodian, target, justification } = load(
+        { kind: 'COLLECTION' },
+        BANK,
+    );
+    binding.sync(
+        { command: 'movements', terms: { kind: 'COLLECTION', sourceHolderId: 'h-vagabound' } },
+        true,
+    );
+
+    assert.equal(binding.depositsToAccount(), true);
+    assert.equal(custodian.shown, false);
+    assert.equal(target.shown, false);
+    assert.equal(justification.shown, false);
+    assert.equal(missing.hidden, true);
+    assert.equal(depositHint.hidden, false);
+    assert.deepEqual({ ...binding.selection() }, ACCOUNT_DEPOSIT);
+    assert.equal(binding.positionVersion(), 3);
+    assert.equal(binding.accountName(), 'Kollektenkonto');
+});
+
+test("a return of the requester's personal receipt deposits into the account position", () => {
+    const { binding, missing, depositHint, custodian } = load(
+        { kind: 'REQUESTER_RETURN', recipient: 'r-person' },
         BANK,
     );
     binding.sync(
         {
-            command: 'movements',
+            command: 'movements/settlement',
+            terms: { kind: 'REQUESTER_RETURN', recipientId: 'r-person' },
+        },
+        true,
+    );
+
+    assert.equal(binding.depositsToAccount(), true);
+    assert.equal(custodian.shown, false);
+    assert.equal(missing.hidden, true);
+    assert.equal(depositHint.hidden, false);
+    assert.deepEqual({ ...binding.selection() }, ACCOUNT_DEPOSIT);
+});
+
+test('a return from a designated account keeps the paying custodian a choice', () => {
+    const bank = {
+        ...BANK,
+        bankRecipients: [{ id: 'r-account', label: 'KRT', active: true }],
+        returnAccounts: { 'r-account': 'account' },
+    };
+    const { binding, depositHint, custodian } = load(
+        { kind: 'REQUESTER_RETURN', recipient: 'r-account' },
+        bank,
+    );
+    binding.sync(
+        {
+            command: 'movements/settlement',
             terms: {
-                kind: 'COLLECTION',
-                sourceHolderId: 'h-wolpi',
-                destinationHolderId: 'h-vagabound',
+                kind: 'REQUESTER_RETURN',
+                recipientId: 'r-account',
+                destinationHolderId: 'h-wolpi',
             },
         },
         true,
     );
 
-    assert.equal(target.shown, false);
-    assert.equal(target.value, '');
-    assert.equal(missing.textContent, 'Vagabound ist kein registrierter Bankhalter.');
-    assert.equal(missing.hidden, false);
+    assert.equal(binding.depositsToAccount(), false);
+    assert.equal(depositHint.hidden, true);
+    assert.equal(custodian.shown, true);
+    assert.deepEqual(custodian.options, ['', 'c-wolpi', 'c-staff']);
+    assert.equal(binding.selection(), null);
+    custodian.value = 'c-staff';
+    assert.equal(binding.selection().type, 'WITHDRAWAL');
+    assert.equal(binding.selection().custodianId, 'c-staff');
+});
+
+test('a disabled Bank choice hides the deposit hint', () => {
+    const { binding, depositHint } = load({ kind: 'COLLECTION' }, BANK);
+    binding.sync(
+        { command: 'movements', terms: { kind: 'COLLECTION', sourceHolderId: 'h-wolpi' } },
+        false,
+    );
+
+    assert.equal(depositHint.hidden, true);
 });
 
 test('a disabled Bank choice shows no custodian message', () => {

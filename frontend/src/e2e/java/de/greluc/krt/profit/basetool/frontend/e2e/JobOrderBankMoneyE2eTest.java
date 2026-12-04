@@ -403,6 +403,93 @@ class JobOrderBankMoneyE2eTest {
     }
   }
 
+  /**
+   * Collects a personal holding and takes back a personal receipt into the account position; Bank
+   * staff pick the receiving custodian of both deposits (ADR-0437).
+   */
+  @Test
+  void depositsPersonalMoneyIntoTheAccountPosition() {
+    assumeTrue(STACK.managesStack(), "requires isolated Bank and Order fixtures");
+    var seeder = new BackendSeeder();
+    var fixture = seed(seeder);
+    String base = STACK.baseUrl();
+    var options = new Browser.NewContextOptions().setIgnoreHTTPSErrors(true);
+    try (var playwright = Playwright.create();
+        var browser = E2eSupport.launchBrowser(playwright, true);
+        var orderContext = browser.newContext(options);
+        var staffContext = browser.newContext(options)) {
+      var order = orderContext.newPage();
+      var staff = staffContext.newPage();
+      try {
+        E2eSupport.login(order, base, WRITER, password(WRITER));
+        E2eSupport.navigate(order, base + "/orders/create?lang=de");
+        String orderPath =
+            JobOrderMoneyE2eTest.createOrder(
+                order, base, fixture.collectionUnit(), fixture.requesterUnit(), ONE_MILLION);
+        String money = orderPath + "/money";
+        order.getByTestId("order-money-provide").click();
+        E2eSupport.chooseSegment(order.getByTestId("order-money-bank-free"));
+        order.getByTestId("order-money-amount").fill(ONE_MILLION);
+        String holder =
+            post(order, money + "/provisions", "order-money-save").get("holderId").getAsString();
+        order.waitForFunction(
+            "topic => window.krtLiveSync?.subscribedTopics().includes(topic)",
+            "order:" + orderPath.substring("/orders/".length()));
+        E2eSupport.login(staff, base, STAFF, password(STAFF));
+
+        prepareAccountDeposit(order, "COLLECTION", fixture.collectionAccount(), "400000");
+        order.getByTestId("order-money-source-holder").selectOption(holder);
+        var collected = post(order, money + "/movements", "order-money-movement-save");
+        assertEquals("WAITING", collected.get("state").getAsString());
+        assertEquals("COLLECTION", collected.get("kind").getAsString());
+        E2eSupport.navigate(staff, base + "/bank/requests");
+        confirm(
+            staff, pendingRequest(seeder, fixture.collectionAccount(), 400_000), fixture.holderA());
+        assertThat(order.locator("[data-money-holder='" + holder + "']"))
+            .containsText("600.000 aUEC");
+        assertEquals(400_000, balance(seeder, fixture.collectionAccount()));
+
+        String designation = designatePerson(order, money, "E2E Returner");
+        order.getByTestId("order-money-move").click();
+        E2eSupport.chooseSegment(order.getByTestId("order-money-movement-bank-free"));
+        order.getByTestId("order-money-movement-kind").selectOption("HANDOVER");
+        order.getByTestId("order-money-source-holder").selectOption(holder);
+        order.getByTestId("order-money-handover-recipient").selectOption(designation);
+        order.getByTestId("order-money-movement-amount").fill("500000");
+        var handover = post(order, money + "/movements", "order-money-movement-save");
+        assertEquals("POSTED", handover.get("state").getAsString());
+        figure(order, "order-money-handed-over", "500.000");
+
+        prepareAccountDeposit(order, "REQUESTER_RETURN", fixture.collectionAccount(), "200000");
+        order.getByTestId("order-money-handover-recipient").selectOption(designation);
+        assertThat(order.getByTestId("order-money-source-holder")).isHidden();
+        var returned = post(order, money + "/movements/settlement", "order-money-movement-save");
+        assertEquals("WAITING", returned.get("state").getAsString());
+        assertEquals("REQUESTER_RETURN", returned.get("kind").getAsString());
+        E2eSupport.navigate(staff, base + "/bank/requests");
+        confirm(
+            staff, pendingRequest(seeder, fixture.collectionAccount(), 200_000), fixture.holderA());
+        figure(order, "order-money-handed-over", "300.000");
+        assertEquals(600_000, balance(seeder, fixture.collectionAccount()));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(order, "joborder-bank-deposit-order");
+        E2eSupport.dump(staff, "joborder-bank-deposit-staff");
+        throw failure;
+      }
+    }
+  }
+
+  private static void prepareAccountDeposit(Page page, String kind, String account, String amount) {
+    page.getByTestId("order-money-move").click();
+    assertThat(page.getByTestId("order-money-movement-bank")).isChecked();
+    page.getByTestId("order-money-movement-kind").selectOption(kind);
+    page.getByTestId("order-money-movement-bank-account").selectOption(account);
+    page.getByTestId("order-money-movement-amount").fill(amount);
+    assertThat(page.getByTestId("order-money-destination-mode")).isHidden();
+    assertThat(page.getByTestId("order-money-movement-bank-custodian")).isHidden();
+    assertThat(page.getByTestId("order-money-account-deposit-hint")).isVisible();
+  }
+
   private static Fixture seed(BackendSeeder seeder) {
     String tag = UUID.randomUUID().toString().substring(0, 7);
     String collectionUnit = unit(seeder, "Collection " + tag, "C" + tag);

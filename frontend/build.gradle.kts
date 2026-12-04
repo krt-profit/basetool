@@ -1151,7 +1151,7 @@ val testOrdersMoneyBankJs =
 val testOrdersMoneyPlayerBankJs =
   registerNodeScriptTest(
     "testOrdersMoneyPlayerBankJs",
-    "Regression tests for the Bank custodians of an order movement: a custodian an order participant fixes is set without a choice, a missing one is named.",
+    "Regression tests for the Bank custodians of an order movement: a custodian an order participant fixes is set without a choice, a missing one is named, and a deposit into the account position names none.",
     "scripts/orders-money-player-bank.test.mjs",
     "npmSetup",
   ) {

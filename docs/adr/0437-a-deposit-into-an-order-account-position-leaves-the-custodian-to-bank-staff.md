@@ -47,8 +47,9 @@ they book the deposit, as they already do for a new provision deposited into a p
 
 - Money collected from a personal holder into the Bank shows on the order's account position, not
   on the member who collected it, and Bank staff pick the custodian.
-- The shapes that deposit to a receiving personal holder stay accepted until the order dialog
-  submits the new ones; the change that wires the dialog also refuses them.
+- The order dialog submits only the account-only deposit for a Bank-handled collection or requester
+  return of a personal receipt. The order refuses a deposit, holder transfer or withdrawal that
+  books either onto a personal holder; a Bank replacement of a rejected attempt keeps its form.
 - If a holder paid the fee out of the order's money, a remainder stays with that holder until a
   shortage or correction records it.
 

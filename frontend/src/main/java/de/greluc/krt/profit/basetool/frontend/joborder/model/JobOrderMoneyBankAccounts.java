@@ -31,7 +31,7 @@ import java.util.UUID;
  * @param designation the accounts the caller may designate
  * @param withdrawal the accounts the caller may withdraw from
  * @param transfer the accounts the caller may transfer from
- * @param settlementDeposit accounts available for a personal settlement deposit
+ * @param settlementDeposit accounts a requester return deposits into, with the position revision
  * @param custodians the custodians the caller may select
  * @param personalReturnAccounts eligible Bank sources by requester designation
  */
