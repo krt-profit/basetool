@@ -20,8 +20,9 @@
 /**
  * Regression tests for the Bank forms of a movement from personal holdings (REQ-ORDERS-071,
  * ADR-0438): money enters the Bank only as an account-only deposit, a designated account returns a
- * personal receipt by a transfer into the picked account position, no form names a custodian, and a
- * handover to a person explains why it has no Bank form.
+ * personal receipt by a transfer into the picked account position, no form names a custodian, a
+ * handover to a person explains why it has no Bank form, and a live refresh of the accounts keeps
+ * the picked position as the basis (REQ-ORDERS-067).
  */
 
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ const STUBS = {
         '        load() {},',
         '        refreshSelection() {},',
         '        sync() {},',
-        '        loading: () => false,',
+        '        loading: () => __bank.loading === true,',
         '        personalReturnAccount: (id) => __bank.returnAccounts?.[id],',
         '        selection: () => __bank.account,',
         '    };',
@@ -181,6 +182,14 @@ test('a collection deposits into the picked account position', () => {
     assert.deepEqual({ ...binding.selection() }, ACCOUNT_DEPOSIT);
     assert.equal(binding.positionVersion(), 3);
     assert.equal(binding.accountName(), 'Kollektenkonto');
+});
+
+test('a live refresh of the accounts keeps the picked position as the basis', () => {
+    const { binding } = load({ kind: 'COLLECTION' }, { ...BANK, loading: true });
+    binding.sync(true);
+
+    assert.deepEqual({ ...binding.selection() }, ACCOUNT_DEPOSIT);
+    assert.equal(binding.positionVersion(), 3);
 });
 
 test("a return of a requester's personal receipt deposits into the picked position", () => {

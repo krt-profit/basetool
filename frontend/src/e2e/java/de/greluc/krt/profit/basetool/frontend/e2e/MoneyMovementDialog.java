@@ -29,10 +29,10 @@ import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Saves the order money movement dialog the way a person does. A live refresh of the money section
- * that lands at the moment of the click resets the dialog's preview and shows its basis-changed
- * notice, so the click starts nothing; the save is then clicked once more as soon as the new
- * preview enables it.
+ * Saves the order money movement dialog the way a person does. A live refresh that changes the
+ * dialog's basis at the moment of the click resets its preview and shows its basis-changed notice,
+ * so the click starts nothing; the save is then clicked once more as soon as the new preview
+ * enables it.
  */
 final class MoneyMovementDialog {
 

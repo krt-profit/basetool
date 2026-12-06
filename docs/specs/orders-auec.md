@@ -607,10 +607,15 @@ Use the existing live-update/section framework for own and peer changes across e
 audience. Preserve dirty input in the open form while refreshing server basis/other sections.
 An open commitment history stays expanded when a refreshed participation section still contains
 the same commitment. Its entries and links come from the refreshed section.
-An open Bank movement keeps the selected account and custodians while its options refresh.
+An open Bank movement keeps the selected account and custodians while its options refresh. The
+kept account stays the draft's basis until the new options arrive, so its preview stays valid and
+saving stays possible meanwhile; a save with a position revision that changed in that window is
+refused with 409 like any stale basis (REQ-ORDERS-066).
 An editor that opens suggests the responsible unit's first eligible account, also when a refresh
 reloads the options before the opening read answers; it never replaces an account the member chose.
-Check the choices against the new options and obtain a fresh preview before saving.
+Check the choices against the new options. Only a real change, such as a new revision of the
+selected account position or an account that is no longer eligible, shows the basis-changed notice
+and needs a fresh preview before saving; options that leave the basis unchanged show no notice.
 The status badge follows the latest lifecycle revision delivered with the money or header fragment,
 including while the money dialog is open.
 Show relevant changes/conflicts; do not overwrite input or automatically rebook. There is no
@@ -639,10 +644,13 @@ every participant.
 - [ ] Opening a correction shows no error while its entries are unchanged.
 - [ ] A holder at zero aUEC is absent from the holder list and every paying source, and remains selectable as a receiving holder or return destination.
 - [x] A linked holder's choice label is the plain name; an accountless holder's label carries the explicit mark.
+- [x] A refresh that leaves a Bank movement's basis unchanged shows no change notice and keeps its preview and save; a changed basis shows the notice and needs a fresh preview.
 
 **Enforced by:** `JobOrderMoneyE2eTest` contains Bank-free recovery, live draft, holder maintenance,
 recipient correction and reassignment journeys. `testOrdersMoneyBankJs` pins the account suggestion
-across a refresh. `OrdersDetailPatternRenderTest` pins the holder labels. The Bank-default and coupled result cases belong
+across a refresh. `testOrdersMoneyPlayerBankJs` pins the kept account position during an account
+refresh, and `JobOrderBankMoneyE2eTest` pins one save click across an unchanged refresh and the
+notice with a second click after a changed target. `OrdersDetailPatternRenderTest` pins the holder labels. The Bank-default and coupled result cases belong
 to the Bank integration acceptance.
 
 The workspace exposes the minimal aUEC creation form, booked and available holdings, and the
