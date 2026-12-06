@@ -1,6 +1,6 @@
 # Dependency sweep records
 
-> **Archived.** These are the recorded dependency reviews of September–November 2026. For active holds, floors and version sources, see the [dependency reference](../dependency-pins.md).
+> **Archived.** These are the recorded dependency reviews of September–December 2026. For active holds, floors and version sources, see the [dependency reference](../dependency-pins.md).
 
 ## Proposals refused on the 2026-09-28 sweep
 
@@ -55,8 +55,29 @@ package 1.12.1, REQ-OPS-032), PostgreSQL 19 and the arm64 runner label (actionli
 the newest release). Node.js 27 exists only as an alpha. Libraries the Spring Boot BOM manages
 follow Boot 4.2.0, the newest release, except for the overrides recorded above.
 
+The 2026-12-06 sweep took every stable release published since: `playwright` 1.65.2,
+`checkstyle` 14.5.0 (its `google_checks.xml` is unchanged from 14.4.0), `commonsLang3` 3.22.0,
+`plexusUtils` 3.7.0 (the newest 3.x, which still carries `org.codehaus.plexus.util.xml`), `shfmt`
+3.15.0, Node.js 26.14.0, the lego v5.9.0, blackbox-exporter v0.30.0 and node-exporter v1.13.1
+images, the rebuilt `redis:8-alpine`, `nginx-unprivileged:1.31.10-alpine` and `alpine:3` digests,
+`actions/setup-node` v7.2.0, Trivy v0.77.0, Redoc 3.3.0, `ansible-core` 2.22.1,
+`community.general` 14.1.0, globals 17.15.0, Prettier 3.10.2, Stylelint 18.2.0, glob 14.0.7
+in the override and the lockfile patches. node-exporter moved because both hosts now run the EPEL
+package 1.13.1 (REQ-OPS-032). lego 5.9 defaults to ECDSA P-384 keys, as Let's Encrypt now
+recommends; the publish loop names `--key-type EC384` (REQ-OPS-026). The frontend `buildscript`
+gained the `commonsLang3` constraint, because OpenAPI Generator's Handlebars otherwise resolves
+3.21.0 there while the root build classpath loads 3.22.0. Every floor under *Security floors and
+overrides* still raises the version the tools request. Spring Boot 4.2.0, Spring Modulith 2.2.0,
+Keycloak 26.8.2, Gradle 9.9.3, the Temurin 27 images and every other action and tool were already
+the newest stable release. Still held, each for its written reason: PostgreSQL 19 (19.0 is out,
+the runbook waits for 19.1), the arm64 runner label (actionlint 1.7.12 is still the newest), the
+pinned JWKS and userinfo clients (spring-security#19027 is open), `resteasy` 6.2.19.Final
+(Keycloak 26.8.2's BOM), `plexusUtils` 3.x, `protobuf3` 3.25.x, the `glob` 14 line of the
+frontend override (glob 15 drops `globStream`, which htmlhint calls) and the `mapstruct` betas.
+
 | Entry | Refused proposals | Reason |
 |---|---|---|
 | `mapstruct` | 1.7.0.Beta1, 1.7.0.Beta2 | Betas only. |
-| `plexusUtils` | 4.0.0 … 4.1.0 | Breaks licensee; see *Held behind upstream*. |
+| `plexusUtils` | 4.0.0 … 4.3.0 | Breaks licensee; see *Held behind upstream*. |
 | `protobuf3` | 4.0.0-rc-1 … 4.36.2 | grpc-protobuf is still 1.65.0, built for the 3.x line; 3.25.9 is still the newest 3.25 patch. |
+| `glob` override (frontend) | 15.0.0 | glob 15 drops `globStream`, which htmlhint 1.9.2 calls; `lintHtml` fails with a `TypeError`. |

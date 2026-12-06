@@ -293,7 +293,7 @@ x-backend-migrate: &backend-migrate-template
     - /app/logs:mode=1777
 
 x-redis: &redis-template
-  image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+  image: redis:8-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
   command: redis-server --save "60 1" --appendonly yes --appendfsync everysec --maxmemory 768mb --maxmemory-policy noeviction --notify-keyspace-events Egx --loglevel notice --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
   restart: unless-stopped
   logging: *default-logging
@@ -828,7 +828,7 @@ services:
 
   edge:
     profiles: ["prod"]
-    image: nginx/nginx-unprivileged:1.31.10-alpine@sha256:86628f2c9eaa5e84e3b98d25e26563c4a4f9b0ead9cf5656da4731d86e0621de
+    image: nginx/nginx-unprivileged:1.31.10-alpine@sha256:2f67b750ab262c5821e067286dd0dc1adaee0ee8418fbe4956e751ac614b668a
     container_name: edge
     restart: unless-stopped
     logging: *default-logging
@@ -884,7 +884,7 @@ services:
 
   acme:
     profiles: ["prod"]
-    image: goacme/lego:v5.8.1@sha256:accb133902c2ae89f28a7e953458f0291a1a09e87538b071174be5d43411d50b
+    image: goacme/lego:v5.9.0@sha256:25e4405a2a400f7d6a2b2802659b72972555805eb9b91a634def160cf69a47ef
     container_name: acme
     restart: unless-stopped
     logging: *default-logging

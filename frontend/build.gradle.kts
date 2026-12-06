@@ -12,6 +12,7 @@ buildscript {
   dependencies {
     constraints {
       classpath(libs.handlebars)
+      classpath(libs.commons.lang3)
       classpath(libs.jackson2.plugins.databind)
       classpath(libs.jackson3.databind)
       classpath(libs.guava)

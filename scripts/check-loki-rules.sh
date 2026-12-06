@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RULES_DIR="${REPO_ROOT}/monitoring/loki/rules"
 LOKITOOL_VERSION="3.7.11"
 LOKITOOL_SHA256="7d16c5dc159b412ea5d460cba5623e50f2120152cc508e3e02a724fa057cc079"
-RUNNER_IMAGE="alpine:3@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+RUNNER_IMAGE="alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
 
 [[ -d "${RULES_DIR}" ]] || {
   echo "FAIL: ${RULES_DIR} does not exist"
