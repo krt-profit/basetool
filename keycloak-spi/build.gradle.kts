@@ -13,7 +13,7 @@ dependencies {
   compileOnly(libs.keycloak.server.spi.private)
   compileOnly(libs.keycloak.services)
   compileOnly(libs.keycloak.core)
-  compileOnly(platform(libs.protobuf3.bom))
+  compileOnly(platform(libs.protobuf.bom))
   compileOnly(platform(libs.opentelemetry.bom))
 
   testImplementation(platform(libs.junit.bom))
@@ -27,7 +27,7 @@ dependencies {
   testImplementation(libs.keycloak.services)
   testImplementation(libs.keycloak.core)
   testImplementation(libs.jboss.logmanager) { isTransitive = false }
-  testImplementation(platform(libs.protobuf3.bom))
+  testImplementation(platform(libs.protobuf.bom))
   testImplementation(platform(libs.opentelemetry.bom))
   testRuntimeOnly(libs.resteasy.core)
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
