@@ -654,8 +654,8 @@ assert_eq "$(query "$state" "[p['name'] for p in d['profiles']['profiles']]")" \
 policy_line="$(grep -n '^update client-policies/policies$' "${state}/calls.log" | head -1 | cut -d: -f1)"
 profile_line="$(grep -n '^update client-policies/profiles$' "${state}/calls.log" | head -1 | cut -d: -f1)"
 delete_line="$(grep -n '^delete clients/c-android$' "${state}/calls.log" | head -1 | cut -d: -f1)"
-if [[ -n "$policy_line" && -n "$profile_line" && -n "$delete_line" &&
-  "$policy_line" -lt "$profile_line" && "$profile_line" -lt "$delete_line" ]]; then
+if [[ -n "$policy_line" && -n "$profile_line" && -n "$delete_line"
+  && "$policy_line" -lt "$profile_line" && "$profile_line" -lt "$delete_line" ]]; then
   pass "policy detach < profile removal < client delete"
 else
   fail "policy detach < profile removal < client delete" \
