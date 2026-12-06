@@ -97,13 +97,18 @@ export function bindPlayerBankMovement(form, kind, url, onChange) {
         }
     };
 
-    /** @returns {BankSelection | null} complete Bank terms for this purpose */
+    /**
+     * Reads the Bank terms of the current purpose. A live refresh of the accounts keeps the
+     * selected position as the basis until its answer replaces the list (REQ-ORDERS-067).
+     *
+     * @returns {BankSelection | null} complete Bank terms for this purpose
+     */
     const selection = () => {
         if (deliversToAccount()) {
             return { type: 'DEPOSIT', accountOnly: true, paymentReported: true };
         }
         const accountId = accounts.selection()?.id;
-        if (!entersAccountPosition() || accounts.loading() || !accountId) return null;
+        if (!entersAccountPosition() || !accountId) return null;
         if (!returnsFromAccount()) {
             return { type: 'DEPOSIT', accountOnly: true, accountId, paymentReported: true };
         }
