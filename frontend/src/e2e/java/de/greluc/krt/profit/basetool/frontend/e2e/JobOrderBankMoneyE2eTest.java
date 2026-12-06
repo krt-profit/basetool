@@ -445,7 +445,8 @@ class JobOrderBankMoneyE2eTest {
   /**
    * Collects a personal holding and takes back a personal receipt into the account position; Bank
    * staff pick the receiving custodian of both deposits (ADR-0437). A live refresh landing on the
-   * return's save click costs one more click, not the save.
+   * collection's save click leaves its basis and costs no click; one that changes the return's
+   * target costs one more click, not the save.
    */
   @Test
   void depositsPersonalMoneyIntoTheAccountPosition() {
@@ -479,7 +480,9 @@ class JobOrderBankMoneyE2eTest {
 
         prepareAccountDeposit(order, "COLLECTION", fixture.collectionAccount(), "400000");
         order.getByTestId("order-money-source-holder").selectOption(holder);
+        var save = refreshMoneyOnFirstSavePress(order, MoneyRefresh.UNCHANGED);
         var collected = move(order, money + "/movements");
+        assertThat(save).hasAttribute("data-e2e-presses", "1");
         assertEquals("WAITING", collected.get("state").getAsString());
         assertEquals("COLLECTION", collected.get("kind").getAsString());
         E2eSupport.navigate(staff, base + "/bank/requests");
@@ -503,7 +506,7 @@ class JobOrderBankMoneyE2eTest {
         prepareAccountDeposit(order, "REQUESTER_RETURN", fixture.collectionAccount(), "200000");
         order.getByTestId("order-money-handover-recipient").selectOption(designation);
         assertThat(order.getByTestId("order-money-source-holder")).isHidden();
-        var save = refreshMoneyOnFirstSavePress(order);
+        refreshMoneyOnFirstSavePress(order, MoneyRefresh.CHANGED_TARGET);
         var returned = move(order, money + "/movements/settlement");
         assertThat(save).hasAttribute("data-e2e-presses", "2");
         assertEquals("WAITING", returned.get("state").getAsString());
@@ -522,21 +525,37 @@ class JobOrderBankMoneyE2eTest {
   }
 
   /**
-   * Lands a live refresh of the money section on the first press of the movement save, which resets
-   * the dialog's preview under the click, and counts the presses in {@code data-e2e-presses}.
+   * Lands a live refresh of the money section on the first press of the movement save after this
+   * call, and counts those presses in {@code data-e2e-presses}. The save control outlives the
+   * dialog, so it carries one counting listener that each call re-arms.
    *
    * @param page the order page with the open movement dialog
+   * @param refresh the money section the refresh delivers
    * @return the movement save control
    */
-  private static Locator refreshMoneyOnFirstSavePress(Page page) {
+  private static Locator refreshMoneyOnFirstSavePress(Page page, MoneyRefresh refresh) {
     var save = page.getByTestId("order-money-movement-save");
     save.evaluate(
-        "save => { save.dataset.e2ePresses = '0'; save.addEventListener('pointerdown', () => {"
-            + " const presses = Number(save.dataset.e2ePresses) + 1;"
-            + " save.dataset.e2ePresses = String(presses);"
-            + " if (presses === 1) { const container ="
-            + " document.getElementById('order-money-results'); document.dispatchEvent("
-            + " new CustomEvent('krt:swapped', { detail: { container } })); } }); }");
+        """
+        (save, refresh) => {
+          save.dataset.e2ePresses = '0';
+          save.dataset.e2eRefresh = refresh;
+          if (save.dataset.e2eCounting) return;
+          save.dataset.e2eCounting = 'true';
+          save.addEventListener('pointerdown', () => {
+            const presses = Number(save.dataset.e2ePresses) + 1;
+            save.dataset.e2ePresses = String(presses);
+            if (presses !== 1) return;
+            const container = document.getElementById('order-money-results');
+            if (save.dataset.e2eRefresh === 'CHANGED_TARGET') {
+              const projection = container.querySelector('[data-order-money-projection]');
+              projection.dataset.targetVersion = String(Number(projection.dataset.targetVersion) + 1);
+            }
+            document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container } }));
+          });
+        }
+        """,
+        refresh.name());
     return save;
   }
 
@@ -669,6 +688,17 @@ class JobOrderBankMoneyE2eTest {
         post(order, money + "/recipients", "order-money-recipient-save").get("id").getAsString();
     assertThat(order.locator("[data-money-recipient='" + designation + "']")).isAttached();
     return designation;
+  }
+
+  /** The money section a live refresh delivers to an open movement dialog. */
+  private enum MoneyRefresh {
+    /** The section as it is, which leaves the dialog's basis unchanged. */
+    UNCHANGED,
+    /**
+     * The section with a newer target revision: a requester return's basis changes, and the server
+     * refuses its preview until the dialog reads the current section again.
+     */
+    CHANGED_TARGET
   }
 
   /** Pauses Bank options reads while the form responds to a money fragment update. */
