@@ -8,7 +8,7 @@
   "scripts": {
     "lint:css": "stylelint \"src/main/resources/static/css/**/*.css\"",
     "lint:css:inline": "stylelint --config .stylelintrc.templates.json \"src/main/resources/templates/**/*.html\"",
-    "lint:html": "htmlhint \"src/main/resources/templates/**/*.html\"",
+    "lint:html": "node scripts/lint-html.mjs",
     "lint:js": "eslint \"src/main/resources/static/js/**/*.js\" \"scripts/**/*.mjs\"",
     "gen:api-types": "node scripts/gen-api-types.mjs ../backend/src/main/resources/api/openapi.json build/generated/ts/api.d.ts",
     "typecheck": "tsc -p tsconfig.json",
@@ -28,6 +28,6 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "glob": "^14.0.7"
+    "glob": "^15.0.0"
   }
 }

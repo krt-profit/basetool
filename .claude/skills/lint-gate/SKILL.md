@@ -23,7 +23,8 @@ the how-to behind that rule.
 | `:frontend:lintCssInline` | Stylelint (+ postcss-html for templates) | any `<style>` block that comes back into a template — with the tiny `.stylelintrc.templates.json` rule set, not the strict one |
 | `:frontend:lintJs` | ESLint | `static/js/**` and the Node scripts `scripts/**/*.mjs` at ES2025 — `no-var` → `let`/`const`, `prefer-const`, `object-shorthand`, `prefer-template`, `prefer-arrow-callback`, `prefer-object-has-own`, `logical-assignment-operators` (all autofixable), `radix`, unused caught errors `_`-prefixed, any raw `fetch` / `XMLHttpRequest` outside the transport (REQ-FE-002, REQ-FE-031), `Promise.try` / `RegExp.escape` / `Float16Array` (above the browser floor, ADR-0239), any HTML or script sink outside `krt-html.js` / `krt-fetch.js` — `innerHTML =` (even `''`; use `replaceChildren()`), `insertAdjacentHTML`, `parseFromString`, `createPolicy`, `eval` — so markup goes through ``krtHtml.set(el, krtHtml`…`)`` (Trusted Types, REQ-FE-022), … |
 | `:frontend:lintProbeJs` | ESLint | the e2e probe script, extracted from its Java text block |
-| `:frontend:lintHtml` | HTMLHint | `templates/**` |
+| `:frontend:lintHtml` | HTMLHint's rule engine (`scripts/lint-html.mjs`) | `templates/**` against `.htmlhintrc`; fails on any finding or an empty template root |
+| `:frontend:testLintHtml` | Node | the template lint lists every template and reports findings per file |
 | `:frontend:prettierCheck` | Prettier | CSS / JS / `types/**/*.d.ts` / `scripts/**/*.mjs` formatting, plus the CSS/JS of the Keycloak theme and `docs/exchange/assets`; `spotlessCheck` runs it too |
 | `:frontend:typecheckJs` | `tsc --noEmit` | every script, strict with `noImplicitAny` (REQ-FE-018, ADR-0125) |
 | `:frontend:testGenApiTypes` | Node | the self-test of the OpenAPI → `.d.ts` emitter |

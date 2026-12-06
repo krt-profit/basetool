@@ -6,4 +6,4 @@
 - **Zertifikate.** Neue TLS-Zertifikate tragen einen ECDSA-P-384-Schlüssel, wie Let's Encrypt es
   jetzt empfiehlt; der Wechsel kommt mit der nächsten Verlängerung.
 - **Build und CI.** Playwright 1.65.2, Checkstyle 14.5, shfmt 3.15, Node.js 26.14, Trivy 0.77,
-  Redoc 3.3, ansible-core 2.22.1, Prettier 3.10.2 und Stylelint 18.2.
+  Redoc 3.3, ansible-core 2.22.1, Prettier 3.10.2, Stylelint 18.2 und glob 15.
