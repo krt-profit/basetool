@@ -6447,13 +6447,13 @@ production rollout reaches step by step:
   leaves no CA key anywhere; each leaf verifies for each of its own names and for no other service's.
 - [ ] The mint refuses to run without a tmpfs work directory, and neither a keystore nor a PEM key it
   writes holds the CA key.
-- [ ] `check-conformance.py --sudo --only internal-ca-key-absent` passes on production and on
+- [x] `check-conformance.py --sudo --only internal-ca-key-absent` passes on production and on
   testing: no private key under `/etc/basetool` belongs to a CA certificate there, and a key it
-  cannot read fails the check.
-- [ ] `check-conformance.py --sudo --only internal-tls-file-modes` passes on production and on
+  cannot read fails the check. *Both hosts, 2026-12-07 (#3962).*
+- [x] `check-conformance.py --sudo --only internal-tls-file-modes` passes on production and on
   testing: every PEM key belongs to the service user with mode 0640 or tighter, no keystore is
   readable by others or writable by its group, and no file of the material is writable beyond its
-  owner.
+  owner. *Both hosts, 2026-12-07 (#3962).*
 - [ ] With verification on, the relay and the frontend refuse a backend certificate that chains to
   the pinned anchor but does not name the host they dialled, and accept one that does; with it off
   both behave exactly as before; `dev` is unaffected either way.
@@ -7382,13 +7382,15 @@ and exporters included:
 - [x] The conformance suite's Redis probes connect over TLS with the client certificate of the units'
   own `HealthCmd`, so a TLS-only instance answers them. *`check-conformance.test.sh` (its host stub
   resets every `redis-cli` without those flags, read from both Redis units).*
-- [ ] On a host, `check-conformance.py --sudo` passes `edge-host-network`, `edge-firewall`,
+- [x] On a host, `check-conformance.py --sudo` passes `edge-host-network`, `edge-firewall`,
   `internal-ca-key-absent`, `internal-tls-file-modes`, `prometheus-web-tls`, `redis-requires-auth`
-  and `redis-default-user-off`.
-- [ ] On a host, `basetool-edge-firewall-metrics.service` writes `edge-firewall.prom` every minute,
-  and `EdgeFirewallMetricsStale` and `SystemdUnitFailed` stay silent.
-- [ ] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
-  and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily).*
+  and `redis-default-user-off`. *Testing and production, 2026-12-07 (#3962).*
+- [x] On a host, `basetool-edge-firewall-metrics.service` writes `edge-firewall.prom` every minute,
+  and `EdgeFirewallMetricsStale` and `SystemdUnitFailed` stay silent. *Testing and production,
+  2026-12-07 (#3962).*
+- [x] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
+  and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily);
+  production, 2026-12-07 (#3962).*
 
 **Enforced by:** the tests above · `scripts/check-conformance.py` · `scripts/generate-quadlet.test.sh`
 · `scripts/check-edge-firewall.sh` · `scripts/textfile-writers.test.sh` · `monitoring/prometheus/tests/edge_firewall_test.yml`, `edge_protocols_test.yml` ·
