@@ -128,9 +128,9 @@ command -v keytool >/dev/null 2>&1 || {
 # The CA key must never reach a disk: --work has to be a tmpfs or ramfs mount point itself.
 awk -v dir="$WORK_ROOT" '$2 == dir && ($3 == "tmpfs" || $3 == "ramfs") { found = 1 } END { exit !found }' \
   /proc/mounts 2>/dev/null || {
-  echo "mint-internal-tls: --work $WORK_ROOT is not a tmpfs mount point; the CA key may only live in memory" >&2
-  exit 1
-}
+    echo "mint-internal-tls: --work $WORK_ROOT is not a tmpfs mount point; the CA key may only live in memory" >&2
+    exit 1
+  }
 
 check_spec() {
   name="${1%%=*}"
