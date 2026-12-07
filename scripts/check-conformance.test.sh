@@ -203,6 +203,16 @@ esac
 
 emit_prom() { printf '[%s]\n' "$1"; }
 sample() { printf '{"metric":{%s},"value":[0,"%s"]}' "$1" "$2"; }
+# Redis listens on TLS only: a redis-cli without the units' own TLS client flags gets its
+# connection reset, as on a real host.
+redis_cli_without_tls() {
+  local rest=$cmd
+  while [[ $rest == *"redis-cli"* ]]; do
+    rest=${rest#*redis-cli}
+    [[ $rest == " ${STUB_REDIS_TLS_FLAGS} "* ]] || return 0
+  done
+  return 1
+}
 image_info() { sample "\"__name__\":\"podman_image_info\",\"id\":\"$1\",\"repository\":\"ghcr.io/example/$2\"" 1; }
 build_info() { sample "\"__name__\":\"$1\",\"revision\":\"x\",\"version\":\"$2\"" 1; }
 
@@ -352,6 +362,7 @@ case "$cmd" in
     esac
     ;;
   *"exec redis-"*"--user admin ping"*)
+    redis_cli_without_tls && exit 0
     if [ "${cmd#*exec redis-shared}" = "$cmd" ]; then
       printf 'PONG\nAUTH failed: WRONGPASS invalid username-password pair or user is disabled.\n'
       exit 0
@@ -367,6 +378,10 @@ case "$cmd" in
     esac
     ;;
   *"exec redis-session"*|*"exec redis-shared"*)
+    if redis_cli_without_tls; then
+      echo "Error: Connection reset by peer"
+      exit 0
+    fi
     if [ "${cmd#*exec redis-shared}" = "$cmd" ]; then
       echo "-NOAUTH Authentication required."
       exit 0
@@ -816,6 +831,18 @@ assert_status "rate-limit-active fails when nothing is ever refused" \
   rate-limit-active fail "drew no 429" -- --include-load "${ALL_LOCAL[@]}"
 assert_status "rate-limit-active skips without --include-load" \
   rate-limit-active skip "opt-in" -- "${ALL_LOCAL[@]}"
+
+say ""
+say "== the Redis probes speak the TLS client flags of the units' own health check =="
+REDIS_UNITS=("${HERE}/../quadlet/systemd/redis-session.container" "${HERE}/../quadlet/systemd/redis-shared.container")
+STUB_REDIS_TLS_FLAGS="$(sed -n 's/^HealthCmd=redis-cli \(--tls .*\) ping .*/\1/p' "${REDIS_UNITS[0]}")"
+if [ -n "$STUB_REDIS_TLS_FLAGS" ] \
+  && [ "$(sed -n 's/^HealthCmd=redis-cli \(--tls .*\) ping .*/\1/p' "${REDIS_UNITS[1]}")" = "$STUB_REDIS_TLS_FLAGS" ]; then
+  ok "both Redis units probe themselves with: ${STUB_REDIS_TLS_FLAGS}"
+else
+  bad "the Redis units' HealthCmd lines carry no common TLS client flags to probe with"
+fi
+export STUB_REDIS_TLS_FLAGS
 
 say ""
 say "== host checks go GREEN against a healthy stub =="

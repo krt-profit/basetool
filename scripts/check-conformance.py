@@ -66,6 +66,13 @@ REDIS_ACL_FILES = {
     "redis-shared": "/etc/basetool/redis/shared-users.acl",
 }
 
+# Redis listens on TLS only and asks for a client certificate (REQ-SEC-093); a probe inside the
+# container connects as the unit's own HealthCmd does.
+REDIS_CLI = (
+    "redis-cli --tls --cacert /run/secrets/tls/ca.crt --cert /run/secrets/tls/server.crt "
+    "--key /run/secrets/tls/server.key -h localhost --no-auth-warning"
+)
+
 # Each service database and the service that logs in to it (REQ-DATA-050).
 SERVICE_DATABASES = {
     "db-backend": "backend",
@@ -915,8 +922,8 @@ def check_client_address_visible(ctx: Context) -> str:
 def check_redis_requires_auth(ctx: Context) -> str:
     """An unauthenticated client must not be able to talk to either Redis instance.
 
-    Sends an unauthenticated ``PING`` to each instance of :data:`REDIS_ACL_FILES`; ``-NOAUTH``
-    passes, ``+PONG`` fails. No credential is used.
+    Sends an unauthenticated ``PING`` over TLS (:data:`REDIS_CLI`) to each instance of
+    :data:`REDIS_ACL_FILES`; ``-NOAUTH`` passes, ``+PONG`` fails. No Redis credential is used.
 
     Args:
         ctx: the run context.
@@ -931,7 +938,7 @@ def check_redis_requires_auth(ctx: Context) -> str:
     for name, acl_file in REDIS_ACL_FILES.items():
         cmd = (
             f"{ctx.runner.container_cli} exec {name} sh -c "
-            "'env -u REDISCLI_AUTH redis-cli --no-auth-warning ping 2>&1 | head -n 1' "
+            f"'env -u REDISCLI_AUTH {REDIS_CLI} ping 2>&1 | head -n 1' "
             "|| echo ABSENT"
         )
         reply = ctx.runner.run(cmd).strip()
@@ -965,11 +972,11 @@ def check_redis_requires_auth(ctx: Context) -> str:
 def check_redis_default_user_off(ctx: Context) -> str:
     """A password-only ``AUTH`` must not open either Redis instance.
 
-    Inside each container, authenticates first as ``admin`` and then password-only (which is
-    ``default``) with the instance's admin password from the unit's own environment. Both ACL users
-    carry that password's hash, so ``admin`` answering ``PONG`` while the password-only ``AUTH`` is
-    refused ``WRONGPASS`` proves ``default`` is off. The password never leaves the container; only
-    the first line of each reply is printed.
+    Inside each container, over TLS (:data:`REDIS_CLI`), authenticates first as ``admin`` and then
+    password-only (which is ``default``) with the instance's admin password from the unit's own
+    environment. Both ACL users carry that password's hash, so ``admin`` answering ``PONG`` while
+    the password-only ``AUTH`` is refused ``WRONGPASS`` proves ``default`` is off. The password
+    never leaves the container; only the first line of each reply is printed.
 
     Args:
         ctx: the run context.
@@ -985,8 +992,8 @@ def check_redis_default_user_off(ctx: Context) -> str:
     for name, acl_file in REDIS_ACL_FILES.items():
         cmd = (
             f"{ctx.runner.container_cli} exec {name} sh -c "
-            '\'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --no-auth-warning --user admin ping 2>&1 '
-            '| head -n 1; REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --no-auth-warning ping 2>&1 '
+            f'\'REDISCLI_AUTH="$REDIS_PASSWORD" {REDIS_CLI} --user admin ping 2>&1 '
+            f'| head -n 1; REDISCLI_AUTH="$REDIS_PASSWORD" {REDIS_CLI} ping 2>&1 '
             "| head -n 1' || echo ABSENT"
         )
         lines = ctx.runner.run(cmd).strip().splitlines()
