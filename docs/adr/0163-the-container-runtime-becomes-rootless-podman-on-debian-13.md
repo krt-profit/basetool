@@ -133,7 +133,7 @@ RHEL is cut from, so they trail by construction.
   second confinement layer under the user namespace.
 - **The host bootstrap becomes `dnf`-shaped.** `docs/deployment.md` speaks `apt` throughout.
 - **The rehearsal environment diverges again unless it follows.** Choice 1 existed to end exactly
-  that. The PVE testing host is Debian 13 and has room for a second, short-lived VM, so the
+  that. The testing host is Debian 13 and its hypervisor has room for a second, short-lived VM, so the
   recommendation is to run Phases 1-4 on a CentOS Stream 10 VM there and decide separately whether
   the permanent testing host moves. **Open, and it belongs to the owner.**
 - **Nothing about the images changes.** All five published images are OCI and the host distribution
@@ -346,7 +346,7 @@ namespace, trading five segments for a correct source address; (C) the hybrid wi
 this ADR rejected, which is worth re-reading now; (D) stay on Docker, which is what this ADR's own
 closing sentence prescribes for a negative result.
 
-**Measured on a host, 2026-09-16, after the PVE operator challenged the premise.** They were right
+**Measured on a host, 2026-09-16, after the testing-host operator challenged the premise.** They were right
 to: a distribution change for the whole stack should not rest on documentation alone, and they
 offered a counter-measurement — rootless Podman 5.4.2 on Debian 13 preserving the real client
 address in production. Their container is on the **pasta default network**; this deployment's edge
@@ -354,7 +354,7 @@ is on user-defined bridges, so both facts hold at once. The experiment they prop
 a quarter of an hour, on the Debian 13 testing guest with podman 5.4.2 freshly installed: the same
 image, started in the same minute, probed by the same client in the same second, differing only in
 network mode. On a **user-defined bridge** the container logged `10.89.0.2`, the rootlessport
-forwarder. On **pasta** it logged `10.1.0.30`, the real client. One variable, two answers.
+forwarder. On **pasta** it logged `10.0.2.30`, the real client. One variable, two answers.
 
 Debian 13's own shipped `containers.conf(5)` says the same thing in one sentence — *"The rootlesskit
 port handler is also used for rootless containers when connected to user-defined networks"*, in a

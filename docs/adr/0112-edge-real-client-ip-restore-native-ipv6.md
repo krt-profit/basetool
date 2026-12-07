@@ -31,8 +31,8 @@ Host forensics (Docker 29.6.2, no `/etc/docker/daemon.json`, so userland-proxy a
   (`! -i br-… --dport 443 -j DNAT --to 172.28.3.3:443`) via `PREROUTING`; DNAT rewrites only the
   destination, the packet is forwarded to the container, and `POSTROUTING` masquerade does not
   match an external source, so the real client IPv4 reaches nginx. The IPv4 `docker-proxy` holds
-  **zero** external client legs, and NPM logs real IPv4 addresses (e.g. `88.133.68.219`).
-- **IPv6 is relayed and masked.** The host is dual-stacked (`2a01:4f8:1c19:6462::1/64`) and
+  **zero** external client legs, and NPM logs real IPv4 addresses (e.g. `203.0.113.219`).
+- **IPv6 is relayed and masked.** The host is dual-stacked (`2001:db8:6462::1/64`) and
   `-p 443:443` also binds `[::]:443`, but the container network `net-proxy-frontend` is
   **IPv4-only** — so Docker installs **no** `ip6tables` `nat` DNAT (the chain is empty; you cannot
   DNAT an IPv6 packet onto an IPv4-only container). The **only** IPv6 datapath is the userland

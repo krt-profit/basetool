@@ -69,7 +69,7 @@ it.
 1. Open the tunnel and the NPM admin UI:
 
    ```bash
-   ssh -N -L 10081:127.0.0.1:10081 root@178.104.94.14
+   ssh -N -L 10081:127.0.0.1:10081 root@<production-host>
    ```
 
    then browse to `http://127.0.0.1:10081`.

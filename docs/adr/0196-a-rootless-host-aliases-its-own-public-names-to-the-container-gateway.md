@@ -91,7 +91,7 @@ had no address at all and failed locally. `EdgeIpv6Unreachable` then fired about
 rather than about the edge, against an edge serving IPv6 perfectly well — measured from the host
 itself the same day: `302`, `302`, `401` in tens of milliseconds.
 
-**What was measured** on `10.9.0.15`, Rocky 10.2 and podman 5.8.2, the same versions production
+**What was measured** on the testing host, Rocky 10.2 and podman 5.8.2, the same versions production
 runs, in a throwaway rootless namespace so the running stack was never touched:
 
 | question | answer |

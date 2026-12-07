@@ -17,8 +17,8 @@ backups are actually recoverable. The implementation is `scripts/backup.sh` /
 `scripts/restore-drill.sh` driven by the `basetool-backup.{service,timer}` and
 `basetool-restore-drill.{service,timer}` systemd units; the operator runbook (the *how-to*) lives in
 [`docs/backup.md`](../backup.md). See [ADR-0056](../adr/0056-offsite-encrypted-backup-to-nextcloud.md)
-for the decision record (restic over rclone WebDAV to Nextcloud; why not the UniFi
-`drop.ui.com` share or SMB-over-VPN).
+for the decision record (restic over rclone WebDAV to Nextcloud; why not a NAS vendor's share link
+or SMB-over-VPN).
 
 These requirements continue the `REQ-OPS-*` series begun in
 [`deployment-delivery.md`](deployment-delivery.md) (`REQ-OPS-001..007`).

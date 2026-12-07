@@ -51,6 +51,7 @@ Mining_Hub_V0.3.0.py
 /ingest/logs/
 /ToDo.md
 /.claude/worktrees/
+/.claude/settings.local.json
 /input/
 /log.txt
 
@@ -70,6 +71,7 @@ ssh Befehle.txt
 .ui.xml
 
 ansible/inventory/hosts.yml
+ansible/cloud-init/hetzner-rocky10.yaml
 ansible/collections/
 ansible/gpg/
 ansible/.ansible/

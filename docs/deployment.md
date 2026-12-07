@@ -2,7 +2,7 @@
 
 > **Doc type:** Operator runbook — living, kept in sync with `main`. Last reviewed: 2026-11-21.
 >
-> **Written for the post-cutover host.** Since 2026-09-22 production is `rocky-16gb-nbg1-1`: Rocky
+> **Written for the post-cutover host.** Since 2026-09-22 production runs Rocky
 > Linux 10, rootless Podman, every container a Quadlet-generated systemd user unit of the service
 > account `basetool`. The retired root-Docker-Compose host and its procedures (apt bootstrap, `docker
 > compose` restarts, Nginx Proxy Manager, the Docker-bridge admin tunnel) are recorded in
@@ -49,7 +49,7 @@ The layout and the realm name are decided in
                                         └──────────────┬──────────────┘
                                                        │ pull (read-only token)
 ┌──────────────────────────────────────────────────────▼──────────────┐
-│ Production host  rocky-16gb-nbg1-1  (Rocky 10, SELinux enforcing)   │
+│ Production host  (Rocky 10, SELinux enforcing)                      │
 │                                                                     │
 │  basetool-deploy.timer (5 min) → deploy.sh  as user `deploy`        │
 │     resolve :stable → digests · cosign verify · stage config bundle │
@@ -199,8 +199,10 @@ but `podman exec` and every root command need it, so `sudo -n` fails and a scrip
 
 ### Bootstrapping a host
 
-1. **Create the machine** with [`ansible/cloud-init/hetzner-rocky10.yaml`](../ansible/cloud-init/hetzner-rocky10.yaml)
-   and decide the disk layout at creation time.
+1. **Create the machine** with a copy of
+   [`ansible/cloud-init/hetzner-rocky10.yaml.example`](../ansible/cloud-init/hetzner-rocky10.yaml.example)
+   that carries the two public keys ([`ansible/README.md`](../ansible/README.md)), and decide the
+   disk layout at creation time.
 2. **Run the role, without a tag limit**, from WSL or a Linux controller:
    [`ansible/README.md`](../ansible/README.md). Expect `failed=0`, then `changed=0` on a second run.
    The inventory must list the host's own public names in `basetool_host_public_name_aliases`
@@ -2491,7 +2493,7 @@ cd / && sudo -u basetool XDG_RUNTIME_DIR=/run/user/$(id -u basetool) podman imag
 
 ## Open follow-up: decommission the retired Docker host
 
-`ubuntu-8gb-nbg1-1` was shut down after the cutover on 2026-09-22, with its `basetool-deploy.timer`
+The old Ubuntu host was shut down after the cutover on 2026-09-22, with its `basetool-deploy.timer`
 **disabled** so that bringing it back cannot pull anything promoted since. Until the owner decides
 to delete it, [`PODMAN_CUTOVER_RUNBOOK.md` §2](archive/PODMAN_CUTOVER_RUNBOOK.md) is the way back:
 shut the new host down, bring the old one up on the configuration it has, revert DNS — losing any

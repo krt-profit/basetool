@@ -18,7 +18,8 @@ section number, not because it describes the system today.
 
 - **Archived documents are not edited to track new changes.** Only three kinds of edit are allowed:
   the Archived banner, fixing a link that moved, and removing something that must never be in the
-  repository at all (a secret, personal data, a retired contact address).
+  repository at all (a secret, personal data, a retired contact address, a private network or
+  workstation detail, the open-item status of production's hardening).
 - **A plan moves here in the PR that finishes it**, or as soon as it is found to be finished. So does
   a one-time runbook once it has been executed. It gets the Archived banner, an entry below, and
   every inbound link is re-pointed to `docs/archive/<NAME>.md` in the same change.
@@ -52,7 +53,6 @@ section number, not because it describes the system today.
 | [`TYPESCRIPT_MIGRATION_PLAN.md`](TYPESCRIPT_MIGRATION_PLAN.md) | Type-checking the browser scripts, and a costed option to convert them to TypeScript | Checker done 2026-10-13 (every script under `checkJs` + `noImplicitAny`); ES modules came without a build step (ADR-0250); the conversion is not pursued |
 | [`DESIGN_SC_EXTRACTOR.md`](DESIGN_SC_EXTRACTOR.md) | The binding design of the SC Extractor GUI (epic #439) | Implemented 2026-06-10; archived 2026-10-13 |
 | [`design/`](design/README.md) | The offline design prototype of the SC Extractor GUI | Extractor discontinued; archived 2026-11-21 |
-| [`MGMT_VPN_PLAN.md`](MGMT_VPN_PLAN.md) | Management access over WireGuard | **Not carried out** beyond its inventory; closed 2026-07-08 |
 | [`PODMAN_MIGRATION_PLAN.md`](PODMAN_MIGRATION_PLAN.md) | Rootless Podman under Quadlet on a rebuilt host | Cut over 2026-09-22 |
 | [`PODMAN_HOST_BOOTSTRAP.md`](PODMAN_HOST_BOOTSTRAP.md) | The host bootstrap, step by step | Superseded by the Ansible role (ADR-0188) |
 | [`PODMAN_QUADLET_TRANSLATION.md`](PODMAN_QUADLET_TRANSLATION.md) | Translating Compose into Quadlet units | Superseded by `quadlet/` + `scripts/generate-quadlet.py` |

@@ -45,7 +45,7 @@ multiset difference was empty in both directions. **The discipline has held so f
 an argument for keeping the arrangement; it is the last moment at which the two copies can be
 collapsed into one without reconciling a divergence first.
 
-An evaluation of Caddy was carried out with a sibling homelab that migrated NPM → Caddy on
+An evaluation of Caddy was carried out with a sibling deployment that migrated NPM → Caddy on
 2026-09-12 and answered from measurement. Their findings are recorded in the Consequences below;
 their own recommendation was *not* to copy them for a publicly exposed edge with real user data.
 
@@ -125,7 +125,7 @@ carries the Prometheus alert rules, which are a directory mount and reconcile on
 
 - **ACME becomes ours to operate.** NPM at least showed certificate expiry dates in its UI. A
   separate client with no alerting is worse than that, so renewal failure must be observable —
-  the sibling homelab's honest admission was that they built the separation and *not* the alerting,
+  the sibling deployment's honest admission was that they built the separation and *not* the alerting,
   and would only have noticed a failure when a browser complained. The ACME container therefore
   reports through the existing scheduled-task metric shape, and a stale certificate alerts.
 - **The vhost skeletons are ours to write.** NPM generated them; roughly 300 lines of `server`
@@ -136,7 +136,7 @@ carries the Prometheus alert rules, which are a directory mount and reconcile on
   outbound — is switched off rather than left to fail silently, and Docker's embedded resolver keeps
   answering on an internal network, which the upstream lookups depend on.
 
-**Why not Caddy.** Two reasons, both from the sibling homelab's measurements rather than from
+**Why not Caddy.** Two reasons, both from the sibling deployment's measurements rather than from
 documentation. Rate limiting is **not in Caddy**: `REQ-SEC-023` would depend on `mholt/caddy-ratelimit`
 built in via `xcaddy`, making our most exposed component a custom build we own and update by hand —
 which is precisely how NPM went stale there (image from 2026-06-03, container from 2026-08-10,

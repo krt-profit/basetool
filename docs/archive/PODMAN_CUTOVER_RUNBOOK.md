@@ -2,14 +2,14 @@
 >
 > **Current truth:** [`deployment.md`](../deployment.md), [arc42 §7](../arc42/07-deployment-view.md), [ADR-0163](../adr/0163-the-container-runtime-becomes-rootless-podman-on-debian-13.md). Index of the archive: [`README.md`](README.md).
 
-# Podman cutover runbook — `ubuntu-8gb-nbg1-1` → `rocky-16gb-nbg1-1`
+# Podman cutover runbook — the old Ubuntu host → the Rocky host
 
 Doc type: **operational runbook**. The decision is [ADR-0163](../adr/0163-the-container-runtime-becomes-rootless-podman-on-debian-13.md);
 the analysis, the measured state and the ordering are in
 [`PODMAN_MIGRATION_PLAN.md` §23](PODMAN_MIGRATION_PLAN.md). **This file carries only the steps.**
 
 > [!note] Executed 2026-09-22. The corrections below are what it found.
-> The stack has served from `rocky-16gb-nbg1-1` since 11:21 UTC and the old host is shut down.
+> The stack has served from the production host since 11:21 UTC and the old host is shut down.
 > Both databases restored from the quiesced snapshot and the per-table baselines compared
 > character-identical; the restore drill reports all seven artifacts at `1`.
 >
@@ -42,7 +42,7 @@ Two properties shape every step below, and both were measured rather than assume
 
 Each line is a gate. If one is not true, stop: the window is not the place to discover it.
 
-> [!note] Where phase 0 stands on `rocky-16gb-nbg1-1` — re-measured in one read-only pass, 2026-09-21
+> [!note] Where phase 0 stands on the production host — re-measured in one read-only pass, 2026-09-21
 > | gate | state |
 > | --- | --- |
 > | 0.2 role has run | **met** — all five paths at the documented owner and mode, `env.d` `deploy:iri 2750`, quadlet dir for uid 994, `iri-locks.conf` present |
@@ -119,7 +119,7 @@ cd ~/basetool-run/ansible && ansible-playbook site.yml --limit production
 Expect `failed=0`, and on a second run `changed=0`.
 
 > [!warning] A `--tags` run does not satisfy this gate, and it looks like it does
-> Audited on `rocky-16gb-nbg1-1` 2026-09-20, after an earlier `--tags scripts,selinux,observability`
+> Audited on the production host 2026-09-20, after an earlier `--tags scripts,selinux,observability`
 > run: the scripts were there, the SELinux labels were right, five timers were enabled — and
 > `/var/lib/iri`, `/etc/iri` and `/var/iri/code` were still owned by **`iri`** rather than `deploy`,
 > `/etc/iri` was `755` rather than `0700`, and `env.d`, `/var/iri/backup`,
@@ -197,7 +197,7 @@ Four files under `/var/iri/monitoring/secrets/`: `scrape_password`, `prometheus_
 > with the `.env` that arrives in the same step, by construction. The three generated here exist so
 > the monitoring stack can start BEFORE the window; they are superseded, not reconciled.
 >
-> Done on `rocky-16gb-nbg1-1` on 2026-09-21: `scrape_password`, `prometheus_web_password` and the
+> Done on the production host on 2026-09-21: `scrape_password`, `prometheus_web_password` and the
 > bcrypt `prometheus-web.yml` generated on the host (the values never left it), owner 165533, mode
 > 600, `container_file_t`. `alertmanager.yml` is **not** generated — it carries the SMTP credential,
 > the healthchecks.io ping URL and the Discord webhook, none of which can be invented, and it comes
@@ -212,7 +212,7 @@ Four files under `/var/iri/monitoring/secrets/`: `scrape_password`, `prometheus_
 > [!important] The owner is **not** 65534 on a rootless host
 > The runbook says `chown 65534:65534`, which is right under Docker, where the container's uid is
 > the host's. Under rootless Podman container uid N is host uid **`subuid_base + N - 1`**. Verified
-> on `rocky-16gb-nbg1-1` 2026-09-20 — `iri:100000:65536`, the same base as the testing host:
+> on the production host 2026-09-20 — `iri:100000:65536`, the same base as the testing host:
 >
 > | container | host | who |
 > |---|---|---|
@@ -224,7 +224,7 @@ Four files under `/var/iri/monitoring/secrets/`: `scrape_password`, `prometheus_
 > Derive it, never transcribe it: `B=$(grep '^iri:' /etc/subuid | cut -d: -f2); echo $((B + 65534 - 1))`.
 
 > [!note] The service user's own uid differs between the hosts
-> 992 on testing, **994** on `rocky-16gb-nbg1-1`. It is what `/etc/containers/systemd/users/<uid>`
+> 992 on testing, **994** on the production host. It is what `/etc/containers/systemd/users/<uid>`
 > is keyed by, so every path below takes it from the host rather than from this page:
 > `UD=/etc/containers/systemd/users/$(id -u iri)`. The subuid BASE is the same on both, which is why
 > the table above is not host-specific and this line is.
@@ -249,7 +249,7 @@ rather than the runbook's hardcoded production domain:
 > [!important] `.env` is not on the host yet, and this step reads it
 > `.env` arrives **in the window**, with the restore (§1.6) — so on a host that has not cut over,
 > the `grep` below returns nothing, `GH` is empty, and the certificate is minted with a SAN of
-> `DNS:grafana,DNS:` . Audited on `rocky-16gb-nbg1-1` 2026-09-20: no `.env`, and the certs directory
+> `DNS:grafana,DNS:` . Audited on the production host 2026-09-20: no `.env`, and the certs directory
 > empty.
 >
 > The value is not a secret and does not have to come from `.env`: it is the public Grafana
@@ -268,13 +268,13 @@ sudo chmod 640 grafana.key && sudo chmod 644 grafana.crt
 ```
 
 Done on the testing host 2026-09-20; Grafana came up healthy and the monitoring plane reached 9/9.
-**Done on `rocky-16gb-nbg1-1` 2026-09-21**: SAN `DNS:grafana, DNS:grafana.profit-base.online` from
+**Done on the production host 2026-09-21**: SAN `DNS:grafana, DNS:grafana.profit-base.online` from
 `.env.example`'s value (no `.env` on the host yet), owner 100471, `container_file_t`, valid to
 2028-12-24 — and the expiry collector picked it up on the same run.
 
 ### 0.6a `certs/basetool-ca.crt` — the one Prometheus scrapes THROUGH
 
-Done on `rocky-16gb-nbg1-1` 2026-09-21 for the Grafana half above; **this half is still open**, and
+Done on the production host 2026-09-21 for the Grafana half above; **this half is still open**, and
 it was not listed anywhere in these prerequisites until now.
 
 > [!important] Measured 2026-09-21: this gate cannot be met in phase 0 — and that is not a gap
@@ -456,7 +456,7 @@ sudo -u deploy test -r /etc/iri/backup.env && echo readable
 > Separately, a full backup **and** restore drill ran on the testing host with the cutover code and
 > recovered all seven artifacts.
 >
-> **Done on `rocky-16gb-nbg1-1` 2026-09-21**, against snapshot `9c0ad7f0` — that morning's
+> **Done on the production host 2026-09-21**, against snapshot `9c0ad7f0` — that morning's
 > production backup, pulled from the off-site repository by this host:
 >
 > | artifact | result |
@@ -651,7 +651,7 @@ restic restore <snapshot-id> --target /var/iri/backup/restore
 > ```
 >
 > Verify with `getfacl -p`: `group::r--`, `user:100999:r--` and a `mask::r--` that does not mask
-> them away. Done on `rocky-16gb-nbg1-1` 2026-09-22, and the file carried byte-identically
+> them away. Done on the production host 2026-09-22, and the file carried byte-identically
 > (sha256 matched the source).
 >
 > This box exists because the line above named the task without naming the values, and the values
@@ -759,7 +759,7 @@ its management port simply answers `404` on `/metrics` with nothing else looking
 
 ### 1.6 Carry what a restore does not
 
-> [!note] Done on `rocky-16gb-nbg1-1` on 2026-09-21 — all three carried and verified
+> [!note] Done on the production host on 2026-09-21 — all three carried and verified
 > This section was written to be run inside the window. Everything in it that does not require the
 > old host to be quiesced has already been done, which makes the window shorter; the commands stay
 > because they are also the rollback and the rebuild path.

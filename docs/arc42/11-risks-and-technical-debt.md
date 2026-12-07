@@ -250,25 +250,25 @@ external exchange client; the way back was a server snapshot taken immediately b
   on an automatic rollback, and see the `promote.yml` rollback in
   [`deployment.md`](../deployment.md) for going back further.
 
-## 11.7 Security hardening decided but not yet carried out
+## 11.7 Security hardening: decided measures and what remains by design
 
-Neither item is required for the members-only posture to be correct — that is enforced in the
-application and asserted by the probes — but each is a decided reduction of blast radius that has
-not happened.
+None of these items is required for the members-only posture to be correct — that is enforced in the
+application and asserted by the probes — but each is a decided reduction of blast radius. This
+section records the decision and the risk it leaves; which host carries which owner-only step at a
+given time is the operator's record and is not kept in this public repository.
 
 - ~~**The frontend is still a public OAuth2 client in production.**~~ — **closed 2026-09-25**: both
-  rollout steps ran and the provisioner applied `--frontend-client confidential` at 16:15 UTC; the
-  host's `realm-export.json` seed is still the public shape (an open host write). ADR-0001 decided to make it
-  confidential (PKCE **and** a client secret), closing security-audit finding M-6. The code shipped
+  rollout steps ran and the provisioner applied `--frontend-client confidential` at 16:15 UTC.
+  ADR-0001 decided to make it confidential (PKCE **and** a client secret), closing security-audit
+  finding M-6. The code shipped
   on 2026-09-23 (REQ-SEC-069) and is inert until `KEYCLOAK_FRONTEND_CLIENT_SECRET` is set; the
   production switch is two owner steps with no login window —
   [`OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md`](../archive/OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md).
-- **Three of the twelve Keycloak hardening steps are open** —
-  [`KEYCLOAK_HARDENING_RUNBOOK.md`](../archive/KEYCLOAK_HARDENING_RUNBOOK.md): step 2 (decide *Forgot
-  password* on Keycloak's own SMTP; `resetPasswordAllowed` was still on at the last recorded
-  export), step 11 (OTP for `Admin`, in the browser flow **and** the Discord post-login flow) and
-  step 12 (the session windows). Every step is an owner-only write against the production realm;
-  the runbook's status table is the record.
+- **The realm hardening is twelve owner-only steps** —
+  [`KEYCLOAK_HARDENING_RUNBOOK.md`](../archive/KEYCLOAK_HARDENING_RUNBOOK.md), among them the
+  *Forgot password* decision on Keycloak's own SMTP, OTP for `Admin` in the browser flow **and** the
+  Discord post-login flow, and the session windows. Every step is a write against the production
+  realm, and the provisioner encodes the client-side half of the target shape (ADR-0202).
 - **Administration depends on the realm's `amr` claim** (ADR-0427). The backend grants the stored
   `Admin` only to a token whose `amr` lists `otp`. A realm change that drops the AMR mapper or the
   OTP references fails safe — every admin keeps their member rights, loses `Admin` and sees the
@@ -282,9 +282,8 @@ not happened.
   `PROD-AS-IS` travels into every realm it shapes. Three such entries were decided on 2026-09-22 and
   now converge away (the extractor's unused code flow, the ingest scopes on the app, the
   compose-internal frontend origin — ADR-0202 amendment 1). The provisioner was applied to
-  **production on 2026-09-23**, so they are gone there; the **testing realm is not provisioned
-  yet**, which is an owner-gated write (and, since 1.11.0's audience gate, a precondition for the
-  testing backend to start).
+  **production on 2026-09-23**, so they are gone there; since 1.11.0's audience gate, a provisioned
+  realm is a precondition for any backend to start.
 - ~~**Redis still has one all-powerful user in production until the per-service rollout.**~~ —
   **closed 2026-09-25.** Backend, frontend and ingest shared `default` (`~* &* +@all`) and one
   password, so any one of them could read every session's OAuth2 tokens. REQ-SEC-068 / ADR-0207
@@ -313,7 +312,7 @@ not happened.
   release rollback to 1.11.0 or older now needs step 4 undone first, and any rollback to a release
   from before keycloak's managed truststore mount runs the Discord precheck without a truststore,
   so that guard fails open without an outage to notice it by until the release is back.
-- **The services log in as their database superusers until the owner-role rollout.** Backend and
+- **A service that logs in as its database superuser could take over its cluster.** Backend and
   Keycloak logged in as the bootstrap superuser of their cluster, so a compromised service could
   create roles, read the other databases and run `COPY … TO PROGRAM` in the database container.
   REQ-DATA-050 / ADR-0428 ship non-superuser owner roles; each existing host needs the one-time

@@ -6,8 +6,8 @@
 - **Related:** spec `REQ-OPS-008..012` ([`backup-recovery.md`](../specs/backup-recovery.md)) · runbook [`docs/backup.md`](../backup.md) · builds on `REQ-OPS-001` (pull-only host) and `REQ-OPS-005` (no secrets in the config bundle)
 
 > **Note (2026-09-22):** two statements below never described the production host. There is no
-> WireGuard on it — the management VPN was planned and not carried out
-> ([`MGMT_VPN_PLAN.md`](../archive/MGMT_VPN_PLAN.md)) — so there is no `wg0.conf` to exclude or to
+> WireGuard on it — the management VPN was planned and not carried out — so there is no `wg0.conf`
+> to exclude or to
 > back up, and the "SMB over the existing WireGuard tunnel" alternative had no tunnel to use. The
 > maintenance page during the quiesce is served by the native-nginx edge (ADR-0162), not NPM. The
 > restic-over-rclone design itself stands; the current procedure is [`backup.md`](../backup.md).
@@ -29,9 +29,9 @@ Constraints shaping the choice:
   only push *outbound*.
 - **The data is sensitive.** Every backup contains secrets and PII, so it must be encrypted
   *before* it leaves the host — the storage target must never see plaintext.
-- **The requested target was a UniFi drive** shared via a `drop.ui.com` link. Investigation showed
-  `drop.ui.com` is a download/share feature with **no documented upload API**, and UniFi Drive/UNAS
-  only pushes its *own* data outbound (S3/SMB) — it is not designed to *receive* automated uploads
+- **The requested target was a NAS share** reached through the NAS vendor's share link.
+  Investigation showed that link is a download/share feature with **no documented upload API**, and
+  the NAS only pushes its *own* data outbound (S3/SMB) — it is not designed to *receive* automated uploads
   from an external server. The owner then chose **Nextcloud** (self-hosted, separate hardware) as
   the target instead.
 
@@ -69,10 +69,10 @@ remote, scheduled by systemd:
 
 ## Alternatives considered
 
-- **UniFi `drop.ui.com` share link** — rejected: no documented/stable upload API; automating it
+- **The NAS vendor's share link** — rejected: no documented/stable upload API; automating it
   means reverse-engineering an undocumented endpoint that breaks silently — the worst property for a
   backup channel.
-- **SMB-to-UNAS over a VPN tunnel** — viable (the host already runs WireGuard) but more moving parts
+- **SMB to the NAS over a VPN tunnel** — viable (the host already runs WireGuard) but more moving parts
   (tunnel + SMB credentials + mount reliability) and ties the backup to LAN reachability. Kept as a
   fallback, not the primary.
 - **S3-compatible object storage (Backblaze B2 / Wasabi)** — technically the most robust target and

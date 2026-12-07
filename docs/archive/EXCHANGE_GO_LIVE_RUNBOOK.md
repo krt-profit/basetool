@@ -39,9 +39,9 @@
 
 **Reaching the host.** From the owner's Windows workstation only through PowerShell and the Windows
 OpenSSH client, which reaches the agent that holds the key (Git Bash's `ssh` fails with
-`Permission denied (publickey)`): `ssh root@46.225.24.180`. The commands below are typed in that
+`Permission denied (publickey)`): `ssh root@<production-host>`. The commands below are typed in that
 interactive root shell. A one-shot read can also be passed in single quotes,
-`ssh root@46.225.24.180 'cd / && …'`; a multi-line script is piped in with its carriage returns
+`ssh root@<production-host> 'cd / && …'`; a multi-line script is piped in with its carriage returns
 stripped.
 
 **Shell prelude**, once per session, as root, from `/` — the conventions of
@@ -228,7 +228,7 @@ R12 — `scripts/keycloak-config-snapshot.sql` (read-only by its first statement
 
 ```powershell
 (Get-Content scripts\keycloak-config-snapshot.sql -Raw) -replace "`r","" |
-  ssh root@46.225.24.180 'cd / && sudo -n -u iri podman exec -i db-keycloak sh -c "psql -qAt -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15433 -f -"' |
+  ssh root@<production-host> 'cd / && sudo -n -u iri podman exec -i db-keycloak sh -c "psql -qAt -U \$POSTGRES_USER -d \$POSTGRES_DB -p 15433 -f -"' |
   Select-String -Pattern '^(client\|basetool-sc-extractor\||clientattr\|basetool-sc-extractor\|dpop|scopeuse\|basetool-sc-extractor\||mapper\|basetool-sc-extractor\||scope\|exchange\.|client\|versekit\||client\|basetool-provisioner\|)'
 ```
 
@@ -619,9 +619,9 @@ files under `/root/kc-realm/`, and a kcadm session file on the Keycloak tmpfs.
 - **Copy the scripts** (PowerShell, in a clean checkout of the release tag; the files are LF):
 
   ```powershell
-  ssh root@46.225.24.180 'install -d -m 0700 /root/kc-realm /root/kc-realm/keycloak'
-  scp scripts\provision-keycloak-realm.py scripts\provision-keycloak-mobile-client.py root@46.225.24.180:/root/kc-realm/
-  scp scripts\keycloak\external-clients.json root@46.225.24.180:/root/kc-realm/keycloak/
+  ssh root@<production-host> 'install -d -m 0700 /root/kc-realm /root/kc-realm/keycloak'
+  scp scripts\provision-keycloak-realm.py scripts\provision-keycloak-mobile-client.py root@<production-host>:/root/kc-realm/
+  scp scripts\keycloak\external-clients.json root@<production-host>:/root/kc-realm/keycloak/
   Get-FileHash scripts\provision-keycloak-realm.py, scripts\provision-keycloak-mobile-client.py, scripts\keycloak\external-clients.json -Algorithm SHA256
   ```
 

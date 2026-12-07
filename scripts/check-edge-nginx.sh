@@ -784,13 +784,13 @@ check_runtime() {
 check_redaction_filter
 
 check_mode plain ''
-check_mode admin-extra '10.9.0.7 2001:db8::7'
+check_mode admin-extra '10.0.0.7 2001:db8::7'
 
 check_runtime
 
 refuses_admin 'a prefix' '10.0.0.0/8'
 refuses_admin 'an IPv4 wildcard' '0.0.0.0'
 refuses_admin 'an IPv6 wildcard' '::'
-refuses_admin 'one good and one bad address' '10.9.0.7 192.168.0.0/16'
+refuses_admin 'one good and one bad address' '10.0.0.7 192.168.0.0/16'
 
 echo "==> edge configuration is valid in both shapes and holds at runtime"
