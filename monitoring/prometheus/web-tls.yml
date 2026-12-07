@@ -1,0 +1,13 @@
+# The TLS half of Prometheus's web configuration: mutual TLS 1.3, admitting the leaves of
+# Prometheus, Grafana and Tempo only (REQ-SEC-093). The secret prometheus-web.yml is this file
+# followed by basic_auth_users (monitoring/README.md, step 1).
+tls_server_config:
+  cert_file: /etc/tls/tls.crt
+  key_file: /etc/tls/tls.key
+  client_ca_file: /etc/tls/ca.crt
+  client_auth_type: RequireAndVerifyClientCert
+  client_allowed_sans:
+    - prometheus
+    - grafana
+    - tempo
+  min_version: TLS13

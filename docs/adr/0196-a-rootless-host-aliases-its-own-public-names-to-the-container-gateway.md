@@ -210,3 +210,14 @@ make — it reaches its own public IPv6 perfectly well.
   sort, took the first line and worked. Two runtimes, one hosts file, opposite answers.
 - **Leave production without an alias and carry the three failures.** They are not failures anyone
   would connect: a Keycloak outage, a Grafana login bug and a monitoring blind spot.
+
+## Amendment 4 — the aliases reach the edge through the kernel redirect — 2026-12-06
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat) · **Decision:** [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)
+
+haproxy is gone: the edge runs in the host's network namespace, and the kernel redirects `:80` and
+`:443` to its unprivileged ports for traffic from outside and from the host itself. A container that
+dials a public name through its alias reaches the edge through that redirect, and the edge sees the
+source address haproxy saw before, so what this ADR and its amendments say about the probes, the
+hairpin and the admin allow-list holds. A probe exercises the redirect, TLS, the edge, vhost routing
+and the application; it still does not leave the machine.

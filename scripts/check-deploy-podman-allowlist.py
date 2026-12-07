@@ -15,6 +15,10 @@ source, and the role's own bridge proof.
 * A used sub-command missing from the allowlist would be refused on the host by ``sudo -n``.
 * An allowlisted sub-command nothing uses widens the account for no reason.
 
+``podman unshare`` runs any program as the service user, so its entry pins the namespace flag and
+the absolute program path (``unshare --rootless-netns /usr/bin/curl``), and a call is compared
+with them.
+
 Usage::
 
     python3 scripts/check-deploy-podman-allowlist.py            # check the repository
@@ -41,6 +45,7 @@ RT_CLI_CALL = re.compile(
 SUDO_PODMAN_CALL = re.compile(
     r"sudo\s+-n\s+-u\s+(?:\{\{[^}]*\}\}|\S+)\s+podman\s+([a-z][a-z-]*)(?:\s+([a-z][a-z-]*))?"
 )
+UNSHARE_CALL = re.compile(r"\$\{?RT_CLI\}?\s+unshare((?:\s+--rootless-netns)?(?:\s+/\S+)?)")
 EXEC_START = re.compile(r"^ExecStart=\S*/scripts/(\S+)", re.MULTILINE)
 
 
@@ -49,7 +54,9 @@ def subcommands(text: str) -> set[str]:
     found: set[str] = set()
     for pattern in (RT_CLI_CALL, SUDO_PODMAN_CALL):
         for first, second in pattern.findall(text):
-            found.add(f"{first} {second}" if first in TWO_WORD and second else first)
+            if first != "unshare":
+                found.add(f"{first} {second}" if first in TWO_WORD and second else first)
+    found |= {" ".join(["unshare", *tail.split()]) for tail in UNSHARE_CALL.findall(text)}
     return found
 
 
@@ -104,12 +111,26 @@ def selftest() -> int:
         "sudo -n -u {{ basetool_host_service_user }}\n    podman info --format x\n"
         "$RT_CLI exec db sh\n"
         '"${RT_CLI_ARGV[@]}" container prune --force\n'
+        "${RT_CLI} unshare --rootless-netns /usr/bin/curl -q -fsS \\\n"
     )
     cases = [
         (
             "extraction",
             subcommands(script)
-            == {"create", "image prune", "system df", "ps", "exec", "info", "container prune"},
+            == {
+                "create",
+                "image prune",
+                "system df",
+                "ps",
+                "exec",
+                "info",
+                "container prune",
+                "unshare --rootless-netns /usr/bin/curl",
+            },
+        ),
+        (
+            "an unshare that pins no program is the bare sub-command, which no entry admits",
+            subcommands("${RT_CLI} unshare cat /etc/x\n") == {"unshare"},
         ),
         ("agreement passes", compare(["ps", "exec"], {"ps", "exec"}) == []),
         (

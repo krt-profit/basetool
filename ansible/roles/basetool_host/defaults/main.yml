@@ -28,6 +28,7 @@ basetool_host_deploy_podman_subcommands:
   - rm
   - run
   - system df
+  - unshare --rootless-netns /usr/bin/curl
   - volume inspect
 
 basetool_host_manage_admin_access: true
@@ -61,6 +62,8 @@ basetool_host_cache_dir: /var/cache/basetool
 basetool_host_state_dir: "{{ basetool_host_data_dir }}/deploy"
 basetool_host_token_dir: "{{ basetool_host_config_dir }}/deploy"
 basetool_host_textfile_dir: "{{ basetool_host_data_dir }}/textfile"
+basetool_host_internal_tls_dir: "{{ basetool_host_config_dir }}/secrets/tls"
+basetool_host_monitoring_web_dir: "{{ basetool_host_config_dir }}/monitoring/web"
 basetool_host_env_file: "{{ basetool_host_config_dir }}/basetool.env"
 basetool_host_env_d_dir: "{{ basetool_host_config_dir }}/env.d"
 
@@ -122,7 +125,6 @@ basetool_host_root_dirs:
 basetool_host_service_user_dirs:
   - "{{ basetool_host_config_dir }}/secrets"
   - "{{ basetool_host_data_dir }}/monitoring"
-  - "{{ basetool_host_config_dir }}/monitoring/certs"
   - "{{ basetool_host_config_dir }}/monitoring/secrets"
 
 basetool_host_manage_observability: true
@@ -145,7 +147,11 @@ basetool_host_node_exporter_flags:
   - "--collector.textfile.directory={{ basetool_host_textfile_dir }}"
   - "--no-collector.wifi"
   - "--web.listen-address={{ basetool_host_node_exporter_listen }}"
+  - "--web.config.file={{ basetool_host_monitoring_web_dir }}/node-exporter.yml"
 basetool_host_podman_exporter_listen: ":9882"
+basetool_host_podman_exporter_opts:
+  - "--collector.enable-all"
+  - "--web.config.file={{ basetool_host_monitoring_web_dir }}/podman-exporter.yml"
 basetool_host_alloy_listen: ":12345"
 
 basetool_host_journal_max_retention: "31d"
@@ -255,21 +261,15 @@ basetool_host_hardening_tailored_profile: "xccdf_krt.basetool_profile_{{ basetoo
 basetool_host_hardening_tailoring_file: /etc/basetool/ssg-tailoring.xml
 basetool_host_hardening_tailoring_time: "2026-11-18T00:00:00Z"
 
-basetool_host_edge_trusted_proxies:
-  - "172.28.15.10"
-  - "172.28.3.250"
-  - "172.28.4.250"
-  - "172.28.7.250"
-  - "172.28.11.250"
-basetool_host_edge_loopback_ports: [8080, 8443]
-basetool_host_frontend_ports:
-  - {public: 80, backend: 8080}
-  - {public: 443, backend: 8443}
-basetool_host_frontend_maxconn: 4096
-basetool_host_frontend_timeout_connect: 5s
-basetool_host_frontend_timeout_client: 15m
-basetool_host_frontend_timeout_server: 15m
-basetool_host_manage_frontend: true
+basetool_host_manage_edge_firewall: true
+basetool_host_edge_nft_file: /etc/nftables/basetool-edge.nft
+basetool_host_edge_container_uid: 101
+basetool_host_edge_redirects:
+  - {public: 80, edge: 8080, protocols: [tcp]}
+  - {public: 443, edge: 8443, protocols: [tcp, udp]}
+basetool_host_edge_health_port: 8081
+# The loopback publishes of frontend, ingest, keycloak and grafana.
+basetool_host_edge_upstream_ports: [18081, 11262, 18443, 3000]
 
 basetool_host_public_name_aliases: []
 basetool_host_public_name_aliases_v6: []

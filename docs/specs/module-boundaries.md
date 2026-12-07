@@ -61,6 +61,10 @@ Micrometer observation only and owns inbound-string normalization and observatio
 The backend, frontend and ingest depend on it; it depends on none of their packages. Application
 components and binding facades retain local registration and delegate to that library (ADR-0366).
 No domain logic or security policy enters it, and logging-support remains limited to log hygiene.
+`tls-support` owns the internal mutual-TLS contract (REQ-SEC-093): the TLS 1.3 / HTTP/2 client,
+the handshake allow-list mechanism and the container health probe. It depends on the JDK and,
+compile-only, on Tomcat and Spring Boot's management context; the applications depend on it and
+decide which services each of their ports admits, so the policy stays in each application.
 
 The internal ownership seams retain the domain map: inventory checkout delegates merges, bulk
 rebooking and transfer notices to focused services; org-stock planning and execution share one

@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-10-24.
-> **Owner area:** OPS · **Related ADRs:** [ADR-0049](../adr/0049-config-as-promotable-oci-artifact.md), [ADR-0055](../adr/0055-keycloak-spi-jar-as-promotable-oci-artifact.md), [ADR-0213](../adr/0213-a-release-that-moves-the-provider-jar-costs-one-outage.md), [ADR-0397](../adr/0397-the-edge-restarts-outside-the-applications-restart-window.md), [ADR-0075](../adr/0075-host-side-cosign-signature-verification.md), [ADR-0079](../adr/0079-redis-session-store-aof-and-maxmemory-noeviction.md), [ADR-0083](../adr/0083-deploy-bot-health-drift-targeted-restart.md), [ADR-0145](../adr/0145-build-provenance-anchored-outside-the-registry.md), [ADR-0163](../adr/0163-the-container-runtime-becomes-rootless-podman-on-debian-13.md), [ADR-0169](../adr/0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md), [ADR-0187](../adr/0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md), [ADR-0188](../adr/0188-the-host-bootstrap-is-an-ansible-role.md), [ADR-0189](../adr/0189-stateful-containers-run-as-their-own-uid.md), [ADR-0190](../adr/0190-every-container-but-keycloak-runs-read-only.md), [ADR-0196](../adr/0196-a-rootless-host-aliases-its-own-public-names-to-the-container-gateway.md), [ADR-0199](../adr/0199-the-host-applies-security-updates-unattended-with-the-container-runtime-excluded.md), [ADR-0246](../adr/0246-pull-requests-merge-through-a-merge-queue-not-the-strict-up-to-date-policy.md), [ADR-0248](../adr/0248-the-shared-build-conventions-are-precompiled-plugins-of-an-included-build.md), [ADR-0275](../adr/0275-the-plugin-classpath-resolves-from-the-portal-with-maven-central-behind-it.md)
+> **Owner area:** OPS · **Related ADRs:** [ADR-0049](../adr/0049-config-as-promotable-oci-artifact.md), [ADR-0055](../adr/0055-keycloak-spi-jar-as-promotable-oci-artifact.md), [ADR-0213](../adr/0213-a-release-that-moves-the-provider-jar-costs-one-outage.md), [ADR-0397](../adr/0397-the-edge-restarts-outside-the-applications-restart-window.md), [ADR-0075](../adr/0075-host-side-cosign-signature-verification.md), [ADR-0079](../adr/0079-redis-session-store-aof-and-maxmemory-noeviction.md), [ADR-0083](../adr/0083-deploy-bot-health-drift-targeted-restart.md), [ADR-0145](../adr/0145-build-provenance-anchored-outside-the-registry.md), [ADR-0163](../adr/0163-the-container-runtime-becomes-rootless-podman-on-debian-13.md), [ADR-0169](../adr/0169-the-e2e-concurrency-group-is-keyed-on-the-gates-own-verdict.md), [ADR-0187](../adr/0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md) (superseded by [ADR-0439](../adr/0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)), [ADR-0188](../adr/0188-the-host-bootstrap-is-an-ansible-role.md), [ADR-0189](../adr/0189-stateful-containers-run-as-their-own-uid.md), [ADR-0190](../adr/0190-every-container-but-keycloak-runs-read-only.md), [ADR-0196](../adr/0196-a-rootless-host-aliases-its-own-public-names-to-the-container-gateway.md), [ADR-0199](../adr/0199-the-host-applies-security-updates-unattended-with-the-container-runtime-excluded.md), [ADR-0246](../adr/0246-pull-requests-merge-through-a-merge-queue-not-the-strict-up-to-date-policy.md), [ADR-0248](../adr/0248-the-shared-build-conventions-are-precompiled-plugins-of-an-included-build.md), [ADR-0275](../adr/0275-the-plugin-classpath-resolves-from-the-portal-with-maven-central-behind-it.md)
 
 # Deployment delivery & promotion
 
@@ -359,17 +359,13 @@ maintenance** step with its exact commands in the runbook, never an automatic ti
 2026-07 name-resolution incident, #974. That machinery was removed with the Docker runtime on
 2026-09-22, OPS-SIMP-01.)
 
-Pinning guarantees that an *existing* gateway keeps its address; it does not guarantee that the
-tunnel still arrives from one of the gateways the allow-list names. Adding or removing a bridge
-changes **which** leg the published ports DNAT over, and that is a `networks:` change like any other.
-`net-edge-ingress` did exactly this on 2026-09-12: every gateway in the allow-list kept its address
-and the Keycloak admin console still went dark, because the tunnel began arriving on the new bridge
-instead. **A `networks:` change that touches the edge's own attachments MUST be checked against the
-Keycloak admin allow-list in `docker/edge/include/admin-allow.conf` in the same change** —
-and, under Quadlet, against the edge's pinned addresses, which `EDGE_TRUSTED_PROXY` and the role's
-`basetool_host_edge_trusted_proxies` must name one for one (the generator refuses a mismatch).
-Behind the PROXY-protocol front end the tunnel arrives as the host loopback, which
-`render-and-run.sh` adds to that allow-list only in that mode (ADR-0187).
+Pinning guarantees that an *existing* gateway keeps its address. The edge joins no container
+network (ADR-0439): it runs in the host's network namespace, so an SSH tunnel to the Keycloak admin
+console arrives from host loopback through the kernel's `redirect_local`, and
+`docker/edge/include/admin-allow.conf` admits `127.0.0.1` and `::1` alone. A `networks:` change
+therefore cannot move the tunnel's source. **A change that puts the edge back on a container network,
+or in front of a proxy, MUST be checked against that allow-list and the rate limiter's client
+address in the same change.**
 
 **Acceptance**
 
@@ -559,7 +555,7 @@ the owner's decision of 2026-09-25). When the promoted `keycloak-spi` digest mov
    db-keycloak redis-session redis-shared keycloak backend frontend ingest acme`; a re-defined edge is
    restarted on its own before the stop, REQ-OPS-061): it serves the maintenance page while the
    window is open, and the applications fetch the issuer's discovery document through the public
-   name, which the host alias routes through haproxy to the edge, so an edge that is down fails every
+   name, which the host alias routes through the kernel redirect to the edge, so an edge that is down fails every
    application start with `Remote host terminated the handshake` (ADR-0397). **One health gate** covers the app images, the units and the
    JAR, and the run records success only when every stack unit is healthy.
 
@@ -679,10 +675,13 @@ off the stale local `:stable` tag against a V201-migrated database crash-looped 
 `deploy.sh` reported "no change" and exited 0.
 
 Even this fast-exit path (and the config-changing apply, and every healthy tick in between) runs a
-**self-healing monitoring-config reconcile** when the monitoring stack is enabled: Prometheus, Alloy
-and the blackbox exporter serve their config from single-file bind mounts, so `deploy.sh` diffs each
-component's on-disk config subtree against a persisted per-service snapshot of what it was last
-applied (`${STATE_DIR}/monitoring-reload/<svc>`) and **force-recreates** the service on any drift,
+**self-healing monitoring-config reconcile** when the monitoring stack is enabled: Prometheus, Alloy,
+the blackbox exporter and Alertmanager serve their config from single-file bind mounts, and so does
+every container exporter its mutual-TLS web configuration from the shared `monitoring/tls` tree
+(REQ-SEC-093), so `deploy.sh` diffs each component's on-disk config subtree against a persisted
+per-service snapshot of what it was last applied (`${STATE_DIR}/monitoring-reload/<svc>`, and
+`<svc>-tls` for each unit whose definition mounts a file of `monitoring/tls`) and
+**force-recreates** the service on any drift,
 refreshing the snapshot only after a successful recreate. A `SIGHUP` is deliberately *not* used: the
 new config is written by `mirror_dir`/`rsync` as a fresh inode, and a single-file bind mount is
 pinned to the inode it was created with, so the container keeps reading the old file until recreated
@@ -692,7 +691,7 @@ tick until the running config matches on disk — the reason the 2026-07-11 inge
 stale `11262` scrape target after the ADR-0090 port move, held through Prometheus's pinned inode even
 though the on-disk file was already correct) could not have persisted. On a Prometheus recreate
 `deploy.sh` stamps `basetool_monitoring_config_applied_timestamp{component="prometheus"}`, which backs
-the `PrometheusConfigStale` alert (REQ-OBS-014). Alertmanager's config carries secrets and is rendered
+the `PrometheusConfigStale` alert (REQ-OBS-014). Alertmanager's routing config carries secrets and is rendered
 by hand, so the reconcile cannot apply it; every reconciling tick instead exports the sha256 of the
 template the release carries as `basetool_alertmanager_template_info{template_sha256}`, which
 `AlertmanagerConfigNotRendered` compares with the hash the render recipe stamps (REQ-OBS-014). The reconcile is best-effort and **never gates** the
@@ -746,6 +745,9 @@ reconcile is a silent no-op — nothing scrapes the textfile there anyway.
   last applied snapshot force-recreates Prometheus — including on the converged no-op fast-exit —
   without pulling or re-applying the app stack; a component whose on-disk config already matches its
   snapshot is left untouched, and the reconcile never gates the deploy.
+- [ ] On a host with monitoring enabled, a changed `monitoring/tls` tree restarts every monitoring
+  unit whose definition mounts a file of it, a changed `monitoring/alertmanager` tree restarts
+  Alertmanager, and a unit that mounts neither is left alone; the next tick restarts nothing.
 - [ ] On a host with monitoring enabled, every reconciling tick — including the converged no-op
   fast-exit — applies the monitoring definitions (`up -d` under Compose, `start` of the nine units
   under Quadlet) so a definition drift is applied per service, while a fully converged monitoring
@@ -820,9 +822,9 @@ needs:
 > `containers-unprivileged` is what does that.
 
 - **`edge`** runs as uid 101 on high ports (8080/8443) and needs **no** capabilities at all — an
-  empty add-back on the one service most exposed to the internet. Under Quadlet it publishes them on
-  loopback only, behind the host's haproxy front end (ADR-0187); under Compose they are published as
-  80/443.
+  empty add-back on the one service most exposed to the internet. It runs in the host's network
+  namespace under Quadlet and Compose alike; on a host the kernel redirects 80 and 443 to its ports,
+  and nftables admits its outbound connections to its upstreams' loopback ports only (ADR-0439).
 - **`acme`** runs as root, because lego writes its state as root, and keeps exactly `CHOWN`: it has
   to hand the issued certificates to uid 101 for the edge to read them. Nothing else — it listens on
   nothing and holds no inbound surface.
@@ -1200,11 +1202,16 @@ admits that account and nothing else.
 The host's own firewall is default-deny on its own, not only behind the provider's cloud
 firewall, and its kernel takes no routing advice from the network.
 
-- **firewalld.** The default zone admits `ssh` and the front end's `80/tcp` and `443/tcp`, nothing
-  else: `cockpit` and `dhcpv6-client` are closed (the host has static addresses and ignores router
+- **firewalld.** The default zone admits `ssh` and nothing else: `cockpit` and `dhcpv6-client` are closed (the host has static addresses and ignores router
   advertisements). Forwarding is off in every zone that holds an interface, because the host
   routes nothing. `LogDenied` stays `off`: the internet's background noise would put client
   addresses into the journal and Loki for 31 days without telling anyone anything new.
+- **The edge's ports.** `80/tcp`, `443/tcp` and `443/udp` reach the edge through the kernel
+  redirect of the `inet basetool_edge` table to its unprivileged `8080` and `8443`, which firewalld
+  admits through its `ct status dnat accept` ahead of the zones (ADR-0439); no zone opens the public
+  ports or the edge's own, and the role refuses a host where firewalld drops redirected traffic
+  (`StrictForwardPorts=yes`) or a zone opens `8080` or `8443`. The same table limits the edge's own
+  outbound traffic to its upstreams' loopback ports (REQ-SEC-093).
 - **Kernel.** `/etc/sysctl.d/90-basetool-network.conf` refuses ICMP redirects and sends none
   (`all`, `default` **and** every interface — with forwarding off the kernel honours a redirect
   when either `all` or the interface allows it, and IPv6 reads the interface value), turns on
@@ -1217,27 +1224,32 @@ firewall, and its kernel takes no routing advice from the network.
 - **fail2ban.** The `sshd` jail bans after 5 failures in 10 minutes for 1 hour, doubling per
   repeat up to a week, and keeps each ban for 8 days so the doubling has something to count.
   The `recidive` jail bans a source that was banned 3 times in a day on every port for a week.
-  The host carries `fail2ban-server`, `fail2ban-firewalld` and `fail2ban-systemd` and nothing else
-  of it: the `fail2ban` meta package's mail actions need an MTA (`exim` from EPEL), and the jails
-  ban through firewalld and mail nobody.
+  The host carries `fail2ban-server` and `fail2ban-systemd` and nothing else of it: the `fail2ban`
+  meta package's mail actions need an MTA (`exim` from EPEL), and the jails mail nobody. The jails
+  ban through their own nftables table in the input hook (`nftables-multiport`,
+  `nftables-allports`), because firewalld's zones never see the redirected 80 and 443, so a ban
+  through firewalld would not reach the edge's traffic.
 
 **Acceptance**
 
-- [ ] From the internet only 22, 80 and 443 answer, over IPv4 and IPv6; with the cloud firewall
-  disabled, firewalld alone still rejects every other port.
-- [ ] `firewall-cmd --zone=<default> --list-all` lists exactly `services: ssh` and
-  `ports: 80/tcp 443/tcp`, with `forward: no`.
+- [ ] From the internet only 22/tcp, 80/tcp and 443/tcp+udp answer, over IPv4 and IPv6; with the cloud
+  firewall disabled, the host alone still rejects every other port, 8080 and 8443 included.
+- [ ] `firewall-cmd --zone=<default> --list-all` lists exactly `services: ssh` and no ports, with
+  `forward: no`.
+- [ ] `check-conformance.py --only edge-firewall` passes.
 - [ ] `check-conformance.py --only network-sysctls` passes: no redirect accepted or sent on `all`
   or any `eth*`/`en*` interface, `rp_filter` and `log_martians` on.
 - [ ] It still passes after a reboot of the testing host, whose NICs are renamed after
   `systemd-sysctl` ran, and so does the role's read-back in a `--check --tags firewall` run.
 - [ ] `fail2ban-client status sshd` and `fail2ban-client status recidive` both answer.
-- [ ] `rpm -q fail2ban fail2ban-sendmail exim` reports all three as not installed.
+- [ ] `rpm -q fail2ban fail2ban-sendmail fail2ban-firewalld exim` reports all four as not installed.
+- [ ] A ban of the `recidive` jail refuses the banned source on 443/tcp and 443/udp as well.
 
 **Enforced by:** `ansible/roles/basetool_host/tasks/65-firewall.yml` ·
 `ansible/roles/basetool_host/templates/basetool-network.sysctl.conf.j2` ·
-`ansible/roles/basetool_host/templates/fail2ban-jail.local.j2` · `scripts/check-conformance.py`
-(`network-sysctls`) · **Decision:** ADR-0402 · **Runbook:** `docs/deployment.md` → *Management
+`ansible/roles/basetool_host/templates/fail2ban-jail.local.j2` ·
+`ansible/roles/basetool_host/tasks/70-edge.yml` · `ansible/roles/basetool_host/templates/basetool-edge.nft.j2` ·
+`scripts/check-conformance.py` (`network-sysctls`, `edge-firewall`) · **Decision:** ADR-0402, ADR-0439 · **Runbook:** `docs/deployment.md` → *Management
 access*
 
 ### REQ-OPS-018 — Redis session store: durable persistence and a session-safe memory ceiling
@@ -1327,9 +1339,11 @@ runtime.
 
 Every JVM app service (`backend`, `frontend`, `ingest`) runs with a zombie-reaping init as PID 1
 (`init: true`, Docker's bundled tini). The image entrypoint `exec java …` makes the JVM PID 1, and a
-bare JVM does **not** `wait()` on children reparented to it. The Docker HEALTHCHECK probes the
-internal management port with BusyBox `wget --no-check-certificate https://…` every 30 s; BusyBox
-`wget` forks an `ssl_client` TLS helper it does not reap, which on exit reparents to PID 1 and, with
+bare JVM does **not** `wait()` on children reparented to it. Their healthcheck is the Java TLS probe
+`/app/healthcheck` (ADR-0439), which does its TLS in-process and forks nothing; the init stays, so
+an orphan of any later probe or helper is still reaped. A BusyBox `wget https://…` probe, which
+these images ran until the probe needed a client certificate, forks an `ssl_client` TLS helper it
+does not reap, which on exit reparents to PID 1 and, with
 no reaper, lingers as a `<defunct>` zombie. One zombie accumulates **per probe** (≈1 / 30 s) until the
 container's `pids` cgroup ceiling (REQ-OPS-014, 2048) is exhausted — at which point the JVM can no
 longer create an OS thread (`pthread_create failed (EAGAIN)`, a native-thread OOM) at ≈17 h uptime,
@@ -1451,7 +1465,13 @@ where `alloy` (512M) and `node-exporter` (32M) are host services without a conta
 read on production 2026-09-28, ADR-0221 amendment 2). ADR-0388's session store and its exporter
 add 544 MiB: app 10 816 MiB + monitoring 4240 MiB = **15 056 MiB (14.70 GiB)** declared, and the
 20 Quadlet units sum to **14 512 MiB**. The owner's acceptance of that sum under rule 7 is part of
-the cut-over (#3493). The 2026-09-13
+the cut-over (#3493). ADR-0439's healthcheck JVM raises `ingest` 512M → 576M: app 10 880 MiB +
+monitoring 4240 MiB = **15 120 MiB (14.77 GiB)** declared, and the 20 Quadlet units sum to
+**14 576 MiB**, accepted by the owner on 2026-12-06 under rule 7 and recorded in ADR-0085. Its
+amtool healthcheck raises `alertmanager` 48M → 64M: app 10 880 MiB + monitoring 4256 MiB =
+**15 136 MiB (14.78 GiB)** declared, and the 20 Quadlet units sum to **14 592 MiB**, accepted by the
+owner on 2026-12-06 under rule 7 and recorded in ADR-0085. Neither count includes the one-shot
+`backend-migrate` (768M), which exits before the backend starts. The 2026-09-13
 figure of 4368 MiB monitoring still counted `cadvisor` (128M) and the docker-socket proxy (32M),
 both removed 2026-09-22. CPU quotas total 17.0 vCPU on 8 physical (overcommit is intended).
 
@@ -1473,23 +1493,25 @@ both removed 2026-09-22. CPU quotas total 17.0 vCPU on 8 physical (overcommit is
 | keycloak    | `memory` (the image's heap is ~70 % of it)  | 2560M                | working-set peak 922 MB (36 %), `rss` 32.7 %; heap 729 committed / 400 used of ~1792 MB; GC ≤ 0.07 %              | 2.8× working set; kept for the 5000-account token/refresh burst                            |
 | keycloak    | `cpus`                                      | 3.0                  | 2026-09-13: 34.3 s over 216 events in 13 h (159 ms stall)                                                         | burst ceiling; each stall is login latency                                                 |
 | backend     | `memory`                                    | 2048M                | working set 1108 MB (2026-07-25); `rss` 55.6 %                                                                    | 1.8× working set; the 2048M → 1792M lever (ADR-0085) stays un-taken                        |
-| backend     | `MaxRAMPercentage` / `InitialRAMPercentage` | 57 / 35              | heap 684 committed / 647 used; overhead 438 MB (nonheap 230 + other native 208, 2026-07-25)                       | ceiling 1167 MB = 1.7× committed; 1167 + 438 = 1605 MB = 78 % of limit; initial 717 MB     |
+| backend     | `MaxRAMPercentage` / `InitialRAMPercentage` | 57 / 35              | heap 684 committed / 647 used; overhead 438 MB (nonheap 230 + other native 208, 2026-07-25)                       | ceiling 1167 MB = 1.7× committed; 1167 + 438 + 45 probe = 1650 MB = 81 % of limit; initial 717 MB |
 | backend     | `cpus`                                      | 3.0                  | 2026-09-13: 19.2 s over 418 events in 13 h (46 ms stall)                                                          | burst ceiling                                                                              |
 | backend     | Hikari `maximum-pool-size` (application-prod.yml) | 100            | active peak 10, total 30, pending 0, timeouts 0, acquire max 0.444 s                                              | ~10× demand; kept for the ADR-0078 live-update burst; re-open only if pending stays 0 through one |
 | redis       | `memory`                                    | 1024M                | `rss` peak 28.5 MB (at the 512M limit then)                                                                       | above `maxmemory` for the RDB/AOF-rewrite fork's copy-on-write pages                       |
 | redis       | `maxmemory` (`noeviction`)                  | 768mb                | used peak 7.07 MB (1.8 %), 8191 keys, 0 evictions; linear projection to 5000 accounts ≈ 43 MB                      | the session projection plus the exchange's 128 MiB budget, with room (ADR-0221); at the ceiling writes are refused (ADR-0079) |
 | redis       | `cpus`                                      | 1.0                  | 545 s throttled in 7 days (0.661 % average); use 0.015 cores at peak                                              | burst room for the single-threaded loop plus AOF/RDB threads                               |
 | frontend    | `memory`                                    | 1792M                | heap 529 committed (2026-07-25), 493 committed / 472 used (#937); overhead ~406–420 MB                            | at HotSpot's 1792 MB server-class line (ADR-0175); G1 is also set explicitly               |
-| frontend    | `MaxRAMPercentage` / `InitialRAMPercentage` | 50 / 35              | as above                                                                                                          | ceiling 896 MB = 1.7× committed; 896 + ~420 = 73 % of limit; initial 627 MB                |
+| frontend    | `MaxRAMPercentage` / `InitialRAMPercentage` | 50 / 35              | as above                                                                                                          | ceiling 896 MB = 1.7× committed; 896 + ~420 + 45 probe = 76 % of limit; initial 627 MB      |
 | frontend    | `cpus`                                      | 2.0                  | 1506 s throttled in 7 days (0.725 % average, 66.7 % peak ratio); 5-minute peak 0.18 cores                         | burst ceiling for render + JIT bursts                                                      |
-| ingest      | `memory`                                    | 512M                 | working set 337 MB (66 %, 2026-07-25); `rss` 69.9 %                                                               | 77 % worst case (below)                                                                    |
-| ingest      | `MaxRAMPercentage` / `InitialRAMPercentage` | 60 / 50              | heap 248 committed / 118 used; overhead 89 MB                                                                     | ceiling 307 MB = 1.2× committed; 307 + 89 = 396 MB = 77 % of limit; Serial GC by choice    |
+| ingest      | `memory`                                    | 576M                 | working set 337 MB (66 % of the 512M then, 2026-07-25); `rss` 69.9 %                                              | 77 % worst case (below); 512M → 576M for the healthcheck JVM (ADR-0439)                    |
+| ingest      | `MaxRAMPercentage` / `InitialRAMPercentage` | 53.3 / 44.4          | heap 248 committed / 118 used; overhead 89 MB                                                                     | ceiling 307 MB = 1.2× committed; 307 + 89 + 45 probe = 441 MB = 77 % of limit; initial 256 MB; Serial GC by choice |
 | ingest      | `cpus`                                      | 1.5                  | 452 s throttled in 7 days (0.245 % average, 76.7 % peak ratio); 5-minute peak 0.10 cores                          | burst room for handshake + JWT + relay                                                     |
 | edge        | `memory` / `cpus`                           | 192M / 1.0           | none recorded                                                                                                     | measure before the next change                                                             |
 | acme        | `memory` / `cpus`                           | 128M / 0.5           | none recorded                                                                                                     | measure before the next change                                                             |
 
 JVM overhead is `nonheap + other native` and is budgeted absolutely: `ceiling + overhead ≤ ~80 %` of
-the limit (rule 3). Every JVM figure above was measured with 96-bit object headers and on the
+the limit (rule 3). The overhead of the three applications includes their healthcheck JVM
+(ADR-0439), which holds at most 45 MB of anonymous memory for about 0.6 s every 30 s inside the
+container it probes (measured 2026-12-06: `RssAnon` 45 MB, `VmHWM` 69 MB, under a 1.5-CPU quota). Every JVM figure above was measured with 96-bit object headers and on the
 collector of its time; REQ-OPS-030's pending re-measurement replaces them.
 
 `docker-compose.monitoring.yml` — every service is Go; `GOMEMLIMIT` is 75 % of the limit unless the
@@ -1505,7 +1527,7 @@ incident needs. The memory limit plus `oom_score_adj` is the runaway guard.
 | loki                       | 384M     | 288MiB             | live heap 76.7 MiB; anon 261.3 MiB (68.0 %)                                                                                  | 3.8× heap                                                              |
 | tempo                      | 1G       | 768MiB             | 7 days to 2026-08-29 (#1705): `rss` peak 665.3 MiB (65.0 %), working set 819.5 MiB; heap sawtooth peak 641.6 MiB             | 1.5× `rss`; re-measure first at an image or trace-volume change        |
 | alloy (local stacks only)  | 512M     | 360MiB (budget)    | 21 days to 2026-08-02: `rss` flat 190–217 MB, heap 154 MiB, non-Go overhead ~47 MiB, anon 40.5 %                              | 360 + 47 = 407 MiB ≈ 80 %; on production a host service, same budget   |
-| alertmanager               | 48M      | 36MiB              | live heap 7.7 MiB; anon 23.2 MiB (48.3 %)                                                                                    | 4.7× heap                                                              |
+| alertmanager               | 64M      | 36MiB (56 %)       | live heap 7.7 MiB; anon 23.2 MiB without a healthcheck; with the amtool healthcheck (ADR-0439, local, 8 min of alert traffic, no swap, 2026-12-06) peak 56.0 MB, anon 31.4 MB, 0 limit hits; at 48M 24 055 limit hits and ~922 000 file refaults in 10 min | 2.1× anon at the healthcheck's peak; `GOMEMLIMIT` stays, the room above it holds amtool |
 | node-exporter              | 32M      | 24MiB              | live heap 2.6 MiB; anon 10.7 MiB (33.4 %)                                                                                    | 9.2× heap; on production a host service with its own drop-in           |
 | postgres-exporter-backend  | 32M      | 24MiB              | live heap 3.6 MiB; anon 13.6 MiB (42.4 %)                                                                                    | 6.7× heap                                                              |
 | postgres-exporter-keycloak | 32M      | 24MiB              | live heap 3.4 MiB; anon 42.3 %                                                                                               | 7.1× heap                                                              |
@@ -2017,7 +2039,7 @@ the pinned digest **8**, the newest upstream digest **5**, the newest digest wit
 It does not reintroduce drift. The base pins its own `/etc/apk/repositories` to `v3.24`, so the
 upgrade stays **within** that Alpine release and never walks onto the next one; the digest still
 fixes the starting point and the upgrade patches it. This is also why the `apk` note in those
-Dockerfiles still holds: nothing is *installed*, and the HEALTHCHECK still uses BusyBox `wget`.
+Dockerfiles still holds: nothing is *installed*; the HEALTHCHECK runs the image's own JVM.
 
 **Break-glass.** The `allow_vulnerable` workflow input flips the scan back to non-blocking. The scan
 still runs and still prints every finding; only the failure is withheld. The bypass is written into
@@ -3514,8 +3536,9 @@ always-run verification behavior. The included build resolves the Node plugin ma
 catalog; the frontend applies that already-versioned plugin by id. Configuration-cache reuse and
 the affected task graph are checked through the wrapper.
 
-The three application dev images watch `technical-support/` in the local Compose build setup, so
-changes to its main sources or module build metadata rebuild every image that carries the library.
+The three application dev images watch `technical-support/` and `tls-support/` in the local Compose
+build setup, so changes to their main sources or module build metadata rebuild every image that
+carries the libraries.
 
 Operational subprocesses have explicit configurable budgets (`Kcadm.timeout`, default 60 seconds;
 GraphQL commit request, default 60 seconds; sandbox HTTP calls, default 120 seconds). A kcadm timeout
@@ -4094,7 +4117,7 @@ build, not a later run of the script.
 While the applications are down for a release, a re-apply or a heal, every request gets an answer:
 the edge maps an unreachable upstream (502, 503, 504) to the maintenance page, HTML or problem+json
 by `Accept` (`docker/edge/include/maintenance.conf`). A request goes unanswered only while the edge
-itself restarts, or the host or haproxy does.
+itself restarts, or the host does.
 
 - **The HTML page reloads every 10 s** (`meta refresh` in `docker/maintenance/static/maintenance.html`,
   and its text says so), so a member is back at most 10 s after the frontend answers. It is a static
@@ -4135,9 +4158,9 @@ itself restarts, or the host or haproxy does.
   logs a WARN quoting nginx, sets `basetool_edge_config_stale{component="edge"}` to `1`
   (`EdgeConfigNotLoaded`, warning after 30 minutes) and retries next tick. Any other reload failure,
   and an edge that is not running, falls back to recreating the edge, the short restart above.
-- **haproxy cannot bridge the edge's own restart.** It forwards TCP and the TLS ends at the edge, so
-  it has no page of its own to send, and the rootless port forwarder accepts a connection even while
-  nginx does not listen, so haproxy's connect retries do not apply. The exceptions above stay.
+- **Nothing bridges the edge's own restart.** The edge holds the public ports itself, in the host's
+  network namespace behind the kernel redirect (ADR-0439), so while it restarts a TCP connection is
+  refused and a QUIC packet goes unanswered, and the client retries. The exceptions above stay.
 
 **Acceptance**
 
@@ -4153,8 +4176,9 @@ itself restarts, or the host or haproxy does.
 - [x] `scripts/check-edge-nginx.sh` reloads the started edge with `reload.sh` in every shape.
 - [x] `EdgeConfigNotLoaded` fires after 30 minutes of a gauge at `1` and stays silent at `0` and
   without the series.
-- [ ] On production, the next release that re-defines the edge shows haproxy refused or empty
-  connections (`SC`, `SD`) for about three seconds at most, not for the length of the window.
+- [ ] On production, the next release that re-defines the edge leaves 443 refusing connections for
+  about three seconds at most, measured by a request loop from outside during the release, not for
+  the length of the window.
 
 **Enforced by:** `scripts/lib/container-runtime.sh` (`RT_EDGE_SERVICE`, `RT_STACK_ORDER`,
 `rt_apply_stack`, `rt_window_services`) · `scripts/deploy.sh` · `scripts/lib/deploy-observability.sh`

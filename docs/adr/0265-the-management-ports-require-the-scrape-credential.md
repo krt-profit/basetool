@@ -83,3 +83,13 @@ while no scrape identity is configured.**
   interval and three targets that is negligible.
 - Ad-hoc reads of the metrics from inside a container (`scripts/sandbox-load.py`) pass the
   credential the container runs with. The sandbox load stack sets a throwaway pair for that.
+
+## Amendment (2026-12-06) — a client certificate comes first
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat) · **Decision:** [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)
+
+Every management port now requires a client certificate of the internal CA in the TLS handshake and
+admits only the services its port names: the application itself (its container health probe presents
+the container's own leaf) and Prometheus, and on the backend also the frontend's readiness check. The
+scrape credential stays the second factor on the Actuator paths, and health stays open to whoever the
+handshake admitted.

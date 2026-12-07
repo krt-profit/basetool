@@ -124,6 +124,7 @@ dependencies {
   implementation(libs.logstash.logback.encoder)
   implementation(project(":logging-support"))
   implementation(project(":technical-support"))
+  implementation(project(":tls-support"))
 
   annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
@@ -330,8 +331,13 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
-    .file(layout.settingsDirectory.file("docker/test-tls/basetool-test-backend.p12"))
-    .withPropertyName("testTlsKeystore")
+    .dir(layout.settingsDirectory.dir("docker/test-tls"))
+    .withPropertyName("testTlsMaterial")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .dir(layout.settingsDirectory.dir("docker/redis"))
+    .withPropertyName("redisContainerConfig")
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs

@@ -1,0 +1,46 @@
+{{ ansible_managed | comment }}
+
+# Declaring the table first makes the delete valid on a host that has none yet, so one
+# `nft -f` replaces the whole table in a single transaction.
+table inet basetool_edge
+delete table inet basetool_edge
+
+table inet basetool_edge {
+	counter edge_egress_refused {
+	}
+
+	chain redirect_inbound {
+		type nat hook prerouting priority dstnat; policy accept;
+{% for entry in basetool_host_edge_redirects %}
+{% for protocol in entry.protocols %}
+		fib daddr type local {{ protocol }} dport {{ entry.public }} redirect to :{{ entry.edge }}
+{% endfor %}
+{% endfor %}
+	}
+
+	chain redirect_local {
+		type nat hook output priority -100; policy accept;
+{% for entry in basetool_host_edge_redirects %}
+{% for protocol in entry.protocols %}
+		fib daddr type local {{ protocol }} dport {{ entry.public }} redirect to :{{ entry.edge }}
+{% endfor %}
+{% endfor %}
+	}
+
+	# Jumping only for the edge's own sockets leaves kernel-generated RSTs and ICMP untouched.
+	chain edge_egress {
+		type filter hook output priority filter; policy accept;
+		meta skuid {{ basetool_host_subuid_base + basetool_host_edge_container_uid - 1 }} jump edge_only
+	}
+
+	# A packet from a listener port belongs to a client connection whose conntrack entry has
+	# expired, such as a QUIC GOAWAY at reload; it is dropped without counting as an attempt.
+	chain edge_only {
+		ct state established,related accept
+		ct state invalid drop
+		meta l4proto { tcp, udp } th sport { {{ ((basetool_host_edge_redirects | map(attribute='edge') | list) + [basetool_host_edge_health_port]) | unique | join(', ') }} } drop
+		oifname "lo" ip daddr 127.0.0.1 tcp dport { {{ ([basetool_host_edge_health_port] + basetool_host_edge_upstream_ports) | join(', ') }} } accept
+		limit rate 6/minute burst 6 packets log prefix "basetool-edge-egress-refused: " level warn
+		counter name "edge_egress_refused" reject
+	}
+}

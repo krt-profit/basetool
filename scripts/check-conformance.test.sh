@@ -201,11 +201,48 @@ case "$cmd" in
     ;;
 esac
 
-emit_prom() { printf '{"status":"success","data":{"resultType":"vector","result":[%s]}}\n' "$1"; }
+emit_prom() { printf '[%s]\n' "$1"; }
 sample() { printf '{"metric":{%s},"value":[0,"%s"]}' "$1" "$2"; }
-image_info() { printf 'podman_image_info{digest="sha256:00",id="%s",parent_id="",repository="ghcr.io/example/%s",tag="<none>"} 1\n' "$1" "$2"; }
+image_info() { sample "\"__name__\":\"podman_image_info\",\"id\":\"$1\",\"repository\":\"ghcr.io/example/$2\"" 1; }
+build_info() { sample "\"__name__\":\"$1\",\"revision\":\"x\",\"version\":\"$2\"" 1; }
 
 case "$cmd" in
+  *"PRIVATE KEY-----"*)
+    leaf=1111111111111111111111111111111111111111111111111111111111111111
+    ca=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    old_ca=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    printf 'key %s /etc/basetool/secrets/tls/db-backend.key\n' "$leaf"
+    case "$scenario" in
+      ca-key-on-host)   printf 'key %s /etc/basetool/secrets/tls/looks harmless.pem\n' "$old_ca" ;;
+      ca-key-encrypted) printf 'key unreadable /etc/basetool/secrets/tls/enc.key\n' ;;
+    esac
+    if [ "$scenario" != no-ca-cert ]; then
+      printf 'ca %s /etc/basetool/secrets/tls/ca.crt\n' "$ca"
+      printf 'ca %s /etc/basetool/monitoring/certs/basetool-ca.crt\n' "$ca"
+      printf 'ca %s /etc/basetool/monitoring/certs/basetool-ca.crt\n' "$old_ca"
+    fi
+    ;;
+  *"find /etc/basetool/secrets/tls -maxdepth 1"*)
+    [ "$scenario" = tls-dir-missing ] && exit 0
+    tls=/etc/basetool/secrets/tls
+    printf 'd 1000 755 %s\n' "$tls"
+    printf 'f 0 644 %s/ca.crt\nf 0 644 %s/truststore.p12\nf 0 644 %s/db-backend.crt\n' "$tls" "$tls" "$tls"
+    case "$scenario" in
+      tls-key-readable)  printf 'f 1000 644 %s/db-backend.key\nf 0 640 %s/backend.p12\n' "$tls" "$tls" ;;
+      tls-key-root)      printf 'f 0 640 %s/db-backend.key\nf 0 640 %s/backend.p12\n' "$tls" "$tls" ;;
+      tls-store-written) printf 'f 1000 640 %s/db-backend.key\nf 0 660 %s/backend.p12\n' "$tls" "$tls" ;;
+      tls-trust-written) printf 'f 1000 640 %s/db-backend.key\nf 0 640 %s/backend.p12\nf 0 666 %s/ca-bundle.crt\n' "$tls" "$tls" "$tls" ;;
+      *)                 printf 'f 1000 640 %s/db-backend.key\nf 0 640 %s/backend.p12\n' "$tls" "$tls" ;;
+    esac
+    ;;
+  *"f=/etc/basetool/monitoring/secrets/prometheus-web.yml; t=/opt/basetool/monitoring/prometheus/web-tls.yml"*)
+    case "$scenario" in
+      web-tls-differs) echo differs ;;
+      web-no-auth)     echo no-auth ;;
+      web-missing)     echo missing ;;
+      *)               echo same ;;
+    esac
+    ;;
   *"command -v podman"*)
     echo "${STUB_RUNTIME:-podman}"
     ;;
@@ -238,25 +275,82 @@ case "$cmd" in
       *)            echo "203.0.113.42 - - [16/Sep/2026:13:00:00 +0000] \"GET /healthz HTTP/1.1\" 200" ;;
     esac
     ;;
-    *"podman inspect edge --format '{{json .NetworkSettings.Ports}}'"*)
-      case "$scenario" in
-        edge-world) echo '{"8080/tcp":[{"HostIp":"0.0.0.0","HostPort":"80"}]}' ;;
-        *)          echo '{"8080/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]}' ;;
-      esac
-      ;;
-    *"ip -o addr show scope global"*)
-      case "$scenario" in
-        edge-no-addr) echo "" ;;
-        *)            printf '10.9.0.15\n2003:db8::1\n' ;;
-      esac
-      ;;
-    *"--connect-timeout 4"*"http://"*)
-      case "$scenario" in
-        edge-open)     echo "0" ;;
-        edge-proxyproto) echo "52" ;;
-        *)             echo "7" ;;
-      esac
-      ;;
+  *"HostConfig.NetworkMode"*)
+    case "$scenario" in
+      edge-bridged) echo "bridge" ;;
+      *)            echo "host" ;;
+    esac
+    ;;
+  *"{{.Names}}|{{.Ports}}"*)
+    printf 'edge|\nbackend|\ndb-backend|\n'
+    case "$scenario" in
+      upstream-unpublished) printf 'frontend|18081/tcp\n' ;;
+      *)                    printf 'frontend|127.0.0.1:18081->18081/tcp\n' ;;
+    esac
+    printf 'ingest|127.0.0.1:11262->11262/tcp\nkeycloak|127.0.0.1:18443->18443/tcp, 8080/tcp\n'
+    case "$scenario" in
+      grafana-world) printf 'grafana|0.0.0.0:3000->3000/tcp\n' ;;
+      *)             printf 'grafana|127.0.0.1:3000->3000/tcp\n' ;;
+    esac
+    printf 'prometheus|[::1]:9090->9090/tcp\n'
+    ;;
+  *"top edge huser"*)
+    case "$scenario" in
+      edge-not-running) : ;;
+      edge-uid-drift)   printf 'HUSER\n100999\n100999\n' ;;
+      *)                printf 'HUSER\n100100\n100100\n100100\n' ;;
+    esac
+    ;;
+  *"nft --json list table inet basetool_edge"*)
+    json='{"nftables": [{"table": {"family": "inet", "name": "basetool_edge", "handle": 2}},
+{"chain": {"family": "inet", "table": "basetool_edge", "name": "redirect_inbound", "handle": 1, "type": "nat", "hook": "prerouting", "prio": -100, "policy": "accept"}},
+{"chain": {"family": "inet", "table": "basetool_edge", "name": "redirect_local", "handle": 2, "type": "nat", "hook": "output", "prio": -100, "policy": "accept"}},
+{"chain": {"family": "inet", "table": "basetool_edge", "name": "edge_egress", "handle": 3, "type": "filter", "hook": "output", "prio": 0, "policy": "accept"}},
+{"chain": {"family": "inet", "table": "basetool_edge", "name": "edge_only", "handle": 4}},
+{"counter": {"family": "inet", "name": "edge_egress_refused", "table": "basetool_edge", "handle": 5, "packets": 0, "bytes": 0}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "redirect_inbound", "handle": 6, "expr": [{"match": {"op": "==", "left": {"fib": {"result": "type", "flags": ["daddr"]}}, "right": "local"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "tcp", "field": "dport"}}, "right": 80}}, {"redirect": {"port": 8080}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "redirect_inbound", "handle": 7, "expr": [{"match": {"op": "==", "left": {"fib": {"result": "type", "flags": ["daddr"]}}, "right": "local"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "tcp", "field": "dport"}}, "right": 443}}, {"redirect": {"port": 8443}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "redirect_inbound", "handle": 8, "expr": [{"match": {"op": "==", "left": {"fib": {"result": "type", "flags": ["daddr"]}}, "right": "local"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "udp", "field": "dport"}}, "right": 443}}, {"redirect": {"port": 8443}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "redirect_local", "handle": 9, "expr": [{"match": {"op": "==", "left": {"fib": {"result": "type", "flags": ["daddr"]}}, "right": "local"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "tcp", "field": "dport"}}, "right": 80}}, {"redirect": {"port": 8080}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "redirect_local", "handle": 10, "expr": [{"match": {"op": "==", "left": {"fib": {"result": "type", "flags": ["daddr"]}}, "right": "local"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "tcp", "field": "dport"}}, "right": 443}}, {"redirect": {"port": 8443}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "redirect_local", "handle": 11, "expr": [{"match": {"op": "==", "left": {"fib": {"result": "type", "flags": ["daddr"]}}, "right": "local"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "udp", "field": "dport"}}, "right": 443}}, {"redirect": {"port": 8443}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_egress", "handle": 12, "expr": [{"match": {"op": "==", "left": {"meta": {"key": "skuid"}}, "right": 100100}}, {"jump": {"target": "edge_only"}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_only", "handle": 13, "expr": [{"match": {"op": "in", "left": {"ct": {"key": "state"}}, "right": ["established", "related"]}}, {"accept": null}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_only", "handle": 14, "expr": [{"match": {"op": "in", "left": {"ct": {"key": "state"}}, "right": "invalid"}}, {"drop": null}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_only", "handle": 17, "expr": [{"match": {"op": "==", "left": {"meta": {"key": "l4proto"}}, "right": {"set": ["tcp", "udp"]}}}, {"match": {"op": "==", "left": {"payload": {"protocol": "th", "field": "sport"}}, "right": {"set": [8080, 8081, 8443]}}}, {"drop": null}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_only", "handle": 19, "expr": [{"match": {"op": "==", "left": {"meta": {"key": "oifname"}}, "right": "lo"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "ip", "field": "daddr"}}, "right": "127.0.0.1"}}, {"match": {"op": "==", "left": {"payload": {"protocol": "tcp", "field": "dport"}}, "right": {"set": [3000, 8081, 11262, 18081, 18443]}}}, {"accept": null}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_only", "handle": 20, "expr": [{"limit": {"rate": 6, "burst": 6, "per": "minute"}}, {"log": {"prefix": "basetool-edge-egress-refused: "}}]}},
+{"rule": {"family": "inet", "table": "basetool_edge", "chain": "edge_only", "handle": 21, "expr": [{"counter": "edge_egress_refused"}, {"reject": {"type": "icmpx", "expr": "port-unreachable"}}]}}]}'
+    case "$scenario" in
+      edge-table-missing) echo MISSING; exit 0 ;;
+      edge-no-udp)        edit='s/"protocol": "udp"/"protocol": "tcp"/g' ;;
+      edge-extra-port)    edit='s/\[3000, 8081,/[3000, 5432, 8081,/' ;;
+      edge-falls-through) edit='s/, {"reject": {"type": "icmpx", "expr": "port-unreachable"}}//' ;;
+      edge-open-accept)   edit='s/"handle": 20, "expr": \[/"handle": 20, "expr": [{"accept": null}, /' ;;
+      edge-new-accept)    edit='s/\["established", "related"\]/["established", "related", "new"]/' ;;
+      *)                  edit='' ;;
+    esac
+    printf '%s\n' "$json" | sed "$edit"
+    ;;
+  *"nft list chain inet firewalld filter_INPUT"*)
+    printf 'table inet firewalld {\n\tchain filter_INPUT {\n\t\tct state { established, related } accept\n'
+    [ "$scenario" = firewalld-strict ] || printf '\t\tct status dnat accept\n'
+    printf '\t\tiifname "lo" accept\n\t}\n}\n'
+    ;;
+  *"cat /etc/fail2ban/jail.local"*)
+    printf '[DEFAULT]\n'
+    case "$scenario" in
+      fail2ban-firewalld-action) printf 'banaction = firewallcmd-rich-rules\nbanaction_allports = firewallcmd-rich-rules\n' ;;
+      *)                         printf 'banaction = nftables-multiport\nbanaction_allports = nftables-allports\n' ;;
+    esac
+    printf '\n[sshd]\nenabled = true\n\n[recidive]\nbanaction = %%(banaction_allports)s\n'
+    ;;
+  *"rpm -q fail2ban-firewalld"*)
+    case "$scenario" in
+      fail2ban-firewalld-installed) echo installed ;;
+      *)                            echo absent ;;
+    esac
+    ;;
   *"exec redis-"*"--user admin ping"*)
     if [ "${cmd#*exec redis-shared}" = "$cmd" ]; then
       printf 'PONG\nAUTH failed: WRONGPASS invalid username-password pair or user is disabled.\n'
@@ -331,6 +425,7 @@ case "$cmd" in
       env-unreadable) echo "" ;;
       env-orphan)     printf 'BASETOOL_TRUSTSTORE_HOST_PATH=/etc/basetool/secrets/truststore.p12\n' ;;
       env-dropin)     printf 'BASETOOL_KEYCLOAK_HOST_ALIAS=basetool.example.test:10.0.0.9\n' ;;
+      env-retired)    printf 'EDGE_TRUSTED_PROXY=\n' ;;
       traces-on|traces-absent|traces-zero)
                       printf 'MONITORING_TRACING_ENABLED=true\n' ;;
       traces-off)     printf 'MONITORING_TRACING_ENABLED=false\n' ;;
@@ -367,7 +462,7 @@ case "$cmd" in
       *)            printf '[Container]\nImage=ghcr.io/example/basetool-backend:stable\nVolume=/etc/basetool/secrets/keystore.p12:/run/secrets/truststore.p12:ro\n' ;;
     esac
     ;;
-  *"exec prometheus"*|*"query="*)
+  *"exec prometheus"*)
     if [ "$scenario" = "no-monitoring" ]; then
       echo 'Error: no such object: "prometheus"' >&2
       exit 125
@@ -425,14 +520,11 @@ case "$cmd" in
     ;;
   *"podman_image_info"*)
     case "$scenario" in
-      exporter-images-none) : ;;
+      exporter-images-none) emit_prom "" ;;
       exporter-images-stale)
-        image_info 1a2b3c4d5e6f backend
-        image_info 0f0f0f0f0f0f frontend ;;
+        emit_prom "$(image_info 1a2b3c4d5e6f backend),$(image_info 0f0f0f0f0f0f frontend)" ;;
       *)
-        image_info 1a2b3c4d5e6f backend
-        image_info abcdef012345 frontend
-        image_info 0f0f0f0f0f0f ingest ;;
+        emit_prom "$(image_info 1a2b3c4d5e6f backend),$(image_info abcdef012345 frontend),$(image_info 0f0f0f0f0f0f ingest)" ;;
     esac
     ;;
   *"podman ps -a"*)
@@ -447,7 +539,7 @@ case "$cmd" in
       *)                   printf 'db-backend|Up 2 days (healthy)\n' ;;
     esac
     ;;
-  *"query=up"*)
+  *"https://localhost:9090 up"*)
     case "$scenario" in
       target-down)
         emit_prom "$(sample '"job":"basetool-backend"' 0),$(sample '"job":"basetool-frontend"' 1),$(sample '"job":"basetool-ingest"' 1),$(sample '"job":"keycloak"' 1)" ;;
@@ -457,20 +549,20 @@ case "$cmd" in
         emit_prom "$(sample '"job":"basetool-backend"' 1),$(sample '"job":"basetool-frontend"' 1),$(sample '"job":"basetool-ingest"' 1),$(sample '"job":"keycloak"' 1)" ;;
     esac
     ;;
-  *"query=count%28basetool_container_pids%29"*)
+  *"count(basetool_container_pids)"*)
     case "$scenario" in
       series-missing) emit_prom "" ;;
       series-empty)   emit_prom "$(sample '' 0)" ;;
       *)              emit_prom "$(sample '' 22)" ;;
     esac
     ;;
-  *"query=count%28basetool%3Acontainer%3Astart_time_seconds%29"*)
+  *"count(basetool:container:start_time_seconds)"*)
     case "$scenario" in
       start-time-missing) emit_prom "" ;;
       *)                  emit_prom "$(sample '' 22)" ;;
     esac
     ;;
-  *"query=count%28basetool_container_"*)
+  *"count(basetool_container_"*)
     emit_prom "$(sample '' 22)"
     ;;
   *"loki_distributor_lines_received_total"*)
@@ -489,13 +581,13 @@ case "$cmd" in
     ;;
   *"node_exporter_build_info"*)
     case "$scenario" in
-      exporter-drift) echo 'node_exporter_build_info{branch="HEAD",goversion="go1.24.1",revision="x",tags="",version="1.11.0"} 1' ;;
-      exporter-down)  echo "" ;;
-      *)              echo "node_exporter_build_info{branch=\"HEAD\",goversion=\"go1.24.1\",revision=\"x\",tags=\"\",version=\"${STUB_NODE_PIN}\"} 1" ;;
+      exporter-drift) emit_prom "$(build_info node_exporter_build_info 1.11.0)" ;;
+      exporter-down)  emit_prom "" ;;
+      *)              emit_prom "$(build_info node_exporter_build_info "${STUB_NODE_PIN}")" ;;
     esac
     ;;
   *"alloy_build_info"*)
-    echo "alloy_build_info{branch=\"HEAD\",goarch=\"amd64\",goos=\"linux\",goversion=\"go1.24.1\",revision=\"x\",tags=\"\",version=\"v${STUB_ALLOY_PIN}\"} 1"
+    emit_prom "$(build_info alloy_build_info "v${STUB_ALLOY_PIN}")"
     ;;
   *"/sys/class/net"*)
     echo "IFACE eth0"
@@ -741,6 +833,15 @@ assert_status "database-logins-unprivileged passes, with keycloak on its owner r
   "backend as basetool_backend_app; keycloak as basetool_keycloak" -- "${STUB_ARGS[@]}"
 assert_status "scrape-targets-up passes" scrape-targets-up pass "targets up" -- "${STUB_ARGS[@]}"
 assert_status "container-metrics passes" container-metrics pass "populated" -- "${STUB_ARGS[@]}"
+: >"${WORK}/prom-argv.log"
+STUB_ARGV_LOG="${WORK}/prom-argv.log" ASSERT_STDIN=stub-sudo-pw assert_status \
+  "container-metrics passes through --sudo, the quoted query intact" \
+  container-metrics pass "populated" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+if grep -q "exec prometheus promtool query instant -o json --http.config.file=/etc/prometheus/promtool-http.yml https://localhost:9090 " "${WORK}/prom-argv.log"; then
+  ok "PromQL runs through promtool over mutual TLS inside the prometheus container"
+else
+  bad "PromQL command lines: $(tr '\n' '|' <"${WORK}/prom-argv.log" | cut -c1-240)"
+fi
 assert_status "log-streams passes" log-streams pass "ingesting" -- "${STUB_ARGS[@]}"
 STUB_SCENARIO=traces-on assert_status \
   "trace-pipeline passes when spans are arriving" trace-pipeline pass "accepted" -- "${STUB_ARGS[@]}"
@@ -870,21 +971,68 @@ STUB_SCENARIO=traces-zero assert_status \
   "trace-pipeline fails when the receiver has accepted zero" \
   trace-pipeline fail "accepted 0 spans" -- "${STUB_ARGS[@]}"
 
-STUB_SCENARIO=edge-open assert_status \
-  "edge-not-directly-reachable fails when the edge answers on a routable address" \
-  edge-not-directly-reachable fail "can be forged" -- "${STUB_ARGS[@]}"
-STUB_SCENARIO=edge-proxyproto assert_status \
-  "edge-not-directly-reachable fails when the port connects but answers nothing" \
-  edge-not-directly-reachable fail "can be forged" -- "${STUB_ARGS[@]}"
-STUB_SCENARIO=edge-world assert_status \
-  "edge-not-directly-reachable skips when nothing is in front of the edge" \
-  edge-not-directly-reachable skip "does not publish on loopback" -- "${STUB_ARGS[@]}"
-STUB_SCENARIO=edge-no-addr assert_status \
-  "edge-not-directly-reachable skips when the host reports no global address" \
-  edge-not-directly-reachable skip "no global address" -- "${STUB_ARGS[@]}"
 STUB_SCENARIO=healthy assert_status \
-  "edge-not-directly-reachable passes when every routable address refuses" \
-  edge-not-directly-reachable pass "refused on 2 global address" -- "${STUB_ARGS[@]}"
+  "edge-host-network passes when the edge is on the host network and every publish is on loopback" \
+  edge-host-network pass "frontend on 127.0.0.1:18081, ingest on 127.0.0.1:11262" -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=edge-bridged assert_status \
+  "edge-host-network fails when the edge runs in a container network" \
+  edge-host-network fail "network mode 'bridge'" -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=upstream-unpublished assert_status \
+  "edge-host-network fails when an upstream only exposes its port" \
+  edge-host-network fail "frontend does not publish 127.0.0.1:18081" -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=grafana-world assert_status \
+  "edge-host-network fails when a container publishes on a routable address" \
+  edge-host-network fail "grafana publishes on a routable address: 0.0.0.0:3000" -- "${STUB_ARGS[@]}"
+
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=healthy assert_status \
+  "edge-firewall passes on the table the role loads" \
+  edge-firewall pass "80/tcp -> 8080, 443/tcp -> 8443, 443/udp -> 8443 in both directions; uid 100100" \
+  -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-table-missing assert_status \
+  "edge-firewall fails when the kernel holds no table" \
+  edge-firewall fail "holds no inet basetool_edge table" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-no-udp assert_status \
+  "edge-firewall fails when HTTP/3's UDP 443 is not redirected" \
+  edge-firewall fail "redirect_inbound redirects 80/tcp -> 8080, 443/tcp -> 8443, not" \
+  -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-uid-drift assert_status \
+  "edge-firewall fails when the limited uid is not the one the edge runs as" \
+  edge-firewall fail "limits the sockets of uid [100100], but the edge runs as host uid [100999]" \
+  -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-not-running assert_status \
+  "edge-firewall fails rather than passing when no edge process runs" \
+  edge-firewall fail "no edge process runs" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-extra-port assert_status \
+  "edge-firewall fails when the edge may reach a port beyond its upstreams" \
+  edge-firewall fail "admits loopback ports [3000, 5432, 8081, 11262, 18081, 18443]" \
+  -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-open-accept assert_status \
+  "edge-firewall fails on a further accepting rule in edge_only" \
+  edge-firewall fail "holds 1 further accepting rule" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-new-accept assert_status \
+  "edge-firewall fails when the conntrack rule also admits new connections" \
+  edge-firewall fail "holds 1 further accepting rule" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=edge-falls-through assert_status \
+  "edge-firewall fails when edge_only does not end in its reject" \
+  edge-firewall fail "does not end in its counted reject" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=firewalld-strict assert_status \
+  "edge-firewall fails when firewalld would refuse the redirected traffic" \
+  edge-firewall fail "StrictForwardPorts must stay off" -- --sudo --sudo-password-stdin "${STUB_ARGS[@]}"
+STUB_SCENARIO=healthy assert_status \
+  "edge-firewall skips without --sudo" \
+  edge-firewall skip "pass --sudo" -- "${STUB_ARGS[@]}"
+
+STUB_SCENARIO=healthy assert_status \
+  "fail2ban-bans-through-nftables passes on the jail the role writes" \
+  fail2ban-bans-through-nftables pass "bans through nftables-multiport and nftables-allports" \
+  -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=fail2ban-firewalld-action assert_status \
+  "fail2ban-bans-through-nftables fails on firewalld rich rules, which the redirect bypasses" \
+  fail2ban-bans-through-nftables fail "banaction is 'firewallcmd-rich-rules', not 'nftables-multiport'" \
+  -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=fail2ban-firewalld-installed assert_status \
+  "fail2ban-bans-through-nftables fails while fail2ban-firewalld is installed" \
+  fail2ban-bans-through-nftables fail "fail2ban-firewalld is installed" -- "${STUB_ARGS[@]}"
 
 STUB_SCENARIO=no-monitoring assert_status \
   "container-metrics fails clearly when the host has no monitoring plane" \
@@ -893,6 +1041,10 @@ STUB_SCENARIO=no-monitoring assert_status \
 STUB_SCENARIO=env-orphan assert_status \
   "env-reaches-the-units fails when the .env sets a baked variable the units ignore" \
   env-reaches-the-units fail "has no effect" -- "${STUB_ARGS[@]}"
+STUB_SCENARIO=env-retired assert_status \
+  "env-reaches-the-units fails when the .env still sets a variable nothing reads, even empty" \
+  env-reaches-the-units fail "EDGE_TRUSTED_PROXY is set in .env but nothing reads it any more" \
+  -- "${STUB_ARGS[@]}"
 STUB_SCENARIO=env-dropin assert_status \
   "env-reaches-the-units passes when a drop-in carries the override" \
   env-reaches-the-units pass "reach the units" -- "${STUB_ARGS[@]}"
@@ -934,7 +1086,7 @@ STUB_SCENARIO=exporter-drift assert_status \
   host-exporter-versions fail "runs 1.11.0, the compose pin is" -- "${STUB_ARGS[@]}"
 STUB_SCENARIO=exporter-down assert_status \
   "host-exporter-versions fails, rather than passes, when the version cannot be read" \
-  host-exporter-versions fail "not readable" -- "${STUB_ARGS[@]}"
+  host-exporter-versions fail "Prometheus holds no node_exporter_build_info" -- "${STUB_ARGS[@]}"
 
 STUB_SCENARIO=healthy assert_status \
   "podman-exporter-images-current passes when every image in use is exported, a full id shortened" \
@@ -1046,6 +1198,64 @@ STUB_SCENARIO=no-allowusers assert_status \
   "ssh-root-login-refused fails without an AllowUsers list" \
   ssh-root-login-refused fail "no AllowUsers" -- "${STUB_ARGS[@]}"
 
+SUDO_ARGS=(--sudo --sudo-password-stdin "${STUB_ARGS[@]}")
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=healthy assert_status \
+  "internal-ca-key-absent passes when no key under /etc/basetool is a CA's" \
+  internal-ca-key-absent pass "none of the 1 private keys under /etc/basetool is the key of one of 2 CA certificates" \
+  -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=ca-key-on-host assert_status \
+  "internal-ca-key-absent fails on a CA key, whatever the file is called" \
+  internal-ca-key-absent fail "looks harmless.pem: the private key of the internal CA" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=ca-key-encrypted assert_status \
+  "internal-ca-key-absent fails on a key it cannot read, which could be the CA's" \
+  internal-ca-key-absent fail "enc.key: an encrypted or unreadable private key" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=no-ca-cert assert_status \
+  "internal-ca-key-absent fails rather than passing when it finds no CA certificate to compare" \
+  internal-ca-key-absent fail "no CA certificate under /etc/basetool" -- "${SUDO_ARGS[@]}"
+STUB_SCENARIO=healthy assert_status \
+  "internal-ca-key-absent skips without --sudo, which the TLS material needs" \
+  internal-ca-key-absent skip "pass --sudo" -- "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=healthy assert_status \
+  "internal-tls-file-modes passes when every key is its holder's alone" \
+  internal-tls-file-modes pass "5 files in /etc/basetool/secrets/tls, 2 of them key material" \
+  -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=tls-key-readable assert_status \
+  "internal-tls-file-modes fails on a PEM key everyone can read" \
+  internal-tls-file-modes fail "db-backend.key: mode 0644 exposes a private key" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=tls-key-root assert_status \
+  "internal-tls-file-modes fails on a PEM key of host root, which PostgreSQL refuses" \
+  internal-tls-file-modes fail "db-backend.key: owned by uid 0, not by the service user 1000" \
+  -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=tls-store-written assert_status \
+  "internal-tls-file-modes fails on a keystore its group can write" \
+  internal-tls-file-modes fail "backend.p12: mode 0660 exposes a private key" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=tls-trust-written assert_status \
+  "internal-tls-file-modes fails on a trust anchor others can rewrite" \
+  internal-tls-file-modes fail "ca-bundle.crt: mode 0666 lets others than its owner write it" \
+  -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=tls-dir-missing assert_status \
+  "internal-tls-file-modes fails rather than passing when the material is missing" \
+  internal-tls-file-modes fail "no internal TLS material in /etc/basetool/secrets/tls" \
+  -- "${SUDO_ARGS[@]}"
+STUB_SCENARIO=healthy assert_status \
+  "internal-tls-file-modes skips without --sudo" \
+  internal-tls-file-modes skip "pass --sudo" -- "${STUB_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=healthy assert_status \
+  "prometheus-web-tls passes when the secret opens with the release's TLS half" \
+  prometheus-web-tls pass "prometheus-web.yml opens with the release's" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=web-tls-differs assert_status \
+  "prometheus-web-tls fails when the secret's TLS half is not the release's" \
+  prometheus-web-tls fail "re-assemble it" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=web-no-auth assert_status \
+  "prometheus-web-tls fails when the secret drops the basic-auth user" \
+  prometheus-web-tls fail "names no basic_auth_users" -- "${SUDO_ARGS[@]}"
+ASSERT_STDIN=stub-sudo-pw STUB_SCENARIO=web-missing assert_status \
+  "prometheus-web-tls fails rather than passing when a file is missing" \
+  prometheus-web-tls fail "is missing" -- "${SUDO_ARGS[@]}"
+STUB_SCENARIO=healthy assert_status \
+  "prometheus-web-tls skips without --sudo" \
+  prometheus-web-tls skip "pass --sudo" -- "${STUB_ARGS[@]}"
+
 say ""
 say "== the client-address classifier, on the spellings a scenario cannot reach =="
 classifier_result="$(
@@ -1086,6 +1296,37 @@ while IFS='|' read -r verdict text got why; do
     bad "_is_private(${text}) = ${got} -- ${why}"
   fi
 done <<<"$classifier_result"
+
+say ""
+say "== every value the generator bakes into the units is one env-reaches-units watches =="
+parity_result="$(
+  "$PY" - "$SUITE" "${HERE}/generate-quadlet.py" <<'PYEOF'
+import importlib.util
+import sys
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+suite = load("cc_parity", sys.argv[1])
+generator = load("gq_parity", sys.argv[2])
+for var in sorted({**generator.PATH_VARS, **generator.VALUE_VARS}):
+    print(f"{'ok' if var in suite.BAKED_INTO_UNITS else 'FAIL'}|{var}")
+PYEOF
+)"
+while IFS='|' read -r verdict var; do
+  [[ -n "$verdict" ]] || continue
+  if [[ "$verdict" == "ok" ]]; then
+    ok "BAKED_INTO_UNITS watches ${var}"
+  else
+    bad "BAKED_INTO_UNITS misses ${var}, which generate-quadlet.py bakes into the units"
+  fi
+done <<<"$parity_result"
 
 say ""
 say "== every registered check has a red scenario that actually behaved =="

@@ -100,8 +100,18 @@ apply_config_tree() {
   fi
   if [[ -d "${src}/docker/acme" ]]; then
     install -d "${dst}/docker"
-    note_acme_loop_change "${src}" "${dst}"
+    note_mounted_tree_change "${src}" "${dst}" docker/acme acme
     mirror_dir "${src}/docker/acme" "${dst}/docker/acme"
+  fi
+  if [[ -d "${src}/docker/redis" ]]; then
+    install -d "${dst}/docker"
+    note_mounted_tree_change "${src}" "${dst}" docker/redis redis-session redis-shared
+    mirror_dir "${src}/docker/redis" "${dst}/docker/redis"
+  fi
+  if [[ -d "${src}/docker/keycloak" ]]; then
+    install -d "${dst}/docker"
+    note_mounted_tree_change "${src}" "${dst}" docker/keycloak keycloak
+    mirror_dir "${src}/docker/keycloak" "${dst}/docker/keycloak"
   fi
   # The init scripts run only on an empty data directory, so a changed tree restarts no database.
   if [[ -d "${src}/docker/postgres" ]]; then
@@ -145,14 +155,18 @@ note_env_d_changes() {
   done <<<"$(env_d_digests)"
 }
 
-# acme's shell parses the loop of /etc/acme/publish-loop.sh once, when its container starts, so a
-# changed docker/acme tree re-defines acme exactly like a changed acme.container does.
-note_acme_loop_change() {
-  local src="$1" dst="$2"
-  [[ -f "${src}/quadlet/systemd/acme.container" ]] || return 0
-  diff -rq "${src}/docker/acme" "${dst}/docker/acme" >/dev/null 2>&1 && return 0
-  log "docker/acme differs from the one it replaces → acme is re-defined and restarts with this apply"
-  rt_note_changed acme
+# A process reads the files of its mounted tree (acme's loop, Redis's entrypoint, Keycloak's
+# quarkus.properties) once, when its container starts, so a changed tree re-defines each unit that
+# mounts it exactly like a changed unit file does.
+note_mounted_tree_change() {
+  local src="$1" dst="$2" tree="$3" svc
+  shift 3
+  diff -rq "${src}/${tree}" "${dst}/${tree}" >/dev/null 2>&1 && return 0
+  for svc in "$@"; do
+    [[ -f "${src}/quadlet/systemd/${svc}.container" ]] || continue
+    log "${tree} differs from the one it replaces → ${svc} is re-defined and restarts with this apply"
+    rt_note_changed "${svc}"
+  done
 }
 
 install_quadlet_units() {
@@ -261,7 +275,7 @@ assert_config_tree_writable() {
   elif [[ -d "${src}/env.d" && ! -w "${ENV_D_DIR%/*}" ]]; then
     fail "PRE-FLIGHT: ${ENV_D_DIR} does not exist and ${ENV_D_DIR%/*} is not writable by $(id -un), so it cannot be created — nothing was changed; the role's --tags directories creates it"
   fi
-  for sub in monitoring docker/maintenance docker/edge docker/acme docker/postgres keycloak-theme quadlet; do
+  for sub in monitoring docker/maintenance docker/edge docker/acme docker/redis docker/keycloak docker/postgres keycloak-theme quadlet; do
     [[ -d "${src}/${sub}" ]] || continue
     d="${COMPOSE_DIR}/${sub}"
     if [[ -e "${d}" ]]; then

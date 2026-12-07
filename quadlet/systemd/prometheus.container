@@ -17,7 +17,10 @@ Volume=/opt/basetool/monitoring/prometheus/alerts:/etc/prometheus/alerts:ro
 Volume=/etc/basetool/monitoring/secrets/prometheus-web.yml:/etc/prometheus/web.yml:ro
 Volume=/etc/basetool/monitoring/secrets/scrape_password:/etc/prometheus/secrets/scrape_password:ro
 Volume=/etc/basetool/monitoring/secrets/prometheus_web_password:/etc/prometheus/secrets/web_password:ro
-Volume=/etc/basetool/monitoring/certs/basetool-ca.crt:/etc/prometheus/certs/basetool-ca.crt:ro
+Volume=/opt/basetool/monitoring/prometheus/promtool-http.yml:/etc/prometheus/promtool-http.yml:ro
+Volume=/etc/basetool/secrets/tls/prometheus.crt:/etc/tls/tls.crt:ro
+Volume=/etc/basetool/secrets/tls/prometheus.key:/etc/tls/tls.key:ro
+Volume=/etc/basetool/secrets/tls/ca.crt:/etc/tls/ca.crt:ro
 Volume=/var/lib/basetool/monitoring/prometheus:/prometheus
 EnvironmentFile=/etc/basetool/env.d/prometheus.env
 Exec=--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=180d --storage.tsdb.retention.size=40GB --web.enable-admin-api --web.config.file=/etc/prometheus/web.yml --web.enable-remote-write-receiver

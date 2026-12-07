@@ -674,6 +674,8 @@ def selftest() -> int:
         "build-logic",
         "logging-support/src/main",
         "technical-support/src/main",
+        "tls-support/src/main",
+        "docker/app/healthcheck.sh",
         "build.gradle.kts",
         "backend/build.gradle.kts",
         "lombok.config",

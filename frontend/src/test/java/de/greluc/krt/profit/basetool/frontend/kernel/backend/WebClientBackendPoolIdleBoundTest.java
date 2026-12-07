@@ -27,9 +27,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies that the frontend drops an idle backend connection before the backend does: {@code
- * BACKEND_POOL_MAX_IDLE_TIME} must be shorter than the {@link Http2Protocol} keep-alive timeout on
- * the classpath.
+ * Verifies the frontend's backend pools against the {@link Http2Protocol} defaults on the
+ * classpath: an idle connection is dropped before the backend drops it, and the SSE relay never
+ * asks one connection for more streams than Tomcat admits.
  */
 class WebClientBackendPoolIdleBoundTest {
 
@@ -54,5 +54,16 @@ class WebClientBackendPoolIdleBoundTest {
             REQUIRED_MARGIN_FACTOR, tomcatKeepAlive, poolIdleBound)
         .isLessThanOrEqualTo(
             Duration.ofMillis((long) (tomcatKeepAlive.toMillis() / REQUIRED_MARGIN_FACTOR)));
+  }
+
+  @Test
+  @DisplayName("the SSE relay opens no more streams on a connection than Tomcat admits")
+  void sseStreamsPerConnectionStayWithinTomcatsStreamLimit() {
+    assertThat((long) WebClientConfig.SSE_STREAMS_PER_CONNECTION)
+        .isPositive()
+        .isLessThanOrEqualTo(new Http2Protocol().getMaxConcurrentStreams());
+    assertThat(WebClientConfig.SSE_MAX_STREAMS % WebClientConfig.SSE_STREAMS_PER_CONNECTION)
+        .as("the stream budget fills whole connections")
+        .isZero();
   }
 }

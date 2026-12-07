@@ -111,19 +111,20 @@
   ansible.builtin.dnf:
     name:
       - fail2ban-server
-      - fail2ban-firewalld
       - fail2ban-systemd
+      - nftables
     state: present
   when:
     - basetool_host_fail2ban_enabled | bool
     - basetool_host_manage_firewall | bool
 
-- name: Remove the meta package, its mail actions and the MTA they pulled in
+- name: Remove the meta package, its mail actions, the MTA they pulled in and the firewalld actions
   ansible.builtin.dnf:
     name:
       - fail2ban
       - fail2ban-sendmail
       - exim
+      - fail2ban-firewalld
     state: absent
     autoremove: false
   when:
@@ -276,7 +277,7 @@
 - name: Say what is jailed and what is exempt
   ansible.builtin.debug:
     msg: >-
-      fail2ban: the sshd jail, banning through firewalld.
+      fail2ban: the sshd jail, banning through its own nftables table ahead of firewalld.
       {{ basetool_host_fail2ban_maxretry }} failures in
       {{ basetool_host_fail2ban_findtime }} -> {{ basetool_host_fail2ban_bantime }},
       doubling per repeat up to {{ basetool_host_fail2ban_maxtime }}, remembered for
@@ -297,9 +298,8 @@
   ansible.builtin.debug:
     msg: >-
       Firewall: {{ basetool_host_fw_zone.stdout | default('?') | trim }} zone, default-deny.
-      Open: SSH, and the front end's ports (opened in 70-frontend.yml).
-      Deliberately closed: everything else the stack publishes, because it publishes on LOOPBACK --
-      the edge container binds 127.0.0.1 and [::1] only, which is what makes its PROXY header
-      unforgeable (ADR-0187). If a container ever publishes to a routable address, it needs a rule
-      here, and it needs a reason.
+      Open: SSH. 80 and 443 reach the edge through the kernel redirect of 70-edge.yml, which
+      firewalld admits as redirected traffic ahead of its zones; the edge's own 8080 and 8443 stay
+      closed. Every container port is published on LOOPBACK only (ADR-0439). If a container ever
+      publishes to a routable address, it needs a rule here, and it needs a reason.
   when: basetool_host_manage_firewall | bool

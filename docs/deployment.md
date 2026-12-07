@@ -19,7 +19,7 @@ disaster recovery: [`backup.md`](backup.md). The monitoring plane:
 [ADR-0075](adr/0075-host-side-cosign-signature-verification.md) (host cosign gate),
 [ADR-0162](adr/0162-edge-is-native-nginx-with-a-separate-acme-client.md) (edge),
 [ADR-0163](adr/0163-the-container-runtime-becomes-rootless-podman-on-debian-13.md) (rootless Podman),
-[ADR-0187](adr/0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md) (PROXY-protocol front end),
+[ADR-0439](adr/0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) (edge in the host network, internal mutual TLS),
 [ADR-0188](adr/0188-the-host-bootstrap-is-an-ansible-role.md) (Ansible bootstrap),
 [ADR-0189](adr/0189-stateful-containers-run-as-their-own-uid.md) /
 [ADR-0190](adr/0190-every-container-but-keycloak-runs-read-only.md) (container posture),
@@ -58,7 +58,7 @@ The layout and the realm name are decided in
 │     pin digests   → <svc>.container.d/10-digest-pin.conf            │
 │     systemctl --user (as basetool) start/restart → wait for healthy │
 │                                                                     │
-│  :80/:443 haproxy (host) ──PROXY v2──► edge 127.0.0.1:8080/8443     │
+│  :80/:443 ──nft redirect──► edge (host netns) :8080/:8443 tcp+udp   │
 │  systemd user units for containers, networks and volumes            │
 │  of `basetool`; alloy, node_exporter, podman-exporter on the host   │
 └─────────────────────────────────────────────────────────────────────┘
@@ -86,7 +86,7 @@ The layout and the realm name are decided in
   `-XX:UseCompactObjectHeaders` (for instance the ADR-0180 rollback through `BASETOOL_EXTRA_JAVA_OPTS`)
   starts without the cache — slower, not broken — and `JvmStartupCacheRejected` says so.
 - **Provisioning is separate from delivery (ADR-0188).** Packages, users, directories, SELinux,
-  firewall, haproxy, the host monitoring services and the operational scripts and timers come from
+  firewall, the edge's nftables redirect and egress limit, the host monitoring services and the operational scripts and timers come from
   the Ansible role in [`ansible/`](../ansible/README.md), run by an operator. It never deploys a
   release.
 - **Secrets never travel.** `basetool.env`, the keystore, the realm export, the Redis ACL and the monitoring
@@ -101,9 +101,9 @@ The layout and the realm name are decided in
 
 | Who | What it is | What it owns |
 |---|---|---|
-| `root` | the operator's SSH login | haproxy, alloy, node_exporter, fail2ban, firewalld, the `basetool-*` system units |
+| `root` | the operator's SSH login | the edge's nftables table, alloy, node_exporter, fail2ban, firewalld, the `basetool-*` system units |
 | `deploy` | system account, `/sbin/nologin`, home `/var/lib/basetool/deploy` | runs `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`; owns `/var/lib/basetool/deploy`, `/var/lib/basetool/textfile`, `/var/cache/basetool/restic`, `/etc/basetool/deploy`, `/opt/basetool`, the unit directory |
-| `basetool` | the rootless service user (lingering, subuid base 100000) | the container store and all 42 Quadlet units; the podman-exporter user unit |
+| `basetool` | the rootless service user (lingering, subuid base 100000) | the container store and all 38 Quadlet units; the podman-exporter user unit |
 
 `deploy` reaches `basetool`'s containers only through `/etc/sudoers.d/basetool-deploy`: the podman
 sub-commands its scripts run (`basetool_host_deploy_podman_subcommands` in the role defaults —
@@ -140,6 +140,7 @@ alertmanager, exporters). Derive, never transcribe:
 | `basetool-container-cleanup.timer` | Sat 02:00 UTC | `container-cleanup.sh` — see [Weekly cleanup](#weekly-container-cleanup) |
 | `basetool-cert-expiry.timer` | daily 03:40 | `cert-expiry-metrics.py` as root |
 | `basetool-container-metrics.timer` | every 30 s | `cgroup-container-metrics.py` as root |
+| `basetool-edge-firewall-metrics.timer` | every 60 s | `edge-firewall-metrics.py` as root, with `CAP_NET_ADMIN` alone |
 
 **Management access** is key-only SSH as the operator's personal account `greluc`, which becomes
 root through `sudo` **with its password**; sshd refuses `root` and admits no other account
@@ -153,8 +154,10 @@ and no `/etc/wireguard` on the production host. fail2ban guards SSH — the `ssh
 failures in 10 minutes, the `recidive` jail for a week on every port after 3 bans in a day — so a
 burst of mistyped logins from your own address bans it too: unban with
 `sudo fail2ban-client unban <address>` from another address, or through the provider's console.
-firewalld is default-deny and opens SSH, 80 and 443 only, forwards nothing, and the kernel
-refuses ICMP redirects (REQ-OPS-053); the provider's cloud firewall sits in front of it,
+firewalld is default-deny and opens SSH only, forwards nothing, and the kernel refuses ICMP
+redirects (REQ-OPS-053). Ports 80/tcp and 443/tcp+udp reach the edge through the kernel redirect of
+the `inet basetool_edge` table, which firewalld admits through its `ct status dnat accept`; the
+edge's own ports 8080 and 8443 stay closed to direct access (ADR-0439); the provider's cloud firewall sits in front of it,
 deliberately ([`PODMAN_HOST_BOOTSTRAP.md` §10](archive/PODMAN_HOST_BOOTSTRAP.md)).
 
 ### Shell conventions used below
@@ -219,7 +222,7 @@ but `podman exec` and every root command need it, so `sudo -n` fails and a scrip
    ```
 
    Expect `container runtime: podman`, five `signature OK`, the config bundle staged,
-   `quadlet units: 42 installed/updated, 0 retired`, `applying`, `deploy successful`.
+   `quadlet units: 38 installed/updated, 0 retired`, `applying`, `deploy successful`.
 
    > [!note] The first deploy has no rollback anchor
    > A health failure on a fresh host ends with `no previous pin available — manual intervention
@@ -227,16 +230,16 @@ but `podman exec` and every root command need it, so `sudo -n` fails and a scrip
    > failed attempt recorded a backoff for that target:
    > `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`.
 
-5. **Start the front end.** The role installs, configures and **enables** haproxy but does not start
-   it; nothing answers on 80/443 until it runs (it starts by itself on every later boot):
+5. **Check the front door.** The role loaded the kernel redirect in step 2, and the first deploy
+   started the edge on its unprivileged ports; nothing else needs starting:
 
    ```bash
-   systemctl start haproxy && systemctl is-active haproxy
-   ss -tlnp | grep -E ':80 |:443 '          # haproxy on both, IPv4 and IPv6
+   nft list table inet basetool_edge | grep -E 'redirect to|jump edge_only'   # 3 redirects in each of 2 chains, 1 jump
+   ss -tlnup '( sport = :8080 or sport = :8443 )'                            # the edge: tcp 8080, tcp+udp 8443, IPv4 and IPv6
    ```
 
-   A `wrong version number` from `curl` means the edge's `EDGE_TRUSTED_PROXY` is empty or wrong —
-   see [The edge](#the-edge).
+   A request from outside that gets no answer while the edge is healthy points at the redirect or
+   at the provider's cloud firewall, which must admit 80/tcp and 443/tcp+udp — see [The edge](#the-edge).
 6. **Start the timers** (the role enables them for the next boot, it does not start them):
    `systemctl start basetool-deploy.timer basetool-backup.timer basetool-restore-drill.timer basetool-container-cleanup.timer`.
 
@@ -276,12 +279,12 @@ staging, monitoring state, the deploy account's state in `/var/lib/basetool/depl
 |---|---|---|---|
 | `/etc/basetool/basetool.env` | `deploy:deploy 0640` | every environment value the stack reads | the role repairs owner/mode; `deploy.sh` reads it, `render-env-d.py` renders `env.d/` from it. Keep it **LF**: a CRLF file hands the pre-flight a path ending in `\r` (`required file missing` for a file that exists). |
 | `/etc/basetool/env.d/<svc>.env` | `deploy:basetool 0640`, dir `2750` | per-service environment, one closed allow-list each | **generated** on every config change; never edit — edit `basetool.env` |
-| `/etc/basetool/secrets/tls/` | `basetool:basetool 0755`; `<svc>.p12` `0640` (apps `root:110000` + ACL `u:basetool:r`, keycloak `root:root` + ACL `u:100999:r`, `u:basetool:r`); `truststore.p12`, `ca.crt` `root:root 0644` | the per-service internal TLS material (REQ-SEC-070); the units mount `truststore.p12` in the three apps and in keycloak, whose Discord precheck trusts the backend through it (REQ-SEC-022) | minted by the owner with `mint-internal-tls.sh`; see [Internal TLS](#internal-tls-per-service-certificates-from-a-private-ca) |
+| `/etc/basetool/secrets/tls/` | `basetool:basetool 0755`; `<svc>.p12` `0640` (apps `root:110000` + ACL `u:basetool:r`, keycloak `root:root` + ACL `u:100999:r`, `u:basetool:r`); PEM keys `basetool:<reader gid> 0640`; `truststore.p12`, `ca.crt`, `*.crt` `root:root 0644` — [per file](#internal-tls-per-service-certificates-from-a-private-ca) | the per-service internal TLS material (REQ-SEC-070, REQ-SEC-093); the units mount `truststore.p12` in the three apps and in keycloak, whose Discord precheck trusts the backend through it (REQ-SEC-022), and the PEM pairs in PostgreSQL, Redis, their clients and exporters | minted on the owner's workstation with `scripts/workstation/mint-internal-tls-local.sh`, never on a host, so no CA key exists here; see [Internal TLS](#internal-tls-per-service-certificates-from-a-private-ca) |
 | `/etc/basetool/realm-export.json` | `root:100999` + ACL `u:basetool:r` | Keycloak realm seed, bind-mounted into keycloak | only seeds an empty realm; the live realm is in `db-keycloak` |
 | `/etc/basetool/redis/session-users.acl`, `/etc/basetool/redis/shared-users.acl` | `root:root 0644`, dir `root:root 0755` | the two Redis ACLs, one user per service, **rendered** by `render-redis-acl.py` (SHA-256 hashes, no password) and **with** a `user default …` line | without that line redis resets `default` to `nopass`; check `grep -c '^user default ' …` = 1 — see [The Redis ACL](#the-redis-acl). They live outside the instances' data directories, which each container owns and could otherwise rewrite for its next start |
 | `/etc/basetool/deploy/ghcr-pull-token` | `deploy:deploy 0600`, dir `0700` | classic PAT, `read:packages` only | optional sidecar `ghcr-pull-token.expiry` (ISO date) |
 | `/etc/basetool/deploy/backup.env`, `/etc/basetool/deploy/rclone.conf` | `deploy`-readable | restic repository, password, rclone remote | [`backup.md`](backup.md) |
-| `/etc/basetool/monitoring/secrets/*`, `/etc/basetool/monitoring/certs/*` | translated uids | Prometheus web auth, scrape password, Alertmanager routes, `basetool-ca.crt`, Grafana's own cert | [`monitoring/README.md`](../monitoring/README.md) |
+| `/etc/basetool/monitoring/secrets/*` | translated uids | Prometheus web auth, scrape password, Alertmanager routes; the monitoring leaves and `ca.crt` live in `secrets/tls` | [`monitoring/README.md`](../monitoring/README.md) |
 | `/opt/basetool/keycloak/providers/keycloak-spi.jar` | `deploy`, `0644` | Discord SPI | delivered by `deploy.sh`; manual fallback [below](#keycloak-provider-jar) |
 | volumes `edge-certs`, `edge-acme-state` | `basetool`'s store, files uid 100100 | public TLS certificates, the ACME account | **in no volume prune, ever** — see [Weekly cleanup](#weekly-container-cleanup) |
 | `/var/lib/basetool/deploy/.docker/config.json` | `deploy 0700` | registry credential for `skopeo` and `cosign` | written by `deploy.sh`'s login every tick |
@@ -390,7 +393,7 @@ with their admin password while `admin` accepts it — the password stays inside
 the **inode**, not the name. `render-redis-acl.py` writes atomically — a temporary file renamed over
 the target, i.e. a **new** inode — so rendering straight onto the live path would leave the
 container on the old inode, and `ACL LOAD` would quietly reload the **old** rules (the same reason
-`grafana.crt` needs an edge restart after a re-mint). Writing the checked result into the existing
+a re-minted leaf needs its holder restarted). Writing the checked result into the existing
 file with `cat … >` keeps the inode, its owner, mode and SELinux label, so no `chown`/`restorecon`
 is needed and the running container sees the new content. The `ACL USERS` line is the proof: if it
 still lists the old set, the content did not reach the container — `${UCTL} restart
@@ -435,7 +438,7 @@ release before 1.26.0 is wanted, delete `/var/lib/basetool/redis/users.acl` and 
 
 `docker-compose.yml` and `docker-compose.monitoring.yml` remain the **source**: the local and test
 stacks run them directly, and [`scripts/generate-quadlet.py`](../scripts/generate-quadlet.py)
-translates them into `quadlet/systemd/` (21 `.container`, 19 `.network`, 3 `.volume`) and
+translates them into `quadlet/systemd/` (21 `.container`, 14 `.network`, 3 `.volume`) and
 `quadlet/env.d/<svc>.env.tmpl`. Both are committed.
 
 ```bash
@@ -448,8 +451,9 @@ python scripts/generate-quadlet.py --list     # each service's disposition and w
 (`generate-quadlet.test.sh`). A Dependabot compose bump regenerates the units on its own branch —
 see [Dependabot image bumps](#dependabot-image-bumps). Dispositions: `node-exporter` and `alloy` become host services, the
 podman exporter is a user unit the role installs; every other service is a container. (`cadvisor`
-and `socket-proxy` were deleted by the translation and removed from the compose file on 2026-09-22.) The edge's five network addresses are pinned by the generator and must
-equal the role's `basetool_host_edge_trusted_proxies`; the generator refuses the build otherwise.
+and `socket-proxy` were deleted by the translation and removed from the compose file on 2026-09-22.) The edge runs with
+`Network=host` (ADR-0439); the generator refuses a `network_mode` other than `host` and a host-network
+service that also declares ports, networks or host aliases.
 
 What Quadlet cannot interpolate is resolved at generation time: every `*_HOST_PATH`,
 `BASETOOL_IMAGE_NAMESPACE` and `BASETOOL_KEYCLOAK_HOST_ALIAS` is baked in at its default. Setting one of them
@@ -476,8 +480,8 @@ that is when every container of the service user has stopped, at the latest at t
 | Path | Written by | Content |
 |---|---|---|
 | `/opt/basetool/` | `deploy.sh` (bundle) | compose files, `docker/{edge,acme,maintenance}`, `keycloak-theme/`, `monitoring/`, `quadlet/` |
-| `/opt/basetool/scripts/` | the role | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`, `lib/*.sh`, `render-env-d.py` with `env_file.py`, `host_companions.py` and `host-companions.json`, `render-redis-acl.py` and its two ACL templates, `mint-internal-tls.sh`, the two collectors and `host-updates-metrics.sh` — `root:root 0755`, so `deploy` cannot rewrite its own deployer |
-| `/etc/containers/systemd/users/<basetool-uid>/` | `deploy.sh` | the 43 units, plus `<svc>.container.d/10-digest-pin.conf` (the release's digest; `backend-migrate` carries the backend's) and the role's host drop-ins |
+| `/opt/basetool/scripts/` | the role | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`, `lib/*.sh`, `render-env-d.py` with `env_file.py`, `host_companions.py` and `host-companions.json`, `render-redis-acl.py` and its two ACL templates, the two collectors and `host-updates-metrics.sh` — `root:root 0755`, so `deploy` cannot rewrite its own deployer |
+| `/etc/containers/systemd/users/<basetool-uid>/` | `deploy.sh` | the 38 units, plus `<svc>.container.d/10-digest-pin.conf` (the release's digest; `backend-migrate` carries the backend's) and the role's host drop-ins |
 | `/etc/basetool/env.d/` | `deploy.sh` via `render-env-d.py` | one rendered environment file per service |
 | `/var/lib/basetool/deploy/` | `deploy.sh` | digest-pin record and its predecessor, `last-deployed.digests`, backoff records (`failed.digests` for a release, `reapply-failed.digests` for a re-apply of the deployed release, `health-restart.digests` for the heal), `config-stage/`, `config-previous/`, `config-blocked.marker`, `config-apply.incomplete` (only while a config apply is unfinished or could not be undone), `edge/` and `monitoring-reload/` snapshots |
 
@@ -688,6 +692,12 @@ protection for a host that has not got the check yet, and it is how the first in
 > It grants `Admin` only to a token that attests the OTP, so it is promoted only after the
 > provisioner and hardening run that adds the AMR mapper, and after the token check of
 > [*Admin needs the second factor in the token*](#admin-needs-the-second-factor-in-the-token-adr-0427).
+
+> [!warning] The first release with ADR-0439 needs its host steps
+> It removes haproxy and requires mutual TLS on every internal link. Promote it only through
+> [*Moving a host from haproxy to the host-network edge*](#moving-a-host-from-haproxy-to-the-host-network-edge),
+> on testing first; a plain promotion leaves the public ports on haproxy and the services without
+> their certificates.
 
 ```bash
 gh workflow run promote.yml -f version=1.9.3
@@ -1126,7 +1136,7 @@ systemctl start basetool-deploy.timer
 ```
 
 **Reboot.** `basetool` lingers and every unit is `WantedBy=default.target`, so the stack starts at boot
-without a login; haproxy and the timers are enabled. The first deploy tick follows five minutes
+without a login; `basetool-edge-firewall.service` loads the kernel redirect and the edge's egress limit, and the timers are enabled. The first deploy tick follows five minutes
 later. A backup, drill or cleanup that fell due while the host was down runs once at boot
 (`Persistent=true`), waits for `basetool`'s manager and then for its startup, and succeeds; nothing else
 runs at boot. Until #2069 all four `basetool-*` jobs ran at boot and failed — see *Host patching* in
@@ -1141,7 +1151,7 @@ runs at boot. Until #2069 all four `basetool-*` jobs ran at boot and failed — 
 | unit lifecycle | `journalctl --user-unit=backend.service` as root |
 | edge access and error log | the access log on the edge's stdout, the error log on its stderr with query values masked (`?***`) inside the container: `${UPOD} logs edge`; Loki `{app="edge"}` |
 | operational scripts | `/var/log/basetool/{deploy,backup,restore-drill,container-cleanup}.log`; Loki `{app="ops-deploy"}`, `ops-backup`, `ops-restore-drill`, `ops-cleanup` |
-| haproxy | `journalctl -u haproxy` (it logs to `/dev/log`) |
+| edge firewall | `journalctl -k --grep basetool-edge-egress-refused` (a refused outbound edge packet, at most six lines a minute); `systemctl status basetool-edge-firewall.service` |
 
 The GHCR account name is masked in Loki (REQ-OBS-004); only the on-host log file carries it.
 
@@ -2077,30 +2087,33 @@ Confirm by content, never by mtime, and before every promotion:
 ## The edge
 
 ```
-client ──► haproxy :80/:443 (host, v4+v6) ──send-proxy-v2──► edge 127.0.0.1|[::1]:8080/8443
-                                                              nginx, uid 101, read-only
+client ──► :80/tcp, :443/tcp+udp ──nft redirect──► edge :8080, :8443 tcp+udp (host netns, v4+v6)
+                                                    nginx, uid 101 (host 100100), read-only
+edge ──mutual TLS 1.3──► 127.0.0.1: frontend 18081 · ingest 11262 · keycloak 18443 · grafana 3000
 ```
 
-- **haproxy** (ADR-0187, `ansible/roles/basetool_host/templates/haproxy.cfg.j2`) binds the public
-  ports and hands the client address to the edge in a PROXY-protocol header. The edge publishes on
-  loopback only, which is what makes that header unforgeable.
+- **The kernel redirect** (ADR-0439, `ansible/roles/basetool_host/templates/basetool-edge.nft.j2`,
+  loaded by `basetool-edge-firewall.service`) hands 80 and 443 to the edge's unprivileged ports, for
+  traffic from outside (`redirect_inbound`) and from the host itself (`redirect_local`). The edge
+  runs in the host's network namespace and sees every client's own address on IPv4 and IPv6; there
+  is no front end and no PROXY header. `edge_egress` sends the edge's sockets (host uid 100100)
+  through `edge_only`, which admits replies and new connections to the loopback ports above and
+  the health port 8081 only, and counts and rejects anything else (`EdgeEgressRefused`). The role
+  reads the table back after loading it; `edge-firewall-metrics.py` reports it every minute, with
+  whoever listens on a redirect target (`EdgeFirewallNotLoaded`, `EdgeRedirectTargetForeign`).
+  Before a merge, `scripts/check-edge-firewall.sh` (in `repo-lint.yml`) renders the template with
+  the role's defaults, loads it in a container's kernel and runs the edge image behind it as the
+  edge's host uid: HTTP/1.1, 2 and 3 through every redirect, and the refusals of the allow-list.
+- **The edge serves** HTTP/1.1 and HTTP/2 over TLS 1.2 and 1.3 on 8443/tcp and HTTP/3 over QUIC on
+  8443/udp, announced with `Alt-Svc: h3=":443"; ma=86400` (REQ-SEC-093). The provider's cloud
+  firewall must admit 443/udp. `blackbox-edge-h2`, `blackbox-edge-h1-tls12` and
+  `blackbox-edge-tls-legacy` watch the protocol matrix, and `edge-deny-probe.yml` checks HTTP/3 and
+  the refusal of TLS 1.1 daily from outside.
 - **The edge** is native nginx (ADR-0162). Its configuration is `docker/edge/` in the repository:
   `nginx.conf`, `conf.d/*.conf.template` (one per vhost, rendered at start by `render-and-run.sh`
   from `EDGE_HOST_FRONTEND`, `EDGE_HOST_INGEST`, `EDGE_HOST_GRAFANA` — it refuses to start with one
   unset) and `include/`. There is no `api` vhost since #2672: the backend is internal-only, and the
   edge no longer joins `net-proxy-api` (ADR-0268).
-- **`EDGE_TRUSTED_PROXY`** in `basetool.env` must name the edge's five pinned addresses, space-separated —
-  the edge's own address on each of its networks, because rootless port forwarding presents the
-  peer from whichever network it chooses. Empty, the listeners stay plain and every request fails
-  with `wrong version number`; incomplete, nginx silently discards the header and the whole internet
-  shares one rate-limit bucket. Check it against the unit:
-
-  ```bash
-  UD=/etc/containers/systemd/users/${BASETOOL_UID}
-  diff <(sed -n 's/^EDGE_TRUSTED_PROXY=//p' /etc/basetool/basetool.env | tr ' ' '\n' | sort) \
-       <(sed -n 's/^Network=.*:ip=//p' "${UD}/edge.container" | sort) && echo "trusted == pinned"
-  ```
-
 - **Changes** are made in the repository and arrive with a promotion; `deploy.sh`'s `reconcile_edge`
   reloads the running edge in place (`docker/edge/reload.sh`: render, `nginx -t`, `nginx -s reload`)
   whenever its on-disk config differs from the last applied snapshot, without a gap. A configuration
@@ -2146,11 +2159,72 @@ client ──► haproxy :80/:443 (host, v4+v6) ──send-proxy-v2──► edg
   `keycloak.<domain>` — renewed by nothing, because `acme` writes only what `ACME_HOSTS` names
   (arc42 §11.8).
 
+### Moving a host from haproxy to the host-network edge
+
+The first release carrying ADR-0439 removes haproxy, moves the edge into the host network and needs
+every leaf of the [internal TLS table](#internal-tls-per-service-certificates-from-a-private-ca),
+the new ones included. Do it on testing first, then on production, each in a maintenance window:
+from the role's `edge` tag until the new edge starts, 80 and 443 are refused. Every step on a host
+is a host write; on production each needs the owner's approval.
+
+Before the window, nothing on the host changes:
+
+1. Mint the host's material on the workstation with every option of the table, into a fresh
+   directory and from a CA of its own per host.
+2. Admit 443/udp in the provider's cloud firewall; nothing answers it before the redirect.
+3. Compare [the host scripts](#before-a-promotion-the-host-scripts) as for every promotion.
+
+In the window:
+
+4. Stop the timer and wait for a running deploy: `systemctl stop basetool-deploy.timer`, then
+   `flock /run/lock/basetool-deploy.lock true`.
+5. Keep restorable copies of `/etc/basetool/secrets/tls/`, `/etc/basetool/basetool.env` and
+   `/etc/basetool/monitoring/secrets/prometheus-web.yml` with their modes and ACLs, then install the
+   new files with the owners, modes and ACLs of the table. Delete from `basetool.env` the variables
+   nothing reads any more (`RETIRED_ENV` in `scripts/check-conformance.py`).
+6. Run the role from a checkout of the tag, everything but the redirect:
+   `ansible-playbook site.yml --limit <host> --tags deploy,scripts,observability,firewall --check --diff`,
+   then without `--check`. Alloy and node_exporter speak TLS from here on, so their pushes and
+   scrapes fail until step 9; expect the alerts that follow.
+7. Promote: `promote-testing.yml -f version=sha-…` for testing, or
+   `promote.yml -f version=… -f host_scripts_installed=true` for production. The stopped timer
+   keeps the host on its running release.
+8. Run the `edge` tag the same way (`--tags edge --check --diff`, then without `--check`). It loads
+   the redirect, closes 80 and 443 in firewalld and removes haproxy; 80 and 443 are refused from here.
+9. `systemctl start basetool-deploy.service` applies the release and starts the edge in the host
+   network, then `systemctl start basetool-deploy.timer`.
+10. Put the release's TLS half in front of `prometheus-web.yml` and restart Prometheus
+    ([`monitoring/README.md` → *Rebuilding*, step 1](../monitoring/README.md#rebuilding-the-monitoring-plane-on-a-new-host));
+    until then Grafana and Tempo cannot reach Prometheus.
+
+The host is through when:
+
+- `scripts/check-conformance.py --ssh <host> --sudo` is green, `client-address-visible`,
+  `edge-host-network`, `edge-firewall`, `internal-ca-key-absent`, `internal-tls-file-modes` and
+  `prometheus-web-tls` included;
+- from outside, `curl --http1.1`, `--http2` and `--http3-only` against the public names answer, a
+  `openssl s_client -tls1_2` handshake succeeds and `-tls1_1` fails (`edge-deny-probe.yml` on
+  production);
+- a member can sign in and work, and Grafana signs in through Keycloak;
+- every Prometheus target is up and `EdgeFirewallNotLoaded`, `EdgeEgressRefused`,
+  `EdgeRedirectTargetForeign`, `EdgeClientProtocolRefused` and `EdgeLegacyTlsAccepted` stay quiet.
+
+**Rollback:** restore the three copies of step 5, run
+`systemctl disable --now basetool-edge-firewall.service` and `nft delete table inet basetool_edge`
+(the previous role knows neither), run the role from a checkout of the previous tag, which
+reinstalls haproxy, opens 80 and 443 and returns fail2ban to firewalld, and promote the previous
+release.
+
 ### The edge verifies Grafana
 
-The edge uses `EDGE_GRAFANA_UPSTREAM_VERIFY=on` and the bind-mounted Grafana public certificate (`/etc/basetool/monitoring/certs/grafana.crt`). Check its expiry and `DNS:grafana` with `openssl x509 -in /etc/basetool/monitoring/certs/grafana.crt -noout -enddate -ext subjectAltName`. An upstream verification error in the edge log and a 503 from Grafana's public host can indicate a mismatched pin.
+The edge reaches Grafana on `127.0.0.1:3000` over TLS 1.3 and verifies Grafana's leaf `grafana.crt` against `ca.crt` and the name `grafana`, like every other upstream (REQ-OBS-008, ADR-0439). Grafana requires no client certificate; its OAuth login stays the access control. A verification error in the edge log and the maintenance `503` on Grafana's public host point at a Grafana leaf that is not from the current CA or lacks `DNS:grafana`:
 
-After replacing Grafana's certificate, restart Grafana and the edge so both acquire the replacement file. Verify the edge logs `Grafana's upstream certificate is verified (pinned)` and the public Grafana `/api/health` returns 200. If verification fails, restore the matching certificate and key and restart both services. The [monitoring rebuild procedure](../monitoring/README.md#rebuilding-the-monitoring-plane-on-a-new-host) covers the initial certificate. The [cutover record](archive/deployment-tls-network-cutovers.md#the-edge-verifies-grafana) preserves the original enablement and rollback.
+```bash
+openssl verify -CAfile /etc/basetool/secrets/tls/ca.crt /etc/basetool/secrets/tls/grafana.crt
+openssl x509 -in /etc/basetool/secrets/tls/grafana.crt -noout -enddate -ext subjectAltName
+```
+
+Grafana's leaf is re-minted with every other leaf ([rotation](#internal-keystore-and-certificate-rotation)). The [cutover record](archive/deployment-tls-network-cutovers.md#the-edge-verifies-grafana) preserves the original pinned enablement.
 
 ### Maintenance page
 
@@ -2173,9 +2247,9 @@ A 429 on a hashed static asset in a member's browser console almost always means
 is off (DevTools *Disable cache*): with it on, an `immutable` asset is requested once per release.
 The edge log shows it as the same hashed URL answered `200` again and again by one client.
 
-The limiter is only as good as the client address: it keys on what the PROXY header asserts, so an
-`EDGE_TRUSTED_PROXY` mismatch collapses it onto one bucket. `check-conformance.py`'s
-`client-address-visible` is the check. To exercise the limit (a load test — decide deliberately):
+The limiter is only as good as the client address: it keys on the peer address the edge sees in the
+host's network namespace, so anything that put a proxy in front of the edge again would collapse it
+onto one bucket. `check-conformance.py`'s `client-address-visible` is the check. To exercise the limit (a load test — decide deliberately):
 
 ```bash
 for i in $(seq 1 300); do curl -s -o /dev/null -w '%{http_code}\n' https://profit-base.online/ & done | sort | uniq -c
@@ -2213,12 +2287,12 @@ casually. `edge-certs` and `edge-acme-state` exist only in `basetool`'s volume s
 
 The console, `https://profit-base.online/auth/admin`, is on the public vhost but locked to the host
 itself: `location ^~ /auth/admin` in `docker/edge/conf.d/10-frontend.conf.template` allows only
-the container-bridge gateways (`docker/edge/include/admin-allow.conf`) and — rendered by
-`render-and-run.sh` whenever the listeners speak PROXY protocol — `127.0.0.1` and `::1`, then
-`deny all`. `location ^~ /auth/realms/master` includes the same list, because the console signs in
-through the `master` realm and nothing else uses it (ADR-0424). Behind haproxy, a connection that
-originates on the host arrives as loopback, and loopback can only be produced by a process already
-on the host. `EDGE_ADMIN_ALLOW` can add literal addresses, never a prefix.
+`127.0.0.1` and `::1` (`docker/edge/include/admin-allow.conf`), then `deny all`.
+`location ^~ /auth/realms/master` includes the same list, because the console signs in through the
+`master` realm and nothing else uses it (ADR-0424). The edge runs in the host's network namespace,
+so a connection that originates on the host arrives from loopback, and the kernel accepts a loopback
+source only from a process already on the host. `EDGE_ADMIN_ALLOW` can add literal addresses, never
+a prefix.
 
 ```bash
 ssh -N -L 443:127.0.0.1:443 greluc@<production host>
@@ -2244,17 +2318,41 @@ daily that the console and the `master` realm answer 403/404 from outside.
 
 ## Internal TLS: per-service certificates from a private CA
 
-The backend, frontend, ingest and Keycloak each present a separate leaf from `/etc/basetool/secrets/tls/<service>.p12`. Their shared `truststore.p12` contains the CA certificate. The Keycloak Discord precheck uses the same truststore. The edge, Prometheus and blackbox use `/etc/basetool/monitoring/certs/basetool-ca.crt`. The private CA key is deleted on minting (REQ-SEC-070, ADR-0211).
+The backend, frontend, ingest and Keycloak each present a separate leaf from `/etc/basetool/secrets/tls/<service>.p12`; PostgreSQL, Redis and the clients that reach them use PEM leaves beside them. Every leaf serves both ends of mutual TLS 1.3 (REQ-SEC-093). Their shared `truststore.p12` and `ca.crt` contain the CA certificate. The Keycloak Discord precheck uses the same truststore, and every monitoring process and the edge mount `ca.crt` themselves; the edge presents its own leaf `edge.{crt,key}` to every upstream it proxies. The CA exists only while a mint runs on the owner's workstation: its key lives on the mint container's tmpfs and is destroyed at the end of the run, so no host and no disk ever holds it (REQ-SEC-070, ADR-0211, ADR-0439). Production and testing have separate CAs. `check-conformance.py --sudo --only internal-ca-key-absent` proves on a host that no private key under `/etc/basetool` belongs to a CA certificate there.
+
+| File in `/etc/basetool/secrets/tls/` | Mint option | Owner, group, mode | Read by |
+|---|---|---|---|
+| `backend.p12`, `frontend.p12`, `ingest.p12` | `--service <name>=dns:<name>,dns:localhost,ip:127.0.0.1` | `root:110000 0640`, ACL `u:basetool:r` | the application (gid 10001) |
+| `keycloak.p12` | `--service keycloak=dns:keycloak,dns:localhost,ip:127.0.0.1` | `root:root 0640`, ACL `u:100999:r`, `u:basetool:r` | Keycloak (uid 1000) |
+| `truststore.p12`, `ca.crt` | written by every run | `root:root 0644` | every internal server and client |
+| `db-backend.key`, `db-keycloak.key` | `--pem-service db-backend=dns:db-backend,dns:localhost,ip:127.0.0.1`, the same for `db-keycloak` | `basetool:100069 0640` | PostgreSQL (gid 70) |
+| `redis-session.key`, `redis-shared.key` | `--pem-service redis-session=dns:redis-session,dns:localhost,ip:127.0.0.1`, the same for `redis-shared` | `basetool:100998 0640` | Redis (gid 999) |
+| `db-backend-app.key` | `--pem-client db-backend-app=<BACKEND_DB_APP_USER>` | `basetool:110000 0640` | backend |
+| `db-backend-owner.key` | `--pem-client db-backend-owner=<BACKEND_DB_USER>` | `basetool:110000 0640` | backend-migrate |
+| `db-keycloak-owner.key` | `--pem-client db-keycloak-owner=<KEYCLOAK_DB_USER>` | `basetool:basetool 0640` | Keycloak (gid 0) |
+| `db-monitoring.key` | `--pem-client db-monitoring=<PG_EXPORTER_USER>` | `basetool:165533 0640` | both PostgreSQL exporters (gid 65534) |
+| `redis-exporter.key` | `--pem-service redis-exporter=dns:redis-session-exporter,dns:redis-shared-exporter,dns:localhost,ip:127.0.0.1` | `basetool:158999 0640` | both Redis exporters (gid 59000) |
+| `postgres-exporter.key` | `--pem-service postgres-exporter=dns:postgres-exporter-backend,dns:postgres-exporter-keycloak,dns:localhost,ip:127.0.0.1` | `basetool:165533 0640` | both PostgreSQL exporters' scrape port (gid 65534) |
+| `prometheus.key`, `alertmanager.key` | `--pem-service prometheus=dns:prometheus,dns:localhost,ip:127.0.0.1`, the same for `alertmanager` | `basetool:165533 0640` | Prometheus, Alertmanager (gid 65534) |
+| `loki.key`, `tempo.key` | `--pem-service loki=dns:loki,dns:localhost,ip:127.0.0.1`, the same for `tempo` | `basetool:110000 0640` | Loki, Tempo (gid 10001) |
+| `grafana.key`, `blackbox-exporter.key` | `--pem-service grafana=dns:grafana,dns:localhost,ip:127.0.0.1`, the same for `blackbox-exporter` | `basetool:basetool 0640` | Grafana (gid 0), blackbox (uid 0) |
+| `alloy.key` | `--pem-service alloy=dns:alloy,dns:localhost,ip:127.0.0.1` | `basetool:alloy 0640` | the host's Alloy (bound to `/etc/tls` by the role's drop-in) |
+| `node-exporter.key` | `--pem-service node-exporter=dns:node-exporter,dns:localhost,ip:127.0.0.1` | `basetool:prometheus 0640` | the host's node_exporter |
+| `podman-exporter.key` | `--pem-service podman-exporter=dns:podman-exporter,dns:localhost,ip:127.0.0.1` | `basetool:basetool 0640` | the podman exporter (a user unit of `basetool`) |
+| `edge.key` | `--pem-service edge=dns:edge` | `basetool:100100 0640` | the edge (gid 101), as the client certificate to its upstreams |
+| `<name>.crt` beside each key | written with its key | `root:root 0644` | the key's holder |
+
+A `--pem-client` leaf carries the database role as its common name, because PostgreSQL's `clientcert=verify-full` requires the two to match; take the role names from the host's `basetool.env`. A PEM key belongs to `basetool`, which is root inside the containers: PostgreSQL and the exporters' `lib/pq` accept a group-readable key only from root or the reader itself, and a file of host root appears inside as `nobody`. The group ids are the translated ids for the default subuid base 100000 (`container id + base − 1`, see [the uid arithmetic](../ansible/README.md#the-uid-arithmetic)); `podman unshare cat /proc/self/uid_map` shows the host's own base. The conformance check `internal-tls-file-modes` fails on a key that others can read or that `basetool` does not own.
 
 ## Internal keystore and certificate rotation
 
-Schedule a maintenance window. Keep a restorable copy of the active leaves, truststore and PEM anchors, including their permissions and ACLs. The [host-only file table](#secrets-and-host-only-files) lists ownership. The [mint script](../scripts/mint-internal-tls.sh) requires a fresh output directory and reads `TLS_STORE_PASSWORD` from its environment. Use the store passwords configured for the consumers without printing them. Obtain per-action production approval before minting, installing, restarting or rolling back.
+Schedule a maintenance window. Keep a restorable copy of the active leaves, truststore and PEM anchors, including their permissions and ACLs. The [table above](#internal-tls-per-service-certificates-from-a-private-ca) lists every file and its ownership. The [mint wrapper](../scripts/workstation/mint-internal-tls-local.sh) runs on the owner's workstation only, needs Docker and Git Bash, requires a fresh output directory and reads `TLS_STORE_PASSWORD` from its environment. Use the store passwords configured for the consumers without printing them. Copying the material to a host, installing it, restarting and rolling back are host writes: each needs the owner's per-action approval.
 
-1. **Mint all four leaves and a new CA together.** Run the installed script through the backend image's `sh` and `keytool` in a fresh, service-user-owned staging directory. Pass one `--service` per service with `dns:<service>,dns:localhost,ip:127.0.0.1`. Keep the new CA-only truststore for the final switch. Verify each leaf's subject alternative names, expiry and chain before installing it.
-2. **Trust both CAs before serving any new leaf.** On a service-user-owned working copy, import the old public CA into the new truststore under a separate alias with `keytool -importcert`. Install the dual truststore at the application and Keycloak mount source and both CA certificates in the monitoring PEM bundle. Apply the documented ownership, read ACLs and SELinux contexts. Restart the four services on the old leaves, then edge, Prometheus and blackbox, so every consumer loads both anchors. Verify health before replacing a leaf.
-3. **Switch the leaves.** Install each service's new keystore at its existing mount source, apply that file's ownership, mode and ACL, and restart the service. Check each served leaf against the new CA alone with `openssl s_client -connect <ip>:<port> -servername <service> -verify_hostname <service> -CAfile <new-ca.crt> -verify_return_error` from the rootless network namespace. The backend, frontend, ingest and Keycloak listen on 11261, 18081, 11262 and 18443 respectively. Verify all four, the OIDC discovery endpoint, exporter probes and the absence of fresh PKIX/hostname failures in the journal.
-4. **Remove the old trust.** Install the new CA-only truststore and PEM bundle; keep `tls/ca.crt` with the active certificates. Restart all consumers, including Keycloak's precheck, edge, Prometheus and blackbox. Repeat the checks, run the certificate-expiry collector and verify its metrics. Discard temporary private material according to the host's backup and secret handling.
-5. **Rollback.** While both CAs are trusted, restore the saved leaves and restart their services. After narrowing, first reinstall both anchors and restart every consumer. Only then restore the leaves and their ACLs. Check the original CA and health before narrowing back to it. A release rollback into the shared-keystore era also needs the [release-specific prerequisites](archive/deployment-tls-network-cutovers.md#step-4--drop-the-old-certificate).
+1. **Mint every leaf and a new CA together, on the workstation.** Never on a host: the role installs no mint tool and removes an old copy. In a fresh directory outside every repository, run `bash scripts/workstation/mint-internal-tls-local.sh --out <dir>` with every row of the table above: four `--service`, sixteen `--pem-service` and four `--pem-client` options. It mints in the JDK build image `docker/app/Dockerfile` pins, without a network, and keeps the CA key on a tmpfs that disappears with the container. Mint production and testing in separate runs, each with its host's role names, so each host gets its own CA. Keep the new CA-only truststore and `ca.crt` for the final switch. Verify each leaf's subject alternative names, expiry and chain before copying it to the host's staging directory, and delete the local directory once every file is installed.
+2. **Trust both CAs before serving any new leaf.** On a service-user-owned working copy, import the old public CA into the new truststore under a separate alias with `keytool -importcert`, and concatenate the old and the new CA certificate into one PEM bundle. Install the dual truststore at the application and Keycloak mount source, and the bundle as `ca.crt`. Apply the table's ownership, read ACLs and SELinux contexts (`restorecon -RF`). A single-file bind mount keeps the inode it started with, so every holder needs a restart: PostgreSQL, Redis, the four services, then the monitoring containers (Prometheus, Alertmanager, Loki, Tempo, Grafana, blackbox and the PostgreSQL and Redis exporters), the `basetool` user unit `prometheus-podman-exporter.service`, the host's `alloy.service` and `prometheus-node-exporter.service`, and the edge, all still on their old leaves, so every server and client loads both anchors. Verify health and `up == 0` in Prometheus ([`monitoring/README.md`](../monitoring/README.md#querying-prometheus-on-the-host)) before replacing a leaf.
+3. **Switch the leaves.** Install each new keystore and PEM pair at its existing mount source with the table's ownership, mode and ACL, and restart its holder: the databases and Redis first, then backend, frontend, ingest, Keycloak, the monitoring containers, the three host-side exporters named in step 2 and the edge. Each container healthcheck presents the holder's new leaf and verifies its server, so `podman healthcheck run <service>` must pass. Check each served application leaf against the new CA alone with `openssl s_client -connect <ip>:<port> -servername <service> -verify_hostname <service> -CAfile <new-ca.crt> -verify_return_error </dev/null` from the rootless network namespace: it prints `Verify return code: 0 (ok)` before the server ends the handshake for want of a client certificate. The backend, frontend, ingest and Keycloak listen on 11261, 18081, 11262 and 18443 respectively. Verify all four, the OIDC discovery endpoint, the exporter probes and the absence of fresh PKIX, hostname and certificate-refusal lines in the journal.
+4. **Remove the old trust.** Install the new CA-only truststore and `ca.crt`. Restart every holder of step 2 again. Repeat the checks, run the certificate-expiry collector and verify its metrics. Discard temporary private material according to the host's backup and secret handling.
+5. **Rollback.** While both CAs are trusted, restore the saved leaves and restart their holders. After narrowing, first reinstall both anchors and restart every server and client. Only then restore the leaves and their ACLs. Check the original CA and health before narrowing back to it. A release rollback into the shared-keystore era also needs the [release-specific prerequisites](archive/deployment-tls-network-cutovers.md#step-4--drop-the-old-certificate).
 
 The archived [September TLS cutover](archive/deployment-tls-network-cutovers.md#internal-tls-per-service-certificates-from-a-private-ca) records production's switch to per-service leaves, the obsolete precheck truststore and the shared-keystore rollback procedure.
 
@@ -2411,9 +2509,9 @@ goes.
 | Container never starts, `statfs …: no such file or directory` | `${UCTL} status <svc>.service` | a missing bind-mount source — see [Secrets and host-only files](#secrets-and-host-only-files) |
 | keycloak cannot read `/run/secrets/keystore.p12` | `${UPOD} logs keycloak`, `getfacl -p /etc/basetool/secrets/tls/keycloak.p12` | check the read ACL for Keycloak’s translated uid and the backup helper against [Secrets and host-only files](#secrets-and-host-only-files) |
 | backend/frontend/ingest die on the OIDC issuer (`Connect timed out`, `did not match`) | `${UPOD} logs backend` | missing public-name alias drop-in (ADR-0196), or `BASETOOL_KEYCLOAK_HOSTNAME` without its `/auth` path (ADR-0167) |
-| every request logged from one internal address | `${UPOD} logs edge` | `EDGE_TRUSTED_PROXY` does not name all five pinned addresses — see [The edge](#the-edge) |
-| `curl: … wrong version number` on 443 | `journalctl -u haproxy`, `${UPOD} logs edge` | `EDGE_TRUSTED_PROXY` empty: the edge's listeners are plain while haproxy sends a PROXY header |
-| nothing answers on 80/443 | `systemctl status haproxy`, `firewall-cmd --list-all` | haproxy not started (fresh host), or a firewall layer — probe from a third machine |
+| every request logged from one address | `journalctl CONTAINER_NAME=edge --since -10m` | something answers in the edge's place or proxies to it: `ss -tlnup '( sport = :8080 or sport = :8443 )'` must show the edge alone; `EdgeRedirectTargetForeign` fires when it does not — see [The edge](#the-edge) |
+| nothing answers on 80/443 | `nft list table inet basetool_edge`, `systemctl status basetool-edge-firewall.service`, `firewall-cmd --list-all` | the redirect is not loaded (`EdgeFirewallNotLoaded`), firewalld lost its `ct status dnat accept`, the edge is down, or the provider's cloud firewall — probe from a third machine |
+| HTTP/3 unavailable while HTTP/1.1 and 2 work | `curl --http3-only -sv https://profit-base.online/` from outside, `ss -ulnp 'sport = :8443'` | the cloud firewall drops 443/udp, or the redirect lacks 443/udp — `edge-deny-probe.yml` fails on it |
 | Stack comes back after a manual stop | `drift:` lines in the deploy log | the drift check (REQ-OPS-013); stop the timer first |
 | `health drift: … did NOT restore health (attempt #N)`, with `health drift: did not come up, in start order: […]`; `DeployHealthRestartFailing` fires | `{app="ops-deploy"} \|~ "health drift"`, `${UCTL} status <first unit named>.service`, `${UPOD} logs --since 10m <first unit named>` | a runtime fault on the deployed release, not a release problem — nothing was rolled back. The heal stopped the unhealthy service(s) and what requires them once, then started the stack in order; the **first** unit named did not come up and the rest require it. Fix the cause, then `sudo -u deploy /opt/basetool/scripts/deploy.sh --force` to skip the heal backoff — or `${UCTL} start <units named>`, which joins anything still queued and restarts nothing. Do not `restart` backend or keycloak to "help": it takes what requires them down again (ADR-0083, amended 2026-09-25). *(Before 2026-09-25 the heal was a `restart` per service and could log `health drift resolved` while frontend and ingest had no container yet.)* |
 | `drift: […] unhealthy on the target image — not part of this re-apply` and `stack-health heartbeat NOT stamped` | the deploy log | a tick found a missing container **and** an unhealthy one; the re-apply brought the missing one back and deliberately left the unhealthy one to the next tick's targeted heal (ADR-0083). Nothing to do unless the next tick's heal fails |
@@ -2429,7 +2527,7 @@ goes.
 | `health gate: the retired unit(s) […] could not be stopped — their unit files are kept`; `DeployRolledBack` fires | `${UCTL} status <unit>.service`, `${UPOD} ps --filter label=PODMAN_SYSTEMD_UNIT=<unit>.service` | the release retires a unit whose `stop` failed (a stop job cancelled or timed out). Its file was kept so its container is not left running unmanaged, nothing of the release was started, and the release was rolled back. Find out why the unit does not stop and stop it (`${UCTL} stop <unit>.service`), then `--force` |
 | A promoted unit change is ignored | `ls ~basetool/.config/containers/systemd/` | a hand-placed unit of the same name shadows the delivered one |
 | Monitoring config changes never load | the deploy log (`BASETOOL_MONITORING_ENABLED != 'true'`) | set `BASETOOL_MONITORING_ENABLED=true` in `basetool.env`; `MonitoringReconcileDisabled` fires meanwhile |
-| Users get no answer at all during a deploy, not even the maintenance page | haproxy's journal (`journalctl -t haproxy --since …`, termination state `SC` = refused, `SD` with 0 bytes = closed empty), the deploy log's `the edge is re-defined` line, `journalctl CONTAINER_NAME=edge --since -10m` | the edge restarting — about two to three seconds when the release re-defines it (REQ-OPS-061); a longer gap is an edge that did not come back, which fails the release with `[edge]` named. The applications' restart window never stops the edge |
+| Users get no answer at all during a deploy, not even the maintenance page | the deploy log's `the edge is re-defined` line, `journalctl CONTAINER_NAME=edge --since -10m` | the edge restarting — about two to three seconds when the release re-defines it (REQ-OPS-061); a longer gap is an edge that did not come back, which fails the release with `[edge]` named. The applications' restart window never stops the edge |
 
 ---
 

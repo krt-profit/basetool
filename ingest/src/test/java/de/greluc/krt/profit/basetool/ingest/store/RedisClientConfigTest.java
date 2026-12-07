@@ -22,11 +22,19 @@ package de.greluc.krt.profit.basetool.ingest.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import de.greluc.krt.profit.basetool.testsupport.tls.TestTlsMaterial;
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.SslVerifyMode;
 import io.lettuce.core.resource.ClientResources;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
+import org.springframework.boot.ssl.DefaultSslBundleRegistry;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.ssl.SslOptions;
+import org.springframework.boot.ssl.jks.JksSslStoreBundle;
+import org.springframework.boot.ssl.jks.JksSslStoreDetails;
 import org.springframework.data.redis.connection.RedisPassword;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionProvider;
@@ -41,10 +49,12 @@ class RedisClientConfigTest {
 
   private final ClientResources clientResources = mock(ClientResources.class);
 
+  private final SslBundles sslBundles = new DefaultSslBundleRegistry();
+
   @Test
   void aDroppedConnectionIsNeitherReconnectedNorReplayed() {
     LettuceConnectionFactory factory =
-        RedisClientConfig.connectionFactory(new DataRedisProperties(), clientResources);
+        RedisClientConfig.connectionFactory(new DataRedisProperties(), clientResources, sslBundles);
 
     ClientOptions options = factory.getClientConfiguration().getClientOptions().orElseThrow();
     assertThat(options.isAutoReconnect()).isFalse();
@@ -59,7 +69,8 @@ class RedisClientConfigTest {
     redis.getLettuce().getPool().setMaxActive(16);
     redis.getLettuce().getPool().setMaxWait(Duration.ofSeconds(2));
 
-    LettuceConnectionFactory factory = RedisClientConfig.connectionFactory(redis, clientResources);
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, clientResources, sslBundles);
 
     assertThat(factory.getShareNativeConnection()).isFalse();
     assertThat(factory.getClientConfiguration())
@@ -76,7 +87,7 @@ class RedisClientConfigTest {
   @Test
   void everyConnectionCanCloseTheNativeConnectionItBorrowed() {
     LettuceConnectionFactory factory =
-        RedisClientConfig.connectionFactory(new DataRedisProperties(), clientResources);
+        RedisClientConfig.connectionFactory(new DataRedisProperties(), clientResources, sslBundles);
 
     assertThat(factory)
         .isInstanceOfSatisfying(
@@ -92,13 +103,63 @@ class RedisClientConfigTest {
   void theTimeoutsAreBoundedEvenWhenUnset() {
     DataRedisProperties redis = new DataRedisProperties();
 
-    LettuceConnectionFactory factory = RedisClientConfig.connectionFactory(redis, clientResources);
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, clientResources, sslBundles);
 
     assertThat(factory.getClientConfiguration().getCommandTimeout())
         .isEqualTo(RedisClientConfig.DEFAULT_TIMEOUT);
     assertThat(factory.getClientConfiguration().getClientOptions().orElseThrow().getSocketOptions())
         .satisfies(socket ->
             assertThat(socket.getConnectTimeout()).isEqualTo(RedisClientConfig.DEFAULT_TIMEOUT));
+  }
+
+  @Test
+  void aNamedBundleTurnsOnVerifiedTlsWithItsProtocols() {
+    DefaultSslBundleRegistry bundles = new DefaultSslBundleRegistry();
+    bundles.registerBundle(
+        "redis-trust",
+        SslBundle.of(
+            new JksSslStoreBundle(
+                null,
+                new JksSslStoreDetails(
+                    "PKCS12",
+                    null,
+                    TestTlsMaterial.truststore().toUri().toString(),
+                    TestTlsMaterial.PASSWORD)),
+            null,
+            SslOptions.of(null, new String[] {"TLSv1.3"})));
+    DataRedisProperties redis = new DataRedisProperties();
+    redis.getSsl().setBundle("redis-trust");
+
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, clientResources, bundles);
+
+    assertThat(factory.getClientConfiguration().isUseSsl()).isTrue();
+    assertThat(factory.getClientConfiguration().getVerifyMode()).isEqualTo(SslVerifyMode.FULL);
+    assertThat(factory.getClientConfiguration().getClientOptions().orElseThrow().getSslOptions())
+        .satisfies(ssl -> assertThat(ssl.getProtocols()).containsExactly("TLSv1.3"));
+    assertThat(factory.getClientConfiguration())
+        .isInstanceOf(LettucePoolingClientConfiguration.class);
+  }
+
+  @Test
+  void sslEnabledWithoutABundleVerifiesAgainstTheJvmTrust() {
+    DataRedisProperties redis = new DataRedisProperties();
+    redis.getSsl().setEnabled(true);
+
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, clientResources, sslBundles);
+
+    assertThat(factory.getClientConfiguration().isUseSsl()).isTrue();
+    assertThat(factory.getClientConfiguration().getVerifyMode()).isEqualTo(SslVerifyMode.FULL);
+  }
+
+  @Test
+  void withoutSslTheConnectionIsPlaintext() {
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(new DataRedisProperties(), clientResources, sslBundles);
+
+    assertThat(factory.getClientConfiguration().isUseSsl()).isFalse();
   }
 
   @Test
@@ -110,7 +171,8 @@ class RedisClientConfigTest {
     redis.setPassword("secret");
     redis.setTimeout(Duration.ofMillis(1500));
 
-    LettuceConnectionFactory factory = RedisClientConfig.connectionFactory(redis, clientResources);
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, clientResources, sslBundles);
 
     assertThat(factory.getStandaloneConfiguration().getHostName()).isEqualTo("redis-shared");
     assertThat(factory.getStandaloneConfiguration().getPort()).isEqualTo(6380);

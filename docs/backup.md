@@ -39,8 +39,8 @@ staging directory `…/staging/<UTC timestamp>/`:
 | Keycloak DB `keycloak` | `keycloak.dump` | `pg_dump -Fc` in `db-keycloak` captures realm, users and clients. The dump omits the data in `event_entity`, `admin_event_entity`, `offline_user_session` and `offline_client_session`. |
 | Edge TLS material + ACME state | `edge-certs.tar.gz`, `edge-acme-state.tar.gz`, `edge-acme-webroot.tar.gz` | `tar` of the three named volumes through a helper container; a volume that does not exist is logged as skipped |
 | Host secrets/config            | `config/dotenv`, `config/keystore.p12`, `config/internal-tls.tar`, `config/realm-export.json`, `config/providers.tar.gz`, `config/session-users.acl`, `config/shared-users.acl` | `basetool.env`, the keystore, the **per-service internal TLS material** (`/etc/basetool/secrets/tls`, only once rolled out — REQ-SEC-070), the realm export, `keycloak/providers`, and the **two Redis ACLs** (access control, not session data — neither instance starts without its file; ADR-0388) |
-| Monitoring plane (ADR-0072)    | `monitoring/grafana.db`, `monitoring/secrets.tar.gz`, `monitoring/alertmanager.tar.gz` | Grafana SQLite (brief `grafana` stop for a consistent copy), `/etc/basetool/monitoring/{secrets,certs}`, Alertmanager silences + notification log |
-| Prometheus TSDB (Sundays only) | `monitoring/prometheus-tsdb-snapshot.tar.gz` | admin-API snapshot via a throwaway curl container on `net-monitoring-core` |
+| Monitoring plane (ADR-0072)    | `monitoring/grafana.db`, `monitoring/secrets.tar.gz`, `monitoring/alertmanager.tar.gz` | Grafana SQLite (brief `grafana` stop for a consistent copy), `/etc/basetool/monitoring/secrets`, Alertmanager silences + notification log |
+| Prometheus TSDB (Sundays only) | `monitoring/prometheus-tsdb-snapshot.tar.gz` | admin-API snapshot, requested by the host's `curl` in the rootless network namespace over mutual TLS 1.3 with Prometheus' own leaf |
 
 **The Keycloak SPI's truststore needs nothing of its own:** the Discord duplicate-account precheck
 trusts the backend through the internal `truststore.p12`, which `config/internal-tls.tar` captures
@@ -306,17 +306,31 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    # keystore: gid 10001 (backend/frontend/ingest) -> 110000, Keycloak uid 1000 -> 100999
    install -o root -g 110000 -m 0640 "${R}/config/keystore.p12" /etc/basetool/secrets/keystore.p12
    setfacl -m u:100999:r /etc/basetool/secrets/keystore.p12
-   # per-service internal TLS (REQ-SEC-070) -- only when the snapshot carries it. Same
-   # ownership as the keystore; keycloak.p12 gets Keycloak's ACL, the truststore and CA are public
+   # per-service internal TLS (REQ-SEC-070, REQ-SEC-093) -- only when the snapshot carries it;
+   # ownership per file as in deployment.md "Internal TLS" (group ids for subuid base 100000)
    if [ -s "${R}/config/internal-tls.tar" ]; then
-     install -d -o root -g root -m 0755 /etc/basetool/secrets/tls
-     tar -C /etc/basetool/secrets/tls -xf "${R}/config/internal-tls.tar" --no-same-owner
-     chown root:110000 /etc/basetool/secrets/tls/*.p12
-     chmod 0640 /etc/basetool/secrets/tls/backend.p12 /etc/basetool/secrets/tls/frontend.p12 \
-       /etc/basetool/secrets/tls/ingest.p12 /etc/basetool/secrets/tls/keycloak.p12
-     chmod 0644 /etc/basetool/secrets/tls/truststore.p12 /etc/basetool/secrets/tls/ca.crt
-     setfacl -m u:100999:r /etc/basetool/secrets/tls/keycloak.p12
-     restorecon -RF /etc/basetool/secrets/tls
+     T=/etc/basetool/secrets/tls
+     install -d -o basetool -g basetool -m 0755 "${T}"
+     tar -C "${T}" -xf "${R}/config/internal-tls.tar" --no-same-owner
+     chown root:root "${T}"/*.crt "${T}"/*.p12
+     chmod 0644 "${T}"/*.crt "${T}/truststore.p12"
+     chown root:110000 "${T}/backend.p12" "${T}/frontend.p12" "${T}/ingest.p12"
+     chmod 0640 "${T}/backend.p12" "${T}/frontend.p12" "${T}/ingest.p12" "${T}/keycloak.p12"
+     setfacl -m u:basetool:r "${T}/backend.p12" "${T}/frontend.p12" "${T}/ingest.p12"
+     setfacl -m u:100999:r,u:basetool:r "${T}/keycloak.p12"
+     chown basetool:100069 "${T}/db-backend.key" "${T}/db-keycloak.key"
+     chown basetool:100998 "${T}/redis-session.key" "${T}/redis-shared.key"
+     chown basetool:110000 "${T}/db-backend-app.key" "${T}/db-backend-owner.key" "${T}/loki.key" "${T}/tempo.key"
+     chown basetool:basetool "${T}/db-keycloak-owner.key" "${T}/grafana.key" \
+       "${T}/blackbox-exporter.key" "${T}/podman-exporter.key"
+     chown basetool:165533 "${T}/db-monitoring.key" "${T}/postgres-exporter.key" \
+       "${T}/prometheus.key" "${T}/alertmanager.key"
+     chown basetool:158999 "${T}/redis-exporter.key"
+     chown basetool:alloy "${T}/alloy.key"
+     chown basetool:prometheus "${T}/node-exporter.key"
+     chown basetool:100100 "${T}/edge.key"
+     chmod 0640 "${T}"/*.key
+     restorecon -RF "${T}"
    fi
    # the two Redis ACLs: plain root-owned files, outside every directory a container writes to
    install -d -o root -g root -m 0755 /etc/basetool/redis
@@ -348,11 +362,11 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    these volumes rather than creating new ones. `edge-acme-webroot` is the http-01 challenge root
    and empty between validations; it need not be restored.
 
-4. **Restore the monitoring secrets and certs** from `${R}/monitoring/secrets.tar.gz` into
-   `/etc/basetool/monitoring` — **except** `certs/grafana.{crt,key}`, Grafana's self-signed per-host
-   leaf, which must not be overwritten with another host's. The files are owned by container uid
-   65534 (`165533` on the host), `secrets/*` mode `600`, `certs/basetool-ca.crt` mode `644`, then
-   `restorecon -RF` both directories. To recover Alertmanager's silences and notification log
+4. **Restore the monitoring secrets** from `${R}/monitoring/secrets.tar.gz` into
+   `/etc/basetool/monitoring`; an older archive's `certs/` directory is left out, since nothing reads
+   it (Grafana's leaf and the CA certificate are part of `/etc/basetool/secrets/tls`, step 2). The
+   files are owned by container uid 65534 (`165533` on the host), mode `600`, then
+   `restorecon -RF /etc/basetool/monitoring/secrets`. To recover Alertmanager's silences and notification log
    or Grafana's local database (including operator accounts), restore `alertmanager.tar.gz` and
    `grafana.db` into their respective directories under `/var/lib/basetool/monitoring` with
    their translated owners before monitoring starts. Dashboards are provisioned from the config bundle.
@@ -463,8 +477,8 @@ minimum —
 - the internal **`keystore.p12`** (regenerate per [`deployment.md` → *Internal keystore and certificate rotation*](deployment.md#internal-keystore-and-certificate-rotation) — it must
   carry `dns:keycloak`) and re-apply its translated ownership and ACL (step 2) — or, once the
   per-service material is rolled out, **re-mint the whole of `/etc/basetool/secrets/tls`** with
-  `mint-internal-tls.sh` (same section); its CA key no longer exists, so no single file can be
-  re-issued on its own;
+  `scripts/workstation/mint-internal-tls-local.sh` on the owner's workstation (same section); its CA
+  key no longer exists, so no single file can be re-issued on its own;
 - the **monitoring secrets** (`scrape_password`, `prometheus_web_password`, the Alertmanager
   receiver credentials);
 - the **GHCR pull token** and the **backup** repo password + Nextcloud app password (REQ-OPS-012).

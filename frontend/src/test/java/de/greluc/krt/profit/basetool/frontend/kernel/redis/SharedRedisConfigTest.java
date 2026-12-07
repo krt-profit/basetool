@@ -22,11 +22,17 @@ package de.greluc.krt.profit.basetool.frontend.kernel.redis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import de.greluc.krt.profit.basetool.testsupport.tls.TestTlsMaterial;
 import io.lettuce.core.ClientOptions;
+import io.lettuce.core.SslVerifyMode;
 import io.lettuce.core.resource.ClientResources;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslOptions;
+import org.springframework.boot.ssl.jks.JksSslStoreBundle;
+import org.springframework.boot.ssl.jks.JksSslStoreDetails;
 import org.springframework.data.redis.connection.RedisPassword;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 
@@ -43,9 +49,10 @@ class SharedRedisConfigTest {
   void theServerAndTheCredentialsComeFromTheSharedRedisProperties() {
     LettuceConnectionFactory factory =
         SharedRedisConfig.connectionFactory(
-            new SharedRedisProperties("redis-shared", 6380, "basetool-frontend", "secret"),
+            new SharedRedisProperties("redis-shared", 6380, "basetool-frontend", "secret", null),
             new DataRedisProperties(),
-            clientResources);
+            clientResources,
+            null);
 
     assertThat(factory.getStandaloneConfiguration().getHostName()).isEqualTo("redis-shared");
     assertThat(factory.getStandaloneConfiguration().getPort()).isEqualTo(6380);
@@ -58,9 +65,10 @@ class SharedRedisConfigTest {
   void aBlankUserAndPasswordAreLeftUnset() {
     LettuceConnectionFactory factory =
         SharedRedisConfig.connectionFactory(
-            new SharedRedisProperties("localhost", 6379, " ", ""),
+            new SharedRedisProperties("localhost", 6379, " ", "", null),
             new DataRedisProperties(),
-            clientResources);
+            clientResources,
+            null);
 
     assertThat(factory.getStandaloneConfiguration().getUsername()).isNull();
     assertThat(factory.getStandaloneConfiguration().getPassword()).isEqualTo(RedisPassword.none());
@@ -74,9 +82,10 @@ class SharedRedisConfigTest {
 
     LettuceConnectionFactory factory =
         SharedRedisConfig.connectionFactory(
-            new SharedRedisProperties("localhost", 6379, null, null),
+            new SharedRedisProperties("localhost", 6379, null, null, null),
             sessionStore,
-            clientResources);
+            clientResources,
+            null);
 
     assertThat(factory.getClientConfiguration().getCommandTimeout())
         .isEqualTo(Duration.ofSeconds(2));
@@ -91,8 +100,48 @@ class SharedRedisConfigTest {
   }
 
   @Test
+  void aBundleTurnsOnVerifiedTlsWithItsProtocols() {
+    SslBundle bundle =
+        SslBundle.of(
+            new JksSslStoreBundle(
+                null,
+                new JksSslStoreDetails(
+                    "PKCS12",
+                    null,
+                    TestTlsMaterial.truststore().toUri().toString(),
+                    TestTlsMaterial.PASSWORD)),
+            null,
+            SslOptions.of(null, new String[] {"TLSv1.3"}));
+
+    LettuceConnectionFactory factory =
+        SharedRedisConfig.connectionFactory(
+            new SharedRedisProperties("redis-shared", 6379, null, null, "redis-trust"),
+            new DataRedisProperties(),
+            clientResources,
+            bundle);
+
+    assertThat(factory.getClientConfiguration().isUseSsl()).isTrue();
+    assertThat(factory.getClientConfiguration().getVerifyMode()).isEqualTo(SslVerifyMode.FULL);
+    assertThat(factory.getClientConfiguration().getClientOptions())
+        .map(ClientOptions::getSslOptions)
+        .hasValueSatisfying(ssl -> assertThat(ssl.getProtocols()).containsExactly("TLSv1.3"));
+  }
+
+  @Test
+  void withoutABundleTheConnectionIsPlaintext() {
+    LettuceConnectionFactory factory =
+        SharedRedisConfig.connectionFactory(
+            new SharedRedisProperties("localhost", 6379, null, null, null),
+            new DataRedisProperties(),
+            clientResources,
+            null);
+
+    assertThat(factory.getClientConfiguration().isUseSsl()).isFalse();
+  }
+
+  @Test
   void theDescriptionLeavesThePasswordOut() {
-    assertThat(new SharedRedisProperties("redis-shared", 6379, "basetool-frontend", "secret"))
+    assertThat(new SharedRedisProperties("redis-shared", 6379, "basetool-frontend", "secret", null))
         .asString()
         .contains("redis-shared", "basetool-frontend")
         .doesNotContain("secret");

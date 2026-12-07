@@ -110,6 +110,73 @@ REQUIRED_CONTAINER_SERIES = (
 
 UNIQUE_LOCAL_V6 = ipaddress.ip_network("fc00::/7")
 
+# Prints "key <fingerprint> <path>" for every PEM private key under /etc/basetool and
+# "ca <fingerprint> <path>" for every CA certificate there. A fingerprint is the SHA-256 of the DER
+# public key, so no private material leaves the host; a key that cannot be read is "unreadable".
+CA_KEY_SCAN = (
+    "find /etc/basetool -xdev -type f -size -256k -print0 2>/dev/null"
+    " | while IFS= read -r -d '' f; do"
+    "   if grep -qs -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \"$f\"; then"
+    '     fp=$(set -o pipefail; openssl pkey -in "$f" -passin pass: -pubout -outform DER'
+    "       2>/dev/null | sha256sum | cut -d' ' -f1) || fp=unreadable;"
+    '     printf \'key %s %s\\n\' "$fp" "$f";'
+    "   fi;"
+    "   if grep -qs -e '-----BEGIN CERTIFICATE-----' \"$f\"; then"
+    '     awk \'/-----BEGIN CERTIFICATE-----/{c=""} {c=c $0 "|"}'
+    ' /-----END CERTIFICATE-----/{print c}\' "$f"'
+    "     | while IFS= read -r pem; do"
+    "       cert=$(printf '%s' \"$pem\" | tr '|' '\\n');"
+    "       if printf '%s\\n' \"$cert\" | openssl x509 -noout -ext basicConstraints 2>/dev/null"
+    "         | grep -q 'CA:TRUE'; then"
+    "         fp=$(printf '%s\\n' \"$cert\" | openssl x509 -noout -pubkey 2>/dev/null"
+    "           | openssl pkey -pubin -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1);"
+    '         printf \'ca %s %s\\n\' "$fp" "$f";'
+    "       fi;"
+    "     done;"
+    "   fi;"
+    " done"
+)
+
+# "<type> <uid> <octal mode> <path>" for the internal TLS directory and every file in it.
+INTERNAL_TLS_DIR = "/etc/basetool/secrets/tls"
+TLS_FILE_SCAN = (
+    f"find {INTERNAL_TLS_DIR} -maxdepth 1 \\( -type d -o -type f \\) -printf '%y %U %m %p\\n'"
+    " 2>/dev/null"
+)
+
+PROMETHEUS_WEB_CONFIG = "/etc/basetool/monitoring/secrets/prometheus-web.yml"
+PROMETHEUS_WEB_TLS = "/opt/basetool/monitoring/prometheus/web-tls.yml"
+# One word about the secret web configuration, never its content: "missing", "no-auth",
+# "differs", or "same" when its part before basic_auth_users is the release's TLS half.
+PROMETHEUS_WEB_TLS_COMPARE = (
+    f"f={PROMETHEUS_WEB_CONFIG}; t={PROMETHEUS_WEB_TLS}; "
+    'if [ ! -r "$f" ] || [ ! -r "$t" ]; then echo missing; '
+    "elif ! grep -q '^basic_auth_users:' \"$f\"; then echo no-auth; "
+    'elif sed \'/^basic_auth_users:/,$d\' "$f" | cmp -s - "$t"; then echo same; '
+    "else echo differs; fi"
+)
+
+# The kernel redirect to the edge (ADR-0439): protocol, public port, the edge's own port.
+EDGE_REDIRECTS = frozenset({("tcp", 80, 8080), ("tcp", 443, 8443), ("udp", 443, 8443)})
+EDGE_REDIRECT_CHAINS = ("redirect_inbound", "redirect_local")
+EDGE_HEALTH_PORT = 8081
+# Each upstream the edge proxies to, and the loopback port that upstream publishes.
+EDGE_UPSTREAMS = {"frontend": 18081, "ingest": 11262, "keycloak": 18443, "grafana": 3000}
+EDGE_TABLE_LIST = "nft --json list table inet basetool_edge 2>/dev/null || echo MISSING"
+FIREWALLD_INPUT_LIST = "nft list chain inet firewalld filter_INPUT 2>/dev/null || true"
+# One published mapping of ``podman ps``: ``<host address>:<port>-><container port>/<proto>``.
+PUBLISHED_MAPPING = re.compile(r"^(?P<host>.+):(?P<port>\d+)(?:-\d+)?->")
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "[::1]"})
+REPLY_STATES = frozenset({"established", "related"})
+
+FAIL2BAN_JAIL = "/etc/fail2ban/jail.local"
+FAIL2BAN_ACTIONS = {"banaction": "nftables-multiport", "banaction_allports": "nftables-allports"}
+
+# Permission bits a key file must not carry: group write or execute, and any access by others.
+KEY_FORBIDDEN_BITS = 0o137
+# Permission bits no file of the material may carry: write access beyond its owner.
+SHARED_WRITE_BITS = 0o022
+
 NEVER_A_CLIENT = (
     ipaddress.ip_network("10.0.0.0/8"),
     ipaddress.ip_network("172.16.0.0/12"),
@@ -757,9 +824,8 @@ def check_scrape_targets_up(ctx: Context) -> str:
         CheckFailed: when an expected target is down or absent entirely.
     """
     wanted = ("basetool-backend", "basetool-frontend", "basetool-ingest", "keycloak")
-    payload = _promql(ctx, "up")
     state: dict[str, float] = {}
-    for sample in payload.get("data", {}).get("result", []):
+    for sample in _promql(ctx, "up"):
         job = sample.get("metric", {}).get("job")
         if job in wanted:
             try:
@@ -1091,32 +1157,31 @@ def check_containers_running(ctx: Context) -> str:
     return f"all {len(EXPECTED_APP_CONTAINERS)} prod containers up and healthy"
 
 
-def _promql(ctx: Context, query: str) -> dict:
-    """Run one instant PromQL query on the host and return the parsed response.
+PROMTOOL_QUERY = (
+    "exec prometheus promtool query instant -o json "
+    "--http.config.file=/etc/prometheus/promtool-http.yml https://localhost:9090"
+)
 
-    The query runs inside the ``prometheus`` container via ``wget`` over plain HTTP with basic
-    auth; the password is read from the container's own mounted secret and never leaves it.
+
+def _promql(ctx: Context, query: str) -> list[dict]:
+    """Run one instant PromQL query on the host and return the result vector.
+
+    ``promtool`` runs inside the ``prometheus`` container and asks it over mutual TLS 1.3 with
+    Prometheus's own leaf and the basic-auth password file mounted there, so no credential leaves
+    the container.
 
     Args:
         ctx: the run context.
-        query: the PromQL expression. Must contain no single quote.
+        query: the PromQL expression.
 
     Returns:
-        The decoded ``/api/v1/query`` response.
+        The samples of the instant vector, each with ``metric`` and ``value``.
 
     Raises:
         Skip: when no host access is configured.
-        CheckFailed: when Prometheus cannot be reached or does not answer ``status: success``.
+        CheckFailed: when Prometheus cannot be reached, rejects the query or answers no vector.
     """
-    secret = "/etc/prometheus/secrets/web_password"
-    encoded = urllib.parse.quote(query, safe="")
-    inner = (
-        f"p=$(cat {secret}); "
-        'a=$(printf grafana:%s "$p" | base64 -w0); '
-        'wget -q -O- --header="Authorization: Basic $a" '
-        f'"http://127.0.0.1:9090/api/v1/query?query={encoded}"'
-    )
-    cmd = f"{ctx.runner.container_cli} exec prometheus sh -c '{inner}'"
+    cmd = f"{ctx.runner.container_cli} {PROMTOOL_QUERY} {shlex.quote(query)}"
     try:
         raw = ctx.runner.run(cmd)
     except CheckFailed as exc:
@@ -1128,12 +1193,12 @@ def _promql(ctx: Context, query: str) -> dict:
             ) from exc
         raise
     try:
-        payload = json.loads(raw)
+        vector = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise CheckFailed(f"Prometheus did not return JSON for {query!r}: {raw[:120]!r}") from exc
-    if payload.get("status") != "success":
-        raise CheckFailed(f"Prometheus rejected {query!r}: {payload.get('error', payload)}")
-    return payload
+    if not isinstance(vector, list):
+        raise CheckFailed(f"Prometheus answered no instant vector for {query!r}: {raw[:120]!r}")
+    return vector
 
 
 def _translate_uid(host_uid: int, uid_map: list) -> int | None:
@@ -1257,6 +1322,168 @@ def check_containers_read_only(ctx: Context) -> str:
     return f"all {verified} app containers on a read-only root filesystem"
 
 
+def check_internal_ca_key_absent(ctx: Context) -> str:
+    """No private key of the internal CA lies anywhere under ``/etc/basetool``.
+
+    The CA is minted on the owner's workstation and its key exists only in memory there
+    (REQ-SEC-070); the host compares public-key fingerprints, so no key leaves it.
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming how many private keys were compared against how many CA certificates.
+
+    Raises:
+        Skip: when no host access is configured, or the runner has no ``--sudo``.
+        CheckFailed: when a key is the CA's, a key cannot be read, or no CA certificate is found.
+    """
+    if not ctx.runner.sudo:
+        raise Skip("the TLS material under /etc/basetool is readable by root only; pass --sudo")
+    keys: list[tuple[str, str]] = []
+    ca_paths: dict[str, str] = {}
+    for line in ctx.runner.run(CA_KEY_SCAN).splitlines():
+        kind, _, rest = line.partition(" ")
+        fingerprint, _, path = rest.partition(" ")
+        if kind == "key":
+            keys.append((fingerprint, path))
+        elif kind == "ca":
+            ca_paths.setdefault(fingerprint, path)
+    if not ca_paths:
+        raise CheckFailed(
+            "no CA certificate under /etc/basetool, so no key can be told apart from the CA's"
+        )
+
+    problems = []
+    for fingerprint, path in keys:
+        if fingerprint == "unreadable":
+            problems.append(f"{path}: an encrypted or unreadable private key, maybe the CA's")
+        elif fingerprint in ca_paths:
+            problems.append(
+                f"{path}: the private key of the internal CA in {ca_paths[fingerprint]}; "
+                "it belongs on no host"
+            )
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return (
+        f"none of the {len(keys)} private keys under /etc/basetool is the key of one of "
+        f"{len(ca_paths)} CA certificates"
+    )
+
+
+def holds_private_key(path: str) -> bool:
+    """Report whether a file of the internal TLS material holds a private key.
+
+    Args:
+        path: the file's path.
+
+    Returns:
+        `True` for a PEM key and for every keystore except the CA-only `truststore.p12`.
+    """
+    name = path.rsplit("/", 1)[-1]
+    return name.endswith(".key") or (name.endswith(".p12") and name != "truststore.p12")
+
+
+def tls_file_problems(directory_uid: str, files: list[tuple[str, int, str]]) -> list[str]:
+    """Name every file of the internal TLS material whose owner or mode is wrong.
+
+    A PEM key belongs to the service user that owns the directory, because PostgreSQL and
+    ``lib/pq`` accept a group-readable key only from root inside the container; a key or
+    keystore admits at most its owner's write and its group's read; nothing is writable beyond
+    its owner.
+
+    Args:
+        directory_uid: the numeric owner of :data:`INTERNAL_TLS_DIR`.
+        files: ``(uid, mode, path)`` of every regular file in it.
+
+    Returns:
+        One problem per offending file; empty when every file conforms.
+    """
+    problems = []
+    for uid, mode, path in files:
+        if holds_private_key(path) and mode & KEY_FORBIDDEN_BITS:
+            problems.append(f"{path}: mode {mode:04o} exposes a private key; at most 0640")
+        elif mode & SHARED_WRITE_BITS:
+            problems.append(f"{path}: mode {mode:04o} lets others than its owner write it")
+        if path.endswith(".key") and uid != directory_uid:
+            problems.append(
+                f"{path}: owned by uid {uid}, not by the service user {directory_uid} "
+                "that owns the directory"
+            )
+    return problems
+
+
+def check_internal_tls_file_modes(ctx: Context) -> str:
+    """Every private key of the internal TLS material is readable only by its holder.
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming how many files were checked.
+
+    Raises:
+        Skip: when no host access is configured, or the runner has no ``--sudo``.
+        CheckFailed: when the directory is missing or a file's owner or mode is wrong.
+    """
+    if not ctx.runner.sudo:
+        raise Skip(f"{INTERNAL_TLS_DIR} holds private keys readable by root only; pass --sudo")
+    directory_uid = None
+    files: list[tuple[str, int, str]] = []
+    for line in ctx.runner.run(TLS_FILE_SCAN).splitlines():
+        kind, uid, mode, path = line.split(" ", 3)
+        if kind == "d" and path.rstrip("/") == INTERNAL_TLS_DIR:
+            directory_uid = uid
+        elif kind == "f":
+            files.append((uid, int(mode, 8), path))
+    if directory_uid is None or not files:
+        raise CheckFailed(f"no internal TLS material in {INTERNAL_TLS_DIR}")
+    problems = tls_file_problems(directory_uid, files)
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    keys = sum(1 for _, _, path in files if holds_private_key(path))
+    return (
+        f"{len(files)} files in {INTERNAL_TLS_DIR}, {keys} of them key material, "
+        "with their holder's owner and mode"
+    )
+
+
+def check_prometheus_web_tls(ctx: Context) -> str:
+    """Prometheus serves the release's mutual-TLS half of its web configuration.
+
+    The secret web configuration is the release's ``web-tls.yml`` followed by
+    ``basic_auth_users`` (REQ-SEC-093). Only a one-word verdict leaves the host.
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming the two files that agree.
+
+    Raises:
+        Skip: when no host access is configured, or the runner has no ``--sudo``.
+        CheckFailed: when a file is missing, the basic-auth user is absent, or the TLS half
+            differs from the release's.
+    """
+    if not ctx.runner.sudo:
+        raise Skip(f"{PROMETHEUS_WEB_CONFIG} is readable by its holder only; pass --sudo")
+    verdict = ctx.runner.run(PROMETHEUS_WEB_TLS_COMPARE).strip()
+    if verdict == "same":
+        return f"{PROMETHEUS_WEB_CONFIG} opens with the release's {PROMETHEUS_WEB_TLS}"
+    reasons = {
+        "missing": f"{PROMETHEUS_WEB_CONFIG} or {PROMETHEUS_WEB_TLS} is missing",
+        "no-auth": (
+            f"{PROMETHEUS_WEB_CONFIG} names no basic_auth_users, so a client leaf alone "
+            "reaches Prometheus's admin API"
+        ),
+        "differs": (
+            f"the part of {PROMETHEUS_WEB_CONFIG} before basic_auth_users is not the release's "
+            f"{PROMETHEUS_WEB_TLS}; re-assemble it (monitoring/README.md, step 1)"
+        ),
+    }
+    raise CheckFailed(reasons.get(verdict, f"the comparison answered {verdict!r}"))
+
+
 def check_container_metrics(ctx: Context) -> str:
     """The container metric series the alert rules read are present and populated.
 
@@ -1274,8 +1501,7 @@ def check_container_metrics(ctx: Context) -> str:
     """
     missing = []
     for series in REQUIRED_CONTAINER_SERIES:
-        payload = _promql(ctx, f"count({series})")
-        results = payload.get("data", {}).get("result", [])
+        results = _promql(ctx, f"count({series})")
         if not results:
             missing.append(series)
             continue
@@ -1307,8 +1533,7 @@ def check_log_streams(ctx: Context) -> str:
         Skip: when no host access is configured.
         CheckFailed: when Loki has ingested nothing in the recent window.
     """
-    payload = _promql(ctx, "sum(rate(loki_distributor_lines_received_total[5m]))")
-    results = payload.get("data", {}).get("result", [])
+    results = _promql(ctx, "sum(rate(loki_distributor_lines_received_total[5m]))")
     if not results:
         raise CheckFailed(
             "loki_distributor_lines_received_total has no samples - either Loki is not being "
@@ -1364,8 +1589,7 @@ def check_trace_pipeline(ctx: Context) -> str:
             "so the pipeline has nothing to carry"
         )
 
-    payload = _promql(ctx, "sum(otelcol_receiver_accepted_spans_total)")
-    results = payload.get("data", {}).get("result", [])
+    results = _promql(ctx, "sum(otelcol_receiver_accepted_spans_total)")
     if not results:
         raise CheckFailed(
             "otelcol_receiver_accepted_spans_total has no samples at all while tracing is ON - "
@@ -1451,10 +1675,17 @@ BAKED_INTO_UNITS = {
     "BASETOOL_KEYCLOAK_KEYSTORE_HOST_PATH": "Volume=",
     "BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH": "Volume=",
     "BASETOOL_TRUSTSTORE_HOST_PATH": "Volume=",
+    "BASETOOL_INTERNAL_TLS_HOST_DIR": "Volume=",
     "BASETOOL_REDIS_SESSION_ACL_HOST_PATH": "Volume=",
     "BASETOOL_REDIS_SHARED_ACL_HOST_PATH": "Volume=",
-    "BASETOOL_UPSTREAM_CA_HOST_PATH": "Volume=",
-    "BASETOOL_GRAFANA_UPSTREAM_CERT_HOST_PATH": "Volume=",
+}
+
+# Variables nothing reads any more, with what took their place (ADR-0439).
+RETIRED_ENV = {
+    "EDGE_TRUSTED_PROXY": "the edge sees each client's own address in the host network namespace",
+    "EDGE_GRAFANA_UPSTREAM_VERIFY": "the edge always verifies Grafana against the internal CA",
+    "BASETOOL_UPSTREAM_CA_HOST_PATH": "the edge mounts /etc/basetool/secrets/tls/ca.crt",
+    "BASETOOL_GRAFANA_UPSTREAM_CERT_HOST_PATH": "the edge verifies Grafana against the internal CA",
 }
 
 
@@ -1596,7 +1827,7 @@ def check_env_reaches_the_units(ctx: Context) -> str:
     """A value set in the host `.env` must actually be in the units, or be absent from both.
 
     Quadlet does not interpolate the ``.env``, so each :data:`BAKED_INTO_UNITS` value set there
-    must appear in a unit or a systemd drop-in.
+    must appear in a unit or a systemd drop-in, and no :data:`RETIRED_ENV` variable may be set.
 
     Args:
         ctx: the run context.
@@ -1606,9 +1837,10 @@ def check_env_reaches_the_units(ctx: Context) -> str:
 
     Raises:
         Skip: when no host access is configured, or the host carries no `.env`.
-        CheckFailed: when the `.env` sets a value that neither the unit nor a drop-in carries.
+        CheckFailed: when the `.env` sets a value that neither the unit nor a drop-in carries, or
+            a variable nothing reads any more.
     """
-    wanted = "|".join(sorted(BAKED_INTO_UNITS))
+    wanted = "|".join(sorted(BAKED_INTO_UNITS.keys() | RETIRED_ENV.keys()))
     env_raw = ctx.runner.run(
         f"grep -E '^({wanted})=' /etc/basetool/basetool.env 2>/dev/null || true"
     )
@@ -1634,7 +1866,13 @@ def check_env_reaches_the_units(ctx: Context) -> str:
     if not units.strip():
         raise Skip("no Quadlet units found under /etc/containers/systemd or any home directory")
 
-    problems, good = [], []
+    problems = [
+        f"{var} is set in .env but nothing reads it any more: {successor} (ADR-0439). Remove "
+        f"the line."
+        for var, successor in sorted(RETIRED_ENV.items())
+        if var in env
+    ]
+    good = []
     for var, directive in sorted(BAKED_INTO_UNITS.items()):
         value = env.get(var, "")
         if not value:
@@ -1656,68 +1894,380 @@ def check_env_reaches_the_units(ctx: Context) -> str:
     return f"{len(good)} override(s) reach the units: {', '.join(good)}"
 
 
-def check_edge_not_directly_reachable(ctx: Context) -> str:
-    """The edge's own port must be reachable from nothing but the front end (ADR-0187).
+def _nft_rules(objects: Sequence[dict], chain: str) -> list[list[dict]]:
+    """The statements of each rule of one chain of ``nft --json`` output, in rule order.
 
-    Probes ports 8080 and 8443 from the host on each global address; the edge trusts the PROXY
-    header, so it must publish on loopback only.
+    Args:
+        objects: the ``nftables`` array.
+        chain: the chain's name.
+
+    Returns:
+        One statement list per rule.
+    """
+    return [
+        item["rule"].get("expr", [])
+        for item in objects
+        if isinstance(item.get("rule"), dict) and item["rule"].get("chain") == chain
+    ]
+
+
+def _nft_equalities(statements: Sequence[dict]) -> list[tuple[object, object]]:
+    """The ``(left, right)`` of every ``==`` match of one rule.
+
+    Args:
+        statements: the rule's statements.
+
+    Returns:
+        The pairs, in statement order.
+    """
+    return [
+        (statement["match"].get("left"), statement["match"].get("right"))
+        for statement in statements
+        if isinstance(statement.get("match"), dict) and statement["match"].get("op") == "=="
+    ]
+
+
+def _accepts_replies_only(statements: Sequence[dict]) -> bool:
+    """Whether one rule matches only conntrack states that belong to an existing connection.
+
+    Args:
+        statements: the rule's statements.
+
+    Returns:
+        True when the rule carries a positive ``ct state`` match on ``established`` and/or
+        ``related`` alone, so it cannot admit a new connection.
+    """
+    for statement in statements:
+        match = statement.get("match")
+        if not isinstance(match, dict) or match.get("left") != {"ct": {"key": "state"}}:
+            continue
+        right = match.get("right")
+        states = set(right) if isinstance(right, list) else {right}
+        return match.get("op") in {"==", "in"} and states <= REPLY_STATES
+    return False
+
+
+def nft_redirects(objects: Sequence[dict], chain: str) -> set[tuple[str, int, int]]:
+    """Every port redirect one chain makes.
+
+    Args:
+        objects: the ``nftables`` array.
+        chain: the chain's name.
+
+    Returns:
+        ``(protocol, matched destination port, redirect target port)`` per redirecting rule.
+    """
+    found: set[tuple[str, int, int]] = set()
+    for statements in _nft_rules(objects, chain):
+        target = next(
+            (s["redirect"].get("port") for s in statements if isinstance(s.get("redirect"), dict)),
+            None,
+        )
+        for left, right in _nft_equalities(statements):
+            payload = left.get("payload", {}) if isinstance(left, dict) else {}
+            if (
+                payload.get("field") == "dport"
+                and isinstance(right, int)
+                and isinstance(target, int)
+            ):
+                found.add((str(payload.get("protocol")), right, target))
+    return found
+
+
+def nft_egress_uids(objects: Sequence[dict]) -> set[int]:
+    """The socket owners the egress chain sends through ``edge_only``.
+
+    Args:
+        objects: the ``nftables`` array.
+
+    Returns:
+        Each host uid a ``meta skuid`` match jumps to ``edge_only`` for.
+    """
+    uids: set[int] = set()
+    for statements in _nft_rules(objects, "edge_egress"):
+        if not any(s.get("jump", {}).get("target") == "edge_only" for s in statements):
+            continue
+        uids.update(
+            right
+            for left, right in _nft_equalities(statements)
+            if left == {"meta": {"key": "skuid"}} and isinstance(right, int)
+        )
+    return uids
+
+
+def nft_egress_allowances(objects: Sequence[dict]) -> tuple[set[int], int]:
+    """What ``edge_only`` accepts besides replies to connections it already has.
+
+    Args:
+        objects: the ``nftables`` array.
+
+    Returns:
+        The loopback TCP ports it accepts new connections to, and how many other accepting rules
+        it holds.
+    """
+    ports: set[int] = set()
+    others = 0
+    loopback = [
+        ({"meta": {"key": "oifname"}}, "lo"),
+        ({"payload": {"protocol": "ip", "field": "daddr"}}, "127.0.0.1"),
+    ]
+    for statements in _nft_rules(objects, "edge_only"):
+        if not any("accept" in statement for statement in statements):
+            continue
+        if _accepts_replies_only(statements):
+            continue
+        equalities = _nft_equalities(statements)
+        if not all(pair in equalities for pair in loopback):
+            others += 1
+            continue
+        for left, right in equalities:
+            if left == {"payload": {"protocol": "tcp", "field": "dport"}}:
+                values = right.get("set", []) if isinstance(right, dict) else [right]
+                ports.update(value for value in values if isinstance(value, int))
+    return ports, others
+
+
+def nft_ends_in_counted_reject(objects: Sequence[dict]) -> bool:
+    """Whether ``edge_only`` ends in the reject its refused-packet counter counts.
+
+    Args:
+        objects: the ``nftables`` array.
+
+    Returns:
+        True when the chain's last rule both counts into ``edge_egress_refused`` and rejects.
+    """
+    rules = _nft_rules(objects, "edge_only")
+    if not rules:
+        return False
+    last = rules[-1]
+    return any(s.get("counter") == "edge_egress_refused" for s in last) and any(
+        "reject" in s for s in last
+    )
+
+
+def _redirect_text(redirects: Iterable[tuple[str, int, int]]) -> str:
+    """Spell redirects the way the ADR does.
+
+    Args:
+        redirects: ``(protocol, public port, edge port)`` triples.
+
+    Returns:
+        ``80/tcp -> 8080, ...`` in a stable order.
+    """
+    return ", ".join(f"{public}/{proto} -> {edge}" for proto, public, edge in sorted(redirects))
+
+
+def edge_firewall_problems(objects: Sequence[dict], edge_uids: set[int]) -> list[str]:
+    """Compare the loaded ``inet basetool_edge`` table with what ADR-0439 requires.
+
+    Args:
+        objects: the table's ``nftables`` array.
+        edge_uids: the host uids the edge's processes run as.
+
+    Returns:
+        One sentence per difference, empty when the table is as required.
+    """
+    problems = []
+    for chain in EDGE_REDIRECT_CHAINS:
+        found = nft_redirects(objects, chain)
+        if found != EDGE_REDIRECTS:
+            problems.append(
+                f"{chain} redirects {_redirect_text(found) or 'nothing'}, "
+                f"not {_redirect_text(EDGE_REDIRECTS)}"
+            )
+    limited = nft_egress_uids(objects)
+    if not edge_uids:
+        problems.append("no edge process runs, so the egress limit cannot be matched to one")
+    elif limited != edge_uids:
+        problems.append(
+            f"edge_egress limits the sockets of uid {sorted(limited) or 'none'}, but the edge "
+            f"runs as host uid {sorted(edge_uids)}"
+        )
+    ports, others = nft_egress_allowances(objects)
+    wanted = {EDGE_HEALTH_PORT, *EDGE_UPSTREAMS.values()}
+    if ports != wanted:
+        problems.append(
+            f"edge_only admits loopback ports {sorted(ports) or 'none'}, not {sorted(wanted)}"
+        )
+    if others:
+        problems.append(f"edge_only holds {others} further accepting rule(s)")
+    if not nft_ends_in_counted_reject(objects):
+        problems.append(
+            "edge_only does not end in its counted reject, so a refused connection falls through "
+            "to the output policy's accept"
+        )
+    return problems
+
+
+def _edge_host_uids(ctx: Context) -> set[int]:
+    """Read the host uids the edge container's processes run as.
 
     Args:
         ctx: the run context.
 
     Returns:
-        A summary naming the addresses that were tried and refused.
+        The uids, empty when the edge runs no process.
+    """
+    out = ctx.runner.run(f"{ctx.runner.container_cli} top edge huser 2>/dev/null || true")
+    return {int(line.strip()) for line in out.splitlines()[1:] if line.strip().isdigit()}
+
+
+def check_edge_firewall(ctx: Context) -> str:
+    """The kernel redirects 80 and 443 to the edge and holds the edge to its upstreams.
+
+    Reads the ``inet basetool_edge`` table (ADR-0439, REQ-SEC-093) and firewalld's input chain,
+    which must admit the redirected traffic ahead of its zones.
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming the redirects and the limited uid.
 
     Raises:
-        Skip: when no host access is configured, or the edge does not publish on loopback at all.
-        CheckFailed: when the edge answers on an address other than loopback.
+        Skip: when no host access is configured, or the runner has no ``--sudo``.
+        CheckFailed: when the table is missing or differs, or firewalld would drop the redirect.
     """
-    published = ctx.runner.run(
-        f"{ctx.runner.container_cli} inspect edge "
-        "--format '{{json .NetworkSettings.Ports}}' 2>/dev/null || echo ''"
-    ).strip()
-    if not published or "127.0.0.1" not in published:
-        raise Skip(
-            "the edge does not publish on loopback, so there is no front end in front of it "
-            "(ADR-0187 not in effect on this host)"
-        )
-
-    addrs = ctx.runner.run("ip -o addr show scope global | awk '{print $4}' | cut -d/ -f1").split()
-    if not addrs:
-        raise Skip("the host reports no global address to probe from")
-
-    reachable = []
-    for addr in addrs:
-        target = f"[{addr}]" if ":" in addr else addr
-        for port in ("8080", "8443"):
-            code = (
-                ctx.runner.run(
-                    f"curl -s -o /dev/null --connect-timeout 4 --max-time 6 "
-                    f"http://{target}:{port}/ >/dev/null 2>&1; echo $?"
-                )
-                .strip()
-                .splitlines()[-1]
-                .strip()
-            )
-            if code not in ("7", "28"):
-                reachable.append(f"{target}:{port} -> connected (curl exit {code})")
-
-    if reachable:
+    if not ctx.runner.sudo:
+        raise Skip("nft lists the ruleset to root only; pass --sudo")
+    raw = ctx.runner.run(EDGE_TABLE_LIST).strip()
+    if raw == "MISSING":
         raise CheckFailed(
-            "the edge answers on a routable address, so the PROXY header it trusts can be forged: "
-            + "; ".join(reachable)
-            + ". It must publish on loopback only (ADR-0187)."
+            "the kernel holds no inet basetool_edge table: 80 and 443 reach nothing and the edge's "
+            "egress is unlimited. Start basetool-edge-firewall.service (role tag edge)."
         )
+    try:
+        objects = json.loads(raw)["nftables"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise CheckFailed("nft printed no JSON for inet basetool_edge") from exc
+    edge_uids = _edge_host_uids(ctx)
+    problems = edge_firewall_problems(objects, edge_uids)
+    if "ct status dnat accept" not in ctx.runner.run(FIREWALLD_INPUT_LIST):
+        problems.append(
+            "firewalld's filter_INPUT does not accept redirected traffic ahead of its zones, so "
+            "it refuses 80 and 443 (StrictForwardPorts must stay off)"
+        )
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return (
+        f"{_redirect_text(EDGE_REDIRECTS)} in both directions; uid {min(edge_uids)} may "
+        f"reach loopback {sorted({EDGE_HEALTH_PORT, *EDGE_UPSTREAMS.values()})} only"
+    )
 
-    return f"refused on {len(addrs)} global address(es), on both 8080 and 8443"
+
+def published_mappings(ps_output: str) -> dict[str, list[tuple[str, int]]]:
+    """Parse ``podman ps --format '{{.Names}}|{{.Ports}}'`` into each container's host bindings.
+
+    Args:
+        ps_output: one ``name|ports`` line per container.
+
+    Returns:
+        ``(host address, host port)`` per published mapping, keyed by container; a port that is
+        only exposed binds nothing on the host and is left out.
+    """
+    mappings: dict[str, list[tuple[str, int]]] = {}
+    for line in ps_output.splitlines():
+        if "|" not in line:
+            continue
+        name, ports = line.split("|", 1)
+        bound = mappings.setdefault(name.strip(), [])
+        for entry in ports.split(","):
+            match = PUBLISHED_MAPPING.match(entry.strip())
+            if match:
+                bound.append((match["host"], int(match["port"])))
+    return mappings
+
+
+def check_edge_host_network(ctx: Context) -> str:
+    """The edge serves from the host's network namespace and every other port stays on loopback.
+
+    Under ADR-0439 the edge binds the host's addresses itself, so it sees each client's own
+    address, and reaches its upstreams on the loopback ports they publish.
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming the upstream publishes.
+
+    Raises:
+        Skip: when no host access is configured.
+        CheckFailed: when the edge is not on the host network, an upstream does not publish its
+            loopback port, or any container publishes on a routable address.
+    """
+    cli = ctx.runner.container_cli
+    mode = ctx.runner.run(
+        f"{cli} inspect edge --format '{{{{.HostConfig.NetworkMode}}}}' 2>/dev/null || echo absent"
+    ).strip()
+    mappings = published_mappings(
+        ctx.runner.run(f'{cli} ps --format "{{{{.Names}}}}|{{{{.Ports}}}}"')
+    )
+    problems = []
+    if mode != "host":
+        problems.append(f"the edge runs in network mode {mode!r}, not in the host's namespace")
+    for name, port in EDGE_UPSTREAMS.items():
+        if ("127.0.0.1", port) not in mappings.get(name, []):
+            problems.append(f"{name} does not publish 127.0.0.1:{port}, where the edge reaches it")
+    for name, bound in sorted(mappings.items()):
+        routable = sorted(f"{host}:{port}" for host, port in bound if host not in LOOPBACK_HOSTS)
+        if routable:
+            problems.append(f"{name} publishes on a routable address: {', '.join(routable)}")
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return (
+        "the edge serves from the host network; "
+        + ", ".join(f"{name} on 127.0.0.1:{port}" for name, port in EDGE_UPSTREAMS.items())
+        + "; nothing else publishes off loopback"
+    )
+
+
+def check_fail2ban_bans_through_nftables(ctx: Context) -> str:
+    """fail2ban bans in its own nftables table, ahead of firewalld's zones.
+
+    firewalld admits the redirected 80 and 443 before its zones, so a firewalld rich rule would not
+    keep a banned source from the edge (REQ-OPS-053).
+
+    Args:
+        ctx: the run context.
+
+    Returns:
+        A summary naming the two actions.
+
+    Raises:
+        Skip: when no host access is configured.
+        CheckFailed: when the jail names another action or the firewalld actions are installed.
+    """
+    jail = ctx.runner.run(f"cat {FAIL2BAN_JAIL} 2>/dev/null || true", privileged=False)
+    seen = {}
+    section = ""
+    for raw in jail.splitlines():
+        line = raw.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+            continue
+        key, sep, value = line.partition("=")
+        if section == "DEFAULT" and sep and key.strip() in FAIL2BAN_ACTIONS:
+            seen[key.strip()] = value.strip()
+    problems = [
+        f"{key} is {seen.get(key, 'unset')!r}, not {wanted!r}"
+        for key, wanted in FAIL2BAN_ACTIONS.items()
+        if seen.get(key) != wanted
+    ]
+    installed = ctx.runner.run(
+        "rpm -q fail2ban-firewalld >/dev/null 2>&1 && echo installed || echo absent",
+        privileged=False,
+    ).strip()
+    if installed != "absent":
+        problems.append("fail2ban-firewalld is installed and sets firewalld actions in jail.d")
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return f"{FAIL2BAN_JAIL} bans through {' and '.join(FAIL2BAN_ACTIONS.values())}"
 
 
 HOST_EXPORTERS = {
-    "node-exporter": ("node_exporter_build_info", "http://127.0.0.1:9100/metrics"),
-    "alloy": ("alloy_build_info", "http://127.0.0.1:12345/metrics"),
+    "node-exporter": "node_exporter_build_info",
+    "alloy": "alloy_build_info",
 }
-
-PODMAN_EXPORTER_METRICS = "http://127.0.0.1:9882/metrics"
 
 # podman's short image id, the form the exporter's ``id`` label carries.
 PODMAN_SHORT_ID_LENGTH = 12
@@ -1763,7 +2313,8 @@ def check_host_exporter_versions(ctx: Context) -> str:
     """The host-native node_exporter and Alloy run the versions the compose file pins.
 
     Both are host packages; ``docker-compose.monitoring.yml`` is the one place their version is
-    chosen.
+    chosen. Each serves its metrics only to Prometheus's client certificate (REQ-SEC-093), so the
+    build info is read from Prometheus.
 
     Args:
         ctx: the run context.
@@ -1776,30 +2327,31 @@ def check_host_exporter_versions(ctx: Context) -> str:
         CheckFailed: when a component's version differs from the pin, or cannot be read at all.
     """
     problems, good = [], []
-    for service, (metric, url) in sorted(HOST_EXPORTERS.items()):
+    for service, metric in sorted(HOST_EXPORTERS.items()):
         pinned = _compose_pinned_version(service)
         if not pinned:
             problems.append(f"{service}: no image pin found in docker-compose.monitoring.yml")
             continue
-        line = ctx.runner.run(
-            f"curl -s --max-time 5 {url} 2>/dev/null | grep '^{metric}' | head -n 1 || true"
+        running = sorted(
+            {
+                str(sample.get("metric", {}).get("version", "")).removeprefix("v")
+                for sample in _promql(ctx, metric)
+            }
+            - {""}
         )
-        match = re.search(r'[{,]version="v?([^"]+)"', line)
-        if not match:
+        if not running:
             problems.append(
-                f"{service}: {metric} not readable from {url} -- the component is down or not "
-                "exporting its build info, so its version says nothing"
+                f"{service}: Prometheus holds no {metric} -- the component is down, not scraped or "
+                "not exporting its build info, so its version says nothing"
             )
-            continue
-        running = match.group(1)
-        if running != pinned:
+        elif running != [pinned]:
             problems.append(
-                f"{service} runs {running}, the compose pin is {pinned} -- update the host package "
-                "(a tested maintenance) or the pin, so the configuration the release ships matches "
-                "the process that reads it"
+                f"{service} runs {', '.join(running)}, the compose pin is {pinned} -- update the "
+                "host package (a tested maintenance) or the pin, so the configuration the release "
+                "ships matches the process that reads it"
             )
         else:
-            good.append(f"{service}={running}")
+            good.append(f"{service}={pinned}")
     if problems:
         raise CheckFailed("; ".join(problems))
     return "host packages match the compose pins: " + ", ".join(good)
@@ -1810,7 +2362,8 @@ def check_podman_exporter_images_current(ctx: Context) -> str:
 
     The exporter re-reads the image list on each podman image event (ADR-0403). An exporter that
     cannot read the service user's event log keeps the list it read at start, so the images a
-    deploy pulled never appear in it.
+    deploy pulled never appear in it. The exporter serves only Prometheus's client certificate
+    (REQ-SEC-093), so its image series are read from Prometheus.
 
     Args:
         ctx: the run context.
@@ -1829,19 +2382,14 @@ def check_podman_exporter_images_current(ctx: Context) -> str:
     if not in_use:
         raise Skip("no container runs, so no image is in use")
 
-    exported = set(
-        re.findall(
-            r'[{,]id="([0-9a-f]+)"',
-            ctx.runner.run(
-                f"curl -s --max-time 5 {PODMAN_EXPORTER_METRICS} 2>/dev/null "
-                "| grep '^podman_image_info' || true"
-            ),
-        )
-    )
+    exported = {
+        str(sample.get("metric", {}).get("id", ""))[:PODMAN_SHORT_ID_LENGTH]
+        for sample in _promql(ctx, "podman_image_info")
+    } - {""}
     if not exported:
         raise CheckFailed(
-            f"no podman_image_info series at {PODMAN_EXPORTER_METRICS} -- the podman exporter is "
-            "down or reports no images, so its image list says nothing"
+            "Prometheus holds no podman_image_info series -- the podman exporter is down, not "
+            "scraped or reports no images, so its image list says nothing"
         )
 
     missing = sorted(in_use - exported)
@@ -2176,16 +2724,21 @@ CHECKS: tuple[Check, ...] = (
     Check("log-streams", "REQ-OBS-005", True, check_log_streams),
     Check("trace-pipeline", "REQ-OBS-009 / REQ-OBS-019", True, check_trace_pipeline),
     Check("rate-limit-active", "REQ-SEC-023", False, check_rate_limit_active),
+    Check("edge-host-network", "REQ-SEC-093 / ADR-0439", True, check_edge_host_network),
+    Check("edge-firewall", "REQ-SEC-093 / ADR-0439", True, check_edge_firewall),
     Check(
-        "edge-not-directly-reachable",
-        "ADR-0187 / REQ-SEC-023",
+        "fail2ban-bans-through-nftables",
+        "REQ-OPS-053 / ADR-0439",
         True,
-        check_edge_not_directly_reachable,
+        check_fail2ban_bans_through_nftables,
     ),
     Check("containers-unprivileged", "REQ-OPS-014 / ADR-0189", True, check_containers_unprivileged),
     Check("env-reaches-the-units", "REQ-OPS-004 / REQ-OPS-022", True, check_env_reaches_the_units),
     Check("pasta-maps-host-aliases", "REQ-OPS-022 / ADR-0196", True, check_pasta_maps_host_aliases),
     Check("containers-read-only", "REQ-OPS-014 / ADR-0190", True, check_containers_read_only),
+    Check("internal-ca-key-absent", "REQ-SEC-070", True, check_internal_ca_key_absent),
+    Check("internal-tls-file-modes", "REQ-SEC-070", True, check_internal_tls_file_modes),
+    Check("prometheus-web-tls", "REQ-SEC-093", True, check_prometheus_web_tls),
     Check("host-exporter-versions", "REQ-OBS-005 / OPS-SEC-06", True, check_host_exporter_versions),
     Check(
         "podman-exporter-images-current",

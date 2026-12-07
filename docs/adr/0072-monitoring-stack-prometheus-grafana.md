@@ -1,6 +1,8 @@
 # ADR-0072 — Monitoring stack: Prometheus + Grafana + Loki + Tempo + Alloy on an isolated monitoring plane
 
-- **Status:** Accepted
+- **Status:** Accepted — the cleartext carve-out inside the monitoring networks is **superseded by
+  [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)**
+  (every monitoring hop is mutual TLS 1.3)
 - **Date:** 2026-07-02
 - **Deciders:** @greluc
 - **Related:** epic [#936](https://github.com/krt-profit/basetool/issues/936) (approved plan of record) · spec `REQ-OBS-005..008` ([`observability.md`](../specs/observability.md)) · amends the `REQ-SEC-014` HTTPS-only posture ([`security-and-access.md`](../specs/security-and-access.md), wording change ships with the Phase-2 PR) · follow-up [#937](https://github.com/krt-profit/basetool/issues/937) (host re-tuning) · builds on ADR-0049 (config bundle), ADR-0056 (backups)

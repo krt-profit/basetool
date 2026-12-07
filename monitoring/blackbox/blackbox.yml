@@ -14,35 +14,77 @@ modules:
       tls_config:
         insecure_skip_verify: false
 
+  # An internal hop is HTTP/2 over mutual TLS 1.3; the probe presents the exporter's own leaf
+  # (REQ-SEC-093).
   https_internal:
     prober: http
     timeout: 10s
     http:
-      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+      valid_http_versions: ["HTTP/2.0"]
       valid_status_codes: [200, 302, 303, 401, 403]
       method: GET
       follow_redirects: false
       fail_if_ssl: false
-      fail_if_not_ssl: false
+      fail_if_not_ssl: true
       preferred_ip_protocol: "ip4"
       ip_protocol_fallback: false
+      enable_http2: true
       tls_config:
-        ca_file: /etc/blackbox/certs/basetool-ca.crt
+        ca_file: /etc/tls/ca.crt
+        cert_file: /etc/tls/tls.crt
+        key_file: /etc/tls/tls.key
+        min_version: TLS13
 
-  https_internal_insecure:
+  # A public client on TLS 1.3 gets HTTP/2 and the announcement of HTTP/3 on 443 (REQ-SEC-093).
+  https_public_h2_tls13:
     prober: http
     timeout: 10s
     http:
-      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
-      valid_status_codes: [200, 302, 303, 401, 403]
+      valid_http_versions: ["HTTP/2.0"]
+      valid_status_codes: [200, 302, 307]
       method: GET
       follow_redirects: false
-      fail_if_ssl: false
-      fail_if_not_ssl: false
+      fail_if_not_ssl: true
+      fail_if_header_not_matches:
+        - header: Alt-Svc
+          regexp: '^h3=":443"; ma=86400$'
       preferred_ip_protocol: "ip4"
       ip_protocol_fallback: false
+      enable_http2: true
       tls_config:
-        insecure_skip_verify: true
+        min_version: TLS13
+
+  # An external client limited to HTTP/1.1 and TLS 1.2 is still served (REQ-SEC-093).
+  https_public_h1_tls12:
+    prober: http
+    timeout: 10s
+    http:
+      valid_http_versions: ["HTTP/1.1"]
+      valid_status_codes: [200, 302, 307]
+      method: GET
+      follow_redirects: false
+      fail_if_not_ssl: true
+      preferred_ip_protocol: "ip4"
+      ip_protocol_fallback: false
+      enable_http2: false
+      tls_config:
+        min_version: TLS12
+        max_version: TLS12
+
+  # Succeeds only when the edge completes a TLS 1.0 or 1.1 handshake, which it must refuse.
+  https_public_tls_legacy:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: []
+      method: GET
+      follow_redirects: false
+      preferred_ip_protocol: "ip4"
+      ip_protocol_fallback: false
+      enable_http2: false
+      tls_config:
+        min_version: TLS10
+        max_version: TLS11
 
   http_2xx_or_401:
     prober: http

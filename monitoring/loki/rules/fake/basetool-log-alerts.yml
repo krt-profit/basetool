@@ -55,8 +55,8 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Keycloak could not load the backend truststore; the Discord account-existence precheck fails open"
-          description: "The Keycloak SPI logged at start that it cannot read KRT_BACKEND_TRUSTSTORE_PATH, so every first-login account-existence precheck fails its TLS handshake and lets the login through (REQ-SEC-022). The line is written once per Keycloak start, so the alert fires for 30 minutes after such a start. Check that keycloak.container mounts /etc/basetool/secrets/tls/truststore.p12 at /run/secrets/internal-truststore.p12 and that the file exists and opens with INTERNAL_TLS_TRUSTSTORE_PASSWORD (else SERVER_SSL_KEY_STORE_PASSWORD), then restart keycloak."
+          summary: "Keycloak could not load the backend truststore or its client keystore; the Discord account-existence precheck fails open"
+          description: "The Keycloak SPI logged at start that it cannot read KRT_BACKEND_TRUSTSTORE_PATH or KRT_CLIENT_KEYSTORE_PATH, so every first-login account-existence precheck fails its TLS handshake and lets the login through (REQ-SEC-022, REQ-SEC-093). The line is written once per Keycloak start, so the alert fires for 30 minutes after such a start. Check that keycloak.container mounts /etc/basetool/secrets/tls/truststore.p12 at /run/secrets/internal-truststore.p12 and Keycloak's keystore at /run/secrets/keystore.p12, that the truststore opens with INTERNAL_TLS_TRUSTSTORE_PASSWORD (else SERVER_SSL_KEY_STORE_PASSWORD) and the keystore with SERVER_SSL_KEY_STORE_PASSWORD, then restart keycloak."
 
       - alert: KeycloakAccountExistenceProbeFailing
         expr: 'sum(count_over_time({app="keycloak"} |= "Account-existence probe could not reach the backend" [1h])) > 0'
@@ -67,6 +67,15 @@ groups:
           summary: "Keycloak's Discord account-existence precheck could not reach the backend; it failed open"
           description: "A Discord first login ran the account-existence precheck and could not complete it (the line names the cause, e.g. SSLHandshakeException / PKIX path building failed, a timeout or a refused connection), so the login went through unchecked (REQ-SEC-022). A PKIX failure means the truststore loaded but does not trust the backend's leaf: compare /etc/basetool/secrets/tls/truststore.p12 with the CA that signed backend.p12. A timeout or refusal during a backend restart is transient."
 
+      - alert: InternalClientCertificateRefused
+        expr: 'sum by (app) (count_over_time({app=~"backend|frontend|ingest"} |= "Refused an internal client certificate" [10m])) > 0'
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A port of {{ $labels.app }} refused a client certificate of the internal CA"
+          description: "{{ $labels.app }} ended a TLS handshake whose client leaf the internal CA issued but whose service the port does not admit (REQ-SEC-093, ADR-0439); the log line names that service. Either a caller presents the wrong leaf after a mint or a mount change, or the holder of a valid leaf reaches a port that service never calls. Compare the named service with the port's allow-list and the caller's mounted leaf; treat a caller nothing explains as a compromised key, and re-mint."
+
       - alert: FrontendKeycloakBackchannelFailing
         expr: 'sum(count_over_time({app="frontend"} |~ "PrematureCloseException" != "R:backend" != "//backend:" [10m])) > 10'
         for: 5m
@@ -74,7 +83,7 @@ groups:
           severity: warning
         annotations:
           summary: "Frontend->Keycloak token backchannel failing (PrematureClose)"
-          description: "The frontend logs a sustained rate of PrematureCloseException against the Keycloak token endpoint — refresh grants are being lost and logins may fail. 2026-07-22 pattern: a transient L4 fault on the public hairpin stalled token POST bodies; the edge reaped each attempt after ~60s. Check the hairpin path (the public name's host-gateway alias, ADR-0196, the haproxy front end and the edge; conntrack) and frontend re-auth rates."
+          description: "The frontend logs a sustained rate of PrematureCloseException against the Keycloak token endpoint — refresh grants are being lost and logins may fail. 2026-07-22 pattern: a transient L4 fault on the public hairpin stalled token POST bodies; the edge reaped each attempt after ~60s. Check the hairpin path (the public name's host-gateway alias, ADR-0196, the kernel redirect to the edge and the edge; conntrack) and frontend re-auth rates."
 
       - alert: HealthContributorHanging
         expr: 'sum by (app) (count_over_time({app=~"backend|frontend"} |~ "Health contributor .+ took" [10m])) > 0'

@@ -24,6 +24,8 @@ x-backend-watch: &backend-watch
       - action: rebuild
         path: ./technical-support
       - action: rebuild
+        path: ./tls-support
+      - action: rebuild
         path: ./build.gradle.kts
       - action: rebuild
         path: ./gradle/libs.versions.toml
@@ -37,6 +39,8 @@ x-frontend-watch: &frontend-watch
         path: ./frontend/build.gradle.kts
       - action: rebuild
         path: ./technical-support
+      - action: rebuild
+        path: ./tls-support
       - action: rebuild
         path: ./build-logic/src/main/kotlin/de/greluc/krt/profit/basetool/conventions/GenerateWireRecords.kt
       - action: rebuild
@@ -63,6 +67,8 @@ x-ingest-watch: &ingest-watch
         path: ./ingest/build.gradle.kts
       - action: rebuild
         path: ./technical-support
+      - action: rebuild
+        path: ./tls-support
       - action: rebuild
         path: ./build.gradle.kts
       - action: rebuild

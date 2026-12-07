@@ -2,8 +2,8 @@
 """Assert that the Loki alerts keyed on a fixed log wording still match that wording.
 
 Each alert in :data:`SIGNATURES` lists log lines it must fire on and must stay silent on
-(REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, and Keycloak and acme
-lines recorded verbatim from production. An alert in :data:`CLEARED_BY` also lists the lines its
+(REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, Keycloak and acme
+lines recorded verbatim from production, and application lines in their Logstash encoder's shape. An alert in :data:`CLEARED_BY` also lists the lines its
 ``unless`` leg must match, and :data:`WRITTEN_BY` names the repository file that must write a
 recorded line verbatim. The line filters are applied in pipeline order, with Python's ``re``
 standing in for RE2. After a Temurin or lego bump or a change of the logging code, re-record the
@@ -55,8 +55,9 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
             (
                 "2026-11-13 09:06:49,400 traceId=, parentId=, spanId=, sampled= WARN  "
                 "[de.greluc.krt.profit.basetool.keycloak.spi.gate.BackendTrustSupport] (build-7) Failed to load "
-                "the backend truststore; the Discord account-existence precheck will fail open until it is "
-                "fixed.: java.nio.file.NoSuchFileException: /run/secrets/backend-truststore.p12"
+                "the backend truststore or the client keystore (Stores[truststore=/run/secrets/internal-truststore.p12, "
+                "keystore=/run/secrets/keystore.p12]); the Discord account-existence precheck will fail open until "
+                "they are fixed.: java.nio.file.NoSuchFileException: /run/secrets/internal-truststore.p12"
             ),
         ],
         [
@@ -82,8 +83,26 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
             (
                 "2026-11-13 09:06:49,400 traceId=, parentId=, spanId=, sampled= WARN  "
                 "[de.greluc.krt.profit.basetool.keycloak.spi.gate.BackendTrustSupport] (build-7) Failed to load "
-                "the backend truststore; the Discord account-existence precheck will fail open until it is "
-                "fixed.: java.nio.file.NoSuchFileException: /run/secrets/backend-truststore.p12"
+                "the backend truststore or the client keystore (Stores[truststore=/run/secrets/internal-truststore.p12, "
+                "keystore=/run/secrets/keystore.p12]); the Discord account-existence precheck will fail open until "
+                "they are fixed.: java.nio.file.NoSuchFileException: /run/secrets/internal-truststore.p12"
+            ),
+        ],
+    ),
+    "InternalClientCertificateRefused": (
+        [
+            (
+                '{"@timestamp":"2026-12-06T21:30:00.000Z","@version":"1","message":"Refused an '
+                'internal client certificate: service grafana is not admitted","logger_name":'
+                '"de.greluc.krt.profit.basetool.tls.ServiceAllowListTrustManager","thread_name":'
+                '"https-jsse-nio-11271-exec-3","level":"WARN","level_value":30000}'
+            ),
+        ],
+        [
+            (
+                '{"@timestamp":"2026-12-06T21:30:00.000Z","@version":"1","message":"Handshake '
+                'failed","logger_name":"org.apache.tomcat.util.net.NioEndpoint","thread_name":'
+                '"https-jsse-nio-11271-exec-3","level":"DEBUG","level_value":10000}'
             ),
         ],
     ),
@@ -117,6 +136,9 @@ CLEARED_BY: dict[str, list[str]] = {
 WRITTEN_BY: dict[str, str] = {
     "acme: run/renew failed, will retry on the next pass": "docker/acme/publish-loop.sh",
     "acme: run/renew succeeded": "docker/acme/publish-loop.sh",
+    "Refused an internal client certificate: service {} is not admitted": (
+        "tls-support/src/main/java/de/greluc/krt/profit/basetool/tls/ServiceAllowListTrustManager.java"
+    ),
 }
 
 FILTER = re.compile(r'(\|~|\|=|!~|!=)\s*"((?:[^"\\]|\\.)*)"')

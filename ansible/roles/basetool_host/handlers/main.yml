@@ -1,9 +1,10 @@
 ---
-- name: Reload haproxy
+- name: Reload the edge firewall
   ansible.builtin.systemd_service:
-    name: haproxy
+    name: basetool-edge-firewall.service
     state: reloaded
-  when: basetool_host_haproxy_active | default(false) | bool
+    daemon_reload: true
+  when: not ansible_check_mode
 
 - name: Apply the SELinux labels
   ansible.builtin.command:

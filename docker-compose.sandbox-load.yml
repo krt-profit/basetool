@@ -9,7 +9,7 @@ services:
       MONITORING_SCRAPE_USER: sandbox-scrape
       MONITORING_SCRAPE_PASSWORD: sandbox-scrape-pw-do-not-use-in-prod
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://localhost:11271/actuator/health/readiness || exit 1"]
+      test: ["CMD", "/app/healthcheck", "https://localhost:11271/actuator/health/readiness"]
 
   frontend-dev:
     environment:
@@ -29,4 +29,4 @@ services:
       APP_EXCHANGE_STORE_TOTALBYTES: ${SANDBOX_LOAD_TOTAL_BYTES:-134217728}
       APP_EXCHANGE_STORE_IDEMPOTENCYTTL: ${SANDBOX_LOAD_IDEMPOTENCY_TTL:-PT1H}
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://localhost:11272/actuator/health/readiness || exit 1"]
+      test: ["CMD", "/app/healthcheck", "https://localhost:11272/actuator/health/readiness"]

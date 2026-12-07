@@ -31,6 +31,7 @@ import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
@@ -61,26 +62,33 @@ public class RedisClientConfig {
   /**
    * Provides the connection factory, which replaces Spring Boot's auto-configured one.
    *
-   * @param redis {@code spring.data.redis.*}: the server, the user, the timeouts and the pool size
+   * @param redis {@code spring.data.redis.*}: the server, the user, the timeouts, the pool size and
+   *     the TLS bundle
    * @param clientResources the Lettuce client resources, with their metrics and tracing
+   * @param sslBundles the configured SSL bundles, among them the one {@code redis} names
    * @return the factory
    */
   @Bean
   public @NotNull LettuceConnectionFactory redisConnectionFactory(
-      @NotNull DataRedisProperties redis, @NotNull ClientResources clientResources) {
-    return connectionFactory(redis, clientResources);
+      @NotNull DataRedisProperties redis,
+      @NotNull ClientResources clientResources,
+      @NotNull SslBundles sslBundles) {
+    return connectionFactory(redis, clientResources, sslBundles);
   }
 
   /**
    * Builds an unstarted connection factory to a standalone Redis.
    *
-   * @param redis the server, the user, the timeouts and the pool size; a blank username or password
-   *     is left unset, a missing timeout is {@link #DEFAULT_TIMEOUT}
+   * @param redis the server, the user, the timeouts, the pool size and the TLS settings; a blank
+   *     username or password is left unset, a missing timeout is {@link #DEFAULT_TIMEOUT}
    * @param clientResources the Lettuce client resources
+   * @param sslBundles the SSL bundles {@code spring.data.redis.ssl.bundle} is resolved against
    * @return the factory
    */
   static @NotNull LettuceConnectionFactory connectionFactory(
-      @NotNull DataRedisProperties redis, @NotNull ClientResources clientResources) {
+      @NotNull DataRedisProperties redis,
+      @NotNull ClientResources clientResources,
+      @NotNull SslBundles sslBundles) {
     RedisStandaloneConfiguration server =
         new RedisStandaloneConfiguration(redis.getHost(), redis.getPort());
     server.setDatabase(redis.getDatabase());
@@ -93,21 +101,20 @@ public class RedisClientConfig {
     Duration commandTimeout = Objects.requireNonNullElse(redis.getTimeout(), DEFAULT_TIMEOUT);
     Duration connectTimeout =
         Objects.requireNonNullElse(redis.getConnectTimeout(), DEFAULT_TIMEOUT);
-    ClientOptions options =
+    ClientOptions.Builder options =
         ClientOptions.builder()
             .autoReconnect(false)
             .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
             .timeoutOptions(TimeoutOptions.enabled())
-            .socketOptions(SocketOptions.builder().connectTimeout(connectTimeout).build())
-            .build();
-    LettucePoolingClientConfiguration client =
+            .socketOptions(SocketOptions.builder().connectTimeout(connectTimeout).build());
+    LettucePoolingClientConfiguration.LettucePoolingClientConfigurationBuilder client =
         LettucePoolingClientConfiguration.builder()
             .poolConfig(pool(redis.getLettuce().getPool()))
             .clientResources(clientResources)
-            .clientOptions(options)
-            .commandTimeout(commandTimeout)
-            .build();
-    LettuceConnectionFactory factory = new DiscardableConnectionFactory(server, client);
+            .commandTimeout(commandTimeout);
+    RedisTls.apply(redis.getSsl(), sslBundles, client, options);
+    client.clientOptions(options.build());
+    LettuceConnectionFactory factory = new DiscardableConnectionFactory(server, client.build());
     factory.setShareNativeConnection(false);
     return factory;
   }

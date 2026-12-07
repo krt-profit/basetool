@@ -9,7 +9,8 @@ delivered and operated is [`docs/deployment.md`](../docs/deployment.md).
 > Images, unit files and configuration bundles reach the host by `REQ-OPS-001`'s **pull-only** path,
 > driven by `deploy.sh` on a timer. This role installs packages, creates the accounts and the
 > subuid range, lays out and owns the directories, sets SELinux contexts, configures Podman, the
-> firewall, fail2ban, the haproxy front end and the host half of the monitoring plane, and installs
+> firewall, fail2ban, the kernel redirect of 80/443 to the edge with the edge's egress limit and
+> the host half of the monitoring plane, and installs
 > the operational scripts and their timers. **It must never grow into a second delivery path**: it
 > ships no image, no Quadlet unit of the stack and no configuration bundle, and it is never
 > scheduled on the host. That boundary is the load-bearing half of ADR-0188.
@@ -41,24 +42,24 @@ The task files themselves carry the measurements behind each step. This README c
 | `10-packages.yml` | `packages` | podman, passt, netavark, aardvark-dns, crun, skopeo, restic, rclone, acl, rsync, firewalld, SELinux tooling; asserts the Podman floor; removes cockpit and refuses a host still listening on 9090 |
 | `15-cosign.yml` | `packages`, `cosign` | the upstream cosign binary, checked against the sha256 pinned in `defaults/main.yml` |
 | `20-user.yml` | `user` | the service user `basetool`, its subuid/subgid range, lingering |
-| `22-deploy-user.yml` | `user`, `deploy` | the `deploy` account and the sudoers bridge to `basetool` (the podman sub-commands in `basetool_host_deploy_podman_subcommands`, `systemctl --user *`, `systemctl restart alloy.service`) — and proves it works. The list is exactly what the `rt_*` seam and the four deploy-account scripts run; `scripts/check-deploy-podman-allowlist.py` (repo-lint) fails when a script starts using another sub-command or an entry goes unused. `podman run` and `exec` are on it, so `deploy` can still run any code **as `basetool`**; it cannot become root |
+| `22-deploy-user.yml` | `user`, `deploy` | the `deploy` account and the sudoers bridge to `basetool` (the podman sub-commands in `basetool_host_deploy_podman_subcommands`, `systemctl --user *`, `systemctl restart alloy.service`) — and proves it works. The list is exactly what the `rt_*` seam and the four deploy-account scripts run; `scripts/check-deploy-podman-allowlist.py` (repo-lint) fails when a script starts using another sub-command or an entry goes unused. `podman unshare` is admitted only as `unshare --rootless-netns /usr/bin/curl`, the backup's mutual-TLS snapshot request to Prometheus. `podman run` and `exec` are on it, so `deploy` can still run any code **as `basetool`**; it cannot become root |
 | `23-admin-access.yml` | `access` | the operator's admin account (`basetool_host_admin_user`) with exactly the inventory's keys, `wheel` + `adm` + `systemd-journal`, sudo **with its password** plus a password-free read grant (`basetool_host_admin_read_podman_subcommands` as `basetool`, `sshd -T`, `fail2ban-client status`), the auditd watches on the SSH config and both `~/.ssh`; with `basetool_host_ssh_lock_root: true` also `00-basetool-access.conf` (`PermitRootLogin no`, `AllowUsers`), checked with `sshd -T` before the reload, root's keys emptied and `basetool_host_retired_admin_users` removed (REQ-OPS-052) |
 | `30-directories.yml` | `directories` | the roots `/etc/basetool`, `/etc/basetool/redis` (the two Redis ACL files, root-owned and outside every container-writable directory), `/var/lib/basetool`, `/var/log/basetool` and `/var/cache/basetool`, the release tree `/opt/basetool`, `/var/lib/basetool/deploy`, `/etc/basetool/deploy`, the setgid `/etc/basetool/env.d`, the backup staging tree, the unit delivery directory `/etc/containers/systemd/users/<uid>`, every data directory at its **translated** owner |
-| `25-scripts.yml` | `scripts` | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`, `lib/container-runtime.sh`, `lib/common.sh`, the four `lib/deploy-*.sh`, `lib/restic-repo.sh`, `render-env-d.py`, `env_file.py`, `host_companions.py` with its inventory `host-companions.json`, `render-redis-acl.py`, `mint-internal-tls.sh` (root-owned, `0755`) and the two Redis ACL rules templates `redis-session-users.acl.tmpl` and `redis-shared-users.acl.tmpl` (`0644`), and removes the files it no longer installs (`redis-users.acl.tmpl`); the four `basetool-*` units and timers with their shared sandbox drop-in `10-deploy-account-sandbox.conf` (`basetool_host_deploy_account_units`) and the templated `20-service-user.conf`, which orders each after `user@<basetool uid>.service` so its sandbox sees `basetool`'s runtime, logrotate, the lock tmpfiles; timers **enabled, not started** |
+| `25-scripts.yml` | `scripts` | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh`, `lib/container-runtime.sh`, `lib/common.sh`, the four `lib/deploy-*.sh`, `lib/restic-repo.sh`, `render-env-d.py`, `env_file.py`, `host_companions.py` with its inventory `host-companions.json`, `render-redis-acl.py` (root-owned, `0755`) and the two Redis ACL rules templates `redis-session-users.acl.tmpl` and `redis-shared-users.acl.tmpl` (`0644`), and removes the files it no longer installs (`redis-users.acl.tmpl`, and `mint-internal-tls.sh`, because the internal CA is minted on the owner's workstation only, ADR-0439); the four `basetool-*` units and timers with their shared sandbox drop-in `10-deploy-account-sandbox.conf` (`basetool_host_deploy_account_units`) and the templated `20-service-user.conf`, which orders each after `user@<basetool uid>.service` so its sandbox sees `basetool`'s runtime, logrotate, the lock tmpfiles; timers **enabled, not started** |
 | `40-selinux.yml` | `selinux` | `container_file_t` on the data tree, `bin_t` on the scripts, `restorecon -RF` |
-| `27-observability.yml` | `observability`, `monitoring` | node_exporter, alloy (enabled, not started), prometheus-podman-exporter as a user unit of `basetool`, persistent journald bounded to 31 days and 4G (REQ-OBS-010), log-source permissions for alloy, the cgroup and certificate-expiry collectors and their timers (started) |
+| `27-observability.yml` | `observability`, `monitoring` | node_exporter, alloy (enabled, not started), prometheus-podman-exporter as a user unit of `basetool`, persistent journald bounded to 31 days and 4G (REQ-OBS-010), log-source permissions for alloy, the cgroup, certificate-expiry and edge-firewall collectors and their timers (started) |
 | `45-updates.yml` | `updates` | `dnf-automatic` for **security advisories only**, the container runtime excluded, never rebooting; its timer moved to 07:00 (started); an `ExecStopPost=` that records each run and `basetool-host-updates-metrics.service`, which re-reads `needs-restarting -r` at boot (REQ-OPS-032) |
 | `50-podman.yml` | `podman` | the drop-in `~basetool/.config/containers/containers.conf.d/50-basetool.conf` (the pasta `--map-guest-addr` pair, ADR-0196), the drop-in `60-events.conf` (podman's events in a file `basetool` can read, asserted through `podman info`; a change restarts the podman exporter, ADR-0403) and no main `~basetool/.config/containers/containers.conf`, which Podman 6 would read instead of the vendor one; the public-name alias drop-ins, the optional JVM truststore drop-in |
 | `60-hardening.yml` | `hardening` | an OpenSCAP scan against `cis_server_l1` with the tailoring in `defaults/main.yml`; remediation only with `basetool_host_hardening_remediate: true`; removes and refuses a sudo `logfile` (REQ-OPS-016) |
-| `65-firewall.yml` | `firewall` | firewalld default-deny (SSH, plus the front end's ports), `cockpit` and `dhcpv6-client` closed, forwarding off, loopback trusted; the kernel network sysctls in `/etc/sysctl.d/90-basetool-network.conf` (no redirects on `all`, `default` and every interface by glob, so a NIC renamed during boot keeps them; `rp_filter`, martians logged), read back for every physical interface and asserted (ADR-0402); fail2ban's `sshd` and `recidive` jails from `fail2ban-server`, `-firewalld` and `-systemd`, removing the `fail2ban` meta package, `fail2ban-sendmail` and the `exim` they pulled in (REQ-OPS-053) |
-| `70-frontend.yml` | `frontend` | haproxy on 80/443 forwarding to the edge's loopback ports with PROXY protocol v2 (ADR-0187); **enabled, not started** |
+| `65-firewall.yml` | `firewall` | firewalld default-deny (SSH only; 80/443 reach the edge through `70-edge.yml`'s redirect, which firewalld admits ahead of its zones), `cockpit` and `dhcpv6-client` closed, forwarding off, loopback trusted; the kernel network sysctls in `/etc/sysctl.d/90-basetool-network.conf` (no redirects on `all`, `default` and every interface by glob, so a NIC renamed during boot keeps them; `rp_filter`, martians logged), read back for every physical interface and asserted (ADR-0402); fail2ban's `sshd` and `recidive` jails from `fail2ban-server` and `-systemd`, banning through `nftables-multiport` / `nftables-allports` in fail2ban's own table ahead of firewalld, removing `fail2ban-firewalld`, the `fail2ban` meta package, `fail2ban-sendmail` and the `exim` they pulled in (REQ-OPS-053) |
+| `70-edge.yml` | `edge` | the `inet basetool_edge` nftables table and the `basetool-edge-firewall.service` that loads it before the network: 80/tcp → 8080, 443/tcp+udp → 8443 for traffic from outside and from the host, and an egress limit that lets the edge's sockets reach only its health listener and the four loopback upstreams; asserts firewalld admits redirected traffic and opens none of the edge's own ports; removes haproxy, its configuration and the `http_port_t` labels it needed; reads the table back (REQ-SEC-093, ADR-0439) |
 
 It deliberately does **not** write any secret: `basetool.env`, the keystore, `realm-export.json`, the two
 rendered Redis ACL files, the GHCR pull token (it only warns if `deploy` cannot read it), `backup.env` and
 `rclone.conf`, and the monitoring secrets and certificates are operator-provided — see
 [`docs/deployment.md` → *Secrets and host-only files*](../docs/deployment.md#secrets-and-host-only-files).
-Nor does it start the first deploy or haproxy: both are the operator's decision, and haproxy has
-nothing to forward to before the stack exists.
+Nor does it start the first deploy: that is the operator's decision. Until the edge runs, the
+redirected 80 and 443 refuse every connection.
 
 ## Before the role: the machine has to exist and let you in
 
@@ -115,8 +116,8 @@ ansible-playbook site.yml --limit production --tags deploy,scripts --check --dif
 ansible-playbook site.yml --limit production --tags deploy,scripts
 ```
 
-`--tags observability` does the same for the two collectors, `--tags updates` for the security-update
-setup, `--tags epel` after a minor upgrade of the host, `--tags podman` for the alias and events drop-ins,
+`--tags observability` does the same for the collectors, `--tags edge` for the redirect and the
+edge's egress limit, `--tags updates` for the security-update setup, `--tags epel` after a minor upgrade of the host, `--tags podman` for the alias and events drop-ins,
 `--tags cosign` after a cosign pin bump. Each task file that needs the service user's uid looks it
 up itself, so a tag-limited run does not depend on a skipped file.
 
@@ -169,7 +170,7 @@ are not in this public repository.
 |---|---|
 | `basetool_host_public_name_aliases` | **Required on every rootless host, production included** ([ADR-0196](../docs/adr/0196-a-rootless-host-aliases-its-own-public-names-to-the-container-gateway.md)). A container cannot reach the host through its own public address, so each public name a container dials — the frontend, ingest and grafana hosts — is aliased to `host-gateway`. `backend` is on the list for the OIDC issuer it resolves at startup, not for any vhost of its own. The first entry must match `BASETOOL_KEYCLOAK_HOST_ALIAS` in the host `basetool.env`. Empty removes the drop-ins, so a hand-written one does not survive the next run: put it here. |
 | `basetool_host_public_name_aliases_v6` | the same names on the host's own public IPv6 address (Podman 6, ADR-0196 Amendment 3), for `blackbox-exporter` only |
-| `basetool_host_edge_trusted_proxies` | the edge's five pinned addresses (default in `defaults/main.yml`); must equal the pins `scripts/generate-quadlet.py` writes into `edge.container` — the generator refuses a mismatch — and `EDGE_TRUSTED_PROXY` in `basetool.env` must name the same five |
+| `basetool_host_edge_redirects`, `basetool_host_edge_health_port`, `basetool_host_edge_upstream_ports` | the defaults match the edge's listeners and the upstreams' loopback publishes in the generated units; change them only together with those. `basetool_host_edge_container_uid` must stay the edge image's uid, from which the role derives the host uid the egress limit names |
 | `basetool_host_jvm_truststore_path` | only where the edge holds a privately signed certificate (testing); production sets nothing |
 | `basetool_host_admin_user`, `basetool_host_admin_authorized_keys` | **Required.** The operator's login and its public keys; the role installs exactly these keys and no others |
 | `basetool_host_ssh_lock_root` | `false` until the two-phase lockout above; then `true`, with `ansible_user` set to the admin account |
@@ -206,8 +207,9 @@ limit is simply never applied — so the role also reads the shipped `podman-sys
 confirms `Memory=` is documented there.
 
 Beyond that it refuses: a host that is not EL 10 or not on cgroup v2, SELinux not loaded, a web
-console still listening on 9090, a trusted front-end address given as a prefix or wildcard (or the
-retired singular variable), a sudoers bridge that
+console still listening on 9090, an inventory that still sets a variable of the retired haproxy
+front end, a firewalld that would drop the redirected ports (`StrictForwardPorts=yes`) or a zone that
+opens the edge's own ports, a kernel table that does not read back as written, a sudoers bridge that
 parses but does not actually grant, an alloy that is up but cannot read the logs it ships, and a
 fail2ban running without its jail. `/usr/bin/pesto` is no longer required — it was, while the
 migration depended on the pasta forwarder.
@@ -217,7 +219,8 @@ migration depended on the pasta forwarder.
 Not "the playbook ran cleanly". A host is accepted when
 [`scripts/check-conformance.py`](../scripts/check-conformance.py) is green against it — with
 `client-address-visible` the one that matters, because every other check can pass while the edge has
-quietly become a single bucket for the entire internet.
+quietly become a single bucket for the entire internet, and `edge-firewall`, which reads the
+redirect and the egress limit out of the kernel.
 
 ```bash
 python scripts/check-conformance.py --ssh greluc@<host> --sudo

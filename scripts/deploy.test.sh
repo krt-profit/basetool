@@ -987,6 +987,54 @@ scenario_monitoring_reload_self_heals_on_noop() {
   rm -rf "${tmp}"
 }
 
+scenario_monitoring_tls_web_config_reload() {
+  echo "Scenario: a changed monitoring/tls or alertmanager tree restarts exactly the units that mount it"
+  local tmp rc=0 svc
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  seed_monitoring_units
+  for svc in blackbox-exporter redis-session-exporter; do
+    printf '[Container]\nContainerName=%s\nImage=placeholder\nVolume=/opt/basetool/monitoring/tls/web-scraped.yml:/etc/tls/web.yml:ro\n' \
+      "${svc}" >"${T_UNIT_DIR}/${svc}.container"
+  done
+  printf '[Container]\nContainerName=alertmanager\nImage=placeholder\n' >"${T_UNIT_DIR}/alertmanager.container"
+  mkdir -p "${T_COMPOSE_DIR}/monitoring/blackbox" "${T_COMPOSE_DIR}/monitoring/tls" \
+    "${T_COMPOSE_DIR}/monitoring/alertmanager"
+  echo "same" >"${T_COMPOSE_DIR}/monitoring/blackbox/blackbox.yml"
+  echo "  client_allowed_sans: [prometheus]" >"${T_COMPOSE_DIR}/monitoring/tls/web-scraped.yml"
+  echo "  client_allowed_sans: [prometheus]" >"${T_COMPOSE_DIR}/monitoring/alertmanager/web.yml"
+  mkdir -p "${T_STATE_DIR}/monitoring-reload/blackbox-exporter-tls" \
+    "${T_STATE_DIR}/monitoring-reload/redis-session-exporter-tls" \
+    "${T_STATE_DIR}/monitoring-reload/alertmanager"
+  cp -R "${T_COMPOSE_DIR}/monitoring/blackbox" "${T_STATE_DIR}/monitoring-reload/blackbox-exporter"
+  for svc in blackbox-exporter redis-session-exporter; do
+    echo "  client_allowed_sans: [prometheus, grafana]" \
+      >"${T_STATE_DIR}/monitoring-reload/${svc}-tls/web-scraped.yml"
+  done
+  echo "  client_allowed_sans: [prometheus, grafana]" \
+    >"${T_STATE_DIR}/monitoring-reload/alertmanager/web.yml"
+  write_marker "${MARKER}"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" "BASETOOL_MONITORING_ENABLED=true" || rc=$?
+  assert_exit 0 "$rc" "the tick with a narrowed web configuration exits 0"
+  assert_docker "systemctl --user restart blackbox-exporter.service" \
+    "blackbox restarts for its changed TLS web configuration"
+  assert_docker "systemctl --user restart redis-session-exporter.service" \
+    "the Redis exporter restarts for its changed TLS web configuration"
+  assert_docker "systemctl --user restart alertmanager.service" \
+    "Alertmanager restarts for its changed web configuration"
+  assert_no_docker "restart loki.service" "loki mounts no monitoring/tls file and is left alone"
+  assert_contains "monitoring: tls config differs from the last applied snapshot → recreating redis-session-exporter" \
+    "the log names the tree and the unit"
+  rc=0
+  : >"${T_DOCKER_LOG}"
+  run_deploy -- "${fake[@]}" "BASETOOL_MONITORING_ENABLED=true" || rc=$?
+  assert_exit 0 "$rc" "the next tick exits 0"
+  assert_no_docker "restart redis-session-exporter.service" "the next tick finds the snapshot current"
+  assert_no_docker "restart alertmanager.service" "the next tick leaves Alertmanager alone"
+  rm -rf "${tmp}"
+}
+
 scenario_monitoring_compose_def_applied_on_noop() {
   echo "Scenario: converged no-op, monitoring enabled, config converged → plain up -d still reconciles compose-def drift"
   local tmp rc=0
@@ -1486,6 +1534,7 @@ scenario_monitoring_config_reload
 scenario_monitoring_reload_no_drift
 scenario_monitoring_stamps_the_alertmanager_template
 scenario_monitoring_reload_self_heals_on_noop
+scenario_monitoring_tls_web_config_reload
 scenario_monitoring_compose_def_applied_on_noop
 scenario_monitoring_reconcile_disabled_when_running
 scenario_monitoring_flag_read_from_env_file
@@ -2438,6 +2487,26 @@ scenario_podman_changed_acme_loop_restarts_acme() {
   assert_exit 0 "$rc" "acme loop: a release with the same loop deploys"
   assert_excludes "docker/acme differs" "acme loop: an unchanged loop is not reported"
   assert_count '^systemctl --user stop .*acme\.service' 0 "acme loop: an unchanged loop does not stop acme"
+  rm -rf "${tmp}"
+}
+
+scenario_podman_changed_keycloak_tree_restarts_keycloak() {
+  echo "Scenario: a release whose only change for keycloak is its mounted docker/keycloak tree restarts keycloak"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  env_d_host "${tmp}"
+  mkdir -p "${T_COMPOSE_DIR}/docker/keycloak" "${ENV_D_BUNDLE}/docker/keycloak"
+  echo "OLD" >"${T_COMPOSE_DIR}/docker/keycloak/quarkus.properties"
+  echo "NEW tracing tls" >"${ENV_D_BUNDLE}/docker/keycloak/quarkus.properties"
+  run_deploy -- "${ENV_D_RUN[@]}" "FAKE_REMOTE_CONFIG=$(hexdig c0ff8)" || rc=$?
+  assert_exit 0 "$rc" "keycloak tree: the release deploys"
+  assert_file_says "${T_COMPOSE_DIR}/docker/keycloak/quarkus.properties" "NEW tracing tls" \
+    "keycloak tree: the release's Quarkus properties reach the host"
+  assert_contains "docker/keycloak differs from the one it replaces → keycloak is re-defined and restarts with this apply" \
+    "keycloak tree: the log names the changed tree"
+  assert_contains "unit definitions [keycloak]" "keycloak tree: keycloak counts as re-defined, and nothing else does"
+  assert_count '^systemctl --user stop .*keycloak\.service' 1 "keycloak tree: keycloak is stopped in the restart window"
+  assert_docker "systemctl --user start keycloak.service" "keycloak tree: ...and started again on the new tree"
   rm -rf "${tmp}"
 }
 
@@ -3863,6 +3932,7 @@ scenario_podman_env_d_only_change_restarts_the_unit
 scenario_podman_env_d_change_is_rolled_back_with_the_config_tree
 scenario_podman_unset_required_variable_stops_nothing
 scenario_podman_changed_acme_loop_restarts_acme
+scenario_podman_changed_keycloak_tree_restarts_keycloak
 scenario_podman_acme_loop_is_rolled_back_with_the_config_tree
 scenario_podman_acme_is_part_of_the_stack
 scenario_podman_keystore_checked_where_the_unit_mounts_it

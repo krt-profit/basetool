@@ -6,6 +6,11 @@ export MSYS2_ARG_CONV_EXCL='/CN='
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EDGE_DIR="${REPO_ROOT}/docker/edge"
 IMAGE="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(nginx\/nginx-unprivileged:[^[:space:]]*\).*/\1/p' "${REPO_ROOT}/docker-compose.yml" | head -1)"
+# The request and handshake client; its openssl can still offer TLS 1.1 for the refusal check.
+CLIENT_IMAGE="debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+# Fedora's curl speaks HTTP/3 through ngtcp2. Debian's uses OpenSSL's QUIC client, which can send a
+# request referencing QPACK entries it never sends, so the request stalls.
+H3_CLIENT_IMAGE="fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
 [[ -n "${IMAGE}" ]] \
   || {
     echo "FAIL: no nginx-unprivileged image in docker-compose.yml - the edge service changed"
@@ -21,28 +26,25 @@ command -v openssl >/dev/null || {
   exit 1
 }
 
+fail() {
+  echo "FAIL: $*"
+  exit 1
+}
+
 mapfile -t EDGE_VARS < <(
   # shellcheck disable=SC2016
   grep -rhoE '\$\{EDGE_HOST_[A-Z_]+\}' "${EDGE_DIR}" | tr -d '${}' | sort -u
 )
-((${#EDGE_VARS[@]} > 0)) || {
-  echo "FAIL: no \${EDGE_HOST_*} reference under ${EDGE_DIR} — are the vhost templates still templates?"
-  exit 1
-}
+((${#EDGE_VARS[@]} > 0)) || fail "no \${EDGE_HOST_*} reference under ${EDGE_DIR} — are the vhost templates still templates?"
 
 missing=()
 for v in "${EDGE_VARS[@]}"; do
   grep -qE "^[[:space:]]+${v}:" "${REPO_ROOT}/docker-compose.yml" || missing+=("${v}")
 done
-if ((${#missing[@]} > 0)); then
-  echo "FAIL: the edge templates use variables docker-compose.yml does not pass: ${missing[*]}"
-  exit 1
-fi
+((${#missing[@]} == 0)) || fail "the edge templates use variables docker-compose.yml does not pass: ${missing[*]}"
 
-grep -qE '^[[:space:]]+ACME_HOSTS:' "${REPO_ROOT}/docker-compose.yml" || {
-  echo "FAIL: docker-compose.yml no longer passes ACME_HOSTS to the acme service"
-  exit 1
-}
+grep -qE '^[[:space:]]+ACME_HOSTS:' "${REPO_ROOT}/docker-compose.yml" \
+  || fail "docker-compose.yml no longer passes ACME_HOSTS to the acme service"
 
 declare -A RENDER=()
 i=0
@@ -68,25 +70,45 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "==> minting throwaway certificates for ${#HOSTS[@]} hosts"
+mint_ca() {
+  local name="$1"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes -sha384 -days 1 \
+    -subj "/CN=${name}" -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' \
+    -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+    -keyout "${CERT_DIR}/${name}.key" -out "${CERT_DIR}/${name}.crt" >/dev/null 2>&1
+}
+
+mint_leaf() {
+  local ca="$1" name="$2" san="$3"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes -subj "/CN=${name%%-*}" \
+    -keyout "${CERT_DIR}/${name}.key" -out "${CERT_DIR}/${name}.csr" >/dev/null 2>&1
+  printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' \
+    'extendedKeyUsage=serverAuth,clientAuth' "subjectAltName=${san}" >"${CERT_DIR}/${name}.ext"
+  openssl x509 -req -in "${CERT_DIR}/${name}.csr" -CA "${CERT_DIR}/${ca}.crt" \
+    -CAkey "${CERT_DIR}/${ca}.key" -CAcreateserial -days 1 -sha384 \
+    -extfile "${CERT_DIR}/${name}.ext" -out "${CERT_DIR}/${name}.crt" >/dev/null 2>&1
+}
+
+echo "==> minting throwaway P-384 certificates for ${#HOSTS[@]} hosts and the internal hops"
 for h in "${HOSTS[@]}"; do
-  mkdir -p "${CERT_DIR}/${h}"
-  openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
-    -subj "/CN=${h}" \
-    -keyout "${CERT_DIR}/${h}/privkey.pem" \
-    -out "${CERT_DIR}/${h}/fullchain.pem" >/dev/null 2>&1
+  mkdir -p "${CERT_DIR}/vhosts/${h}"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes -days 1 \
+    -subj "/CN=${h}" -addext "subjectAltName=DNS:${h}" \
+    -keyout "${CERT_DIR}/vhosts/${h}/privkey.pem" \
+    -out "${CERT_DIR}/vhosts/${h}/fullchain.pem" >/dev/null 2>&1
 done
 
-cp "${CERT_DIR}/${HOSTS[0]}/fullchain.pem" "${CERT_DIR}/upstream-ca.crt"
-
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=grafana" \
-  -addext "subjectAltName=DNS:grafana" \
-  -keyout "${CERT_DIR}/grafana-upstream.key" -out "${CERT_DIR}/grafana-upstream.crt" >/dev/null 2>&1
-rm -f "${CERT_DIR}/grafana-upstream.key"
-
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=frontend" \
-  -addext "subjectAltName=DNS:frontend,DNS:keycloak,DNS:ingest,DNS:grafana" \
-  -keyout "${CERT_DIR}/rt-upstream.key" -out "${CERT_DIR}/rt-upstream.crt" >/dev/null 2>&1
+UPSTREAM_SANS='DNS:frontend,DNS:keycloak,DNS:ingest,DNS:grafana'
+mint_ca internal-ca
+mint_ca stranger-ca
+mint_leaf internal-ca edge 'DNS:edge,DNS:localhost,IP:127.0.0.1'
+mint_leaf internal-ca upstream "${UPSTREAM_SANS}"
+mint_leaf stranger-ca upstream-stranger "${UPSTREAM_SANS}"
+mkdir -p "${CERT_DIR}/tls"
+cp "${CERT_DIR}/edge.crt" "${CERT_DIR}/tls/tls.crt"
+cp "${CERT_DIR}/edge.key" "${CERT_DIR}/tls/tls.key"
+cp "${CERT_DIR}/internal-ca.crt" "${CERT_DIR}/tls/ca.crt"
+rm -f "${CERT_DIR}"/*-ca.key "${CERT_DIR}"/*.csr "${CERT_DIR}"/*.ext "${CERT_DIR}"/*.srl
 # The runtime check's containers run as the edge's uid 101, not as the user that minted the files.
 chmod -R a+rX "${CERT_DIR}"
 
@@ -98,11 +120,7 @@ NOFILE="$(awk '
   /^  [a-z0-9-]+:$/ { in_edge = ($0 == "  edge:") }
   in_edge && /^ *soft:/ { print $2; exit }
 ' "${REPO_ROOT}/docker-compose.yml")"
-[[ -n "${NOFILE}" ]] \
-  || {
-    echo "FAIL: the edge service declares no ulimits.nofile.soft"
-    exit 1
-  }
+[[ -n "${NOFILE}" ]] || fail "the edge service declares no ulimits.nofile.soft"
 
 mapfile -t EDGE_TMPFS < <(awk '
   /^  [a-z0-9-]+:$/ { in_edge = ($0 == "  edge:") }
@@ -110,19 +128,10 @@ mapfile -t EDGE_TMPFS < <(awk '
   in_edge && in_tmpfs && /^      - / { sub(/^      - /, ""); print; next }
   in_tmpfs && !/^      #/ { in_tmpfs = 0 }
 ' "${REPO_ROOT}/docker-compose.yml")
-((${#EDGE_TMPFS[@]} > 0)) \
-  || {
-    echo "FAIL: the edge service declares no tmpfs"
-    exit 1
-  }
+((${#EDGE_TMPFS[@]} > 0)) || fail "the edge service declares no tmpfs"
 
 ENV_ARGS=()
 for v in "${EDGE_VARS[@]}"; do ENV_ARGS+=(-e "${v}=${RENDER[${v}]}"); done
-
-fail() {
-  echo "FAIL: $*"
-  exit 1
-}
 
 # The non-comment lines of one file's section in an `nginx -T` dump.
 config_section() {
@@ -134,22 +143,20 @@ config_section() {
 }
 
 check_mode() {
-  local mode="$1" trusted="$2" grafana_verify="${3:-off}"
+  local mode="$1" admin_allow="$2"
   local out="${CERT_DIR}/${mode}-nginx-t.out"
   echo "==> validating the '${mode}' shape"
-
   docker run --rm --user 0:0 --network none \
-    "${ENV_ARGS[@]}" -e EDGE_RENDER_ONLY=1 -e EDGE_TRUSTED_PROXY="${trusted}" --ulimit "nofile=${NOFILE}:${NOFILE}" \
-    -e EDGE_GRAFANA_UPSTREAM_VERIFY="${grafana_verify}" \
+    "${ENV_ARGS[@]}" -e EDGE_RENDER_ONLY=1 -e EDGE_ADMIN_ALLOW="${admin_allow}" \
+    --ulimit "nofile=${NOFILE}:${NOFILE}" \
     -v "$(to_native "${EDGE_DIR}"):/edge:ro" \
     -v "$(to_native "${CERT_DIR}"):/certs:ro" \
     --entrypoint sh \
     "${IMAGE}" -c '
   set -eu
   cp -r /edge /etc/nginx/edge
-  cp -r /certs /etc/nginx/certs
-  mv /etc/nginx/certs/upstream-ca.crt /etc/nginx/upstream-ca.crt
-  mv /etc/nginx/certs/grafana-upstream.crt /etc/nginx/grafana-upstream.crt
+  cp -r /certs/vhosts /etc/nginx/certs
+  cp -r /certs/tls /etc/tls
   mkdir -p /var/www/acme /usr/share/nginx/html/maintenance /tmp/nginx
   : > /usr/share/nginx/html/maintenance/maintenance.html
   : > /usr/share/nginx/html/maintenance/maintenance.json
@@ -170,130 +177,60 @@ check_mode() {
 ' 2>&1 | tee "${out}"
 
   sed -n '1,/@@@CONFIG-DUMP@@@/p' "${out}" >"${CERT_DIR}/${mode}-warnings"
-  if grep -q '\[warn\]' "${CERT_DIR}/${mode}-warnings"; then
-    echo "FAIL: nginx -t emitted a warning (shown above). Fix it or state why it is acceptable."
-    exit 1
-  fi
+  grep -q '\[warn\]' "${CERT_DIR}/${mode}-warnings" \
+    && fail "nginx -t emitted a warning (shown above). Fix it or state why it is acceptable."
 
   for h in "${HOSTS[@]}"; do
-    grep -qF "server_name ${h};" "${out}" \
-      || {
-        echo "FAIL: ${h} is missing from the assembled configuration"
-        exit 1
-      }
+    grep -qF "server_name ${h};" "${out}" || fail "${h} is missing from the assembled configuration"
   done
 
   sed -n '/@@@RUNTIME@@@/,$p' "${out}" >"${CERT_DIR}/${mode}-runtime.out"
   if grep -qE '\[(warn|alert|emerg)\]' "${CERT_DIR}/${mode}-runtime.out"; then
-    echo "FAIL: the edge logged a warning or worse when it actually started:"
     grep -E '\[(warn|alert|emerg)\]' "${CERT_DIR}/${mode}-runtime.out" | sed 's/^/  /'
-    exit 1
+    fail "the edge logged a warning or worse when it actually started"
   fi
   grep -qF '@@@RELOAD-OK@@@' "${CERT_DIR}/${mode}-runtime.out" \
-    || {
-      echo "FAIL: ${mode}: reload.sh did not reload the running edge in place"
-      exit 1
-    }
+    || fail "${mode}: reload.sh did not reload the running edge in place"
 
   local dump="${CERT_DIR}/${mode}-directives"
   grep -vE '^[[:space:]]*#' "${out}" >"${dump}"
+  local config_dump="${CERT_DIR}/${mode}-config-dump"
+  sed -n '/@@@CONFIG-DUMP@@@/,/@@@RUNTIME@@@/p' "${out}" >"${config_dump}"
 
-  if [[ -n "${trusted}" ]]; then
-    grep -qE 'listen .*proxy_protocol' "${dump}" \
-      || {
-        echo "FAIL: ${mode}: no listener speaks proxy_protocol"
-        exit 1
-      }
-    local _tp
-    for _tp in ${trusted}; do
-      grep -qF "set_real_ip_from ${_tp};" "${dump}" \
-        || {
-          echo "FAIL: ${mode}: ${_tp} is not trusted - the client address is not restored from the header"
-          exit 1
-        }
-    done
-    [[ "$(grep -cF 'set_real_ip_from ' "${dump}")" == "$(wc -w <<<"${trusted}")" ]] \
-      || {
-        echo "FAIL: ${mode}: the rendered set_real_ip_from count does not match EDGE_TRUSTED_PROXY"
-        exit 1
-      }
-    grep -qF 'real_ip_header proxy_protocol;' "${dump}" \
-      || {
-        echo "FAIL: ${mode}: real_ip_header is not set to proxy_protocol"
-        exit 1
-      }
-  else
-    grep -qE 'listen .*proxy_protocol' "${dump}" \
-      && {
-        echo "FAIL: ${mode}: a listener speaks proxy_protocol with no front end configured"
-        exit 1
-      }
-    grep -qF 'set_real_ip_from' "${dump}" \
-      && {
-        echo "FAIL: ${mode}: a header is trusted with nothing in front of the edge"
-        exit 1
-      }
-  fi
+  grep -qE 'proxy_protocol|set_real_ip_from|real_ip_header' "${dump}" \
+    && fail "${mode}: the edge trusts a forwarded client address; it is the first hop (ADR-0439)"
+
+  check_transport "${mode}" "${dump}" "${config_dump}"
 
   local gz
   gz="$(grep -E '^[[:space:]]*gzip_types ' "${dump}" || true)"
-  [[ -n "${gz}" ]] || {
-    echo "FAIL: ${mode}: no gzip_types - the edge compresses text/html only"
-    exit 1
-  }
+  [[ -n "${gz}" ]] || fail "${mode}: no gzip_types - the edge compresses text/html only"
   local gz_list t
   gz_list="$(tr -s ' ;\t' '\n' <<<"${gz}")"
   for t in text/css text/javascript application/javascript application/json image/svg+xml; do
-    grep -qxF "${t}" <<<"${gz_list}" \
-      || {
-        echo "FAIL: ${mode}: gzip_types does not list ${t}"
-        exit 1
-      }
+    grep -qxF "${t}" <<<"${gz_list}" || fail "${mode}: gzip_types does not list ${t}"
   done
   grep -qxF 'text/event-stream' <<<"${gz_list}" \
-    && {
-      echo "FAIL: ${mode}: gzip_types lists text/event-stream - gzip would buffer the SSE streams"
-      exit 1
-    }
-  grep -qE '^[[:space:]]*gzip_vary on;' "${dump}" \
-    || {
-      echo "FAIL: ${mode}: gzip_vary is not on"
-      exit 1
-    }
+    && fail "${mode}: gzip_types lists text/event-stream - gzip would buffer the SSE streams"
+  grep -qE '^[[:space:]]*gzip_vary on;' "${dump}" || fail "${mode}: gzip_vary is not on"
 
   grep -qE '^[[:space:]]*access_log /dev/stdout krt_no_query;' "${dump}" \
-    || {
-      echo "FAIL: ${mode}: the access log does not use the query-free krt_no_query format"
-      exit 1
-    }
-  grep -E '^[[:space:]]*access_log ' "${dump}" | grep -vqE 'access_log (off|/dev/stdout krt_no_query);' \
-    && {
-      echo "FAIL: ${mode}: an access_log uses another format - it would log query strings"
-      exit 1
-    }
+    || fail "${mode}: the access log does not use the query-free krt_no_query format"
+  grep -vqE 'access_log (off|/dev/stdout krt_no_query);' <<<"$(grep -E '^[[:space:]]*access_log ' "${dump}")" \
+    && fail "${mode}: an access_log uses another format - it would log query strings"
   local fmt
   fmt="$(awk '/log_format krt_no_query/,/;$/' "${dump}")"
-  [[ -n "${fmt}" ]] || {
-    echo "FAIL: ${mode}: the krt_no_query log format is missing"
-    exit 1
-  }
+  [[ -n "${fmt}" ]] || fail "${mode}: the krt_no_query log format is missing"
   # shellcheck disable=SC2016
   grep -qE '\$(request|request_uri|args|query_string|http_referer)([^_a-z]|$)' <<<"${fmt}" \
-    && {
-      echo "FAIL: ${mode}: the krt_no_query format logs the query string or the raw referrer"
-      exit 1
-    }
-
-  local config_dump="${CERT_DIR}/${mode}-config-dump"
-  sed -n '/@@@CONFIG-DUMP@@@/,/@@@RUNTIME@@@/p' "${out}" >"${config_dump}"
+    && fail "${mode}: the krt_no_query format logs the query string or the raw referrer"
 
   grep -qE '^[[:space:]]*error_log stderr warn;' "${dump}" \
     || fail "${mode}: the error log does not go to stderr, the redaction filter's FIFO"
   [[ "$(grep -cE '^[[:space:]]*error_log ' "${dump}")" == 1 ]] \
     || fail "${mode}: a second error_log would write past the redaction filter"
 
-  config_section /etc/nginx/edge/nginx.conf "${config_dump}" \
-    | grep -qE '^[[:space:]]*client_max_body_size 1m;' \
+  grep -qE '^[[:space:]]*client_max_body_size 1m;' <<<"$(config_section /etc/nginx/edge/nginx.conf "${config_dump}")" \
     || fail "${mode}: the http-level body limit is not the 1m fallback"
   grep -qE '^[[:space:]]*client_max_body_size[[:space:]]+(0|[0-9]+[gG]);' "${dump}" \
     && fail "${mode}: a body limit is unlimited or counted in gigabytes"
@@ -330,160 +267,134 @@ check_mode() {
     /^# configuration file / { file = $4; next }
     /^[[:space:]]*#/ { next }
     /proxy_set_header/ && file != "/etc/nginx/edge/include/proxy-common.conf:" &&
+      !(file == "/etc/nginx/edge/include/websocket.conf:" && /(Upgrade|Connection) /) &&
       !(file == "/etc/nginx/edge/nginx.conf:" && /Accept-Encoding/) { print file " " $0 }
   ' "${config_dump}")"
   [[ -z "${stray}" ]] \
     || fail "${mode}: a proxy_set_header outside proxy-common.conf drops the forwarding set there: ${stray}"
   local unprotected
   unprotected="$(awk '
-    function report() { if (file != "" && pass && !common) print file }
-    /^# configuration file / { report(); file = $4; pass = 0; common = 0; next }
+    function report() { if (file != "" && pass && !(common && tls)) print file }
+    /^# configuration file / { report(); file = $4; pass = 0; common = 0; tls = 0; next }
     /^[[:space:]]*#/ { next }
     /proxy_pass / { pass = 1 }
     /include \/etc\/nginx\/edge\/include\/proxy-common\.conf;/ { common = 1 }
+    /include \/etc\/nginx\/edge\/include\/upstream-tls\.conf;/ { tls = 1 }
     END { report() }
   ' "${config_dump}")"
   [[ -z "${unprotected}" ]] \
-    || fail "${mode}: ${unprotected} proxies without the forwarding headers of proxy-common.conf"
+    || fail "${mode}: ${unprotected} proxies without proxy-common.conf and upstream-tls.conf"
 
-  awk '/listen 127.0.0.1:8081/,/^}/' "${dump}" | grep -q 'proxy_protocol' \
-    && {
-      echo "FAIL: ${mode}: the health listener speaks proxy_protocol"
-      exit 1
-    }
-  grep -qE 'listen (127\.0\.0\.1|\[::1\]):8081;' "${dump}" \
-    || {
-      echo "FAIL: ${mode}: the loopback health listener is missing"
-      exit 1
-    }
+  grep -qE 'listen (127\.0\.0\.1|\[::1\]):8081;' "${dump}" || fail "${mode}: the loopback health listener is missing"
 
   local allow_list
-  allow_list="$(awk '
-    /^# configuration file / { in_file = ($4 == "/etc/nginx/edge/include/admin-allow.conf:"); next }
-    in_file && !/^[[:space:]]*(#|$)/ { sub(/^[[:space:]]+/, ""); print }
-  ' "${out}")"
-  grep -qxF 'allow 172.28.15.1;' <<<"${allow_list}" \
-    || {
-      echo "FAIL: ${mode}: the ingress-gateway grant is missing from include/admin-allow.conf"
-      exit 1
-    }
-  [[ "$(tail -n 1 <<<"${allow_list}")" == 'deny all;' ]] \
-    || {
-      echo "FAIL: ${mode}: include/admin-allow.conf lost its load-bearing closing 'deny all'"
-      exit 1
-    }
+  allow_list="$(config_section /etc/nginx/edge/include/admin-allow.conf "${config_dump}" | sed 's/^[[:space:]]*//')"
+  [[ "${allow_list}" == $'allow 127.0.0.1;\nallow ::1;\ndeny all;' ]] \
+    || fail "${mode}: include/admin-allow.conf is not exactly the SSH tunnel's loopback and a closing 'deny all': ${allow_list}"
 
-  local admin_location admin
+  local admin_location admin a
   for admin_location in '/auth/admin' '/auth/realms/master'; do
     admin="$(awk -v start="location ^~ ${admin_location} {" '
       index($0, start) { found = 1 }
       found { print }
       found && /^[[:space:]]*}/ { exit }
     ' "${dump}")"
-    [[ -n "${admin}" ]] \
-      || {
-        echo "FAIL: ${mode}: there is no location ^~ ${admin_location} - the Keycloak admin surface is open"
-        exit 1
-      }
+    [[ -n "${admin}" ]] || fail "${mode}: there is no location ^~ ${admin_location} - the Keycloak admin surface is open"
     grep -qF 'include /etc/nginx/edge/include/admin-allow.conf;' <<<"${admin}" \
-      || {
-        echo "FAIL: ${mode}: ${admin_location} does not include the admin allow-list"
-        exit 1
-      }
-    if [[ -n "${trusted}" ]]; then
-      grep -q 'allow 127.0.0.1;' <<<"${admin}" \
-        || {
-          echo "FAIL: ${mode}: ${admin_location} does not admit the tunnel's loopback address - this is the #1885 lockout, reintroduced"
-          exit 1
-        }
-      grep -q 'allow ::1;' <<<"${admin}" \
-        || {
-          echo "FAIL: ${mode}: ${admin_location} admits 127.0.0.1 but not ::1 - one word of the ssh command would decide whether the console opens"
-          exit 1
-        }
-    else
-      grep -q 'allow 127.0.0.1;' <<<"${admin}" \
-        && {
-          echo "FAIL: ${mode}: ${admin_location} grants loopback on a listener where it is not the tunnel"
-          exit 1
-        }
-    fi
+      || fail "${mode}: ${admin_location} does not include the admin allow-list"
+    for a in ${admin_allow}; do
+      grep -qF "allow ${a};" <<<"${admin}" || fail "${mode}: ${admin_location} does not admit EDGE_ADMIN_ALLOW's ${a}"
+    done
+    [[ "$(grep -cE '^[[:space:]]*allow ' <<<"${admin}")" == "$(wc -w <<<"${admin_allow}")" ]] \
+      || fail "${mode}: ${admin_location} admits an address EDGE_ADMIN_ALLOW does not name"
   done
 
   grep -qE '^[[:space:]]*proxy_hide_header Strict-Transport-Security;' "${dump}" \
-    || {
-      echo "FAIL: ${mode}: the edge passes an upstream's HSTS header through beside its own"
-      exit 1
-    }
+    || fail "${mode}: the edge passes an upstream's HSTS header through beside its own"
   [[ "$(grep -cF 'include /etc/nginx/edge/include/error-pages.conf;' "${dump}")" == "$((${#HOSTS[@]} + 1))" ]] \
-    || {
-      echo "FAIL: ${mode}: not every vhost and the plain-HTTP listener include the neutral error pages"
-      exit 1
-    }
+    || fail "${mode}: not every vhost and the plain-HTTP listener include the neutral error pages"
   local grafana_path
   for grafana_path in /metrics /api/health /swagger; do
     grep -qE "location = ${grafana_path}[[:space:]]+\{ return 404; \}" "${dump}" \
-      || {
-        echo "FAIL: ${mode}: Grafana's ${grafana_path} is no longer denied at the edge"
-        exit 1
-      }
+      || fail "${mode}: Grafana's ${grafana_path} is no longer denied at the edge"
   done
 
   local fonts
   fonts="$(awk '/location \^~ \/maintenance\/fonts\/ \{/,/\}/' "${dump}")"
   grep -qE '^[[:space:]]*root[[:space:]]+/usr/share/nginx/html;' <<<"${fonts}" \
-    || {
-      echo "FAIL: ${mode}: the maintenance page's fonts are not served from disk"
-      exit 1
-    }
+    || fail "${mode}: the maintenance page's fonts are not served from disk"
   grep -q 'proxy_pass' <<<"${fonts}" \
-    && {
-      echo "FAIL: ${mode}: the maintenance page's fonts are proxied, so they fail while the applications are down"
-      exit 1
-    }
-
-  local gtls='include /etc/nginx/edge/include/upstream-grafana-tls.conf;'
-  if [[ "${grafana_verify}" == "on" ]]; then
-    grep -qF "${gtls}" "${dump}" \
-      || {
-        echo "FAIL: ${mode}: EDGE_GRAFANA_UPSTREAM_VERIFY=on but the Grafana location does not include its TLS block"
-        exit 1
-      }
-    grep -qE '^[[:space:]]*proxy_ssl_trusted_certificate /etc/nginx/grafana-upstream.crt;' "${dump}" \
-      || {
-        echo "FAIL: ${mode}: the Grafana upstream is not anchored on Grafana's own certificate"
-        exit 1
-      }
-    grep -qE '^[[:space:]]*proxy_ssl_name[[:space:]]+grafana;' "${dump}" \
-      || {
-        echo "FAIL: ${mode}: the Grafana upstream does not check the name grafana"
-        exit 1
-      }
-  else
-    grep -qF "${gtls}" "${dump}" \
-      && {
-        echo "FAIL: ${mode}: the Grafana upstream is verified although EDGE_GRAFANA_UPSTREAM_VERIFY is off"
-        exit 1
-      }
-  fi
-  [[ "$(grep -cE '^[[:space:]]*proxy_ssl_trusted_certificate /etc/nginx/grafana-upstream.crt;' "${dump}")" -le 1 ]] \
-    || {
-      echo "FAIL: ${mode}: Grafana's certificate is an anchor in more than one place"
-      exit 1
-    }
+    && fail "${mode}: the maintenance page's fonts are proxied, so they fail while the applications are down"
 
   echo "==> '${mode}' is valid, ${#HOSTS[@]} vhosts rendered and present, and starts clean"
 }
 
-refuses() {
+# The protocol contract of ADR-0439 as configuration: clients get TLS 1.2/1.3 over HTTP/1.1, /2
+# and /3; every upstream hop is mutual TLS 1.3 over HTTP/2 to a loopback port.
+check_transport() {
+  local mode="$1" dump="$2" config_dump="$3"
+  if [[ "$(grep -cE '^[[:space:]]*ssl_protocols ' "${dump}")" != 1 ]] \
+    || ! grep -qE '^[[:space:]]*ssl_protocols TLSv1\.2 TLSv1\.3;' "${dump}"; then
+    fail "${mode}: the public listeners do not offer exactly TLS 1.2 and 1.3"
+  fi
+  local ciphers c
+  ciphers="$(sed -nE "s/^[[:space:]]*ssl_ciphers '?([^';]+)'?;/\1/p" "${dump}")"
+  [[ -n "${ciphers}" ]] || fail "${mode}: no ssl_ciphers - TLS 1.2 would offer OpenSSL's defaults"
+  for c in ${ciphers//:/ }; do
+    [[ "${c}" =~ ^ECDHE-(ECDSA|RSA)-(AES128-GCM-SHA256|AES256-GCM-SHA384|CHACHA20-POLY1305)$ ]] \
+      || fail "${mode}: TLS 1.2 offers ${c}, which is not ECDHE with an AEAD cipher"
+  done
+
+  local listen want
+  listen="$(config_section /etc/nginx/edge/include/vhost-listen.conf "${config_dump}")"
+  # shellcheck disable=SC2016
+  for want in 'listen 8443 ssl;' 'listen \[::\]:8443 ssl;' 'listen 8443 quic;' 'listen \[::\]:8443 quic;' \
+    'http2 on;' 'http3 on;' 'add_header Alt-Svc \$alt_svc_header always;'; do
+    grep -qE "^[[:space:]]*${want}\$" <<<"${listen}" || fail "${mode}: include/vhost-listen.conf lacks ${want}"
+  done
+  [[ "$(grep -cF 'include /etc/nginx/edge/include/vhost-listen.conf;' "${dump}")" == "${#HOSTS[@]}" ]] \
+    || fail "${mode}: not every vhost listens through include/vhost-listen.conf"
+  grep -qE '^[[:space:]]*listen 8443 quic reuseport default_server;' "${dump}" \
+    || fail "${mode}: the default server does not own the reuseport QUIC socket"
+  grep -qE '^[[:space:]]*quic_retry on;' "${dump}" || fail "${mode}: QUIC address validation is off"
+
+  local tls
+  tls="$(config_section /etc/nginx/edge/include/upstream-tls.conf "${config_dump}")"
+  for want in 'proxy_ssl_protocols +TLSv1\.3;' 'proxy_ssl_certificate +/etc/tls/tls\.crt;' \
+    'proxy_ssl_certificate_key +/etc/tls/tls\.key;' 'proxy_ssl_trusted_certificate +/etc/tls/ca\.crt;' \
+    'proxy_ssl_verify +on;' 'proxy_ssl_server_name +on;'; do
+    grep -qE "^[[:space:]]*${want}\$" <<<"${tls}" || fail "${mode}: include/upstream-tls.conf lacks ${want}"
+  done
+  grep -vqE 'proxy_pass +https://(frontend|keycloak|ingest|grafana);' <<<"$(grep -E '^[[:space:]]*proxy_pass ' "${dump}")" \
+    && fail "${mode}: a proxy_pass leaves the four mutual-TLS upstreams"
+  [[ "$(grep -cE '^[[:space:]]*proxy_ssl_name ' "${dump}")" == 4 ]] \
+    || fail "${mode}: not every upstream include names the leaf it expects"
+  grep -qE '^[[:space:]]*proxy_http_version 2;' <<<"$(config_section /etc/nginx/edge/nginx.conf "${config_dump}")" \
+    || fail "${mode}: the upstream hops are not HTTP/2"
+  local v11
+  v11="$(awk '
+    /^# configuration file / { file = $4; next }
+    /^[[:space:]]*proxy_http_version/ && !/ 2;/ && file != "/etc/nginx/edge/include/websocket.conf:" { print file }
+  ' "${config_dump}")"
+  [[ -z "${v11}" ]] || fail "${mode}: ${v11} downgrades an upstream hop below HTTP/2 outside a WebSocket location"
+  local servers
+  servers="$(config_section /tmp/edge-conf.d/01-upstreams.conf "${config_dump}" | grep -E '^[[:space:]]*server ' || true)"
+  if [[ "$(wc -l <<<"${servers}")" != 4 ]] \
+    || grep -qvE '^[[:space:]]*server 127\.0\.0\.1:[0-9]+;$' <<<"${servers}"; then
+    fail "${mode}: an upstream is not one loopback port: ${servers}"
+  fi
+}
+
+refuses_admin() {
   local label="$1" value="$2"
-  if docker run --rm --user 0:0 --network none "${ENV_ARGS[@]}" -e EDGE_RENDER_ONLY=1 -e EDGE_TRUSTED_PROXY="${value}" -v "$(to_native "${EDGE_DIR}"):/edge:ro" --entrypoint sh "${IMAGE}" -c '
+  if docker run --rm --user 0:0 --network none "${ENV_ARGS[@]}" \
+    -e EDGE_RENDER_ONLY=1 -e EDGE_ADMIN_ALLOW="${value}" \
+    -v "$(to_native "${EDGE_DIR}"):/edge:ro" --entrypoint sh "${IMAGE}" -c '
          set -eu; cp -r /edge /etc/nginx/edge; sh /etc/nginx/edge/render-and-run.sh
        ' >/dev/null 2>&1; then
-    echo "FAIL: EDGE_TRUSTED_PROXY='${value}' (${label}) was ACCEPTED - it must be refused"
-    exit 1
+    fail "EDGE_ADMIN_ALLOW='${value}' (${label}) was ACCEPTED - it must be refused"
   fi
-  echo "==> refused ${label}: ${value}"
+  echo "==> refused admin ${label}: ${value}"
 }
 
 # Recorded shapes of nginx error lines and what docker/edge/redact-error-log.awk must make of them.
@@ -528,7 +439,9 @@ check_redaction_filter() {
 }
 
 RT_EDGE=""
+RT_ECHO=""
 RT_CLIENT=""
+RT_H3_CLIENT=""
 RT_CLIENT_IP=""
 # Request bodies the runtime check sends, in bytes: just under or just over each edge limit.
 RT_SIZES=(524288 1048577 1572864 2097153 2621440 3145729 3670016 4194305 8912896 9437185 68157441)
@@ -541,6 +454,12 @@ rt_status() {
   rt_curl -o /dev/null -w '%{http_code}' "$@"
 }
 
+rt_handshake() {
+  docker exec "${RT_CLIENT}" sh -c 'edge="$1" host="$2"; shift 2
+    openssl s_client -connect "${edge}" -servername "${host}" "$@" </dev/null 2>&1' \
+    _ "${RT_EDGE}:8443" "${RENDER[EDGE_HOST_FRONTEND]}" "$@" || true
+}
+
 rt_logs() {
   docker logs "${RT_EDGE}" >"${CERT_DIR}/rt-stdout" 2>"${CERT_DIR}/rt-stderr"
 }
@@ -549,17 +468,27 @@ rt_zombies() {
   docker exec "${RT_EDGE}" sh -c 'cat /proc/[0-9]*/stat 2>/dev/null' | awk '$3 == "Z"' | wc -l
 }
 
-# A client sends every forwarding header it can; the echo upstream reports what reached it.
+# A client sends every forwarding header it can; the echo upstream reports what reached it, over
+# which protocol and from which client leaf.
 rt_forwarding() {
-  local label="$1" host="$2" seen want
-  shift 2
+  local label="$1" host="$2" client="$3" seen want
+  shift 3
   seen="$(rt_curl -H 'X-Forwarded-Host: evil.check.invalid' -H 'X-Forwarded-Port: 1234' \
     -H 'X-Forwarded-For: 203.0.113.66' -H 'X-Forwarded-Prefix: /evil' -H 'X-Forwarded-Ssl: on' \
     -H 'Forwarded: for=203.0.113.66;host=evil.check.invalid' "$@")"
   for want in "host=[${host}]" "xfh=[${host}]" 'xfport=[]' 'xfproto=[https]' \
-    "xff=[${RT_CLIENT_IP}]" "xrealip=[${RT_CLIENT_IP}]" 'xfprefix=[]' 'xfssl=[]' 'fwd=[]'; do
+    "xff=[${RT_CLIENT_IP}]" "xrealip=[${RT_CLIENT_IP}]" 'xfprefix=[]' 'xfssl=[]' 'fwd=[]' \
+    'proto=[HTTP/2.0]' 'tls=[TLSv1.3]' "client=[${client}]"; do
     grep -qF "${want}" <<<"${seen}" \
       || fail "runtime: ${label}: the upstream did not get ${want}; it got: ${seen}"
+  done
+}
+
+rt_websocket() {
+  local label="$1" url="$2" seen want
+  seen="$(rt_curl -H 'Upgrade: websocket' -H 'Connection: Upgrade' "${url}")"
+  for want in 'proto=[HTTP/1.1]' 'upgrade=[websocket]' 'conn=[upgrade]' 'tls=[TLSv1.3]'; do
+    grep -qF "${want}" <<<"${seen}" || fail "runtime: ${label}: the upstream did not get ${want}; it got: ${seen}"
   done
 }
 
@@ -580,18 +509,10 @@ rt_refused_with_query() {
   [[ "${got}" == 413 ]] || fail "runtime: ${url} was answered ${got}, not 413"
 }
 
-check_runtime() {
-  echo "==> running the edge as production does (uid 101, read-only, tmpfs) behind an echo upstream"
-  local tag="edge-check-$$-${RANDOM}"
-  local frontend="${RENDER[EDGE_HOST_FRONTEND]}" ingest="${RENDER[EDGE_HOST_INGEST]}"
-  local grafana="${RENDER[EDGE_HOST_GRAFANA]}" marker="EDGECHECK-SECRET"
-  local echo_box="${tag}-echo" tries got v
-  RT_NET="${tag}"
-  RT_EDGE="${tag}-edge"
-  RT_CLIENT="${tag}-client"
-  RT_CONTAINERS=("${RT_EDGE}" "${echo_box}" "${RT_CLIENT}")
-  docker network create "${RT_NET}" >/dev/null
-
+# The echo upstream: the four loopback ports of production, mutual TLS 1.3 over HTTP/2 against the
+# internal CA, Grafana without a client certificate.
+write_echo_conf() {
+  local leaf="$1"
   # shellcheck disable=SC2016
   printf '%s\n' \
     'pid /tmp/echo.pid;' \
@@ -600,43 +521,72 @@ check_runtime() {
     'http {' \
     '  access_log off;' \
     '  client_max_body_size 0;' \
+    '  ssl_protocols TLSv1.3;' \
+    "  ssl_certificate     /check/${leaf}.crt;" \
+    "  ssl_certificate_key /check/${leaf}.key;" \
+    '  ssl_client_certificate /check/tls/ca.crt;' \
+    '  http2 on;' \
     '  server {' \
-    '    listen 18081 ssl;' \
-    '    listen 18443 ssl;' \
-    '    listen 11262 ssl;' \
-    '    listen 3000 ssl;' \
-    '    ssl_certificate     /check/rt-upstream.crt;' \
-    '    ssl_certificate_key /check/rt-upstream.key;' \
-    '    location = /broken { return 444; }' \
-    '    location / {' \
-    '      default_type text/plain;' \
-    '      return 200 "host=[$http_host] xfh=[$http_x_forwarded_host] xfport=[$http_x_forwarded_port] xfproto=[$http_x_forwarded_proto] xff=[$http_x_forwarded_for] xrealip=[$http_x_real_ip] xfprefix=[$http_x_forwarded_prefix] xfssl=[$http_x_forwarded_ssl] fwd=[$http_forwarded]\n";' \
-    '    }' \
+    '    listen 127.0.0.1:18081 ssl;' \
+    '    listen 127.0.0.1:18443 ssl;' \
+    '    listen 127.0.0.1:11262 ssl;' \
+    '    ssl_verify_client on;' \
+    '    include /check/rt-echo-locations.conf;' \
+    '  }' \
+    '  server {' \
+    '    listen 127.0.0.1:3000 ssl;' \
+    '    include /check/rt-echo-locations.conf;' \
     '  }' \
     '}' >"${CERT_DIR}/rt-echo.conf"
+}
 
-  docker run -d --name "${echo_box}" --network "${RT_NET}" \
-    --network-alias frontend --network-alias keycloak --network-alias ingest --network-alias grafana \
-    -v "$(to_native "${CERT_DIR}"):/check:ro" --entrypoint sh "${IMAGE}" \
-    -c 'exec nginx -g "daemon off;" -c /check/rt-echo.conf' >/dev/null
-  docker run -d --name "${RT_CLIENT}" --network "${RT_NET}" --entrypoint sh "${IMAGE}" \
-    -c 'exec sleep 900' >/dev/null
-  docker exec "${RT_CLIENT}" sh -c 'for n in "$@"; do head -c "$n" /dev/zero >"/tmp/body-$n"; done' \
-    _ "${RT_SIZES[@]}"
-  RT_CLIENT_IP="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${RT_NET}\").IPAddress}}" "${RT_CLIENT}")"
+check_runtime() {
+  echo "==> running the edge as production does (uid 101, read-only, tmpfs) before a mutual-TLS echo upstream"
+  local tag="edge-check-$$-${RANDOM}"
+  local frontend="${RENDER[EDGE_HOST_FRONTEND]}" ingest="${RENDER[EDGE_HOST_INGEST]}"
+  local grafana="${RENDER[EDGE_HOST_GRAFANA]}" marker="EDGECHECK-SECRET"
+  local tries got v
+  RT_NET="${tag}"
+  RT_EDGE="${tag}-edge"
+  RT_ECHO="${tag}-echo"
+  RT_CLIENT="${tag}-client"
+  RT_H3_CLIENT="${tag}-h3-client"
+  RT_CONTAINERS=("${RT_ECHO}" "${RT_EDGE}" "${RT_CLIENT}" "${RT_H3_CLIENT}")
+  docker network create "${RT_NET}" >/dev/null
+
+  # shellcheck disable=SC2016
+  printf '%s\n' \
+    'location / {' \
+    '  if ($arg_code) { return 444; }' \
+    '  default_type text/plain;' \
+    '  return 200 "host=[$http_host] xfh=[$http_x_forwarded_host] xfport=[$http_x_forwarded_port] xfproto=[$http_x_forwarded_proto] xff=[$http_x_forwarded_for] xrealip=[$http_x_real_ip] xfprefix=[$http_x_forwarded_prefix] xfssl=[$http_x_forwarded_ssl] fwd=[$http_forwarded] proto=[$server_protocol] tls=[$ssl_protocol] client=[$ssl_client_s_dn] upgrade=[$http_upgrade] conn=[$http_connection]\n";' \
+    '}' >"${CERT_DIR}/rt-echo-locations.conf"
+  write_echo_conf upstream
+  chmod a+r "${CERT_DIR}"/rt-echo*.conf
 
   local -a rt_run=(--network "${RT_NET}" --user 101:101 --read-only --cap-drop ALL
     --security-opt no-new-privileges:true
     --tmpfs "/var/www/acme:rw,noexec,nosuid,size=1m" --ulimit "nofile=${NOFILE}:${NOFILE}"
-    -e EDGE_TRUSTED_PROXY= -e EDGE_GRAFANA_UPSTREAM_VERIFY=off
     -v "$(to_native "${EDGE_DIR}"):/etc/nginx/edge:ro"
-    -v "$(to_native "${CERT_DIR}"):/etc/nginx/certs:ro"
-    -v "$(to_native "${CERT_DIR}/rt-upstream.crt"):/etc/nginx/upstream-ca.crt:ro"
-    -v "$(to_native "${CERT_DIR}/grafana-upstream.crt"):/etc/nginx/grafana-upstream.crt:ro"
+    -v "$(to_native "${CERT_DIR}/vhosts"):/etc/nginx/certs:ro"
+    -v "$(to_native "${CERT_DIR}/tls"):/etc/tls:ro"
     -v "$(to_native "${REPO_ROOT}/docker/maintenance/static"):/usr/share/nginx/html/maintenance:ro")
   for v in "${EDGE_TMPFS[@]}"; do rt_run+=(--tmpfs "${v}"); done
   docker run -d --name "${RT_EDGE}" "${rt_run[@]}" "${ENV_ARGS[@]}" "${IMAGE}" \
     sh -c 'exec sh /etc/nginx/edge/render-and-run.sh' >/dev/null
+  # The edge reaches its upstreams on loopback, as in the host network namespace of production.
+  docker run -d --name "${RT_ECHO}" --network "container:${RT_EDGE}" \
+    -v "$(to_native "${CERT_DIR}"):/check:ro" --entrypoint sh "${IMAGE}" \
+    -c 'exec nginx -g "daemon off;" -c /check/rt-echo.conf' >/dev/null
+  docker run -d --name "${RT_CLIENT}" --network "${RT_NET}" --entrypoint sh "${CLIENT_IMAGE}" \
+    -c 'exec sleep 900' >/dev/null
+  docker exec "${RT_CLIENT}" sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends curl openssl >/dev/null' \
+    || fail "runtime: the client could not install curl"
+  docker run -d --name "${RT_H3_CLIENT}" --network "${RT_NET}" --entrypoint sleep "${H3_CLIENT_IMAGE}" 900 >/dev/null
+  docker exec "${RT_H3_CLIENT}" sh -c 'curl -V | grep -qw HTTP3' || fail "runtime: the HTTP/3 client's curl lacks HTTP/3"
+  docker exec "${RT_CLIENT}" sh -c 'for n in "$@"; do head -c "$n" /dev/zero >"/tmp/body-$n"; done' \
+    _ "${RT_SIZES[@]}"
+  RT_CLIENT_IP="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${RT_NET}\").IPAddress}}" "${RT_CLIENT}")"
 
   tries=0
   until docker exec "${RT_EDGE}" sh /etc/nginx/edge/healthcheck.sh >/dev/null 2>&1 \
@@ -644,7 +594,8 @@ check_runtime() {
     tries=$((tries + 1))
     if ((tries > 40)); then
       docker logs "${RT_EDGE}" 2>&1 | sed 's/^/  /'
-      fail "runtime: the edge did not become healthy behind the echo upstream"
+      docker logs "${RT_ECHO}" 2>&1 | sed 's/^/  echo: /'
+      fail "runtime: the edge did not become healthy before the echo upstream"
     fi
     sleep 0.5
   done
@@ -658,16 +609,53 @@ check_runtime() {
     fail "runtime: the edge logged a warning or worse when it started"
   fi
 
-  echo "==> runtime: every upstream gets the edge's forwarding headers, never the client's"
-  rt_forwarding 'frontend pages' "${frontend}" "https://${frontend}/missions"
-  rt_forwarding 'frontend static assets' "${frontend}" "https://${frontend}/js/app.js"
-  rt_forwarding 'the P4K import' "${frontend}" "https://${frontend}/admin/p4k-import/jobs"
-  rt_forwarding 'the ship import' "${frontend}" "https://${frontend}/hangar/import/ships"
-  rt_forwarding 'Keycloak' "${frontend}" "https://${frontend}/auth/realms/basetool/account"
-  rt_forwarding 'the token endpoint' "${frontend}" -d 'grant_type=x' \
+  echo "==> runtime: every upstream gets the edge's forwarding headers over mutual TLS 1.3 and HTTP/2"
+  rt_forwarding 'frontend pages' "${frontend}" 'CN=edge' "https://${frontend}/missions"
+  rt_forwarding 'frontend static assets' "${frontend}" 'CN=edge' "https://${frontend}/js/app.js"
+  rt_forwarding 'the P4K import' "${frontend}" 'CN=edge' "https://${frontend}/admin/p4k-import/jobs"
+  rt_forwarding 'the ship import' "${frontend}" 'CN=edge' "https://${frontend}/hangar/import/ships"
+  rt_forwarding 'Keycloak' "${frontend}" 'CN=edge' "https://${frontend}/auth/realms/basetool/account"
+  rt_forwarding 'the token endpoint' "${frontend}" 'CN=edge' -d 'grant_type=x' \
     "https://${frontend}/auth/realms/basetool/protocol/openid-connect/token"
-  rt_forwarding 'ingest' "${ingest}" "https://${ingest}/exchange"
-  rt_forwarding 'Grafana' "${grafana}" "https://${grafana}/d/x"
+  rt_forwarding 'ingest' "${ingest}" 'CN=edge' "https://${ingest}/exchange"
+  rt_forwarding 'Grafana' "${grafana}" '' "https://${grafana}/d/x"
+
+  echo "==> runtime: a WebSocket upgrade travels as HTTP/1.1, every other request as HTTP/2"
+  rt_websocket 'the live-sync channel' "https://${frontend}/ws/sync"
+  rt_websocket 'Grafana Live' "https://${grafana}/api/live/ws"
+  got="$(rt_curl -H 'Upgrade: websocket' -H 'Connection: Upgrade' "https://${frontend}/missions")"
+  if ! grep -qF 'proto=[HTTP/2.0]' <<<"${got}" || ! grep -qF 'upgrade=[]' <<<"${got}"; then
+    fail "runtime: an upgrade outside a WebSocket location reached the upstream: ${got}"
+  fi
+
+  echo "==> runtime: clients speak HTTP/1.1, HTTP/2 and HTTP/3 over TLS 1.2 or 1.3"
+  local version
+  for version in 1.1 2 3; do
+    local flag="--http${version}"
+    [[ "${version}" == 3 ]] && flag='--http3-only'
+    got="$(docker exec "${RT_H3_CLIENT}" curl -sk "${flag}" --max-time 30 --connect-to "::${RT_EDGE}:8443" \
+      -o /dev/null -w '%{http_code} %{http_version}' "https://${frontend}/missions" || true)"
+    [[ "${got}" == "200 ${version}" ]] || fail "runtime: an HTTP/${version} request was answered [${got}]"
+  done
+  got="$(rt_curl -D - -o /dev/null "https://${frontend}/missions" | tr -d '\r')"
+  grep -qixF 'alt-svc: h3=":443"; ma=86400' <<<"${got}" || fail "runtime: no Alt-Svc announces HTTP/3: ${got}"
+  [[ "$(rt_status --tlsv1.2 --tls-max 1.2 "https://${frontend}/missions")" == 200 ]] \
+    || fail "runtime: a TLS 1.2 client was refused"
+  [[ "$(rt_status --tlsv1.3 "https://${frontend}/missions")" == 200 ]] || fail "runtime: a TLS 1.3 client was refused"
+  [[ "$(rt_status --tlsv1.2 --tls-max 1.2 --ciphers ECDHE-ECDSA-AES128-GCM-SHA256 "https://${frontend}/missions")" == 200 ]] \
+    || fail "runtime: TLS 1.2 refused ECDHE-ECDSA-AES128-GCM-SHA256"
+  # The alert comes from the edge: the client offers the protocol or suite at security level 0.
+  got="$(rt_handshake -tls1_2 -cipher 'ECDHE-ECDSA-AES128-SHA:@SECLEVEL=0')"
+  grep -qF 'alert handshake failure' <<<"${got}" || fail "runtime: TLS 1.2 did not refuse a CBC suite: ${got}"
+  got="$(rt_handshake -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0')"
+  grep -qF 'alert protocol version' <<<"${got}" || fail "runtime: the edge did not refuse TLS 1.1: ${got}"
+
+  echo "==> runtime: the Keycloak admin console answers only the SSH tunnel's loopback"
+  [[ "$(rt_status "https://${frontend}/auth/admin/master/console/")" == 403 ]] \
+    || fail "runtime: the admin console answered a container-network client"
+  got="$(docker exec "${RT_ECHO}" curl -sk --http2 --max-time 30 -o /dev/null -w '%{http_code}' \
+    --resolve "${frontend}:8443:127.0.0.1" "https://${frontend}:8443/auth/admin/master/console/" || true)"
+  [[ "${got}" == 200 ]] || fail "runtime: the admin console answered the loopback tunnel with ${got}"
 
   echo "==> runtime: each location admits its own body size and no more"
   rt_limit 'frontend pages (2m)' "https://${frontend}/missions" 1572864 2097153
@@ -694,27 +682,51 @@ check_runtime() {
   rt_logs
   grep -qF 'buffered to a temporary file /var/cache/nginx/client_body/' "${CERT_DIR}/rt-stderr" \
     || fail "runtime: a buffered upload did not land in the /var/cache/nginx tmpfs"
-  grep -F 'buffered to a temporary file' "${CERT_DIR}/rt-stderr" | grep -qF '/admin/p4k-import/jobs' \
+  grep -qF '/admin/p4k-import/jobs' <<<"$(grep -F 'buffered to a temporary file' "${CERT_DIR}/rt-stderr" || true)" \
     && fail "runtime: the P4K import was buffered in the edge instead of streamed to the frontend"
 
   echo "==> runtime: error lines reach stderr with their query values masked"
   rt_refused_with_query "https://${frontend}/members/api/search?q=${marker}-query" \
     -H "Referer: https://${frontend}/members?q=${marker}-referrer"
   rt_status "https://${frontend}/broken?code=${marker}-upstream" >/dev/null
+  rt_status "https://${frontend}/ws/sync?code=${marker}-websocket" >/dev/null
   sleep 1
   rt_logs
   grep -qF 'request: "POST /members/api/search?*** HTTP/1.1"' "${CERT_DIR}/rt-stderr" \
     || fail "runtime: the refused request's error line is missing or unmasked on stderr"
   grep -qF "referrer: \"https://${frontend}/members?***\"" "${CERT_DIR}/rt-stderr" \
     || fail "runtime: the referrer of an error line is not masked"
-  grep -qE 'upstream: "https://[^"]*:18081/broken\?\*\*\*"' "${CERT_DIR}/rt-stderr" \
-    || fail "runtime: the upstream URL of an error line is missing or unmasked"
+  # An HTTP/2 hop names only the upstream's address; an HTTP/1.1 hop names its URL as well.
+  grep -qF 'request: "GET /broken?*** HTTP/1.1", upstream: "https://127.0.0.1:18081"' "${CERT_DIR}/rt-stderr" \
+    || fail "runtime: the failed HTTP/2 hop left no masked error line: $(grep -F /broken "${CERT_DIR}/rt-stderr")"
+  grep -qE 'upstream: "https://127\.0\.0\.1:18081/ws/sync\?\*\*\*"' "${CERT_DIR}/rt-stderr" \
+    || fail "runtime: the upstream URL of an error line is missing or unmasked: $(grep -F /ws/sync "${CERT_DIR}/rt-stderr")"
   grep -qF 'client intended to send too large body' "${CERT_DIR}/rt-stdout" \
     && fail "runtime: an error line went to stdout, the access log"
   grep -qF '"POST /members/api/search HTTP/1.1" 413' "${CERT_DIR}/rt-stdout" \
     || fail "runtime: the access log lost the refused request"
   grep -qF "${marker}" "${CERT_DIR}/rt-stdout" "${CERT_DIR}/rt-stderr" \
     && fail "runtime: a query value reached the container's output"
+
+  echo "==> runtime: an upstream leaf from another CA is refused"
+  write_echo_conf upstream-stranger
+  docker exec "${RT_ECHO}" nginx -s reload -c /check/rt-echo.conf >/dev/null 2>&1 \
+    || fail "runtime: the echo upstream did not take the stranger leaf"
+  sleep 1
+  got="$(rt_curl -D - -o /dev/null "https://${frontend}/missions" | tr -d '\r')"
+  if ! grep -qE '^HTTP/1\.1 503' <<<"${got}" || ! grep -qixF 'x-basetool-maintenance: 1' <<<"${got}"; then
+    fail "runtime: the edge passed a request to an upstream it cannot verify: ${got}"
+  fi
+  grep -qixF 'alt-svc: h3=":443"; ma=86400' <<<"${got}" \
+    || fail "runtime: the maintenance page does not announce HTTP/3: ${got}"
+  rt_logs
+  grep -qF 'upstream SSL certificate verify error' "${CERT_DIR}/rt-stderr" \
+    || fail "runtime: the refused upstream leaf left no verify error in the log"
+  write_echo_conf upstream
+  docker exec "${RT_ECHO}" nginx -s reload -c /check/rt-echo.conf >/dev/null 2>&1 \
+    || fail "runtime: the echo upstream did not return to the internal leaf"
+  sleep 1
+  [[ "$(rt_status "https://${frontend}/missions")" == 200 ]] || fail "runtime: the edge did not recover"
 
   echo "==> runtime: a filter that dies is started again"
   docker exec "${RT_EDGE}" pkill -f redact-error-log.awk || fail "runtime: no redaction filter runs"
@@ -766,60 +778,19 @@ check_runtime() {
     fail "runtime: the failed start did not say why: ${failed}"
   fi
 
-  echo "==> runtime: forwarding, body limits, redaction, filter restart, reload and failure all hold"
+  echo "==> runtime: transport, forwarding, body limits, redaction, filter restart, reload and failure all hold"
 }
 
 check_redaction_filter
 
 check_mode plain ''
-check_mode frontend '172.28.15.10'
-check_mode frontend-rootless '172.28.15.10 172.28.3.250 172.28.4.250 172.28.7.250 172.28.11.250'
-check_mode grafana-verified '' on
+check_mode admin-extra '10.9.0.7 2001:db8::7'
 
 check_runtime
 
-refuses 'an IPv4 wildcard' '0.0.0.0/0'
-refuses 'an IPv6 wildcard' '::/0'
-refuses 'a prefix' '172.28.15.0/24'
-refuses 'a bare IPv4 wildcard' '0.0.0.0'
-refuses 'a bare IPv6 wildcard' '::'
-refuses 'a prefix in a list' '172.28.3.250 172.28.15.0/24'
-refuses 'a wildcard in a list' '172.28.3.250 0.0.0.0'
-
-refuses_admin() {
-  local label="$1" value="$2"
-  if docker run --rm --user 0:0 --network none "${ENV_ARGS[@]}" \
-    -e EDGE_RENDER_ONLY=1 -e EDGE_TRUSTED_PROXY='172.28.15.10' -e EDGE_ADMIN_ALLOW="${value}" \
-    -v "$(to_native "${EDGE_DIR}"):/edge:ro" --entrypoint sh "${IMAGE}" -c '
-         set -eu; cp -r /edge /etc/nginx/edge; sh /etc/nginx/edge/render-and-run.sh
-       ' >/dev/null 2>&1; then
-    echo "FAIL: EDGE_ADMIN_ALLOW='${value}' (${label}) was ACCEPTED - it must be refused"
-    exit 1
-  fi
-  echo "==> refused admin ${label}: ${value}"
-}
-
 refuses_admin 'a prefix' '10.0.0.0/8'
 refuses_admin 'an IPv4 wildcard' '0.0.0.0'
+refuses_admin 'an IPv6 wildcard' '::'
 refuses_admin 'one good and one bad address' '10.9.0.7 192.168.0.0/16'
 
-refuses_grafana() {
-  local label="$1" value="$2" with_cert="$3"
-  if docker run --rm --user 0:0 --network none "${ENV_ARGS[@]}" \
-    -e EDGE_RENDER_ONLY=1 -e EDGE_GRAFANA_UPSTREAM_VERIFY="${value}" -e WITH_CERT="${with_cert}" \
-    -v "$(to_native "${EDGE_DIR}"):/edge:ro" -v "$(to_native "${CERT_DIR}"):/certs:ro" \
-    --entrypoint sh "${IMAGE}" -c '
-         set -eu; cp -r /edge /etc/nginx/edge
-         [ "${WITH_CERT}" = yes ] && cp /certs/grafana-upstream.crt /etc/nginx/grafana-upstream.crt
-         sh /etc/nginx/edge/render-and-run.sh
-       ' >/dev/null 2>&1; then
-    echo "FAIL: EDGE_GRAFANA_UPSTREAM_VERIFY='${value}' (${label}) was ACCEPTED - it must be refused"
-    exit 1
-  fi
-  echo "==> refused grafana ${label}: ${value}"
-}
-
-refuses_grafana 'on without the certificate' 'on' no
-refuses_grafana 'an unknown value' 'yes' yes
-
-echo "==> edge configuration is valid in ALL FOUR shapes and holds at runtime"
+echo "==> edge configuration is valid in both shapes and holds at runtime"

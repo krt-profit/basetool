@@ -50,12 +50,13 @@
     msg: >-
         podman reports rootless network command '{{ basetool_host_rootless_netcmd.stdout | default('?') }}'.
         That is the DEFAULT network mode. The bridge port forwarder is a different thing and podman
-        does not report it here -- and since ADR-0187 this host deliberately sets nothing for it:
-        the edge gets the client address from the PROXY-protocol front end instead. The acceptance
-        is the BEHAVIOUR either way: run `scripts/check-conformance.py --ssh <host>` and require
-        both client-address-visible and edge-not-directly-reachable to be green. A stack can be
+        does not report it here, and this host deliberately sets nothing for it: the edge runs in
+        the host network namespace and sees each client's own address (ADR-0439). The acceptance
+        is the BEHAVIOUR: run `scripts/check-conformance.py --ssh <host> --sudo` and require
+        client-address-visible, edge-host-network and edge-firewall to be green. A stack can be
         entirely healthy with the first red, and then the per-IP limiter applies to the whole
-        internet at once; with the second red, the header it trusts can be forged.
+        internet at once; with the others red, the edge is published beside the redirect or may
+        reach more than its upstreams.
   changed_when: false
   check_mode: false
 

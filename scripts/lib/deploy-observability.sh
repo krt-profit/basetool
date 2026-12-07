@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 
+# $3 names the snapshot when one unit mounts more than one reconciled subtree.
 reconcile_monitoring_reload() {
-  local svc="$1" subpath="$2" src snap
+  local svc="$1" subpath="$2" key="${3:-$1}" src snap
   src="${COMPOSE_DIR}/monitoring/${subpath}"
-  snap="${MON_RELOAD_STATE_DIR}/${svc}"
+  snap="${MON_RELOAD_STATE_DIR}/${key}"
   [[ -d "${src}" ]] || return 0
   if diff -rq "${snap}" "${src}" >/dev/null 2>&1; then
     return 0
@@ -13,7 +14,7 @@ reconcile_monitoring_reload() {
     install -d -m 0755 "${MON_RELOAD_STATE_DIR}" 2>/dev/null || true
     rm -rf "${snap}"
     if cp -R "${src}" "${snap}" 2>/dev/null; then
-      date +%s >"${MON_RELOAD_STATE_DIR}/${svc}.applied" 2>/dev/null || true
+      date +%s >"${MON_RELOAD_STATE_DIR}/${key}.applied" 2>/dev/null || true
     else
       log "  monitoring: WARN could not snapshot ${subpath} baseline (will re-apply next tick)"
     fi
@@ -142,6 +143,17 @@ write_edge_config_stale_metric() {
   } | write_textfile edge-config.prom || true
 }
 
+# The exporters' shared TLS web configuration (REQ-SEC-093): every monitoring unit that mounts a file
+# of monitoring/tls restarts when that tree changes, so a narrowed allow-list takes effect.
+reconcile_monitoring_tls_reloads() {
+  local svc
+  while IFS= read -r svc; do
+    [[ -n "${svc}" ]] || continue
+    grep -qF "/monitoring/tls/" "${RT_UNIT_DIR:-}/${svc}.container" 2>/dev/null || continue
+    reconcile_monitoring_reload "${svc}" tls "${svc}-tls"
+  done < <(rt_monitoring_services)
+}
+
 reconcile_monitoring_reloads() {
   if [[ "${BASETOOL_MONITORING_ENABLED:-false}" != "true" ]]; then
     if rt_monitoring_is_running; then
@@ -158,6 +170,8 @@ reconcile_monitoring_reloads() {
   reconcile_monitoring_reload prometheus prometheus
   reconcile_monitoring_reload alloy alloy
   reconcile_monitoring_reload blackbox-exporter blackbox
+  reconcile_monitoring_reload alertmanager alertmanager
+  reconcile_monitoring_tls_reloads
   write_prometheus_config_applied_metric
   write_alertmanager_template_metric
 }

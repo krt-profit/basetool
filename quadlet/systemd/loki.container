@@ -14,6 +14,9 @@ Network=net-monitoring-core.network
 Volume=/opt/basetool/monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
 Volume=/opt/basetool/monitoring/loki/rules:/etc/loki/rules:ro
 Volume=/var/lib/basetool/monitoring/loki:/loki
+Volume=/etc/basetool/secrets/tls/loki.crt:/etc/tls/tls.crt:ro
+Volume=/etc/basetool/secrets/tls/loki.key:/etc/tls/tls.key:ro
+Volume=/etc/basetool/secrets/tls/ca.crt:/etc/tls/ca.crt:ro
 EnvironmentFile=/etc/basetool/env.d/loki.env
 Exec=-config.file=/etc/loki/loki-config.yml
 Memory=384M

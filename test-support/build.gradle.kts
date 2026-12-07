@@ -15,6 +15,10 @@ dependencies {
   api("ch.qos.logback:logback-classic")
   api(libs.archunit.core) { exclude(group = "org.slf4j") }
   compileOnly("org.junit.platform:junit-platform-launcher")
+  compileOnly(libs.testcontainers.junit)
+  compileOnly(project(":tls-support"))
+  compileOnly("org.springframework.boot:spring-boot-tomcat")
+  compileOnly("org.apache.tomcat.embed:tomcat-embed-core")
 
   testImplementation("jakarta.servlet:jakarta.servlet-api")
   testImplementation(libs.junit.jupiter)

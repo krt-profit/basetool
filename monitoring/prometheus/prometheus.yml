@@ -5,9 +5,16 @@ global:
   external_labels:
     monitor: basetool-prod
 
+# Every internal endpoint requires mutual TLS 1.3; Prometheus presents its own leaf (REQ-SEC-093).
 alerting:
   alertmanagers:
-    - static_configs:
+    - scheme: https
+      tls_config: &internal-mtls
+        ca_file: /etc/tls/ca.crt
+        cert_file: /etc/tls/tls.crt
+        key_file: /etc/tls/tls.key
+        min_version: TLS13
+      static_configs:
         - targets: ["alertmanager:9093"]
 
 rule_files:
@@ -15,6 +22,8 @@ rule_files:
 
 scrape_configs:
   - job_name: prometheus
+    scheme: https
+    tls_config: *internal-mtls
     basic_auth:
       username: grafana
       password_file: /etc/prometheus/secrets/web_password
@@ -27,9 +36,7 @@ scrape_configs:
       username: monitoring
       password_file: /etc/prometheus/secrets/scrape_password
     scheme: https
-    tls_config:
-      ca_file: /etc/prometheus/certs/basetool-ca.crt
-      server_name: backend
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["backend:11271"]
         labels:
@@ -41,9 +48,7 @@ scrape_configs:
       username: monitoring
       password_file: /etc/prometheus/secrets/scrape_password
     scheme: https
-    tls_config:
-      ca_file: /etc/prometheus/certs/basetool-ca.crt
-      server_name: frontend
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["frontend:18091"]
         labels:
@@ -55,9 +60,7 @@ scrape_configs:
       username: monitoring
       password_file: /etc/prometheus/secrets/scrape_password
     scheme: https
-    tls_config:
-      ca_file: /etc/prometheus/certs/basetool-ca.crt
-      server_name: ingest
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["ingest:11272"]
         labels:
@@ -65,31 +68,42 @@ scrape_configs:
 
   - job_name: keycloak
     metrics_path: /metrics
-    scheme: http
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["keycloak:9000"]
 
   - job_name: node
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["node-exporter:9100"]
 
   - job_name: podman-exporter
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["podman-exporter:9882"]
 
   - job_name: postgres-backend
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["postgres-exporter-backend:9187"]
         labels:
           database: basetool-backend
 
   - job_name: postgres-keycloak
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["postgres-exporter-keycloak:9187"]
         labels:
           database: keycloak
 
   - job_name: redis
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["redis-session-exporter:9121"]
         labels:
@@ -99,30 +113,42 @@ scrape_configs:
           redis: shared
 
   - job_name: alertmanager
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["alertmanager:9093"]
 
   - job_name: loki
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["loki:3100"]
 
   - job_name: tempo
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["tempo:3200"]
 
   - job_name: alloy
     metrics_path: /metrics
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["alloy:12345"]
 
   - job_name: blackbox-exporter
     metrics_path: /metrics
+    scheme: https
+    tls_config: *internal-mtls
     static_configs:
       - targets: ["blackbox-exporter:9115"]
 
   - job_name: blackbox-http
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_2xx]
     static_configs:
@@ -142,6 +168,8 @@ scrape_configs:
   - job_name: blackbox-http-auth
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_2xx_or_401]
     static_configs:
@@ -158,6 +186,8 @@ scrape_configs:
   - job_name: blackbox-http-401
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_401]
     static_configs:
@@ -174,6 +204,8 @@ scrape_configs:
   - job_name: blackbox-edge-deny
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_deny_404]
     static_configs:
@@ -198,6 +230,8 @@ scrape_configs:
   - job_name: blackbox-members-only
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_members_only_redirect]
     static_configs:
@@ -216,6 +250,8 @@ scrape_configs:
   - job_name: blackbox-public-surface
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_public_200_no_redirect]
     static_configs:
@@ -238,6 +274,8 @@ scrape_configs:
   - job_name: blackbox-force-ssl
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_force_ssl_redirect]
     static_configs:
@@ -256,6 +294,8 @@ scrape_configs:
   - job_name: blackbox-hsts
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_2xx_hsts]
     static_configs:
@@ -269,9 +309,53 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox-exporter:9115
 
+  - job_name: blackbox-edge-h2
+    metrics_path: /probe
+    scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
+    params:
+      module: [https_public_h2_tls13]
+    static_configs:
+      - targets: &edge-protocol-targets
+          - https://profit-base.online/
+          - https://ingest.profit-base.online/exchange/v1/openapi.json
+          - https://grafana.profit-base.online/login
+    relabel_configs: &edge-protocol-relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  - job_name: blackbox-edge-h1-tls12
+    metrics_path: /probe
+    scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
+    params:
+      module: [https_public_h1_tls12]
+    static_configs:
+      - targets: *edge-protocol-targets
+    relabel_configs: *edge-protocol-relabel
+
+  - job_name: blackbox-edge-tls-legacy
+    metrics_path: /probe
+    scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
+    params:
+      module: [https_public_tls_legacy]
+    static_configs:
+      - targets: *edge-protocol-targets
+    relabel_configs: *edge-protocol-relabel
+
   - job_name: blackbox-internal-tls
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [https_internal]
     static_configs:
@@ -280,21 +364,6 @@ scrape_configs:
           - https://frontend:18081
           - https://ingest:11262
           - https://keycloak:18443
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
-      - target_label: __address__
-        replacement: blackbox-exporter:9115
-
-  - job_name: blackbox-internal-tls-grafana
-    metrics_path: /probe
-    scrape_timeout: 15s
-    params:
-      module: [https_internal_insecure]
-    static_configs:
-      - targets:
           - https://grafana:3000
     relabel_configs:
       - source_labels: [__address__]
@@ -307,6 +376,8 @@ scrape_configs:
   - job_name: blackbox-http-ipv6
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_2xx_ipv6]
     static_configs:
@@ -325,6 +396,8 @@ scrape_configs:
   - job_name: blackbox-http-auth-ipv6
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [http_2xx_or_401_ipv6]
     static_configs:
@@ -341,6 +414,8 @@ scrape_configs:
   - job_name: blackbox-dns-a
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [dns_apex_a]
     static_configs:
@@ -356,6 +431,8 @@ scrape_configs:
   - job_name: blackbox-dns-aaaa
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [dns_apex_aaaa]
     static_configs:
@@ -371,6 +448,8 @@ scrape_configs:
   - job_name: blackbox-api-absent
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [dns_api_absent]
     static_configs:
@@ -386,6 +465,8 @@ scrape_configs:
   - job_name: blackbox-api-absent-aaaa
     metrics_path: /probe
     scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
     params:
       module: [dns_api_absent_aaaa]
     static_configs:

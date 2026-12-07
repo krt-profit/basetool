@@ -14,9 +14,10 @@ env_file.py
 host-companions.json
 host_companions.py
 render-redis-acl.py
-mint-internal-tls.sh
 redis-session-users.acl.tmpl
 redis-shared-users.acl.tmpl
 cgroup-container-metrics.py
 cert-expiry-metrics.py
+textfile_metrics.py
+edge-firewall-metrics.py
 host-updates-metrics.sh

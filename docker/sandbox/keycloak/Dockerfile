@@ -11,6 +11,7 @@ COPY keycloak-spi/build.gradle.kts keycloak-spi/build-settings.properties keyclo
 COPY test-support/build.gradle.kts test-support/build-settings.properties test-support/
 COPY logging-support/build.gradle.kts logging-support/build-settings.properties logging-support/
 COPY technical-support/build.gradle.kts technical-support/build-settings.properties technical-support/
+COPY tls-support/build.gradle.kts tls-support/build-settings.properties tls-support/
 RUN ./gradlew :keycloak-spi:dependencies --no-daemon --no-configuration-cache
 COPY keycloak-spi/src/main/ keycloak-spi/src/main/
 RUN set -eu; \

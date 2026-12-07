@@ -1,0 +1,15 @@
+[Unit]
+Description=Profit Basetool — edge firewall metrics every minute
+Documentation=https://github.com/krt-profit/basetool/blob/main/scripts/edge-firewall-metrics.py
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+Persistent=false
+
+Unit=basetool-edge-firewall-metrics.service
+
+[Install]
+WantedBy=timers.target

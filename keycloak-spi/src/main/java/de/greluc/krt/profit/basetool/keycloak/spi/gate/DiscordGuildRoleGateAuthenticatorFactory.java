@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.keycloak.spi.gate;
 
 import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordHttp;
+import de.greluc.krt.profit.basetool.keycloak.spi.http.InternalTls;
 import java.time.Duration;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -50,19 +51,6 @@ public class DiscordGuildRoleGateAuthenticatorFactory implements AuthenticatorFa
   /** Config key — the Discord API base URL (override only for tests). */
   public static final String CONFIG_API_BASE_URL = "apiBaseUrl";
 
-  /**
-   * Environment variable: filesystem path to a PKCS#12 truststore that trusts the backend's
-   * certificate, used by the fail-open account-existence precheck (REQ-SEC-022). Unset disables the
-   * pinned trust (the precheck then fails the TLS handshake and fails open).
-   */
-  public static final String BACKEND_TRUSTSTORE_PATH_ENV = "KRT_BACKEND_TRUSTSTORE_PATH";
-
-  /**
-   * Environment variable: password for the backend truststore ({@link
-   * #BACKEND_TRUSTSTORE_PATH_ENV}).
-   */
-  public static final String BACKEND_TRUSTSTORE_PASSWORD_ENV = "KRT_BACKEND_TRUSTSTORE_PASSWORD";
-
   private static final String DEFAULT_API_BASE_URL = "https://discord.com/api/v10";
   private static final Duration HTTP_TIMEOUT = DiscordHttp.TIMEOUT;
 
@@ -71,10 +59,7 @@ public class DiscordGuildRoleGateAuthenticatorFactory implements AuthenticatorFa
 
   private static final BackendAccountChecker BACKEND_CHECKER =
       new BackendAccountChecker(
-          BackendTrustSupport.httpClient(
-              HTTP_TIMEOUT,
-              System.getenv(BACKEND_TRUSTSTORE_PATH_ENV),
-              System.getenv(BACKEND_TRUSTSTORE_PASSWORD_ENV)),
+          BackendTrustSupport.httpClient(HTTP_TIMEOUT, InternalTls.Stores.fromEnvironment()),
           HTTP_TIMEOUT);
 
   private static final DiscordGuildRoleGateAuthenticator INSTANCE =

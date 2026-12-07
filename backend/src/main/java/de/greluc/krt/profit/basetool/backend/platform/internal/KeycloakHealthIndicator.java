@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
+import de.greluc.krt.profit.basetool.tls.InternalTls;
 import java.net.http.HttpClient;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 import java.time.Duration;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -97,7 +95,8 @@ public class KeycloakHealthIndicator implements HealthIndicator {
    * Test constructor accepting custom timeouts.
    *
    * @param realmUri the realm URI probed; the OIDC discovery path is appended verbatim
-   * @param sslContext the TLS context of the probe, or {@code null} for the JVM trust store
+   * @param sslContext the pinned TLS context of the probe, spoken as HTTP/2 over TLS 1.3, or {@code
+   *     null} for the JVM trust store and the JDK defaults
    * @param connectTimeout maximum wait to establish the TCP connection
    * @param readTimeout maximum wait for response bytes
    */
@@ -107,17 +106,17 @@ public class KeycloakHealthIndicator implements HealthIndicator {
       Duration connectTimeout,
       Duration readTimeout) {
     this.discoveryUrl = realmUri + DISCOVERY_PATH;
-    HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(connectTimeout);
-    if (sslContext != null) {
-      builder.sslContext(sslContext);
-    }
-    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(builder.build());
+    HttpClient.Builder builder =
+        sslContext == null ? HttpClient.newBuilder() : InternalTls.httpClient(sslContext);
+    JdkClientHttpRequestFactory factory =
+        new JdkClientHttpRequestFactory(builder.connectTimeout(connectTimeout).build());
     factory.setReadTimeout(readTimeout);
     this.client = RestClient.builder().requestFactory(factory).build();
   }
 
   /**
-   * Builds a TLS context trusting only the {@value #KEYCLOAK_TRUST_BUNDLE} bundle's truststore.
+   * Builds a TLS context that trusts only the {@value #KEYCLOAK_TRUST_BUNDLE} bundle's truststore
+   * and presents the bundle's key.
    *
    * @param sslBundles the registered SSL bundles
    * @return the context, or {@code null} when the bundle is absent
@@ -125,18 +124,9 @@ public class KeycloakHealthIndicator implements HealthIndicator {
    */
   static @Nullable SSLContext keycloakTrust(@NotNull SslBundles sslBundles) {
     try {
-      KeyStore truststore = sslBundles.getBundle(KEYCLOAK_TRUST_BUNDLE).getStores().getTrustStore();
-      TrustManagerFactory tmf =
-          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-      tmf.init(truststore);
-      SSLContext context = SSLContext.getInstance("TLS");
-      context.init(null, tmf.getTrustManagers(), null);
-      return context;
+      return sslBundles.getBundle(KEYCLOAK_TRUST_BUNDLE).createSslContext();
     } catch (NoSuchSslBundleException _) {
       return null;
-    } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException(
-          "Failed to build the '" + KEYCLOAK_TRUST_BUNDLE + "' TLS context", ex);
     }
   }
 

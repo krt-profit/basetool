@@ -1,0 +1,35 @@
+[Unit]
+Description=Profit Basetool — whether the edge's nftables redirect and egress limit are loaded and cover who listens
+Documentation=https://github.com/krt-profit/basetool/blob/main/scripts/edge-firewall-metrics.py
+
+[Service]
+Type=oneshot
+
+User=root
+
+ExecStart=/opt/basetool/scripts/edge-firewall-metrics.py --nft /usr/sbin/nft --output /var/lib/basetool/textfile/edge-firewall.prom
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+ReadWritePaths=/var/lib/basetool/textfile
+
+TimeoutStartSec=30
+MemoryMax=64M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target

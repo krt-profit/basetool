@@ -11,6 +11,7 @@ on:
       - ingest/src/main/**
       - logging-support/src/main/**
       - technical-support/src/main/**
+      - tls-support/src/main/**
       - keycloak-spi/src/main/**
       - keycloak-spi/lombok.config
       - keycloak-theme/**

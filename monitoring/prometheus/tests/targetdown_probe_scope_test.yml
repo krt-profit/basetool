@@ -23,8 +23,6 @@ tests:
         values: "0x10"
       - series: 'up{job="blackbox-internal-tls", instance="https://backend:11261"}'
         values: "0x10"
-      - series: 'up{job="blackbox-internal-tls-grafana", instance="https://grafana:3000"}'
-        values: "0x10"
       - series: 'up{job="blackbox-http-ipv6", instance="https://grafana.profit-base.online"}'
         values: "0x10"
       - series: 'up{job="blackbox-http-auth-ipv6", instance="https://ingest.profit-base.online"}'

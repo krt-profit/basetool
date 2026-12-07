@@ -98,8 +98,8 @@ change, and deliberately later than feels necessary.
 > **Note (2026-09-22):** that later change came on 2026-09-16 (`4d1e99953`): the `npm` service, its
 > `rollback` profile and its volumes are gone, so neither rollback command in this ADR exists any
 > more. Since the 2026-09-22 cutover the edge also runs as a Quadlet unit on the rootless Podman host
-> (ADR-0163), published on loopback behind a host-level haproxy that passes the client address by
-> PROXY protocol (ADR-0187); the configuration in `docker/edge/` is still the source of truth.
+> (ADR-0163), since ADR-0439 in the host's network namespace behind a kernel redirect (before that,
+> behind a host-level haproxy, ADR-0187); the configuration in `docker/edge/` is still the source of truth.
 
 ## Consequences
 
@@ -210,3 +210,15 @@ never work.
 --ignore`, so a changed `.network` unit does not alter an existing network; the five have to be
 removed and recreated with their members stopped — a brief outage of the stack, testing host first.
 The exact commands are in the PR that introduced this amendment.
+
+## Amendment 2026-12-06 — the edge leaves its networks, and nftables bounds its egress
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat) · **Decision:** [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)
+
+Decision 4 is carried out differently. To serve HTTP/3 and see each client's own address without a
+front end, the edge runs in the host's network namespace and joins no container network; the
+`net-proxy-*` networks and `net-edge-ingress` are gone. The edge still has no outbound path of
+its own: the `edge_only` chain of the host's `inet basetool_edge` table admits its packets only as
+replies or as new connections to its four upstreams' loopback ports and its health port, and rejects
+and counts everything else (`EdgeEgressRefused`). Decisions 1 to 3 and the separate ACME client
+stand.

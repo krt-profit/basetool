@@ -52,7 +52,9 @@ expect_only_failure() {
   if [[ "$LAST_STATUS" -eq 0 || "$LAST_OUTPUT" != *"::error title=monitoring-configs::${name} failed"* ]]; then
     bad=1
   fi
-  for other in "alert catalogue" "prometheus: promtool check config" \
+  for other in "alert catalogue" "internal mutual TLS 1.3" "prometheus: promtool check config" \
+    "scraped exporters: promtool check web-config" "alertmanager: promtool check web-config" \
+    "prometheus: promtool check web-config (TLS half)" \
     "alertmanager: amtool check-config (rendered template)" \
     "alloy: fmt --test" "alloy: validate (empty output)" "loki: -verify-config"; do
     if [[ "$other" != "$name" && "$LAST_OUTPUT" == *"::error title=monitoring-configs::${other} failed"* ]]; then
@@ -67,6 +69,19 @@ echo "check-monitoring-configs self-tests"
 PYTHON="${PYTHON:-python3}"
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python
 "$PYTHON" "${SCRIPT_DIR}/test_monitoring_alert_catalog.py"
+"$PYTHON" "${SCRIPT_DIR}/check-monitoring-tls.py" --selftest
+
+root="$(fixture)"
+sed -i 's/^\(  min_version:\) .*/\1 TLS12/' "${root}/monitoring/tls/web-scraped.yml"
+run_checker "$root"
+expect_only_failure "internal mutual TLS 1.3" "an exporter that accepts TLS 1.2 fails the TLS rules"
+rm -rf "$root"
+
+root="$(fixture)"
+printf 'no_such_web_key: true\n' >>"${root}/monitoring/alertmanager/web.yml"
+run_checker "$root"
+expect_only_failure "alertmanager: promtool check web-config" "an unknown key in alertmanager/web.yml fails promtool"
+rm -rf "$root"
 
 root="$(fixture)"
 printf '\nno_such_top_level_key: true\n' >>"${root}/monitoring/prometheus/prometheus.yml"

@@ -1,7 +1,5 @@
 server {
-  listen 8443 ssl ${EDGE_LISTEN_OPTS};
-  listen [::]:8443 ssl ${EDGE_LISTEN_OPTS};
-  http2 on;
+  include /etc/nginx/edge/include/vhost-listen.conf;
   server_name ${EDGE_HOST_FRONTEND};
 
   ssl_certificate     /etc/nginx/certs/${EDGE_HOST_FRONTEND}/fullchain.pem;
@@ -92,6 +90,12 @@ server {
   location = /refinery-orders/import {
     client_max_body_size 3m;
 
+    include /etc/nginx/edge/include/upstream-frontend.conf;
+  }
+
+  # The live-sync channel (REQ-FE-001).
+  location = /ws/sync {
+    include /etc/nginx/edge/include/websocket.conf;
     include /etc/nginx/edge/include/upstream-frontend.conf;
   }
 

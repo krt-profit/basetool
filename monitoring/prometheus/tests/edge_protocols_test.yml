@@ -1,0 +1,65 @@
+rule_files:
+  - ../alerts/infrastructure.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - the TLS 1.2 HTTP/1.1 path is refused while plain HTTPS works
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="https://profit-base.online"}'
+        values: "1x15"
+      - series: 'probe_success{job="blackbox-edge-h1-tls12", instance="https://profit-base.online/"}'
+        values: "0x15"
+      - series: 'probe_success{job="blackbox-edge-h2", instance="https://profit-base.online/"}'
+        values: "1x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: EdgeClientProtocolRefused
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-edge-h1-tls12
+              instance: https://profit-base.online/
+            exp_annotations:
+              summary: "The edge refuses a client protocol it must serve: https://profit-base.online/ (blackbox-edge-h1-tls12)"
+              description: "https://profit-base.online/ fails the blackbox-edge-h1-tls12 probe while the plain HTTPS probe passes. blackbox-edge-h2 wants HTTP/2 over TLS 1.3 with `Alt-Svc: h3=\":443\"; ma=86400`; blackbox-edge-h1-tls12 wants HTTP/1.1 over TLS 1.2, which external clients that cannot negotiate more depend on (REQ-SEC-093, ADR-0439). Read the probe's debug output (`/probe?module=...&target=...&debug=true` on the blackbox exporter) and check `docker/edge/include/ssl.conf` and `vhost-listen.conf` of the running edge."
+
+  - name: silent - the whole edge is down, which BlackboxProbeFailed reports
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="https://profit-base.online"}'
+        values: "0x15"
+      - series: 'probe_success{job="blackbox-edge-h2", instance="https://profit-base.online/"}'
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: EdgeClientProtocolRefused
+        exp_alerts: []
+
+  - name: fires - a TLS 1.1 handshake succeeds
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-edge-tls-legacy", instance="https://ingest.profit-base.online/exchange/v1/openapi.json"}'
+        values: "0x3 1x10"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: EdgeLegacyTlsAccepted
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-edge-tls-legacy
+              instance: https://ingest.profit-base.online/exchange/v1/openapi.json
+            exp_annotations:
+              summary: "The edge completed a TLS 1.0/1.1 handshake: https://ingest.profit-base.online/exchange/v1/openapi.json"
+              description: "https://ingest.profit-base.online/exchange/v1/openapi.json accepted a client limited to TLS 1.0 or 1.1. The edge offers TLS 1.2 and 1.3 only (REQ-SEC-093); `ssl_protocols` in the running edge's `include/ssl.conf` has drifted, or something other than the edge answers on 443. Check `sudo ss -tlnp 'sport = :8443'` and the edge's rendered configuration."
+
+  - name: silent - TLS 1.1 refused
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-edge-tls-legacy", instance="https://profit-base.online/"}'
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: EdgeLegacyTlsAccepted
+        exp_alerts: []

@@ -292,10 +292,10 @@ if rt_monitoring_configured && rt_is_running grafana; then
     log "WARN: grafana.db not found under ${MON_DATA}/grafana"
   fi
   [[ "${grafana_stopped}" == "true" ]] && { rt_monitoring_up grafana >/dev/null 2>&1 || log "WARN: failed to restart grafana"; }
-  log "capturing monitoring secrets + certs"
+  log "capturing monitoring secrets"
   rt_read_mount "${MON_CONFIG}" "${HELPER_IMAGE}" \
-    sh -c 'tar -C /src -cz secrets certs 2>/dev/null || true' >"${STAGING}/monitoring/secrets.tar.gz" 2>/dev/null \
-    || log "WARN: could not archive monitoring secrets/certs"
+    sh -c 'tar -C /src -cz secrets 2>/dev/null || true' >"${STAGING}/monitoring/secrets.tar.gz" 2>/dev/null \
+    || log "WARN: could not archive monitoring secrets"
   log "capturing Alertmanager state (silences + notification log)"
   rt_read_mount "${MON_DATA}/alertmanager" "${HELPER_IMAGE}" \
     sh -c 'tar -C /src -cz . 2>/dev/null || true' >"${STAGING}/monitoring/alertmanager.tar.gz" 2>/dev/null \
@@ -310,7 +310,7 @@ log "deploy lock released; the rest runs while fully live"
 if [[ "$(date -u +%u)" == "7" ]] && rt_monitoring_configured && rt_is_running prometheus; then
   mkdir -p "${STAGING}/monitoring"
   log "weekly Prometheus TSDB snapshot via admin API"
-  snap_json="$(rt_prometheus_snapshot 2>/dev/null || true)"
+  snap_json="$(rt_prometheus_snapshot "${INTERNAL_TLS_DIR}" "${MON_CONFIG}/secrets/prometheus_web_password" 2>/dev/null || true)"
   snap_name="$(printf '%s' "${snap_json}" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')"
   if [[ "${snap_name}" =~ ^[0-9A-Za-z-]+$ ]]; then
     if rt_read_mount "${MON_DATA}/prometheus/snapshots/${snap_name}" "${HELPER_IMAGE}" \

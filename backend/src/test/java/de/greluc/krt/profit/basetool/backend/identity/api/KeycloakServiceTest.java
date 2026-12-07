@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -101,11 +100,8 @@ class KeycloakServiceTest {
   void constructor_withKeycloakTrustBundle_buildsTrustedClient() throws Exception {
     KeyStore truststore = KeyStore.getInstance("PKCS12");
     truststore.load(null, null);
-    SslStoreBundle stores = mock(SslStoreBundle.class);
-    when(stores.getTrustStore()).thenReturn(truststore);
-    SslBundle bundle = mock(SslBundle.class);
-    when(bundle.getStores()).thenReturn(stores);
-    when(sslBundles.getBundle("keycloak-trust")).thenReturn(bundle);
+    when(sslBundles.getBundle("keycloak-trust"))
+        .thenReturn(SslBundle.of(SslStoreBundle.of(null, null, truststore)));
 
     assertDoesNotThrow(() ->
         new KeycloakService(

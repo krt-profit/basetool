@@ -133,3 +133,13 @@ restarts in every release whose provider-JAR digest moved; both are separate dec
 **Alternatives considered.** Starting frontend and ingest in one `systemctl start` would let systemd
 run them in parallel, but the gate names what did not come up per unit in start order; one call
 would need a second pass to attribute a failure, for no member-facing gain over the order.
+
+## Amendment 2 (2026-12-06) — no haproxy in front of the edge
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat) · **Decision:** [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)
+
+The edge holds the public ports itself, in the host's network namespace behind the kernel redirect.
+While it restarts, a TCP connection is refused and a QUIC packet goes unanswered instead of haproxy
+closing a connection empty; the client retries either way. The decision stands: the restart window
+never stops the edge, and its own restart stays bounded by `worker_shutdown_timeout`. A haproxy
+restart no longer exists as a cause of a gap.

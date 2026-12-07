@@ -5,7 +5,7 @@
 > Linux 10. The monitoring plane is nine Quadlet container units (generated from
 > `docker-compose.monitoring.yml` by `scripts/generate-quadlet.py`) plus host services installed by
 > the Ansible role (`node_exporter`, `alloy`, `prometheus-podman-exporter`, and the
-> `basetool-container-metrics` / `basetool-cert-expiry` collector timers). cAdvisor and the docker-socket-proxy
+> `basetool-container-metrics` / `basetool-cert-expiry` / `basetool-edge-firewall-metrics` collector timers). cAdvisor and the docker-socket-proxy
 > no longer exist; container logs reach Loki through the journal. Where a requirement below still
 > names a Docker-era mechanism it says so and dates it.
 
@@ -1093,7 +1093,7 @@ the second line of defence and produce the same `?***`, so a line passes them un
   to 64 MiB; the 4 MiB default turns a 1000-line pull of such lines into a 60 s `504` and an empty
   "App errors & warnings" panel.
 
-### REQ-OBS-008 — Monitoring plane: admin-only access, isolated cleartext carve-out
+### REQ-OBS-008 — Monitoring plane: admin-only access, mutual TLS on every hop
 
 - **Admin-only UIs:** Grafana is the **only** monitoring UI, published via the native edge
   (ADR-0162, `docker/edge/conf.d/40-grafana.conf.template`) and authenticated through Keycloak OIDC
@@ -1117,40 +1117,34 @@ the second line of defence and produce the same `?***`, so a line passes them un
   `prometheus-podman-exporter` (`:9882`) bind all interfaces and are kept off the network by the
   default-deny host firewall (`ansible/roles/basetool_host/tasks/65-firewall.yml`). Everything else
   is reachable only inside the isolated monitoring container networks.
-- **Transport:** all app/Keycloak/edge hops stay HTTPS — Prometheus scrapes the three
-  modules over HTTPS validating the pinned public certificate (no `insecure_skip_verify`).
-  **Inside** the isolated monitoring networks (Prometheus→exporters, Grafana→datasources,
-  Alloy→Loki/Tempo, apps→Alloy OTLP span push, →`keycloak:9000`) traffic is deliberately
-  plain HTTP. On the Podman host the Alloy legs of that list leave the container networks — the apps
-  push spans to `alloy:4318` over `AddHost=alloy:host-gateway`, Prometheus scrapes the three host
-  services the same way, and Alloy pushes to Loki/Tempo over the loopback publishes — and stay plain
-  HTTP under the same carve-out, confined to the host. This carve-out is
-  owner-approved (2026-07-02, epic #936) and amends the HTTPS-only posture; the REQ-SEC-014
-  wording in [`security-and-access.md`](security-and-access.md) is amended in the Phase-2 PR
-  that actually creates those networks. Rationale and residual risk live in ADR-0072.
-- **The edge→Grafana hop can be verified** (added 2026-09-23). Grafana's certificate is its own,
-  self-signed and minted once per host, so the edge pins that certificate as the Grafana
-  upstream's sole anchor and checks the name `grafana` (`include/upstream-grafana-tls.conf`) —
-  never mixed into `upstream-ca.crt`, since `openssl req -x509` makes it `CA:TRUE` and it would
-  then vouch for other upstreams. Behind `EDGE_GRAFANA_UPSTREAM_VERIFY` (`off` until the owner
-  switches it on, [`deployment.md` → *The edge verifies Grafana*](../deployment.md#the-edge-verifies-grafana));
-  `on` without the certificate, or an unknown value, refuses to start. `check-edge-nginx.sh`
-  renders and starts both shapes and asserts the anchor and the name. **On in production since
-  2026-09-25** (~15:40 UTC, owner-approved): the edge logs `Grafana's upstream certificate is
-  verified (pinned)` and Grafana's `/api/health` answers `200`.
-- The private key of the shared `keystore.p12` never leaves the four existing services — and, once
-  REQ-SEC-070 is rolled out, each of those four holds only its own leaf's key; Grafana gets its
-  own self-signed certificate.
+- **Transport:** every hop of the monitoring plane is mutual TLS 1.3 against the internal CA
+  (REQ-SEC-093, ADR-0439) — Prometheus→apps, →`keycloak:9000`, →exporters, →Alertmanager, →Loki,
+  →Tempo and its own self-scrape; Grafana→datasources; Alloy→Loki/Tempo over the loopback
+  publishes; the apps' OTLP span push to `https://alloy:4318` and Keycloak's to `alloy:4317`; the
+  backup's snapshot call and `promtool query` on the host. Each process presents its own leaf from
+  `/etc/basetool/secrets/tls`, mounted at `/etc/tls`, and verifies the server's name against
+  `ca.crt`; each server requires a client leaf of the CA. Prometheus, Alertmanager and the
+  exporter-toolkit exporters admit only the services their `client_allowed_sans` lists (Prometheus:
+  `prometheus`, `grafana`, `tempo`; Alertmanager: `prometheus`, `loki`, `alertmanager`; the scraped
+  exporters: `prometheus`); Loki, Tempo, Alloy and redis_exporter check the CA alone, and the
+  network segmentation below narrows who reaches them. No listener of the plane answers plain HTTP
+  or TLS below 1.3. Hops speak HTTP/2 where the server offers it; Loki and redis_exporter answer in
+  HTTP/1.1 (ADR-0439). This replaces the cleartext carve-out of ADR-0072.
+- **The edge→Grafana hop is verified like every other upstream.** The edge speaks TLS 1.3 to
+  Grafana's loopback port, verifies Grafana's leaf against the internal CA and checks the name
+  `grafana` (`include/upstream-grafana.conf`). Grafana has no option to require a client certificate,
+  so this hop alone authenticates only the server; Grafana's OAuth login stays the access control
+  (ADR-0439, Exceptions).
+- Every process holds only its own leaf's key (REQ-SEC-070, REQ-SEC-093); Grafana's leaf comes
+  from the same mint as every other.
 - **Internal-cert expiry is monitored — what is served, by probe; what is not, by file.** Together
   these two mechanisms cover **every** certificate in the deployment, and the split between them is
   the point: a probe can only see a certificate something is *serving*.
 
-  **What is served.** The self-signed internal certs — the basetool-CA-signed `keystore.p12` on the
-  app modules (per-service leaves of the internal CA after REQ-SEC-070's rollout; the probes
-  already check each service's name, so their configuration does not change), Keycloak's `https://keycloak:18443` listener, and Grafana's own cert — are probed
-  from inside the monitoring plane by the blackbox `https_internal` / `https_internal_insecure`
-  modules (the CA is mounted into the blackbox exporter; Grafana uses the `insecure_skip_verify`
-  variant since its cert is not CA-signed, and `probe_ssl_earliest_cert_expiry` is still emitted).
+  **What is served.** The leaves the backend, frontend, ingest, Keycloak (`https://keycloak:18443`)
+  and Grafana serve are probed from inside the monitoring plane by the blackbox `https_internal`
+  module, which verifies each against the internal CA, checks the service's name, requires HTTP/2
+  and presents the blackbox exporter's own leaf.
   Their expiry gauge feeds the unfiltered `CertificateExpiringSoon` alert so an internal-cert expiry
   — which would otherwise break all three app scrapes, the frontend→backend WebClient and the
   edge→Grafana re-encryption at once — is caught ~14 days ahead instead of only by a same-day
@@ -1162,8 +1156,8 @@ the second line of defence and produce the same `?***`, so a line passes them un
 
   **What is not served** — added 2026-09-20, and this paragraph **corrects** the sentence above it,
   which read as full coverage and was not. The internal CA itself,
-  `/etc/basetool/monitoring/certs/basetool-ca.crt`, is the trust anchor for every verified upstream at
-  the edge **and** for the `https_internal` probe module. Nothing listens on it, so nothing probed
+  `/etc/basetool/secrets/tls/ca.crt`, is the trust anchor for every internal connection, the edge's
+  upstreams **and** the `https_internal` probe module included. Nothing listens on it, so nothing probed
   it, so nothing watched it — measured on the testing host 2026-09-20, it was the only certificate
   in the monitoring plane with no coverage of any kind. The day it expires, every verified upstream
   fails at once *and* the probes that would otherwise have warned about the leaves fail with it: the
@@ -1177,7 +1171,8 @@ the second line of defence and produce the same `?***`, so a line passes them un
   `basetool_certificate_metrics_timestamp_seconds` into node_exporter's textfile directory. It reads
   **public certificate files only** — never a `*.key`, and never the PKCS#12 keystore, which would
   need a password the collector must not hold and whose leaf four services serve anyway.
-  Cardinality is the contents of one operator-provisioned directory, per REQ-OBS-006/-011.
+  It reads `/etc/basetool/secrets/tls`, so every PEM leaf a process presents is covered by file as
+  well, served or not. Cardinality is the contents of that one directory, per REQ-OBS-006/-011.
 
   Three alerts read it, in `alerts/infrastructure.yml` and pinned by
   `tests/certificate_file_expiry_test.yml`:
@@ -1185,7 +1180,7 @@ the second line of defence and produce the same `?***`, so a line passes them un
   | alert | threshold | why that number |
   | --- | --- | --- |
   | `CertificateFileExpiringSoon` | `self_signed="false"`, <14 days | matches the probe-based rule: replacing a CA-issued leaf is a file and a restart. |
-  | `SelfSignedCertificateExpiring` | `self_signed="true"`, <90 days | replacing a root means re-issuing everything it signed **and** rolling the anchor through the edge and the probe module together. That is staged work, not a fortnight's. |
+  | `SelfSignedCertificateExpiring` | `self_signed="true"`, <90 days | the CA exists only during a mint (ADR-0439), so replacing it means re-minting every leaf and restarting every holder with both anchors trusted first. That is staged work, not a fortnight's. |
   | `CertificateMetricsStale` | >36h, **or** absent while node_exporter has been up 36h | a stopped collector leaves an expiry value that is still there, still in the future and increasingly a lie; a collector that was never installed emits nothing at all, and `time() - <nothing>` is not an alert. |
 
   Delivered by `ansible/roles/basetool_host/tasks/27-observability.yml`, which also takes the first
@@ -1208,9 +1203,13 @@ Tracing on the OTel SDK) behind a hard master gate:
   `management.tracing.enabled` is consumed by nothing, and an endpoint-only gate is likewise
   not possible — with the starter on the classpath, tracing would otherwise be active by
   default.
-- **Export path:** spans go via OTLP/HTTP (`MONITORING_OTLP_ENDPOINT`, default
-  `http://alloy:4318/v1/traces`; Keycloak uses OTLP/gRPC on `alloy:4317`) to Alloy, which forwards
-  them to Tempo — apps never reach the trace store directly. On the Podman host Alloy is a host
+- **Export path:** spans go via OTLP/HTTP (`MONITORING_OTLP_ENDPOINT`,
+  `https://alloy:4318/v1/traces` in the Compose files and the `env.d` templates; Keycloak uses
+  OTLP/gRPC on `alloy:4317`) to Alloy, which forwards them to Tempo — apps never reach the trace
+  store directly. Both legs are mutual TLS 1.3: the apps present their own leaf through the
+  `monitoring-client` SSL bundle (`management.opentelemetry.tracing.export.otlp.ssl.bundle` in each
+  `application-prod.yml`), Keycloak through the named Quarkus TLS configuration in
+  `docker/keycloak/quarkus.properties` (REQ-SEC-093). On the Podman host Alloy is a host
   service, so the name `alloy` resolves through `AddHost=alloy:host-gateway` on the backend,
   frontend, ingest and keycloak units (`PODMAN_HOST_ALIASES` in `generate-quadlet.py`), and Alloy
   forwards to Tempo's loopback publish (`BASETOOL_ALLOY_TEMPO_ENDPOINT=127.0.0.1:4327`, REQ-OBS-019). Sampling probability comes
@@ -1398,8 +1397,8 @@ Binding conditions on this retention:
   and the error log is masked inside the container before it reaches stderr, so the journal,
   `/var/log/messages` and Loki hold only `?***`; client addresses are retained as approved above.
 - **Every host-side file copy is held inside the 31 days as well** (since 2026-11-22). rsyslog's
-  `imjournal` copies the whole journal into `/var/log/messages` — the edge's access log and
-  HAProxy's connection log with every client address among it — and writes `/var/log/secure`,
+  `imjournal` copies the whole journal into `/var/log/messages` — the edge's access log with
+  every client address among it — and writes `/var/log/secure`,
   `cron` and `maillog`; `fail2ban.log` inherits the same defaults. The role sets the global
   `/etc/logrotate.conf` defaults to `weekly` with `rotate 3`
   (`basetool_host_logrotate_weekly_generations`), so the current week plus three rotated ones hold
@@ -1524,8 +1523,8 @@ leaves, simultaneously.
 | `basetool_certificate_metrics_timestamp_seconds` | gauge | the collector itself | the collector's own liveness, read by `CertificateMetricsStale` |
 
 **Labels:** `path`, `subject`, `issuer`, `self_signed`. Bounded by the contents of one
-operator-provisioned directory — `/etc/basetool/monitoring/certs`, two files on the testing host today
-(the internal CA and Grafana's leaf) — which is what
+operator-provisioned directory — `/etc/basetool/secrets/tls`: the CA certificate and the public half
+of every PEM leaf, about twenty files — which is what
 REQ-OBS-006 asks of a label set — `path` is not a request path or a user value, it is a fixed
 deployment artefact. `self_signed` is `issuer == subject`, and it is what splits the 14-day rule
 from the 90-day one.
@@ -1582,6 +1581,25 @@ reaches the edge reconcile: the converged tick and the end of a successful apply
 
 **Labels:** `component` has the single value `edge`. A tick that finds no `docker/edge` tree writes
 nothing, so the alert stays silent on a host without one.
+
+##### `basetool_edge_firewall_*` — whether the edge's redirect and egress limit are loaded
+
+Written by [`scripts/edge-firewall-metrics.py`](../../scripts/edge-firewall-metrics.py) into the same
+textfile directory (`edge-firewall.prom`) every minute under `basetool-edge-firewall-metrics.timer`,
+as root with `CAP_NET_ADMIN` alone. It reads `nft --json list table inet basetool_edge` and the
+kernel's socket tables in `/proc/net` (ADR-0439, REQ-SEC-093).
+
+| series | type | source | why |
+|---|---|---|---|
+| `basetool_edge_firewall_chain_loaded{chain}` | gauge | the loaded table | `1` while `redirect_inbound`, `redirect_local` or `edge_egress` is loaded with what it must hold: a redirect, or the jump of the edge's host uid into `edge_only` ending in its counted reject; `EdgeFirewallNotLoaded` (critical, 2 min) |
+| `basetool_edge_firewall_egress_refused_packets_total` | counter | the named counter `edge_egress_refused` | outbound edge packets the limit refused; any increase is `EdgeEgressRefused` (critical), because the edge has no reason to open a connection outside its allow-list |
+| `basetool_edge_firewall_redirect_listeners{owner}` | gauge | `/proc/net/{tcp,tcp6,udp,udp6}` | listening sockets on a redirect target, `owner="edge"` for the edge's host uid and `"other"` for anyone else; `other > 0` is `EdgeRedirectTargetForeign` (critical, 2 min), because the redirect would hand public traffic to it |
+| `basetool_edge_firewall_metrics_timestamp_seconds` | gauge | the collector itself | its own liveness, read by `EdgeFirewallMetricsStale` (warning, 5 min stale or absent) |
+
+**Labels:** `chain` has the three values above, `owner` the two. A table that is not loaded reports
+every chain as `0`, no counter and no listener series. A socket table line the collector cannot
+parse fails the run and leaves the previous file in place, which `EdgeFirewallMetricsStale` then
+reports.
 
 > [!important] `basetool_scheduled_job_enabled` exists so `absent()` can tell "off" from "wedged"
 > Added 2026-09-17. The last-success gauge is registered **lazily, on a job's first
@@ -3310,15 +3328,24 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
   HSTS-asserted internally. The external workflow requires **exactly one** header on the app, a
   Keycloak path, the gateway and Grafana: the edge sends its own and drops an upstream's
   (REQ-SEC-064), and a browser honours only the first of two.
+- **Client protocols** (REQ-SEC-093, ADR-0439) — three jobs probe the app, the gateway's public
+  OpenAPI document and Grafana's login page from where a client stands. `blackbox-edge-h2`
+  (`https_public_h2_tls13`) wants HTTP/2 over TLS 1.3 and the `Alt-Svc: h3=":443"; ma=86400` that
+  announces HTTP/3; `blackbox-edge-h1-tls12` (`https_public_h1_tls12`) wants HTTP/1.1 over TLS 1.2,
+  which older external clients depend on; `EdgeClientProtocolRefused` (**critical**, 10 min) fires
+  when either fails while the plain HTTPS probe passes, so a full outage pages once as
+  `BlackboxProbeFailed`. `blackbox-edge-tls-legacy` (`https_public_tls_legacy`) offers TLS 1.0 and
+  1.1 alone and must fail; `EdgeLegacyTlsAccepted` (**critical**, 5 min) fires when it succeeds.
+  The blackbox exporter cannot speak QUIC, so HTTP/3 itself is asserted by the daily external
+  `edge-deny-probe.yml`, which requests every target over HTTP/1.1, HTTP/2 and HTTP/3 with curl.
 - **Keycloak `/admin` allow-list** — asserted **externally** by the daily
   `.github/workflows/edge-deny-probe.yml` run, for `/auth/admin/` and for the `master` realm's
   discovery document, account console and admin login, which share the allow-list
   (`include/admin-allow.conf`, ADR-0424). The internal blackbox exporter cannot carry this
   signal: its probes never arrive from a public address — under Docker they were SNAT'd to the
   bridge gateways, under rootless Podman they reach the edge through `host-gateway` and the
-  host-level front end — and the allow-list in `10-frontend.conf.template` names the
-  container-network gateways and loopback, so an internal probe asserts the deny for a source the
-  internet never has. Under rootless Podman a hairpin arrives with the host's own public address,
+  kernel redirect — and the allow-list in `include/admin-allow.conf` names loopback alone, so an
+  internal probe asserts the deny for a source the internet never has. Under rootless Podman a hairpin arrives with the host's own public address,
   which the list does not name (`403`, measured 2026-10-24). The workflow also
   re-asserts the `/actuator` 404 from outside.
 - **The retired API surface is asserted absent** (ADR-0268 decision 4, the ADR-0173 rule applied to
@@ -3408,7 +3435,7 @@ DNS-only regression is invisible to the IPv4 liveness job.
 job carries its own `scrape_timeout: 15s` (> the 10s module timeout, well under the 30s interval), and
 the generic `TargetDown` alert is scoped to
 `up{job!~"blackbox-(http|edge|force|members|public|hsts|internal|dns|app|api).*"} == 0` — excluding
-all 17 `/probe` jobs while keeping the `blackbox-exporter` self-scrape and every non-probe target in
+all 18 `/probe` jobs while keeping the `blackbox-exporter` self-scrape and every non-probe target in
 scope. A new probe job whose name matches none of those prefixes must widen the regex in the same
 change, or its scrape-timeout artifacts page as `TargetDown`. On a `/probe` job `up==0` is a **scrape-timeout artifact**, not a
 target-down signal: the module timeout previously equalled the global `scrape_timeout` (both 10s), so a
@@ -3433,6 +3460,13 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
   `https://profit-base.online/auth/admin/` or a `master` realm path answers 2xx/3xx from a GitHub
   runner, when the `/actuator` paths or Grafana's `/metrics`, `/api/health` and `/swagger` stop
   answering 404 externally, or when a host answers with other than one HSTS header.
+- [ ] `EdgeClientProtocolRefused` fires when HTTP/2 over TLS 1.3 with the `Alt-Svc` announcement, or
+  HTTP/1.1 over TLS 1.2, stops working on a public host while plain HTTPS works, and stays silent
+  during a full outage; `EdgeLegacyTlsAccepted` fires when a TLS 1.0/1.1 handshake succeeds
+  (`edge_protocols_test.yml`).
+- [ ] The `edge-deny-probe` workflow fails when a public host does not answer over HTTP/1.1, HTTP/2
+  or HTTP/3, lacks the `Alt-Svc` announcement, or completes a TLS 1.1 handshake, and when the edge's
+  own ports 8080, 8443 or 8081 accept a connection on the public address.
 - [ ] `PublicApiHostResolvesAgain` fires when `api.profit-base.online` carries an address record
   again while the apex still resolves, and stays silent while public DNS itself is failing
   (`public_api_host_resolves_again_test.yml`); `DnsResolutionFailed` does not also fire for it.
@@ -3448,15 +3482,16 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
   answer and NXDOMAIN each still fail it.
 
 **Enforced by:** `monitoring/blackbox/blackbox.yml` (`http_deny_404` / `http_force_ssl_redirect` /
-`http_2xx_hsts`; the `http_2xx_ipv6` / `http_2xx_or_401_ipv6` / `dns_apex_a` / `dns_apex_aaaa`
-reachability modules; the inverted `dns_api_absent` / `dns_api_absent_aaaa`) · `monitoring/prometheus/prometheus.yml` (the three posture jobs; the
+`http_2xx_hsts`; `https_public_h2_tls13` / `https_public_h1_tls12` / `https_public_tls_legacy`; the `http_2xx_ipv6` / `http_2xx_or_401_ipv6` / `dns_apex_a` / `dns_apex_aaaa`
+reachability modules; the inverted `dns_api_absent` / `dns_api_absent_aaaa`) · `monitoring/prometheus/prometheus.yml` (the three posture jobs; `blackbox-edge-h2` /
+`blackbox-edge-h1-tls12` / `blackbox-edge-tls-legacy`; the
 `blackbox-http-ipv6` / `blackbox-http-auth-ipv6` / `blackbox-dns-a` / `blackbox-dns-aaaa`
 reachability jobs; `blackbox-api-absent` / `blackbox-api-absent-aaaa`; the per-`/probe`-job `scrape_timeout: 15s`) · `monitoring/prometheus/alerts/infrastructure.yml`
 (`EdgeActuatorDenyBroken`, `EdgeForceSslRedirectBroken`, `EdgeHstsHeaderMissing`, `EdgeIpv6Unreachable`,
-`DnsResolutionFailed`, `PublicApiHostResolvesAgain`, scoped `BlackboxProbeFailed`, and the
+`EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `DnsResolutionFailed`, `PublicApiHostResolvesAgain`, scoped `BlackboxProbeFailed`, and the
 `TargetDown` regex that excludes the
 `/probe` jobs) · `monitoring/prometheus/tests/targetdown_probe_scope_test.yml` and
-`public_api_host_resolves_again_test.yml` (promtool unit tests) ·
+`public_api_host_resolves_again_test.yml`, `edge_protocols_test.yml` (promtool unit tests) ·
 `.github/workflows/edge-deny-probe.yml`
 
 ### REQ-OBS-013 — Telemetry-sink failures are not application errors

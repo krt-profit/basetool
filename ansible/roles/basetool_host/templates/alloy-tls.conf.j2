@@ -1,0 +1,6 @@
+{{ ansible_managed | comment }}
+# config.alloy reads its leaf, key and CA at /etc/tls, as the container does (REQ-SEC-093).
+[Service]
+BindReadOnlyPaths={{ basetool_host_internal_tls_dir }}/alloy.crt:/etc/tls/tls.crt
+BindReadOnlyPaths={{ basetool_host_internal_tls_dir }}/alloy.key:/etc/tls/tls.key
+BindReadOnlyPaths={{ basetool_host_internal_tls_dir }}/ca.crt:/etc/tls/ca.crt

@@ -22,14 +22,17 @@ package de.greluc.krt.profit.basetool.ingest.relay;
 import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.config.ServiceAccountProperties;
 import de.greluc.krt.profit.basetool.ingest.observability.ScrubbedClientRequestObservationConvention;
+import de.greluc.krt.profit.basetool.tls.InternalTls;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.Socket;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
+import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.TrustManager;
@@ -55,7 +58,8 @@ import org.springframework.web.client.RestClient;
  * <p>In {@code dev}/{@code test} all certificates are trusted. Elsewhere the exchange relay trusts
  * only the {@code backend-trust} bundle (hostname checked per {@code
  * app.ingest.verify-backend-hostname}, REQ-SEC-070) or else the JVM defaults; the Keycloak client
- * trusts the JVM defaults plus {@code keycloak-trust} and always checks the hostname.
+ * trusts the JVM defaults plus {@code keycloak-trust} and always checks the hostname. Each client
+ * presents the key of the bundle it trusts (REQ-SEC-093).
  */
 @Configuration
 @RequiredArgsConstructor
@@ -103,7 +107,9 @@ public class RestClientConfig {
   public RestClient exchangeRestClient() {
     return RestClient.builder()
         .baseUrl(ingestProperties.backendBaseUrl())
-        .requestFactory(requestFactory(backendSslContext(), EXCHANGE_READ_TIMEOUT))
+        .requestFactory(
+            requestFactory(
+                ingestProperties.backendBaseUrl(), backendSslContext(), EXCHANGE_READ_TIMEOUT))
         .observationRegistry(observationRegistry)
         .observationConvention(new ScrubbedClientRequestObservationConvention())
         .requestInterceptor(backendCallLoggingInterceptor)
@@ -125,38 +131,41 @@ public class RestClientConfig {
                 KEYCLOAK_READ_TIMEOUT_CEILING.toMillis(),
                 serviceAccountProperties.timeoutMillis()));
     return RestClient.builder()
-        .requestFactory(requestFactory(keycloakSslContext(), readTimeout))
+        .requestFactory(
+            requestFactory(serviceAccountProperties.tokenUri(), keycloakSslContext(), readTimeout))
         .observationRegistry(observationRegistry)
         .observationConvention(new ScrubbedClientRequestObservationConvention())
         .build();
   }
 
   /**
-   * Builds a {@link JdkClientHttpRequestFactory} over an HTTP/1.1 JDK client with the given TLS
-   * context.
+   * Builds a {@link JdkClientHttpRequestFactory} over a JDK client for one target: HTTP/2 over TLS
+   * 1.3 ({@link InternalTls}) for an {@code https} URL, HTTP/1.1 otherwise, so a cleartext target
+   * is never offered an {@code h2c} upgrade.
    *
-   * @param sslContext the TLS context for {@code https://} targets
+   * @param target the base or endpoint URL the client calls
+   * @param sslContext the TLS context of every {@code https} call the client makes
    * @param readTimeout the bound on one exchange once connected
    * @return the request factory
    */
   static @NotNull JdkClientHttpRequestFactory requestFactory(
-      @NotNull SSLContext sslContext, @NotNull Duration readTimeout) {
-    HttpClient httpClient =
-        HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(CONNECT_TIMEOUT)
-            .sslContext(sslContext)
-            .build();
-    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+      @NotNull String target, @NotNull SSLContext sslContext, @NotNull Duration readTimeout) {
+    HttpClient.Builder builder =
+        "https".equalsIgnoreCase(URI.create(target.trim()).getScheme())
+            ? InternalTls.httpClient(sslContext)
+            : HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).sslContext(sslContext);
+    JdkClientHttpRequestFactory factory =
+        new JdkClientHttpRequestFactory(builder.connectTimeout(CONNECT_TIMEOUT).build());
     factory.setReadTimeout(readTimeout);
     return factory;
   }
 
   /**
    * The backend relay's TLS context: trust-everything in {@code dev}/{@code test} (no hostname
-   * check), the {@code backend-trust} bundle as the only anchor elsewhere (hostname checked when
-   * {@code app.ingest.verify-backend-hostname} is set, REQ-SEC-070), or the JVM default with
-   * hostname verification when no bundle is registered.
+   * check), the {@code backend-trust} bundle as the only anchor and the source of the presented key
+   * elsewhere (hostname checked when {@code app.ingest.verify-backend-hostname} is set,
+   * REQ-SEC-070, REQ-SEC-093), or the JVM default with hostname verification when no bundle is
+   * registered.
    *
    * @return the TLS context for the backend relay
    * @throws IllegalStateException if a TLS context cannot be built from the configured trust
@@ -164,12 +173,13 @@ public class RestClientConfig {
   SSLContext backendSslContext() {
     try {
       if (isDevOrTest()) {
-        return sslContext(withoutHostnameVerification(acceptingEverything()));
+        return sslContext(null, withoutHostnameVerification(acceptingEverything()));
       }
-      KeyStore truststore = trustStoreOrNull("backend-trust");
-      if (truststore != null) {
-        X509TrustManager pinned = x509From(truststore);
+      SslBundle bundle = bundleOrNull("backend-trust");
+      if (bundle != null) {
+        X509TrustManager pinned = x509From(bundle.getStores().getTrustStore());
         return sslContext(
+            bundle.getManagers().getKeyManagers(),
             ingestProperties.verifyBackendHostname()
                 ? pinned
                 : withoutHostnameVerification(pinned));
@@ -182,8 +192,8 @@ public class RestClientConfig {
 
   /**
    * The Keycloak client's TLS context, with its own trust set: the JVM defaults plus the {@code
-   * keycloak-trust} bundle, hostname verification on; accept-everything in {@code dev}/{@code
-   * test}.
+   * keycloak-trust} bundle, whose key it presents to a Keycloak that asks for one (REQ-SEC-093),
+   * hostname verification on; accept-everything in {@code dev}/{@code test}.
    *
    * <p>Must not reuse {@link #backendSslContext()}, whose sole anchor cannot validate Keycloak's
    * certificate.
@@ -194,9 +204,15 @@ public class RestClientConfig {
   SSLContext keycloakSslContext() {
     try {
       if (isDevOrTest()) {
-        return sslContext(withoutHostnameVerification(acceptingEverything()));
+        return sslContext(null, withoutHostnameVerification(acceptingEverything()));
       }
-      return sslContext(keycloakTrustManager());
+      X509TrustManager defaults = x509From(null);
+      SslBundle pinned = bundleOrNull(KeycloakTrustSupport.KEYCLOAK_TRUST_BUNDLE);
+      return pinned == null
+          ? sslContext(null, defaults)
+          : sslContext(
+              pinned.getManagers().getKeyManagers(),
+              additiveTrustManager(defaults, x509From(pinned.getStores().getTrustStore())));
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("Failed to build the Keycloak client SSL context", e);
     }
@@ -213,33 +229,17 @@ public class RestClientConfig {
   }
 
   /**
-   * Reads the truststore of a named SSL bundle.
+   * Looks up a named SSL bundle.
    *
    * @param bundleName the bundle to look up
-   * @return its truststore, or {@code null} when no such bundle is registered
+   * @return the bundle, or {@code null} when no such bundle is registered
    */
-  private @Nullable KeyStore trustStoreOrNull(@NotNull String bundleName) {
+  private @Nullable SslBundle bundleOrNull(@NotNull String bundleName) {
     try {
-      SslBundle bundle = sslBundles.getBundle(bundleName);
-      return bundle.getStores().getTrustStore();
-    } catch (NoSuchSslBundleException noBundle) {
+      return sslBundles.getBundle(bundleName);
+    } catch (NoSuchSslBundleException _) {
       return null;
     }
-  }
-
-  /**
-   * Trust manager for the token endpoint: the JVM's default anchors plus the pinned {@code
-   * keycloak-trust} bundle when configured, so both a public and an internal Keycloak validate.
-   *
-   * <p>Hostname verification stays on.
-   *
-   * @return a trust manager accepting both anchor sets
-   * @throws GeneralSecurityException if neither trust manager can be initialised
-   */
-  private X509TrustManager keycloakTrustManager() throws GeneralSecurityException {
-    X509TrustManager defaults = x509From(null);
-    KeyStore pinnedStore = trustStoreOrNull(KeycloakTrustSupport.KEYCLOAK_TRUST_BUNDLE);
-    return pinnedStore == null ? defaults : additiveTrustManager(defaults, x509From(pinnedStore));
   }
 
   /**
@@ -368,15 +368,15 @@ public class RestClientConfig {
   /**
    * Builds a TLS context around a single trust manager.
    *
+   * @param keyManagers the key the client presents when the server asks; {@code null} presents none
    * @param trustManager the trust manager to install
    * @return an initialised TLS context
    * @throws GeneralSecurityException if the context cannot be created
    */
-  private static @NotNull SSLContext sslContext(@NotNull TrustManager trustManager)
+  private static @NotNull SSLContext sslContext(
+      KeyManager @Nullable [] keyManagers, @NotNull TrustManager trustManager)
       throws GeneralSecurityException {
-    SSLContext context = SSLContext.getInstance("TLS");
-    context.init(null, new TrustManager[] {trustManager}, null);
-    return context;
+    return InternalTls.context(keyManagers, new TrustManager[] {trustManager});
   }
 
   /**

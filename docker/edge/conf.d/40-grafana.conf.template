@@ -1,7 +1,5 @@
 server {
-  listen 8443 ssl ${EDGE_LISTEN_OPTS};
-  listen [::]:8443 ssl ${EDGE_LISTEN_OPTS};
-  http2 on;
+  include /etc/nginx/edge/include/vhost-listen.conf;
   server_name ${EDGE_HOST_GRAFANA};
 
   ssl_certificate     /etc/nginx/certs/${EDGE_HOST_GRAFANA}/fullchain.pem;
@@ -22,10 +20,13 @@ server {
   location = /api/health { return 404; }
   location = /swagger    { return 404; }
 
+  # Grafana Live.
+  location = /api/live/ws {
+    include /etc/nginx/edge/include/websocket.conf;
+    include /etc/nginx/edge/include/upstream-grafana.conf;
+  }
+
   location / {
-    include /etc/nginx/edge/include/proxy-common.conf;
-    ${EDGE_GRAFANA_UPSTREAM_TLS}
-    set $upstream_host grafana;
-    proxy_pass https://$upstream_host:3000$request_uri;
+    include /etc/nginx/edge/include/upstream-grafana.conf;
   }
 }

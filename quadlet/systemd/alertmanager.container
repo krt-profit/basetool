@@ -12,15 +12,20 @@ NoNewPrivileges=true
 Network=net-monitoring-core.network
 Volume=/etc/basetool/monitoring/secrets/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
 Volume=/var/lib/basetool/monitoring/alertmanager:/alertmanager
+Volume=/opt/basetool/monitoring/alertmanager/web.yml:/etc/tls/web.yml:ro
+Volume=/opt/basetool/monitoring/alertmanager/amtool-http.yml:/etc/tls/amtool-http.yml:ro
+Volume=/etc/basetool/secrets/tls/alertmanager.crt:/etc/tls/tls.crt:ro
+Volume=/etc/basetool/secrets/tls/alertmanager.key:/etc/tls/tls.key:ro
+Volume=/etc/basetool/secrets/tls/ca.crt:/etc/tls/ca.crt:ro
 EnvironmentFile=/etc/basetool/env.d/alertmanager.env
-Exec=--config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --data.retention=744h --cluster.listen-address=
-HealthCmd=wget -q -O /dev/null http://localhost:9093/-/ready || exit 1
+Exec=--config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --data.retention=744h --cluster.listen-address= --web.config.file=/etc/tls/web.yml
+HealthCmd=amtool --alertmanager.url=https://localhost:9093 --http.config.file=/etc/tls/amtool-http.yml cluster show
 HealthInterval=30s
 HealthTimeout=10s
 HealthRetries=5
 HealthStartPeriod=20s
 Notify=healthy
-Memory=48M
+Memory=64M
 PidsLimit=512
 RunInit=true
 PodmanArgs=--oom-score-adj=500

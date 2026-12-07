@@ -49,6 +49,13 @@ SHIPPED_INSIDE = {
         "Shared normalization and observation privacy shipped by the three application boot jars.",
         ("backend", "frontend", "ingest"),
     ),
+    "tls-support": (
+        (
+            "The internal-TLS client contract, service allow-lists and health probe shipped by the "
+            "three application boot jars (REQ-SEC-093)"
+        ),
+        ("backend", "frontend", "ingest"),
+    ),
     "logging-support": (
         (
             "LogSafe and the PII maskers every application's logback configuration names "
@@ -402,6 +409,7 @@ def selftest() -> int:
         "test-support",
         "logging-support",
         "technical-support",
+        "tls-support",
         "backend-exchange",
         "backend-bank",
         "ingest-relay",
@@ -423,6 +431,10 @@ def selftest() -> int:
     check(
         "technical-support keeps its explicit carriers",
         inside["technical-support"][1] == SHIPPED_INSIDE["technical-support"][1],
+    )
+    check(
+        "tls-support keeps its explicit carriers",
+        inside["tls-support"][1] == SHIPPED_INSIDE["tls-support"][1],
     )
     check(
         "test-support is neither shipped nor inside",

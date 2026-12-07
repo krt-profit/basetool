@@ -65,7 +65,7 @@
   when: basetool_host_manage_firewall | default(true) | bool
   tags: [firewall]
 
-- name: The L4 front end that gives the edge back the client address
-  ansible.builtin.import_tasks: 70-frontend.yml
-  when: basetool_host_manage_frontend | default(true) | bool
-  tags: [frontend]
+- name: The kernel redirect to the edge, and the edge's egress limit
+  ansible.builtin.import_tasks: 70-edge.yml
+  when: basetool_host_manage_edge_firewall | bool
+  tags: [edge]

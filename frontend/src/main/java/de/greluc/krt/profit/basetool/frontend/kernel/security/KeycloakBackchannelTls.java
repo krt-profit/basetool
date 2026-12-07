@@ -19,26 +19,25 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.security;
 
+import de.greluc.krt.profit.basetool.tls.InternalTls;
 import java.net.http.HttpClient;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 import java.time.Duration;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.ssl.NoSuchSslBundleException;
-import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.ssl.SslManagerBundle;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 /**
- * TLS trust for the frontend's calls to the internal Keycloak connector (REQ-SEC-014, REQ-SEC-087).
+ * TLS key and trust for the frontend's calls to the internal Keycloak connector (REQ-SEC-014,
+ * REQ-SEC-087, REQ-SEC-093).
  *
- * <p>The {@value #KEYCLOAK_TRUST_BUNDLE} bundle pins the internal certificate; without it the JVM
- * trust store applies. Hostname verification stays on, so the certificate must carry {@code
- * dns:keycloak}.
+ * <p>The {@value #KEYCLOAK_TRUST_BUNDLE} bundle pins the internal certificate and holds the key the
+ * frontend presents; without it the JVM trust store applies and no key is presented. Hostname
+ * verification stays on, so the certificate must carry {@code dns:keycloak}.
  */
 public final class KeycloakBackchannelTls {
 
@@ -48,54 +47,39 @@ public final class KeycloakBackchannelTls {
   private KeycloakBackchannelTls() {}
 
   /**
-   * Builds a trust-manager factory from the bundle's truststore.
+   * Returns the key and trust managers of the bundle.
    *
    * @param sslBundles the registered Spring SSL bundles
-   * @return the factory, or {@code null} when the bundle is absent
-   * @throws IllegalStateException if the bundle exists but its truststore cannot be loaded
+   * @return the managers, or {@code null} when the bundle is absent
    */
-  public static @Nullable TrustManagerFactory trustManagers(@NotNull SslBundles sslBundles) {
+  public static @Nullable SslManagerBundle managers(@NotNull SslBundles sslBundles) {
     try {
-      SslBundle bundle = sslBundles.getBundle(KEYCLOAK_TRUST_BUNDLE);
-      KeyStore truststore = bundle.getStores().getTrustStore();
-      TrustManagerFactory tmf =
-          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-      tmf.init(truststore);
-      return tmf;
+      return sslBundles.getBundle(KEYCLOAK_TRUST_BUNDLE).getManagers();
     } catch (NoSuchSslBundleException _) {
       return null;
-    } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException(
-          "Failed to build the '" + KEYCLOAK_TRUST_BUNDLE + "' TLS trust context", ex);
     }
   }
 
   /**
-   * Builds a JDK TLS context that trusts only the bundle's truststore.
+   * Builds a JDK TLS context that trusts only the bundle's truststore and presents its key.
    *
    * @param sslBundles the registered Spring SSL bundles
    * @return the context, or {@code null} when the bundle is absent
    * @throws IllegalStateException if the bundle exists but no context can be built from it
    */
   public static @Nullable SSLContext sslContext(@NotNull SslBundles sslBundles) {
-    TrustManagerFactory tmf = trustManagers(sslBundles);
-    if (tmf == null) {
-      return null;
-    }
     try {
-      SSLContext context = SSLContext.getInstance("TLS");
-      context.init(null, tmf.getTrustManagers(), null);
-      return context;
-    } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException(
-          "Failed to build the '" + KEYCLOAK_TRUST_BUNDLE + "' TLS context", ex);
+      return sslBundles.getBundle(KEYCLOAK_TRUST_BUNDLE).createSslContext();
+    } catch (NoSuchSslBundleException _) {
+      return null;
     }
   }
 
   /**
-   * Builds an HTTP/1.1 request factory bounded by the given timeouts.
+   * Builds a request factory bounded by the given timeouts: HTTP/2 over TLS 1.3 to the pinned
+   * internal connector, HTTP/1.1 with the JVM defaults otherwise.
    *
-   * @param sslContext the TLS context to use, or {@code null} for the JVM default
+   * @param sslContext the pinned TLS context, or {@code null} for the JVM default
    * @param connectTimeout maximum wait to establish the connection
    * @param readTimeout maximum wait for response bytes
    * @return the request factory
@@ -105,11 +89,11 @@ public final class KeycloakBackchannelTls {
       @NotNull Duration connectTimeout,
       @NotNull Duration readTimeout) {
     HttpClient.Builder builder =
-        HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(connectTimeout);
-    if (sslContext != null) {
-      builder.sslContext(sslContext);
-    }
-    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(builder.build());
+        sslContext == null
+            ? HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            : InternalTls.httpClient(sslContext);
+    JdkClientHttpRequestFactory factory =
+        new JdkClientHttpRequestFactory(builder.connectTimeout(connectTimeout).build());
     factory.setReadTimeout(readTimeout);
     return factory;
   }

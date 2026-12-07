@@ -1,6 +1,6 @@
 # ADR-0187 — The edge learns the client address from a host-level PROXY-protocol front end
 
-- **Status:** Accepted — implemented: in production since the rootless-Podman cutover of 2026-09-22 (host haproxy from the Ansible role, `docker/edge/render-and-run.sh` switching the listeners to `proxy_protocol`). On that host it **supersedes the client-address transport of [ADR-0112](0112-edge-real-client-ip-restore-native-ipv6.md)** (native IPv6 DNAT on the proxy bridge); ADR-0112's `/64` limiter key stands
+- **Status:** Superseded by [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) (2026-12-06), which puts the edge in the host's network namespace behind a kernel redirect and removes haproxy. Before that: accepted — implemented: in production since the rootless-Podman cutover of 2026-09-22 (host haproxy from the Ansible role, `docker/edge/render-and-run.sh` switching the listeners to `proxy_protocol`). On that host it **supersedes the client-address transport of [ADR-0112](0112-edge-real-client-ip-restore-native-ipv6.md)** (native IPv6 DNAT on the proxy bridge); ADR-0112's `/64` limiter key stands
 - **Date:** 2026-09-16
 - **Deciders:** @greluc (the decision), Claude (measurement and analysis)
 - **Related:** [ADR-0163](0163-the-container-runtime-becomes-rootless-podman-on-debian-13.md) ·

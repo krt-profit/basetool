@@ -1,0 +1,10 @@
+# promtool's client inside the prometheus container: Prometheus's own leaf over TLS 1.3, and the
+# Grafana web credential as the second factor.
+basic_auth:
+  username: grafana
+  password_file: /etc/prometheus/secrets/web_password
+tls_config:
+  ca_file: /etc/tls/ca.crt
+  cert_file: /etc/tls/tls.crt
+  key_file: /etc/tls/tls.key
+  min_version: TLS13

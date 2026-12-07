@@ -175,9 +175,17 @@ def selftest() -> int:
             True,
         ),
         ("wget -q -O /dev/null http://localhost:9093/-/ready", False),
+        (
+            (
+                "amtool --alertmanager.url=https://localhost:9093"
+                " --http.config.file=/etc/tls/amtool-http.yml cluster show"
+            ),
+            False,
+        ),
         ("curl -fsS https://localhost:3000/api/health", False),
         ("exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1'", False),
         ("pg_isready -U user -d db", False),
+        ("/app/healthcheck https://localhost:11271/actuator/health/readiness", False),
     ]
     failures = 0
     for probe, expected in cases:
@@ -203,18 +211,17 @@ def selftest() -> int:
     }
     for marker in IMAGE_DOCKERFILES:
         probe = dockerfile_probe(f"ghcr.io/krt-profit/{marker}:stable")
-        if not probe or not probe_forks_tls_helper(probe):
-            print(
-                f"  [FAIL] {marker}: image HEALTHCHECK did not resolve to a forking probe ({probe!r})"
-            )
+        if not probe:
+            print(f"  [FAIL] {marker}: image HEALTHCHECK did not resolve ({probe!r})")
             failures += 1
         elif f"localhost:{own_port[marker]}/" not in probe:
             print(f"  [FAIL] {marker}: resolved another stage's probe ({probe!r})")
             failures += 1
+        elif probe_forks_tls_helper(probe):
+            print(f"  [FAIL] {marker}: image HEALTHCHECK forks a TLS helper ({probe!r})")
+            failures += 1
         else:
-            print(
-                f"  [ok ] {marker}: image HEALTHCHECK resolved from its own stage -> forking probe"
-            )
+            print(f"  [ok ] {marker}: image HEALTHCHECK resolved from its own stage, forks nothing")
     if stage_text("FROM a AS runtime-backend\nHEALTHCHECK CMD x\n", "runtime-frontend") is not None:
         print("  [FAIL] stage_text returned a stage that does not exist")
         failures += 1

@@ -49,6 +49,7 @@ make_stub podman 'case "$*" in
   *"ps -aq"*) echo "cid-podman-1" ;;
   *"ps --format"*) echo "backend" ;;
   *"inspect --format"*) echo "running/healthy" ;;
+  *"inspect prometheus --format"*) printf "\n10.89.1.7\n10.89.2.3\n" ;;
   *create*) echo "created-cid" ;;
 esac'
 make_stub skopeo 'echo "{\"Digest\":\"sha256:2222222222222222222222222222222222222222222222222222222222222222\"}"'
@@ -1027,17 +1028,24 @@ if [[ $rc -eq 0 && "${order_ok}" == "true" ]]; then
 elif [[ $rc -ne 0 ]]; then bad "--quiesce run: rc=${rc} out='${got}'"; fi
 
 say ""
-say "== the weekly TSDB snapshot is asked from inside prometheus (OPS-SEC-02) =="
-expect_call "the snapshot is requested through exec into prometheus" podman \
-  'rt_prometheus_snapshot' 'exec prometheus sh -c'
-expect_call "...reading the password from the container's own mounted secret" podman \
-  'rt_prometheus_snapshot' '/etc/prometheus/secrets/web_password'
-expect_call "...and POSTing to the admin API on loopback" podman \
-  'rt_prometheus_snapshot' 'http://127.0.0.1:9090/api/v1/admin/tsdb/snapshot'
-expect_no_call "no helper container is started for it" podman \
-  'rt_prometheus_snapshot' 'run --rm'
-expect_no_call "...and no curl image is named at all" podman \
-  'rt_prometheus_snapshot' 'curlimages'
+say "== the weekly TSDB snapshot is asked over mutual TLS from the rootless netns (OPS-SEC-02) =="
+SNAP='rt_prometheus_snapshot /etc/basetool/secrets/tls /etc/basetool/monitoring/secrets/prometheus_web_password'
+expect_call "the snapshot is requested by the host's curl inside the rootless network namespace" podman \
+  "$SNAP" 'podman unshare --rootless-netns /usr/bin/curl -q -fsS'
+expect_call "...over TLS 1.3 only" podman "$SNAP" '--tlsv1.3'
+expect_call "...presenting Prometheus's own leaf and verifying against the internal CA" podman "$SNAP" \
+  '--cacert /etc/basetool/secrets/tls/ca.crt --cert /etc/basetool/secrets/tls/prometheus.crt --key /etc/basetool/secrets/tls/prometheus.key'
+expect_call "...at the container's first address, under the name its leaf carries" podman "$SNAP" \
+  '--resolve prometheus:9090:10.89.1.7'
+expect_call "...reading the password from its file, never from the command line" podman "$SNAP" \
+  '--variable web_password@/etc/basetool/monitoring/secrets/prometheus_web_password --expand-user grafana:{{web_password:trim}}'
+expect_call "...and POSTing to the admin API" podman "$SNAP" \
+  "--data  https://prometheus:9090/api/v1/admin/tsdb/snapshot"
+expect_no_call "no helper container is started for it" podman "$SNAP" 'run --rm'
+expect_no_call "...and no curl image is named at all" podman "$SNAP" 'curlimages'
+# shellcheck disable=SC2016
+expect_out "no request is made when prometheus has no IPv4 address" podman \
+  'RT_CLI="podman" ; podman() { [[ "$1" == inspect ]] && return 0; command podman "$@"; }; '"$SNAP"'; echo "rc=$?"' 'rc=1'
 expect_call "the snapshot is removed inside the container that owns the TSDB" podman \
   'rt_prometheus_snapshot_remove 20260927T041500Z-7a1b2c3d4e5f' \
   'exec prometheus rm -rf /prometheus/snapshots/20260927T041500Z-7a1b2c3d4e5f'

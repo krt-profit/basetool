@@ -12,6 +12,10 @@ x-mon-base: &mon-base
   oom_score_adj: 500
   init: true
 
+# Each monitoring process serves and presents its own internal leaf at /etc/tls (REQ-SEC-093).
+x-internal-ca: &internal-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/etc/tls/ca.crt:ro
+x-scraped-web-config: &scraped-web-config ./monitoring/tls/web-scraped.yml:/etc/tls/web.yml:ro
+
 services:
   prometheus:
     <<: *mon-base
@@ -34,7 +38,10 @@ services:
       - /etc/basetool/monitoring/secrets/prometheus-web.yml:/etc/prometheus/web.yml:ro
       - /etc/basetool/monitoring/secrets/scrape_password:/etc/prometheus/secrets/scrape_password:ro
       - /etc/basetool/monitoring/secrets/prometheus_web_password:/etc/prometheus/secrets/web_password:ro
-      - /etc/basetool/monitoring/certs/basetool-ca.crt:/etc/prometheus/certs/basetool-ca.crt:ro
+      - ./monitoring/prometheus/promtool-http.yml:/etc/prometheus/promtool-http.yml:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/prometheus.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/prometheus.key:/etc/tls/tls.key:ro
+      - *internal-ca
       - /var/lib/basetool/monitoring/prometheus:/prometheus
     deploy:
       resources:
@@ -54,9 +61,10 @@ services:
     environment:
       GOMEMLIMIT: "768MiB"
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://grafana.profit-base.online/}
-      GF_SERVER_PROTOCOL: https
-      GF_SERVER_CERT_FILE: /etc/grafana/certs/grafana.crt
-      GF_SERVER_CERT_KEY: /etc/grafana/certs/grafana.key
+      GF_SERVER_PROTOCOL: h2
+      GF_SERVER_MIN_TLS_VERSION: TLS1.3
+      GF_SERVER_CERT_FILE: /etc/tls/tls.crt
+      GF_SERVER_CERT_KEY: /etc/tls/tls.key
       GF_AUTH_BASIC_ENABLED: "false"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
@@ -91,11 +99,12 @@ services:
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - /etc/basetool/monitoring/certs/grafana.crt:/etc/grafana/certs/grafana.crt:ro
-      - /etc/basetool/monitoring/certs/grafana.key:/etc/grafana/certs/grafana.key:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/grafana.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/grafana.key:/etc/tls/tls.key:ro
+      - *internal-ca
       - /var/lib/basetool/monitoring/grafana:/var/lib/grafana
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null --no-check-certificate https://localhost:3000/api/health || exit 1"]
+      test: ["CMD", "curl", "-q", "-fsS", "-o", "/dev/null", "--max-time", "5", "--tlsv1.3", "--cacert", "/etc/tls/ca.crt", "https://localhost:3000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -105,9 +114,11 @@ services:
         limits:
           memory: 1024M
           pids: 512
+    # The edge reaches Grafana on host loopback (ADR-0439).
+    ports:
+      - "127.0.0.1:3000:3000"
     networks:
       - net-monitoring-core
-      - net-proxy-grafana
 
   loki:
     <<: *mon-base
@@ -122,6 +133,9 @@ services:
       - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
       - ./monitoring/loki/rules:/etc/loki/rules:ro
       - /var/lib/basetool/monitoring/loki:/loki
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/loki.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/loki.key:/etc/tls/tls.key:ro
+      - *internal-ca
     deploy:
       resources:
         limits:
@@ -143,6 +157,9 @@ services:
     volumes:
       - ./monitoring/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - /var/lib/basetool/monitoring/tempo:/var/tempo
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/tempo.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/tempo.key:/etc/tls/tls.key:ro
+      - *internal-ca
     deploy:
       resources:
         limits:
@@ -172,6 +189,9 @@ services:
       - /var/log/basetool/ingest:/logs/ingest:ro
       - /var/log/basetool/keycloak:/logs/keycloak:ro
       - /var/log:/hostlog:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/alloy.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/alloy.key:/etc/tls/tls.key:ro
+      - *internal-ca
     deploy:
       resources:
         limits:
@@ -193,11 +213,18 @@ services:
       - --storage.path=/alertmanager
       - --data.retention=744h
       - --cluster.listen-address=
+      - --web.config.file=/etc/tls/web.yml
     volumes:
       - /etc/basetool/monitoring/secrets/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - /var/lib/basetool/monitoring/alertmanager:/alertmanager
+      - ./monitoring/alertmanager/web.yml:/etc/tls/web.yml:ro
+      - ./monitoring/alertmanager/amtool-http.yml:/etc/tls/amtool-http.yml:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/alertmanager.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/alertmanager.key:/etc/tls/tls.key:ro
+      - *internal-ca
+    # amtool asks the status API with Alertmanager's own leaf; busybox wget has no TLS 1.3.
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9093/-/ready || exit 1"]
+      test: ["CMD", "amtool", "--alertmanager.url=https://localhost:9093", "--http.config.file=/etc/tls/amtool-http.yml", "cluster", "show"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -205,7 +232,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 48M
+          memory: 64M
           pids: 512
     networks:
       - net-monitoring-core
@@ -222,9 +249,14 @@ services:
       - --collector.systemd
       - --collector.textfile.directory=/host/var/lib/basetool/textfile
       - --no-collector.wifi
+      - --web.config.file=/etc/tls/web.yml
     volumes:
       - /:/host:ro,rslave
       - /run/systemd/private:/run/systemd/private:ro
+      - *scraped-web-config
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/node-exporter.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/node-exporter.key:/etc/tls/tls.key:ro
+      - *internal-ca
     deploy:
       resources:
         limits:
@@ -238,18 +270,29 @@ services:
     container_name: postgres-exporter-backend
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
     cap_drop: [ALL]
-    command:
+    command: &postgres-exporter-command
       - --no-collector.stat_replication
       - --collector.database_wraparound
       - --collector.long_running_transactions
+      - --web.config.file=/etc/tls/web.yml
     environment:
       GOMEMLIMIT: "24MiB"
-      DATA_SOURCE_NAME: "postgresql://${PG_EXPORTER_USER:-monitoring}:${PG_EXPORTER_BACKEND_PASSWORD:?PG_EXPORTER_BACKEND_PASSWORD must be set}@db-backend:15432/${POSTGRES_DB:?POSTGRES_DB must be set}?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${PG_EXPORTER_USER:-monitoring}:${PG_EXPORTER_BACKEND_PASSWORD:?PG_EXPORTER_BACKEND_PASSWORD must be set}@db-backend:15432/${POSTGRES_DB:?POSTGRES_DB must be set}?sslmode=verify-full&sslrootcert=/etc/postgres-exporter/basetool-ca.crt&sslcert=/etc/postgres-exporter/db-client.crt&sslkey=/etc/postgres-exporter/db-client.key"
     deploy:
       resources:
         limits:
           memory: 32M
           pids: 512
+    # The database client leaf's CN is the monitoring role, which clientcert=verify-full checks; the
+    # exporter serves its scrape port with a leaf of its own (REQ-SEC-093).
+    volumes: &postgres-exporter-volumes
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/etc/postgres-exporter/basetool-ca.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-monitoring.crt:/etc/postgres-exporter/db-client.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-monitoring.key:/etc/postgres-exporter/db-client.key:ro
+      - *scraped-web-config
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/postgres-exporter.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/postgres-exporter.key:/etc/tls/tls.key:ro
+      - *internal-ca
     networks:
       - net-monitoring-scrape
       - net-db-backend
@@ -259,18 +302,16 @@ services:
     container_name: postgres-exporter-keycloak
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
     cap_drop: [ALL]
-    command:
-      - --no-collector.stat_replication
-      - --collector.database_wraparound
-      - --collector.long_running_transactions
+    command: *postgres-exporter-command
     environment:
       GOMEMLIMIT: "24MiB"
-      DATA_SOURCE_NAME: "postgresql://${PG_EXPORTER_USER:-monitoring}:${PG_EXPORTER_KEYCLOAK_PASSWORD:?PG_EXPORTER_KEYCLOAK_PASSWORD must be set}@db-keycloak:15433/${KC_POSTGRES_DB:?KC_POSTGRES_DB must be set}?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${PG_EXPORTER_USER:-monitoring}:${PG_EXPORTER_KEYCLOAK_PASSWORD:?PG_EXPORTER_KEYCLOAK_PASSWORD must be set}@db-keycloak:15433/${KC_POSTGRES_DB:?KC_POSTGRES_DB must be set}?sslmode=verify-full&sslrootcert=/etc/postgres-exporter/basetool-ca.crt&sslcert=/etc/postgres-exporter/db-client.crt&sslkey=/etc/postgres-exporter/db-client.key"
     deploy:
       resources:
         limits:
           memory: 32M
           pids: 512
+    volumes: *postgres-exporter-volumes
     networks:
       - net-monitoring-scrape
       - net-db-keycloak
@@ -282,10 +323,23 @@ services:
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "24MiB"
-      REDIS_ADDR: redis://redis-session:6379
+      REDIS_ADDR: rediss://redis-session:6379
       REDIS_USER: ${REDIS_EXPORTER_USER:-monitoring}
       REDIS_PASSWORD: ${REDIS_SESSION_EXPORTER_PASSWORD:?REDIS_SESSION_EXPORTER_PASSWORD must be set}
       REDIS_EXPORTER_EXCLUDE_SLOWLOG_METRICS: "true"
+      REDIS_EXPORTER_TLS_CA_CERT_FILE: /etc/tls/ca.crt
+      REDIS_EXPORTER_TLS_CLIENT_CERT_FILE: /etc/tls/tls.crt
+      REDIS_EXPORTER_TLS_CLIENT_KEY_FILE: /etc/tls/tls.key
+      REDIS_EXPORTER_TLS_SERVER_CERT_FILE: /etc/tls/tls.crt
+      REDIS_EXPORTER_TLS_SERVER_KEY_FILE: /etc/tls/tls.key
+      REDIS_EXPORTER_TLS_SERVER_CA_CERT_FILE: /etc/tls/ca.crt
+      REDIS_EXPORTER_TLS_SERVER_MIN_VERSION: TLS1.3
+    # One leaf serves the scrape port and authenticates to Redis, which then checks the ACL user; the
+    # exporter checks a scraper's certificate against the internal CA only (REQ-SEC-093).
+    volumes: &redis-exporter-volumes
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/redis-exporter.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/redis-exporter.key:/etc/tls/tls.key:ro
+      - *internal-ca
     deploy: &redis-exporter-deploy
       resources:
         limits:
@@ -302,10 +356,18 @@ services:
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "24MiB"
-      REDIS_ADDR: redis://redis-shared:6379
+      REDIS_ADDR: rediss://redis-shared:6379
       REDIS_USER: ${REDIS_EXPORTER_USER:-monitoring}
       REDIS_PASSWORD: ${REDIS_EXPORTER_PASSWORD:?REDIS_EXPORTER_PASSWORD must be set}
       REDIS_EXPORTER_EXCLUDE_SLOWLOG_METRICS: "true"
+      REDIS_EXPORTER_TLS_CA_CERT_FILE: /etc/tls/ca.crt
+      REDIS_EXPORTER_TLS_CLIENT_CERT_FILE: /etc/tls/tls.crt
+      REDIS_EXPORTER_TLS_CLIENT_KEY_FILE: /etc/tls/tls.key
+      REDIS_EXPORTER_TLS_SERVER_CERT_FILE: /etc/tls/tls.crt
+      REDIS_EXPORTER_TLS_SERVER_KEY_FILE: /etc/tls/tls.key
+      REDIS_EXPORTER_TLS_SERVER_CA_CERT_FILE: /etc/tls/ca.crt
+      REDIS_EXPORTER_TLS_SERVER_MIN_VERSION: TLS1.3
+    volumes: *redis-exporter-volumes
     deploy: *redis-exporter-deploy
     networks:
       - net-monitoring-redis
@@ -320,9 +382,13 @@ services:
       GOMEMLIMIT: "44MiB"
     command:
       - --config.file=/etc/blackbox/blackbox.yml
+      - --web.config.file=/etc/tls/web.yml
     volumes:
       - ./monitoring/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-      - /etc/basetool/monitoring/certs/basetool-ca.crt:/etc/blackbox/certs/basetool-ca.crt:ro
+      - *scraped-web-config
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/blackbox-exporter.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/blackbox-exporter.key:/etc/tls/tls.key:ro
+      - *internal-ca
     deploy:
       resources:
         limits:
@@ -337,9 +403,6 @@ networks:
   net-monitoring-scrape:
     external: true
     name: net-monitoring-scrape
-  net-proxy-grafana:
-    external: true
-    name: net-proxy-grafana
   net-monitoring-core:
     name: net-monitoring-core
     driver: bridge
