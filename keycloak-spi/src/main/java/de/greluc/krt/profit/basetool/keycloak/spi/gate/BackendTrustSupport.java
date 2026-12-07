@@ -19,24 +19,20 @@
 
 package de.greluc.krt.profit.basetool.keycloak.spi.gate;
 
+import de.greluc.krt.profit.basetool.keycloak.spi.http.InternalTls;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.http.HttpClient;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 import java.time.Duration;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import lombok.extern.jbosslog.JBossLog;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Builds the {@link HttpClient} with which {@link BackendAccountChecker} calls the backend over
- * HTTPS (REQ-SEC-022), trusting a configured PKCS#12 truststore.
+ * HTTPS (REQ-SEC-022), trusting a configured PKCS#12 truststore and presenting Keycloak's client
+ * certificate (REQ-SEC-093).
  *
  * <p>Certificate validation is never disabled: without a usable truststore the client uses the
  * default JVM truststore, and a failing handshake maps to {@link
@@ -48,60 +44,43 @@ final class BackendTrustSupport {
   private BackendTrustSupport() {}
 
   /**
-   * Builds an HTTP client trusting the configured backend truststore, falling back to the default
-   * JVM truststore when none is configured or it cannot be loaded.
+   * Builds an HTTP client on the configured internal stores, falling back to the default JVM
+   * truststore when no truststore is configured or the stores cannot be loaded.
+   *
+   * <p>The pinned client speaks HTTP/2 over TLS 1.3 alone ({@link InternalTls}); the fallback keeps
+   * the JDK defaults and presents no certificate, so the backend refuses it.
    *
    * @param connectTimeout the connection timeout for the client
-   * @param truststorePath filesystem path to a PKCS#12 truststore containing the backend
-   *     certificate; {@code null}/blank uses the default JVM truststore
-   * @param truststorePassword the truststore password; may be {@code null}/blank
+   * @param stores the truststore holding the internal CA and the keystore with Keycloak's leaf
    * @return a configured {@link HttpClient}
    */
   static @NotNull HttpClient httpClient(
-      @NotNull Duration connectTimeout,
-      @Nullable String truststorePath,
-      @Nullable String truststorePassword) {
-    HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(connectTimeout);
-    SSLContext sslContext = sslContext(truststorePath, truststorePassword);
-    if (sslContext != null) {
-      builder.sslContext(sslContext);
-    }
-    return builder.build();
+      @NotNull Duration connectTimeout, InternalTls.@NotNull Stores stores) {
+    SSLContext sslContext = sslContext(stores);
+    HttpClient.Builder builder =
+        sslContext == null ? HttpClient.newBuilder() : InternalTls.httpClient(sslContext);
+    return builder.connectTimeout(connectTimeout).build();
   }
 
   /**
-   * Loads a PKCS#12 truststore and derives an {@link SSLContext} that trusts exactly its
-   * certificates.
+   * Loads the configured stores through {@link InternalTls#context}.
    *
-   * @param truststorePath the truststore path; {@code null}/blank returns {@code null} (default
-   *     trust)
-   * @param truststorePassword the truststore password; may be {@code null}/blank
+   * @param stores the stores; without a truststore the result is {@code null} (default trust)
    * @return the pinned {@link SSLContext}, or {@code null} to use the default JVM truststore (no
    *     truststore configured, or a load failure — never an insecure trust-all context)
    */
-  @Contract("null, _ -> null")
-  private static @Nullable SSLContext sslContext(
-      @Nullable String truststorePath, @Nullable String truststorePassword) {
-    if (truststorePath == null || truststorePath.isBlank()) {
+  private static @Nullable SSLContext sslContext(InternalTls.@NotNull Stores stores) {
+    if (!stores.hasTruststore()) {
       return null;
     }
     try {
-      KeyStore trustStore = KeyStore.getInstance("PKCS12");
-      char[] password = truststorePassword == null ? new char[0] : truststorePassword.toCharArray();
-      try (InputStream in = Files.newInputStream(Path.of(truststorePath))) {
-        trustStore.load(in, password);
-      }
-      TrustManagerFactory trustManagerFactory =
-          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-      trustManagerFactory.init(trustStore);
-      SSLContext context = SSLContext.getInstance("TLS");
-      context.init(null, trustManagerFactory.getTrustManagers(), null);
-      return context;
+      return InternalTls.context(stores);
     } catch (GeneralSecurityException | IOException e) {
-      log.warn(
-          "Failed to load the backend truststore; the Discord account-existence precheck will fail"
-              + " open until it is fixed.",
-          e);
+      log.warnf(
+          e,
+          "Failed to load the backend truststore or the client keystore (%s); the Discord"
+              + " account-existence precheck will fail open until they are fixed.",
+          stores);
       return null;
     }
   }

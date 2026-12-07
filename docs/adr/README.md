@@ -253,7 +253,7 @@ either end.
 | [0184](0184-the-person-search-is-a-checked-registry-not-a-schema-sweep.md) | The Personensuche is a written registry checked against the schema, not a schema sweep | Accepted |
 | [0185](0185-the-data-export-excludes-third-parties-by-projection.md) | The data export excludes third parties by projection, and scrubs only where a projection cannot reach | Accepted |
 | [0186](0186-an-unmappable-session-hash-reads-as-no-session.md) | An unmappable session hash reads as no session | Accepted |
-| [0187](0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md) | The edge learns the client address from a host-level PROXY-protocol front end | Accepted |
+| [0187](0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md) | The edge learns the client address from a host-level PROXY-protocol front end | Superseded by [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) |
 | [0188](0188-the-host-bootstrap-is-an-ansible-role.md) | The host bootstrap is an Ansible role, and provisioning stays separate from delivery | Accepted |
 | [0189](0189-stateful-containers-run-as-their-own-uid.md) | The stateful containers run as their own uid, not as root that steps down | Accepted |
 | [0190](0190-every-container-but-keycloak-runs-read-only.md) | Every container runs on a read-only root filesystem | Accepted |
@@ -505,3 +505,4 @@ either end.
 | [0436](0436-a-plugin-marker-only-maven-central-holds-is-read-through-the-mirror.md) | A plugin marker only Maven Central holds is read through the mirror | Accepted |
 | [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |
 | [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |
+| [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |

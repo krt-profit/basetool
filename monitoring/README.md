@@ -50,11 +50,14 @@ them that recurs lives here.
   two digest names of one repository makes every scrape log `… was collected before with the same
   name and label values`; deploy and the weekly cleanup drop the extra name, and the exporter drops
   its series with the untag event (REQ-OPS-064,
-  [`docs/deployment.md`](../docs/deployment.md#superseded-image-names)). Two collector timers write into node_exporter's textfile directory
+  [`docs/deployment.md`](../docs/deployment.md#superseded-image-names)). Three collector timers write into node_exporter's textfile directory
   `/var/lib/basetool/textfile`: `basetool-container-metrics.timer` (every 30 s,
   [`scripts/cgroup-container-metrics.py`](../scripts/cgroup-container-metrics.py) — the replacement
-  for cAdvisor) and `basetool-cert-expiry.timer` (daily 03:40,
-  [`scripts/cert-expiry-metrics.py`](../scripts/cert-expiry-metrics.py)). `deploy.sh`, `backup.sh`,
+  for cAdvisor), `basetool-cert-expiry.timer` (daily 03:40,
+  [`scripts/cert-expiry-metrics.py`](../scripts/cert-expiry-metrics.py)) and
+  `basetool-edge-firewall-metrics.timer` (every 60 s,
+  [`scripts/edge-firewall-metrics.py`](../scripts/edge-firewall-metrics.py) — the kernel redirect of
+  80/443 to the edge, the edge's egress limit and who holds the redirected ports, ADR-0439). `deploy.sh`, `backup.sh`,
   `restore-drill.sh` and `container-cleanup.sh` write their own textfile metrics there too; `deploy.sh` also writes `host-scripts.prom` (`basetool_host_scripts_drift`, REQ-OPS-045).
 
 **How the two halves reach each other.** Container-to-host: Prometheus reaches the three host
@@ -64,7 +67,15 @@ frontend, ingest and Keycloak units reach Alloy's OTLP receiver through `AddHost
 namespace the host has no route into, so Loki (`127.0.0.1:3100`) and Tempo's OTLP port
 (`127.0.0.1:4327`) are published on loopback for the host-native Alloy (`PODMAN_LOOPBACK_PUBLISH`,
 `BASETOOL_ALLOY_LOKI_ENDPOINT` / `BASETOOL_ALLOY_TEMPO_ENDPOINT` in `/etc/sysconfig/alloy`). The host services
-bind all interfaces and are kept off the internet by the default-deny `firewalld` zone.
+bind all interfaces and are kept off the internet by the default-deny `firewalld` zone. Every one of
+these connections, in both directions and on every container network, is mutual TLS 1.3 against the
+internal CA (REQ-SEC-093, ADR-0439): each process holds its own leaf from `/etc/basetool/secrets/tls`
+at `/etc/tls`, and a client names the server it expects (`server_name loki` on the loopback
+publish). Prometheus, Alertmanager and the exporter-toolkit exporters (blackbox, both PostgreSQL
+exporters, node_exporter, the podman exporter) admit only the client leaves their
+`client_allowed_sans` lists; Loki, Tempo, Alloy and redis_exporter can only check the CA, and network
+segmentation narrows who reaches them. Grafana, which the edge reaches, takes no client certificate
+(ADR-0439).
 
 **Networks** (Quadlet `.network` units): `net-monitoring-scrape` (Prometheus, the other exporters,
 the app management ports), `net-monitoring-redis` (internal; Prometheus and the two Redis exporters
@@ -86,11 +97,12 @@ behind Keycloak OIDC and restricted to the client role `grafana-admin` of the `g
 | blackbox_exporter | Quadlet unit | same pattern |
 | postgres_exporter ×2 | Quadlet units | same pattern |
 | redis_exporter ×2 | Quadlet units | same pattern |
-| Alloy | host service (`alloy.service`, rpm.grafana.com) | `27-observability.yml` + `alloy.service.d/10-log-sources.conf`, `20-resources.conf` (512M, `GOMEMLIMIT=360MiB`) |
+| Alloy | host service (`alloy.service`, rpm.grafana.com) | `27-observability.yml` + `alloy.service.d/10-log-sources.conf`, `15-tls.conf` (its leaf at `/etc/tls`), `20-resources.conf` (512M, `GOMEMLIMIT=360MiB`) |
 | node_exporter | host service (`prometheus-node-exporter.service`, EPEL) | `27-observability.yml` (`basetool_host_node_exporter_flags`) + `prometheus-node-exporter.service.d/20-resources.conf` (64M, `GOMEMLIMIT=48MiB`) |
 | prometheus-podman-exporter | user unit of `basetool` (EPEL) | `27-observability.yml` |
 | container metrics collector | `basetool-container-metrics.timer` (root, read-only) | `scripts/cgroup-container-metrics.py` — the container cgroups plus the two host services above |
 | certificate expiry collector | `basetool-cert-expiry.timer` (root, read-only) | `scripts/cert-expiry-metrics.py` |
+| edge firewall collector | `basetool-edge-firewall-metrics.timer` (root, `CAP_NET_ADMIN` alone, to list the nftables table) | `scripts/edge-firewall-metrics.py` |
 
 **Versions are deliberately not listed here.** A hand-maintained version column went stale on the
 next Dependabot bump (it was wrong on 8 of 12 rows before it was removed), and it answers the wrong
@@ -147,6 +159,14 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
 - **`alertmanager/alertmanager.yml.tmpl`** — **template**, rendered by hand on the host (see
   *Re-rendering the Alertmanager config* below). The rendered file carries secrets and is never
   committed.
+- **The mutual-TLS 1.3 web configurations** (REQ-SEC-093): `prometheus/web-tls.yml` (the TLS half
+  of the secret `prometheus-web.yml`; admits the leaves of Prometheus, Grafana and Tempo),
+  `alertmanager/web.yml` (Prometheus, Loki and Alertmanager's own healthcheck), `tls/web-scraped.yml`
+  (every container exporter; Prometheus alone), and the client files `prometheus/promtool-http.yml`
+  and `alertmanager/amtool-http.yml`, which the in-container queries and healthchecks use. The host
+  exporters get theirs from the role's `exporter-web.yml.j2`. `scripts/check-monitoring-tls.py`
+  (CI: repo-lint) fails a listener without client verification, a client without its leaf, or
+  anything below TLS 1.3.
 - **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 15
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
@@ -177,10 +197,13 @@ component:
 | `prometheus/**` | automatically | `deploy.sh` restarts `prometheus.service` |
 | `alloy/**` | automatically | `deploy.sh` restarts the host `alloy.service` (one named sudoers entry) |
 | `blackbox/**` | automatically | `deploy.sh` restarts `blackbox-exporter.service` |
+| `tls/**` | automatically | `deploy.sh` restarts every monitoring unit that mounts a file of it |
+| `alertmanager/{web,amtool-http}.yml` | automatically | `deploy.sh` restarts `alertmanager.service` on any change under `alertmanager/` |
 | `grafana/dashboards/**` | automatically | Grafana file-provisioning |
 | `loki/rules/**` | automatically | the Loki ruler polls its rule directory |
 | a unit definition (image, limit, env) | automatically | `deploy.sh` installs changed units, renders `env.d`, restarts what changed |
 | `alertmanager/alertmanager.yml.tmpl` | **never on its own** | re-render by hand, then restart `alertmanager.service`; `AlertmanagerConfigNotRendered` fires until the render is stamped |
+| `prometheus/web-tls.yml` | **never on its own** | re-assemble the secret `prometheus-web.yml` (*Rebuilding*, step 1); `check-conformance.py --sudo --only prometheus-web-tls` fails until it is |
 | `loki/loki-config.yml`, `tempo/tempo.yaml` | on the next restart | restart the unit by hand |
 
 `deploy.sh` diffs each reconciled subtree against a persisted snapshot of what the process was last
@@ -319,16 +342,17 @@ PODMAN="sudo -u basetool podman"
 
 ### Querying Prometheus on the host
 
-Prometheus publishes no host port and the host has no route into the rootless networks, so ask it
-from **inside** its own container, reading the password from the container's own mounted secret — it
-never crosses into the shell. This is what `scripts/check-conformance.py` does:
+Prometheus publishes no host port, the host has no route into the rootless networks, and Prometheus
+admits only mutual TLS 1.3 with the leaf of Prometheus, Grafana or Tempo plus the `grafana` password
+(REQ-SEC-093). So ask it from **inside** its own container with `promtool`, whose client
+configuration `promtool-http.yml` presents Prometheus's own leaf and reads the password from the
+container's mounted secret — neither crosses into the shell. This is what
+`scripts/check-conformance.py` does:
 
 ```bash
-q() {   # percent-encode on the host, so the shell fragment carries no quotes or spaces
-  local enc; enc=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1")
-  ${PODMAN} exec prometheus sh -c "p=\$(cat /etc/prometheus/secrets/web_password); \
-    a=\$(printf grafana:%s \"\$p\" | base64 -w0); \
-    wget -q -O- --header=\"Authorization: Basic \$a\" 'http://127.0.0.1:9090/api/v1/query?query=${enc}'"
+q() {
+  ${PODMAN} exec prometheus promtool query instant \
+    --http.config.file=/etc/prometheus/promtool-http.yml https://localhost:9090 "$1"
 }
 q 'up == 0'
 ```
@@ -343,8 +367,9 @@ To query Prometheus or Loki from a workstation, for example as an agent analysin
 - Prometheus' basic auth has no roles, and the unit starts it with `--web.enable-admin-api`. Every
   Prometheus user can therefore also delete series, so a "read-only" Prometheus user is read-only by
   convention only.
-- Prometheus publishes no host port, and entering the rootless network as `greluc` needs sudo
-  (see above), so a Prometheus user is not reachable from a workstation anyway.
+- Prometheus publishes no host port, entering the rootless network as `greluc` needs sudo, and
+  Prometheus demands a client leaf of the internal CA (see above), so a Prometheus user is not
+  reachable from a workstation anyway.
 - A Viewer service account can query every provisioned datasource through Grafana's datasource
   proxy and cannot change anything. Grafana's login runs through Keycloak, but service accounts are
   Grafana's own: they need no Keycloak account and authenticate with a bearer token.
@@ -387,9 +412,9 @@ procedure; this is its monitoring half.
 
 | What | Done by |
 | --- | --- |
-| `/etc/basetool/monitoring/{certs,secrets}` and `/var/lib/basetool/monitoring` (owned by `basetool`), `/var/lib/basetool/textfile` (owned by `deploy`, 0755) | role, `30-directories.yml` |
+| `/etc/basetool/monitoring/secrets` and `/var/lib/basetool/monitoring` (owned by `basetool`), `/var/lib/basetool/textfile` (owned by `deploy`, 0755) | role, `30-directories.yml` |
 | the per-service data dirs with **translated** owners — `data/{prometheus,alertmanager}` → 65534, `data/grafana` → 472, `data/{loki,tempo}` → 10001 | role, `basetool_host_container_owners` |
-| node_exporter, alloy (+ its log-source drop-in and `/etc/sysconfig/alloy`), the podman exporter, both collector timers, the persistent journal, `psi=1`, rsyslog/auditd `adm` readability | role, `27-observability.yml` |
+| node_exporter, alloy (+ its log-source drop-in and `/etc/sysconfig/alloy`), the podman exporter, the three collector timers, the persistent journal, `psi=1`, rsyslog/auditd `adm` readability | role, `27-observability.yml` |
 | the ten Quadlet units and their `env.d` files (from `basetool.env`) | the first `deploy.sh` run |
 | `basetool.env` (all `MONITORING_*`, `PROMETHEUS_WEB_PASSWORD`, `PG_EXPORTER_*`, `REDIS_EXPORTER_PASSWORD`, `REDIS_SESSION_EXPORTER_PASSWORD`, `GRAFANA_*`, `KC_METRICS_ENABLED`, `BASETOOL_MONITORING_ENABLED`), both Redis ACL files with their `monitoring` user, the Keycloak `grafana` client | the backup restore |
 
@@ -413,7 +438,8 @@ prometheus-web.yml, alertmanager.yml}`, owner `own 65534`, mode 600.
   openssl rand -base64 36 | tr -d '\n' > prometheus_web_password
   WEB_PW="$(cat prometheus_web_password)"
   BCRYPT="$(${PODMAN} run --rm docker.io/library/httpd:2.4-alpine htpasswd -nbBC 10 "" "${WEB_PW}" | tr -d ':\n')"
-  printf 'basic_auth_users:\n  grafana: %s\n' "${BCRYPT}" > prometheus-web.yml
+  { cat /opt/basetool/monitoring/prometheus/web-tls.yml
+    printf 'basic_auth_users:\n  grafana: %s\n' "${BCRYPT}"; } > prometheus-web.yml
   unset WEB_PW BCRYPT
   chown "$(own 65534):$(own 65534)" scrape_password prometheus_web_password prometheus-web.yml
   chmod 600 scrape_password prometheus_web_password prometheus-web.yml
@@ -427,28 +453,58 @@ prometheus-web.yml, alertmanager.yml}`, owner `own 65534`, mode 600.
   `TargetDown`). The hash must start with
   `$2y$`; if the shell ate the `$` signs, re-run it.
 
-**2. `certs/basetool-ca.crt`** is the public internal CA trusted by the edge, Prometheus and blackbox. Restore the matching certificate from the backup or install the active CA:
+- **`prometheus-web.yml` is the release's TLS half followed by the user.** Its first part is
+  `monitoring/prometheus/web-tls.yml` of the running release — mutual TLS 1.3, admitting the leaves
+  of Prometheus, Grafana and Tempo — and `basic_auth_users` follows (REQ-SEC-093). A restored file,
+  a file from a release before REQ-SEC-093, or one older than the release's `web-tls.yml` gets the
+  current half in front of its existing user; `check-conformance.py --sudo --only prometheus-web-tls`
+  says when it is due. Prometheus checks the result with its own leaf before it goes live:
+
+  ```bash
+  cd /etc/basetool/monitoring/secrets
+  { cat /opt/basetool/monitoring/prometheus/web-tls.yml
+    sed -n '/^basic_auth_users:/,$p' prometheus-web.yml; } > prometheus-web.yml.new
+  grep -c '^basic_auth_users:' prometheus-web.yml.new          # expect 1
+  chown "$(own 65534):$(own 65534)" prometheus-web.yml.new
+  chmod 600 prometheus-web.yml.new && restorecon -F prometheus-web.yml.new
+  ${PODMAN} run --rm --network none --entrypoint promtool \
+    -v /etc/basetool/monitoring/secrets/prometheus-web.yml.new:/etc/prometheus/web.yml:ro \
+    -v /etc/basetool/secrets/tls/prometheus.crt:/etc/tls/tls.crt:ro \
+    -v /etc/basetool/secrets/tls/prometheus.key:/etc/tls/tls.key:ro \
+    -v /etc/basetool/secrets/tls/ca.crt:/etc/tls/ca.crt:ro \
+    "$(sed -n 's/^Image=//p' "/etc/containers/systemd/users/${BASETOOL_UID}/prometheus.container")" \
+    check web-config /etc/prometheus/web.yml                   # expect SUCCESS
+  mv prometheus-web.yml.new prometheus-web.yml
+  ${SYSTEMCTL} restart prometheus.service
+  q 'up{job="prometheus"}'                                     # expect 1
+  ```
+
+**2. The monitoring leaves.** Every monitoring container and host exporter presents its own leaf
+from `/etc/basetool/secrets/tls` and trusts the `ca.crt` beside it (REQ-SEC-093): `prometheus`,
+`alertmanager`, `loki`, `tempo`, `grafana`, `blackbox-exporter`, `postgres-exporter`,
+`redis-exporter` and `db-monitoring`, and on the host `alloy`, `node-exporter` and
+`podman-exporter`. The backup carries the whole directory. A host without a usable backup gets the
+material from a workstation mint, never from a mint on the host; the
+[table](../docs/deployment.md#internal-tls-per-service-certificates-from-a-private-ca) names each
+file's mint option, owner, group and mode. Before the first deploy, check that each leaf is there and
+chains to the CA:
 
 ```bash
-install -m 0644 /etc/basetool/secrets/tls/ca.crt /etc/basetool/monitoring/certs/basetool-ca.crt
-restorecon -F /etc/basetool/monitoring/certs/basetool-ca.crt
-openssl x509 -in /etc/basetool/monitoring/certs/basetool-ca.crt -noout -subject -enddate
+cd /etc/basetool/secrets/tls
+for leaf in prometheus alertmanager loki tempo grafana blackbox-exporter postgres-exporter \
+    redis-exporter db-monitoring alloy node-exporter podman-exporter; do
+  if openssl verify -CAfile ca.crt "${leaf}.crt" >/dev/null 2>&1 && [[ -s "${leaf}.key" ]]; then
+    echo "${leaf}: ok"
+  else
+    echo "${leaf}: MISSING or not issued by ca.crt"
+  fi
+done
 ```
 
-During a planned CA rotation, restore the trust bundle for the current phase. Each consumer verifies the service's DNS name. See [internal certificate rotation](../docs/deployment.md#internal-keystore-and-certificate-rotation).
+During a planned CA rotation, install the trust bundle for the current phase; see
+[internal certificate rotation](../docs/deployment.md#internal-keystore-and-certificate-rotation).
 
-**3. `certs/grafana.{crt,key}`** is Grafana's per-host leaf and private key. Mint the replacement host's own pair when restoring there. Grafana requires it to start; the production edge pins the certificate with `EDGE_GRAFANA_UPSTREAM_VERIFY=on`. After re-minting, restart both Grafana and the edge and verify `/api/health`. See [edge verification](../docs/deployment.md#the-edge-verifies-grafana).
-
-```bash
-cd /etc/basetool/monitoring/certs
-GH="$(sed -n 's/^EDGE_HOST_GRAFANA=//p' /etc/basetool/basetool.env | tr -d '"')"; GH="${GH:-grafana.profit-base.online}"
-openssl req -x509 -newkey rsa:2048 -nodes -keyout grafana.key -out grafana.crt \
-  -subj "/CN=grafana" -addext "subjectAltName=DNS:grafana,DNS:${GH}" -days 825
-chown "$(own 472):$(own 472)" grafana.crt grafana.key
-chmod 640 grafana.key && chmod 644 grafana.crt && restorecon -F grafana.crt grafana.key
-```
-
-**4. The PostgreSQL `monitoring` roles.** The exporters log in as `monitoring` with only
+**3. The PostgreSQL `monitoring` roles.** The exporters log in as `monitoring` with only
 `pg_monitor`. A `pg_dump` restore does **not** carry roles (they are cluster-wide, not part of a
 database dump), so on a host restored from dumps check `pg_up` for both `postgres-*` jobs after the
 first deploy and, where it is `0` with `role "monitoring" does not exist`, create the role in that
@@ -464,19 +520,22 @@ ${PODMAN} exec -it db-keycloak sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 #   the same, with PG_EXPORTER_KEYCLOAK_PASSWORD
 ```
 
-**5. Verify.** After the first deploy with `BASETOOL_MONITORING_ENABLED=true`:
+**4. Verify.** After the first deploy with `BASETOOL_MONITORING_ENABLED=true`:
 
 ```bash
 ${SYSTEMCTL} is-active prometheus grafana loki tempo alertmanager blackbox-exporter \
   postgres-exporter-backend postgres-exporter-keycloak redis-session-exporter redis-shared-exporter \
   prometheus-podman-exporter
-systemctl is-active alloy prometheus-node-exporter basetool-container-metrics.timer basetool-cert-expiry.timer
+systemctl is-active alloy prometheus-node-exporter basetool-container-metrics.timer basetool-cert-expiry.timer \
+  basetool-edge-firewall-metrics.timer
 ls /proc/pressure /var/log/journal >/dev/null && echo "psi + persistent journal ok"
+q 'basetool_edge_firewall_chain_loaded == 0 or basetool_edge_firewall_redirect_listeners{owner="other"} > 0'   # expect an empty result
 q 'up == 0'                                   # expect an empty result
 q 'count(basetool:container:present)'         # expect every running container
 systemctl start basetool-cert-expiry.service
-grep -c '^basetool_certificate_expiry_timestamp_seconds' /var/lib/basetool/textfile/certificates.prom   # expect 2
-python3 scripts/check-conformance.py --ssh <host>   # from a workstation; covers scrape-targets-up, container-metrics, log-streams
+grep -c '^basetool_certificate_expiry_timestamp_seconds' /var/lib/basetool/textfile/certificates.prom
+ls /etc/basetool/secrets/tls/*.crt | wc -l    # the count above must match: one series per certificate file
+python3 scripts/check-conformance.py --ssh <host> --sudo   # from a workstation; covers scrape-targets-up, container-metrics, log-streams, prometheus-web-tls, edge-firewall
 ```
 
 In Grafana, confirm the Keycloak login lets a holder of `grafana-admin` in and refuses anyone else, and that
@@ -531,10 +590,13 @@ well as in `basetool.env`, and have to move in both places at once.
 
 ### Keystore and certificate rotation
 
-Follow the [internal certificate rotation procedure](../docs/deployment.md#internal-keystore-and-certificate-rotation). Afterwards check that the three application targets and Keycloak are `up`
-(`q 'up{job=~"basetool-.*|keycloak"}'`), every `blackbox-internal-tls*` target has
-`probe_success == 1`, and `sudo systemctl start basetool-cert-expiry.service` has re-read the files — the
-collector otherwise reports the **old** CA's expiry until the next 03:40.
+Follow the [internal certificate rotation procedure](../docs/deployment.md#internal-keystore-and-certificate-rotation).
+The monitoring leaves rotate with the application leaves: every scrape, push and query hop is
+mutual TLS 1.3, so a monitoring service left on a leaf of the old CA is refused once the old trust is
+removed. Afterwards check that no target is down (`q 'up == 0'` answers nothing), every
+`blackbox-internal-tls*` target has `probe_success == 1`, Grafana's three datasources answer
+(Administration → Data sources → *Test*), and `sudo systemctl start basetool-cert-expiry.service`
+has re-read the files — the collector otherwise reports the **old** CA's expiry until the next 03:40.
 
 ### After a Temurin bump: re-check the JvmNativeThreadExhaustion signature
 
@@ -619,7 +681,7 @@ latest snapshot and reports each on its own — they never gate the database pro
 | `artifact` label | Proves |
 | --- | --- |
 | `grafana_sqlite` | `monitoring/grafana.db` restores as a valid SQLite file |
-| `monitoring_secrets` | `monitoring/secrets.tar.gz` (secrets **and** certs) is readable |
+| `monitoring_secrets` | `monitoring/secrets.tar.gz` (the monitoring secrets) is readable |
 
 The drill also reports `edge_certs`, `acme_state`, `redis_session_acl` and `redis_shared_acl`. On a **new host**, run one backup
 before the first drill, or the drill restores a snapshot without the monitoring artifacts and fires

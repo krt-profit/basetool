@@ -30,6 +30,7 @@ dependencies {
   implementation(libs.logstash.logback.encoder)
   implementation(project(":logging-support"))
   implementation(project(":technical-support"))
+  implementation(project(":tls-support"))
 
   annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
@@ -54,6 +55,18 @@ tasks.test {
   inputs
     .dir(layout.settingsDirectory.dir("docs/exchange"))
     .withPropertyName("exchangeContractFixtures")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+    .file(layout.settingsDirectory.file("backend/src/main/resources/application.yml"))
+    .withPropertyName("backendApplicationConfig")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+    .dir(layout.settingsDirectory.dir("docker/test-tls"))
+    .withPropertyName("testTlsMaterial")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+    .dir(layout.settingsDirectory.dir("docker/redis"))
+    .withPropertyName("redisContainerConfig")
     .withPathSensitivity(PathSensitivity.RELATIVE)
   inputs
     .files(exchangeBaseline)

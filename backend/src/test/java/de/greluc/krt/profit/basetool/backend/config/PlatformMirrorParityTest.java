@@ -48,8 +48,8 @@ class PlatformMirrorParityTest {
   /**
    * The backend and ingest {@code KeycloakTrustSupport} are the same code: comments, the package
    * line, the imports and the name of the read-timeout constant are the only differences, so the
-   * pinned trust store, HTTP/1.1 and hostname verification cannot be changed in one and forgotten
-   * in the other.
+   * pinned trust store, HTTP/2 over TLS 1.3 and hostname verification cannot be changed in one and
+   * forgotten in the other.
    *
    * @throws IOException if a source file cannot be read
    */
@@ -66,7 +66,8 @@ class PlatformMirrorParityTest {
 
   /**
    * The code of {@code KeycloakTrustSupport} keeps the three properties of the pin: the bundle's
-   * own trust managers, HTTP/1.1 and no relaxed endpoint identification.
+   * own key and trust, the internal transport of HTTP/2 over TLS 1.3 and no relaxed endpoint
+   * identification.
    *
    * @throws IOException if a source file cannot be read
    */
@@ -78,8 +79,8 @@ class PlatformMirrorParityTest {
             root.resolve(BACKEND_MAIN + "identity/api/KeycloakTrustSupport.java").toString(),
             root.resolve(INGEST_MAIN + "relay/KeycloakTrustSupport.java").toString())) {
       String code = code(Path.of(file));
-      assertThat(code).as(file).contains("getTrustManagers()");
-      assertThat(code).as(file).contains("HttpClient.Version.HTTP_1_1");
+      assertThat(code).as(file).contains("bundle.createSslContext()");
+      assertThat(code).as(file).contains("InternalTls.httpClient(sslContext)");
       assertThat(code).as(file).doesNotContain("endpointIdentificationAlgorithm");
       assertThat(code).as(file).doesNotContain("X509TrustManager");
     }

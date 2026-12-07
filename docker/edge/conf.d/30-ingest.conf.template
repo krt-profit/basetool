@@ -1,7 +1,5 @@
 server {
-  listen 8443 ssl ${EDGE_LISTEN_OPTS};
-  listen [::]:8443 ssl ${EDGE_LISTEN_OPTS};
-  http2 on;
+  include /etc/nginx/edge/include/vhost-listen.conf;
   server_name ${EDGE_HOST_INGEST};
 
   ssl_certificate     /etc/nginx/certs/${EDGE_HOST_INGEST}/fullchain.pem;
@@ -20,10 +18,6 @@ server {
   location /actuator { return 404; }
 
   location / {
-    include /etc/nginx/edge/include/proxy-common.conf;
-    include /etc/nginx/edge/include/upstream-tls.conf;
-    proxy_ssl_name                ingest;
-    set $upstream_host ingest;
-    proxy_pass https://$upstream_host:11262$request_uri;
+    include /etc/nginx/edge/include/upstream-ingest.conf;
   }
 }

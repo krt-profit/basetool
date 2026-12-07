@@ -780,7 +780,9 @@ context path (`ForwardedHeaderConfigTest`). A redirect without forwarded headers
 it against the public origin (`TomcatRedirectLocationTest`). `ClientIpContextFilter`
 (at `HIGHEST_PRECEDENCE`) honours `X-Forwarded-For` only when the immediate TCP peer matches
 `app.client-ip.trusted-proxies` (prod: `172.28.0.0/16`, the range every pinned container network is
-carved from — the edge sits on `net-proxy-frontend`) and then walks the chain right-to-left, skipping
+carved from — the edge reaches the frontend through its loopback publish, which arrives from the
+gateway of one of the frontend's networks, and the frontend's port admits only the edge's and the
+blackbox exporter's client certificates, REQ-SEC-093) and then walks the chain right-to-left, skipping
 trusted hops and taking the first untrusted address — the RemoteIpValve algorithm. Because the edge
 replaces any client-supplied `X-Forwarded-For` with the true peer alone (REQ-SEC-091), a forged
 entry never reaches the frontend — neither this walk nor `ForwardedHeaderFilter`, which takes the
@@ -789,8 +791,8 @@ per-IP bucket per request; a direct (untrusted-peer) connection never has its `X
 honoured. The trusted range MUST match the
 real network range (override via `APP_CLIENT_IP_TRUSTED_PROXIES`); a mismatch collapses every bucket
 onto the edge's address — no leak, but the limiter is ineffective. The edge's own `$remote_addr` is
-the real client only because the host-level haproxy hands it over by PROXY protocol (ADR-0187); the
-edge rewrites it from that header alone, never from a client-supplied HTTP header.
+the real client because the edge runs in the host's network namespace and accepts the connection
+itself (ADR-0439); it is never taken from a client-supplied HTTP header.
 
 **Off-servlet-thread coverage (#1130 / #1110).** The relay reads `ClientIpContext` at WebClient
 filter-assembly time, so it only fires when that thread-local is present on the thread the exchange
@@ -1108,31 +1110,33 @@ out) — so neither edge that reaches it is cleartext:
 
 - **edge &rarr; Keycloak:** the native nginx edge (ADR-0162) terminates the public Let's Encrypt
   cert and re-encrypts to `https://keycloak:18443`, serving Keycloak under `/auth` on the app origin
-  (ADR-0166). Since the edge moved into the repository it **verifies** the upstream certificate
-  against the shared CA (`docker/edge/include/upstream-tls.conf`: `proxy_ssl_verify on`,
-  `proxy_ssl_name keycloak`, included by `include/upstream-keycloak.conf`); NPM did not.
+  (ADR-0166). The hop is mutual TLS 1.3: the edge **verifies** the upstream certificate against the
+  internal CA and presents its own leaf `edge`, which Keycloak's `--https-client-auth=required`
+  demands (`docker/edge/include/upstream-tls.conf`: `proxy_ssl_verify on`, `proxy_ssl_certificate`;
+  `proxy_ssl_name keycloak` in `include/upstream-keycloak.conf`; REQ-SEC-093).
 - **backend &rarr; Keycloak (admin/user-sync):** `KeycloakService` calls `https://keycloak:18443`
   directly over the isolated `net-backend-keycloak` network, pinning the self-signed cert via the
   `keycloak-trust` Spring SSL bundle (mirrors the frontend/ingest `backend-trust` approach, audit
   finding M-13). Unlike the relay clients that pin `backend-trust` without a hostname check, the
   admin client keeps **hostname verification ON**, so the cert's SAN MUST include `dns:keycloak`.
   The pinned request factory (`KeycloakTrustSupport`, shared by the admin client and the internal
-  JWKS decoder) speaks HTTP/1.1 and is bounded by the connect and read timeouts of
-  `RestClientConfig` (5 s / 30 s), so a hung Keycloak cannot hold a request thread unbounded; the
-  ingest copy uses 5 s / 10 s.
+  JWKS decoder) speaks HTTP/2 over TLS 1.3, presents the backend's own leaf (REQ-SEC-093) and is
+  bounded by the connect and read timeouts of `RestClientConfig` (5 s / 30 s), so a hung Keycloak
+  cannot hold a request thread unbounded; the ingest copy uses 5 s / 10 s.
   The JDK `HttpClient` API cannot disable hostname verification per client, but a trust manager
   can — JSSE does endpoint identification inside an `X509ExtendedTrustManager` — and that is how
   the ingest relay, on the same JDK client, keeps its no-hostname-check `backend-trust` posture
   (ADR-0204). The Keycloak admin client does not use it: verifying the name here is the intent.
 
-The management/health interface (port 9000) is exempt: it stays HTTP via
-`--http-management-scheme=http` because the Quarkus image ships no TLS-capable CLI client for the
-container healthcheck. The port is never published on the host and never on an edge proxy network,
+The management/health interface (port 9000) inherits the HTTPS listener's TLS 1.3, keystore and
+required client certificate (REQ-SEC-093). The image ships no TLS client, so the container
+healthcheck runs `ManagementHealthProbe` from the provider jar on the image's JVM, presenting
+Keycloak's own leaf. The port is never published on the host and never on an edge proxy network,
 and the edge answers `/auth/health` and `/auth/metrics` with `404` (`conf.d/10-frontend.conf.template`);
-since the monitoring rollout (epic #936, ADR-0072) the **prod** Keycloak additionally joins the
-isolated `net-monitoring-scrape` network so **Prometheus scrapes `http://keycloak:9000/metrics` in
-plain HTTP** there. Dev/test are exempt (Keycloak stays HTTP; the admin URL is plain HTTP and no
-`keycloak-trust` bundle is defined, so `KeycloakService` falls back to the default client).
+the **prod** Keycloak joins the isolated `net-monitoring-scrape` network, where Prometheus scrapes
+`https://keycloak:9000/metrics` with its own leaf. Dev/test are exempt (Keycloak stays HTTP; the
+admin URL is plain HTTP and no `keycloak-trust` bundle is defined, so `KeycloakService` falls back
+to the default client).
 
 Since **ADR-0090** the two internet-facing Spring Boot modules (`frontend`, `ingest`) — and since
 **ADR-0134** the backend too — adopt the same "management interface on an internal-only port, never
@@ -1143,18 +1147,10 @@ keystore) reachable only from the internal networks that need it (`net-monitorin
 check (the Quadlet `HealthCmd`), so their public connectors expose no Actuator at all; the edge
 additionally answers `/actuator` with `404`. See `REQ-OBS-005` (amended) for the authoritative rule.
 
-**Monitoring-plane cleartext carve-out (owner-approved amendment, 2026-07-02).** The HTTPS-only edge
-posture above still holds for every app/Keycloak edge. It is deliberately amended for traffic that
-stays **inside the isolated monitoring networks** (`net-monitoring-scrape` /
-`net-monitoring-core`; on the Compose-based local stacks also `net-docker-proxy`, which production
-no longer has since the Podman cutover): Prometheus→exporters, Grafana→datasources,
-Alloy→Loki/Tempo, the app/Keycloak OTLP span push to Alloy, and the `keycloak:9000` metrics scrape run
-in plain HTTP. These networks carry no host ports, no public route and no user payload; Prometheus
-still scrapes the three **apps** over HTTPS with the pinned public CA (no `insecure_skip_verify`), and
-Grafana gets its own self-signed certificate so the shared `keystore.p12` private key never leaves the
-four existing services. Approval of epic #936 by @greluc is the owner approval this amendment requires;
-the rationale, residual risk and the binding rules live in `REQ-OBS-008` (`observability.md`) and
-ADR-0072.
+**The monitoring plane has no cleartext hop.** Prometheus→exporters, Grafana→datasources,
+Alloy→Loki/Tempo, the app/Keycloak OTLP span push to Alloy and the `keycloak:9000` metrics scrape
+are mutual TLS 1.3 against the internal CA like every other internal connection (REQ-SEC-093,
+REQ-OBS-008, ADR-0439).
 
 **Acceptance**
 
@@ -1546,18 +1542,15 @@ own `limit_req` replaces the vhost's, so a request is counted in exactly one zon
   `limit_req_log_level warn` in the error log) and a sustained 429 rate raises the
   `EdgeRateLimitSpike` Loki alert.
 
-**Real client IP — how it reaches the edge today (ADR-0187).** Production runs rootless Podman, whose
-port forwarder would hand the edge its own address for every client. A host-level haproxy therefore
-binds the public `:80`/`:443` (v4 and v6 separately) in pure TCP mode and passes the client address to
-the edge by **PROXY protocol v2**; the edge publishes only on loopback (`127.0.0.1` / `[::1]`, ports
-8080/8443), trusts only a list of **literal** addresses — its own pinned address on each of its
-networks, because rootless Podman presents the forwarder's connection from the edge's own address on
-one of them (`EDGE_TRUSTED_PROXY`; the renderer refuses any prefix or wildcard) — via
-`set_real_ip_from`, and takes `$remote_addr` from `real_ip_header proxy_protocol`, never from a
-client-supplied HTTP header (`docker/edge/render-and-run.sh`, `quadlet/systemd/edge.container`). TLS
-still terminates at the edge, which selects the vhost by SNI, so every vhost keys on the real client
-IP. The paragraph below is the history of the Docker-era fix; the `/64` keying it introduced is
-unchanged.
+**Real client IP — how it reaches the edge today (ADR-0439).** Production runs rootless Podman, whose
+port forwarder would hand the edge its own address for every client. The edge therefore runs in the
+host's network namespace (`Network=host`): the kernel redirects `:80`/tcp and `:443`/tcp+udp to its
+unprivileged ports 8080 and 8443, and nginx accepts each connection itself, so `$remote_addr` is the
+client's own address on IPv4 and IPv6 alike, for TCP and QUIC. There is no front end, no PROXY
+header and no `set_real_ip_from`; the edge never takes the address from a client-supplied HTTP
+header. TLS terminates at the edge, which selects the vhost by SNI, so every vhost keys on the real
+client IP. The ADR-0187 front end this replaces could not carry QUIC. The paragraph below is the
+history of the Docker-era fix; the `/64` keying it introduced is unchanged.
 
 **Real client IP restored on the Docker host (ADR-0112, historical).** The masking was IPv6-specific:
 `:443` was published on
@@ -1591,8 +1584,8 @@ the precise, per-subject layer behind this coarse edge net.
 **Acceptance**
 
 - [ ] A burst above rate+burst from one client IP receives 429 responses (not the maintenance page,
-  not 503) while other client IPs are unaffected (real per-client IPs on every vhost via the
-  PROXY-protocol front end, ADR-0187; IPv6 keyed on the `/64`).
+  not 503) while other client IPs are unaffected (real per-client IPs on every vhost, over TCP and
+  QUIC, from the edge in the host network, ADR-0439; IPv6 keyed on the `/64`).
 - [ ] Legitimate concurrency (many members each holding the mission page's SSE + WebSocket) does not
   exhaust the 500 per-IP `limit_conn` and is never 429'd.
 - [ ] A normal page load (asset fan-out within the burst) is never limited.
@@ -6417,15 +6410,21 @@ production rollout reaches step by step:
 
 - **One leaf per service** — backend, frontend, ingest, Keycloak — signed by a private CA and naming
   only that service's docker alias plus `localhost` / `127.0.0.1`. Minted by
-  `scripts/mint-internal-tls.sh`, which **destroys the CA key** at the end of the run: nothing can be
-  added to the set afterwards, and a rotation re-mints the whole set.
+  `scripts/workstation/mint-internal-tls.sh`, which **destroys the CA key** at the end of the run:
+  nothing can be added to the set afterwards, and a rotation re-mints the whole set.
+- **The CA never reaches a Basetool host.** Production and testing each get their own CA, minted on
+  the owner's workstation only, through `scripts/workstation/mint-internal-tls-local.sh`: the JDK
+  build image `docker/app/Dockerfile` pins, without a network, with a read-only root and no
+  capabilities. The CA key lives only on that container's tmpfs, the mint refuses a work directory
+  that is not a tmpfs mount point, and no file it writes holds the key. A host receives the CA
+  certificate and the leaves alone; the Ansible role installs no mint tool and removes an old copy.
 - **Clients pin the CA, not a certificate.** Every internal SSL bundle (`backend-trust`,
   `keycloak-trust`) reads `INTERNAL_TLS_TRUSTSTORE`, a CA-only truststore mounted at
   `/run/secrets/internal-truststore.p12`; Keycloak's SPI client for the Discord account-existence
   precheck (REQ-SEC-022) trusts the same store, mounted at the same path in the `prod` keycloak
   service and its Quadlet unit, with `KRT_BACKEND_TRUSTSTORE_PATH` and its password fixed in
-  `docker-compose.yml`; the edge, Prometheus and the blackbox exporter trust the CA through
-  `basetool-ca.crt`.
+  `docker-compose.yml`; the edge, every monitoring process, PostgreSQL, Redis and the PEM clients
+  trust the CA through `ca.crt` beside their leaves (REQ-SEC-093).
 - **Clients check the name.** With `INTERNAL_TLS_VERIFY_HOSTNAME=true` the frontend's backend client
   (`WebClientConfig`), its backend readiness probe (`BackendHealthIndicator`) and the ingest relay
   (`RestClientConfig`) verify the backend's hostname, which ADR-0204 §6 had switched off for the
@@ -6446,6 +6445,15 @@ production rollout reaches step by step:
 
 - [ ] The mint produces the CA certificate, a CA-only truststore and one keystore per service, and
   leaves no CA key anywhere; each leaf verifies for each of its own names and for no other service's.
+- [ ] The mint refuses to run without a tmpfs work directory, and neither a keystore nor a PEM key it
+  writes holds the CA key.
+- [ ] `check-conformance.py --sudo --only internal-ca-key-absent` passes on production and on
+  testing: no private key under `/etc/basetool` belongs to a CA certificate there, and a key it
+  cannot read fails the check.
+- [ ] `check-conformance.py --sudo --only internal-tls-file-modes` passes on production and on
+  testing: every PEM key belongs to the service user with mode 0640 or tighter, no keystore is
+  readable by others or writable by its group, and no file of the material is writable beyond its
+  owner.
 - [ ] With verification on, the relay and the frontend refuse a backend certificate that chains to
   the pinned anchor but does not name the host they dialled, and accept one that does; with it off
   both behave exactly as before; `dev` is unaffected either way.
@@ -6472,20 +6480,23 @@ separate SPI truststore built in step 2 is replaced by Keycloak's mount of the i
 (ADR-0051 amendment, 2026-11-13); its leftovers on the host are a one-time cleanup
 ([`deployment.md`](../deployment.md#one-time-cleanup-the-hand-built-precheck-truststore)).
 
-**Enforced by:** `scripts/mint-internal-tls.test.sh` (`repo-lint.yml`) · `RestClientConfigTest`
+**Enforced by:** `scripts/workstation/mint-internal-tls.test.sh` (`repo-lint.yml`) ·
+`scripts/check-conformance.py` (`internal-ca-key-absent`, `internal-tls-file-modes`) · `scripts/host-scripts-manifest.test.sh`
+(the role removes the retired mint script) · `RestClientConfigTest`
 (ingest) · `IngestPropertiesTest` · `BackendHostnameVerificationTest` ·
 `BackendHealthIndicatorHostnameTest` · `BackendHostnameDefaultTest` ·
 `scripts/deploy.test.sh` (`scenario_podman_missing_per_service_keystore_refuses`) ·
 `generate-quadlet.py --check` · `scripts/generate-quadlet.test.sh` (the keycloak unit mounts the
 CA-only truststore and points the SPI at it) · the E2E suite (`docker-compose.e2e.yml`,
 `BackendSeeder`) ·
-**Code:** `scripts/mint-internal-tls.sh`, `WebClientConfig`, `BackendHealthIndicator`,
+**Code:** `scripts/workstation/mint-internal-tls.sh`, `scripts/workstation/mint-internal-tls-local.sh`,
+`WebClientConfig`, `BackendHealthIndicator`,
 `AppHttpProperties#verifyBackendHostname`, `RestClientConfig` (ingest),
 `IngestProperties#verifyBackendHostname`, the `application-prod.yml` SSL bundles of all three apps,
 `docker-compose.yml`, `scripts/generate-quadlet.py` (`PATH_VARS`), `scripts/deploy.sh`
 (`keystore_mount_sources`), `scripts/backup.sh` · **Monitoring:** unchanged series — the blackbox
-`https_internal` probes and the three app scrapes already verify each service's name against
-`basetool-ca.crt`, and `basetool-cert-expiry` reports the CA's expiry once that file is the CA;
+`https_internal` probes and the three app scrapes verify each service's name against `ca.crt`,
+and `basetool-cert-expiry` reports the CA's and every PEM leaf's expiry from `/etc/basetool/secrets/tls`;
 `KeycloakBackendTruststoreUnreadable` fires when Keycloak cannot load the store and
 `KeycloakAccountExistenceProbeFailing` when the precheck cannot reach or trust the backend
 (REQ-SEC-022) ·
@@ -7217,7 +7228,7 @@ every proxied location includes (ADR-0426):
 | --- | --- |
 | `Host`, `X-Forwarded-Host` | `$host` — a name a vhost's `server_name` accepted; the default servers proxy nothing |
 | `X-Forwarded-Proto`, `X-Forwarded-Scheme` | `$scheme` |
-| `X-Forwarded-For`, `X-Real-IP` | `$remote_addr` — the PROXY-protocol client address (ADR-0187), never appended to a client's list |
+| `X-Forwarded-For`, `X-Real-IP` | `$remote_addr` — the peer of the connection the edge accepted itself in the host network (ADR-0439), never appended to a client's list |
 | `X-Forwarded-Port`, `X-Forwarded-Prefix`, `X-Forwarded-Ssl`, `Forwarded` | not sent, whatever the client sent; the upstream derives port 443 from the scheme |
 
 nginx inherits `proxy_set_header` into a block only while that block sets none of its own, so no
@@ -7281,6 +7292,107 @@ location.
 **Code:** `docker/edge/nginx.conf`, `docker/edge/conf.d/*.conf.template`,
 `include/upstream-keycloak.conf`, the edge's `tmpfs` in `docker-compose.yml` and
 `quadlet/systemd/edge.container` · **Decision:** ADR-0426
+
+### REQ-SEC-093 — Every internal connection is mutual TLS 1.3 on P-384, and the edge serves HTTP/1.1, 2 and 3 over TLS 1.2 and 1.3
+
+**Status:** Accepted
+
+**Inside the deployment** — every connection between two of its processes, the host's collectors
+and exporters included:
+
+- **TLS 1.3 alone, on ECDSA P-384.** Every internal server and client negotiates TLS 1.3 and nothing
+  below it. Every key is ECDSA on NIST P-384 and every signature ECDSA with SHA-384
+  (`scripts/workstation/mint-internal-tls.sh`). No internal listener answers plain HTTP or plain
+  TCP.
+- **HTTP/2 on every internal HTTP hop:** the applications' connectors and clients, the edge's
+  upstreams (`proxy_http_version 2`), the scrape, push, query and alert hops of the monitoring plane.
+- **Both ends authenticate.** Every leaf carries `serverAuth` and `clientAuth`; every server requires
+  a client certificate of the internal CA, and every client presents its own process's leaf and
+  verifies the server's name. Passwords, ACL users and tokens stay as the second factor.
+- **Each server admits only the services that call it**, where it can check a name:
+  - PostgreSQL: `ssl_min_protocol_version=TLSv1.3`, `hostssl … scram-sha-256 clientcert=verify-full`,
+    so the certificate's CN must be the role that logs in, and `hostnossl … reject`;
+  - the applications: a service allow-list in the TLS handshake per port (`tls-support`) — the
+    backend's API port admits frontend, ingest, Keycloak and the blackbox exporter, the frontend's
+    and the gateway's API ports the edge and the blackbox exporter, and each management port its own
+    service and Prometheus, the backend's also the frontend's readiness check;
+  - Prometheus, Alertmanager and the exporters that offer it: `client_allowed_sans`.
+
+  Redis (`--port 0 --tls-port 6379 --tls-auth-clients yes --tls-protocols TLSv1.3`), Keycloak
+  (`--https-client-auth=required`), Loki, Tempo, Alloy and redis_exporter can check the CA alone;
+  there the CA check, the second factor and the network segmentation apply.
+- **One leaf per process, valid for one year, from a CA that exists only during a mint.** The mint
+  runs on the owner's workstation alone (REQ-SEC-070, ADR-0211 Amendment 1); production and testing
+  get separate CAs. A host holds the CA certificate and the leaves, never a CA key
+  (`internal-ca-key-absent`). A PEM key belongs to the service user with the reader's group and mode
+  `0640` (`internal-tls-file-modes`). A renewal re-mints every leaf with a new CA.
+- **Health probes present their container's own leaf.** The applications' `HealthCmd` runs
+  `tls-support`'s `HealthProbe`, which verifies the server and presents the container's certificate;
+  Alertmanager's runs `amtool` with its leaf, Redis's `redis-cli --tls` with the server's.
+
+**At the edge** — between the internet and the Basetool:
+
+- **Clients get HTTP/1.1, HTTP/2 and HTTP/3, over TLS 1.2 and 1.3.** TLS 1.2 is limited to ECDHE key
+  exchange with AEAD ciphers; TLS 1.0 and 1.1 are refused. HTTP/3 runs over QUIC on 443/udp with
+  address validation (`quic_retry on`) and is announced on every response with
+  `Alt-Svc: h3=":443"; ma=86400`.
+- **The edge sees each client itself.** It runs in the host's network namespace; the host's nftables
+  table `inet basetool_edge` redirects 80/tcp and 443/tcp+udp to its unprivileged ports and limits
+  its own outbound packets to replies and to new connections to its upstreams' loopback ports and
+  its health port. A refused packet is counted and logged at most six times a minute.
+- **Behind the edge the internal rules apply:** every upstream hop is mutual TLS 1.3 with the edge's
+  own leaf `edge`.
+
+**Exceptions** (ADR-0439):
+
+- WebSockets (`/ws/sync`, Grafana Live) stay on HTTP/1.1, over TLS 1.3 on both legs, until nginx and
+  Tomcat carry Extended CONNECT (#3953).
+- The edge→Grafana hop authenticates the server only; Grafana cannot require a client certificate,
+  and its OAuth login stays the access control.
+- Loki and redis_exporter answer in HTTP/1.1, over mutual TLS 1.3.
+- Inside a database container the socket and loopback keep the image's `trust` lines; reaching them
+  needs `podman exec`.
+
+**Acceptance**
+
+- [x] Each `tls-support` allow-list admits exactly its named services and refuses a leaf of another
+  service, a leaf of a foreign CA and a connection without a certificate.
+  *`ServiceAllowListTrustManagerTest`, `ServiceAllowListSslImplementationTest`,
+  `InternalClientAllowListConfigTest` (backend, frontend, ingest).*
+- [x] The internal client context offers TLS 1.3 alone and HTTP/2, and the health probe verifies the
+  server and presents its own leaf. *`InternalTlsTest` (`tls-support`, `keycloak-spi`),
+  `HealthProbeTest`, `ManagementHealthProbeTest`.*
+- [x] PostgreSQL refuses a connection without TLS, below TLS 1.3, without a client certificate and
+  with a certificate whose CN is not the role; Redis refuses one without a client certificate.
+  *`PostgresTlsTransportTest`, `RedisTlsIntegrationTest` (frontend, ingest).*
+- [x] Every leaf the mint writes is ECDSA P-384 with SHA-384, carries both key usages and expires
+  within a year. *`scripts/workstation/mint-internal-tls.test.sh`.*
+- [x] The monitoring configuration starts against the committed test material with mutual TLS on
+  every hop. *`scripts/check-monitoring-configs.sh`.*
+- [x] The edge renders and starts with TLS 1.2 and 1.3, HTTP/2 and HTTP/3 listeners, the `Alt-Svc`
+  header and mutual TLS 1.3 to every upstream. *`scripts/check-edge-nginx.sh`.*
+- [x] Loaded in a kernel, the rendered `inet basetool_edge` table carries HTTP/1.1, 2 and 3 from
+  every public port to the edge image, from outside and from the host itself, refuses none of the
+  edge's replies, and refuses and counts the edge's connections outside its allow-list.
+  *`scripts/check-edge-firewall.sh`.*
+- [ ] On a host, `check-conformance.py --sudo` passes `edge-host-network`, `edge-firewall`,
+  `internal-ca-key-absent`, `internal-tls-file-modes` and `prometheus-web-tls`.
+- [ ] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
+  and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily).*
+
+**Enforced by:** the tests above · `scripts/check-conformance.py` · `scripts/generate-quadlet.test.sh`
+· `scripts/check-edge-firewall.sh` · `monitoring/prometheus/tests/edge_firewall_test.yml`, `edge_protocols_test.yml` ·
+**Monitoring:** `EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `EdgeFirewallNotLoaded`,
+`EdgeEgressRefused`, `EdgeRedirectTargetForeign`, `EdgeFirewallMetricsStale`,
+`CertificateFileExpiringSoon`, `SelfSignedCertificateExpiring` (REQ-OBS-008, REQ-OBS-012) ·
+**Code:** `tls-support`, `docker/edge/`, `docker/postgres/`, `docker/redis/`,
+`monitoring/`, `ansible/roles/basetool_host/tasks/70-edge.yml`,
+`scripts/workstation/mint-internal-tls.sh` · **Runbook:**
+[`deployment.md` → Internal TLS](../deployment.md#internal-tls-per-service-certificates-from-a-private-ca),
+[→ The edge](../deployment.md#the-edge),
+[→ Moving a host from haproxy](../deployment.md#moving-a-host-from-haproxy-to-the-host-network-edge)
+· **Decision:** ADR-0439 · **Related:** REQ-SEC-014,
+REQ-SEC-023, REQ-SEC-070, REQ-SEC-091, REQ-OPS-053
 
 ## Out of scope
 

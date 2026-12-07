@@ -1,0 +1,241 @@
+---
+- name: Refuse an inventory still configuring the retired haproxy front end
+  ansible.builtin.assert:
+    that:
+      - >-
+        lookup('ansible.builtin.varnames',
+               '^basetool_host_(frontend_.*|edge_trusted_prox.*|edge_loopback_ports|manage_frontend)$',
+               wantlist=True) | length == 0
+    fail_msg: >-
+      The inventory still sets
+      {{ lookup('ansible.builtin.varnames',
+                '^basetool_host_(frontend_.*|edge_trusted_prox.*|edge_loopback_ports|manage_frontend)$',
+                wantlist=True) | join(', ') }}.
+      The edge serves 80 and 443 itself through a kernel redirect and sees each client's own
+      address, so there is no front end and no PROXY header left to configure (ADR-0439). Remove
+      them; basetool_host_manage_edge_firewall replaces basetool_host_manage_frontend.
+    quiet: true
+
+- name: Refuse a redirect or allow-list that is not plain port numbers
+  ansible.builtin.assert:
+    that:
+      - basetool_host_edge_redirects | length > 0
+      - basetool_host_edge_redirects | map(attribute='public') | map('int') | select('gt', 0) | list | length
+        == basetool_host_edge_redirects | length
+      - basetool_host_edge_redirects | map(attribute='edge') | map('int') | select('gt', 1023) | list | length
+        == basetool_host_edge_redirects | length
+      - basetool_host_edge_redirects | map(attribute='protocols') | flatten | difference(['tcp', 'udp']) | length == 0
+      - basetool_host_edge_health_port | int > 1023
+      - basetool_host_edge_upstream_ports | map('int') | select('gt', 1023) | list | length
+        == basetool_host_edge_upstream_ports | length
+    fail_msg: >-
+      basetool_host_edge_redirects must map each public port to an unprivileged edge port over tcp
+      and/or udp, and basetool_host_edge_health_port and basetool_host_edge_upstream_ports must name
+      unprivileged loopback ports only: the edge runs unprivileged in the host network namespace and
+      may reach nothing else.
+    quiet: true
+
+- name: Install nftables, which carries the redirect and the egress limit
+  ansible.builtin.dnf:
+    name: nftables
+    state: present
+
+- name: Read the service states without shelling out to systemctl
+  ansible.builtin.service_facts:
+
+- name: Remember whether firewalld decides what reaches the host
+  ansible.builtin.set_fact:
+    basetool_host_firewalld_running: >-
+      {{ ansible_facts.services['firewalld.service'] is defined
+         and ansible_facts.services['firewalld.service'].state == 'running' }}
+
+- name: Read firewalld's input chain
+  ansible.builtin.command: nft list chain inet firewalld filter_INPUT
+  register: basetool_host_fw_input_chain
+  changed_when: false
+  check_mode: false
+  when: basetool_host_firewalld_running | bool
+
+- name: Refuse a firewalld that would drop the redirected ports
+  ansible.builtin.assert:
+    that:
+      - basetool_host_fw_input_chain.stdout is search('ct status dnat accept')
+    fail_msg: >-
+      firewalld's filter_INPUT chain does not accept redirected traffic ahead of its zones. The
+      kernel redirect hands 80 and 443 to the edge's own ports, which no zone opens, so every public
+      request would be refused. StrictForwardPorts=yes in /etc/firewalld/firewalld.conf removes that
+      rule; this host needs it off.
+    quiet: true
+  when: basetool_host_firewalld_running | bool
+
+- name: Read the zone the public interfaces sit in
+  ansible.builtin.command: firewall-cmd --get-default-zone
+  register: basetool_host_edge_fw_zone
+  changed_when: false
+  check_mode: false
+  when: basetool_host_firewalld_running | bool
+
+- name: Close the public ports haproxy held, which the redirect now carries
+  ansible.posix.firewalld:
+    port: "{{ item.0.public }}/{{ item.1 }}"
+    state: disabled
+    permanent: true
+    immediate: true
+  loop: "{{ basetool_host_edge_redirects | subelements('protocols') }}"
+  loop_control:
+    label: "{{ item.0.public }}/{{ item.1 }}"
+  when: basetool_host_firewalld_running | bool
+
+- name: Ask whether a zone opens the edge's own ports
+  ansible.builtin.command: >-
+    firewall-cmd --zone={{ basetool_host_edge_fw_zone.stdout | trim | quote }}
+    --query-port={{ item.0.edge }}/{{ item.1 }}
+  loop: "{{ basetool_host_edge_redirects | subelements('protocols') }}"
+  loop_control:
+    label: "{{ item.0.edge }}/{{ item.1 }}"
+  register: basetool_host_edge_port_open
+  changed_when: false
+  failed_when: basetool_host_edge_port_open.rc not in [0, 1]
+  check_mode: false
+  when: basetool_host_firewalld_running | bool
+
+- name: Refuse a zone that opens them
+  ansible.builtin.assert:
+    that:
+      - item.rc | default(1) != 0
+    fail_msg: >-
+      The {{ basetool_host_edge_fw_zone.stdout | default('default') | trim }} zone opens
+      {{ item.item.0.edge }}/{{ item.item.1 }}. The edge's own ports are reached only through the
+      redirect of {{ item.item.0.public }}; close it with firewall-cmd --permanent --remove-port
+      and reload.
+    quiet: true
+  loop: "{{ basetool_host_edge_port_open.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.0.edge | default('?') }}/{{ item.item.1 | default('?') }}"
+  when: basetool_host_firewalld_running | bool
+
+- name: Write the redirect and the egress limit
+  ansible.builtin.template:
+    src: basetool-edge.nft.j2
+    dest: "{{ basetool_host_edge_nft_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: nft --check --file %s
+  notify: Reload the edge firewall
+
+- name: Install the unit that loads them ahead of the network
+  ansible.builtin.template:
+    src: basetool-edge-firewall.service.j2
+    dest: /etc/systemd/system/basetool-edge-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload the edge firewall
+
+- name: Confirm systemd accepts the unit
+  ansible.builtin.command: systemd-analyze verify /etc/systemd/system/basetool-edge-firewall.service
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Load them now and at every boot
+  ansible.builtin.systemd_service:
+    name: basetool-edge-firewall.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Replace a table loaded from an older file before reading it back
+  ansible.builtin.meta: flush_handlers
+
+- name: Stop and disable haproxy, whose PROXY-protocol hop the edge no longer has
+  ansible.builtin.systemd_service:
+    name: haproxy.service
+    state: stopped
+    enabled: false
+  when: ansible_facts.services['haproxy.service'] is defined
+
+- name: Remove haproxy
+  ansible.builtin.dnf:
+    name: haproxy
+    state: absent
+    autoremove: false
+
+- name: Remove the configuration it leaves behind
+  ansible.builtin.file:
+    path: /etc/haproxy
+    state: absent
+
+- name: Read the port labels set on this host rather than by the policy
+  ansible.builtin.command: semanage port --list --locallist
+  register: basetool_host_selinux_local_ports
+  changed_when: false
+  check_mode: false
+  when: basetool_host_manage_selinux | bool
+
+- name: Remove the http_port_t label haproxy needed to reach the edge's ports
+  ansible.builtin.command: semanage port --delete --proto tcp {{ item }}
+  loop: >-
+    {{ basetool_host_selinux_local_ports.stdout_lines | default([])
+       | select('match', '^http_port_t\s+tcp\s')
+       | map('regex_replace', '^http_port_t\s+tcp\s+', '')
+       | map('split', ',') | flatten | map('trim')
+       | select('in', basetool_host_edge_redirects | map(attribute='edge') | map('string') | list)
+       | list }}
+  changed_when: true
+  when: basetool_host_manage_selinux | bool
+
+- name: Read back what the kernel holds
+  ansible.builtin.command: nft list table inet basetool_edge
+  register: basetool_host_edge_table
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Refuse a kernel that does not redirect each public port, from outside and from the host
+  ansible.builtin.assert:
+    that:
+      - >-
+        basetool_host_edge_table.stdout
+        | regex_findall('(?m)^\s*fib daddr type local ' ~ item.1 ~ ' dport ' ~ item.0.public
+                        ~ ' redirect to :' ~ item.0.edge ~ '$')
+        | length == 2
+    fail_msg: >-
+      The kernel does not redirect {{ item.0.public }}/{{ item.1 }} to {{ item.0.edge }} in both
+      redirect chains. Read `nft list table inet basetool_edge` and
+      `systemctl status basetool-edge-firewall.service`.
+    quiet: true
+  loop: "{{ basetool_host_edge_redirects | subelements('protocols') }}"
+  loop_control:
+    label: "{{ item.0.public }}/{{ item.1 }}"
+  when: not ansible_check_mode
+
+- name: Refuse a kernel that does not hold the edge to its allow-list
+  ansible.builtin.assert:
+    that:
+      - >-
+        basetool_host_edge_table.stdout is search('(?m)^\s*meta skuid '
+        ~ (basetool_host_subuid_base + basetool_host_edge_container_uid - 1) ~ ' jump edge_only$')
+      - basetool_host_edge_table.stdout is search('(?m)^\s*counter name "edge_egress_refused" reject$')
+    fail_msg: >-
+      The kernel does not send the edge's sockets (host uid
+      {{ basetool_host_subuid_base + basetool_host_edge_container_uid - 1 }}) through edge_only, or
+      edge_only does not end in its counted reject. Read `nft list table inet basetool_edge`.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Say what reaches the edge and what the edge may reach
+  ansible.builtin.debug:
+    msg: >-
+      The kernel redirects
+      {% for entry in basetool_host_edge_redirects %}{{ entry.public }}/{{ entry.protocols | join('+') }}
+      -> {{ entry.edge }}{{ ', ' if not loop.last else '' }}{% endfor %}
+      to the edge, which runs in the host network namespace and sees each client's own address.
+      The edge's own sockets (host uid
+      {{ basetool_host_subuid_base + basetool_host_edge_container_uid - 1 }}) may open connections
+      only to 127.0.0.1 ports
+      {{ ([basetool_host_edge_health_port] + basetool_host_edge_upstream_ports) | join(', ') }};
+      anything else is refused, counted in basetool_edge_firewall_egress_refused_packets_total and
+      logged to the kernel journal at most six times a minute. haproxy is gone. The cloud firewall
+      must admit UDP 443 for HTTP/3.

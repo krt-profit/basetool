@@ -9,7 +9,9 @@
 > IPv6 DNAT hands nginx the real client address, read off NPM's access log — describes the Docker
 > host. NPM was replaced by native nginx on 2026-09-12 (ADR-0162), and since the 2026-09-22 cutover
 > to rootless Podman (ADR-0163) the client address reaches the edge from a host-level haproxy by
-> PROXY protocol instead ([ADR-0187](0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md)).
+> PROXY protocol instead ([ADR-0187](0187-the-edge-learns-the-client-address-from-a-proxy-protocol-front-end.md)),
+> and since [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)
+> directly: the edge runs in the host's network namespace and accepts each connection itself.
 > The part of this decision that still holds is the limiter key: IPv6 clients collapse to their
 > `/64` prefix (`$krt_limit_key` in `docker/edge/conf.d/00-maps.conf`).
 

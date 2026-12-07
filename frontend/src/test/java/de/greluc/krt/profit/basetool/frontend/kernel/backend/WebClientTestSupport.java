@@ -33,7 +33,7 @@ import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 
 /**
  * Shared helpers for {@code WebClientConfig} tests: the configuration with its collaborator doubles
- * and the ALPN protocol reader.
+ * and the ALPN and TLS-version readers.
  */
 final class WebClientTestSupport {
 
@@ -115,6 +115,23 @@ final class WebClientTestSupport {
       if (handler != null) {
         String protocol = handler.applicationProtocol();
         return protocol == null || protocol.isEmpty() ? "none" : protocol;
+      }
+    }
+    return "none";
+  }
+
+  /**
+   * Reads the negotiated TLS protocol version from whichever channel in the parent chain carries
+   * the TLS handler.
+   *
+   * @param channel the channel the request arrived on
+   * @return the TLS version such as {@code TLSv1.3}, or {@code "none"} without a TLS handler
+   */
+  static String tlsProtocol(Channel channel) {
+    for (Channel current = channel; current != null; current = current.parent()) {
+      SslHandler handler = current.pipeline().get(SslHandler.class);
+      if (handler != null) {
+        return handler.engine().getSession().getProtocol();
       }
     }
     return "none";

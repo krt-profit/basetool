@@ -35,7 +35,6 @@
     - host-companions.json
     - host_companions.py
     - render-redis-acl.py
-    - mint-internal-tls.sh
 
 - name: Install the Redis ACL rules templates
   ansible.builtin.copy:
@@ -54,6 +53,7 @@
     state: absent
   loop:
     - redis-users.acl.tmpl
+    - mint-internal-tls.sh
 
 - name: Install the systemd units and their timers
   ansible.builtin.copy:

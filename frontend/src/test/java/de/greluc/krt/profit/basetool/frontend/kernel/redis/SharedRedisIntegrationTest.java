@@ -27,6 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -65,7 +66,9 @@ class SharedRedisIntegrationTest {
       new ApplicationContextRunner()
           .withConfiguration(
               AutoConfigurations.of(
-                  DataRedisAutoConfiguration.class, ValidationAutoConfiguration.class))
+                  DataRedisAutoConfiguration.class,
+                  SslAutoConfiguration.class,
+                  ValidationAutoConfiguration.class))
           .withUserConfiguration(SharedRedisConfig.class, Properties.class)
           .withPropertyValues(
               "spring.data.redis.host=" + SESSION_STORE.getHost(),

@@ -39,6 +39,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
+import org.springframework.boot.ssl.DefaultSslBundleRegistry;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.connection.RedisConnection;
@@ -357,7 +358,8 @@ class OptimisticTransactionsRedisIntegrationTest {
     redis.setUsername(RedisAclTemplate.INGEST_USER);
     redis.setPassword(RedisAclTemplate.E2E_PASSWORDS.get("REDIS_INGEST_PASSWORD"));
     redis.getLettuce().getPool().setMaxActive(1);
-    LettuceConnectionFactory factory = RedisClientConfig.connectionFactory(redis, resources);
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, resources, new DefaultSslBundleRegistry());
     factory.afterPropertiesSet();
     factory.start();
     return factory;

@@ -136,7 +136,15 @@ expect "postgres keeps its log_line_prefix literal" \
 
 expect "an entrypoint is escaped too" \
   'print(g._exec("x", {"entrypoint": "/bin/sh -c echo %H"})[0])' \
-  "Entrypoint=/bin/sh -c echo %%H"
+  'Entrypoint=["/bin/sh","-c","echo","%%H"]'
+
+expect "an entrypoint of several words becomes the JSON argv podman splits" \
+  'print(g._exec("x", {"entrypoint": ["sh", "/usr/local/bin/e.sh"]})[0])' \
+  'Entrypoint=["sh","/usr/local/bin/e.sh"]'
+
+expect "a one-word entrypoint stays a plain executable" \
+  'print(g._exec("x", {"entrypoint": ["/bin/sh"]})[0])' \
+  "Entrypoint=/bin/sh"
 
 expect "a percent in a health command is escaped" \
   'print(g._health({"test": ["CMD-SHELL", "df --output=pcent | grep 90%"]}, {}, "x")[0][0])' \
@@ -179,35 +187,34 @@ for svc in backend frontend ingest keycloak; do
     'True'
 done
 
-echo "== every address the front end can present the PROXY header from =="
-expect "the ingress address is pinned" \
-  'print(g.FRONT_END["edge"]["pins"]["net-edge-ingress"])' \
-  '172.28.15.10'
-expect "every network the edge joins is pinned, and no pin names a network it does not join" \
-  'import io, yaml;
-d = yaml.safe_load(io.open(g.COMPOSE_APP, encoding="utf-8"));
-nets = d["services"]["edge"]["networks"];
-print(sorted(nets) == sorted(g.FRONT_END["edge"]["pins"]))' \
-  'True'
-expect "every shared-network pin is out of the allocator's way" \
-  'print(all(int(a.split(".")[-1]) > 200 for n, a in g.FRONT_END["edge"]["pins"].items() if n != "net-edge-ingress"))' \
-  'True'
-
-expect "the role's trusted list names exactly the pinned addresses" \
-  'g.generate(); print("no refusal")' \
-  'no refusal'
-expect "a network joined without a pin is refused" \
-  'g.FRONT_END["edge"]["pins"].pop("net-proxy-grafana"); g.generate()' \
-  'REFUSAL: edge: joins net-proxy-grafana with no pinned address'
-expect "a pin on a network the edge does not join is refused" \
-  'g.FRONT_END["edge"]["pins"]["net-proxy-loki"] = "172.28.9.250"; g.generate()' \
-  'REFUSAL: edge: pins an address on net-proxy-loki, which it does not join'
-expect "a pin outside its network's subnet is refused" \
-  'g.FRONT_END["edge"]["pins"]["net-proxy-grafana"] = "10.0.0.9"; g.generate()' \
-  'REFUSAL: edge: 10.0.0.9 is outside 172.28.11.0/24'
-expect "a pinned address the role does not trust is refused" \
-  'g.FRONT_END["edge"]["pins"]["net-proxy-ingest"] = "172.28.7.249"; g.generate()' \
-  'pinned for edge but missing from basetool_host_edge_trusted_proxies'
+echo "== the edge runs in the host network namespace and reaches its upstreams on loopback (ADR-0439) =="
+expect "network_mode: host becomes Network=host" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/edge.container"])' \
+  'Network=host'
+expect_not "...and the edge publishes nothing" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/edge.container"])' \
+  'PublishPort='
+expect "another network_mode is refused" \
+  'print(g.render_container("x", {"image": "a/b:1", "network_mode": "bridge"}))' \
+  "REFUSAL: x: network_mode 'bridge' is not translated"
+expect "network_mode: host beside a publish is refused" \
+  'print(g.render_container("x", {"image": "a/b:1", "network_mode": "host", "ports": ["127.0.0.1:1:1"]}))' \
+  'REFUSAL: x: network_mode: host beside ports'
+expect "network_mode: host beside a network is refused" \
+  'print(g.render_container("x", {"image": "a/b:1", "network_mode": "host", "networks": ["n"]}))' \
+  'REFUSAL: x: network_mode: host beside networks'
+expect "network_mode: host beside a host alias is refused" \
+  'print(g.render_container("frontend", {"image": "a/b:1", "network_mode": "host"}))' \
+  'REFUSAL: frontend: network_mode: host beside PODMAN_HOST_ALIASES'
+for pair in frontend:18081:18081 ingest:11262:11262 keycloak:18443:18443 grafana:3000:3000; do
+  svc="${pair%%:*}"
+  expect "${svc} publishes the port the edge reaches on host loopback" \
+    "files, _ = g.generate(); print(files['quadlet/systemd/${svc}.container'])" \
+    "PublishPort=127.0.0.1:${pair#*:}"
+done
+expect "a network's driver_opts are refused rather than dropped" \
+  'print(g.render_network("n", {"driver_opts": {"com.docker.network.bridge.enable_ip_masquerade": "false"}}))' \
+  "REFUSAL: n: driver_opts ['com.docker.network.bridge.enable_ip_masquerade'] are not translated"
 
 echo "== the loopback publishes a host service depends on =="
 expect "loki publishes for the host-native shipper" \
@@ -273,15 +280,9 @@ expect_not "no generated unit passes --init or --ulimit as a raw argument any mo
 expect_not "...nor --ulimit" \
   'files, _ = g.generate(); print("\n".join(l for t in files.values() for l in t.splitlines() if l.startswith("PodmanArgs=")))' \
   '--ulimit'
-expect "the ingress egress block uses the network Options= key" \
-  'files, _ = g.generate(); print(files["quadlet/systemd/net-edge-ingress.network"])' \
-  'Options=no_default_route=true'
-expect_not "...and no network carries PodmanArgs= at all" \
+expect_not "no network carries PodmanArgs= at all" \
   'files, _ = g.generate(); print("".join(t for r, t in files.items() if r.endswith(".network")))' \
   'PodmanArgs='
-expect_not "the measured control no longer reads as an unmeasured hypothesis" \
-  'files, _ = g.generate(); print(files["quadlet/systemd/net-edge-ingress.network"])' \
-  'HYPOTHESIS'
 
 echo "== the config tree is mounted read-only, everywhere (OPS-SEC-04) =="
 expect "a writable config-tree mount is refused" \
@@ -316,6 +317,20 @@ expect "the account-existence precheck reads that mount, not a host-chosen path"
 expect "its password is the one the three apps read for the same store" \
   'files, _ = g.generate(); print(files["quadlet/env.d/keycloak.env.tmpl"])' \
   'KRT_BACKEND_TRUSTSTORE_PASSWORD=${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?'
+expect "the precheck and the healthcheck present Keycloak's own leaf as their client certificate" \
+  'files, _ = g.generate(); print(files["quadlet/env.d/keycloak.env.tmpl"])' \
+  'KRT_CLIENT_KEYSTORE_PATH=/run/secrets/keystore.p12'
+
+echo "== keycloak requires a client certificate from the internal CA (REQ-SEC-093) =="
+expect "both listeners require a client certificate" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/keycloak.container"])' \
+  '--https-client-auth=required'
+expect "they verify it against the CA-only internal truststore" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/keycloak.container"])' \
+  '--https-trust-store-file=/run/secrets/internal-truststore.p12'
+expect "which opens with the password the apps read for the same store" \
+  'files, _ = g.generate(); print(files["quadlet/env.d/keycloak.env.tmpl"])' \
+  'KC_HTTPS_TRUST_STORE_PASSWORD=${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?'
 
 echo "== the data networks are internal under Quadlet (OPS-SEC-05, ADR-0162) =="
 for net in net-db-backend net-db-keycloak net-redis-backend net-redis-frontend net-redis-ingest net-redis-session; do
@@ -323,7 +338,7 @@ for net in net-db-backend net-db-keycloak net-redis-backend net-redis-frontend n
     "files, _ = g.generate(); print(files['quadlet/systemd/${net}.network'])" \
     'Internal=true'
 done
-for net in net-edge-ingress net-acme-egress net-monitoring-scrape net-backend-keycloak; do
+for net in net-acme-egress net-monitoring-scrape net-backend-keycloak; do
   expect "${net} is not internal" \
     "files, _ = g.generate(); print('Internal=true' in files['quadlet/systemd/${net}.network'].splitlines())" \
     'False'

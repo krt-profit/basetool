@@ -322,7 +322,7 @@ generated `quadlet/env.d/keycloak.env.tmpl` carries them; a value in `basetool.e
 
 The backend serves a leaf of the internal CA (REQ-SEC-070), so the SPI trusts that CA through the
 **CA-only internal truststore** backend, frontend and ingest already pin — minted by
-`scripts/mint-internal-tls.sh`, one entry, alias `ca`. Nothing is built or mounted by hand
+`scripts/workstation/mint-internal-tls.sh` on the owner's workstation, one entry, alias `ca`. Nothing is built or mounted by hand
 (ADR-0051 amendment):
 
 - **Production (Quadlet):** `quadlet/systemd/keycloak.container` mounts

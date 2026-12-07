@@ -129,12 +129,83 @@ jobs:
                 echo "  closed."
                 ;;
               *)
-                echo "::error::something listens on profit-base.online:${port} (curl rc=${rc}). That is the backend's application connector (11261) or its management port (11271); neither may be reachable from the internet (ADR-0268, ADR-0134, ADR-0265, REQ-OBS-012). Check the host firewall, the haproxy front end and the edge's published ports."
+                echo "::error::something listens on profit-base.online:${port} (curl rc=${rc}). That is the backend's application connector (11261) or its management port (11271); neither may be reachable from the internet (ADR-0268, ADR-0134, ADR-0265, REQ-OBS-012). Check the host firewall and that nothing publishes off loopback (check-conformance.py --only edge-host-network)."
                 fail=1
                 ;;
             esac
           done
           exit $fail
+
+      - name: The edge's own ports are reached only through the redirect of 80 and 443 (ADR-0439)
+        run: |
+          fail=0
+          for port in 8080 8443 8081; do
+            rc=0
+            curl -s -o /dev/null --max-time 10 --connect-timeout 10 "http://profit-base.online:${port}/" || rc=$?
+            echo "connect profit-base.online:${port} -> curl rc=${rc}"
+            case "${rc}" in
+              7|28) echo "  closed." ;;
+              *)
+                echo "::error::profit-base.online:${port} answers from the internet (curl rc=${rc}). The edge listens on it in the host network namespace and must be reached only through the kernel redirect of 80/443; a firewalld zone or the cloud firewall opens it. Close it (check-conformance.py --sudo --only edge-firewall)."
+                fail=1
+                ;;
+            esac
+          done
+          exit $fail
+
+      - name: Clients reach the edge over HTTP/1.1, 2 and 3 with TLS 1.2 and 1.3 (REQ-SEC-093)
+        env:
+          # Fedora's curl speaks HTTP/3 through ngtcp2; Debian's OpenSSL QUIC client can stall a request on QPACK.
+          CLIENT_IMAGE: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+        run: |
+          docker run --rm -i "${CLIENT_IMAGE}" bash -s <<'PROBE'
+          set -uo pipefail
+          grep -qw HTTP3 <<<"$(curl -V)" || { echo "::error::the probe client's curl lacks HTTP/3 - the pinned image changed."; exit 1; }
+          fail=0
+          while read -r url; do
+            case "$url" in ''|\#*) continue ;; esac
+            for version in 1.1 2 3; do
+              case "${version}" in
+                1.1) flags=(--http1.1 --tlsv1.2 --tls-max 1.2) ;;
+                2) flags=(--http2 --tlsv1.3) ;;
+                3) flags=(--http3-only) ;;
+              esac
+              got="$(curl -s "${flags[@]}" -o /dev/null -w '%{http_code} %{http_version}' --max-time 20 --retry 2 --retry-delay 10 "$url" || true)"
+              echo "GET $url ${flags[*]} -> ${got}"
+              if [ "${got%% *}" = 000 ] || [ "${got#* }" != "${version}" ]; then
+                echo "::error::$url answered [${got}] over ${flags[*]} instead of an HTTP/${version} response. Clients must keep HTTP/1.1, 2 and 3 with TLS 1.2 and 1.3 (REQ-SEC-093); HTTP/3 alone failing is UDP 443 closed in the cloud firewall or the kernel redirect missing its udp rule."
+                fail=1
+              fi
+            done
+            headers="$(curl -s -D - -o /dev/null --max-time 20 "$url" | tr -d '\r' || true)"
+            if ! grep -qixF 'alt-svc: h3=":443"; ma=86400' <<<"${headers}"; then
+              echo "::error::$url does not announce HTTP/3 (Alt-Svc h3=\":443\"), so browsers never try it."
+              fail=1
+            fi
+          done <<'TARGETS'
+          https://profit-base.online/
+          https://ingest.profit-base.online/exchange/v1/openapi.json
+          https://grafana.profit-base.online/login
+          TARGETS
+          exit $fail
+          PROBE
+
+      - name: The edge refuses TLS 1.1 (REQ-SEC-093)
+        env:
+          CLIENT_IMAGE: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+        run: |
+          docker run --rm -i "${CLIENT_IMAGE}" bash -s <<'PROBE'
+          set -uo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          { apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates openssl; } </dev/null >/dev/null \
+            || { echo "::error::the probe client could not install openssl - re-run the job."; exit 1; }
+          got="$(openssl s_client -connect profit-base.online:443 -servername profit-base.online -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' </dev/null 2>&1 || true)"
+          if ! grep -qF 'alert protocol version' <<<"${got}"; then
+            echo "::error::the edge did not refuse a TLS 1.1 handshake with a protocol-version alert (REQ-SEC-093): $(head -5 <<<"${got}" | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "TLS 1.1 -> refused with a protocol-version alert."
+          PROBE
 
       - name: No edge hostname may answer the backend API
         run: |

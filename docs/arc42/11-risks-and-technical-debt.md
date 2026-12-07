@@ -88,7 +88,7 @@ families can be probed. Under Podman 6 its v6 aliases name the host's own public
 container reaches directly; a v6 guest-address mapping no longer reaches the host (Amendment 3).
 
 **What that costs is smaller than it sounds.** A probe still traverses TLS, the certificate,
-haproxy, the PROXY header, the edge, vhost routing and the application. What it does not traverse is
+the kernel redirect, the edge, vhost routing and the application. What it does not traverse is
 public DNS and internet routing — and it never did: the Docker host's hairpin kept the packet on the
 machine too. The probes prove *"the name has a record and the edge answers"*, nothing more.
 
@@ -118,43 +118,35 @@ finds the retired singular variable name, which an un-migrated inventory still c
 **Remove this entry once a full role run has been made against both Rocky hosts and the drop-ins
 survived it.**
 
-## 11.5c Podman decides which of the edge's addresses the client sees, and we only bound it
+## 11.5c The edge sits in the host's network namespace, and nftables bounds what it can reach
 
-Under rootless Podman the PROXY header the edge receives comes from the edge's **own** address:
-`rootlessport` dials the container's published port from inside its netns, so the peer nginx sees is
-whichever of the container's addresses podman chose. **Which one is not ours to choose**, and it is
-not stable — measured on the production host 2026-09-22, three recreations with nothing else
-changed, the peer appeared on `net-proxy-frontend`, then `net-proxy-grafana`, then `net-proxy-api`
-(a network #2672 has since deleted along with the API vhost).
+Since ADR-0439 the edge runs with `Network=host`: it sees each client's own address on IPv4 and
+IPv6, and it can serve QUIC. The price is the edge's own isolation. A compromised nginx no longer
+sits on a few small container networks; it shares the host's interfaces, loopback included, where
+every published port and every host service listens.
 
-The mitigation does not remove the choice, it **bounds** it: every network the edge joins is pinned
-with `ip=`, so the candidate set is finite and fixed, and `EDGE_TRUSTED_PROXY` names all five of
-those addresses. That keeps ADR-0187's rule intact — name the address, never a prefix — because five
-named addresses are no more a range than one is. The set shrank from six when `net-proxy-api` went,
-which is one candidate fewer rather than a change of kind.
+The mitigation bounds that, it does not remove it. The edge stays rootless (uid 101, host uid
+100100), without capabilities, on a read-only root and confined by SELinux, and the `edge_only`
+chain of `inet basetool_edge` admits its outbound packets only as replies or as new connections to
+its four upstream ports and its health port on `127.0.0.1`; anything else is rejected and counted.
+Each upstream also requires the edge's client certificate (REQ-SEC-093), so reaching a port is not
+reaching a service.
 
-**Why this is an entry here and not a closed item.** A future podman could present an address that
-is not in the set — an IPv6 one, say, or a new interface — and the failure mode is silent: nginx
-does not reject a `set_real_ip_from` that never matches, it drops the header and falls back to the
-TCP peer. That is exactly what happened while only the ingress address was pinned: 2340 requests in
-ten minutes logged from one bridge address, one rate-limit bucket for the whole internet, with a
-valid configuration and a green build. It was not a recreate that caused it — the first deploy after
-the cutover happened to produce a matching peer, so the next release would have done it unattended.
+Three guards stand against a silent loss of that bound, and their division of labour is the point:
 
-Three guards stand against it, and their division of labour is the point:
+- the role (`tasks/70-edge.yml`) reads the loaded table back and refuses a host where a redirect or
+  the egress jump is missing, or where a firewalld zone opens the edge's own ports;
+- `edge-firewall-metrics.py`, every minute, reports whether each chain is loaded, the refused
+  packets and who listens on a redirect target (`EdgeFirewallNotLoaded`, `EdgeEgressRefused`,
+  `EdgeRedirectTargetForeign`, `EdgeFirewallMetricsStale`);
+- `check-conformance.py`'s `edge-host-network` and `edge-firewall` on the running host, and the
+  daily `edge-deny-probe.yml`, which confirms from outside that the edge's own ports answer nothing.
 
-- `scripts/generate-quadlet.py` (CI, the `quadlet-drift` check) — the generator's pins, the emitted
-  unit and the Ansible list must name the same set, **and every network the edge joins must carry a
-  pin**. That last clause is what keeps the set finite: adding a network without one fails the
-  build. `scripts/check-edge-nginx.sh` checks the list's shape end to end.
-- `docker/edge/render-and-run.sh` (start) — each entry is validated separately, so a prefix appended
-  to a working list is refused rather than accepted alongside it.
-- `check-conformance.py`'s `client-address-visible` (running system) — reads what the edge actually
-  logs. It is the only one of the three that can see a peer nobody predicted, and it is how this was
-  found.
-
-**Remove this entry** if podman ever gains a way to pin the forwarder's source address explicitly;
-until then the risk is bounded, named and watched, which is the most this layer allows.
+**Why this is an entry here and not a closed item.** The egress limit keys on the edge's host uid.
+A changed subuid base or another process running as host uid 100100 would move or share the limit
+without a configuration error; the listener metric and `edge-host-network` see the listening half,
+not every outbound connection. Revisit if Podman gains a per-container egress policy for the host
+network.
 
 ## 11.5d The host scripts can be older than the release — mitigated 2026-10-11
 

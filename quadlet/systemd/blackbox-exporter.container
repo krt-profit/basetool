@@ -13,9 +13,12 @@ Network=net-monitoring-core.network
 Network=net-monitoring-scrape.network
 Network=net-blackbox-v6.network
 Volume=/opt/basetool/monitoring/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
-Volume=/etc/basetool/monitoring/certs/basetool-ca.crt:/etc/blackbox/certs/basetool-ca.crt:ro
+Volume=/opt/basetool/monitoring/tls/web-scraped.yml:/etc/tls/web.yml:ro
+Volume=/etc/basetool/secrets/tls/blackbox-exporter.crt:/etc/tls/tls.crt:ro
+Volume=/etc/basetool/secrets/tls/blackbox-exporter.key:/etc/tls/tls.key:ro
+Volume=/etc/basetool/secrets/tls/ca.crt:/etc/tls/ca.crt:ro
 EnvironmentFile=/etc/basetool/env.d/blackbox-exporter.env
-Exec=--config.file=/etc/blackbox/blackbox.yml
+Exec=--config.file=/etc/blackbox/blackbox.yml --web.config.file=/etc/tls/web.yml
 Memory=64M
 PidsLimit=512
 RunInit=true

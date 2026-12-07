@@ -24,15 +24,12 @@ import de.greluc.krt.profit.basetool.frontend.kernel.security.KeycloakBackchanne
 import de.greluc.krt.profit.basetool.frontend.kernel.security.SingleFlightAuthorizedClientManager;
 import io.micrometer.observation.ObservationRegistry;
 import io.netty.channel.ChannelOption;
-import io.netty.handler.ssl.ApplicationProtocolConfig;
-import io.netty.handler.ssl.ApplicationProtocolNames;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
 import java.io.IOException;
-import java.security.KeyStore;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -40,13 +37,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLParameters;
-import javax.net.ssl.TrustManagerFactory;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.ssl.NoSuchSslBundleException;
-import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.ssl.SslManagerBundle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -96,9 +92,9 @@ public class WebClientConfig {
   /**
    * How long a backend-facing pooled connection may idle before this side discards it.
    *
-   * <p>Must stay well below the backend Tomcat's HTTP/2 keep-alive timeout (20 s), so the client
-   * always evicts first and never dispatches onto a connection the server has already closed.
-   * Package-private for a test asserting that margin.
+   * <p>Must stay well below the backend Tomcat's HTTP/2 keep-alive timeout (at least the {@code
+   * Http2Protocol} default of 20 s), so the client always evicts first and never dispatches onto a
+   * connection the server has already closed. Package-private for a test asserting that margin.
    */
   static final Duration BACKEND_POOL_MAX_IDLE_TIME = Duration.ofSeconds(10);
 
@@ -108,6 +104,16 @@ public class WebClientConfig {
    * is what pushed the old pair's effective retention from 20&nbsp;s out to 30.
    */
   private static final Duration BACKEND_POOL_EVICT_INTERVAL = Duration.ofSeconds(5);
+
+  /** Upper bound on concurrently relayed backend SSE streams, across all connections. */
+  static final int SSE_MAX_STREAMS = 1000;
+
+  /**
+   * Streams one HTTP/2 connection of the SSE relay carries: the backend Tomcat's {@code
+   * maxConcurrentStreams}, beyond which it refuses a stream. A waiting asynchronous stream holds
+   * none of Tomcat's twenty execution slots, so the relay's streams do not starve the API calls.
+   */
+  static final int SSE_STREAMS_PER_CONNECTION = 100;
 
   /** Spring Security's stateless mapping of a token-endpoint error response to an exception. */
   private static final OAuth2ErrorResponseErrorHandler OAUTH2_ERROR_RESPONSES =
@@ -167,13 +173,15 @@ public class WebClientConfig {
    * Builds the connector for the backend WebClients.
    *
    * <p>TLS: {@code dev}/{@code test} trust any certificate; other profiles pin the {@code
-   * backend-trust} SSL bundle when configured, otherwise use the JVM trust store. On the pinned
-   * paths hostname verification is on unless {@code app.http.verify-backend-hostname} is false
-   * (REQ-SEC-070, ADR-0211).
+   * backend-trust} SSL bundle and present its key when configured, otherwise use the JVM trust
+   * store. On the pinned paths hostname verification is on unless {@code
+   * app.http.verify-backend-hostname} is false (REQ-SEC-070, ADR-0211, REQ-SEC-093).
    *
-   * <p>Protocol: request/response clients use {@code app.http.backend-protocol} (default HTTP/2)
-   * with {@code strictConnectionReuse} and at most {@code app.http.max-concurrent-streams} streams
-   * per connection, and no channel-level read timeout; streaming stays on HTTP/1.1 (ADR-0161).
+   * <p>Every connector offers TLS 1.3 alone (REQ-SEC-093). Protocol: request/response clients use
+   * {@code app.http.backend-protocol} (default HTTP/2) with {@code strictConnectionReuse} and at
+   * most {@code app.http.max-concurrent-streams} streams per connection, and no channel-level read
+   * timeout; the SSE relay uses the same protocol with {@link #SSE_STREAMS_PER_CONNECTION} streams
+   * per connection (ADR-0161, ADR-0439).
    */
   @NotNull
   private ReactorClientHttpConnector connector(boolean streaming) {
@@ -189,8 +197,7 @@ public class WebClientConfig {
    */
   @NotNull
   private ReactorClientHttpConnector connector(boolean streaming, String poolName) {
-    boolean http2 =
-        !streaming && httpProperties.backendProtocol() == AppHttpProperties.BackendProtocol.H2;
+    boolean http2 = httpProperties.backendProtocol() == AppHttpProperties.BackendProtocol.H2;
     try {
       SslContextBuilder builder = SslContextBuilder.forClient();
       boolean pinnedTrust = false;
@@ -199,27 +206,16 @@ public class WebClientConfig {
         pinnedTrust = true;
       } else {
         try {
-          SslBundle bundle = sslBundles.getBundle("backend-trust");
-          KeyStore truststore = bundle.getStores().getTrustStore();
-          TrustManagerFactory tmf =
-              TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-          tmf.init(truststore);
-          builder = builder.trustManager(tmf);
+          SslManagerBundle managers = sslBundles.getBundle("backend-trust").getManagers();
+          builder =
+              builder
+                  .trustManager(managers.getTrustManagerFactory())
+                  .keyManager(managers.getKeyManagerFactory());
           pinnedTrust = true;
         } catch (NoSuchSslBundleException _) {
         }
       }
-      if (http2) {
-        builder =
-            builder.applicationProtocolConfig(
-                new ApplicationProtocolConfig(
-                    ApplicationProtocolConfig.Protocol.ALPN,
-                    ApplicationProtocolConfig.SelectorFailureBehavior.NO_ADVERTISE,
-                    ApplicationProtocolConfig.SelectedListenerFailureBehavior.ACCEPT,
-                    ApplicationProtocolNames.HTTP_2,
-                    ApplicationProtocolNames.HTTP_1_1));
-      }
-      SslContext sslContext = builder.build();
+      SslContext sslContext = NettyInternalTls.restrict(builder, http2).build();
       boolean disableHostnameVerification =
           pinnedTrust
               && (environment.matchesProfiles("dev", "test")
@@ -227,14 +223,23 @@ public class WebClientConfig {
 
       final ConnectionProvider provider;
       if (streaming) {
-        provider =
+        ConnectionProvider.Builder pool =
             ConnectionProvider.builder(poolName)
-                .maxConnections(1000)
+                .maxConnections(SSE_MAX_STREAMS)
                 .maxIdleTime(BACKEND_POOL_MAX_IDLE_TIME)
                 .pendingAcquireTimeout(Duration.ofSeconds(10))
                 .evictInBackground(BACKEND_POOL_EVICT_INTERVAL)
-                .metrics(true)
-                .build();
+                .metrics(true);
+        if (http2) {
+          pool =
+              pool.allocationStrategy(
+                  Http2AllocationStrategy.builder()
+                      .maxConnections(SSE_MAX_STREAMS / SSE_STREAMS_PER_CONNECTION)
+                      .maxConcurrentStreams(SSE_STREAMS_PER_CONNECTION)
+                      .strictConnectionReuse(true)
+                      .build());
+        }
+        provider = pool.build();
       } else {
         ConnectionProvider.Builder pool =
             ConnectionProvider.builder(poolName)
@@ -313,15 +318,20 @@ public class WebClientConfig {
    *
    * <p>Read and write timeouts bound every phase of the exchange, including a stalled request body.
    * With an internal back-channel the TLS trust is the {@code keycloak-trust} bundle, hostname
-   * verification on (REQ-SEC-087).
+   * verification on (REQ-SEC-087), and the calls speak HTTP/2 over TLS 1.3 (REQ-SEC-093) bounded by
+   * the response timeout instead of a channel read timeout.
    *
    * @return a {@code RestClient} whose transport is the idle-evicting OAuth pool
    */
   private RestClient oauthTokenRestClient() {
     HttpClient pooled = HttpClient.create(oauthTokenPool);
     SslContext keycloakTrust = keycloakBackchannelSslContext();
-    if (keycloakTrust != null) {
-      pooled = pooled.secure(spec -> spec.sslContext(keycloakTrust));
+    boolean http2 = keycloakTrust != null;
+    if (http2) {
+      pooled =
+          pooled
+              .secure(spec -> spec.sslContext(keycloakTrust))
+              .protocol(HttpProtocol.H2, HttpProtocol.HTTP11);
     }
     HttpClient httpClient =
         pooled
@@ -329,13 +339,17 @@ public class WebClientConfig {
                 ChannelOption.CONNECT_TIMEOUT_MILLIS,
                 Math.toIntExact(httpProperties.connectTimeout().toMillis()))
             .responseTimeout(httpProperties.responseTimeout())
-            .doOnConnected(conn ->
+            .doOnConnected(conn -> {
+              // A channel read timeout would close a multiplexed connection in an idle gap.
+              if (!http2) {
                 conn.addHandlerLast(
-                        new ReadTimeoutHandler(
-                            httpProperties.readTimeout().toMillis(), TimeUnit.MILLISECONDS))
-                    .addHandlerLast(
-                        new WriteTimeoutHandler(
-                            httpProperties.writeTimeout().toMillis(), TimeUnit.MILLISECONDS)));
+                    new ReadTimeoutHandler(
+                        httpProperties.readTimeout().toMillis(), TimeUnit.MILLISECONDS));
+              }
+              conn.addHandlerLast(
+                  new WriteTimeoutHandler(
+                      httpProperties.writeTimeout().toMillis(), TimeUnit.MILLISECONDS));
+            });
     return RestClient.builder()
         .configureMessageConverters(converters ->
             converters
@@ -361,7 +375,8 @@ public class WebClientConfig {
   }
 
   /**
-   * Builds the Netty TLS context for the token calls to the internal Keycloak connector.
+   * Builds the Netty TLS context for the token calls to the internal Keycloak connector, presenting
+   * the frontend's key from the {@code keycloak-trust} bundle (REQ-SEC-093).
    *
    * @return the pinned context, or {@code null} when no back-channel or no {@code keycloak-trust}
    *     bundle is configured
@@ -371,12 +386,17 @@ public class WebClientConfig {
     if (!keycloakBackchannel.enabled()) {
       return null;
     }
-    TrustManagerFactory tmf = KeycloakBackchannelTls.trustManagers(sslBundles);
-    if (tmf == null) {
+    SslManagerBundle managers = KeycloakBackchannelTls.managers(sslBundles);
+    if (managers == null) {
       return null;
     }
     try {
-      return SslContextBuilder.forClient().trustManager(tmf).build();
+      return NettyInternalTls.restrict(
+              SslContextBuilder.forClient()
+                  .trustManager(managers.getTrustManagerFactory())
+                  .keyManager(managers.getKeyManagerFactory()),
+              true)
+          .build();
     } catch (SSLException ex) {
       throw new IllegalStateException("Failed to build the Keycloak back-channel TLS context", ex);
     }

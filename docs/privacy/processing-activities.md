@@ -148,9 +148,9 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   logging layer** (`PiiMaskingPatternLayout` / `PiiMaskingLogstashEncoder`), and no application line
   carries a client IP (REQ-OBS-004). IP addresses and usernames are kept, deliberately, in the edge
   access log (native nginx, ADR-0162; the `krt_no_query` format logs path and referrer without their
-  query string, REQ-OBS-010), HAProxy's connection log, the host authentication log and the host
-  security logs (auditd file integrity, fail2ban bans). rsyslog copies the journal, edge and
-  HAProxy lines included, into `/var/log/messages`, held by logrotate to at most 28 days. Keycloak's
+  query string, REQ-OBS-010), the host authentication log and the host
+  security logs (auditd file integrity, fail2ban bans). rsyslog copies the journal, edge lines
+  included, into `/var/log/messages`, held by logrotate to at most 28 days. Keycloak's
   own log output is shipped with its `username=` and `ipAddress=` fields masked by the log shipper
   (`monitoring/alloy/config.alloy`, gated by `scripts/check-alloy-log-masking.py`); its file on the
   host keeps them, size-rotated over about two days. Metrics are aggregate counters with no

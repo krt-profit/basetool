@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MONITORING_DIR="${MONITORING_DIR:-${REPO_ROOT}/monitoring}"
 COMPOSE_FILE="${COMPOSE_FILE:-${REPO_ROOT}/docker-compose.monitoring.yml}"
+TEST_TLS_DIR="${TEST_TLS_DIR:-${REPO_ROOT}/docker/test-tls}"
 
 PYTHON="${PYTHON:-python3}"
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python
@@ -57,13 +58,31 @@ run_check() {
   fi
 }
 
+# Mounts the committed throwaway leaf of one monitoring process where the configs expect it.
+test_tls_mounts() {
+  printf '%s\n' \
+    -v "${TEST_TLS_DIR}/basetool-test-$1.crt:/etc/tls/tls.crt:ro" \
+    -v "${TEST_TLS_DIR}/basetool-test-$1.key:/etc/tls/tls.key:ro" \
+    -v "${TEST_TLS_DIR}/basetool-test-ca.crt:/etc/tls/ca.crt:ro"
+}
+
 check_prometheus() {
-  local image
+  local image mounts
   image="$(image_of prometheus)" || return 1
-  docker run --rm --entrypoint promtool \
+  mapfile -t mounts < <(test_tls_mounts prometheus)
+  docker run --rm --entrypoint promtool "${mounts[@]}" \
     -v "${MONITORING_DIR}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
     -v "${MONITORING_DIR}/prometheus/alerts:/etc/prometheus/alerts:ro" \
     "$image" check config /etc/prometheus/prometheus.yml
+}
+
+check_web_config() {
+  local web="$1" leaf="$2" image mounts
+  image="$(image_of prometheus)" || return 1
+  mapfile -t mounts < <(test_tls_mounts "$leaf")
+  docker run --rm --entrypoint promtool "${mounts[@]}" \
+    -v "${MONITORING_DIR}/${web}:/etc/tls/web.yml:ro" \
+    "$image" check web-config /etc/tls/web.yml
 }
 
 check_alertmanager() {
@@ -166,7 +185,11 @@ check_grafana_plugins() {
 }
 
 run_check "alert catalogue" "$PYTHON" "$SCRIPT_DIR/monitoring-alert-catalog.py" --monitoring-dir "$MONITORING_DIR" --check
+run_check "internal mutual TLS 1.3" "$PYTHON" "$SCRIPT_DIR/check-monitoring-tls.py" --monitoring-dir "$MONITORING_DIR"
 run_check "prometheus: promtool check config" check_prometheus
+run_check "scraped exporters: promtool check web-config" check_web_config tls/web-scraped.yml node-exporter
+run_check "alertmanager: promtool check web-config" check_web_config alertmanager/web.yml alertmanager
+run_check "prometheus: promtool check web-config (TLS half)" check_web_config prometheus/web-tls.yml prometheus
 run_check "alertmanager: amtool check-config (rendered template)" check_alertmanager
 run_check "alloy: fmt --test" check_alloy_fmt
 run_check "alloy: validate (empty output)" check_alloy_validate

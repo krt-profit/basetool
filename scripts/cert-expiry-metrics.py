@@ -24,7 +24,7 @@ Usage
 
     python3 scripts/cert-expiry-metrics.py --dry-run
 
-    python3 scripts/cert-expiry-metrics.py --dir /etc/basetool/monitoring/certs --dir /etc/pki/basetool
+    python3 scripts/cert-expiry-metrics.py --dir /etc/basetool/secrets/tls --dir /etc/pki/basetool
 
 Exit codes: ``0`` wrote (or would have written) a file, ``1`` no certificate was found or the write
 failed, ``2`` bad invocation.
@@ -41,7 +41,7 @@ import time
 from collections.abc import Iterable
 from typing import NamedTuple
 
-DEFAULT_DIRS = ("/etc/basetool/monitoring/certs",)
+DEFAULT_DIRS = ("/etc/basetool/secrets/tls",)
 
 SUFFIXES = (".crt", ".pem", ".cer")
 

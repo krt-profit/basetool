@@ -14,7 +14,13 @@ NoNewPrivileges=true
 Network=net-db-keycloak.network
 Volume=/var/lib/basetool/db-keycloak:/var/lib/postgresql/data
 Volume=/opt/basetool/docker/postgres/initdb/10-service-owner.sql:/docker-entrypoint-initdb.d/10-service-owner.sql:ro
+Volume=/opt/basetool/docker/postgres/tls-entrypoint.sh:/usr/local/bin/basetool-tls-entrypoint.sh:ro
+Volume=/opt/basetool/docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+Volume=/etc/basetool/secrets/tls/db-keycloak.crt:/run/secrets/tls/server.crt:ro
+Volume=/etc/basetool/secrets/tls/db-keycloak.key:/run/secrets/tls/server.key:ro
+Volume=/etc/basetool/secrets/tls/ca.crt:/run/secrets/tls/ca.crt:ro
 EnvironmentFile=/etc/basetool/env.d/db-keycloak.env
+Entrypoint=["sh","/usr/local/bin/basetool-tls-entrypoint.sh"]
 Exec=postgres -c shared_buffers=128MB -c effective_cache_size=384MB -c work_mem=4MB -c maintenance_work_mem=32MB -c max_connections=120 -c log_error_verbosity=terse -c log_line_prefix='%%m [%%p] %%q%%u@%%d/%%a '
 
 HealthCmd=pg_isready -U ${POSTGRES_USER:?} -d ${POSTGRES_DB:?} -p 15433

@@ -5,12 +5,13 @@
 ## 5.1 Level 1 — the whitebox of the whole system
 
 ```
-  internet ── :80 / :443 ──► haproxy (host service, TCP only)
-                                 │ PROXY protocol v2 → loopback :8080 / :8443
+  internet ── :80/tcp, :443/tcp+udp ──► kernel redirect (nftables)
+                                 │ → :8080 / :8443 in the host network namespace
                                  ▼
       ┌──────────────────────────────────────────────────────────────────┐
-      │ edge (nginx-unprivileged) — TLS for the three public names       │
+      │ edge (nginx-unprivileged) — TLS 1.2/1.3, HTTP/1.1 · 2 · 3        │
       └───┬──────────────────┬────────────────┬────────────────────────┬─┘
+          │ mutual TLS 1.3 to the loopback publishes of each upstream
           │ profit-base      │ profit-base    │ ingest.*               │ grafana.*
           │ .online          │ .online/auth   │                        │
           ▼                  ▼                ▼                        ▼
@@ -35,9 +36,11 @@ The drawing shows the request path only; `redis` stands for `redis-shared`. Besi
 frontend and backend reach keycloak (OIDC, the admin API) and keycloak's SPI calls the backend back;
 keycloak alone owns `db-keycloak`.
 
-The connections run over **nineteen** container networks, each named for what it joins
-(`net-proxy-*`, `net-db-*`, `net-redis-*`, `net-backend-*`, `net-edge-ingress`, `net-acme-egress`,
-`net-monitoring-core`, `net-monitoring-scrape`, `net-monitoring-redis`, `net-blackbox-v6`). Apart
+The connections behind the edge run over **fourteen** container networks, each named for what it
+joins (`net-db-*`, `net-redis-*`, `net-backend-*`, `net-acme-egress`, `net-monitoring-core`,
+`net-monitoring-scrape`, `net-monitoring-redis`, `net-blackbox-v6`). The edge itself joins none: it
+reaches frontend, ingest, Keycloak and Grafana on ports they publish on host loopback, and every
+internal connection is mutual TLS 1.3 with per-service P-384 leaves (REQ-SEC-093). Apart
 from `net-monitoring-core` and `net-monitoring-scrape` each joins a small named set — usually one
 pair, plus a data store's exporter; `net-monitoring-redis` holds Prometheus and the two Redis
 exporters alone — and a
@@ -46,8 +49,8 @@ container reaches exactly the containers it shares a network with. The units are
 
 | Building block | Responsibility | Deliberately does **not** |
 | --- | --- | --- |
-| **haproxy** (host service) | Bind the public `:80`/`:443`, forward bytes to the edge's loopback ports, and state the client address in a PROXY v2 header (ADR-0187) | Terminate TLS or hold a key |
-| **edge** (nginx-unprivileged) | TLS termination for three vhosts plus Keycloak under `/auth`, per-vhost rate limits, deny rules, header rewriting, the `X-Forwarded-*` family; trusts the PROXY header only from its own five pinned addresses | Hold any application logic or state |
+| **kernel redirect** (`inet basetool_edge`, host nftables) | Hand `:80`/tcp and `:443`/tcp+udp to the edge's unprivileged ports, and limit the edge's own outbound traffic to its upstreams' loopback ports (ADR-0439) | Terminate TLS, hold a key or rewrite the client address |
+| **edge** (nginx-unprivileged) | TLS 1.2/1.3 termination for three vhosts plus Keycloak under `/auth`, HTTP/1.1, HTTP/2 and HTTP/3, per-vhost rate limits, deny rules, header rewriting, the `X-Forwarded-*` family from the peer address it sees itself | Hold any application logic or state |
 | **acme** (lego) | Issue and renew the certificates the edge serves | Serve traffic |
 | **frontend** | Render the UI, hold session state, drive live update | Talk to PostgreSQL or the Keycloak Admin API; contain business rules |
 | **backend** | The whole domain: REST API, persistence, authorisation, scheduled work | Serve HTML; be reachable from the internet at all — its callers are the frontend, the ingest gateway and the Keycloak SPI (ADR-0268) |
@@ -469,6 +472,13 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
 - **`technical-support`** — a small shipped library for identical string normalization and
   observation request-target privacy. The three applications retain bean/binding adapters and depend
   inward on this library; it owns no domain or security wiring ([ADR-0366](../adr/0366-shared-technical-algorithms-have-one-runtime-owner.md)).
+- **`tls-support`** — a small shipped library for the internal mutual-TLS contract: the TLS 1.3 /
+  HTTP/2 client context, the service allow-list each application port checks in the handshake
+  (`InternalService`, `ServiceAllowListSslImplementation`, the management-port wiring) and the
+  container health probe (`HealthProbe`, run by `/app/healthcheck`). The three applications declare
+  their ports' allow-lists and depend inward on it; `keycloak-spi` keeps its own Java-21 copy of
+  the client side ([ADR-0439](../adr/0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md),
+  REQ-SEC-093).
 - **`logging-support`** — a plain library, **shipped** inside the three application JARs: the
   one `LogSafe`, the PII maskers every `logback-spring.xml` names and `ParseFailures`, which logs a
   parse failure by class, position and property path instead of its message (ADR-0205). Closed to

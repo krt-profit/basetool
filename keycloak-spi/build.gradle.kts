@@ -32,3 +32,14 @@ dependencies {
   testRuntimeOnly(libs.resteasy.core)
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+tasks.test {
+  inputs
+    .file(layout.settingsDirectory.file("docker-compose.yml"))
+    .withPropertyName("composeFile")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+    .dir(layout.settingsDirectory.dir("docker/test-tls"))
+    .withPropertyName("testTlsMaterial")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+}

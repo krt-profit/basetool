@@ -8,6 +8,8 @@ server:
     servlet:
       use-relative-redirects: true
   max-http-request-header-size: 65536
+  http2:
+    enabled: true
   shutdown: graceful
   ssl:
     enabled: true

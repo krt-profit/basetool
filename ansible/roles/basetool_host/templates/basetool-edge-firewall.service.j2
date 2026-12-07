@@ -1,0 +1,19 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Profit Basetool — the edge's 80/443 redirect and its egress limit (nftables)
+Documentation=https://github.com/krt-profit/basetool/blob/main/docs/adr/0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md
+Wants=network-pre.target
+Before=network-pre.target
+After=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file {{ basetool_host_edge_nft_file }}
+ExecReload=/usr/sbin/nft --file {{ basetool_host_edge_nft_file }}
+ExecStop=/usr/sbin/nft delete table inet basetool_edge
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

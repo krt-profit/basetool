@@ -19,18 +19,17 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.backend;
 
+import de.greluc.krt.profit.basetool.tls.InternalTls;
 import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
 import java.net.Socket;
 import java.net.http.HttpClient;
 import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.TrustManager;
-import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509ExtendedTrustManager;
 import javax.net.ssl.X509TrustManager;
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +40,8 @@ import org.springframework.boot.health.autoconfigure.contributor.ConditionalOnEn
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.ssl.NoSuchSslBundleException;
-import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.ssl.SslManagerBundle;
 import org.springframework.core.env.Environment;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -115,7 +114,7 @@ public class BackendHealthIndicator implements HealthIndicator {
 
   /**
    * Builds the {@link RestClient} from a resolved backend {@link SSLContext}, whose trust managers
-   * alone govern hostname verification.
+   * alone govern hostname verification, speaking HTTP/2 over TLS 1.3 (REQ-SEC-093).
    *
    * @param backendUrl backend base URL (trailing slash trimmed)
    * @param connectTimeout TCP connect timeout for the probe
@@ -131,7 +130,7 @@ public class BackendHealthIndicator implements HealthIndicator {
         backendUrl.endsWith("/") ? backendUrl.substring(0, backendUrl.length() - 1) : backendUrl;
     this.readinessUrl = trimmedBaseUrl + READINESS_PATH;
     HttpClient httpClient =
-        HttpClient.newBuilder().connectTimeout(connectTimeout).sslContext(sslContext).build();
+        InternalTls.httpClient(sslContext).connectTimeout(connectTimeout).build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
     factory.setReadTimeout(readTimeout);
     this.client = RestClient.builder().requestFactory(factory).build();
@@ -190,9 +189,10 @@ public class BackendHealthIndicator implements HealthIndicator {
    *
    * <ul>
    *   <li>{@code dev} / {@code test}: trust-all.
-   *   <li>Otherwise with a {@code backend-trust} bundle: pinned to its truststore, skipping
-   *       hostname verification via {@link #pinnedTrustSkippingHostname(TrustManager[])} unless
-   *       {@code verifyHostname} is set (REQ-SEC-070).
+   *   <li>Otherwise with a {@code backend-trust} bundle: pinned to its truststore and presenting
+   *       its key (REQ-SEC-093), skipping hostname verification via {@link
+   *       #pinnedTrustSkippingHostname(TrustManager[])} unless {@code verifyHostname} is set
+   *       (REQ-SEC-070).
    *   <li>Otherwise: trust-all, with a WARN to configure the bundle.
    * </ul>
    *
@@ -207,19 +207,12 @@ public class BackendHealthIndicator implements HealthIndicator {
       return trustAllSslContext();
     }
     try {
-      SslBundle bundle = sslBundles.getBundle("backend-trust");
-      KeyStore truststore = bundle.getStores().getTrustStore();
-      TrustManagerFactory tmf =
-          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-      tmf.init(truststore);
-      SSLContext context = SSLContext.getInstance("TLS");
-      context.init(
-          null,
+      SslManagerBundle managers = sslBundles.getBundle("backend-trust").getManagers();
+      return InternalTls.context(
+          managers.getKeyManagers(),
           verifyHostname
-              ? tmf.getTrustManagers()
-              : pinnedTrustSkippingHostname(tmf.getTrustManagers()),
-          null);
-      return context;
+              ? managers.getTrustManagers()
+              : pinnedTrustSkippingHostname(managers.getTrustManagers()));
     } catch (NoSuchSslBundleException _) {
       log.warn(
           "No 'backend-trust' SSL bundle configured; the backend health probe falls back to a"

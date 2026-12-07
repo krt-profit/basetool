@@ -35,7 +35,8 @@ class CredentialFieldRatchetTest {
 
   private static final Set<String> REVIEWED_REDACTING_TYPES =
       Set.of(
-          "de.greluc.krt.profit.basetool.keycloak.spi.gate.DiscordGuildRoleGateAuthenticator$Brokered");
+          "de.greluc.krt.profit.basetool.keycloak.spi.gate.DiscordGuildRoleGateAuthenticator$Brokered",
+          "de.greluc.krt.profit.basetool.keycloak.spi.http.InternalTls$Stores");
 
   @Test
   void everyCredentialBearingTypeIsReviewedAndRedacts() {

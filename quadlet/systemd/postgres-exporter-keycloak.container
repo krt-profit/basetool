@@ -11,8 +11,15 @@ DropCapability=ALL
 NoNewPrivileges=true
 Network=net-monitoring-scrape.network
 Network=net-db-keycloak.network
+Volume=/etc/basetool/secrets/tls/ca.crt:/etc/postgres-exporter/basetool-ca.crt:ro
+Volume=/etc/basetool/secrets/tls/db-monitoring.crt:/etc/postgres-exporter/db-client.crt:ro
+Volume=/etc/basetool/secrets/tls/db-monitoring.key:/etc/postgres-exporter/db-client.key:ro
+Volume=/opt/basetool/monitoring/tls/web-scraped.yml:/etc/tls/web.yml:ro
+Volume=/etc/basetool/secrets/tls/postgres-exporter.crt:/etc/tls/tls.crt:ro
+Volume=/etc/basetool/secrets/tls/postgres-exporter.key:/etc/tls/tls.key:ro
+Volume=/etc/basetool/secrets/tls/ca.crt:/etc/tls/ca.crt:ro
 EnvironmentFile=/etc/basetool/env.d/postgres-exporter-keycloak.env
-Exec=--no-collector.stat_replication --collector.database_wraparound --collector.long_running_transactions
+Exec=--no-collector.stat_replication --collector.database_wraparound --collector.long_running_transactions --web.config.file=/etc/tls/web.yml
 Memory=32M
 PidsLimit=512
 RunInit=true

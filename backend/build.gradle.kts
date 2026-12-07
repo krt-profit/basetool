@@ -39,6 +39,7 @@ dependencies {
   implementation(libs.logstash.logback.encoder)
   implementation(project(":logging-support"))
   implementation(project(":technical-support"))
+  implementation(project(":tls-support"))
 
   implementation(libs.mapstruct.core)
   annotationProcessor(libs.mapstruct.processor)
@@ -206,8 +207,18 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
-    .dir(layout.settingsDirectory.dir("docker/postgres/initdb"))
-    .withPropertyName("postgresInitScripts")
+    .dir(layout.settingsDirectory.dir("docker/postgres"))
+    .withPropertyName("postgresContainerConfig")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .dir(layout.settingsDirectory.dir("docker/test-tls"))
+    .withPropertyName("testTlsMaterial")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
+    .file(layout.settingsDirectory.file("docker-compose.yml"))
+    .withPropertyName("composeFile")
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs

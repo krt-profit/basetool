@@ -28,7 +28,7 @@ that). Link related issues (e.g. `closes #123`, `refs #456`).
 - [ ] `backend`
 - [ ] `frontend`
 - [ ] `ingest`
-- [ ] `logging-support` / `technical-support` / `test-support`
+- [ ] `logging-support` / `technical-support` / `tls-support` / `test-support`
 - [ ] `keycloak-spi` / `keycloak-theme`
 - [ ] Deployment (Compose / generated Quadlet units / `ansible/` / edge / `monitoring/`)
 - [ ] Other (build / docs / workflows)

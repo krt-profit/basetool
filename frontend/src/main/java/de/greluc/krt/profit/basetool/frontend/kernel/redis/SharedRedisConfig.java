@@ -25,7 +25,10 @@ import io.lettuce.core.TimeoutOptions;
 import io.lettuce.core.resource.ClientResources;
 import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
@@ -44,17 +47,21 @@ public class SharedRedisConfig {
   /**
    * Provides the connection to the shared Redis.
    *
-   * @param shared where the shared Redis is and whom the frontend authenticates as
+   * @param shared where the shared Redis is, whom the frontend authenticates as and its TLS bundle
    * @param sessionStore the session store's settings, supplying the timeouts
    * @param clientResources the Lettuce client resources of the auto-configured connection
+   * @param sslBundles the configured SSL bundles, among them the one {@code shared} names
    * @return the connection, started but not yet connected
    */
   @Bean
   public @NotNull SharedRedis sharedRedis(
       @NotNull SharedRedisProperties shared,
       @NotNull DataRedisProperties sessionStore,
-      @NotNull ClientResources clientResources) {
-    return new SharedRedis(connectionFactory(shared, sessionStore, clientResources));
+      @NotNull ClientResources clientResources,
+      @NotNull SslBundles sslBundles) {
+    SslBundle tls =
+        StringUtils.hasText(shared.sslBundle()) ? sslBundles.getBundle(shared.sslBundle()) : null;
+    return new SharedRedis(connectionFactory(shared, sessionStore, clientResources, tls));
   }
 
   /**
@@ -63,12 +70,14 @@ public class SharedRedisConfig {
    * @param shared the server and its credentials; a blank username or password is left unset
    * @param sessionStore the settings supplying the command and connect timeouts, each optional
    * @param clientResources the Lettuce client resources to share
+   * @param tls the SSL bundle of a TLS connection; {@code null} for plaintext
    * @return the factory
    */
   static @NotNull LettuceConnectionFactory connectionFactory(
       @NotNull SharedRedisProperties shared,
       @NotNull DataRedisProperties sessionStore,
-      @NotNull ClientResources clientResources) {
+      @NotNull ClientResources clientResources,
+      @Nullable SslBundle tls) {
     RedisStandaloneConfiguration server =
         new RedisStandaloneConfiguration(shared.host(), shared.port());
     if (StringUtils.hasText(shared.username())) {
@@ -84,9 +93,11 @@ public class SharedRedisConfig {
       options.socketOptions(SocketOptions.builder().connectTimeout(connectTimeout).build());
     }
     LettuceClientConfiguration.LettuceClientConfigurationBuilder client =
-        LettuceClientConfiguration.builder()
-            .clientResources(clientResources)
-            .clientOptions(options.build());
+        LettuceClientConfiguration.builder().clientResources(clientResources);
+    if (tls != null) {
+      RedisTls.apply(client, options, tls);
+    }
+    client.clientOptions(options.build());
     Duration commandTimeout = sessionStore.getTimeout();
     if (commandTimeout != null) {
       client.commandTimeout(commandTimeout);

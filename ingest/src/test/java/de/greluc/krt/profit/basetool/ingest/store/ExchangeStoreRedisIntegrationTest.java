@@ -62,6 +62,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
+import org.springframework.boot.ssl.DefaultSslBundleRegistry;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -850,7 +851,8 @@ class ExchangeStoreRedisIntegrationTest {
     redis.setUsername(RedisAclTemplate.INGEST_USER);
     redis.setPassword(RedisAclTemplate.E2E_PASSWORDS.get("REDIS_INGEST_PASSWORD"));
     redis.getLettuce().getPool().setMaxActive(THREADS);
-    LettuceConnectionFactory factory = RedisClientConfig.connectionFactory(redis, resources);
+    LettuceConnectionFactory factory =
+        RedisClientConfig.connectionFactory(redis, resources, new DefaultSslBundleRegistry());
     factory.afterPropertiesSet();
     factory.start();
     return factory;

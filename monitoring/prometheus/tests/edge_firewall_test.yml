@@ -1,0 +1,130 @@
+rule_files:
+  - ../alerts/infrastructure.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - the egress chain is gone
+    interval: 1m
+    input_series:
+      - series: 'basetool_edge_firewall_chain_loaded{chain="redirect_inbound"}'
+        values: "1x15"
+      - series: 'basetool_edge_firewall_chain_loaded{chain="edge_egress"}'
+        values: "1x5 0x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeFirewallNotLoaded
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              chain: edge_egress
+            exp_annotations:
+              summary: "Edge firewall chain edge_egress is not loaded"
+              description: "The kernel does not hold chain edge_egress of inet basetool_edge with its hook and the rule that decides it. Without redirect_inbound nothing from the internet reaches 80/443, without redirect_local nothing from the host and its containers does, and without edge_egress or edge_only the edge may open connections to any host and port (REQ-SEC-093, ADR-0439). Read `sudo nft list table inet basetool_edge` and `systemctl status basetool-edge-firewall.service`; `sudo systemctl restart basetool-edge-firewall.service` reloads it from /etc/nftables/basetool-edge.nft."
+
+  - name: silent - a chain that came back within two minutes
+    interval: 1m
+    input_series:
+      - series: 'basetool_edge_firewall_chain_loaded{chain="redirect_inbound"}'
+        values: "1x5 0 1x9"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeFirewallNotLoaded
+        exp_alerts: []
+
+  - name: fires - the edge tried a destination outside its upstreams
+    interval: 1m
+    input_series:
+      - series: "basetool_edge_firewall_egress_refused_packets_total"
+        values: "0x10 3x5"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: EdgeEgressRefused
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "The edge tried to reach something outside its upstreams"
+              description: "The edge's egress limit refused 3 packet(s) in 15 minutes. The edge connects only to its health listener and its four loopback upstreams and resolves no names, so a refused packet is an upstream whose loopback port changed without basetool_host_edge_upstream_ports, or an edge process doing what it never should. `journalctl -k -g basetool-edge-egress-refused --since -30m` names each attempt, at most six a minute. Treat it as a possible compromise of the edge until the destination is explained (REQ-SEC-093, ADR-0439)."
+
+  - name: silent - a flat counter, and a reload that resets it
+    interval: 1m
+    input_series:
+      - series: 'basetool_edge_firewall_egress_refused_packets_total{host="flat"}'
+        values: "5x15"
+      - series: 'basetool_edge_firewall_egress_refused_packets_total{host="reloaded"}'
+        values: "7x5 0x10"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: EdgeEgressRefused
+        exp_alerts: []
+
+  - name: fires - another uid holds a redirect target
+    interval: 1m
+    input_series:
+      - series: 'basetool_edge_firewall_redirect_listeners{owner="edge"}'
+        values: "0x10"
+      - series: 'basetool_edge_firewall_redirect_listeners{owner="other"}'
+        values: "0x3 1x7"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeRedirectTargetForeign
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              owner: other
+            exp_annotations:
+              summary: "A socket outside the edge's egress limit holds a port 80/443 is redirected to"
+              description: "1 socket(s) bound to a port the kernel redirects 80/443 to belong to a uid the edge's egress limit does not name. Public traffic reaching such a socket is answered by something other than the limited edge: another process took the port while the edge was down, or the edge runs under a uid the table does not limit. Read `sudo ss -tulpn 'sport = :8080 or sport = :8443'` and `sudo nft list chain inet basetool_edge edge_egress` (REQ-SEC-093, ADR-0439)."
+
+  - name: silent - only the edge holds the redirect targets
+    interval: 1m
+    input_series:
+      - series: 'basetool_edge_firewall_redirect_listeners{owner="edge"}'
+        values: "8x10"
+      - series: 'basetool_edge_firewall_redirect_listeners{owner="other"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeRedirectTargetForeign
+        exp_alerts: []
+
+  - name: fires - the collector stopped writing
+    interval: 1m
+    input_series:
+      - series: "basetool_edge_firewall_metrics_timestamp_seconds"
+        values: "-600x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeFirewallMetricsStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Edge firewall metrics are stale"
+              description: "basetool-edge-firewall-metrics.timer writes basetool_edge_firewall_* every minute and the newest sample is over 5 minutes old -- or the metric is absent entirely, which for a textfile metric means the collector has never written. EdgeFirewallNotLoaded, EdgeEgressRefused and EdgeRedirectTargetForeign cannot fire on a stale reading or on none. Check `systemctl status basetool-edge-firewall-metrics.timer basetool-edge-firewall-metrics.service` and /var/lib/basetool/textfile/edge-firewall.prom on the host."
+
+  - name: fires - the collector has never written
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="host:9100"}'
+        values: "1x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeFirewallMetricsStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Edge firewall metrics are stale"
+              description: "basetool-edge-firewall-metrics.timer writes basetool_edge_firewall_* every minute and the newest sample is over 5 minutes old -- or the metric is absent entirely, which for a textfile metric means the collector has never written. EdgeFirewallNotLoaded, EdgeEgressRefused and EdgeRedirectTargetForeign cannot fire on a stale reading or on none. Check `systemctl status basetool-edge-firewall-metrics.timer basetool-edge-firewall-metrics.service` and /var/lib/basetool/textfile/edge-firewall.prom on the host."
+
+  - name: silent - the collector writes every minute
+    interval: 1m
+    input_series:
+      - series: "basetool_edge_firewall_metrics_timestamp_seconds"
+        values: "0+60x15"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeFirewallMetricsStale
+        exp_alerts: []

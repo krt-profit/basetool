@@ -12,6 +12,9 @@ DropCapability=ALL
 NoNewPrivileges=true
 Tmpfs=/app/logs:mode=1777
 Network=net-db-backend.network
+Volume=/etc/basetool/secrets/tls/ca.crt:/run/secrets/internal-ca.crt:ro
+Volume=/etc/basetool/secrets/tls/db-backend-owner.crt:/run/secrets/db-client.crt:ro
+Volume=/etc/basetool/secrets/tls/db-backend-owner.key:/run/secrets/db-client.key:ro
 EnvironmentFile=/etc/basetool/env.d/backend-migrate.env
 Exec=migrate
 HealthCmd=none

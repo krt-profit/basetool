@@ -617,10 +617,18 @@ rt_require_pinned_image() {
   RT_PINNED_IMAGE="${ref}"
 }
 
+# Prometheus serves only mutual TLS 1.3 (REQ-SEC-093): the host's curl asks it from the rootless
+# network namespace with Prometheus's own leaf, and reads the basic-auth password itself.
 rt_prometheus_snapshot() {
-  # shellcheck disable=SC2016
-  rt_exec prometheus sh -c \
-    'p="$(cat /etc/prometheus/secrets/web_password)" && a="$(printf "grafana:%s" "${p}" | base64 -w0)" && wget -q -O- --post-data="" --header="Authorization: Basic ${a}" http://127.0.0.1:9090/api/v1/admin/tsdb/snapshot'
+  local tls_dir="$1" password_file="$2" addr
+  addr="$(${RT_CLI} inspect prometheus --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{"\n"}}{{end}}' \
+    | awk 'NF { print; exit }')"
+  [[ "${addr}" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || return 1
+  ${RT_CLI} unshare --rootless-netns /usr/bin/curl -q -fsS --max-time 300 --tlsv1.3 \
+    --cacert "${tls_dir}/ca.crt" --cert "${tls_dir}/prometheus.crt" --key "${tls_dir}/prometheus.key" \
+    --resolve "prometheus:9090:${addr}" \
+    --variable "web_password@${password_file}" --expand-user 'grafana:{{web_password:trim}}' \
+    --data '' https://prometheus:9090/api/v1/admin/tsdb/snapshot
 }
 
 rt_prometheus_snapshot_remove() {

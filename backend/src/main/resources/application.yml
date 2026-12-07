@@ -1,5 +1,7 @@
 server:
   tomcat:
+    # HTTP/1.1 and HTTP/2 alike; twice the JDK clients' 30 s idle bound (ADR-0439)
+    keep-alive-timeout: 60s
     relaxed-query-chars: "{,},[,]"
     relaxed-path-chars: "{,},[,]"
     accept-count: 200

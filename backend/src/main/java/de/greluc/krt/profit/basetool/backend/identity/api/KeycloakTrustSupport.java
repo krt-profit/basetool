@@ -20,11 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.identity.api;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.RestClientConfig;
+import de.greluc.krt.profit.basetool.tls.InternalTls;
 import java.net.http.HttpClient;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.ssl.NoSuchSslBundleException;
@@ -35,12 +33,12 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 /**
  * Builds a {@link ClientHttpRequestFactory} whose JDK {@link HttpClient} trusts only a named Spring
- * SSL bundle's truststore, for the backend's calls to the internal Keycloak connector
- * (REQ-SEC-014).
+ * SSL bundle's truststore and presents the bundle's key, for the backend's calls to the internal
+ * Keycloak connector (REQ-SEC-014, REQ-SEC-093).
  *
- * <p>The client speaks HTTP/1.1 and is bounded by the connect and read timeouts of {@link
- * RestClientConfig}. Hostname verification stays on, so the pinned certificate must carry {@code
- * dns:keycloak} in its SAN.
+ * <p>The client speaks HTTP/2 over TLS 1.3 ({@link InternalTls}) and is bounded by the connect and
+ * read timeouts of {@link RestClientConfig}. Hostname verification stays on, so the pinned
+ * certificate must carry {@code dns:keycloak} in its SAN.
  */
 public final class KeycloakTrustSupport {
 
@@ -58,35 +56,25 @@ public final class KeycloakTrustSupport {
    * <p>Callers should cache the returned factory rather than rebuild it per request.
    *
    * @param sslBundles the registered Spring SSL bundles
-   * @param bundleName the name of the bundle whose truststore pins the accepted certificate
+   * @param bundleName the name of the bundle whose truststore pins the accepted certificate and
+   *     whose key the client presents
    * @return the pinned request factory, or {@code null} when the bundle is absent
    * @throws IllegalStateException if the bundle exists but no TLS context can be built from it
    */
   @Nullable
   public static ClientHttpRequestFactory trustedRequestFactory(
       @NotNull SslBundles sslBundles, @NotNull String bundleName) {
+    SslBundle bundle;
     try {
-      SslBundle bundle = sslBundles.getBundle(bundleName);
-      KeyStore truststore = bundle.getStores().getTrustStore();
-      TrustManagerFactory tmf =
-          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-      tmf.init(truststore);
-      SSLContext sslContext = SSLContext.getInstance("TLS");
-      sslContext.init(null, tmf.getTrustManagers(), null);
-      HttpClient httpClient =
-          HttpClient.newBuilder()
-              .version(HttpClient.Version.HTTP_1_1)
-              .connectTimeout(RestClientConfig.CONNECT_TIMEOUT)
-              .sslContext(sslContext)
-              .build();
-      JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
-      factory.setReadTimeout(RestClientConfig.READ_TIMEOUT);
-      return factory;
+      bundle = sslBundles.getBundle(bundleName);
     } catch (NoSuchSslBundleException _) {
       return null;
-    } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException(
-          "Failed to build the '" + bundleName + "' TLS trust context", ex);
     }
+    SSLContext sslContext = bundle.createSslContext();
+    HttpClient httpClient =
+        InternalTls.httpClient(sslContext).connectTimeout(RestClientConfig.CONNECT_TIMEOUT).build();
+    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+    factory.setReadTimeout(RestClientConfig.READ_TIMEOUT);
+    return factory;
   }
 }

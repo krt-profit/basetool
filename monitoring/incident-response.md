@@ -10,11 +10,11 @@ A **non-probe** scrape target is down. For a container: `${SYSTEMCTL} status <sv
 
 ### BlackboxProbeFailed
 
-An HTTPS liveness probe failed. Curl the endpoint from outside and from the host; check the edge (`${SYSTEMCTL} status edge.service`), the host front end (`systemctl status haproxy`), the certificate and upstream health. If it fails from inside only, check the public-name aliases (ADR-0196): a rootless container cannot reach its own host through the public address.
+An HTTPS liveness probe failed. Curl the endpoint from outside and from the host; check the edge (`${SYSTEMCTL} status edge.service`), the kernel redirect of 80/443 to it (`systemctl status basetool-edge-firewall.service`, [`EdgeFirewallNotLoaded`](#edgefirewallnotloaded)), the certificate and upstream health. If it fails from inside only, check the public-name aliases (ADR-0196): a rootless container cannot reach its own host through the public address.
 
 ### EdgeIpv6Unreachable
 
-A public vhost answers over IPv4 but not IPv6. Check the AAAA record and the front end's v6 listener; `curl -6` from an IPv6-capable host. If it answers from outside, the probe path itself is broken: the v6 alias (`basetool_host_public_name_aliases_v6`), which under Podman 6 must name the host's own public IPv6 address (ADR-0196 Amendment 3).
+A public vhost answers over IPv4 but not IPv6. Check the AAAA record, the edge's v6 listeners on `[::]:8443` and the redirect, which covers both families (`sudo nft list table inet basetool_edge`); `curl -6` from an IPv6-capable host. If it answers from outside, the probe path itself is broken: the v6 alias (`basetool_host_public_name_aliases_v6`), which under Podman 6 must name the host's own public IPv6 address (ADR-0196 Amendment 3).
 
 ### DnsResolutionFailed
 
@@ -132,19 +132,35 @@ Redis refused an `AUTH` or a command under its ACL for five minutes (`acl_access
 
 ### CertificateExpiringSoon
 
-A **served** certificate is near expiry. Public edge certificates: the `acme` unit renews them into the `edge-certs` volume and `deploy.sh`'s `reconcile_edge` reloads the edge in place within one tick (`EdgeConfigNotLoaded` when it cannot) — check `{app="acme"}` in Loki and `AcmeRenewalFailing`. Internal certificates (`keystore.p12` on the apps and Keycloak, Grafana's own leaf): rotate per [`docs/deployment.md`](../docs/deployment.md) (keystore rotation).
+A **served** certificate is near expiry. Public edge certificates: the `acme` unit renews them into the `edge-certs` volume and `deploy.sh`'s `reconcile_edge` reloads the edge in place within one tick (`EdgeConfigNotLoaded` when it cannot) — check `{app="acme"}` in Loki and `AcmeRenewalFailing`. Internal certificates (each service's leaf under `/etc/basetool/secrets/tls`): re-mint per [`docs/deployment.md` → Internal TLS](../docs/deployment.md#internal-tls-per-service-certificates-from-a-private-ca).
 
 ### CertificateFileExpiringSoon
 
-A CA-issued certificate **file** under `/etc/basetool/monitoring/certs` expires in under 14 days. No listener serves it, so no probe sees it; the labels name `path`, `subject` and `issuer`. Re-issue it, put the file in place, restart what reads it, then re-read with `sudo systemctl start basetool-cert-expiry.service`.
+A CA-issued certificate **file** under `/etc/basetool/secrets/tls` expires in under 14 days. No listener serves it, so no probe sees it; the labels name `path`, `subject` and `issuer`. Re-issue it, put the file in place, restart what reads it, then re-read with `sudo systemctl start basetool-cert-expiry.service`.
 
 ### SelfSignedCertificateExpiring
 
-A **self-signed** certificate file expires in under 90 days — in practice `basetool-ca.crt`, the internal trust anchor. 90 days because replacing a root means re-issuing everything it signed and rolling the anchor through the edge's `proxy_ssl_trusted_certificate` and the blackbox `https_internal` module together. Start the rotation now. Grafana's self-signed leaf lands here too and is a one-file job.
+A **self-signed** certificate file expires in under 90 days — in practice `ca.crt`, the internal trust anchor. 90 days because its key was destroyed after the mint: replacing it means minting a new CA with every leaf it signs and rolling the anchor through every service, the edge and the monitoring plane together ([`docs/deployment.md` → Internal TLS](../docs/deployment.md#internal-tls-per-service-certificates-from-a-private-ca)). Start the rotation now.
 
 ### CertificateMetricsStale
 
 The certificate collector stopped writing (newest sample >36h), or never wrote on a host whose node_exporter has been up 36h. `systemctl status basetool-cert-expiry.timer basetool-cert-expiry.service`; check `/var/lib/basetool/textfile/certificates.prom`.
+
+### EdgeFirewallNotLoaded
+
+**CRITICAL.** A chain of `inet basetool_edge` is missing, hooked wrongly or lost the rule that decides it. Without the redirect chains the public 80/443 reach nothing; without `edge_egress`/`edge_only` the edge may connect anywhere. `sudo nft list table inet basetool_edge`, `systemctl status basetool-edge-firewall.service`; reload with `sudo systemctl restart basetool-edge-firewall.service`. A table that keeps vanishing means something flushes the whole ruleset (`nft flush ruleset` by hand or a tool): find it in the journal. Afterwards run `check-conformance.py --sudo --only edge-firewall`.
+
+### EdgeEgressRefused
+
+**CRITICAL.** The edge's own sockets tried to reach a destination outside its health listener and its four loopback upstreams. The edge resolves no names and staples no OCSP, so there is no benign background source. `journalctl -k -g basetool-edge-egress-refused --since -30m` names each attempt (source, destination, port; at most six a minute). A destination on `127.0.0.1` with a port of ours means an upstream's loopback publish and `basetool_host_edge_upstream_ports` disagree: fix the inventory or the unit and re-run the role with `--tags edge`. Anything else — a public address, another loopback port, DNS — treat as a compromised edge: keep the evidence (`journalctl CONTAINER_NAME=edge` and the kernel journal), stop the edge and redeploy it from the release image before reopening.
+
+### EdgeRedirectTargetForeign
+
+**CRITICAL.** A socket on a port the kernel redirects 80/443 to belongs to a uid the egress limit does not name, so public traffic reaches something other than the limited edge. `sudo ss -tulpn 'sport = :8080 or sport = :8443'` names the process; `sudo nft list chain inet basetool_edge edge_egress` names the limited uid. Another process: stop it, it is answering the internet. The edge itself under another uid: the image or the unit changed its user — align `basetool_host_edge_container_uid` and re-run the role with `--tags edge`.
+
+### EdgeFirewallMetricsStale
+
+The edge-firewall collector stopped writing (newest sample >5m), or never wrote. The three alerts above are blind meanwhile. `systemctl status basetool-edge-firewall-metrics.timer basetool-edge-firewall-metrics.service`; a failing run prints why (`journalctl -u basetool-edge-firewall-metrics.service`); check `/var/lib/basetool/textfile/edge-firewall.prom`.
 
 ### ContainerRestartLoop
 
@@ -674,6 +690,22 @@ A Keycloak start could not load the truststore of the Discord account-existence 
 
 A Discord first login could not complete the account-existence precheck (`{app="keycloak"} \|= "Account-existence probe could not reach the backend"`), so it went through unchecked (REQ-SEC-022); fires for an hour. The line names the cause: `SSLHandshakeException` / `PKIX path building failed` means the truststore loaded but does not trust the backend's leaf — compare `/etc/basetool/secrets/tls/truststore.p12` with the CA that signed `backend.p12`; a timeout or refused connection during a backend restart is transient. Wording pinned in `scripts/check-loki-rule-signatures.py`.
 
+### InternalClientCertificateRefused
+
+A backend, frontend or ingest port ended a mutual-TLS handshake because the client leaf, issued by
+the internal CA, names a service that port does not admit (`|= "Refused an internal client
+certificate"`, REQ-SEC-093, ADR-0439). The line names the refused service. Read it with
+`{app="<app>"} |= "Refused an internal client certificate"`, then:
+
+1. Compare the named service with the port's allow-list (`ApiPort` and `ManagementPort` in the
+   application's `InternalClientAllowListConfig`) and with the caller you expected on that port.
+2. If a legitimate caller presents the wrong leaf, its unit mounts the wrong file: check the
+   caller's `Volume=` lines and the file's subject alternative names with
+   `openssl x509 -in /etc/basetool/secrets/tls/<leaf>.crt -noout -ext subjectAltName`.
+3. If nothing explains the caller, treat the leaf's key as compromised: find the source in the edge
+   or application access logs, and re-mint every leaf and the CA on the workstation
+   ([rotation](../docs/deployment.md#internal-keystore-and-certificate-rotation)).
+
 ### JvmStartupCacheRejected
 
 A backend, frontend or ingest JVM refused the AOT cache baked into its image and started without it (`{app=~"(backend\|frontend\|ingest)-stdout"} \|~ "Unable to use AOT cache"`). The service is up, only slower to start. The usual cause is a `-XX:UseCompactObjectHeaders` in `JAVA_TOOL_OPTIONS` / `BASETOOL_EXTRA_JAVA_OPTS` that differs from the image's (ADR-0180 rollback lever); expected while that lever is pulled on purpose, otherwise align the flag or rebuild the image (REQ-OPS-030, ADR-0209).
@@ -702,15 +734,23 @@ An auditd watch hit inside `/etc/ssh/sshd_config(.d)` or `/root/.ssh`. Confirm t
 
 ### EdgeServerErrorSpike / EdgeRateLimitSpike
 
-Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source addresses for 429. If every line carries the same bridge address, the edge has lost the real client address (the PROXY-protocol trust list, ADR-0187) and the rate limiter sees one client.
+Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source addresses for 429. If every line carries the same local address, the edge no longer sees the real client address — it must run in the host network namespace behind the kernel redirect, not published through a port forwarder (`check-conformance.py --only edge-host-network`, ADR-0439) — and the rate limiter sees one client.
 
 ### EdgeActuatorDenyBroken
 
 **CRITICAL.** A public app host no longer answers 404 on `/actuator/*`. The deny is `location /actuator { return 404; }` in `docker/edge/conf.d/*.conf.template`; check what the last release changed there and whether the running edge carries it.
 
+### EdgeClientProtocolRefused
+
+**CRITICAL.** One of the protocol paths clients rely on fails while plain HTTPS still works: `blackbox-edge-h2` (HTTP/2 over TLS 1.3 plus `Alt-Svc: h3=":443"`) or `blackbox-edge-h1-tls12` (HTTP/1.1 over TLS 1.2, for external clients that cannot negotiate more). Read the probe with `debug=true` from inside the blackbox container, then the running edge's `include/ssl.conf` and `include/vhost-listen.conf`; a missing Alt-Svc on one vhost is a `location` with its own `add_header`, which drops the inherited ones. HTTP/3 itself is tested daily from outside by `edge-deny-probe.yml`.
+
+### EdgeLegacyTlsAccepted
+
+**CRITICAL.** A client limited to TLS 1.0/1.1 completed a handshake on 443. `ssl_protocols` of the running edge drifted, or something other than the edge holds 8443 (`sudo ss -tlnp 'sport = :8443'`, [`EdgeRedirectTargetForeign`](#edgeredirecttargetforeign)). Restore the release's edge configuration.
+
 ### EdgeForceSslRedirectBroken
 
-Port 80 of a public vhost stopped redirecting to HTTPS. Check the port-80 server blocks in the edge templates and the front end.
+Port 80 of a public vhost stopped redirecting to HTTPS. Check the edge's port-8080 server block (`docker/edge/conf.d/05-default.conf`) and the kernel redirect of 80 to 8080 ([`EdgeFirewallNotLoaded`](#edgefirewallnotloaded)).
 
 ### EdgeHstsHeaderMissing
 

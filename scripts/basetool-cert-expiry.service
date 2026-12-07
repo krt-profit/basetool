@@ -7,7 +7,7 @@ Type=oneshot
 
 User=root
 
-ExecStart=/opt/basetool/scripts/cert-expiry-metrics.py --output /var/lib/basetool/textfile/certificates.prom
+ExecStart=/opt/basetool/scripts/cert-expiry-metrics.py --dir /etc/basetool/secrets/tls --output /var/lib/basetool/textfile/certificates.prom
 
 SuccessExitStatus=0 1
 

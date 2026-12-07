@@ -44,10 +44,10 @@
 
 ## 3.2 Technical context — what is reachable from the internet
 
-Exactly **three** names resolve to the host, and all three terminate on the same edge. They reach it
-through a host-level **haproxy** on `:80`/`:443` that forwards bytes and hands the edge the client
-address over PROXY protocol v2; TLS still terminates at the edge, which publishes on loopback only
-(ADR-0187).
+Exactly **three** names resolve to the host, and all three terminate on the same edge. A kernel
+redirect hands `:80`/tcp and `:443`/tcp+udp to the edge, which runs in the host's network namespace,
+sees each client's own address and terminates TLS 1.2 and 1.3 for HTTP/1.1, HTTP/2 and HTTP/3
+(ADR-0439, REQ-SEC-093).
 
 | Public name | Terminates at | Reaches | Notes |
 | --- | --- | --- | --- |

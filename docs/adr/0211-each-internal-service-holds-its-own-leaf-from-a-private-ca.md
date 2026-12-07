@@ -1,6 +1,6 @@
 # ADR-0211 — Each internal service holds its own leaf from a private CA
 
-- **Status:** Accepted — shipped inert; rolled out on production 2026-09-25 (steps 0–4; step 3 with v1.12.0)
+- **Status:** Accepted — shipped inert; rolled out on production 2026-09-25 (steps 0–4; step 3 with v1.12.0); decision 4 amended by [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) (Amendment 1)
 - **Date:** 2026-09-23
 - **Deciders:** @greluc
 - **Requirement:** [REQ-SEC-070](../specs/security-and-access.md)
@@ -81,3 +81,15 @@ blackbox exporter — trusts. Two things follow.
 - **Switch everything in one release.** Rejected: a release that mounts files the host does not have
   yet cannot start, and one that swaps anchors and certificates at once breaks every handshake for as
   long as the rolling restart takes.
+
+## Amendment 1 (2026-12-06) — the mint runs on the owner's workstation, never on a host
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat) · **Decision:** [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) decision 4
+
+Decision 4 no longer holds: the CA key existed on the host's disk for the length of a run. The mint
+runs on the owner's workstation alone, through `scripts/workstation/mint-internal-tls-local.sh`, in
+the JDK build image without a network, with the CA key on the container's tmpfs; the script refuses a
+work directory that is not a tmpfs mount point. Production and testing get separate CAs. The Ansible
+role installs no mint tool and removes an old copy, and `check-conformance.py --sudo --only
+internal-ca-key-absent` fails on any private key under `/etc/basetool` that belongs to a CA
+certificate there. Decision 2 stands: the CA exists only for one mint.

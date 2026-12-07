@@ -444,6 +444,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/cert-expiry-metrics.test.sh
 
+      - name: edge-firewall-selftest / Self-test the edge firewall collector
+        if: ${{ !cancelled() }}
+        run: bash scripts/edge-firewall-metrics.test.sh
+
       - name: host-updates-selftest / Self-test the host patch-state collector
         if: ${{ !cancelled() }}
         run: bash scripts/host-updates-metrics.test.sh
@@ -497,7 +501,7 @@ jobs:
 
       - name: internal-tls / Self-test the internal TLS minter
         if: ${{ !cancelled() }}
-        run: bash scripts/mint-internal-tls.test.sh
+        run: bash scripts/workstation/mint-internal-tls.test.sh
 
       - name: image-reuse-plan / Self-test the release reuse decision
         if: ${{ !cancelled() }}
@@ -602,6 +606,10 @@ jobs:
       - name: edge-nginx / Check edge nginx configuration
         if: ${{ !cancelled() }}
         run: scripts/check-edge-nginx.sh
+
+      - name: edge-firewall / Check the edge's nft table in a kernel
+        if: ${{ !cancelled() }}
+        run: scripts/check-edge-firewall.sh
 
       - name: acme-publish / Check acme certificate publishing
         if: ${{ !cancelled() }}

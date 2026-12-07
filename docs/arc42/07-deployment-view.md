@@ -16,14 +16,14 @@ shut down on cutover day but not yet decommissioned (§7.7). Addresses are delib
 The host is provisioned by the Ansible role in [`ansible/`](../../ansible/README.md) (ADR-0188):
 packages (EPEL fixed to the host's own minor release, `REQ-OPS-062`), the accounts below and the
 subuid range, directory ownership, SELinux contexts,
-a `containers.conf` drop-in, the CIS level-1 scan, firewalld and fail2ban, haproxy, the host half of the
+a `containers.conf` drop-in, the CIS level-1 scan, firewalld and fail2ban, the edge's nftables redirect and egress limit, the host half of the
 monitoring plane, and unattended **security** updates (`dnf-automatic`, the container runtime
 excluded, never rebooting — `REQ-OPS-032`, since 2026-09-22). It provisions and never delivers — nothing it does ships a unit, an image or a
 configuration bundle.
 
 | Runs as | What | Why at that level |
 | --- | --- | --- |
-| **system services** (system systemd) | `haproxy` on `:80`/`:443` (ADR-0187), `node-exporter`, `alloy`; the `basetool-cert-expiry` and `basetool-container-metrics` collectors as `root` | They need the public ports or host-level access — journal, `/var/log`, the cgroup tree, `/run/systemd/private` |
+| **system services** (system systemd) | `basetool-edge-firewall` (the `inet basetool_edge` nftables table: the `:80`/`:443` redirect and the edge's egress limit, ADR-0439), `node-exporter`, `alloy`; the `basetool-cert-expiry`, `basetool-container-metrics` and `basetool-edge-firewall-metrics` collectors as `root` | They need the kernel's packet filter or host-level access — journal, `/var/log`, the cgroup tree, `/run/systemd/private` |
 | **`deploy`** (unprivileged) | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh` | Runs the automation; can read `basetool.env` and the registry token, cannot administer the host |
 | **`basetool`** (unprivileged, lingering enabled) | **Every container**, as rootless Podman Quadlet units under its *user* systemd instance, plus `prometheus-podman-exporter` as a user unit | A container escape lands on an account that owns nothing but the containers |
 | **`greluc`** (the operator's login) | Every SSH session and every Ansible run; root only through `sudo` with its password, reads without one | The only account sshd admits — `root` never logs in over SSH (`REQ-OPS-052`, ADR-0308) |
@@ -109,8 +109,8 @@ Consequences worth stating:
   from `BASETOOL_<SERVICE>_KEYSTORE_HOST_PATH`, `/run/secrets/internal-truststore.p12` from
   `BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH` (REQ-SEC-070, ADR-0211); keycloak's is read by its
   Discord precheck (REQ-SEC-022). The generator bakes all five to
-  `/etc/basetool/secrets/tls/`, which the owner minted with `mint-internal-tls.sh` (installed by the
-  role, run through the backend image) in step 2 of the rollout; the release before that baked them
+  `/etc/basetool/secrets/tls/`, which the owner mints on the workstation with
+  `scripts/workstation/mint-internal-tls-local.sh` (the CA key on a tmpfs, never on a host; ADR-0439); the release before that baked them
   to the shared `/etc/basetool/secrets/keystore.p12`. `deploy.sh` refuses a release whose units mount any
   PKCS#12 the host lacks. The shared keystore stays on the host as the rollback of that release;
   no unit of it mounts the file — the REQ-OPS-022 JVM-truststore mount moved to the CA-only
@@ -137,17 +137,18 @@ Consequences worth stating:
 - **Podman features go through Quadlet keys, not raw arguments** — `RunInit=`, `Ulimit=` and the
   network's `Options=` since 2026-09-22. Only `--cpus` and `--oom-score-adj`, which have no Quadlet
   key, remain `PodmanArgs=`.
-- **The edge publishes on loopback only** and is pinned with `ip=` on every network it joins, so
-  the set of addresses haproxy's PROXY header can arrive from is finite (§11.5c).
+- **The edge runs in the host's network namespace** (`Network=host`, ADR-0439), unprivileged as
+  uid 101 (host 100100): a kernel redirect hands it `:80` and `:443`, it sees each client's own
+  address, and nftables admits its outbound connections to its upstreams' loopback ports only
+  (§11.5c).
 - **The edge's error log is redacted inside the container** (ADR-0426): nginx stays PID 1 with its
   stderr on a FIFO, and a small filter (`error-log-filter.sh`, `redact-error-log.awk`) masks query
   values before the journal sees a line; the unit's health command (`healthcheck.sh`) checks the
   filter beside the loopback health listener. Buffered request bodies use the second tmpfs,
   `/var/cache/nginx` (`mode=1777`), never `/tmp`.
-- **No vhost reaches the backend.** The edge joins `net-proxy-frontend`, `-keycloak`, `-ingest` and
-  `-grafana`, and since #2672 nothing else: `net-proxy-api` and the vhost that used it are deleted,
-  so there is no route from the edge to the backend's `11261` connector or its `11271` management
-  port (ADR-0268). The edge's generated admission map went with it (REQ-OPS-042, superseded), and
+- **No vhost reaches the backend.** The edge's egress limit admits only the loopback publishes of
+  frontend, ingest, Keycloak and Grafana; the backend publishes nothing on the host, so there is no
+  route from the edge to its `11261` connector or its `11271` management port (ADR-0268, ADR-0439). The edge's generated admission map went with it (REQ-OPS-042, superseded), and
   the daily `edge-deny-probe.yml` run asserts the absence from a GitHub runner — the name does not
   resolve, both ports refuse a connection on the public address, and no live hostname answers
   `/api/v1/**` (REQ-OBS-012).

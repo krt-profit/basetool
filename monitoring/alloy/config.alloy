@@ -3,13 +3,39 @@ logging {
 	format = "logfmt"
 }
 
+// Every listener and every outbound call is mutual TLS 1.3 against the internal CA, with Alloy's
+// own leaf at /etc/tls (REQ-SEC-093); the host service binds its files to the same paths.
+http {
+	tls {
+		cert_file        = "/etc/tls/tls.crt"
+		key_file         = "/etc/tls/tls.key"
+		client_ca_file   = "/etc/tls/ca.crt"
+		client_auth_type = "RequireAndVerifyClientCert"
+		min_version      = "TLS13"
+	}
+}
+
 otelcol.receiver.otlp "default" {
 	grpc {
 		endpoint = "0.0.0.0:4317"
+
+		tls {
+			cert_file      = "/etc/tls/tls.crt"
+			key_file       = "/etc/tls/tls.key"
+			client_ca_file = "/etc/tls/ca.crt"
+			min_version    = "1.3"
+		}
 	}
 
 	http {
 		endpoint = "0.0.0.0:4318"
+
+		tls {
+			cert_file      = "/etc/tls/tls.crt"
+			key_file       = "/etc/tls/tls.key"
+			client_ca_file = "/etc/tls/ca.crt"
+			min_version    = "1.3"
+		}
 	}
 
 	output {
@@ -22,14 +48,26 @@ otelcol.exporter.otlp "tempo" {
 		endpoint = coalesce(sys.env("BASETOOL_ALLOY_TEMPO_ENDPOINT"), "tempo:4317")
 
 		tls {
-			insecure = true
+			ca_file     = "/etc/tls/ca.crt"
+			cert_file   = "/etc/tls/tls.crt"
+			key_file    = "/etc/tls/tls.key"
+			server_name = "tempo"
+			min_version = "1.3"
 		}
 	}
 }
 
 loki.write "default" {
 	endpoint {
-		url = "http://" + coalesce(sys.env("BASETOOL_ALLOY_LOKI_ENDPOINT"), "loki:3100") + "/loki/api/v1/push"
+		url = "https://" + coalesce(sys.env("BASETOOL_ALLOY_LOKI_ENDPOINT"), "loki:3100") + "/loki/api/v1/push"
+
+		tls_config {
+			ca_file     = "/etc/tls/ca.crt"
+			cert_file   = "/etc/tls/tls.crt"
+			key_file    = "/etc/tls/tls.key"
+			server_name = "loki"
+			min_version = "TLS13"
+		}
 	}
 }
 

@@ -121,3 +121,15 @@ exists.
 The regeneration this needed is the one the *Consequences* section priced in: the old anchor's
 key was gone, so the new leaves chain to a new anchor, and `basetool-android` has to take the new
 `basetool-test-ca.crt` into `app/src/dev/res/raw/basetool_test_ca.crt` in the same change.
+
+## Amendment 2 (2026-12-06) — the material covers every mutual-TLS holder
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat) · **Decision:** [ADR-0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md)
+
+Every internal connection is mutual TLS 1.3 on ECDSA P-384, so the committed material follows:
+`generate-test-tls.sh` wraps `scripts/workstation/mint-internal-tls-local.sh` and writes P-384
+leaves that carry `serverAuth` and `clientAuth`. Beside the four application keystores it adds
+`basetool-test-edge.p12`, the PEM pairs `basetool-test-<name>.{crt,key}` of every monitoring
+process and exporter, and `basetool-test-db-client.{crt,key}` with the CN `basetool` the test
+databases require. The published password, the 20-year validity, the hardcoded paths and the CA key
+destroyed at generation time still hold; `docker/test-tls/README.md` lists the files.

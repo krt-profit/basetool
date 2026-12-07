@@ -81,8 +81,10 @@ no shell session that "just fixes it".
 
 Since the Podman cutover the containers are **rootless** systemd units owned by an unprivileged
 service user. Three observability components that needed privileges or a container socket were
-moved onto the host instead of being given them, and the public ports are bound by a host-level
-haproxy, because a rootless port forwarder cannot pass the client address through (ADR-0187). The
+moved onto the host instead of being given them. The edge runs in the host's network namespace,
+because a rootless port forwarder cannot pass the client address through and no TCP front end can
+carry HTTP/3; a kernel redirect reaches its unprivileged ports, and nftables limits what it may
+reach in turn (ADR-0439). The
 host itself is provisioned by an Ansible role that deliberately cannot deliver (ADR-0188). §7 has
 the detail; the point of strategy is that the runtime was allowed to change shape rather than the
 security posture being bent to preserve it.

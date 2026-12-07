@@ -36,8 +36,8 @@ and the reader cannot tell which one is current.
 
 This documentation describes the system **as it runs today**: rootless Podman 6 with Quadlet units on
 Rocky Linux 10.3, bootstrapped by the Ansible role (ADR-0188); the sessions in a Redis of their own
-beside the shared one (ADR-0388); a host-level haproxy handing the client
-address to an nginx edge over PROXY protocol (ADR-0187); an ACME client of its own; three
+beside the shared one (ADR-0388); an nginx edge in the host's network namespace behind a kernel
+redirect, with mutual TLS 1.3 on every internal connection (ADR-0439); an ACME client of its own; three
 observability components on the host instead of in containers; and cAdvisor gone. Production moved
 onto that host on 2026-09-22; the Docker host it replaced is shut down but not yet decommissioned
 (§11). A reader who takes this folder for the Docker-era system will misread §7 completely, and

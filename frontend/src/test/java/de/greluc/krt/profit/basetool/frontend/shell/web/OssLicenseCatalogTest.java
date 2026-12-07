@@ -70,7 +70,8 @@ class OssLicenseCatalogTest {
    * jar-mode tools the image's extract step does not keep.
    */
   private static final List<String> UNLISTED_BOOT_JARS =
-      List.of("logging-support-", "technical-support-", "spring-boot-jarmode-tools-");
+      List.of(
+          "logging-support-", "technical-support-", "tls-support-", "spring-boot-jarmode-tools-");
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
 

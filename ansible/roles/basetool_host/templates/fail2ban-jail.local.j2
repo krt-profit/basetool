@@ -1,8 +1,9 @@
 {{ ansible_managed | comment }}
 
 [DEFAULT]
-banaction = firewallcmd-rich-rules
-banaction_allports = firewallcmd-rich-rules
+# Banned in the input hook ahead of firewalld, whose zones never see the redirected 80 and 443.
+banaction = nftables-multiport
+banaction_allports = nftables-allports
 
 backend = systemd
 

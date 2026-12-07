@@ -185,57 +185,63 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | Alert | Summary | Recovery |
 | --- | --- | --- |
 | [`BlackboxProbeFailed`](prometheus/alerts/infrastructure.yml#L13) | Public endpoint probe failing: {{ $labels.instance }} | [Notes](incident-response.md#blackboxprobefailed) |
-| [`CertificateExpiringSoon`](prometheus/alerts/infrastructure.yml#L163) | TLS certificate for {{ $labels.instance }} expires in &lt;14 days | [Notes](incident-response.md#certificateexpiringsoon) |
-| [`CertificateFileExpiringSoon`](prometheus/alerts/infrastructure.yml#L172) | Certificate file {{ $labels.path }} expires in &lt;14 days | [Notes](incident-response.md#certificatefileexpiringsoon) |
-| [`CertificateMetricsStale`](prometheus/alerts/infrastructure.yml#L192) | Certificate expiry metrics are stale | [Notes](incident-response.md#certificatemetricsstale) |
-| [`ContainerCpuThrottledHigh`](prometheus/alerts/infrastructure.yml#L354) | Container CPU throttled &gt;25%: {{ $labels.name }} | [Notes](incident-response.md#containercputhrottledhigh) |
-| [`ContainerMemoryHigh`](prometheus/alerts/infrastructure.yml#L324) | Container anonymous memory &gt;90% of limit: {{ $labels.name }} | [Notes](incident-response.md#containermemoryhigh) |
-| [`ContainerMetricsMissing`](prometheus/alerts/infrastructure.yml#L69) | No container metrics: fewer than 10 named containers are reporting | [Notes](incident-response.md#containermetricsmissing--corecontainermetricsmissing) |
-| [`ContainerOomKilled`](prometheus/alerts/infrastructure.yml#L345) | Container OOM-killed: {{ $labels.name }} | [Notes](incident-response.md#containeroomkilled) |
-| [`ContainerPidsHigh`](prometheus/alerts/infrastructure.yml#L365) | Container pids &gt;80% of the cgroup cap: {{ $labels.name }} | [Notes](incident-response.md#containerpidshigh) |
-| [`ContainerRestartLoop`](prometheus/alerts/infrastructure.yml#L60) | Container restart loop: {{ $labels.name }} | [Notes](incident-response.md#containerrestartloop) |
-| [`ContainerStartTimeMissing`](prometheus/alerts/infrastructure.yml#L80) | No container start times: ContainerRestartLoop is blind | [Notes](incident-response.md#containerstarttimemissing) |
-| [`ContainerUnhealthy`](prometheus/alerts/infrastructure.yml#L201) | Container unhealthy: {{ $labels.name }} | [Notes](incident-response.md#containerunhealthy) |
-| [`CoreContainerMetricsMissing`](prometheus/alerts/infrastructure.yml#L334) | A core app container stopped reporting metrics | [Notes](incident-response.md#containermetricsmissing--corecontainermetricsmissing) |
-| [`DnsResolutionFailed`](prometheus/alerts/infrastructure.yml#L519) | Public DNS resolution failing ({{ $labels.job }}) | [Notes](incident-response.md#dnsresolutionfailed) |
+| [`CertificateExpiringSoon`](prometheus/alerts/infrastructure.yml#L183) | TLS certificate for {{ $labels.instance }} expires in &lt;14 days | [Notes](incident-response.md#certificateexpiringsoon) |
+| [`CertificateFileExpiringSoon`](prometheus/alerts/infrastructure.yml#L192) | Certificate file {{ $labels.path }} expires in &lt;14 days | [Notes](incident-response.md#certificatefileexpiringsoon) |
+| [`CertificateMetricsStale`](prometheus/alerts/infrastructure.yml#L238) | Certificate expiry metrics are stale | [Notes](incident-response.md#certificatemetricsstale) |
+| [`ContainerCpuThrottledHigh`](prometheus/alerts/infrastructure.yml#L409) | Container CPU throttled &gt;25%: {{ $labels.name }} | [Notes](incident-response.md#containercputhrottledhigh) |
+| [`ContainerMemoryHigh`](prometheus/alerts/infrastructure.yml#L379) | Container anonymous memory &gt;90% of limit: {{ $labels.name }} | [Notes](incident-response.md#containermemoryhigh) |
+| [`ContainerMetricsMissing`](prometheus/alerts/infrastructure.yml#L89) | No container metrics: fewer than 10 named containers are reporting | [Notes](incident-response.md#containermetricsmissing--corecontainermetricsmissing) |
+| [`ContainerOomKilled`](prometheus/alerts/infrastructure.yml#L400) | Container OOM-killed: {{ $labels.name }} | [Notes](incident-response.md#containeroomkilled) |
+| [`ContainerPidsHigh`](prometheus/alerts/infrastructure.yml#L420) | Container pids &gt;80% of the cgroup cap: {{ $labels.name }} | [Notes](incident-response.md#containerpidshigh) |
+| [`ContainerRestartLoop`](prometheus/alerts/infrastructure.yml#L80) | Container restart loop: {{ $labels.name }} | [Notes](incident-response.md#containerrestartloop) |
+| [`ContainerStartTimeMissing`](prometheus/alerts/infrastructure.yml#L100) | No container start times: ContainerRestartLoop is blind | [Notes](incident-response.md#containerstarttimemissing) |
+| [`ContainerUnhealthy`](prometheus/alerts/infrastructure.yml#L256) | Container unhealthy: {{ $labels.name }} | [Notes](incident-response.md#containerunhealthy) |
+| [`CoreContainerMetricsMissing`](prometheus/alerts/infrastructure.yml#L389) | A core app container stopped reporting metrics | [Notes](incident-response.md#containermetricsmissing--corecontainermetricsmissing) |
+| [`DnsResolutionFailed`](prometheus/alerts/infrastructure.yml#L574) | Public DNS resolution failing ({{ $labels.job }}) | [Notes](incident-response.md#dnsresolutionfailed) |
 | [`EdgeActuatorDenyBroken`](prometheus/alerts/infrastructure.yml#L22) | Edge deny broken: {{ $labels.instance }} | [Notes](incident-response.md#edgeactuatordenybroken) |
-| [`EdgeForceSslRedirectBroken`](prometheus/alerts/infrastructure.yml#L451) | HTTP→HTTPS redirect broken: {{ $labels.instance }} | [Notes](incident-response.md#edgeforcesslredirectbroken) |
-| [`EdgeHstsHeaderMissing`](prometheus/alerts/infrastructure.yml#L484) | HSTS header missing: {{ $labels.instance }} | [Notes](incident-response.md#edgehstsheadermissing) |
-| [`EdgeIpv6Unreachable`](prometheus/alerts/infrastructure.yml#L495) | Endpoint unreachable over IPv6: {{ $labels.instance }} | [Notes](incident-response.md#edgeipv6unreachable) |
-| [`EdgeMembersOnlyRedirectBroken`](prometheus/alerts/infrastructure.yml#L462) | Members-only redirect broken: {{ $labels.instance }} | [Notes](incident-response.md#edgemembersonlyredirectbroken) |
-| [`EdgePublicSurfaceNot200`](prometheus/alerts/infrastructure.yml#L473) | Public path no longer answers 200: {{ $labels.instance }} | [Notes](incident-response.md#edgepublicsurfacenot200) |
-| [`HostClockDrift`](prometheus/alerts/infrastructure.yml#L305) | Host clock drift &gt;0.25s ({{ $labels.instance }}) | [Notes](incident-response.md#hostclockdrift) |
-| [`HostCpuHigh`](prometheus/alerts/infrastructure.yml#L287) | Host CPU &gt;90% ({{ $labels.instance }}) | [Notes](incident-response.md#hostcpuhigh--hostloadhigh) |
-| [`HostCpuPressure`](prometheus/alerts/infrastructure.yml#L260) | Host CPU pressure &gt;50% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorypressurestalled--hostcpupressure--hostiopressure) |
-| [`HostDiskCritical`](prometheus/alerts/infrastructure.yml#L33) | Disk &gt;90% on {{ $labels.mountpoint }} | [Notes](incident-response.md#hostdiskcritical--hostdiskwarning) |
-| [`HostDiskWarning`](prometheus/alerts/infrastructure.yml#L242) | Disk &gt;80% on {{ $labels.mountpoint }} | [Notes](incident-response.md#hostdiskcritical--hostdiskwarning) |
-| [`HostInodesCritical`](prometheus/alerts/infrastructure.yml#L42) | Inodes &gt;90% on {{ $labels.mountpoint }} | [Notes](incident-response.md#hostinodescritical) |
-| [`HostIoPressure`](prometheus/alerts/infrastructure.yml#L269) | Host I/O full-pressure &gt;30% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorypressurestalled--hostcpupressure--hostiopressure) |
-| [`HostLoadHigh`](prometheus/alerts/infrastructure.yml#L296) | Host load15 &gt;2x vCPU ({{ $labels.instance }}) | [Notes](incident-response.md#hostcpuhigh--hostloadhigh) |
-| [`HostMemoryLow`](prometheus/alerts/infrastructure.yml#L278) | Host MemAvailable &lt;10% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorylow) |
-| [`HostMemoryPressureStalled`](prometheus/alerts/infrastructure.yml#L251) | Host memory full-pressure &gt;10% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorypressurestalled--hostcpupressure--hostiopressure) |
-| [`HostNetworkErrors`](prometheus/alerts/infrastructure.yml#L314) | Host NIC errors on {{ $labels.device }} ({{ $labels.instance }}) | [Notes](incident-response.md#hostnetworkerrors) |
-| [`HostRebootRequired`](prometheus/alerts/infrastructure.yml#L233) | Host reboot required to activate installed updates | [Notes](incident-response.md#hostrebootrequired) |
-| [`HostSecurityUpdatesFailing`](prometheus/alerts/infrastructure.yml#L213) | Unattended security updates failed on the host | [Notes](incident-response.md#hostsecurityupdatesfailing--hostsecurityupdatesstale) |
-| [`HostSecurityUpdatesStale`](prometheus/alerts/infrastructure.yml#L222) | Unattended security updates have not run | [Notes](incident-response.md#hostsecurityupdatesfailing--hostsecurityupdatesstale) |
-| [`PostgresCacheHitLow`](prometheus/alerts/infrastructure.yml#L422) | PostgreSQL cache hit ratio &lt;90% ({{ $labels.datname }}) | [Notes](incident-response.md#postgrescachehitlow) |
-| [`PostgresConnectionsCritical`](prometheus/alerts/infrastructure.yml#L109) | PostgreSQL connections &gt;80% ({{ $labels.database }}) | [Notes](incident-response.md#postgresconnectionscritical) |
-| [`PostgresDeadlocks`](prometheus/alerts/infrastructure.yml#L404) | PostgreSQL deadlocks detected ({{ $labels.datname }}) | [Notes](incident-response.md#postgresdeadlocks) |
-| [`PostgresDown`](prometheus/alerts/infrastructure.yml#L91) | PostgreSQL down: {{ $labels.database }} | [Notes](incident-response.md#postgresdown--redisdown) |
-| [`PostgresLongTransaction`](prometheus/alerts/infrastructure.yml#L413) | PostgreSQL transaction open &gt;1h | [Notes](incident-response.md#postgreslongtransaction) |
-| [`PostgresTempFiles`](prometheus/alerts/infrastructure.yml#L433) | PostgreSQL temp files &gt;1GB/h ({{ $labels.datname }}) | [Notes](incident-response.md#postgrestempfiles) |
-| [`PostgresWraparoundCritical`](prometheus/alerts/infrastructure.yml#L442) | PostgreSQL XID wraparound age critical ({{ $labels.datname }}) | [Notes](incident-response.md#postgreswraparoundcritical) |
-| [`PublicApiHostResolvesAgain`](prometheus/alerts/infrastructure.yml#L508) | The retired API host resolves again (api.profit-base.online) | — |
-| [`RedisAclDenials`](prometheus/alerts/infrastructure.yml#L147) | Redis is refusing authentication or commands under its ACL on redis-{{ $labels.redis }} ({{ $value \| printf "%.0f" }} in 5m) | [Notes](incident-response.md#redisacldenials) |
-| [`RedisAofWriteFailing`](prometheus/alerts/infrastructure.yml#L138) | Redis AOF writes are failing (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisaofwritefailing) |
-| [`RedisConnectionsRejected`](prometheus/alerts/infrastructure.yml#L395) | Redis rejected connections (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisconnectionsrejected) |
-| [`RedisDown`](prometheus/alerts/infrastructure.yml#L100) | Redis down: redis-{{ $labels.redis }} | [Notes](incident-response.md#postgresdown--redisdown) |
-| [`RedisEvictions`](prometheus/alerts/infrastructure.yml#L377) | Redis is evicting keys (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisevictions) |
-| [`RedisMemoryHigh`](prometheus/alerts/infrastructure.yml#L386) | Redis memory &gt;85% of maxmemory (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redismemoryhigh) |
-| [`RedisRdbSaveFailing`](prometheus/alerts/infrastructure.yml#L129) | Redis background save is failing (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisrdbsavefailing) |
-| [`RedisRdbStale`](prometheus/alerts/infrastructure.yml#L118) | Redis has unsaved changes and no RDB snapshot for over 1h (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisrdbstale) |
-| [`SelfSignedCertificateExpiring`](prometheus/alerts/infrastructure.yml#L181) | Self-signed certificate {{ $labels.path }} expires in &lt;90 days | [Notes](incident-response.md#selfsignedcertificateexpiring) |
-| [`SystemdUnitFailed`](prometheus/alerts/infrastructure.yml#L51) | systemd unit failed: {{ $labels.name }} | [Notes](incident-response.md#systemdunitfailed) |
+| [`EdgeClientProtocolRefused`](prometheus/alerts/infrastructure.yml#L33) | The edge refuses a client protocol it must serve: {{ $labels.instance }} ({{ $labels.job }}) | [Notes](incident-response.md#edgeclientprotocolrefused) |
+| [`EdgeEgressRefused`](prometheus/alerts/infrastructure.yml#L219) | The edge tried to reach something outside its upstreams | [Notes](incident-response.md#edgeegressrefused) |
+| [`EdgeFirewallMetricsStale`](prometheus/alerts/infrastructure.yml#L247) | Edge firewall metrics are stale | [Notes](incident-response.md#edgefirewallmetricsstale) |
+| [`EdgeFirewallNotLoaded`](prometheus/alerts/infrastructure.yml#L210) | Edge firewall chain {{ $labels.chain }} is not loaded | [Notes](incident-response.md#edgefirewallnotloaded) |
+| [`EdgeForceSslRedirectBroken`](prometheus/alerts/infrastructure.yml#L506) | HTTP→HTTPS redirect broken: {{ $labels.instance }} | [Notes](incident-response.md#edgeforcesslredirectbroken) |
+| [`EdgeHstsHeaderMissing`](prometheus/alerts/infrastructure.yml#L539) | HSTS header missing: {{ $labels.instance }} | [Notes](incident-response.md#edgehstsheadermissing) |
+| [`EdgeIpv6Unreachable`](prometheus/alerts/infrastructure.yml#L550) | Endpoint unreachable over IPv6: {{ $labels.instance }} | [Notes](incident-response.md#edgeipv6unreachable) |
+| [`EdgeLegacyTlsAccepted`](prometheus/alerts/infrastructure.yml#L44) | The edge completed a TLS 1.0/1.1 handshake: {{ $labels.instance }} | [Notes](incident-response.md#edgelegacytlsaccepted) |
+| [`EdgeMembersOnlyRedirectBroken`](prometheus/alerts/infrastructure.yml#L517) | Members-only redirect broken: {{ $labels.instance }} | [Notes](incident-response.md#edgemembersonlyredirectbroken) |
+| [`EdgePublicSurfaceNot200`](prometheus/alerts/infrastructure.yml#L528) | Public path no longer answers 200: {{ $labels.instance }} | [Notes](incident-response.md#edgepublicsurfacenot200) |
+| [`EdgeRedirectTargetForeign`](prometheus/alerts/infrastructure.yml#L227) | A socket outside the edge's egress limit holds a port 80/443 is redirected to | [Notes](incident-response.md#edgeredirecttargetforeign) |
+| [`HostClockDrift`](prometheus/alerts/infrastructure.yml#L360) | Host clock drift &gt;0.25s ({{ $labels.instance }}) | [Notes](incident-response.md#hostclockdrift) |
+| [`HostCpuHigh`](prometheus/alerts/infrastructure.yml#L342) | Host CPU &gt;90% ({{ $labels.instance }}) | [Notes](incident-response.md#hostcpuhigh--hostloadhigh) |
+| [`HostCpuPressure`](prometheus/alerts/infrastructure.yml#L315) | Host CPU pressure &gt;50% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorypressurestalled--hostcpupressure--hostiopressure) |
+| [`HostDiskCritical`](prometheus/alerts/infrastructure.yml#L53) | Disk &gt;90% on {{ $labels.mountpoint }} | [Notes](incident-response.md#hostdiskcritical--hostdiskwarning) |
+| [`HostDiskWarning`](prometheus/alerts/infrastructure.yml#L297) | Disk &gt;80% on {{ $labels.mountpoint }} | [Notes](incident-response.md#hostdiskcritical--hostdiskwarning) |
+| [`HostInodesCritical`](prometheus/alerts/infrastructure.yml#L62) | Inodes &gt;90% on {{ $labels.mountpoint }} | [Notes](incident-response.md#hostinodescritical) |
+| [`HostIoPressure`](prometheus/alerts/infrastructure.yml#L324) | Host I/O full-pressure &gt;30% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorypressurestalled--hostcpupressure--hostiopressure) |
+| [`HostLoadHigh`](prometheus/alerts/infrastructure.yml#L351) | Host load15 &gt;2x vCPU ({{ $labels.instance }}) | [Notes](incident-response.md#hostcpuhigh--hostloadhigh) |
+| [`HostMemoryLow`](prometheus/alerts/infrastructure.yml#L333) | Host MemAvailable &lt;10% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorylow) |
+| [`HostMemoryPressureStalled`](prometheus/alerts/infrastructure.yml#L306) | Host memory full-pressure &gt;10% ({{ $labels.instance }}) | [Notes](incident-response.md#hostmemorypressurestalled--hostcpupressure--hostiopressure) |
+| [`HostNetworkErrors`](prometheus/alerts/infrastructure.yml#L369) | Host NIC errors on {{ $labels.device }} ({{ $labels.instance }}) | [Notes](incident-response.md#hostnetworkerrors) |
+| [`HostRebootRequired`](prometheus/alerts/infrastructure.yml#L288) | Host reboot required to activate installed updates | [Notes](incident-response.md#hostrebootrequired) |
+| [`HostSecurityUpdatesFailing`](prometheus/alerts/infrastructure.yml#L268) | Unattended security updates failed on the host | [Notes](incident-response.md#hostsecurityupdatesfailing--hostsecurityupdatesstale) |
+| [`HostSecurityUpdatesStale`](prometheus/alerts/infrastructure.yml#L277) | Unattended security updates have not run | [Notes](incident-response.md#hostsecurityupdatesfailing--hostsecurityupdatesstale) |
+| [`PostgresCacheHitLow`](prometheus/alerts/infrastructure.yml#L477) | PostgreSQL cache hit ratio &lt;90% ({{ $labels.datname }}) | [Notes](incident-response.md#postgrescachehitlow) |
+| [`PostgresConnectionsCritical`](prometheus/alerts/infrastructure.yml#L129) | PostgreSQL connections &gt;80% ({{ $labels.database }}) | [Notes](incident-response.md#postgresconnectionscritical) |
+| [`PostgresDeadlocks`](prometheus/alerts/infrastructure.yml#L459) | PostgreSQL deadlocks detected ({{ $labels.datname }}) | [Notes](incident-response.md#postgresdeadlocks) |
+| [`PostgresDown`](prometheus/alerts/infrastructure.yml#L111) | PostgreSQL down: {{ $labels.database }} | [Notes](incident-response.md#postgresdown--redisdown) |
+| [`PostgresLongTransaction`](prometheus/alerts/infrastructure.yml#L468) | PostgreSQL transaction open &gt;1h | [Notes](incident-response.md#postgreslongtransaction) |
+| [`PostgresTempFiles`](prometheus/alerts/infrastructure.yml#L488) | PostgreSQL temp files &gt;1GB/h ({{ $labels.datname }}) | [Notes](incident-response.md#postgrestempfiles) |
+| [`PostgresWraparoundCritical`](prometheus/alerts/infrastructure.yml#L497) | PostgreSQL XID wraparound age critical ({{ $labels.datname }}) | [Notes](incident-response.md#postgreswraparoundcritical) |
+| [`PublicApiHostResolvesAgain`](prometheus/alerts/infrastructure.yml#L563) | The retired API host resolves again (api.profit-base.online) | — |
+| [`RedisAclDenials`](prometheus/alerts/infrastructure.yml#L167) | Redis is refusing authentication or commands under its ACL on redis-{{ $labels.redis }} ({{ $value \| printf "%.0f" }} in 5m) | [Notes](incident-response.md#redisacldenials) |
+| [`RedisAofWriteFailing`](prometheus/alerts/infrastructure.yml#L158) | Redis AOF writes are failing (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisaofwritefailing) |
+| [`RedisConnectionsRejected`](prometheus/alerts/infrastructure.yml#L450) | Redis rejected connections (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisconnectionsrejected) |
+| [`RedisDown`](prometheus/alerts/infrastructure.yml#L120) | Redis down: redis-{{ $labels.redis }} | [Notes](incident-response.md#postgresdown--redisdown) |
+| [`RedisEvictions`](prometheus/alerts/infrastructure.yml#L432) | Redis is evicting keys (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisevictions) |
+| [`RedisMemoryHigh`](prometheus/alerts/infrastructure.yml#L441) | Redis memory &gt;85% of maxmemory (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redismemoryhigh) |
+| [`RedisRdbSaveFailing`](prometheus/alerts/infrastructure.yml#L149) | Redis background save is failing (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisrdbsavefailing) |
+| [`RedisRdbStale`](prometheus/alerts/infrastructure.yml#L138) | Redis has unsaved changes and no RDB snapshot for over 1h (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisrdbstale) |
+| [`SelfSignedCertificateExpiring`](prometheus/alerts/infrastructure.yml#L201) | Self-signed certificate {{ $labels.path }} expires in &lt;90 days | [Notes](incident-response.md#selfsignedcertificateexpiring) |
+| [`SystemdUnitFailed`](prometheus/alerts/infrastructure.yml#L71) | systemd unit failed: {{ $labels.name }} | [Notes](incident-response.md#systemdunitfailed) |
 | [`TargetDown`](prometheus/alerts/infrastructure.yml#L4) | Scrape target down: {{ $labels.job }} | [Notes](incident-response.md#targetdown) |
 
 ## [prometheus/alerts/meta.yml](prometheus/alerts/meta.yml)
@@ -301,19 +307,20 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 
 | Alert | Summary | Recovery |
 | --- | --- | --- |
-| [`AcmeRenewalFailing`](loki/rules/fake/basetool-log-alerts.yml#L133) | ACME certificate renewal is failing | [Notes](incident-response.md#acmerenewalfailing) |
-| [`AuditdSshTamper`](loki/rules/fake/basetool-log-alerts.yml#L142) | SSH config / authorized\_keys modified (auditd) | [Notes](incident-response.md#auditdsshtamper) |
-| [`EdgeRateLimitSpike`](loki/rules/fake/basetool-log-alerts.yml#L124) | Edge rate limiter engaged | [Notes](incident-response.md#edgeservererrorspike--edgeratelimitspike) |
-| [`EdgeServerErrorSpike`](loki/rules/fake/basetool-log-alerts.yml#L115) | Edge 5xx spike | [Notes](incident-response.md#edgeservererrorspike--edgeratelimitspike) |
-| [`FrontendKeycloakBackchannelFailing`](loki/rules/fake/basetool-log-alerts.yml#L70) | Frontend-&gt;Keycloak token backchannel failing (PrematureClose) | — |
-| [`HealthContributorHanging`](loki/rules/fake/basetool-log-alerts.yml#L79) | Slow/hanging health contributor ({{ $labels.app }}) | [Notes](incident-response.md#healthcontributorhanging) |
+| [`AcmeRenewalFailing`](loki/rules/fake/basetool-log-alerts.yml#L142) | ACME certificate renewal is failing | [Notes](incident-response.md#acmerenewalfailing) |
+| [`AuditdSshTamper`](loki/rules/fake/basetool-log-alerts.yml#L151) | SSH config / authorized\_keys modified (auditd) | [Notes](incident-response.md#auditdsshtamper) |
+| [`EdgeRateLimitSpike`](loki/rules/fake/basetool-log-alerts.yml#L133) | Edge rate limiter engaged | [Notes](incident-response.md#edgeservererrorspike--edgeratelimitspike) |
+| [`EdgeServerErrorSpike`](loki/rules/fake/basetool-log-alerts.yml#L124) | Edge 5xx spike | [Notes](incident-response.md#edgeservererrorspike--edgeratelimitspike) |
+| [`FrontendKeycloakBackchannelFailing`](loki/rules/fake/basetool-log-alerts.yml#L79) | Frontend-&gt;Keycloak token backchannel failing (PrematureClose) | — |
+| [`HealthContributorHanging`](loki/rules/fake/basetool-log-alerts.yml#L88) | Slow/hanging health contributor ({{ $labels.app }}) | [Notes](incident-response.md#healthcontributorhanging) |
+| [`InternalClientCertificateRefused`](loki/rules/fake/basetool-log-alerts.yml#L70) | A port of {{ $labels.app }} refused a client certificate of the internal CA | [Notes](incident-response.md#internalclientcertificaterefused) |
 | [`JvmNativeThreadExhaustion`](loki/rules/fake/basetool-log-alerts.yml#L23) | JVM native-thread exhaustion in a container ({{ $labels.app }}) | [Notes](incident-response.md#jvmnativethreadexhaustion) |
 | [`JvmStartupCacheRejected`](loki/rules/fake/basetool-log-alerts.yml#L34) | A JVM started without its image's startup cache ({{ $labels.app }}) | [Notes](incident-response.md#jvmstartupcacherejected) |
 | [`KeycloakAccountExistenceProbeFailing`](loki/rules/fake/basetool-log-alerts.yml#L61) | Keycloak's Discord account-existence precheck could not reach the backend; it failed open | [Notes](incident-response.md#keycloakaccountexistenceprobefailing) |
-| [`KeycloakBackendTruststoreUnreadable`](loki/rules/fake/basetool-log-alerts.yml#L52) | Keycloak could not load the backend truststore; the Discord account-existence precheck fails open | [Notes](incident-response.md#keycloakbackendtruststoreunreadable) |
+| [`KeycloakBackendTruststoreUnreadable`](loki/rules/fake/basetool-log-alerts.yml#L52) | Keycloak could not load the backend truststore or its client keystore; the Discord account-existence precheck fails open | [Notes](incident-response.md#keycloakbackendtruststoreunreadable) |
 | [`KeycloakErrorRateHigh`](loki/rules/fake/basetool-log-alerts.yml#L43) | Keycloak ERROR-level log rate elevated | [Notes](incident-response.md#keycloakloginerrorspike--keycloakerrorratehigh--keycloakeventmetricsabsent) |
 | [`PostgresFatalOrPanic`](loki/rules/fake/basetool-log-alerts.yml#L13) | PostgreSQL FATAL/PANIC in logs | [Notes](incident-response.md#postgresfatalorpanic) |
-| [`SshFailedAuthSpike`](loki/rules/fake/basetool-log-alerts.yml#L88) | SSH failed-auth spike | [Notes](incident-response.md#sshfailedauthspike) |
+| [`SshFailedAuthSpike`](loki/rules/fake/basetool-log-alerts.yml#L97) | SSH failed-auth spike | [Notes](incident-response.md#sshfailedauthspike) |
 | [`SshPasswordLoginOnKeyOnlyHost`](loki/rules/fake/basetool-log-alerts.yml#L4) | Successful password/keyboard-interactive SSH login on a key-only host | [Notes](incident-response.md#sshpasswordloginonkeyonlyhost) |
-| [`SshRootLoginAccepted`](loki/rules/fake/basetool-log-alerts.yml#L97) | Successful SSH root login | [Notes](incident-response.md#sshrootloginaccepted) |
-| [`SudoAuthFailure`](loki/rules/fake/basetool-log-alerts.yml#L106) | sudo authentication failure on the host | [Notes](incident-response.md#sudoauthfailure) |
+| [`SshRootLoginAccepted`](loki/rules/fake/basetool-log-alerts.yml#L106) | Successful SSH root login | [Notes](incident-response.md#sshrootloginaccepted) |
+| [`SudoAuthFailure`](loki/rules/fake/basetool-log-alerts.yml#L115) | sudo authentication failure on the host | [Notes](incident-response.md#sudoauthfailure) |

@@ -18,6 +18,7 @@ COPY keycloak-spi/build.gradle.kts keycloak-spi/build-settings.properties keyclo
 COPY test-support/build.gradle.kts test-support/build-settings.properties test-support/
 COPY logging-support/build.gradle.kts logging-support/build-settings.properties logging-support/
 COPY technical-support/build.gradle.kts technical-support/build-settings.properties technical-support/
+COPY tls-support/build.gradle.kts tls-support/build-settings.properties tls-support/
 
 RUN case "$MODULE" in \
         backend|frontend|ingest) ;; \
@@ -28,6 +29,7 @@ RUN case "$MODULE" in \
 COPY ${MODULE}/src/main/ ${MODULE}/src/main/
 COPY logging-support/src/main/ logging-support/src/main/
 COPY technical-support/src/main/ technical-support/src/main/
+COPY tls-support/src/main/ tls-support/src/main/
 COPY frontend/oss-bundled-components.json frontend/oss-bundled-components.json
 COPY backend/src/main/resources/api/openapi.json backend/src/main/resources/api/openapi.json
 
@@ -66,6 +68,12 @@ COPY --from=build --chown=10001:10001 /app/extracted/dependencies/ ./
 COPY --from=build --chown=10001:10001 /app/extracted/spring-boot-loader/ ./
 COPY --from=build --chown=10001:10001 /app/extracted/snapshot-dependencies/ ./
 COPY --from=build --chown=10001:10001 /app/extracted/application/ ./
+COPY --chmod=555 docker/app/healthcheck.sh /app/healthcheck
+
+RUN set -eu; \
+    set -- /app/lib/tls-support-*.jar; \
+    [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected exactly one /app/lib/tls-support-*.jar, got $#: '$*'" >&2; exit 1; }; \
+    ln -s "$1" /app/tls-support.jar
 
 ARG MODULE
 RUN set -eu; \
@@ -137,17 +145,17 @@ ENTRYPOINT ["java", "-XX:AOTCache=/app/app.aot", "-jar", "/app/app.jar"]
 FROM runtime AS runtime-backend
 EXPOSE 11261
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=5s --retries=3 \
-    CMD ["sh", "-c", "wget -q --no-check-certificate -O /dev/null https://localhost:11261/actuator/health/readiness || exit 1"]
+    CMD ["/app/healthcheck", "https://localhost:11261/actuator/health/readiness"]
 
 FROM runtime AS runtime-frontend
 EXPOSE 18081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=5s --retries=3 \
-    CMD ["sh", "-c", "wget -q --no-check-certificate -O /dev/null https://localhost:18081/actuator/health/readiness || exit 1"]
+    CMD ["/app/healthcheck", "https://localhost:18081/actuator/health/readiness"]
 
 FROM runtime AS runtime-ingest
 EXPOSE 11262
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
-    CMD ["sh", "-c", "wget -q --no-check-certificate -O /dev/null https://localhost:11262/actuator/health/readiness || exit 1"]
+    CMD ["/app/healthcheck", "https://localhost:11262/actuator/health/readiness"]
 
 # hadolint ignore=DL3006
 FROM runtime-${MODULE}

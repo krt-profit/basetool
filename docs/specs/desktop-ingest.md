@@ -167,15 +167,18 @@ internet-unreachable — the gateway reaches it over the internal network only.
   (`docker/edge/conf.d/30-ingest.conf.template`: `proxy_pass https://ingest:11262`, upstream
   certificate **verified** against the upstream CA via `include/upstream-tls.conf`,
   `proxy_ssl_name ingest`). The shared `SERVER_SSL_KEY_STORE` env vars feed **both** the server
-  connector and the `backend-trust` truststore. The container healthcheck (the image `HEALTHCHECK`
-  and the Quadlet `HealthCmd` in `quadlet/systemd/ingest.container`) probes
-  `https://localhost:11272/actuator/health/readiness` on the management port, skipping cert
-  verification. The connector scheme and the edge's upstream scheme must stay aligned — a mismatch
+  connector and the `backend-trust` truststore. The container healthcheck (the Quadlet `HealthCmd`
+  in `quadlet/systemd/ingest.container`; the image `HEALTHCHECK` probes the app port of a dev-profile
+  container) runs the Java TLS probe `/app/healthcheck` against
+  `https://localhost:11272/actuator/health/readiness` on the management port: it verifies the
+  server against the keystore's CA and presents the gateway's own certificate (REQ-SEC-093). The
+  connector scheme and the edge's upstream scheme must stay aligned — a mismatch
   makes the proxy return a bare 400.
 - [x] The relay and the gateway's token grant are blocking `RestClient` calls on the JDK HTTP client
   (`RestClientConfig`, ADR-0204, 2026-09-22) — the module carries no WebFlux, no Reactor Netty and
   no `resilience4j-reactor`. The exchange relay: 5 s connect, 30 s read, response body capped at
-  `app.ingest.max-payload-bytes`, HTTP/1.1, the `exchange` circuit breaker applied with
+  `app.ingest.max-payload-bytes`, HTTP/2 over TLS 1.3 with the gateway's own client certificate
+  (REQ-SEC-093; HTTP/1.1 only to a cleartext URL), the `exchange` circuit breaker applied with
   `executeSupplier` and a bulkhead for large change sets (REQ-XCH-023). Token grant: 5 s connect, read bounded
   by the smaller of 10 s and `app.ingest.service-account.timeout-millis`. TLS trust: outside
   `dev`/`test` the `backend-trust` bundle (`INTERNAL_TLS_TRUSTSTORE`) is the relay's only anchor,

@@ -18,26 +18,57 @@ spring:
       port: 6379
       username: ${REDIS_USERNAME:}
       password: ${REDIS_PASSWORD}
+      ssl:
+        bundle: redis-trust
   ssl:
     bundle:
       jks:
         backend-trust:
-          truststore:
+          keystore: &internal-keystore
+            location: ${SERVER_SSL_KEY_STORE:classpath:keystore.p12}
+            password: ${SERVER_SSL_KEY_STORE_PASSWORD}
+            type: PKCS12
+          key: &internal-key
+            alias: basetool
+          truststore: &internal-truststore
             location: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
             password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
             type: PKCS12
+        redis-trust:
+          keystore: *internal-keystore
+          key: *internal-key
+          truststore: *internal-truststore
+          options:
+            enabled-protocols: TLSv1.3
         keycloak-trust:
-          truststore:
-            location: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
-            password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
-            type: PKCS12
+          keystore: *internal-keystore
+          key: *internal-key
+          truststore: *internal-truststore
+        monitoring-client:
+          keystore: *internal-keystore
+          key: *internal-key
+          truststore: *internal-truststore
+          options:
+            enabled-protocols: TLSv1.3
 
 spring.thymeleaf.cache: true
 
 server:
   shutdown: graceful
+  ssl:
+    enabled-protocols: TLSv1.3
+    client-auth: need
+    trust-store: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
+    trust-store-password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
+    trust-store-type: PKCS12
 
 management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          ssl:
+            bundle: monitoring-client
   server:
     port: 18091
     ssl:
@@ -46,6 +77,11 @@ management:
       key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD}
       key-store-type: PKCS12
       key-alias: basetool
+      enabled-protocols: TLSv1.3
+      client-auth: need
+      trust-store: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
+      trust-store-password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
+      trust-store-type: PKCS12
   endpoint:
     loggers:
       access: read-only
@@ -58,6 +94,7 @@ app:
     port: 6379
     username: ${REDIS_SHARED_USERNAME:}
     password: ${REDIS_SHARED_PASSWORD}
+    ssl-bundle: redis-trust
   logging:
     structured-enabled: true
   client-ip:

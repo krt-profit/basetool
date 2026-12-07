@@ -1,0 +1,6 @@
+# The health probe's client: Alertmanager's own leaf over TLS 1.3 to its own listener.
+tls_config:
+  ca_file: /etc/tls/ca.crt
+  cert_file: /etc/tls/tls.crt
+  key_file: /etc/tls/tls.key
+  min_version: TLS13

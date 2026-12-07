@@ -37,6 +37,7 @@ import org.springframework.validation.annotation.Validated;
  * @param username the ACL user the frontend authenticates as; blank means Redis's {@code default}
  *     user
  * @param password the password of that user; blank means none
+ * @param sslBundle the SSL bundle of a TLS connection (REQ-SEC-093); blank means plaintext
  */
 @Validated
 @ConfigurationProperties(prefix = "app.shared-redis")
@@ -44,16 +45,25 @@ public record SharedRedisProperties(
     @NotBlank String host,
     @Min(1) @Max(65_535) int port,
     @Nullable String username,
-    @Nullable String password) {
+    @Nullable String password,
+    @Nullable String sslBundle) {
 
   /**
    * Describes the connection without its password, so a logged or bound-and-reported instance never
    * carries the secret.
    *
-   * @return the host, port and user
+   * @return the host, port, user and SSL bundle
    */
   @Override
   public @NotNull String toString() {
-    return "SharedRedisProperties[host=" + host + ", port=" + port + ", username=" + username + "]";
+    return "SharedRedisProperties[host="
+        + host
+        + ", port="
+        + port
+        + ", username="
+        + username
+        + ", sslBundle="
+        + sslBundle
+        + "]";
   }
 }

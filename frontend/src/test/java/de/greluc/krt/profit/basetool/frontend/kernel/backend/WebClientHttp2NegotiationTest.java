@@ -45,8 +45,8 @@ import reactor.netty.http.HttpProtocol;
 import reactor.netty.http.server.HttpServer;
 
 /**
- * Verifies over a real TLS handshake that the frontend's backend client negotiates HTTP/2 via ALPN
- * (ADR-0161), using the committed test TLS material (ADR-0139).
+ * Verifies over a real TLS handshake that the frontend's backend clients negotiate HTTP/2 via ALPN
+ * over TLS 1.3 (ADR-0161, ADR-0439), using the committed test TLS material (ADR-0139).
  */
 @SpringBootTest
 class WebClientHttp2NegotiationTest {
@@ -54,7 +54,7 @@ class WebClientHttp2NegotiationTest {
   /** The request/response client — the hop §8.1 is about. */
   @Autowired private WebClient liveSyncAuthWebClient;
 
-  /** The SSE relay's client, which must stay on HTTP/1.1. */
+  /** The SSE relay's client, which multiplexes its streams over HTTP/2 like the API client. */
   @Autowired private WebClient sseWebClient;
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
@@ -72,6 +72,9 @@ class WebClientHttp2NegotiationTest {
 
   /** The ALPN protocol the server saw on the connection that carried the last request. */
   private static final AtomicReference<String> negotiated = new AtomicReference<>("none");
+
+  /** The TLS version the server saw on the connection that carried the last request. */
+  private static final AtomicReference<String> tlsVersion = new AtomicReference<>("none");
 
   /**
    * The distinct peer addresses the server saw, which counts the TCP connections opened on both
@@ -94,6 +97,7 @@ class WebClientHttp2NegotiationTest {
   @BeforeEach
   void resetObservations() {
     negotiated.set("none");
+    tlsVersion.set("none");
     peers.clear();
   }
 
@@ -134,6 +138,7 @@ class WebClientHttp2NegotiationTest {
         .handle((request, response) -> {
           request.withConnection(connection -> {
             negotiated.set(WebClientTestSupport.applicationProtocol(connection.channel()));
+            tlsVersion.set(WebClientTestSupport.tlsProtocol(connection.channel()));
             peers.add(connection.channel().remoteAddress());
           });
           Mono<String> body = Mono.just("ok");
@@ -146,19 +151,21 @@ class WebClientHttp2NegotiationTest {
   }
 
   @Test
-  @DisplayName("the request/response client negotiates HTTP/2")
+  @DisplayName("the request/response client negotiates HTTP/2 over TLS 1.3")
   void requestClientNegotiatesHttp2() {
     assertThat(get(liveSyncAuthWebClient)).isEqualTo("ok");
 
     assertThat(negotiated.get()).isEqualTo("h2");
+    assertThat(tlsVersion.get()).isEqualTo("TLSv1.3");
   }
 
   @Test
-  @DisplayName("the SSE relay stays on HTTP/1.1, and that is a decision rather than an oversight")
-  void streamingClientStaysOnHttp11() {
+  @DisplayName("the SSE relay negotiates HTTP/2 over TLS 1.3 as well")
+  void streamingClientNegotiatesHttp2() {
     assertThat(get(sseWebClient)).isEqualTo("ok");
 
-    assertThat(negotiated.get()).isNotEqualTo("h2");
+    assertThat(negotiated.get()).isEqualTo("h2");
+    assertThat(tlsVersion.get()).isEqualTo("TLSv1.3");
   }
 
   @Test
@@ -173,14 +180,16 @@ class WebClientHttp2NegotiationTest {
   }
 
   @Test
-  @DisplayName("the same load on HTTP/1.1 needs a socket per call, which is the cost being removed")
-  void theHttp11PathStillNeedsAConnectionPerCall() {
+  @DisplayName("forty concurrent SSE streams share one connection")
+  void concurrentStreamsShareOneConnection() {
     fire(sseWebClient);
 
-    assertThat(negotiated.get()).isNotEqualTo("h2");
+    assertThat(negotiated.get()).isEqualTo("h2");
     assertThat(peers)
-        .as("HTTP/1.1 carries one call per socket while it is in flight")
-        .hasSizeGreaterThan(8);
+        .as(
+            "40 overlapping streams at %s per connection",
+            WebClientConfig.SSE_STREAMS_PER_CONNECTION)
+        .hasSize(1);
   }
 
   /**

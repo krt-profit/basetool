@@ -59,6 +59,28 @@
     - basetool_host_enable_psi | bool
     - ansible_facts.cmdline.psi is not defined
 
+- name: Make room for the host exporters' web configuration
+  ansible.builtin.file:
+    path: "{{ basetool_host_monitoring_web_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Serve the host exporters over mutual TLS with their own leaves
+  ansible.builtin.template:
+    src: exporter-web.yml.j2
+    dest: "{{ basetool_host_monitoring_web_dir }}/{{ item }}.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - node-exporter
+    - podman-exporter
+  notify:
+    - Restart node_exporter
+    - Restart the podman exporter
+
 - name: Configure node_exporter
   ansible.builtin.copy:
     dest: /etc/default/prometheus-node-exporter
@@ -164,6 +186,17 @@
   ansible.builtin.template:
     src: alloy-log-sources.conf.j2
     dest: /etc/systemd/system/alloy.service.d/10-log-sources.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd for the observability units
+    - Restart alloy
+
+- name: Give the host service its leaf, key and CA where config.alloy reads them
+  ansible.builtin.template:
+    src: alloy-tls.conf.j2
+    dest: /etc/systemd/system/alloy.service.d/15-tls.conf
     owner: root
     group: root
     mode: "0644"
@@ -313,6 +346,16 @@
     daemon_reload: true
   when: not ansible_check_mode
 
+- name: Give the podman exporter its options, the TLS web configuration among them
+  ansible.builtin.copy:
+    dest: "~{{ basetool_host_service_user }}/.config/prometheus-podman-exporter"
+    owner: "{{ basetool_host_service_user }}"
+    group: "{{ basetool_host_service_group }}"
+    mode: "0644"
+    content: |
+      PODMAN_EXPORTER_OPTS="{{ basetool_host_podman_exporter_opts | join(' ') }}"
+  notify: Restart the podman exporter
+
 - name: Let the service user's systemd instance run the podman exporter
   ansible.builtin.systemd_service:
     name: "{{ item }}"
@@ -355,6 +398,18 @@
     - src: basetool-cert-expiry.timer
       dest: /etc/systemd/system/basetool-cert-expiry.timer
       mode: "0644"
+    - src: textfile_metrics.py
+      dest: "{{ basetool_host_release_dir }}/scripts/textfile_metrics.py"
+      mode: "0644"
+    - src: edge-firewall-metrics.py
+      dest: "{{ basetool_host_release_dir }}/scripts/edge-firewall-metrics.py"
+      mode: "0755"
+    - src: basetool-edge-firewall-metrics.service
+      dest: /etc/systemd/system/basetool-edge-firewall-metrics.service
+      mode: "0644"
+    - src: basetool-edge-firewall-metrics.timer
+      dest: /etc/systemd/system/basetool-edge-firewall-metrics.timer
+      mode: "0644"
   notify: Reload systemd for the observability units
   register: basetool_host_collectors
 
@@ -369,6 +424,7 @@
   loop:
     - basetool-container-metrics.service
     - basetool-cert-expiry.service
+    - basetool-edge-firewall-metrics.service
   when: not ansible_check_mode
 
 - name: Start the metric timers
@@ -380,6 +436,7 @@
   loop:
     - basetool-container-metrics.timer
     - basetool-cert-expiry.timer
+    - basetool-edge-firewall-metrics.timer
   when: not ansible_check_mode
 
 - name: Ask whether the certificate collector has ever written
@@ -389,7 +446,7 @@
 
 - name: Ask whether there is anything for it to read
   ansible.builtin.find:
-    paths: "{{ basetool_host_config_dir }}/monitoring/certs"
+    paths: "{{ basetool_host_internal_tls_dir }}"
     patterns: "*.crt,*.pem,*.cer"
     file_type: file
   register: basetool_host_cert_files
@@ -414,7 +471,7 @@
   ansible.builtin.debug:
     msg: >-
       {{ (basetool_host_cert_metrics.content | b64decode).splitlines() | select('match', 'basetool_certificate_expiry_timestamp_seconds') | list | length }}
-      certificate file(s) under {{ basetool_host_config_dir }}/monitoring/certs are now watched for
+      certificate file(s) under {{ basetool_host_internal_tls_dir }} are now watched for
       expiry -- CertificateFileExpiringSoon at 14 days, SelfSignedCertificateExpiring at 90.
   when:
     - not ansible_check_mode
@@ -423,12 +480,11 @@
 - name: Say so loudly when there was nothing to read
   ansible.builtin.debug:
     msg: >-
-      No certificate metrics were written: {{ basetool_host_config_dir }}/monitoring/certs holds
+      No certificate metrics were written: {{ basetool_host_internal_tls_dir }} holds
       {{ basetool_host_cert_files.matched | default(0) }} readable *.crt / *.pem / *.cer, so
       CertificateFileExpiringSoon and SelfSignedCertificateExpiring have no input on this host and
-      CertificateMetricsStale is what will say so. On a host that has not cut over yet this is the
-      expected state -- basetool-ca.crt is re-exported from the keystore, which arrives with the
-      restore. Cutover step 0.6c is where it stops being expected.
+      CertificateMetricsStale is what will say so. That is expected only until the internal TLS
+      material, minted on the owner's workstation, is installed (docs/deployment.md, Internal TLS).
   when:
     - not ansible_check_mode
     - basetool_host_cert_metrics.content is not defined
@@ -438,9 +494,9 @@
     msg: >-
       Host-side monitoring: node_exporter on {{ basetool_host_node_exporter_listen }} (systemd +
       textfile collectors), prometheus-podman-exporter on {{ basetool_host_podman_exporter_listen }}
-      as a user unit of {{ basetool_host_service_user }}, and basetool-container-metrics.timer (every 30s)
-      plus basetool-cert-expiry.timer (daily 03:40) writing
-      {{ basetool_host_textfile_dir }}. alloy is ENABLED but NOT started -- its
+      as a user unit of {{ basetool_host_service_user }}, and basetool-container-metrics.timer (every 30s),
+      basetool-edge-firewall-metrics.timer (every 60s) and basetool-cert-expiry.timer (daily 03:40)
+      writing {{ basetool_host_textfile_dir }}. alloy is ENABLED but NOT started -- its
       configuration arrives with the first config bundle. The containerised monitoring services
       reach these over host.containers.internal, verified 2026-09-18; the host firewall keeps both
       ports off the network, also verified.

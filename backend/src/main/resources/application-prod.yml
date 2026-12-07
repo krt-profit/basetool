@@ -9,6 +9,15 @@ spring:
       connection-timeout: 5000
       idle-timeout: 600000
       max-lifetime: 1800000
+      # pgjdbc driver properties; the server's ssl_min_protocol_version holds TLS 1.3, and its
+      # clientcert=verify-full matches the client leaf's CN to the role (REQ-SEC-093). pgjdbc reads
+      # a PEM key as RSA unless told otherwise, and refuses one that is not 0600, or 0640 root-owned.
+      data-source-properties:
+        sslmode: verify-full
+        sslrootcert: ${INTERNAL_TLS_CA_FILE:/run/secrets/internal-ca.crt}
+        sslcert: ${INTERNAL_TLS_DB_CLIENT_CERT:/run/secrets/db-client.crt}
+        sslkey: ${INTERNAL_TLS_DB_CLIENT_KEY:/run/secrets/db-client.key}
+        pemKeyAlgorithm: EC
   jpa:
     hibernate:
       ddl-auto: validate
@@ -26,18 +35,52 @@ spring:
     bundle:
       jks:
         keycloak-trust:
-          truststore:
+          keystore: &internal-keystore
+            location: ${SERVER_SSL_KEY_STORE:classpath:keystore.p12}
+            password: ${SERVER_SSL_KEY_STORE_PASSWORD}
+            type: PKCS12
+          key: &internal-key
+            alias: basetool
+          truststore: &internal-truststore
             location: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
             password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
             type: PKCS12
+        redis-trust:
+          keystore: *internal-keystore
+          key: *internal-key
+          truststore: *internal-truststore
+          options:
+            enabled-protocols: TLSv1.3
+        monitoring-client:
+          keystore: *internal-keystore
+          key: *internal-key
+          truststore: *internal-truststore
+          options:
+            enabled-protocols: TLSv1.3
+  data:
+    redis:
+      ssl:
+        bundle: redis-trust
 server:
   shutdown: graceful
+  ssl:
+    enabled-protocols: TLSv1.3
+    client-auth: need
+    trust-store: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
+    trust-store-password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
+    trust-store-type: PKCS12
 
 springdoc:
   api-docs:
     enabled: false
 
 management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          ssl:
+            bundle: monitoring-client
   server:
     port: 11271
     ssl:
@@ -46,6 +89,11 @@ management:
       key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD}
       key-store-type: PKCS12
       key-alias: basetool
+      enabled-protocols: TLSv1.3
+      client-auth: need
+      trust-store: ${INTERNAL_TLS_TRUSTSTORE:${SERVER_SSL_KEY_STORE:classpath:keystore.p12}}
+      trust-store-password: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD}}
+      trust-store-type: PKCS12
   health:
     redis:
       enabled: ${MANAGEMENT_HEALTH_REDIS_ENABLED:true}

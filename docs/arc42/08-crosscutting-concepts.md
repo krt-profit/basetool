@@ -68,12 +68,15 @@ Related access controls include the following.
   passwords, and the E2E stack runs against it. Production completed the rollout on 2026-09-25.
   The sessions have a Redis of their own that only the frontend reaches, so the internet-facing
   gateway shares no process with a session token (REQ-SEC-089, ADR-0388).
-- **Internal TLS: one leaf per service, one CA, the name checked** — a private CA whose key is
-  destroyed at mint time signs a leaf for backend, frontend, ingest and Keycloak; clients pin the
-  CA and verify the hostname (REQ-SEC-070, ADR-0211). Shipped inert behind
-  `INTERNAL_TLS_VERIFY_HOSTNAME` and fallback mounts; the committed test material already has the
-  shape (ADR-0139 amendment 1). Production completed the rollout on 2026-09-25: each service on
-  its own leaf since v1.12.0, every anchor the CA alone since step 4 the same evening.
+- **Internal TLS: mutual TLS 1.3 everywhere, one leaf per process, the caller named** — a private
+  CA that exists only while a mint runs on the owner's workstation signs a one-year ECDSA P-384 leaf
+  for every application, database, Redis instance, monitoring process and the edge. Every internal
+  connection is TLS 1.3 with both ends authenticated, HTTP/2 on every internal HTTP hop, and each
+  server admits only the services that call it where it can check a name: PostgreSQL by the role in
+  the certificate's CN, Prometheus and the exporters by `client_allowed_sans`, the applications by a
+  service allow-list in the TLS handshake (`tls-support`). Clients verify the server's name
+  (REQ-SEC-070, REQ-SEC-093, ADR-0211, ADR-0439). The exceptions — WebSockets on HTTP/1.1, Grafana
+  without client-certificate checks, Loki and redis_exporter on HTTP/1.1 — are listed in ADR-0439.
 - **Forwarded headers are one family, and the edge writes all of it** — the edge sends
   `X-Forwarded-Host`, `-Proto` and `-For` from what it derived itself and drops a client's
   `X-Forwarded-Port`, `-Prefix`, `-Ssl` and `Forwarded` (REQ-SEC-091, ADR-0426); only that family is

@@ -10,6 +10,16 @@ x-db-backend-extensions-init: &db-backend-extensions-init ./docker/postgres/init
 
 x-db-backend-runtime-role-init: &db-backend-runtime-role-init ./docker/postgres/initdb/30-backend-runtime-role.sql:/docker-entrypoint-initdb.d/30-backend-runtime-role.sql:ro
 
+x-db-tls-entrypoint: &db-tls-entrypoint ./docker/postgres/tls-entrypoint.sh:/usr/local/bin/basetool-tls-entrypoint.sh:ro
+
+x-db-tls-hba: &db-tls-hba ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+
+x-redis-tls-entrypoint: &redis-tls-entrypoint ./docker/redis/tls-entrypoint.sh:/usr/local/bin/basetool-tls-entrypoint.sh:ro
+
+x-internal-ca: &internal-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/run/secrets/internal-ca.crt:ro
+
+x-server-ca: &server-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/run/secrets/tls/ca.crt:ro
+
 x-db-backend: &db-backend-template
   image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
   restart: unless-stopped
@@ -58,11 +68,6 @@ x-db-backend: &db-backend-template
         memory: 1536M
         cpus: '4.0'
         pids: 512
-  volumes:
-    - /var/lib/basetool/db-backend:/var/lib/postgresql/data
-    - *db-owner-init
-    - *db-backend-extensions-init
-    - *db-backend-runtime-role-init
 
 x-db-keycloak: &db-keycloak-template
   image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
@@ -106,9 +111,6 @@ x-db-keycloak: &db-keycloak-template
         memory: 512M
         cpus: '1.0'
         pids: 512
-  volumes:
-    - /var/lib/basetool/db-keycloak:/var/lib/postgresql/data
-    - *db-owner-init
 
 x-keycloak: &keycloak-template
   image: quay.io/keycloak/keycloak:26.8@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
@@ -154,7 +156,7 @@ x-keycloak: &keycloak-template
     KC_EVENT_METRICS_USER_EVENTS: ${KC_EVENT_METRICS_USER_EVENTS:-login,logout,register,code_to_token,refresh_token,identity_provider_login,identity_provider_first_login,identity_provider_post_login,oauth2_device_auth,oauth2_device_verify_user_code,oauth2_device_code_to_token}
     KC_EVENT_METRICS_USER_TAGS: ${KC_EVENT_METRICS_USER_TAGS:-realm,idp,clientId}
     KC_TRACING_ENABLED: ${KC_TRACING_ENABLED:-false}
-    KC_TRACING_ENDPOINT: ${KC_TRACING_ENDPOINT:-http://alloy:4317}
+    KC_TRACING_ENDPOINT: https://alloy:4317
   healthcheck:
     test:
       - CMD-SHELL
@@ -253,7 +255,7 @@ x-backend: &backend-template
     MONITORING_SCRAPE_USER: ${MONITORING_SCRAPE_USER:-}
     MONITORING_SCRAPE_PASSWORD: ${MONITORING_SCRAPE_PASSWORD:-}
     MONITORING_TRACING_ENABLED: ${MONITORING_TRACING_ENABLED:-false}
-    MONITORING_OTLP_ENDPOINT: ${MONITORING_OTLP_ENDPOINT:-http://alloy:4318/v1/traces}
+    MONITORING_OTLP_ENDPOINT: https://alloy:4318/v1/traces
     MONITORING_TRACING_SAMPLING_PROBABILITY: ${MONITORING_TRACING_SAMPLING_PROBABILITY:-1.0}
     SERVER_SSL_KEY_STORE: file:/run/secrets/keystore.p12
     SERVER_SSL_KEY_STORE_PASSWORD: ${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}
@@ -265,6 +267,9 @@ x-backend: &backend-template
     - ${BASETOOL_BACKEND_KEYSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/keystore.p12:ro
     - ${BASETOOL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/truststore.p12:ro
     - ${BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/internal-truststore.p12:ro
+    - *internal-ca
+    - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-backend-app.crt:/run/secrets/db-client.crt:ro
+    - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-backend-app.key:/run/secrets/db-client.key:ro
 
 x-backend-migrate: &backend-migrate-template
   image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-backend:${BASETOOL_VERSION:-stable}
@@ -364,7 +369,7 @@ x-frontend: &frontend-template
     MONITORING_SCRAPE_USER: ${MONITORING_SCRAPE_USER:-}
     MONITORING_SCRAPE_PASSWORD: ${MONITORING_SCRAPE_PASSWORD:-}
     MONITORING_TRACING_ENABLED: ${MONITORING_TRACING_ENABLED:-false}
-    MONITORING_OTLP_ENDPOINT: ${MONITORING_OTLP_ENDPOINT:-http://alloy:4318/v1/traces}
+    MONITORING_OTLP_ENDPOINT: https://alloy:4318/v1/traces
     MONITORING_TRACING_SAMPLING_PROBABILITY: ${MONITORING_TRACING_SAMPLING_PROBABILITY:-1.0}
     SERVER_SSL_KEY_STORE: file:/run/secrets/keystore.p12
     SERVER_SSL_KEY_STORE_PASSWORD: ${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}
@@ -392,7 +397,7 @@ x-ingest: &ingest-template
   deploy:
     resources:
       limits:
-        memory: 512M
+        memory: 576M
         cpus: '1.5'
         pids: 2048
   environment: &ingest-env
@@ -419,14 +424,15 @@ x-ingest: &ingest-template
     MONITORING_SCRAPE_USER: ${MONITORING_SCRAPE_USER:-}
     MONITORING_SCRAPE_PASSWORD: ${MONITORING_SCRAPE_PASSWORD:-}
     MONITORING_TRACING_ENABLED: ${MONITORING_TRACING_ENABLED:-false}
-    MONITORING_OTLP_ENDPOINT: ${MONITORING_OTLP_ENDPOINT:-http://alloy:4318/v1/traces}
+    MONITORING_OTLP_ENDPOINT: https://alloy:4318/v1/traces
     MONITORING_TRACING_SAMPLING_PROBABILITY: ${MONITORING_TRACING_SAMPLING_PROBABILITY:-1.0}
     SERVER_SSL_KEY_STORE: file:/run/secrets/keystore.p12
     SERVER_SSL_KEY_STORE_PASSWORD: ${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}
     INTERNAL_TLS_TRUSTSTORE: ${INTERNAL_TLS_TRUSTSTORE:-file:/run/secrets/internal-truststore.p12}
     INTERNAL_TLS_TRUSTSTORE_PASSWORD: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}}
     INTERNAL_TLS_VERIFY_HOSTNAME: ${INTERNAL_TLS_VERIFY_HOSTNAME:-true}
-    JAVA_TOOL_OPTIONS: -XX:+UseContainerSupport -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=60.0 -XX:InitialRAMPercentage=50.0 ${BASETOOL_EXTRA_JAVA_OPTS:-}
+    # Heap ceiling 307 MB and initial heap 256 MB of the 576M limit (sizing ledger, deployment-delivery.md).
+    JAVA_TOOL_OPTIONS: -XX:+UseContainerSupport -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=53.3 -XX:InitialRAMPercentage=44.4 ${BASETOOL_EXTRA_JAVA_OPTS:-}
   volumes:
     - ${BASETOOL_INGEST_KEYSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/keystore.p12:ro
     - ${BASETOOL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/truststore.p12:ro
@@ -438,7 +444,13 @@ services:
     <<: *redis-template
     profiles: ["prod"]
     container_name: redis-session
+    entrypoint: &redis-tls-command ["sh", "/usr/local/bin/basetool-tls-entrypoint.sh"]
     command: redis-server --save "60 1" --appendonly yes --appendfsync everysec --maxmemory 384mb --maxmemory-policy noeviction --notify-keyspace-events Egx --loglevel notice --aclfile /etc/redis/users.acl
+    healthcheck: &redis-tls-healthcheck
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /run/secrets/tls/ca.crt --cert /run/secrets/tls/server.crt --key /run/secrets/tls/server.key -h localhost ping 2>&1 | grep -q -e PONG -e NOAUTH"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     deploy: &redis-session-deploy
       resources:
         limits:
@@ -448,6 +460,10 @@ services:
     volumes:
       - /var/lib/basetool/redis:/data
       - ${BASETOOL_REDIS_SESSION_ACL_HOST_PATH:-/etc/basetool/redis/session-users.acl}:/etc/redis/users.acl:ro
+      - *redis-tls-entrypoint
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/redis-session.crt:/run/secrets/tls/server.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/redis-session.key:/run/secrets/tls/server.key:ro
+      - *server-ca
     networks:
       - net-redis-session
 
@@ -455,10 +471,16 @@ services:
     <<: *redis-template
     profiles: ["prod"]
     container_name: redis-shared
+    entrypoint: *redis-tls-command
     command: redis-server --save "60 1" --appendonly yes --appendfsync everysec --maxmemory 768mb --maxmemory-policy noeviction --loglevel notice --aclfile /etc/redis/users.acl
+    healthcheck: *redis-tls-healthcheck
     volumes:
       - /var/lib/basetool/redis-shared:/data
       - ${BASETOOL_REDIS_SHARED_ACL_HOST_PATH:-/etc/basetool/redis/shared-users.acl}:/etc/redis/users.acl:ro
+      - *redis-tls-entrypoint
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/redis-shared.crt:/run/secrets/tls/server.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/redis-shared.key:/run/secrets/tls/server.key:ro
+      - *server-ca
     networks:
       - net-redis-frontend
       - net-redis-ingest
@@ -501,6 +523,17 @@ services:
     <<: *db-backend-template
     profiles: ["prod"]
     container_name: db-backend
+    entrypoint: &db-tls-command ["sh", "/usr/local/bin/basetool-tls-entrypoint.sh"]
+    volumes:
+      - /var/lib/basetool/db-backend:/var/lib/postgresql/data
+      - *db-owner-init
+      - *db-backend-extensions-init
+      - *db-backend-runtime-role-init
+      - *db-tls-entrypoint
+      - *db-tls-hba
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-backend.crt:/run/secrets/tls/server.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-backend.key:/run/secrets/tls/server.key:ro
+      - *server-ca
     networks:
       - net-db-backend
 
@@ -523,6 +556,15 @@ services:
     <<: *db-keycloak-template
     profiles: ["prod"]
     container_name: db-keycloak
+    entrypoint: *db-tls-command
+    volumes:
+      - /var/lib/basetool/db-keycloak:/var/lib/postgresql/data
+      - *db-owner-init
+      - *db-tls-entrypoint
+      - *db-tls-hba
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-keycloak.crt:/run/secrets/tls/server.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-keycloak.key:/run/secrets/tls/server.key:ro
+      - *server-ca
     networks:
       - net-db-keycloak
 
@@ -550,25 +592,57 @@ services:
       --http-enabled=false
       --https-port=18443
       --https-key-store-file=/run/secrets/keystore.p12
-      --http-management-scheme=http
+      --https-protocols=TLSv1.3
+      --https-client-auth=required
+      --https-trust-store-file=/run/secrets/internal-truststore.p12
+      --db-tls-mode=verify-server
+      --db-tls-trust-store-file=/run/secrets/internal-ca.crt
       --log=console,file
       --log-file=/var/log/keycloak/keycloak.log
     environment:
       <<: *keycloak-environment
+      # The client leaf's CN is the role clientcert=verify-full checks; pgjdbc reads a PEM key as
+      # RSA unless told otherwise (REQ-SEC-093).
+      KC_DB_URL: jdbc:postgresql://db-keycloak:15433/${KC_POSTGRES_DB:?KC_POSTGRES_DB must be set in .env}?sslcert=/run/secrets/db-client.crt&sslkey=/run/secrets/db-client.key&pemKeyAlgorithm=EC
+      # Both listeners require a client certificate from the internal CA; the management interface
+      # inherits the HTTPS client-auth and trust settings (REQ-SEC-093).
+      KC_HTTPS_TRUST_STORE_PASSWORD: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}}
       KRT_BACKEND_TRUSTSTORE_PATH: /run/secrets/internal-truststore.p12
       KRT_BACKEND_TRUSTSTORE_PASSWORD: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}}
+      KRT_CLIENT_KEYSTORE_PATH: /run/secrets/keystore.p12
+      KRT_CLIENT_KEYSTORE_PASSWORD: ${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}
+    # The image has no TLS client, so the probe in the provider jar runs on the image's JVM and
+    # presents Keycloak's own leaf to the management interface (REQ-SEC-093).
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx32m -Xss512k
+          -cp /opt/keycloak/providers/keycloak-spi.jar
+          de.greluc.krt.profit.basetool.keycloak.spi.health.ManagementHealthProbe
+          https://localhost:9000/health/ready
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
     volumes:
       - ./keycloak-theme/krt-theme:/opt/keycloak/themes/krt-theme:ro
+      - ./docker/keycloak/quarkus.properties:/opt/keycloak/conf/quarkus.properties:ro
       - /opt/basetool/keycloak/providers:/opt/keycloak/providers:ro
       - /var/log/basetool/keycloak:/var/log/keycloak
       - ${BASETOOL_KEYCLOAK_KEYSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/keystore.p12:ro
       - ${BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/internal-truststore.p12:ro
+      - *internal-ca
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-keycloak-owner.crt:/run/secrets/db-client.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-keycloak-owner.key:/run/secrets/db-client.key:ro
+    # The edge reaches the HTTPS port on host loopback (ADR-0439).
+    ports:
+      - "127.0.0.1:18443:18443"
     depends_on:
       db-keycloak:
         condition: service_healthy
     networks:
       - net-db-keycloak
-      - net-proxy-keycloak
       - net-backend-keycloak
       - net-monitoring-scrape
 
@@ -585,9 +659,6 @@ services:
       net-db-keycloak:
         aliases:
           - keycloak
-      net-proxy-keycloak:
-        aliases:
-          - keycloak
       net-backend-keycloak:
         aliases:
           - keycloak
@@ -596,6 +667,10 @@ services:
     <<: *backend-migrate-template
     profiles: ["prod"]
     container_name: backend-migrate
+    volumes:
+      - *internal-ca
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-backend-owner.crt:/run/secrets/db-client.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/db-backend-owner.key:/run/secrets/db-client.key:ro
     depends_on:
       db-backend:
         condition: service_healthy
@@ -607,16 +682,7 @@ services:
     profiles: ["prod"]
     container_name: backend
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "--no-check-certificate",
-          "-O",
-          "/dev/null",
-          "https://localhost:11271/actuator/health/readiness",
-        ]
+      test: ["CMD", "/app/healthcheck", "https://localhost:11271/actuator/health/readiness"]
       interval: 30s
       timeout: 5s
       start_period: 90s
@@ -694,16 +760,7 @@ services:
     profiles: ["prod"]
     container_name: frontend
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "--no-check-certificate",
-          "-O",
-          "/dev/null",
-          "https://localhost:18091/actuator/health/readiness",
-        ]
+      test: ["CMD", "/app/healthcheck", "https://localhost:18091/actuator/health/readiness"]
       interval: 30s
       timeout: 5s
       start_period: 90s
@@ -716,9 +773,11 @@ services:
         condition: service_healthy
       redis-session:
         condition: service_healthy
+    # The edge reaches the HTTPS port on host loopback (ADR-0439).
+    ports:
+      - "127.0.0.1:18081:18081"
     networks:
       - net-backend-frontend
-      - net-proxy-frontend
       - net-backend-keycloak
       - net-redis-session
       - net-redis-frontend
@@ -752,9 +811,6 @@ services:
       net-backend-frontend:
         aliases:
           - frontend
-      net-proxy-frontend:
-        aliases:
-          - frontend
       net-backend-keycloak:
         aliases:
           - frontend
@@ -770,16 +826,7 @@ services:
     profiles: ["prod"]
     container_name: ingest
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "--no-check-certificate",
-          "-O",
-          "/dev/null",
-          "https://localhost:11272/actuator/health/readiness",
-        ]
+      test: ["CMD", "/app/healthcheck", "https://localhost:11272/actuator/health/readiness"]
       interval: 30s
       timeout: 5s
       start_period: 60s
@@ -790,8 +837,10 @@ services:
         condition: service_healthy
       redis-shared:
         condition: service_healthy
+    # The edge reaches the gateway port on host loopback (ADR-0439).
+    ports:
+      - "127.0.0.1:11262:11262"
     networks:
-      - net-proxy-ingest
       - net-backend-ingest
       - net-redis-ingest
       - net-monitoring-scrape
@@ -816,9 +865,6 @@ services:
       redis-shared-dev:
         condition: service_healthy
     networks:
-      net-proxy-ingest:
-        aliases:
-          - ingest
       net-backend-ingest:
         aliases:
           - ingest
@@ -833,9 +879,10 @@ services:
     restart: unless-stopped
     logging: *default-logging
     user: "101:101"
-    ports:
-      - "80:8080"
-      - "443:8443"
+    # The edge serves 8080 and 8443 (TCP and QUIC) on the host's own addresses, so it sees each
+    # client's address and reaches the upstreams' loopback ports; the host redirects 80 and 443
+    # (ADR-0439).
+    network_mode: host
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -859,9 +906,7 @@ services:
       EDGE_HOST_FRONTEND: ${EDGE_HOST_FRONTEND:-}
       EDGE_HOST_INGEST: ${EDGE_HOST_INGEST:-}
       EDGE_HOST_GRAFANA: ${EDGE_HOST_GRAFANA:-}
-      EDGE_TRUSTED_PROXY: ${EDGE_TRUSTED_PROXY:-}
       EDGE_ADMIN_ALLOW: ${EDGE_ADMIN_ALLOW:-}
-      EDGE_GRAFANA_UPSTREAM_VERIFY: ${EDGE_GRAFANA_UPSTREAM_VERIFY:-off}
     healthcheck:
       test: ["CMD", "sh", "/etc/nginx/edge/healthcheck.sh"]
       interval: 30s
@@ -872,15 +917,10 @@ services:
       - ./docker/edge:/etc/nginx/edge:ro
       - edge-certs:/etc/nginx/certs:ro
       - edge-acme-webroot:/var/www/acme:ro
-      - ${BASETOOL_UPSTREAM_CA_HOST_PATH:-/etc/basetool/monitoring/certs/basetool-ca.crt}:/etc/nginx/upstream-ca.crt:ro
-      - ${BASETOOL_GRAFANA_UPSTREAM_CERT_HOST_PATH:-/etc/basetool/monitoring/certs/grafana.crt}:/etc/nginx/grafana-upstream.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/edge.crt:/etc/tls/tls.crt:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/edge.key:/etc/tls/tls.key:ro
+      - ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/etc/tls/ca.crt:ro
       - ./docker/maintenance/static:/usr/share/nginx/html/maintenance:ro
-    networks:
-      - net-edge-ingress
-      - net-proxy-frontend
-      - net-proxy-keycloak
-      - net-proxy-ingest
-      - net-proxy-grafana
 
   acme:
     profiles: ["prod"]
@@ -945,40 +985,12 @@ networks:
         - subnet: 172.28.2.0/24
           gateway: 172.28.2.1
 
-  net-edge-ingress:
-    driver: bridge
-    enable_ipv6: true
-    driver_opts:
-      com.docker.network.bridge.enable_ip_masquerade: "false"
-    ipam:
-      config:
-        - subnet: 172.28.15.0/24
-          gateway: 172.28.15.1
-        - subnet: fd00:28:15::/64
-          gateway: fd00:28:15::1
   net-acme-egress:
     driver: bridge
     ipam:
       config:
         - subnet: 172.28.14.0/24
           gateway: 172.28.14.1
-  net-proxy-frontend:
-    internal: true
-    driver: bridge
-    enable_ipv6: true
-    ipam:
-      config:
-        - subnet: 172.28.3.0/24
-          gateway: 172.28.3.1
-        - subnet: fd00:28:3::/64
-          gateway: fd00:28:3::1
-  net-proxy-keycloak:
-    internal: true
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.28.4.0/24
-          gateway: 172.28.4.1
   net-backend-keycloak:
     driver: bridge
     ipam:
@@ -999,13 +1011,6 @@ networks:
       config:
         - subnet: 172.28.13.0/24
           gateway: 172.28.13.1
-  net-proxy-ingest:
-    internal: true
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.28.7.0/24
-          gateway: 172.28.7.1
   net-backend-ingest:
     driver: bridge
     ipam:
@@ -1032,11 +1037,3 @@ networks:
       config:
         - subnet: 172.28.10.0/24
           gateway: 172.28.10.1
-  net-proxy-grafana:
-    internal: true
-    name: net-proxy-grafana
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.28.11.0/24
-          gateway: 172.28.11.1
