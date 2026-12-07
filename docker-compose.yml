@@ -884,7 +884,7 @@ services:
 
   acme:
     profiles: ["prod"]
-    image: goacme/lego:v5.8.1@sha256:accb133902c2ae89f28a7e953458f0291a1a09e87538b071174be5d43411d50b
+    image: goacme/lego:v5.8.2@sha256:35bc1a435059c2404229a97485668e74c1152dd0233fbe896bfc18c3961e6392
     container_name: acme
     restart: unless-stopped
     logging: *default-logging
