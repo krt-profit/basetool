@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Deciders:** Repository owner (@greluc) — option "generic rules in the repository, the personal
-  denylist only local", chosen 2026-12-07
+  denylist only local", chosen 2026-12-07; amendment 1: option "the hook runs both, gitleaks
+  required", chosen 2026-12-07
 - **Related:** spec REQ-SEC-094 ([`security-and-access.md`](../specs/security-and-access.md)) ·
   [ADR-0315](0315-the-small-required-gates-run-as-one-job-and-for-real-in-the-merge-group.md) (the
   commit gates) · [ADR-0390](0390-every-formatter-runs-from-spotless-and-a-pre-push-hook-holds-every-agent-to-it.md) (the pre-push hook) ·
@@ -69,3 +70,31 @@ recognisable as a list of the real values, and a committed list would publish wh
   addresses as data and would bury a real finding under exceptions.
 - **Rely on review alone.** Rejected: the details found were written by reviewed changes and stayed
   for months.
+
+## Amendment 1 (2026-12-07) — the hook runs the repository's rules, and every push needs gitleaks
+
+A denylist that extends `.gitleaks.toml` (decision 3) refuses pushes the commit gates accept:
+gitleaks' `[extend]` carries the extended configuration's rules and their own allowlists, but not
+its global `[[allowlists]]`, so the self-test of the rules, the log-masking tests and the sample
+fixtures are reported. And the commit gates report a detail only after the push, when the commit is
+already public on its branch.
+
+Amended decision:
+
+- The pre-push hook scans every pushed range with the working tree's `.gitleaks.toml`, then, when
+  the clone holds one, with its denylist, and refuses the push on a finding of either before
+  `spotlessCheck`.
+- The denylist holds only its own rules, without `[extend]`. This replaces the `[extend]` sentence
+  of decision 3.
+- A push that carries commits needs gitleaks on `PATH`, with or without a denylist. A branch
+  deletion needs none. This replaces the last consequence.
+
+Consequences:
+
+- Every clone and every agent environment, a cloud session included, installs gitleaks before its
+  first push.
+- The hook judges a branch by the branch's own `.gitleaks.toml`, the commit gates by the base
+  commit's. The two differ only for a branch that changes the rules, which the gates still catch.
+
+Alternative considered: **fix only the template** and leave the repository's rules to the commit
+gates. Rejected by the owner: a finding would still become public before anything reports it.

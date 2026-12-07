@@ -215,14 +215,14 @@ something well-scoped before you invest time.
 
 The README is the canonical place. The relevant sections:
 
-- [Prerequisites](README.md#prerequisites) — Java 27 + Docker + Compose.
+- [Prerequisites](README.md#prerequisites) — Java 27 + Docker + Compose, and gitleaks to push.
 - [Local development (apps from Gradle)](README.md#local-development-apps-from-gradle) — recommended for active development (apps on the host JVM, dependencies in containers).
 - [Full stack via Docker Compose](README.md#full-stack-via-docker-compose) — when you need the whole thing in containers.
 - [Running the local test stack](README.md#running-the-local-test-stack) — when you need an isolated stack with throwaway credentials. **Use this every time you spin up a stack from a worktree.** Never re-use the production `.env`, the production `keystore.p12`, or the shared `realm-export.json` — see [AGENTS.md → Testing](AGENTS.md) for the rationale.
 - [Running tests](README.md#tests) — Gradle wrapper only, never the IDE test runner.
 - [Linting, static analysis and SBOM](README.md#linting-static-analysis-and-sbom) — `./gradlew check`, Checkstyle, SpotBugs, Spotless, CycloneDX.
 - **Once per clone:** `git config core.hooksPath .githooks`, which turns on the
-  [format gate of every push](#formatting).
+  [format and gitleaks gate of every push](#formatting).
 
 ### Building an app image
 
@@ -798,9 +798,10 @@ Every file a formatter owns has one format, whoever or whatever writes it
   UTF-8, LF, the indentation of its type, a final newline, no trailing
   whitespace.
 - **The push gate.** Run `git config core.hooksPath .githooks` once per
-  clone. The versioned `pre-push` hook runs `./gradlew spotlessCheck` and
-  refuses a push that carries commits while it fails; do not skip it
-  with `--no-verify`.
+  clone. The versioned `pre-push` hook scans the pushed commits with
+  gitleaks and runs `./gradlew spotlessCheck`, and refuses a push that
+  carries commits while either fails or gitleaks is not on `PATH`; do not
+  skip it with `--no-verify`.
 
 ### Java
 

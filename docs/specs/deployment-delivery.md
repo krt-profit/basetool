@@ -4053,7 +4053,8 @@ vendor (ADR-0390).
   x86-64 in `gradle/verification-metadata.xml` (REQ-OPS-034). A checkout installs them under
   `build/tools/` on first use; a platform without a verified binary fails naming itself.
 - **The push gate.** `.githooks/pre-push` runs `./gradlew spotlessCheck` and refuses a push that
-  carries commits while it fails. `core.hooksPath` is `.githooks`: Claude Code's `SessionStart`
+  carries commits while it fails; before that it scans the pushed commits with gitleaks
+  (REQ-SEC-094). `core.hooksPath` is `.githooks`: Claude Code's `SessionStart`
   hook sets it, and `AGENTS.md` tells every other agent to set it once per clone.
 - **Editor settings.** `.editorconfig` states UTF-8, LF, the indentation per file type, a final
   newline and no trailing whitespace, except for applied migrations, test resources, golden files

@@ -109,6 +109,7 @@ On phones with the tab bar, those links are at the end of the menu.
 - [Java 27](https://adoptium.net/) — required for local Gradle builds.
 - [Docker](https://www.docker.com/) and Docker Compose — for the dependency stack and the dev/test stacks.
 - Access to a Keycloak server — the Docker Compose stack ships one.
+- [gitleaks](https://github.com/gitleaks/gitleaks) on `PATH` — required to push: the `pre-push` hook scans every pushed commit with it (REQ-SEC-094).
 
 Use the Gradle 9 wrapper (`./gradlew` or `.\gradlew.bat` on Windows) for builds and tests.
 Dependency versions live in [the catalog](gradle/libs.versions.toml). For dependency updates,
