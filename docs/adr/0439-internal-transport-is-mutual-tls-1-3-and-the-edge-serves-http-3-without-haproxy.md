@@ -106,10 +106,10 @@ forward it, and the rootless port forwarder loses the client address.
 13. **fail2ban bans through nftables** (`nftables-multiport`, and `nftables-allports` for the
     recidive jail) instead of firewalld, whose zones never see the redirected ports;
     `fail2ban-firewalld` is removed, so a recidive ban covers 443 over TCP and UDP.
-14. **The host watches its front door every minute.** `edge-firewall-metrics.py`, run as root with
-    `CAP_NET_ADMIN` alone, writes `basetool_edge_firewall_*`: whether each chain is loaded with its
-    hook and deciding rule, the refused-packet counter, and whose sockets hold the ports 80 and 443
-    are redirected to. `EdgeFirewallNotLoaded`, `EdgeEgressRefused`, `EdgeRedirectTargetForeign` and
+14. **The host watches its front door every minute.** `edge-firewall-metrics.py`, run as `deploy`
+    (the owner of the textfile directory) with `CAP_NET_ADMIN` alone, writes
+    `basetool_edge_firewall_*`: whether each chain is loaded with its hook and deciding rule, the
+    refused-packet counter, and whose sockets hold the ports 80 and 443 are redirected to. `EdgeFirewallNotLoaded`, `EdgeEgressRefused`, `EdgeRedirectTargetForeign` and
     `EdgeFirewallMetricsStale` alert on them; the conformance checks `edge-host-network` and
     `edge-firewall` hold the same posture at a host check.
 15. **The external client protocols are probed.** The blackbox jobs `blackbox-edge-h2` (HTTP/2 over
