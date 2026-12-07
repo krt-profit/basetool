@@ -39,7 +39,7 @@ keywords = ["/s/", "google.com", "dropbox.com", "1drv.ms", "drop.ui.com"]
 [[rules]]
 id = "workstation-user-path"
 description = "A user-profile path names a workstation account (Windows or macOS), REQ-SEC-094"
-regex = '''(?:\b[A-Za-z]:(?:\\{1,2}|/)(?i:users)(?:\\{1,2}|/)|(?:^|[\s"'`(=])/Users/)([^\\/\s"'`<>%$*|:]+)'''
+regex = '''(?:\b[A-Za-z]:(?:\\{1,2}|/)(?i:users)(?:\\{1,2}|/)|(?:^|[\s"'`(=])/Users/)([^\\/\s"'`<>%$*|:(),;]+)'''
 secretGroup = 1
 keywords = ["users"]
 [[rules.allowlists]]
@@ -70,6 +70,9 @@ regexes = [
   '''^(?:1\.1\.1\.1|1\.0\.0\.1|8\.8\.8\.8|8\.8\.4\.4|9\.9\.9\.9|149\.112\.112\.112)$''',
   '''^(?:1[7-9]|[23][0-9])\.0\.[0-9]{1,2}\.[0-9]{1,2}$''',
 ]
+[[rules.allowlists]]
+description = "The version catalog and the dependency-pin table hold four-part library versions"
+paths = ['''^gradle/libs\.versions\.toml$''', '''^docs/dependency-pins\.md$''']
 [[rules.allowlists]]
 description = "Four-part numbers that are versions or section numbers: JDK builds, browser user agents, RFC, ISO and OIDC sections"
 regexTarget = "line"

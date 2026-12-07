@@ -7440,8 +7440,8 @@ commits of every worktree; no commit can carry it.
 **Acceptance**
 
 - [x] Each rule reports a planted share link, profile path, SSH key and private or global IPv4 and
-  IPv6 address, and passes documentation, loopback, container and resolver addresses, Java versions,
-  section numbers, timestamps, placeholders and a line marked `gitleaks:allow`.
+  IPv6 address, and passes documentation, loopback, container and resolver addresses, Java and
+  catalog versions, section numbers, timestamps, placeholders and a line marked `gitleaks:allow`.
   *`scripts/check-gitleaks-rules.test.sh` (commit gates).*
 - [x] The pre-push hook scans the pushed range with the clone's denylist when the file exists,
   refuses the push on a match or when gitleaks is not on `PATH`, and scans nothing without the file.

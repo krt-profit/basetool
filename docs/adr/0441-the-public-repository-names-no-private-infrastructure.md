@@ -37,7 +37,8 @@ recognisable as a list of the real values, and a committed list would publish wh
    JSON and other code and fixtures use addresses as test data and stay out. Each rule's allowlist
    admits what the repository legitimately uses: the documentation ranges, loopback, link-local,
    the compose and Podman networks, the private blocks' base addresses, public resolvers, Java
-   versions and RFC, ISO and OIDC section numbers. `scripts/check-gitleaks-rules.test.sh` plants a
+   versions, the library versions of the version catalog and the dependency-pin table, and RFC,
+   ISO and OIDC section numbers. `scripts/check-gitleaks-rules.test.sh` plants a
    line for each catch and each pass, and the commit gates run it before the scan.
 3. **Values only a list can find stay in the clone.** A clone may hold
    `.git/info/gitleaks-denylist.toml` in its common git directory, a gitleaks configuration that

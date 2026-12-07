@@ -29,7 +29,7 @@ expect() {
   local label="$1" want="$2" line="$3" name="${4:-planted.md}"
   local dir="${WORK}/case-${tests_run}" got
   tests_run=$((tests_run + 1))
-  mkdir -p "${dir}/scan"
+  mkdir -p "$(dirname "${dir}/scan/${name}")"
   printf '%s\n' "${line}" >"${dir}/scan/${name}"
   (cd "${dir}/scan" && gitleaks dir . --config "${CONFIG}" --no-banner --log-level error \
     --report-format json --report-path "${dir}/report.json" --exit-code 0)
@@ -103,6 +103,14 @@ expect 'a log timestamp passes' '' \
   '127.0.0.1 - - [07/Dec/2026:13:00:00 +0000] "GET / HTTP/2.0" 200'
 expect 'placeholder profile paths pass' '' \
   'C:\Users\<you>\notes, %USERPROFILE%\notes, C:\Users\Public\notes'
+expect 'an elided profile path in parentheses passes' '' \
+  'the Windows form (C:/Users/...) is refused'
+expect 'a four-part library version in the version catalog passes' '' \
+  'sqlite-jdbc = "3.40.1.1"' gradle/libs.versions.toml
+expect 'a four-part library version in the dependency-pin table passes' '' \
+  '| org.xerial:sqlite-jdbc | 3.40.1.1 | pinned |' docs/dependency-pins.md
+expect 'an address in another TOML file is reported' ipv4-address \
+  'host = "192.168.77.10"' config/planted.toml
 expect 'a placeholder SSH key passes' '' \
   '      - ssh-ed25519 AAAA... operator@workstation'
 expect 'a REST path passes' '' \
