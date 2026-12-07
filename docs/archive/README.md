@@ -83,6 +83,7 @@ section number, not because it describes the system today.
 | [`OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md`](OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md) | The frontend as a confidential OAuth2 client (ADR-0001) | Production 2026-09-25; archived 2026-11-21 |
 | [`REDIS_ACL_AND_SPLIT_ROLLOUT.md`](REDIS_ACL_AND_SPLIT_ROLLOUT.md) | One Redis ACL user per service (REQ-SEC-068), then the session store as its own instance (ADR-0388) | 2026-09-25 and 2026-11-18 (v1.26.0); archived 2026-11-21 |
 | [`RELEASE_1.27.4_PRODUCTION_RUNBOOK.md`](RELEASE_1.27.4_PRODUCTION_RUNBOOK.md) | The upgrade from 1.27.3: database owner and runtime logins, the second factor in the token, the realm key rotation, the override candidates before `V463` | 2026-12-02 on both hosts; production received 1.27.5 |
+| [`RELEASE_1.28.0_PRODUCTION_RUNBOOK.md`](RELEASE_1.28.0_PRODUCTION_RUNBOOK.md) | The rollout of v1.28.0 on both hosts (ADR-0439, #3962): mutual TLS 1.3 on P-384 for every internal connection, the edge in the host network with HTTP/3, haproxy removed | 2026-12-07 on both hosts; production runs with tracing off until #3970 |
 
 The three documents marked *restored* had been deleted from the repository in May 2026. They were
 brought back from git history on 2026-09-22 because some 40 Java sources and Flyway migrations
