@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.ingest.relay;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -82,6 +83,13 @@ class RelayIdleConnectionBoundTest {
             Files.readString(
                 dir.resolve("backend/src/main/resources/application.yml"), StandardCharsets.UTF_8));
     assertThat(matcher.find()).as("server.tomcat.keep-alive-timeout in the backend").isTrue();
-    return Duration.ofSeconds(Long.parseLong(matcher.group(1)));
+    try {
+      return Duration.ofSeconds(Long.parseLong(matcher.group(1)));
+    } catch (NumberFormatException notALong) {
+      return fail(
+          "server.tomcat.keep-alive-timeout in the backend is not a whole number of seconds: %s"
+              .formatted(matcher.group(1)),
+          notALong);
+    }
   }
 }
