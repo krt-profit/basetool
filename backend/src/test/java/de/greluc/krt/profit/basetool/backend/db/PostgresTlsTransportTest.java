@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationStep;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.profile.ProductionProfile;
 import de.greluc.krt.profit.basetool.testsupport.tls.TestTlsMaterial;
@@ -45,6 +46,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.mock.env.MockEnvironment;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -52,13 +55,17 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * The production database transport (REQ-SEC-093): {@code db-backend}'s TLS entrypoint and {@code
- * pg_hba.conf} on the production image, reached with the driver properties of the {@code prod}
- * profile and a client certificate whose CN is the role it logs in as.
+ * pg_hba.conf} on the production image, reached by the serving backend's pool and by the one-shot
+ * migration step with the driver properties of the {@code prod} profile and a client certificate
+ * whose CN is the role it logs in as.
  */
 class PostgresTlsTransportTest {
 
   private static final String DRIVER_PROPERTY_PREFIX =
       "spring.datasource.hikari.data-source-properties.";
+  private static final String CA_FILE_VARIABLE = "INTERNAL_TLS_CA_FILE";
+  private static final String CLIENT_CERT_VARIABLE = "INTERNAL_TLS_DB_CLIENT_CERT";
+  private static final String CLIENT_KEY_VARIABLE = "INTERNAL_TLS_DB_CLIENT_KEY";
   private static final String PROD_CA_PATH = "/run/secrets/internal-ca.crt";
   private static final String PROD_CLIENT_CERT_PATH = "/run/secrets/db-client.crt";
   private static final String PROD_CLIENT_KEY_PATH = "/run/secrets/db-client.key";
@@ -204,6 +211,35 @@ class PostgresTlsTransportTest {
         .hasMessageContaining("authentication failed for user \"" + OTHER_ROLE + "\"");
     assertThat(postgres.getLogs())
         .contains("(clientcert=verify-full) failed for user \"" + OTHER_ROLE + "\": CN mismatch");
+  }
+
+  @Test
+  void theMigrationStepMigratesOverTheProdDriverProperties() throws SQLException {
+    MockEnvironment environment =
+        new MockEnvironment()
+            .withProperty("spring.datasource.url", postgres.getJdbcUrl())
+            .withProperty("spring.datasource.username", ROLE)
+            .withProperty("spring.datasource.password", postgres.getPassword())
+            .withProperty(CA_FILE_VARIABLE, TestTlsMaterial.caCertificate().toString())
+            .withProperty(
+                CLIENT_CERT_VARIABLE, TestTlsMaterial.clientCertificate(CLIENT).toString())
+            .withProperty(
+                CLIENT_KEY_VARIABLE, TestTlsMaterial.ownerOnlyClientKey(CLIENT, keys).toString());
+    ProductionProfile.properties(DRIVER_PROPERTY_PREFIX).forEach(environment::setProperty);
+
+    new DatabaseMigrationStep(environment).run(new DefaultApplicationArguments());
+
+    try (HikariDataSource dataSource = dataSource(withClientCertificate(), ROLE);
+        Connection connection = dataSource.getConnection();
+        Statement statement = connection.createStatement();
+        ResultSet row =
+            statement.executeQuery(
+                "SELECT count(*) FILTER (WHERE NOT success), count(*)"
+                    + " FROM flyway_schema_history")) {
+      assertThat(row.next()).isTrue();
+      assertThat(row.getLong(1)).isZero();
+      assertThat(row.getLong(2)).isPositive();
+    }
   }
 
   @Test
