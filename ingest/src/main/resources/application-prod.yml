@@ -32,12 +32,12 @@ spring:
           keystore: *internal-keystore
           key: *internal-key
           truststore: *internal-truststore
+        # Boot's OTLP exporter refuses a bundle with options; tls-support's
+        # OtlpExportTlsConfiguration restricts the exporter to TLS 1.3 instead (REQ-SEC-093).
         monitoring-client:
           keystore: *internal-keystore
           key: *internal-key
           truststore: *internal-truststore
-          options:
-            enabled-protocols: TLSv1.3
 
 server:
   ssl:

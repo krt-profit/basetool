@@ -7362,6 +7362,10 @@ and exporters included:
 - [x] The internal client context offers TLS 1.3 alone and HTTP/2, and the health probe verifies the
   server and presents its own leaf. *`InternalTlsTest` (`tls-support`, `keycloak-spi`),
   `HealthProbeTest`, `ManagementHealthProbeTest`.*
+- [x] Each application's OTLP span exporter starts with the `prod` profile and tracing on and exports
+  over HTTP/2 and TLS 1.3 with its own leaf, through an SSL bundle without options; a collector
+  offering TLS 1.2 alone receives nothing. *`ProdOtlpExportTest` (backend, frontend, ingest),
+  `OtlpExportTlsConfigurationTest`.*
 - [x] PostgreSQL refuses a connection without TLS, below TLS 1.3, without a client certificate and
   with a certificate whose CN is not the role; Redis refuses one without a client certificate.
   *`PostgresTlsTransportTest`, `RedisTlsIntegrationTest` (frontend, ingest).*
