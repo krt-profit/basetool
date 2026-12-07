@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:d6273aa3-cafd-45e2-bd80-79c35ebc9656",
+  "serialNumber" : "urn:uuid:0753380d-00fe-4b17-94dd-ff2052704e40",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-04T20:06:01Z",
+    "timestamp" : "2026-12-07T15:49:10Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.27.10?project_path=%3Akeycloak-spi",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.28.0?project_path=%3Akeycloak-spi",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "keycloak-spi",
-      "version" : "1.27.10",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.27.10?project_path=%3Akeycloak-spi",
+      "version" : "1.28.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/keycloak-spi@1.28.0?project_path=%3Akeycloak-spi",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/47414796694"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/47858278696"
         },
         {
           "type" : "vcs",
