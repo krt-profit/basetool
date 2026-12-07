@@ -85,6 +85,9 @@ Tests force `spring.profiles.active=test`; `bootRun` forces `dev`. The `test` pr
 - **Before every push: `./gradlew spotlessApply` (whole repo) and every lint gate green** — the
   frontend's Stylelint, ESLint, HTMLHint, `typecheckJs` and `checkExchangeDocs` and the Python
   lint `ruffLint` fail CI independently of the formatters and Checkstyle.
+- **No private details in the public repository** (REQ-SEC-094, ADR-0441): documentation-range
+  addresses, hosts by role, no profile path, workstation name, real SSH key or private share link.
+  gitleaks reports them in every pull request; a clone's own denylist runs in the pre-push hook.
 - The checklist and the tasks: [`docs/agents/lint-and-push.md`](docs/agents/lint-and-push.md); the
   recipe: the `lint-gate` skill. Read [`docs/agents/pitfalls.md`](docs/agents/pitfalls.md) before
   you push.

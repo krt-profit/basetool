@@ -17,10 +17,80 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Log-masking tests: the fake secrets they feed the masker must stay in the source to prove it masks them"
-targetRules = ["generic-api-key"]
+description = "Log-masking tests: the fake secrets and paths they feed the masker must stay in the source to prove it masks them"
+targetRules = ["generic-api-key", "workstation-user-path"]
 paths = [
   '''^(backend|frontend|ingest)/src/test/java/de/greluc/krt/profit/basetool/(backend|frontend|ingest)/logging/ProdLogMaskingTest\.java$''',
   '''^logging-support/src/test/java/de/greluc/krt/profit/basetool/logging/PiiMaskerTest\.java$''',
   '''^backend/src/test/java/de/greluc/krt/[a-z]+/basetool/backend/logging/PiiMaskerTest\.java$''',
+]
+
+[[allowlists]]
+description = "The self-test of the private-detail rules plants one finding per rule"
+targetRules = ["private-share-link", "workstation-user-path", "ssh-public-key-identity", "ipv4-address", "ipv6-address"]
+paths = ['''^scripts/check-gitleaks-rules\.test\.sh$''']
+
+[[rules]]
+id = "private-share-link"
+description = "A link into a private file share (Nextcloud, ownCloud, Google Drive, Dropbox, OneDrive, UniFi Drive), REQ-SEC-094"
+regex = '''(?i)\bhttps?://(?:[a-z0-9.-]+(?::\d+)?(?:/[a-z0-9._~-]+)*/(?:index\.php/)?s/[a-z0-9]{12,}|(?:drive|docs)\.google\.com/(?:file/d|drive/folders|document/d|spreadsheets/d|presentation/d)/[a-z0-9_-]{10,}|(?:www\.)?dropbox\.com/(?:s|sh|scl/fi)/[a-z0-9]+|1drv\.ms/[a-z0-9!_-]+|drop\.ui\.com/\S+)'''
+keywords = ["/s/", "google.com", "dropbox.com", "1drv.ms", "drop.ui.com"]
+
+[[rules]]
+id = "workstation-user-path"
+description = "A user-profile path names a workstation account (Windows or macOS), REQ-SEC-094"
+regex = '''(?:\b[A-Za-z]:(?:\\{1,2}|/)(?i:users)(?:\\{1,2}|/)|(?:^|[\s"'`(=])/Users/)([^\\/\s"'`<>%$*|:(),;]+)'''
+secretGroup = 1
+keywords = ["users"]
+[[rules.allowlists]]
+regexes = ['''(?i)^(?:public|default|default user|all users|runneradmin|user|username|example|\.\.\.)$''']
+
+[[rules]]
+id = "ssh-public-key-identity"
+description = "A real SSH public key: its comment names a person or workstation, and the key tells which machine opens which host, REQ-SEC-094"
+regex = '''(?:ssh-(?:ed25519|rsa|dss)|ecdsa-sha2-nistp(?:256|384|521)|sk-(?:ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com) AAAA[0-9A-Za-z+/]{40,}={0,3}'''
+keywords = ["ssh-", "ecdsa-sha2-", "sk-ssh-", "sk-ecdsa-"]
+
+[[rules]]
+id = "ipv4-address"
+description = "An IPv4 address outside the documentation, loopback, link-local and container ranges the repository uses, REQ-SEC-094"
+path = '''(?i)\.(?:md|markdown|txt|adoc|ya?ml|j2|toml|ini|cfg|conf|sh|ps1|py)$'''
+regex = '''(?:^|[^0-9A-Za-z.])((?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})(?:[^0-9.]|\.(?:[^0-9]|$)|$)'''
+secretGroup = 1
+[[rules.allowlists]]
+description = "Documentation (RFC 5737), benchmarking, loopback, unspecified, link-local, masks, the docs' private range 10.0.0.0/16, Podman's and Docker's default networks, the private blocks' base addresses, public resolvers, Java versions"
+regexes = [
+  '''^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.''',
+  '''^198\.1[89]\.''',
+  '''^(?:127|0|255)\.''',
+  '''^169\.254\.''',
+  '''^10\.(?:0|88|89)\.''',
+  '''^172\.(?:1[7-9]|2[0-9]|3[01])\.''',
+  '''^(?:172\.16|192\.168|100\.64)\.0\.0$''',
+  '''^(?:1\.1\.1\.1|1\.0\.0\.1|8\.8\.8\.8|8\.8\.4\.4|9\.9\.9\.9|149\.112\.112\.112)$''',
+  '''^(?:1[7-9]|[23][0-9])\.0\.[0-9]{1,2}\.[0-9]{1,2}$''',
+]
+[[rules.allowlists]]
+description = "The version catalog and the dependency-pin table hold four-part library versions"
+paths = ['''^gradle/libs\.versions\.toml$''', '''^docs/dependency-pins\.md$''']
+[[rules.allowlists]]
+description = "Four-part numbers that are versions or section numbers: JDK builds, browser user agents, RFC, ISO and OIDC sections"
+regexTarget = "line"
+regexes = [
+  '''(?i)(?:temurin|openjdk|jdk|jre|java|graalvm|corretto|zulu|chrome/|chromium/|firefox/|safari/|edg/)''',
+  '''(?:\bRFC\b|\bISO\b|\bOIDC\b|§)''',
+]
+
+[[rules]]
+id = "ipv6-address"
+description = "An IPv6 address outside the documentation prefix 2001:db8::/32 and the repository's own ULA prefixes, REQ-SEC-094"
+path = '''(?i)\.(?:md|markdown|txt|adoc|ya?ml|j2|toml|ini|cfg|conf|sh|ps1|py)$'''
+regex = '''(?:^|[^0-9A-Za-z:])((?:2[0-9a-fA-F]{3}|[fF][cdCD][0-9a-fA-F]{2})(?::[0-9a-fA-F]{1,4}){0,6}::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?|(?:2[0-9a-fA-F]{3}|[fF][cdCD][0-9a-fA-F]{2})(?::[0-9a-fA-F]{1,4}){7})'''
+secretGroup = 1
+[[rules.allowlists]]
+description = "Documentation prefix (RFC 3849), the repository's own ULA prefixes fd00::/16 and fc00::/16, public resolvers"
+regexes = [
+  '''(?i)^2001:0?db8:''',
+  '''(?i)^f[cd]00:''',
+  '''(?i)^(?:2606:4700:4700::1111|2606:4700:4700::1001|2001:4860:4860::8888|2001:4860:4860::8844|2620:fe::fe|2620:fe::9)$''',
 ]
