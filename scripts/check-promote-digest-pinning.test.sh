@@ -135,11 +135,21 @@ expect_status 1 "resolves the version tag itself" "a later job that inspects the
 run_checker "${WORK}/missing.yml"
 expect_status 2 "does not exist" "a missing workflow fails loudly"
 
+good="$(workflow "$RESOLVE_JOB" "$PINNED_SCAN" "$PINNED_PROMOTE")"
+mv "${good}" "${WORK}/good.yml"
+bad="$(workflow "$PINNED_SCAN" "$PINNED_PROMOTE")"
+set +e
+LAST_OUTPUT="$("$PYTHON" "$CHECKER" --workflow "${WORK}/good.yml" --workflow "${bad}" 2>&1)"
+LAST_STATUS=$?
+set -e
+expect_status 1 "no 'resolve' job" "one failing workflow among several fails the check"
+
 set +e
 LAST_OUTPUT="$(cd "$REPO_ROOT" && "$PYTHON" "$CHECKER" 2>&1)"
 LAST_STATUS=$?
 set -e
-expect_status 0 "resolves the version once" "the repository's own promote.yml passes"
+expect_status 0 "promote.yml resolves the version once" "the repository's own promote.yml passes"
+expect_status 0 "promote-testing.yml resolves the version once" "the repository's own promote-testing.yml passes"
 
 echo
 if [[ "$tests_failed" -gt 0 ]]; then

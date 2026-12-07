@@ -276,7 +276,7 @@ either end.
 | [0207](0207-each-service-reaches-redis-as-its-own-acl-user.md) | Each service reaches Redis as its own ACL user | Accepted · amended by [ADR-0221](0221-redis-grows-to-768-mb-and-holds-a-bounded-exchange-partition.md), [ADR-0388](0388-the-session-store-gets-a-redis-the-ingest-gateway-cannot-reach.md), [ADR-0389](0389-the-ingest-gateway-runs-no-lua-in-redis.md) |
 | [0208](0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md) | Gradle verifies every dependency against a committed SHA-256; signatures are not verified yet | Accepted |
 | [0209](0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md) | The images ship a Java AOT cache, trained on an eager context refresh and verified at build time | Accepted · amended ([JDK-8398809](https://bugs.openjdk.org/browse/JDK-8398809)) |
-| [0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md) | A main push that changes no image input re-tags the previous build | Accepted |
+| [0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md) | A main push that changes no image input re-tags the previous build | Accepted · amended by [ADR-0440](0440-a-release-is-what-one-release-images-run-published.md) |
 | [0211](0211-each-internal-service-holds-its-own-leaf-from-a-private-ca.md) | Each internal service holds its own leaf from a private CA | Accepted |
 | [0212](0212-every-stylesheet-sits-in-a-cascade-layer.md) | Every stylesheet sits in a cascade layer | Accepted |
 | [0213](0213-a-release-that-moves-the-provider-jar-costs-one-outage.md) | A release that moves the Keycloak provider JAR costs one outage, not two | Accepted |
@@ -506,3 +506,4 @@ either end.
 | [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |
 | [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |
 | [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |
+| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted |

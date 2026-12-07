@@ -385,6 +385,28 @@ if [[ -n "${FAKE_COSIGN_SUBJECT:-}" ]]; then
     exit 1
   fi
 fi
+want_sha=""
+prev=""
+for arg in "$@"; do
+  if [[ "${prev}" == "--certificate-github-workflow-sha" ]]; then
+    want_sha="${arg}"
+  fi
+  prev="${arg}"
+done
+if [[ -n "${want_sha}" ]]; then
+  case "${2:-}" in
+    *basetool-backend@*)      signers="${FAKE_REV_BACKEND:-rev-one} ${FAKE_SIGNED_BY_BACKEND:-}" ;;
+    *basetool-frontend@*)     signers="${FAKE_REV_FRONTEND:-rev-one} ${FAKE_SIGNED_BY_FRONTEND:-}" ;;
+    *basetool-ingest@*)       signers="${FAKE_REV_INGEST:-rev-one} ${FAKE_SIGNED_BY_INGEST:-}" ;;
+    *basetool-config@*)       signers="${FAKE_REV_CONFIG:-rev-one} ${FAKE_SIGNED_BY_CONFIG:-}" ;;
+    *basetool-keycloak-spi@*) signers="${FAKE_REV_KCSPI:-rev-one} ${FAKE_SIGNED_BY_KCSPI:-}" ;;
+    *)                        signers="" ;;
+  esac
+  if [[ " ${signers} " != *" ${want_sha} "* ]]; then
+    echo "Error: no matching signatures: expected GitHub Workflow SHA not found in certificate" >&2
+    exit 1
+  fi
+fi
 exit "${FAKE_COSIGN_RC:-0}"
 FAKE
   chmod +x "${T_FAKE_BIN}/cosign"
@@ -1134,7 +1156,8 @@ scenario_mixed_release_is_waited_out() {
   run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
   assert_exit 0 "$rc" "a mixed release inside the grace does not fail the tick"
   assert_contains "is not one release yet" "the wait names the mixed set"
-  assert_contains "frontend is built from rev-two but backend from rev-one" "the wait names the diverging image"
+  assert_contains "frontend is built from rev-two and was not published by the release-images run of rev-one" \
+    "the wait names the image the config's run did not publish"
   assert_no_docker "podman pull" "nothing is pulled for a mixed release"
   assert_no_apply "the stack is not recreated for a mixed release"
   if grep -q 'basetool_deploy_last_failure_timestamp [1-9]' "${T_STATE_DIR}/textfile/deploy.prom" 2>/dev/null; then
@@ -1166,7 +1189,8 @@ scenario_mixed_release_past_grace_is_refused() {
   run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
   assert_exit 1 "$rc" "a mixed release past the grace fails the deploy"
   assert_contains "has not been one release for" "the refusal names how long the set has been mixed"
-  assert_contains "frontend is built from rev-two but backend from rev-one" "the refusal names the diverging image"
+  assert_contains "frontend is built from rev-two and was not published by the release-images run of rev-one" \
+    "the refusal names the image the config's run did not publish"
   assert_no_apply "the stack is not recreated for a mixed release"
   if grep -q 'basetool_deploy_last_failure_timestamp [1-9]' "${T_STATE_DIR}/textfile/deploy.prom" 2>/dev/null; then
     record 1 "an interrupted promotion stamps a deploy failure"
@@ -1256,8 +1280,107 @@ scenario_one_release_deploys() {
   mapfile -t fake < <(converged_env)
   run_deploy -- "${fake[@]}" || rc=$?
   assert_exit 0 "$rc" "one release deploys"
-  assert_contains "all target images share one source revision" "the gate reports one release"
+  assert_contains "one release of rev-one — every artifact built from it" "the gate reports one release"
+  assert_no_docker "--certificate-github-workflow-sha" "images that share one revision need no run-signature lookup"
   assert_docker "${APPLIED}" "the stack is applied"
+  rm -rf "${tmp}"
+}
+
+scenario_partially_rebuilt_release_deploys() {
+  echo "Scenario: a release whose run re-tagged earlier builds deploys as one release"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" \
+    "FAKE_REV_FRONTEND=rev-zero" "FAKE_SIGNED_BY_FRONTEND=rev-one" \
+    "FAKE_REV_INGEST=rev-zero" "FAKE_SIGNED_BY_INGEST=rev-one" || rc=$?
+  assert_exit 0 "$rc" "the partially rebuilt release deploys"
+  assert_contains "one release of rev-one — frontend, ingest re-tagged by its release-images run" \
+    "the gate names the re-tagged images and the release they belong to"
+  if grep -F -- "--certificate-github-workflow-sha rev-one" "${T_DOCKER_LOG}" \
+    | grep -F "basetool-frontend@${DIG_FRONTEND}" | grep -qF -- "--certificate-identity-regexp"; then
+    record 1 "the re-tagged frontend's membership is a release-images signature of the release's run"
+  else
+    record 0 "the re-tagged frontend's membership is a release-images signature of the release's run"
+  fi
+  if grep -F -- "--certificate-github-workflow-sha" "${T_DOCKER_LOG}" | grep -qF "basetool-backend@"; then
+    record 0 "an image built from the release's revision needs no run-signature lookup"
+  else
+    record 1 "an image built from the release's revision needs no run-signature lookup"
+  fi
+  assert_docker "${APPLIED}" "the stack is applied"
+  if [[ -e "${T_STATE_DIR}/mixed-release.since" ]]; then
+    record 0 "no mixed sighting is recorded for one release"
+  else
+    record 1 "no mixed sighting is recorded for one release"
+  fi
+  rm -rf "${tmp}"
+}
+
+scenario_stale_reused_image_is_waited_out() {
+  echo "Scenario: an image the new release's run did not publish is a mixed release, even when re-tagged before"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" \
+    "FAKE_REV_CONFIG=rev-two" "FAKE_REV_KCSPI=rev-two" "FAKE_REV_BACKEND=rev-two" \
+    "FAKE_REV_FRONTEND=rev-zero" "FAKE_SIGNED_BY_FRONTEND=rev-one" \
+    "FAKE_REV_INGEST=rev-zero" "FAKE_SIGNED_BY_INGEST=rev-one rev-two" || rc=$?
+  assert_exit 0 "$rc" "the mixed set is waited out inside the grace"
+  assert_contains "frontend is built from rev-zero and was not published by the release-images run of rev-two" \
+    "the wait names the image left over from the earlier release"
+  assert_no_apply "the stack is not recreated for a mixed release"
+  rm -rf "${tmp}"
+}
+
+scenario_one_release_found_without_the_config_anchor() {
+  echo "Scenario: with config and keycloak-spi unresolvable, the release is looked for among the app images' revisions"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" "FAKE_REMOTE_CONFIG=" "FAKE_REMOTE_KCSPI=" \
+    "FAKE_REV_BACKEND=rev-zero" "FAKE_SIGNED_BY_BACKEND=rev-one" || rc=$?
+  assert_exit 0 "$rc" "the release of the frontend's and ingest's revision deploys"
+  assert_docker "--certificate-github-workflow-sha rev-zero" "the backend's own revision is tried first"
+  assert_contains "one release of rev-one — backend re-tagged by its release-images run" \
+    "the next candidate revision is the release"
+  rm -rf "${tmp}"
+}
+
+scenario_partial_release_without_signature_verification() {
+  echo "Scenario: with signature verification off, only a set built from one revision is one release"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mapfile -t fake < <(converged_env)
+  run_deploy -- "${fake[@]}" "BASETOOL_COSIGN_VERIFY=false" \
+    "FAKE_REV_FRONTEND=rev-zero" "FAKE_SIGNED_BY_FRONTEND=rev-one" || rc=$?
+  assert_exit 0 "$rc" "the partially rebuilt set is waited out, not applied"
+  assert_contains "with signature verification off it cannot be shown to be published by the release-images run of rev-one" \
+    "the wait says why the re-tagged image cannot be shown to belong"
+  assert_no_docker "cosign verify" "cosign is not invoked when verification is off"
+  assert_no_apply "the stack is not recreated"
+  rm -rf "${tmp}"
+}
+
+scenario_partially_rebuilt_release_check_only_passes() {
+  echo "Scenario: --check-only accepts a partially rebuilt release"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mapfile -t fake < <(converged_env)
+  run_deploy --check-only -- "${fake[@]}" \
+    "FAKE_REV_BACKEND=rev-zero" "FAKE_SIGNED_BY_BACKEND=rev-one" || rc=$?
+  assert_exit 0 "$rc" "check-only passes the partially rebuilt release"
+  assert_excludes "is not one release" "check-only reports no mixed set"
   rm -rf "${tmp}"
 }
 
@@ -1546,6 +1669,11 @@ scenario_mixed_sighting_of_another_set_restarts_the_grace
 scenario_one_release_clears_the_mixed_sighting
 scenario_missing_revision_label_is_refused
 scenario_one_release_deploys
+scenario_partially_rebuilt_release_deploys
+scenario_stale_reused_image_is_waited_out
+scenario_one_release_found_without_the_config_anchor
+scenario_partial_release_without_signature_verification
+scenario_partially_rebuilt_release_check_only_passes
 scenario_mixed_release_break_glass
 scenario_mixed_release_check_only_fails
 scenario_transient_verify_failure_retries
