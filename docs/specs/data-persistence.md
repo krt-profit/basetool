@@ -2570,7 +2570,10 @@ credential and cannot alter, truncate or drop its schema.
 - **The migration step** is the backend image started with the argument `migrate`
   (`DatabaseMigrationCommand`): a context that holds only `DatabaseMigrationStep`, which applies
   every pending migration with `spring.datasource.*` and ends the process with exit code 0, or
-  fails it. Compose runs it as `backend-migrate` / `backend-migrate-dev` (`restart: "no"`, the
+  fails it. It connects through a Hikari pool bound from `spring.datasource.hikari.*` like the
+  serving backend's, so the `prod` profile's driver properties reach its login too: TLS 1.3 with
+  `verify-full` and the owner role's client certificate (REQ-SEC-093); `PostgresTlsTransportTest`
+  runs it against `db-backend`'s TLS entrypoint and `pg_hba.conf`. Compose runs it as `backend-migrate` / `backend-migrate-dev` (`restart: "no"`, the
   backend depends on `service_completed_successfully`); Quadlet as `backend-migrate.container`
   (`Type=oneshot`, no `RemainAfterExit`, `TimeoutStartSec=600`), which `backend.container`
   `Requires=` and orders `After=`, so every start of the backend runs it first and a failed migration
