@@ -12,6 +12,7 @@ buildscript {
   dependencies {
     constraints {
       classpath(libs.handlebars)
+      classpath(libs.commons.lang3)
       classpath(libs.jackson2.plugins.databind)
       classpath(libs.jackson3.databind)
       classpath(libs.guava)
@@ -621,18 +622,31 @@ val lintProbeJs =
     inputs.file("eslint.probe.config.mjs")
   }
 
+val lintHtmlScript = layout.projectDirectory.file("scripts/lint-html.mjs")
+
 val lintHtml =
-  tasks.register<NpxTask>("lintHtml") {
+  tasks.register<NodeTask>("lintHtml") {
     group = "verification"
     description =
-      "Lints Thymeleaf HTML templates with HTMLHint (strict; fails the build on findings)."
+      "Lints Thymeleaf HTML templates with HTMLHint's rules (strict; fails the build on findings)."
     dependsOn(tasks.named("npmInstall"))
-    command.set("htmlhint")
-    args.set(listOf("src/main/resources/templates/**/*.html"))
+    script.set(lintHtmlScript.asFile)
     ignoreExitValue.set(false)
     inputs.files(fileTree("src/main/resources/templates") { include("**/*.html") })
+    inputs.file(lintHtmlScript)
     inputs.file("package.json")
     inputs.file(".htmlhintrc")
+  }
+
+val testLintHtml =
+  registerNodeScriptTest(
+    "testLintHtml",
+    "Proves the template lint finds every template and reports HTMLHint findings per file.",
+    "scripts/lint-html.test.mjs",
+    "npmInstall",
+  ) {
+    inputs.file(lintHtmlScript)
+    inputs.file(layout.projectDirectory.file(".htmlhintrc"))
   }
 
 val lintJs =
@@ -1688,6 +1702,7 @@ tasks.named("check").configure {
     lintCssInline,
     lintProbeJs,
     lintHtml,
+    testLintHtml,
     lintJs,
     prettierCheck,
     typecheckJs,

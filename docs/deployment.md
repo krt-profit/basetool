@@ -2187,8 +2187,8 @@ for i in $(seq 1 300); do curl -s -o /dev/null -w '%{http_code}\n' https://profi
 The `acme` container (lego, `docker/acme/publish-loop.sh`) runs every 12 hours: it renews the one
 multi-SAN certificate for `ACME_HOSTS` (HTTP-01 through the edge's webroot) once it is within 30
 days of expiry, and publishes it into the `edge-certs` volume for each host, readable by the edge's
-uid (REQ-OPS-026). It needs `ACME_EMAIL` and `ACME_HOSTS` in `basetool.env`; with `ACME_HOSTS` empty it
-idles. The certificate names exactly `ACME_HOSTS` (`LEGO_FORCE_CERT_DOMAINS` in the unit's
+uid (REQ-OPS-026). The certificate key is ECDSA P-384 (`--key-type EC384`). It needs `ACME_EMAIL`
+and `ACME_HOSTS` in `basetool.env`; with `ACME_HOSTS` empty it idles. The certificate names exactly `ACME_HOSTS` (`LEGO_FORCE_CERT_DOMAINS` in the unit's
 environment): after a host is removed from the list, the next deploy re-renders `acme.env`, restarts
 `acme`, and its first pass issues a certificate without that name, whatever the remaining validity.
 Remove a name from `ACME_HOSTS` **before** its DNS record — a name without an address record fails

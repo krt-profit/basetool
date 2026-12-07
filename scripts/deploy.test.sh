@@ -3546,8 +3546,8 @@ scenario_reapply_of_lost_units_keeps_config_previous() {
     record 0 "lost units, forced: the units are back"
   fi
   assert_anchors_keep_previous "lost units, forced"
-  if [[ ! -f "${T_STATE_DIR}/config-apply.incomplete" && ! -f "${T_STATE_DIR}/failed.digests" &&
-    ! -f "${T_STATE_DIR}/reapply-failed.digests" ]]; then
+  if [[ ! -f "${T_STATE_DIR}/config-apply.incomplete" && ! -f "${T_STATE_DIR}/failed.digests"
+    && ! -f "${T_STATE_DIR}/reapply-failed.digests" ]]; then
     record 1 "lost units, forced: no incomplete-apply marker and no failure record remain"
   else
     record 0 "lost units, forced: no incomplete-apply marker and no failure record remain"
@@ -3696,8 +3696,8 @@ scenario_reapply_flag_is_refused_without_a_deployed_release() {
   assert_no_docker "podman login" "fresh host: the registry is not contacted"
   assert_no_docker "skopeo" "fresh host: no tag is resolved"
   assert_no_apply "fresh host: nothing is started"
-  if [[ ! -e "${T_STATE_DIR}/textfile/deploy.prom" && ! -e "${T_STATE_DIR}/failed.digests" &&
-    ! -e "${T_STATE_DIR}/reapply-failed.digests" ]]; then
+  if [[ ! -e "${T_STATE_DIR}/textfile/deploy.prom" && ! -e "${T_STATE_DIR}/failed.digests"
+    && ! -e "${T_STATE_DIR}/reapply-failed.digests" ]]; then
     record 1 "fresh host: no metric and no failure record -- a refusal is not a deploy failure"
   else
     record 0 "fresh host: no metric and no failure record -- a refusal is not a deploy failure"

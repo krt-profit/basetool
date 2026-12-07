@@ -30,7 +30,7 @@ springModulith = "2.2.0"
 jsonSchemaValidator = "3.0.9"
 springdocOpenapi = "3.2.1"
 okhttp3 = "5.5.1"
-playwright = "1.65.1"
+playwright = "1.65.2"
 axeCorePlaywright = "4.14.1"
 jetbrainsAnnotations = "26.1.0"
 lombokMapstructBinding = "0.2.0"
@@ -49,21 +49,22 @@ findsecbugs = "1.14.0"
 errorprone = "2.53.0"
 errorpronePlugin = "5.2.0"
 nullaway = "0.14.4"
-checkstyle = "14.4.0"
+checkstyle = "14.5.0"
 googleJavaFormat = "2.0.0"
 ruff = "0.17.6"
-shfmt = "3.14.1"
-node = "26.13.1"
+shfmt = "3.15.0"
+node = "26.14.0"
 keycloak = "26.8.2"
-resteasy = "6.2.19.Final"
+resteasy = "7.0.6.Final"
 jbossLogmanager = "3.2.2.Final"
 junit = "6.1.3"
 lombok = "1.18.48"
 mockito = "5.25.0"
-protobuf3 = "3.25.9"
+protobuf = "4.36.2"
 handlebars = "4.5.8"
-plexusUtils = "3.6.4"
-commonsLang3 = "3.21.0"
+plexusUtils = "4.3.0"
+plexusXml = "3.1.2"
+commonsLang3 = "3.22.0"
 jackson2 = "2.23.0"
 jackson2Plugins = "2.23.0"
 jackson3 = "3.3.0"
@@ -115,9 +116,10 @@ keycloak-services = { module = "org.keycloak:keycloak-services", version.ref = "
 keycloak-core = { module = "org.keycloak:keycloak-core", version.ref = "keycloak" }
 resteasy-core = { module = "org.jboss.resteasy:resteasy-core", version.ref = "resteasy" }
 jboss-logmanager = { module = "org.jboss.logmanager:jboss-logmanager", version.ref = "jbossLogmanager" }
-protobuf3-bom = { module = "com.google.protobuf:protobuf-bom", version.ref = "protobuf3" }
+protobuf-bom = { module = "com.google.protobuf:protobuf-bom", version.ref = "protobuf" }
 handlebars = { module = "com.github.jknack:handlebars", version.ref = "handlebars" }
 plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "plexusUtils" }
+plexus-xml = { module = "org.codehaus.plexus:plexus-xml", version.ref = "plexusXml" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang3" }
 jackson2-plugins-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson2Plugins" }
 jackson3-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson3" }

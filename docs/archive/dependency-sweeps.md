@@ -1,6 +1,6 @@
 # Dependency sweep records
 
-> **Archived.** These are the recorded dependency reviews of September–November 2026. For active holds, floors and version sources, see the [dependency reference](../dependency-pins.md).
+> **Archived.** These are the recorded dependency reviews of September–December 2026. For active holds, floors and version sources, see the [dependency reference](../dependency-pins.md).
 
 ## Proposals refused on the 2026-09-28 sweep
 
@@ -55,8 +55,33 @@ package 1.12.1, REQ-OPS-032), PostgreSQL 19 and the arm64 runner label (actionli
 the newest release). Node.js 27 exists only as an alpha. Libraries the Spring Boot BOM manages
 follow Boot 4.2.0, the newest release, except for the overrides recorded above.
 
+The 2026-12-06 sweep took every stable release published since: `playwright` 1.65.2,
+`checkstyle` 14.5.0 (its `google_checks.xml` is unchanged from 14.4.0), `commonsLang3` 3.22.0,
+`plexusUtils` 4.3.0 with plexus-xml 3.1.2 beside it, `resteasy` 7.0.6.Final for the SPI tests,
+`shfmt` 3.15.0, Node.js 26.14.0, the lego v5.9.0, blackbox-exporter v0.30.0 and node-exporter
+v1.13.1 images, the rebuilt `redis:8-alpine`, `nginx-unprivileged:1.31.10-alpine` and `alpine:3`
+digests, `actions/setup-node` v7.2.0, Trivy v0.77.0, Redoc 3.3.0, `ansible-core` 2.22.1,
+`community.general` 14.1.0, globals 17.15.0, Prettier 3.10.2, Stylelint 18.2.0, glob 15.0.0
+in the override, keycloak-spi's `protobuf` floor 4.36.2 and the lockfile patches. node-exporter
+moved because both hosts now run the EPEL package 1.13.1 (REQ-OPS-032). glob 15 drops the
+`globStream` the htmlhint command line calls, so `lintHtml` runs HTMLHint through its library API
+(`frontend/scripts/lint-html.mjs`). The `protobuf` floor follows the 4.x line the Keycloak 26.8.2
+image runs (protobuf-java 4.35.0 with grpc 1.81.0). plexus-utils 4 no longer carries
+`org.codehaus.plexus.util.xml`, which the Maven 3 model of CycloneDX and licensee loads; plexus-xml
+3.1.2 carries it, and 4.3.0 plus 3.1.2 hold every public class and member of 3.7.0. The SPI tests
+run RESTEasy 7 (Jakarta REST 4.0) by @greluc's choice, while Keycloak 26.8.2 itself runs
+6.2.19.Final (Jakarta REST 3.1). lego 5.9 defaults to ECDSA P-384 keys, as Let's Encrypt now
+recommends; the publish loop names `--key-type EC384` (REQ-OPS-026). The frontend `buildscript`
+gained the `commonsLang3` constraint, because OpenAPI Generator's Handlebars otherwise resolves
+3.21.0 there while the root build classpath loads 3.22.0. Every floor under *Security floors and
+overrides* still raises the version the tools request. Spring Boot 4.2.0, Spring Modulith 2.2.0,
+Keycloak 26.8.2, Gradle 9.9.3, the Temurin 27 images and every other action and tool were already
+the newest stable release. Not taken: PostgreSQL 19 (19.0 came out on 2026-11-19, Keycloak 26.8.2
+supports up to 18, and @greluc chose to wait for 19.1 as the runbook says) and the `mapstruct`
+betas. `ubuntu-24.04-arm` is the newest arm64 runner GitHub hosts, and the JWKS and userinfo
+clients wait for a Spring Security API (spring-security#19027 is open), not a release; @greluc
+chose not to replace them in this sweep.
+
 | Entry | Refused proposals | Reason |
 |---|---|---|
 | `mapstruct` | 1.7.0.Beta1, 1.7.0.Beta2 | Betas only. |
-| `plexusUtils` | 4.0.0 … 4.1.0 | Breaks licensee; see *Held behind upstream*. |
-| `protobuf3` | 4.0.0-rc-1 … 4.36.2 | grpc-protobuf is still 1.65.0, built for the 3.x line; 3.25.9 is still the newest 3.25 patch. |

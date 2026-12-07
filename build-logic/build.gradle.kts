@@ -16,6 +16,7 @@ dependencies {
   implementation(libs.plugins.errorprone.marker())
   implementation(libs.plugins.spotless.marker())
   implementation(libs.plugins.node.gradle.marker())
+  implementation(libs.plexus.xml)
 
   constraints {
     implementation(libs.plexus.utils)

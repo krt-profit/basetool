@@ -15,7 +15,7 @@ permissions: {}
 env:
   REGISTRY: ghcr.io
   IMAGE_OWNER: ${{ github.repository_owner }}
-  TRIVY_VERSION: v0.76.2
+  TRIVY_VERSION: v0.77.0
   COSIGN_RELEASE: v3.1.6
 
 jobs:
