@@ -7434,12 +7434,14 @@ targets them:
 
 `.gitleaks.toml` holds the line for details with a recognisable shape: beside gitleaks' defaults,
 the rules `private-share-link`, `workstation-user-path`, `ssh-public-key-identity`, `ipv4-address`
-and `ipv6-address` (the address rules over prose, configuration and script files). The commit gates
-scan every pull request's and merge group's commits with the base commit's configuration
-(ADR-0315). A deliberate exception carries `gitleaks:allow` on its line or a fingerprint in
-`.gitleaksignore`. Values only a list can find — the owner's own domain, host names, network names —
-go into the clone's `.git/info/gitleaks-denylist.toml`, which the pre-push hook runs over the pushed
-commits of every worktree; no commit can carry it.
+and `ipv6-address` (the address rules over prose, configuration and script files). The pre-push
+hook scans the pushed commits with it before every push and refuses a push of commits without
+gitleaks on `PATH`; the commit gates scan every pull request's and merge group's commits with the
+base commit's configuration (ADR-0315). A deliberate exception carries `gitleaks:allow` on its line
+or a fingerprint in `.gitleaksignore`. Values only a list can find — the owner's own domain, host
+names, network names — go into the clone's `.git/info/gitleaks-denylist.toml`, a configuration with
+only its own rules that the pre-push hook runs as a second scan over the pushed commits of every
+worktree; no commit can carry it.
 
 **Acceptance**
 
@@ -7447,9 +7449,10 @@ commits of every worktree; no commit can carry it.
   IPv6 address, and passes documentation, loopback, container and resolver addresses, Java and
   catalog versions, section numbers, timestamps, placeholders and a line marked `gitleaks:allow`.
   *`scripts/check-gitleaks-rules.test.sh` (commit gates).*
-- [x] The pre-push hook scans the pushed range with the clone's denylist when the file exists,
-  refuses the push on a match or when gitleaks is not on `PATH`, and scans nothing without the file.
-  *`scripts/pre-push-hook.test.sh`.*
+- [x] The pre-push hook refuses a push of commits without gitleaks on `PATH`, scans every pushed
+  range with `.gitleaks.toml` and, when the clone holds one, separately with its denylist, refuses
+  the push on a finding of either before `spotlessCheck`, and lets a branch deletion through without
+  gitleaks. *`scripts/pre-push-hook.test.sh`.*
 
 **Enforced by:** `.gitleaks.toml` · `.github/workflows/commit-gates.yml` (`gitleaks /` steps) ·
 `.githooks/pre-push` · the tests above · **Runbook:**
