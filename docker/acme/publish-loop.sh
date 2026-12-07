@@ -12,7 +12,7 @@ while true; do
   echo "Y" | /lego migrate --path /data \
     || echo "acme: migrate failed, will retry on the next pass" >&2
   # shellcheck disable=SC2086
-  if /lego run --accept-tos --email "${ACME_EMAIL}" --path /data --http --http.webroot /webroot --renew-days 30 ${DOMAINS}; then
+  if /lego run --accept-tos --email "${ACME_EMAIL}" --key-type EC384 --path /data --http --http.webroot /webroot --renew-days 30 ${DOMAINS}; then
     echo "acme: run/renew succeeded"
   else
     echo "acme: run/renew failed, will retry on the next pass" >&2

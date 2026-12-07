@@ -2197,7 +2197,9 @@ fails with it, every pass, until the served certificate expires. With the flag a
 `ACME_HOSTS` issues a certificate for the new set on the next pass, inside or outside the 30-day
 window. The compose service sets it, the generated `acme.env` carries it, and a changed `acme.env`
 restarts `acme`. `AcmeRenewalFailing` reports passes that keep failing anyway and clears on the
-next pass that succeeds.
+next pass that succeeds. The certificate key is ECDSA P-384 (`--key-type EC384`, the size Let's
+Encrypt recommends), named in the loop rather than left to lego's default; the edge's ECDHE-ECDSA
+suites serve it.
 
 Three properties make the handover correct, and each of them has failed in production:
 

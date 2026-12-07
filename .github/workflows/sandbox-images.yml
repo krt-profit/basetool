@@ -52,7 +52,7 @@ env:
   REGISTRY: ghcr.io
   IMAGE_OWNER: ${{ github.repository_owner }}
   PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag') }}
-  TRIVY_VERSION: v0.76.2
+  TRIVY_VERSION: v0.77.0
 
 jobs:
   ref-guard:
