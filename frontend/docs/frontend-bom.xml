@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bom serialNumber="urn:uuid:4ee30cc4-ea28-4e9d-b3eb-cef68902fb31" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
+<bom serialNumber="urn:uuid:109c70ce-f889-4b3d-bd2c-d97958bcf2fd" version="1" xmlns="http://cyclonedx.org/schema/bom/1.6">
   <metadata>
-    <timestamp>2026-12-04T20:06:04Z</timestamp>
+    <timestamp>2026-12-07T15:49:12Z</timestamp>
     <tools>
       <components>
         <component type="application">
@@ -11,15 +11,15 @@
         </component>
       </components>
     </tools>
-    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.10?project_path=%3Afrontend">
+    <component type="application" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.28.0?project_path=%3Afrontend">
       <group>de.greluc.krt.profit.basetool</group>
       <name>frontend</name>
-      <version>1.27.10</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.10?project_path=%3Afrontend</purl>
+      <version>1.28.0</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/frontend@1.28.0?project_path=%3Afrontend</purl>
       <modified>false</modified>
       <externalReferences>
         <reference type="build-system">
-          <url>https://github.com/krt-profit/basetool/actions/runs/47414796694</url>
+          <url>https://github.com/krt-profit/basetool/actions/runs/47858278696</url>
         </reference>
         <reference type="vcs">
           <url>https://github.com/krt-profit/basetool</url>
@@ -540,21 +540,31 @@
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.10?project_path=%3Alogging-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.28.0?project_path=%3Alogging-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>logging-support</name>
-      <version>1.27.10</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.10?project_path=%3Alogging-support</purl>
+      <version>1.28.0</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.28.0?project_path=%3Alogging-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
       </properties>
     </component>
-    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.10?project_path=%3Atechnical-support">
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.28.0?project_path=%3Atechnical-support">
       <group>de.greluc.krt.profit.basetool</group>
       <name>technical-support</name>
-      <version>1.27.10</version>
-      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.10?project_path=%3Atechnical-support</purl>
+      <version>1.28.0</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.28.0?project_path=%3Atechnical-support</purl>
+      <modified>false</modified>
+      <properties>
+        <property name="cdx:maven:package:test">false</property>
+      </properties>
+    </component>
+    <component type="library" bom-ref="pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.28.0?project_path=%3Atls-support">
+      <group>de.greluc.krt.profit.basetool</group>
+      <name>tls-support</name>
+      <version>1.28.0</version>
+      <purl>pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.28.0?project_path=%3Atls-support</purl>
       <modified>false</modified>
       <properties>
         <property name="cdx:maven:package:test">false</property>
@@ -6351,10 +6361,11 @@
       <dependency ref="pkg:maven/com.squareup.okio/okio-jvm@3.18.1?type=jar"/>
     </dependency>
     <dependency ref="pkg:maven/commons-logging/commons-logging@1.4.0?type=jar"/>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.27.10?project_path=%3Afrontend">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/frontend@1.28.0?project_path=%3Afrontend">
       <dependency ref="pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.10?project_path=%3Alogging-support"/>
-      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.10?project_path=%3Atechnical-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.28.0?project_path=%3Alogging-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.28.0?project_path=%3Atechnical-support"/>
+      <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.28.0?project_path=%3Atls-support"/>
       <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-reactor@2.4.0?type=jar"/>
       <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-spring-boot3@2.4.0?type=jar"/>
       <dependency ref="pkg:maven/io.micrometer/context-propagation@1.2.1?type=jar"/>
@@ -6376,14 +6387,15 @@
       <dependency ref="pkg:maven/org.thymeleaf.extras/thymeleaf-extras-springsecurity6@3.1.7.RELEASE?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.27.10?project_path=%3Alogging-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.28.0?project_path=%3Alogging-support">
       <dependency ref="pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar"/>
       <dependency ref="pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar"/>
       <dependency ref="pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"/>
     </dependency>
-    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.27.10?project_path=%3Atechnical-support">
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.28.0?project_path=%3Atechnical-support">
       <dependency ref="pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"/>
     </dependency>
+    <dependency ref="pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.28.0?project_path=%3Atls-support"/>
     <dependency ref="pkg:maven/io.github.resilience4j/resilience4j-annotations@2.4.0?type=jar">
       <dependency ref="pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar"/>
     </dependency>

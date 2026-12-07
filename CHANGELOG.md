@@ -2,6 +2,56 @@
 
 ## [Unreleased]
 
+## [v1.28.0](https://github.com/krt-profit/basetool/releases/tag/v1.28.0) - 2026-12-07
+
+### Added
+
+- **HTTP/3.** Basetool, Exchange-Gateway und Grafana antworten zusätzlich über HTTP/3 (QUIC).
+  HTTP/1.1 und HTTP/2 sowie TLS 1.2 und 1.3 bleiben für ältere Clients erhalten.
+
+### Changed
+
+- **Abhängigkeiten.** Aktuelle Images für lego 5.9, blackbox-exporter 0.30, node-exporter 1.13.1,
+  nginx 1.31.10 und Redis 8 sowie commons-lang3 3.22. Keine Änderung an Oberfläche oder
+  Konfiguration.
+
+- **Zertifikate.** Neue TLS-Zertifikate tragen einen ECDSA-P-384-Schlüssel, wie Let's Encrypt es
+  jetzt empfiehlt; der Wechsel kommt mit der nächsten Verlängerung.
+
+- **Build und CI.** Playwright 1.65.2, Checkstyle 14.5, shfmt 3.15, Node.js 26.14, Trivy 0.77,
+  Redoc 3.3, ansible-core 2.22.1, Prettier 3.10.2, Stylelint 18.2 und glob 15.
+
+### Removed
+
+- **Betrieb: HAProxy entfällt.** Die Edge läuft im Netz des Hosts und erhält 80/443 über eine
+  nftables-Umleitung. `EDGE_TRUSTED_PROXY`, `EDGE_GRAFANA_UPSTREAM_VERIFY`,
+  `BASETOOL_UPSTREAM_CA_HOST_PATH` und `BASETOOL_GRAFANA_UPSTREAM_CERT_HOST_PATH` entfallen; neu
+  ist `BASETOOL_INTERNAL_TLS_HOST_DIR` für die PEM-Zertifikate.
+
+### Fixed
+
+- **Deploy: kein falscher `DeployFailed` mehr bei einer Promotion.** Ein früher gesehener, längst
+  beendeter Mischstand der `:stable`-Tags zählt nicht mehr gegen die nächste Promotion; die
+  900-s-Frist läuft je gemischtem Satz neu.
+
+- **Aufträge – Geld bewegen.** Lädt der Dialog nur die Bank-Konten neu, etwa nach der eigenen
+  vorigen Buchung, erscheint der Hinweis „Auftrags- oder Halterstand hat sich geändert“ nicht mehr,
+  und Speichern bleibt möglich. Er kommt nur noch, wenn sich die Kontoposition oder die Konten
+  wirklich geändert haben.
+
+- **Deploy und Promotion: ein `main`-Stand, der nur einen Teil der Images neu gebaut hat, lässt sich
+  wieder ausrollen.** Die Ein-Release-Prüfung von `deploy.sh`, `promote.yml` und `promote-testing.yml`
+  erkennt ein unverändert übernommenes Image an der Signatur seines `release-images`-Laufs statt an
+  seinem Revisions-Label; eine abgebrochene Promotion fällt weiterhin auf. `promote-testing.yml`
+  prüft das jetzt auch vor dem Verschieben von `:testing`.
+
+### Security
+
+- **Interne Verbindungen.** Alle Verbindungen zwischen den Diensten – Datenbanken, Redis, Keycloak
+  und Monitoring eingeschlossen – laufen nur noch über TLS 1.3 mit P-384-Zertifikaten, und beide
+  Seiten weisen sich mit einem Zertifikat aus. Jeder Dienst nimmt nur die Dienste an, die ihn
+  aufrufen dürfen. Die interne CA gibt es nur noch während einer Zertifikatsausstellung.
+
 ## [v1.27.10](https://github.com/krt-profit/basetool/releases/tag/v1.27.10) - 2026-12-04
 
 ### Changed
