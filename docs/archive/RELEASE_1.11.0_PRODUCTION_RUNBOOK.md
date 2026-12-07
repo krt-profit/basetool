@@ -26,7 +26,7 @@ Shell conventions (`cd /`, `${UCTL}`, `${UPOD}`) are the ones in
 
 ## 0. Where the hosts stand (read 2026-09-25, read-only)
 
-| | Production (`46.225.24.180`) | Testing (`10.9.0.15`) |
+| | Production | Testing |
 |---|---|---|
 | backend / frontend / ingest | `v1.10.0` (`25ee8fd5a`) | `v1.10.0` |
 | `deploy.sh`, `backup.sh` on the host | the #2001 state (`8ba649fa1`); **not** #2034 / #2039 | not read |
@@ -372,7 +372,7 @@ Every host write below had the owner's yes in chat for that exact command.
 | Time (UTC) | Step | Result |
 |---|---|---|
 | ~11:5x | §2.5 role run, production, `--tags deploy,scripts` (controller mirror of `origin/main` `229b9350e`) | `changed=2`; `deploy.sh`, `backup.sh`, `render-redis-acl.py`, `mint-internal-tls.sh`, `redis-users.acl.tmpl` sha256-equal to `origin/main` |
-| — | §2.5 for testing | **not run**: the WSL controller's `known_hosts` still held a previous machine's keys for `10.9.0.15` (the live ED25519 key matches Windows' `known_hosts`, so no attack — a stale entry); testing is held (option B) anyway |
+| — | §2.5 for testing | **not run**: the WSL controller's `known_hosts` still held a previous machine's keys for the testing host (the live ED25519 key matches Windows' `known_hosts`, so no attack — a stale entry); testing is held (option B) anyway |
 | ~12:0x | §2.3 option B: `systemctl stop iri-deploy.timer` on testing | `inactive`; testing stays on v1.10.0 until its realm is provisioned |
 | 12:09 | §3 release PR #2056 merged (`af67518cc`), tag `v1.11.0` created by the `basetool-release` App | first App-token tag since the key rotation — worked |
 | ~12:1x | tag run of `release-images.yml` | re-tagged all three app images, config and keycloak-spi signed |

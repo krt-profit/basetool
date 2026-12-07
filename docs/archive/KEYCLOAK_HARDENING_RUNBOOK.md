@@ -27,31 +27,11 @@ breaks if it is wrong.
 
 ## Status
 
-Nine of the twelve are applied; three are open, plus a thirteenth finding (decided 2026-09-22,
-applied to production by `scripts/provision-keycloak-realm.py` on 2026-09-23 with the owner's yes;
-the testing realm is not provisioned yet) and the clean-up. The
-evidence is the sanitized realm export regenerated from production on **2026-09-09**
-([`docs/keycloak/realm-config.reference.json`](../keycloak/realm-config.reference.json), commit
-`72b9b1b2b`, which recorded "steps 1 and 3–10 applied, 11 not, 2 and 12 open"), and for step 4 a
-read-only query of `db-keycloak` on 2026-09-16. Production may have moved since: **re-read the live
-value (§ 0.5) before acting on an "open" row.**
-
-| Step  |                    Change                     |             Status             |                                            Evidence (2026-09-09 export unless noted)                                             |
-|-------|-----------------------------------------------|--------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| 3     | `Require SSL` → `external`                    | **Done**                       | `sslRequired: "external"`                                                                                                        |
-| 1     | `Edit username` off                           | **Done**                       | `editUsernameAllowed: false`                                                                                                     |
-| 2     | `Forgot password` — decide on Keycloak's SMTP | **Open** — scripted 2026-10-10, [owner step 5](OWNER_STEPS_2026-10.md#5-keycloak-step-2-forgot-password-and-the-realms-sender) | `resetPasswordAllowed: true`; no record that the Email tab's *Test connection* was run                                           |
-| 4     | Events on, 30 d                               | **Done** — verified 2026-09-16 | both event switches on, `eventsExpiration` and the `adminEventsExpiration` attribute `2592000`, details off                      |
-| 5     | Clear service-account redirect/origin lists   | **Done**                       | `backend-service`, `basetool-ingest-gateway`: `redirectUris: []`, `webOrigins: []`                                               |
-| 6     | `basetool-frontend` PKCE `S256`               | **Done**                       | `pkce.code.challenge.method: S256`                                                                                               |
-| 7     | Drop `http://backend:11261`                   | **Done**                       | gone from both lists; `http://frontend:18081` remains — **retired 2026-09-22** by owner decision, removed on the provisioner's next production apply |
-| 8     | Extractor `fullScopeAllowed: false`           | **Done**                       | `basetool-sc-extractor`: `fullScopeAllowed: false`                                                                               |
-| 9     | Audience scopes off defaults and `grafana`    | **Done**                       | neither scope in `defaultDefaultClientScopes`; `grafana` carries neither; `basetool-ingest-gateway` keeps both                   |
-| 10    | `offline_access` off `default-roles-iri`      | **Reversed 2026-09-28** (owner decision, ADR-0202 amendment 5) | done by 2026-09-09; the composite is back since the owner's hand fix of 2026-09-28, and the provisioner keeps it — do **not** re-run this step |
-| 12    | Decide the session windows                    | **Open** — scripted 2026-10-10, [owner step 6](OWNER_STEPS_2026-10.md#6-keycloak-step-12-session-windows) | still 30 d / 180 d, with and without remember-me                                                                                 |
-| 11    | OTP for `Admin`, browser **and** Discord      | **Open** — scripted 2026-10-10, [owner step 7](OWNER_STEPS_2026-10.md#7-keycloak-step-11-otp-for-admins--last) | `browserFlow: "browser"` (the built-in flow); the `discord` IdP has no `postBrokerLoginFlowAlias`                                 |
-| 13th  | Extractor's unused authorization-code flow    | **Decided 2026-09-22 — off**; pending production apply | `standardFlowEnabled: true`, loopback redirect wildcards, no PKCE (see step 6); the provisioner's target is flow off, no redirect URI |
-| After | Delete `basetool-provisioner`, re-export      | **Open**                       | the client is in the export (taken mid-procedure); it stays until step 11 is done                                                |
+The outcome of the rollout's last three steps is recorded in
+[`OWNER_STEPS_2026-10.md`](OWNER_STEPS_2026-10.md) (its steps 5–7). The live state of the production
+realm is the operator's record and is not kept in this repository: **re-read the live value (§ 0.5)
+before acting on any step.** Step 10 is reversed by owner decision (ADR-0202 amendment 5) — do
+**not** re-run it.
 
 **Another realm does not need these steps replayed for the client-side half.** Since 2026-09-22
 `scripts/provision-keycloak-realm.py` reproduces production's state for steps 5–9 — the cleared
@@ -70,8 +50,7 @@ other entries the provisioner first reproduced as `PROD-AS-IS` — both ingest s
 The
 script's target shape no longer has any of them, and it removes them wherever it finds them, so
 **applying it to production closes all three**: a dry run there lists exactly those removals
-(plus the DPoP policy's detach and re-attach around the app's scopes). Until that apply runs,
-production still carries them.
+(plus the DPoP policy's detach and re-attach around the app's scopes).
 
 ---
 
@@ -400,8 +379,8 @@ kc update realms/iri -s editUsernameAllowed=false
 
 ## Step 2 — `Forgot password`: decide on **Keycloak's own** SMTP
 
-> **Status:** **open** — `resetPasswordAllowed` was still `true` on 2026-09-09 and the decision
-> below has not been recorded. Record the outcome here when it is taken.
+> **Status:** the outcome is recorded in
+> [`OWNER_STEPS_2026-10.md` § 5](OWNER_STEPS_2026-10.md#5-keycloak-step-2-forgot-password-and-the-realms-sender).
 
 |         |                                                                                    |
 |---------|------------------------------------------------------------------------------------|
@@ -898,8 +877,8 @@ kc get roles/default-roles-iri/composites -r iri \
 
 ## Step 12 — Decide the session windows
 
-> **Status:** **open** — the values in the table below are those of 2026-09-09; no decision has
-> been recorded. Record it here, and whether the app's per-client overrides followed.
+> **Status:** the outcome is recorded in
+> [`OWNER_STEPS_2026-10.md` § 6](OWNER_STEPS_2026-10.md#6-keycloak-step-12-session-windows).
 
 Not a defect: a decision that has never been made explicitly. Current values, in seconds:
 
@@ -947,8 +926,8 @@ below the app's usage gap means a member reopening the app after that long must 
 
 ## Step 11 — Require OTP for holders of `Admin` — **run this last**
 
-> **Status:** **open, not started** — on 2026-09-09 the realm still bound the built-in `browser`
-> flow and the `discord` provider had no `postBrokerLoginFlowAlias`.
+> **Status:** the outcome is recorded in
+> [`OWNER_STEPS_2026-10.md` § 7](OWNER_STEPS_2026-10.md#7-keycloak-step-11-otp-for-admins--last).
 
 > [!bug] Corrected 2026-10-10 — three things the console recipe below gets wrong
 > Found by building the flow with `scripts/harden-keycloak-realm.py` and logging in against a

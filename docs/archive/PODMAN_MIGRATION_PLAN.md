@@ -149,7 +149,7 @@ scripted experiment whose result is recorded here.
 
 **Acceptance:** every question in §3 has a recorded answer, and none of them is negative in a way
 that rejects ADR-0163.
-**Rollback:** a PVE snapshot before each experiment (pending confirmation — §4).
+**Rollback:** a VM snapshot before each experiment (pending confirmation — §4).
 
 ### Phase 2 — Quadlet translation, on testing
 
@@ -298,7 +298,7 @@ offers 5.4.2 and **trixie-backports carries no podman at all**, only the newer p
 
 #### Measured on a host, 2026-09-16 — and it was right to measure it
 
-Everything above is documentation. The PVE operator challenged the premise, correctly, on the
+Everything above is documentation. The testing-host operator challenged the premise, correctly, on the
 grounds that a distribution change for the whole stack should not rest on an unmeasured claim —
 and offered a counter-measurement: rootless Podman 5.4.2 on Debian 13, in production for four
 days, preserving the real client address.
@@ -315,7 +315,7 @@ the pasta default.
 |               Network mode                | Published port |   What the container logged as the client    |
 |-------------------------------------------|----------------|----------------------------------------------|
 | `--network srctest` (user-defined bridge) | `18080:8080`   | **`10.89.0.2`** — the rootlessport forwarder |
-| default (pasta)                           | `18081:8080`   | **`10.1.0.30`** — the real client address    |
+| default (pasta)                           | `18081:8080`   | **`10.0.2.30`** — the real client address    |
 
 One variable, two answers. The finding is no longer documentary.
 
@@ -503,7 +503,7 @@ the latest:
 | health gate (`REQ-OPS-003`)  | the full `Health*` family, and **`Notify=healthy`** | same             |
 | image update                 | `AutoUpdate=`                                       | `AutoUpdate=`    |
 
-This confirms the PVE operator's third finding against the primary source rather than by report.
+This confirms the testing-host operator's third finding against the primary source rather than by report.
 **It no longer applies to the chosen platform:** CentOS Stream 10 ships Podman 6.1, whose Quadlet
 does have `Memory=` — verified in its own shipped man page. The 5.4.2 column is kept because it
 is why the workaround was ever planned.
@@ -552,14 +552,14 @@ re-ruling of ADR-0163 rather than after it.
 
 ## 4. The testing host — answered 2026-09-12
 
-Established with the PVE operator. Verified in this repository where the finding touches it.
+Established with the testing-host operator. Verified in this repository where the finding touches it.
 
 **It is a real VM, not an LXC** — so the rootless constraints it exercises are the ones a bare-metal
 host has. Debian 13, cgroup v2, ~107 GB free, and ZFS snapshots that roll back in seconds, which is
 worth a great deal across Phases 1–4. There is room for a second, short-lived VM, so a clean
 bootstrap can be rehearsed without dismantling the testing environment.
 
-**Access:** `ssh sysadm@10.9.0.12`, directly from the LAN, no VPN; the owner's desktop key is already
+**Access:** `ssh sysadm@10.0.0.12`, directly from the LAN, no VPN; the owner's desktop key is already
 deployed. One thing is missing and only the owner can supply it: `sysadm` has a **locked password**,
 so `sudo` cannot work at all. It is set from the noVNC console (`sudo passwd sysadm` as the console
 user). Until then the host is read-only to us.
@@ -575,7 +575,7 @@ user). Until then the host is read-only to us.
 - **Docker 26.1.5 / Compose 2.26.1** on testing. If "the same state" is to mean anything, that is a
   second divergence beside the distribution one.
 
-**Four things the PVE operator hit migrating another VM in this estate to rootless Podman on
+**Four things the testing-host operator hit migrating another VM in this estate to rootless Podman on
 2026-09-11**, recorded so we do not rediscover them:
 
 1. Rootless cannot bind ports below 1024; they set `net.ipv4.ip_unprivileged_port_start=80` via
@@ -594,7 +594,7 @@ exist only for `sysadm`, so a rootless service user needs its own range; the VM'
 
 ### Re-verified 2026-09-16 — three of the facts above have changed
 
-Read directly off `sysadm@10.9.0.12`, not reported:
+Read directly off `sysadm@10.0.0.12`, not reported:
 
 - **`sudo` works now.** `sudo -n true` succeeds. The paragraph above says the locked password makes
   `sudo` impossible and "until then the host is read-only to us" — that is **superseded**. Phase 1
@@ -608,7 +608,7 @@ Read directly off `sysadm@10.9.0.12`, not reported:
   happen.
 - Unchanged and re-confirmed: Debian 13 trixie, Docker 26.1.5+dfsg1 / Compose 2.26.1-4, cgroup v2,
   `subuid`/`subgid` only for `sysadm` (`100000:65536`), a global IPv6 address on `eth0`
-  (`2003:c5:5f03:e509::/64`).
+  (`2001:db8:e509::/64`).
 
 ### The trap, re-assessed 2026-09-16 — smaller than recorded
 
@@ -650,7 +650,7 @@ closed first, on its own, or the rehearsal environment breaks the moment it is u
 
 ## 4b. Sequencing
 
-The PVE operator's advice, recorded because it is right: the edge moved from NPM to native nginx on
+The testing-host operator's advice, recorded because it is right: the edge moved from NPM to native nginx on
 2026-09-12, hours before this plan was written. Running an edge replacement and a runtime replacement
 concurrently makes every investigation twice as expensive, because a symptom has two plausible
 causes. Phase 0 is repository work and can start immediately; Phase 1 should wait until the new edge
@@ -681,13 +681,13 @@ metadata endpoint.
 
 |                     |                                                                                                                                                                                                |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Provider / location | Hetzner vServer, `eu-central`, **`nbg1-dc3`**, instance-id `124332793`                                                                                                                         |
+| Provider / location | Hetzner vServer, `eu-central`, **`nbg1-dc3`**                                                                                                                         |
 | CPU                 | **8 vCPU**, AMD EPYC-Genoa                                                                                                                                                                     |
 | Memory              | **15 982 920 kB** (16 GB)                                                                                                                                                                      |
 | Disk                | **327 684 194 304 B** (305.2 GiB) on a single `/dev/sda`, one root partition                                                                                                                   |
 | OS                  | Ubuntu 24.04.5 LTS, kernel 6.8.0-139                                                                                                                                                           |
 | Runtime             | Docker **29.8.0**, Compose **v5.5.1**, storage driver `overlayfs`, cgroup driver `systemd`, cgroup **v2**                                                                                      |
-| Addresses           | `178.104.94.14/32`, `2a01:4f8:1c19:6462::1/64`, working IPv4 **and** IPv6 default routes                                                                                                       |
+| Addresses           | `203.0.113.14/32`, `2001:db8:6462::1/64`, working IPv4 **and** IPv6 default routes                                                                                                       |
 | Published ports     | **only** `:80`, `:443` (both via `docker-proxy`, v4 and v6) and `:22`                                                                                                                          |
 | Containers          | **22 running**, 3 exited (`npm` in the `rollback` profile, two `edge-probe*`)                                                                                                                  |
 | Networks            | **18 project bridges** (`net-*` and `code_net-*`) plus the stock three                                                                                                                         |
@@ -725,7 +725,7 @@ they are deleted is a separate decision (a host write, and therefore the owner's
 ### The "equivalent" Hetzner VM — answered by the owner, 2026-09-16
 
 The measured shape is **8 vCPU / 16 GB / 327.68 GB**. The metadata endpoint does not expose the
-plan name and the hostname `ubuntu-8gb-nbg1-1` records what the server was created as rather than
+plan name and the default hostname records what the server was created as rather than
 what it is, so this was the one fact the inventory could not settle from inside. The owner read it
 off the Console.
 
@@ -908,7 +908,7 @@ None of these is a blocker; all of them are work that has to be planned rather t
 - **The bootstrap documentation is Debian/Ubuntu-shaped.** `docs/deployment.md` speaks `apt`. The
   host preparation becomes `dnf`, and the unattended-upgrades equivalent is `dnf-automatic`.
 - **The testing host diverges again.** ADR-0163's choice 1 existed to end exactly that. Either the
-  testing host moves to CentOS Stream 10 as well — it is a PVE VM with ZFS snapshots, so this is
+  testing host moves to CentOS Stream 10 as well — it is a VM with ZFS snapshots, so this is
   cheap — or the rehearsal environment stops proving what it is there to prove. **This is the real
   cost of A, and it should be decided together with A rather than after it.**
 - Nothing about the images changes. All five published images are OCI and architecture-matched; the
@@ -995,10 +995,10 @@ change.
 Choice 1 existed so production and testing would match. Moving production to CentOS Stream 10
 re-opens exactly that, and there are two honest answers:
 
-- **Run Phases 1-4 on a short-lived CentOS Stream 10 VM on PVE**, which §4 already establishes there
+- **Run Phases 1-4 on a short-lived CentOS Stream 10 VM on the same hypervisor**, which §4 already establishes there
   is room for, and leave the permanent testing host on Debian 13. Cheap, and it rehearses the real
   platform — but the *permanent* rehearsal ground then differs from production again.
-- **Move the testing host to CentOS Stream 10 as well.** It is a PVE VM with ZFS snapshots that roll
+- **Move the testing host to CentOS Stream 10 as well.** It is a VM with ZFS snapshots that roll
   back in seconds, so the cost is low and the property is restored.
 
 **The second was chosen on 2026-09-16 — see §11.** The testing host migrates first, and production is not touched until everything provable there has been proven.
@@ -1133,7 +1133,7 @@ rehearsal ground, it is rebuilt as the target platform, and it stays there.
 | OS             | Debian 13 trixie, cgroup v2, AppArmor active, **no** unprivileged-userns restriction |
 | Runtime        | Docker 26.1.5+dfsg1, Compose 2.26.1-4                                                |
 | Stack          | **9 containers** — the full app profile, including the native `edge` and `acme`      |
-| Access         | `ssh sysadm@10.9.0.12` from the LAN, key auth, **`sudo` now works**                  |
+| Access         | `ssh sysadm@10.0.0.12` from the LAN, key auth, **`sudo` now works**                  |
 | Networks       | `eth0` with a global IPv6 and a working v6 default route; `eth1` on a second segment |
 
 > [!success] The `:testing` edge cutover already happened, and it was clean — corrected 2026-09-16
@@ -1175,7 +1175,7 @@ watch**, and it is a reason to bring the monitoring plane up early rather than l
 3. **Snapshot.** Before anything is experimented with.
 4. **Phase 1**, the §3 measurements against Podman 6.1, snapshotting between experiments:
    `rootless_port_forwarder="pasta"` with a real external client from the LAN (this host's `eth0`
-   carries a global IPv6 and its guest firewall admits the management networks in full, so both
+   carries a global IPv6 and the test clients reach it directly, so both
    families are testable), `--internal` inbound behaviour, `no_default_route` as the egress block,
    cgroup delegation on a user slice, and the SELinux labels on the acme → edge handover.
 5. **Phase 2**, the Quadlet translation of all twenty-two services.
@@ -1194,7 +1194,7 @@ about that host, and together they are the list the migration has to close:
 
 |  Result  |                            Check                            |                                                                                 What it says about the testing host                                                                                  |
 |----------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **fail** | `client-address-visible`                                    | the edge logs `10.98.0.10` — the reverse proxy in front of the VM. **This independently confirms §3.1's claim** that the testing edge already sees one bucket for every request, under Docker, today |
+| **fail** | `client-address-visible`                                    | the edge logs `10.0.1.10` — the reverse proxy in front of the VM. **This independently confirms §3.1's claim** that the testing edge already sees one bucket for every request, under Docker, today |
 | **fail** | `scrape-targets-up`, `container-metrics`, `log-streams`     | no monitoring plane at all                                                                                                                                                                           |
 | **fail** | `ipv6-reachable`                                            | the public names carry no AAAA; they reach the host through a v4 proxy                                                                                                                               |
 | **fail** | `vhost-reachable`                                           | the grafana vhost closes the connection — it is rendered, and there is no Grafana behind it. Resolves itself when the monitoring plane comes up                                                      |
@@ -1205,8 +1205,8 @@ about that host, and together they are the list the migration has to close:
 > `client-address-visible` failing here is **correct and unavoidable**: the reverse proxy in front
 > of the VM rewrites the source before the edge ever sees it, whatever the container runtime is. So
 > Phase 1's pasta measurement must connect to the VM's **own LAN interface directly**, not to
-> `basetool.greluc.me`. Its `eth0` has a global IPv6 and its guest firewall admits the two
-> management networks in full, which is exactly the property that makes the mechanism testable
+> `basetool.example.test`. Its `eth0` has a global IPv6 and the test clients reach that interface
+> directly, which is exactly the property that makes the mechanism testable
 > there — and it is the reason §3.1 split the mechanism from the production-shaped behaviour.
 
 Running the suite against the testing host is also what found two defects in the suite itself, both
@@ -1270,7 +1270,7 @@ teaches its readers not to trust the ones that are true.
 ## 13. Phase 1 — measured on the target platform, 2026-09-16
 
 Every open experiment in §3 has now been run, on the **CentOS Stream 10 testing VM with Podman
-6.1.0**, against a client on the LAN. The PVE operator took the snapshot `vor-phase-1` first; the
+6.1.0**, against a client on the LAN. The testing-host operator took the snapshot `vor-phase-1` first; the
 host was left clean afterwards — no containers, no unit files, no failed units.
 
 This section is the record of what the host said. Where it disagrees with §3, §3 is now annotated to
@@ -1289,7 +1289,7 @@ Two arms, thirteen seconds apart, same image, same host, same client, one variab
 |                   Arm                   | What the container logged as the client |
 |-----------------------------------------|-----------------------------------------|
 | default (`rootlessport`)                | **`10.89.2.2`** — the forwarder         |
-| **`rootless_port_forwarder = "pasta"`** | **`10.1.0.30`** — the real client       |
+| **`rootless_port_forwarder = "pasta"`** | **`10.0.2.30`** — the real client       |
 
 A container on a **user-defined bridge** with a published port, probed from a LAN machine against
 the VM's own address. So the setting does on this platform exactly what the Podman 6.0 release
@@ -1316,7 +1316,7 @@ the same minute, with the same publish specification, from the same external cli
 
 | Family |        Result        |         What the container logged         |
 |--------|----------------------|-------------------------------------------|
-| IPv4   | HTTP 200             | **`10.1.0.30`** — the real client address |
+| IPv4   | HTTP 200             | **`10.0.2.30`** — the real client address |
 | IPv6   | **connection reset** | **nothing at all**                        |
 
 Not a wrong address. Nothing arrives. The socket is bound — both `0.0.0.0:18080` and `[::]:18080`
@@ -1358,11 +1358,11 @@ copies the host's **IPv4** address and route into the namespace, but Podman star
 
 |      |                               in the rootless netns                                |
 |------|------------------------------------------------------------------------------------|
-| IPv4 | `inet 10.9.0.14/24 … eth0` — **the host's real address**, copied from the template |
-| IPv6 | `inet6 fc00::3/64` — a private ULA; the host's `2003:…` address is **nowhere**     |
+| IPv4 | `inet 10.0.0.14/24 … eth0` — **the host's real address**, copied from the template |
+| IPv6 | `inet6 fc00::3/64` — a private ULA; the host's global `2001:db8:…` address is **nowhere**     |
 
 netavark enters its host-port DNAT chain through **`fib daddr type local`**. A v4 packet addressed
-to `10.9.0.14` is local in the namespace, so it reaches DNAT and the container. A v6 packet
+to `10.0.0.14` is local in the namespace, so it reaches DNAT and the container. A v6 packet
 addressed to the host's global address is **not local there**, never reaches the chain, and is
 reset — even though the correct v6 DNAT rule exists and was read out of the namespace.
 
@@ -1505,12 +1505,12 @@ published on loopback only, `set_real_ip_from` plus `real_ip_header proxy_protoc
 | loopback-only publish, both families       | `127.0.0.1:18080` and `[::1]:18080` bound — not `0.0.0.0` or `[::]` |
 | the port, from the host's global v4 and v6 | **refused** on both                                                 |
 | a connection carrying no PROXY header      | **rejected** — *broken header while reading PROXY protocol*         |
-| the full chain, IPv4                       | `remote=::ffff:10.9.0.14`, equal to `$proxy_protocol_addr`          |
-| the full chain, IPv6                       | `remote=2003:…:fe85:2fe9`, equal to `$proxy_protocol_addr`          |
+| the full chain, IPv4                       | `remote=::ffff:10.0.0.14`, equal to `$proxy_protocol_addr`          |
+| the full chain, IPv6                       | `remote=2001:db8:…:2fe9`, equal to `$proxy_protocol_addr`          |
 
 Three things came out of it that reading would not have produced:
 
-1. **`bind :::80 v4v6` is a trap.** IPv4 clients then arrive as `::ffff:10.9.0.14`, and every
+1. **`bind :::80 v4v6` is a trap.** IPv4 clients then arrive as `::ffff:10.0.0.14`, and every
    CIDR-based `allow` rule behind it silently stops matching. The connection works; only the
    address has the wrong shape. haproxy binds the two families **separately**.
 2. **SELinux needs one narrow grant, and only one.** Confined haproxy may not connect to an
@@ -1528,12 +1528,12 @@ Three things came out of it that reading would not have produced:
 > different machine**, is still owed. Both are on the Rocky list below.
 >
 > [!warning] What the neighbouring deployment's measurement does and does not establish
-> The PVE operator reached their own rootless Caddy over IPv6 from an external client and got a
+> The testing-host operator reached their own rootless reverse proxy over IPv6 from an external client and got a
 > 200, on **Podman 5.4.2** with **pasta as the network mode**. That is worth having: it refutes
 > "pasta cannot do IPv6" and narrows this finding to the Podman 6 forwarder option on bridge
 > networks. It establishes **delivery, on 5.4.2, externally measured** — and nothing more.
 >
-> It does **not** establish what source address that Caddy saw. They said so themselves and
+> It does **not** establish what source address that proxy saw. They said so themselves and
 > declined to find out, because reading it would have meant writing an access log into a live
 > proxy configuration to answer a question with no consequence on their side: none of their
 > hostnames carries an AAAA record, so nothing reaches them over IPv6 unless it is forced to.
@@ -1547,7 +1547,7 @@ read from the container's own access log:
 
 | Family |        Result        |         What the container logged         |
 |--------|----------------------|-------------------------------------------|
-| IPv4   | HTTP 200             | **`10.1.0.30`** — the real client address |
+| IPv4   | HTTP 200             | **`10.0.2.30`** — the real client address |
 | IPv6   | **connection reset** | **nothing at all**                        |
 
 So the earlier network-mode arm, filed as indicative because it was probed from the host, is now
@@ -1568,7 +1568,7 @@ path.
 > falls whatever the cause turns out to be.
 >
 > [!note] How the measurement came to be possible, and a test defect that is not a finding
-> The probe needed a temporary firewall rule on the hypervisor. The PVE session's own guard
+> The probe needed a temporary firewall rule on the hypervisor. The hypervisor operator's own guard
 > refused to write it, classifying an externally reachable port as a weakening of security, and
 > **that refusal was respected on both sides** — not routed around from here by lowering
 > `ip_unprivileged_port_start` to reuse a port that was already open, which would have reached the
@@ -1777,12 +1777,12 @@ the container published on loopback only:
 
 |                        Probe                         |              What the edge logged              |
 |------------------------------------------------------|------------------------------------------------|
-| IPv4 from the workstation, over the management VPN   | `remote=10.1.0.30`                             |
-| IPv6 from the workstation, over the public path      | `remote=2003:c5:5f03:e501:e891:1846:54c8:c5b6` |
+| IPv4 from the workstation, over the management VPN   | `remote=10.0.2.30`                             |
+| IPv6 from the workstation, over the public path      | `remote=2001:db8:e501::c5b6` |
 | the edge's own port, directly, from that workstation | **not reachable**                              |
 
 The IPv4 value is the visible improvement over the Stream run, where it arrived as
-`::ffff:10.9.0.15`. Separate `bind 0.0.0.0:80` and `bind [::]:80 v6only` produce a plain IPv4
+`::ffff:10.0.0.15`. Separate `bind 0.0.0.0:80` and `bind [::]:80 v6only` produce a plain IPv4
 address, so CIDR-based `allow` rules match again. The unreachability check is the stronger one this
 time — a different machine, not the host probing itself.
 
@@ -2566,22 +2566,22 @@ stack user's store was empty and stayed empty.
 
 **The edge cannot start without a certificate.** Its vhosts are unconditionally `listen 8443 ssl`
 and nginx will not start without the files. On this host `ACME_HOSTS` is empty by design — the
-Caddy front end owns ACME and the real certificates — so nothing populates `edge-certs`. A
-self-signed throwaway was the obvious answer and is **refuted**: Caddy validates the upstream
+front proxy owns ACME and the real certificates — so nothing populates `edge-certs`. A
+self-signed throwaway was the obvious answer and is **refuted**: the front proxy validates the upstream
 against a pinned `tls_trust_pool` file, so a new certificate returns 502 with the failure one layer
-above its symptom. Either the matching private key is restored from the 1004 backup, or the pin
+above its symptom. Either the matching private key is restored from the VM backup, or the pin
 moves; both are @greluc's call.
 
 **Two of the four vhosts are not reachable from outside**, whatever the edge does.
-`api.basetool.greluc.me` answers 404 by a deliberate default-deny decision, and
-`grafana.basetool.greluc.me` is not configured at all and falls into Caddy's `handle { abort }`.
+`api.basetool.example.test` answers 404 by a deliberate default-deny decision, and
+`grafana.basetool.example.test` is not configured at all and falls into the front proxy's catch-all abort.
 The monitoring plane is therefore measurable from inside the host and not from the internet.
 
 ### The edge answered a handshake and nothing else, for thirty seconds
 
 The certificate went in and every TLS check passed — four vhosts, `Verify return
 code: 0`, through haproxy, the way the front end reaches it. That was reported as
-"the chain is up". **The PVE operator asked for layer 3 and it was not there:** a
+"the chain is up". **The testing-host operator asked for layer 3 and it was not there:** a
 request returned zero bytes and timed out.
 
 ```
@@ -2851,15 +2851,14 @@ Production's ACME does **not** use DNS-01. `publish-loop.sh` invokes
 ```
 
 — **HTTP-01 over a webroot**. No DNS provider, no API token; the `.env` carries no Cloudflare key
-and nothing on the host references one. (The Cloudflare token in this estate belongs to the Caddy
-VM in front of the *testing* host, which is a different machine and a different problem.)
+and nothing on the host references one.
 
 What Cloudflare **is**, is the DNS, and that makes it the cutover mechanism:
 
 | | |
 |---|---|
 | nameservers | `chuck.ns.cloudflare.com`, `romina.ns.cloudflare.com` |
-| proxying | **off** — all four names resolve straight to the host's own `178.104.94.14` |
+| proxying | **off** — all four names resolve straight to the host's own `203.0.113.14` |
 | TTL | **59 s**, so the cutover propagates in about a minute |
 
 The orange cloud being off is not incidental: the edge carries **no `set_real_ip_from`** because
@@ -2917,7 +2916,7 @@ specifiers. The question was whether podman 5.8.2's Quadlet escapes them before 
 the unit file says:   log_line_prefix='%m [%p] %q%u@%d/%a '
 quadlet generated:    log_line_prefix=%m\x20[%p]\x20%q%u@%d/%a\x20"
 SHOW log_line_prefix, read from inside the running postgres:
-  5e63b03b1a1246fb831b5666c4976cbe [db-backend] basetool-rocky10iri@/run/user/992/credentials/db-backend.service/x86-64
+  0123456789abcdef0123456789abcdef [db-backend] testing-hostiri@/run/user/992/credentials/db-backend.service/x86-64
 ```
 
 Every specifier expanded: `%m` → the machine id, `%p` → the unit name, `%q` → the pretty hostname,
@@ -2932,7 +2931,7 @@ that Quadlet collapses is no escape:
 ```
 written into the .container:   Exec=sh -c 'echo RAW=%m ESC=%%m LITPCT=%%'
 quadlet wrote into ExecStart:  sh -c "echo\x20RAW=%m\x20ESC=%%m\x20LITPCT=%%"      <- %% survived
-a unit file on disk, started:  RAW=5e63b03b…  ESC=%m  LITPCT=%
+a unit file on disk, started:  RAW=01234567…  ESC=%m  LITPCT=%
 the whole postgres prefix:     PREFIX=%m [%p] %q%u@%d/%a                            <- intact
 ```
 

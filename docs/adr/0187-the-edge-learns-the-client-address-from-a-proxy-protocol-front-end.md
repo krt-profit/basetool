@@ -45,7 +45,7 @@ of band, using PROXY protocol v2.**
   It is pure byte forwarding: **TLS still terminates at the edge**, so the certificate handover of
   plan §3.4 is untouched and no key exists in a second place.
 - **v4 and v6 are bound separately.** A single `bind :::80 v4v6` makes IPv4 clients arrive as
-  `::ffff:10.9.0.14`, and every CIDR-based `allow` rule behind it stops matching. Measured.
+  `::ffff:10.0.0.14`, and every CIDR-based `allow` rule behind it stops matching. Measured.
 - **The edge container publishes on loopback only**, on both families. This is what makes the PROXY
   header unforgeable: nothing outside the host can reach the container's port to invent one.
 - **The edge trusts exactly the forwarder** via `set_real_ip_from`, with `real_ip_header
@@ -92,7 +92,7 @@ reading `$remote_addr`, which is the client's address again.
 |--------------------------------------|-----------------------------------------------------------------------|
 | loopback-only publish, both families | `127.0.0.1` and `[::1]` bound; unreachable from either global address |
 | a connection without a PROXY header  | rejected — *broken header while reading PROXY protocol*               |
-| the full chain, IPv4                 | `remote=::ffff:10.9.0.14`, matching `$proxy_protocol_addr`            |
+| the full chain, IPv4                 | `remote=::ffff:10.0.0.14`, matching `$proxy_protocol_addr`            |
 | the full chain, IPv6                 | `remote=2003:…:fe85:2fe9`, matching `$proxy_protocol_addr`            |
 
 SELinux required one narrow grant: the container's loopback port must be labelled
@@ -154,7 +154,7 @@ only reason to be on a development stream was the pasta forwarder, and this ADR 
 > is specific to *"Podman 6.1.x plus netavark 2.1.0"*, neither of which is installed — so the
 > decision rests on the front end being the right shape, not on a defect that followed us.
 >
-> It also **removes a belt this ADR never claimed but a reader might assume**: measured by the PVE
+> It also **removes a belt this ADR never claimed but a reader might assume**: measured by the testing-host
 > operator on netavark 1.17.2, `--internal` does **not** strip inbound DNAT, so an internal network
 > is not an ingress control on this version. Checked against these units — only `edge` publishes a
 > port, and only on loopback, and the five `Internal=true` networks carry none — so nothing is
@@ -172,7 +172,7 @@ Two things are deliberately **not** settled yet, and neither may be guessed at d
 
    The peer is the edge's **own** address — `rootlessport` dials the container's published port
    from inside its netns — and podman chooses **which** of the container's networks that address
-   belongs to. Measured on `rocky-16gb-nbg1-1` on 2026-09-22, three recreations with nothing else
+   belongs to. Measured on the production host on 2026-09-22, three recreations with nothing else
    changed: the peer appeared on `net-proxy-frontend`, then `net-proxy-grafana`, then
    `net-proxy-api`. Pinning one network only moves the choice to the next, which is exactly what
    happened when `net-proxy-frontend` was pinned in response to the first finding.
@@ -214,7 +214,7 @@ Two things are deliberately **not** settled yet, and neither may be guessed at d
    invariant rather than confirming a second layer.
 
    **Pick the vantage point deliberately.** A host on the management network is the *weaker* one:
-   the testing host's guest firewall admits `10.1.0.0/24` and `192.168.2.0/24` in full, so a
+   the testing host's guest firewall admits the management networks in full, so a
    connection from there is more permissive than the internet and a success proves nothing. The
    asymmetry is still useful — a **failure** from the permissive side is strong evidence — but the
    claim being made is about the internet, so the test belongs on the internet. @greluc's

@@ -1,7 +1,7 @@
 # Host provisioning
 
 The Basetool host bootstrap, as an Ansible role. [ADR-0188](../docs/adr/0188-the-host-bootstrap-is-an-ansible-role.md).
-It built the testing host and the production host `rocky-16gb-nbg1-1` (Rocky Linux 10, rootless
+It built the testing host and the production host (Rocky Linux 10, rootless
 Podman), which has served since the cutover on 2026-09-22. How the stack is then
 delivered and operated is [`docs/deployment.md`](../docs/deployment.md).
 
@@ -63,12 +63,13 @@ redirected 80 and 443 refuse every connection.
 
 ## Before the role: the machine has to exist and let you in
 
-[`cloud-init/hetzner-rocky10.yaml`](cloud-init/hetzner-rocky10.yaml) does that and **nothing else**
-— the operator's key-only admin account (`greluc`, no password yet), two keys, a package upgrade
-and one reboot into the new kernel. Two keys, because `root` and `greluc` are password-locked and
-the console accepts no login: the operator's key is the way in when the automation's cannot be
-used. Paste it into Hetzner's *Cloud config* field when creating the server, and check both
-fingerprints first. Root stays reachable by key (`disable_root: false`) for the first role run;
+[`cloud-init/hetzner-rocky10.yaml.example`](cloud-init/hetzner-rocky10.yaml.example) does that
+and **nothing else** — the operator's key-only admin account (`greluc`, no password yet), two keys,
+a package upgrade and one reboot into the new kernel. Two keys, because `root` and `greluc` are
+password-locked and the console accepts no login: the operator's key is the way in when the
+automation's cannot be used. Copy it to `cloud-init/hetzner-rocky10.yaml`, which git ignores, put
+the operator's and the controller's public keys in, check both fingerprints, and paste it into
+Hetzner's *Cloud config* field when creating the server. Root stays reachable by key (`disable_root: false`) for the first role run;
 the role locks it in a second phase (below).
 
 The restraint is the design: anything cloud-init configures that the role also configures exists in

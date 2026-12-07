@@ -188,5 +188,5 @@ backup snapshot that carries both ACL files, then `systemctl start basetool-depl
   reconcile has run ([`deployment.md` → Cut-over, Rollback](REDIS_ACL_AND_SPLIT_ROLLOUT.md#cut-over-the-session-store-gets-its-own-instance-adr-0388-needs-the-owners-yes)).
   The three new passwords may stay; 1.25.0 does not read them.
 - **OS:** boot the previous kernel from the boot menu if 264.16.1 fails. Podman 6 is not downgraded
-  in place; a host that cannot run it is restored from the PVE snapshot (testing) or rebuilt
-  (production) — so take a PVE snapshot of the testing VM before §3.2.
+  in place; a host that cannot run it is restored from a VM snapshot (testing) or rebuilt
+  (production) — so take a snapshot of the testing VM before §3.2.

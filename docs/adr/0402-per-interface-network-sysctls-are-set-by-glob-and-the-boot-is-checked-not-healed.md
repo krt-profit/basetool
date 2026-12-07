@@ -18,7 +18,7 @@ moments: when `systemd-sysctl.service` runs, or when udev's `add` rule in `99-sy
 `systemd-sysctl --prefix=/net/ipv6/conf/$name …` for it. That rule does not run on `move`, which
 is a rename.
 
-The testing host (a Proxmox VM with cloud-init and two virtio NICs) misses both moments. In the
+The testing host (a VM with cloud-init and two virtio NICs) misses both moments. In the
 initrd udev renames `eth0`/`eth1` to `ens18`/`ens19`. `systemd-sysctl.service` then finds no
 `eth0` (`Couldn't write '0' to 'net/ipv6/conf/eth0/accept_redirects'`), and a second later
 `cloud-init-local` renames the NICs back. After every boot `net.ipv6.conf.eth0.accept_redirects`

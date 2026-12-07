@@ -4,9 +4,9 @@ users:
     shell: /bin/bash
     lock_passwd: true
     ssh_authorized_keys:
-      - ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGaLCBXB4sF+5Qu2lpVh7K7clqvNQiS6QuKpdzIr6l6NmNuc9892vPhwFKdy0vuoh/kFtch4WNIh3fjzG+RGZ0I= lucas@LUCAS-DESKTOP
+      - ecdsa-sha2-nistp256 AAAA... operator@workstation
 
-      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMQ9ZZFW/dkY6kMitzDdUqCDD5F0dBQLuq8IX5IaaAVX basetool-ansible-wsl@LUCAS-DESKTOP
+      - ssh-ed25519 AAAA... basetool-ansible@controller
 
 disable_root: false
 

@@ -1297,7 +1297,7 @@ spec.loader.exec_module(module)
 
 CASES = [
     ("::ffff:172.28.15.10", True,  "the IPv4-mapped bridge address (finding 1)"),
-    ("::ffff:10.9.0.14",    True,  "the mapped shape this deployment measured"),
+    ("::ffff:10.0.0.14",    True,  "the mapped shape this deployment measured"),
     ("172.28.15.1",         True,  "the same address written bare"),
     ("172.2.3.4",           False, "public, but the old '172.2' prefix called it private"),
     ("172.31.255.254",      True,  "the top of RFC 1918's 172.16/12"),

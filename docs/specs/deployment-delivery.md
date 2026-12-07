@@ -1191,7 +1191,7 @@ admits that account and nothing else.
   dashboard's *Accepted logins* panel.
 
 **Enforced by:** `ansible/roles/basetool_host/tasks/23-admin-access.yml` ·
-`ansible/cloud-init/hetzner-rocky10.yaml` · `scripts/check-conformance.py` (`--sudo`,
+`ansible/cloud-init/hetzner-rocky10.yaml.example` · `scripts/check-conformance.py` (`--sudo`,
 `ssh-root-login-refused`) · `monitoring/loki/rules/fake/basetool-log-alerts.yml` ·
 **Runbook:** `docs/deployment.md` → *Management access*
 
@@ -1755,7 +1755,7 @@ produced artifact.
 
 ### REQ-OPS-022 — Non-production environments are fed by their own promotion channel
 
-A non-production environment (today: the PVE testing stack) is delivered by the **same
+A non-production environment (today: the testing stack) is delivered by the **same
 mechanism** as production, over a **separate tag**. `promote-testing.yml` re-tags an
 already-built digest to `:testing`; the host runs `deploy.sh --tag testing` on the standard
 timer. Nothing reaches such an environment on a `main` merge — the operator decides what gets

@@ -10,7 +10,7 @@
 > **Status:** **v1 shipped 2026-06-10.** Phase 0 (extractor PR #4), Phase 1 (basetool #515), Phase 2 (basetool #518) and Phase 3 (extractor PR #5) are merged; Phases 4 (#437) and 5 (#438) remain **deferred by owner decision** and are governed by their GitHub issues, not this document.
 > **GitHub epic:** [krt-profit/basetool#439](https://github.com/krt-profit/basetool/issues/439) · **Sub-issues:** #433 (Phase 0), #434 (Phase 1), #435 (Phase 2), #436 (Phase 3), #437 (Phase 4 — deferred), #438 (Phase 5 — deferred).
 > **Last updated:** 2026-06-10 — plan-review amendments applied (matching algorithm, stitch/dedupe key, quoted/un-quoted panel state, classical-CV Locate, derived confidence, model pins incl. June-2026 challengers, REQ/ADR process gates). See §3.1 for the amendment summary. No resolved decision from §3 was re-opened.
-> **Example screenshots:** the owner's example refinery-order SETUP screenshots are at <https://nc.greluc.me/s/bbzFYL4PT4jkBKK> — the source material for the Phase 0 golden set and the test fixtures of Phases 1–3.
+> **Example screenshots:** the owner's example refinery-order SETUP screenshots, kept privately by the owner — the source material for the Phase 0 golden set and the test fixtures of Phases 1–3.
 > **Design (binding):** the extractor GUI **and** the frontend review surface follow the Claude Design spec in [`docs/DESIGN_SC_EXTRACTOR.md`](DESIGN_SC_EXTRACTOR.md) — canonical prototype/bundle at <https://api.anthropic.com/v1/design/h/mM6v29vZctN6kiBsF62_eA>, with an **offline-capable mirror** vendored as the zip [`docs/design/basetool-sc-extractor.offline.zip`](design/basetool-sc-extractor.offline.zip) (extract and open the HTML in any browser, no network). Frozen UI decisions: Top-Tabs navigation, comfortable density, honeycomb texture on, confidence as percent + status dot, custom KRT title bar, DE default with full EN parity. Build the rebuilt tool **screen-for-screen** against the prototype.
 
 ---
@@ -186,7 +186,7 @@ The REFINEMENT CENTER **SETUP** tab (where an order is placed). Columns, left→
 
 Header/footer fields: refinery **location** (e.g. `LEVSKI`), **method** (e.g. `FERRON EXCHANGE`), **TOTAL COST** (aUEC), **PROCESSING TIME** (e.g. `20h 58m`).
 
-**Reference rows** (English client, from the owner's example "Auftrag 1"; full screenshot set at <https://nc.greluc.me/s/bbzFYL4PT4jkBKK>):
+**Reference rows** (English client, from the owner's example "Auftrag 1"; the full screenshot set is kept privately by the owner):
 
 ```
 LINDINIUM (ORE)   QUALITY 618   QTY 957    YIELD 448   REFINE ON
@@ -304,7 +304,7 @@ For the desktop repo (`basetool-sc-extractor`), the analogous rules live in its 
 
 **Objective.** De-risk the unknowns and produce the artifacts the build phases consume. No production code — a spike branch / scratch module + a written report.
 
-**Inputs.** Real **English SETUP** screenshots at several resolutions. The owner's example set is at <https://nc.greluc.me/s/bbzFYL4PT4jkBKK> — currently **4K 16:9 + tiny pre-cropped panels only**; **native 1080p, 1440p and ultrawide 5K captures must still be collected** (owner/squadron action; downscaling 4K only approximates lower 16:9 resolutions, ultrawide moves the panel). Treat all real captures as **private** (they contain the player handle + account balance; do not commit them; synthesize/redact for any committed fixture).
+**Inputs.** Real **English SETUP** screenshots at several resolutions. The owner's example set, kept privately by the owner, holds **4K 16:9 + tiny pre-cropped panels only**; **native 1080p, 1440p and ultrawide 5K captures must still be collected** (owner/squadron action; downscaling 4K only approximates lower 16:9 resolutions, ultrawide moves the panel). Treat all real captures as **private** (they contain the player handle + account balance; do not commit them; synthesize/redact for any committed fixture).
 
 **Deliverables.**
 1. **Model decision (bake-off, exact-match per cell on the golden set)** — primary: `qwen3-vl:8b-instruct` (q4_K_M; also measure `-q8_0` — it mitigates the documented qwen-vl table-repetition-loop bug); newer-generation challengers: `qwen3.5:9b` (Feb/Mar 2026) and `gemma4:12b` (Jun 2026); **low-VRAM/CPU fallback bake-off:** `glm-ocr` (0.9B table-OCR specialist, 2.2 GB, CPU-viable — two-stage: Table-Recognition markdown → deterministic code parse → contract JSON) vs `qwen3-vl:4b-instruct` vs `gemma4:e4b-it-qat`. Never a `-thinking` variant. Record accuracy per model/size.

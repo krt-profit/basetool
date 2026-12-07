@@ -36,7 +36,7 @@ Before touching any of the three PRs, confirm the following baselines.
 - [ ] DB version: PostgreSQL 18+. Java runtime: 25. Keycloak: 26.
 - [ ] Redis is up and responding (Spring Session depends on it).
 - [ ] `.env.test` exists locally with throwaway credentials (per
-  [`feedback_env_test_isolation`](C:\Users\lucas\.claude\projects\D--NC-Software-Coding-Java-KRT-basetool\memory\feedback_env_test_isolation.md))
+  the test-stack isolation rule in [`docs/agents/testing.md`](../agents/testing.md))
   — never use the production `.env` for staging the migrations.
 - [ ] Backup procedure is rehearsed (see [`docs/deployment.md`](../deployment.md) §Backup).
 

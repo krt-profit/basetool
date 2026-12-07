@@ -461,17 +461,18 @@ A rotation adds keys and retires the old ones in a second step, so no token stop
 Each command in steps 2–4 writes the production realm, so it runs only with the owner's yes for
 that step (`docs/agents/production-host-access.md`).
 
-## Open findings (hardening, tracked separately)
+## Hardening items outside the provisioner
 
-- **The realm's RSA keys publish `CN=iri`** in the public JWKS, the realm's former name. Rotate
-  them with the runbook above.
+- **The realm's RSA keys carry `CN=basetool`.** A key generated under the realm's former name
+  publishes `CN=iri` in the public JWKS; rotate such a key with the runbook above.
 - **`fullScopeAllowed: true` on `basetool-frontend`** would grant the member's realm roles into the
   web client's tokens; the client withholds the `roles` scope, and the only application role left
   in the realm is `Admin`, the admin-OTP marker the Basetool never reads (ADR-0355 *Amendment 3*). Deliberately not a hardening step: narrowing it belongs to ADR-0001's
   confidential-client migration.
 
-The [archived hardening status table](../archive/KEYCLOAK_HARDENING_RUNBOOK.md#status) records
-the state at the time of the rollout. For the current OTP setup and its verification see
+The [archived hardening runbook](../archive/KEYCLOAK_HARDENING_RUNBOOK.md) holds the rollout's
+procedure; the live state of the production realm is the operator's record and is not kept in this
+repository. For the current OTP setup and its verification see
 [Admin OTP in the access token](../deployment.md#admin-otp-in-the-access-token-amr).
 
 ## Resolved
