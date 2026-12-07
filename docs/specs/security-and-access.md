@@ -7406,6 +7406,52 @@ and exporters included:
 · **Decision:** ADR-0439 · **Related:** REQ-SEC-014,
 REQ-SEC-023, REQ-SEC-070, REQ-SEC-091, REQ-OPS-053
 
+### REQ-SEC-094 — The public repository names no private infrastructure or personal detail
+
+**Status:** Accepted
+
+The repository is public, and so is every commit it ever held. A document, script, test or commit
+names the deployment's hosts, networks and people only in a form that does not help someone who
+targets them:
+
+- **Addresses** are the documentation ranges — `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`
+  (RFC 5737) and `2001:db8::/32` (RFC 3849) — or, where the example needs a private address,
+  `10.0.0.0/16`. Loopback, link-local, the private blocks' base addresses, the compose and Podman
+  networks and well-known public resolvers stay as they are.
+- **Hosts and domains** are named by role (*the production host*, `<testing-host>`) or with an
+  `example.test` / `example.invalid` name; no provider machine name, machine ID or private domain.
+- **Workstations and people:** no user-profile path, no workstation name and no real SSH public key.
+  A file a host needs with real keys is git-ignored beside a committed `.example`.
+- **Private shares:** no link into a private file share.
+- **Live security state:** risks and decisions are public; which host carries which open hardening
+  step is the operator's record, outside the repository.
+- **Archived documents** follow the same rule; removing such a detail is one of the edits an
+  archived document allows ([`docs/archive/README.md`](../archive/README.md)).
+
+`.gitleaks.toml` holds the line for details with a recognisable shape: beside gitleaks' defaults,
+the rules `private-share-link`, `workstation-user-path`, `ssh-public-key-identity`, `ipv4-address`
+and `ipv6-address` (the address rules over prose, configuration and script files). The commit gates
+scan every pull request's and merge group's commits with the base commit's configuration
+(ADR-0315). A deliberate exception carries `gitleaks:allow` on its line or a fingerprint in
+`.gitleaksignore`. Values only a list can find — the owner's own domain, host names, network names —
+go into the clone's `.git/info/gitleaks-denylist.toml`, which the pre-push hook runs over the pushed
+commits of every worktree; no commit can carry it.
+
+**Acceptance**
+
+- [x] Each rule reports a planted share link, profile path, SSH key and private or global IPv4 and
+  IPv6 address, and passes documentation, loopback, container and resolver addresses, Java versions,
+  section numbers, timestamps, placeholders and a line marked `gitleaks:allow`.
+  *`scripts/check-gitleaks-rules.test.sh` (commit gates).*
+- [x] The pre-push hook scans the pushed range with the clone's denylist when the file exists,
+  refuses the push on a match or when gitleaks is not on `PATH`, and scans nothing without the file.
+  *`scripts/pre-push-hook.test.sh`.*
+
+**Enforced by:** `.gitleaks.toml` · `.github/workflows/commit-gates.yml` (`gitleaks /` steps) ·
+`.githooks/pre-push` · the tests above · **Runbook:**
+[`docs/agents/lint-and-push.md`](../agents/lint-and-push.md#a-local-denylist) · **Decision:**
+ADR-0441 · **Related:** REQ-OPS-058
+
 ## Out of scope
 
 OrgUnit scoping/visibility rules (see [`org-unit-tenancy.md`](org-unit-tenancy.md)); the

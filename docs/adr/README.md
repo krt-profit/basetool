@@ -507,3 +507,4 @@ either end.
 | [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |
 | [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |
 | [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted |
+| [0441](0441-the-public-repository-names-no-private-infrastructure.md) | The public repository names no private infrastructure, and gitleaks rules hold the line | Accepted |

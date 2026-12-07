@@ -193,6 +193,10 @@ jobs:
           sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
 
+      - name: gitleaks / Self-test the private-detail rules
+        if: ${{ !cancelled() && steps.gitleaks-install.outcome == 'success' }}
+        run: bash scripts/check-gitleaks-rules.test.sh
+
       - name: gitleaks / Scan for secrets
         if: ${{ !cancelled() && steps.gitleaks-install.outcome == 'success' }}
         env:

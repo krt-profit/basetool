@@ -48,6 +48,10 @@ even though they are style rules on paper:
 - **One format for every file a formatter owns.** `./gradlew spotlessApply` runs google-java-format,
   ktfmt, Gson, Ruff, shfmt and Prettier; `check` and a versioned `pre-push` hook refuse anything
   else, whichever person or agent wrote it (REQ-OPS-058, ADR-0390).
+- **The repository is public, so it names no private infrastructure.** Addresses come from the
+  documentation ranges, hosts are named by role, and no profile path, workstation name, real SSH key
+  or private share link is written down; gitleaks reports these shapes in every pull request, and a
+  clone's own denylist runs in the `pre-push` hook (REQ-SEC-094, ADR-0441).
 - **Files and methods do not grow.** Checkstyle caps a production file at 1,000 lines and a method at
   150; the larger ones are allow-listed at their current size, and an entry only goes down
   (REQ-OPS-048, ADR-0267).

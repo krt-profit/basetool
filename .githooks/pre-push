@@ -5,17 +5,45 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# Refuses a push that carries commits while ./gradlew spotlessCheck fails on the working tree.
+# Refuses a push that carries commits while ./gradlew spotlessCheck fails on the working tree, or
+# while the clone's own denylist (REQ-SEC-094) matches a pushed commit. The denylist lives in the
+# common git directory, so every worktree of the clone shares it and no commit can carry it.
 set -eu
 
+remote=${1:-origin}
+denylist="$(git rev-parse --git-common-dir)/info/gitleaks-denylist.toml"
 pushes_commits=false
-while read -r _ local_sha _; do
+denylist_matched=false
+while read -r _ local_sha _ remote_sha; do
   case $local_sha in
     *[!0]*) pushes_commits=true ;;
+    *) continue ;;
   esac
+  if [ ! -f "$denylist" ]; then
+    continue
+  fi
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-push: $denylist exists, but gitleaks is not on PATH. Install gitleaks, push again." >&2
+    exit 1
+  fi
+  range="$local_sha --not --remotes=$remote"
+  case $remote_sha in
+    *[!0]*)
+      if git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        range="$remote_sha..$local_sha"
+      fi
+      ;;
+  esac
+  if ! gitleaks git --config "$denylist" --no-banner --redact --verbose --log-opts="$range" </dev/null; then
+    denylist_matched=true
+  fi
 done
 if [ "$pushes_commits" = false ]; then
   exit 0
+fi
+if [ "$denylist_matched" = true ]; then
+  echo "pre-push: $denylist matched a pushed commit. Remove the finding from the commits, push again." >&2
+  exit 1
 fi
 
 if ! ./gradlew spotlessCheck --quiet; then
