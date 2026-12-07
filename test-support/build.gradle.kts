@@ -19,6 +19,12 @@ dependencies {
   compileOnly(project(":tls-support"))
   compileOnly("org.springframework.boot:spring-boot-tomcat")
   compileOnly("org.apache.tomcat.embed:tomcat-embed-core")
+  compileOnly("org.springframework.boot:spring-boot-test")
+  compileOnly("org.springframework.boot:spring-boot-autoconfigure")
+  compileOnly("org.springframework.boot:spring-boot-opentelemetry")
+  compileOnly("org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry")
+  compileOnly("io.opentelemetry:opentelemetry-exporter-otlp")
+  compileOnly("io.opentelemetry:opentelemetry-sdk-trace")
 
   testImplementation("jakarta.servlet:jakarta.servlet-api")
   testImplementation(libs.junit.jupiter)

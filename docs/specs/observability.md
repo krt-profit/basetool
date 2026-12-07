@@ -1209,7 +1209,14 @@ Tracing on the OTel SDK) behind a hard master gate:
   store directly. Both legs are mutual TLS 1.3: the apps present their own leaf through the
   `monitoring-client` SSL bundle (`management.opentelemetry.tracing.export.otlp.ssl.bundle` in each
   `application-prod.yml`), Keycloak through the named Quarkus TLS configuration in
-  `docker/keycloak/quarkus.properties` (REQ-SEC-093). On the Podman host Alloy is a host
+  `docker/keycloak/quarkus.properties` (REQ-SEC-093). That bundle carries **no `options`**: Boot's
+  OTLP exporter takes only its key and trust and refuses to start on a bundle that specifies
+  options. `tls-support`'s `OtlpExportTlsConfiguration` restricts the exporter to TLS 1.3 instead,
+  and Alloy's receiver requires TLS 1.3 on its side (`min_version = "1.3"`). `ProdOtlpExportTest`
+  in each module starts the export with the shipped `prod` profile and
+  `MONITORING_TRACING_ENABLED=true` and sends a span to a mutual-TLS 1.3 collector, so a bundle the
+  exporter refuses fails the build; `OtlpExportTlsConfigurationTest` proves that a collector
+  offering TLS 1.2 alone receives nothing. On the Podman host Alloy is a host
   service, so the name `alloy` resolves through `AddHost=alloy:host-gateway` on the backend,
   frontend, ingest and keycloak units (`PODMAN_HOST_ALIASES` in `generate-quadlet.py`), and Alloy
   forwards to Tempo's loopback publish (`BASETOOL_ALLOY_TEMPO_ENDPOINT=127.0.0.1:4327`, REQ-OBS-019). Sampling probability comes

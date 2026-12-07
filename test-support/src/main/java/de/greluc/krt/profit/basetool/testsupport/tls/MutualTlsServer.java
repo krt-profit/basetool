@@ -21,21 +21,29 @@ package de.greluc.krt.profit.basetool.testsupport.tls;
 
 import de.greluc.krt.profit.basetool.tls.InternalTls;
 import de.greluc.krt.profit.basetool.tls.ServiceAllowListSslImplementation;
+import de.greluc.krt.profit.basetool.tls.ServiceAllowListTrustManager;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.io.Serial;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URI;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
+import org.apache.tomcat.util.net.SSLSupport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundleKey;
 import org.springframework.boot.ssl.SslStoreBundle;
@@ -46,7 +54,8 @@ import org.springframework.boot.web.server.WebServer;
 
 /**
  * A Boot Tomcat on loopback that serves the backend test leaf over TLS 1.3 and HTTP/2 the way a
- * production application port does, and the client material that talks to it (REQ-SEC-093).
+ * production application port does, records the transport of every request it answers, and the
+ * client material that talks to it (REQ-SEC-093).
  */
 public final class MutualTlsServer implements AutoCloseable {
 
@@ -62,9 +71,29 @@ public final class MutualTlsServer implements AutoCloseable {
   /** The running server. */
   private final WebServer server;
 
-  private MutualTlsServer(WebServer server) {
+  /** The requests the server answered, oldest first. */
+  private final Queue<Received> received;
+
+  private MutualTlsServer(WebServer server, Queue<Received> received) {
     this.server = server;
+    this.received = received;
   }
+
+  /**
+   * A request the server answered, with the transport it arrived over.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @param httpProtocol the HTTP version, such as {@code HTTP/2.0}
+   * @param tlsProtocol the negotiated TLS version, such as {@code TLSv1.3}
+   * @param clientService the service the client's leaf names, {@code null} when it presented none
+   */
+  public record Received(
+      @NotNull String method,
+      @NotNull String path,
+      @NotNull String httpProtocol,
+      @Nullable String tlsProtocol,
+      @Nullable String clientService) {}
 
   /**
    * Starts a server that requires a client certificate the test CA issued.
@@ -78,7 +107,7 @@ public final class MutualTlsServer implements AutoCloseable {
   }
 
   /**
-   * Starts a server with the given client verification.
+   * Starts a server with the given client verification that offers TLS 1.3 alone.
    *
    * @param clientAuth whether the port asks for a client certificate
    * @param withTruststore whether the port is given the test CA as its truststore
@@ -90,6 +119,24 @@ public final class MutualTlsServer implements AutoCloseable {
       Ssl.@NotNull ClientAuth clientAuth,
       boolean withTruststore,
       @Nullable Class<? extends ServiceAllowListSslImplementation> implementation) {
+    return start(clientAuth, withTruststore, implementation, InternalTls.PROTOCOL);
+  }
+
+  /**
+   * Starts a server with the given client verification that offers one TLS version.
+   *
+   * @param clientAuth whether the port asks for a client certificate
+   * @param withTruststore whether the port is given the test CA as its truststore
+   * @param implementation the allow-list the port installs, or {@code null} for Tomcat's own JSSE
+   * @param protocol the one TLS version the port offers, such as {@code TLSv1.2}
+   * @return the running server
+   * @throws RuntimeException if Tomcat refuses to start the port
+   */
+  public static @NotNull MutualTlsServer start(
+      Ssl.@NotNull ClientAuth clientAuth,
+      boolean withTruststore,
+      @Nullable Class<? extends ServiceAllowListSslImplementation> implementation,
+      @NotNull String protocol) {
     TomcatServletWebServerFactory factory = new TomcatServletWebServerFactory(0);
     factory.setAddress(InetAddress.getLoopbackAddress());
     Ssl ssl = new Ssl();
@@ -97,7 +144,7 @@ public final class MutualTlsServer implements AutoCloseable {
     ssl.setKeyStorePassword(TestTlsMaterial.PASSWORD);
     ssl.setKeyStoreType(TestTlsMaterial.STORE_TYPE);
     ssl.setKeyAlias(TestTlsMaterial.KEY_ALIAS);
-    ssl.setEnabledProtocols(new String[] {InternalTls.PROTOCOL});
+    ssl.setEnabledProtocols(new String[] {protocol});
     ssl.setClientAuth(clientAuth);
     if (withTruststore) {
       ssl.setTrustStore(TestTlsMaterial.truststore().toUri().toString());
@@ -111,16 +158,17 @@ public final class MutualTlsServer implements AutoCloseable {
     if (implementation != null) {
       ServiceAllowListSslImplementation.installing(implementation).customize(factory);
     }
+    Queue<Received> received = new ConcurrentLinkedQueue<>();
     WebServer server =
         factory.getWebServer(
-            context -> context.addServlet("status", new StatusServlet()).addMapping("/*"));
+            context -> context.addServlet("status", new StatusServlet(received)).addMapping("/*"));
     try {
       server.start();
     } catch (RuntimeException e) {
       server.stop();
       throw e;
     }
-    return new MutualTlsServer(server);
+    return new MutualTlsServer(server, received);
   }
 
   /**
@@ -174,6 +222,15 @@ public final class MutualTlsServer implements AutoCloseable {
     return URI.create("https://localhost:" + server.getPort() + path);
   }
 
+  /**
+   * Returns the requests the server has answered so far.
+   *
+   * @return a snapshot, oldest first
+   */
+  public @NotNull @Unmodifiable List<Received> received() {
+    return List.copyOf(received);
+  }
+
   /** Stops the server. */
   @Override
   public void close() {
@@ -188,17 +245,43 @@ public final class MutualTlsServer implements AutoCloseable {
     return trust.getTrustManagers();
   }
 
-  /** Answers {@code 503} on {@link #DOWN} and {@code 200} on every other path. */
+  /**
+   * Records every request and answers {@code 503} on {@link #DOWN} and {@code 200} on every other
+   * path, whatever the method.
+   */
   private static final class StatusServlet extends HttpServlet {
 
     @Serial private static final long serialVersionUID = 1L;
 
+    /** The server's record of answered requests. */
+    private final transient Queue<Received> received;
+
+    StatusServlet(Queue<Received> received) {
+      this.received = received;
+    }
+
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) {
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+        throws IOException {
+      request.getInputStream().readAllBytes();
+      received.add(
+          new Received(
+              request.getMethod(),
+              request.getRequestURI(),
+              request.getProtocol(),
+              (String) request.getAttribute(SSLSupport.SECURE_PROTOCOL_KEY),
+              clientService(request)));
       response.setStatus(
           DOWN.equals(request.getRequestURI())
               ? HttpURLConnection.HTTP_UNAVAILABLE
               : HttpURLConnection.HTTP_OK);
+    }
+
+    private static @Nullable String clientService(HttpServletRequest request) {
+      return request.getAttribute(SSLSupport.CERTIFICATE_KEY) instanceof X509Certificate[] chain
+              && chain.length > 0
+          ? ServiceAllowListTrustManager.serviceName(chain[0])
+          : null;
     }
   }
 }

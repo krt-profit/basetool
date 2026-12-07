@@ -11,6 +11,9 @@ dependencies {
   compileOnly("org.apache.tomcat.embed:tomcat-embed-core")
   compileOnly("org.springframework.boot:spring-boot-tomcat")
   compileOnly("org.springframework.boot:spring-boot-actuator-autoconfigure")
+  compileOnly("org.springframework.boot:spring-boot-autoconfigure")
+  compileOnly("org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry")
+  compileOnly("io.opentelemetry:opentelemetry-exporter-otlp")
   compileOnly("org.slf4j:slf4j-api")
 
   testImplementation(project(":test-support"))
@@ -21,6 +24,10 @@ dependencies {
   testImplementation("org.springframework.boot:spring-boot-tomcat")
   testImplementation("org.springframework.boot:spring-boot-starter-web")
   testImplementation("org.springframework.boot:spring-boot-starter-actuator")
+  testImplementation("org.springframework.boot:spring-boot-starter-opentelemetry") {
+    exclude(group = "io.micrometer", module = "micrometer-registry-otlp")
+  }
+  testImplementation("org.springframework.boot:spring-boot-test")
   testImplementation("org.slf4j:slf4j-api")
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
