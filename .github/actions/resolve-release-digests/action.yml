@@ -1,0 +1,66 @@
+name: Resolve a release's five digests
+
+description: >
+  Resolves <image>:<version> of backend, frontend, ingest, config and keycloak-spi to one manifest
+  digest each, once per run, so every later job of a promotion scans, verifies, compares and re-tags
+  exactly these digests (REQ-OPS-024, REQ-OPS-036). The caller logs in to the registry first.
+
+inputs:
+  version:
+    description: The image tag to resolve (e.g. "1.4.3", "sha-abc1234", "stable").
+    required: true
+  registry:
+    description: The registry host.
+    required: false
+    default: ghcr.io
+  owner:
+    description: The package namespace.
+    required: false
+    default: ${{ github.repository_owner }}
+
+outputs:
+  digests:
+    description: JSON object mapping each of the five artifacts to its sha256 manifest digest.
+    value: ${{ steps.resolve.outputs.digests }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve every artifact of the version once
+      id: resolve
+      shell: bash
+      env:
+        REGISTRY_HOST: ${{ inputs.registry }}
+        OWNER: ${{ inputs.owner }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+
+        digests='{}'
+        for module in backend frontend ingest config keycloak-spi; do
+          image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
+          digest=""
+          for attempt in 1 2 3; do
+            if digest=$(docker buildx imagetools inspect "${image}:${VERSION}" --format '{{.Manifest.Digest}}'); then
+              if [ -n "${digest}" ]; then break; fi
+            fi
+            echo "::warning::digest lookup attempt ${attempt} failed for ${image}:${VERSION}; retrying" >&2
+            sleep $((attempt * 10))
+          done
+          if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::could not resolve ${image}:${VERSION} to a manifest digest after 3 attempts" >&2
+            exit 1
+          fi
+          digests="$(jq -c --arg module "${module}" --arg digest "${digest}" '. + {($module): $digest}' <<<"${digests}")"
+        done
+
+        echo "digests=${digests}" >> "$GITHUB_OUTPUT"
+        {
+          echo "### The release under promotion"
+          echo ""
+          echo "\`${VERSION}\` was resolved once. Every later job scans, verifies, compares and re-tags exactly these digests."
+          echo ""
+          echo "| Artifact | Digest |"
+          echo "|---|---|"
+          jq -r 'to_entries[] | "| `basetool-\(.key)` | `\(.value)` |"' <<<"${digests}"
+        } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,45 @@
+name: Verify one release
+
+description: >
+  Requires the five artifacts of a promotion to be one release: some commit C among their revision
+  labels exists such that each artifact is built from C or carries a signature of the
+  release-images.yml run of C, which signs every digest it tags, re-tagged ones included
+  (REQ-OPS-036, ADR-0440). The caller logs in to the registry and verifies each digest's signature
+  first.
+
+inputs:
+  digests:
+    description: >-
+      JSON object mapping backend, frontend, ingest, config and keycloak-spi to the manifest digests
+      the run resolved once.
+    required: true
+  registry:
+    description: The registry host.
+    required: false
+    default: ghcr.io
+  owner:
+    description: The package namespace.
+    required: false
+    default: ${{ github.repository_owner }}
+
+outputs:
+  revision:
+    description: The commit whose release-images run published the whole set.
+    value: ${{ steps.check.outputs.revision }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install cosign
+      uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      with:
+        cosign-release: v3.1.6
+
+    - name: Require one release across all five artifacts
+      id: check
+      shell: bash
+      env:
+        DIGESTS: ${{ inputs.digests }}
+        IMAGE_PREFIX: ${{ inputs.registry }}/${{ inputs.owner }}/basetool
+        REPO: ${{ github.repository }}
+      run: bash "${GITHUB_ACTION_PATH}/verify-one-release.sh"

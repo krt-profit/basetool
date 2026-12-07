@@ -69,6 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       packages: read
     outputs:
       digests: ${{ steps.resolve.outputs.digests }}
@@ -81,43 +82,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Checkout the shared promotion actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
       - name: Resolve every artifact of the version once
         id: resolve
-        env:
-          REGISTRY_HOST: ${{ env.REGISTRY }}
-          OWNER: ${{ env.IMAGE_OWNER }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-
-          digests='{}'
-          for module in backend frontend ingest config keycloak-spi; do
-            image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
-            digest=""
-            for attempt in 1 2 3; do
-              if digest=$(docker buildx imagetools inspect "${image}:${VERSION}" --format '{{.Manifest.Digest}}'); then
-                if [ -n "${digest}" ]; then break; fi
-              fi
-              echo "::warning::digest lookup attempt ${attempt} failed for ${image}:${VERSION}; retrying" >&2
-              sleep $((attempt * 10))
-            done
-            if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "::error::could not resolve ${image}:${VERSION} to a manifest digest after 3 attempts" >&2
-              exit 1
-            fi
-            digests="$(jq -c --arg module "${module}" --arg digest "${digest}" '. + {($module): $digest}' <<<"${digests}")"
-          done
-
-          echo "digests=${digests}" >> "$GITHUB_OUTPUT"
-          {
-            echo "### The release under promotion"
-            echo ""
-            echo "\`${VERSION}\` was resolved once. Every later job scans, verifies, compares and re-tags exactly these digests."
-            echo ""
-            echo "| Artifact | Digest |"
-            echo "|---|---|"
-            jq -r 'to_entries[] | "| `basetool-\(.key)` | `\(.value)` |"' <<<"${digests}"
-          } >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/resolve-release-digests
+        with:
+          version: ${{ inputs.version }}
 
   scan:
     name: Scan (${{ matrix.module }} / ${{ matrix.platform }})
@@ -362,40 +337,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Require one source revision across all five artifacts
-        env:
-          REGISTRY_HOST: ${{ env.REGISTRY }}
-          OWNER: ${{ env.IMAGE_OWNER }}
-          DIGESTS: ${{ needs.resolve.outputs.digests }}
-        run: |
-          set -euo pipefail
+      - name: Checkout the shared promotion actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
 
-          REV_JQ='[.[] | .config.Labels["org.opencontainers.image.revision"]] | map(select(. != null)) | unique | .[0] // ""'
-
-          first_module=""
-          first_revision=""
-          for module in backend frontend ingest config keycloak-spi; do
-            ref="${REGISTRY_HOST}/${OWNER}/basetool-${module}@$(jq -r --arg module "${module}" '.[$module]' <<<"${DIGESTS}")"
-            revision=""
-            for attempt in 1 2 3; do
-              if revision=$(docker buildx imagetools inspect "${ref}" --format '{{json .Image}}' | jq -r "$REV_JQ"); then
-                if [ -n "$revision" ]; then break; fi
-              fi
-              sleep $((attempt * 5))
-            done
-            if [ -z "$revision" ]; then
-              echo "::error::${ref} carries no org.opencontainers.image.revision label; refusing to promote an artifact whose source commit cannot be shown" >&2
-              exit 1
-            fi
-            echo "basetool-${module}: ${revision}"
-            if [ -z "$first_revision" ]; then
-              first_module="$module"
-              first_revision="$revision"
-            elif [ "$revision" != "$first_revision" ]; then
-              echo "::error::${ref} is built from ${revision} but basetool-${first_module} from ${first_revision}; a release is five artifacts of one commit, and :stable must never mix them" >&2
-              exit 1
-            fi
-          done
+      - name: Require one release across all five artifacts
+        uses: ./.github/actions/verify-one-release
+        with:
+          digests: ${{ needs.resolve.outputs.digests }}
 
   promote:
     name: Promote all five artifacts

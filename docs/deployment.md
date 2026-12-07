@@ -720,18 +720,23 @@ Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
    record repeats.
 3. **Approval** by the required reviewer on the `production` GitHub Environment (one `approve` job).
 4. **Signature and one release** — cosign-verify all five artifacts against the anchored
-   `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` identity, require that they share one
-   `org.opencontainers.image.revision`, and only then re-tag all five to `:stable` in a single job
-   (REQ-OPS-036).
+   `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` identity, require that they are one
+   release — each built from one commit C or signed by the release-images run of C, which is how a
+   re-tagged, unchanged image belongs to a later release — and only then re-tag all five to
+   `:stable` in a single job (REQ-OPS-036, ADR-0440). `promote-testing.yml` runs the same check
+   before it moves `:testing`.
 
-The host enforces the same on its side: `deploy.sh` refuses a target set whose images were built from
-different commits (or lack the label) and the next timer tick retries, so a promotion that is half done
-never reaches the stack. A tick that lands while `promote` is still moving the five tags sees such a
+The host enforces the same on its side: `deploy.sh` refuses a target set that is not one release (or
+whose labels cannot be read) and the next timer tick retries, so a promotion that is half done never
+reaches the stack. Its log names the release (`one release of <commit>`) and which images that
+release's run re-tagged from an earlier build. A tick that lands while `promote` is still moving the five tags sees such a
 set; it logs `is not one release yet … waiting`, applies nothing and does **not** count as a failed
 deploy. Only the same mixed set standing past `BASETOOL_MIXED_RELEASE_GRACE` (900 s) fails and
 raises `DeployFailed` — then the promotion was interrupted; a different mixed set starts the grace
 anew. A missing label fails at once. Break-glass:
-`BASETOOL_REQUIRE_ONE_RELEASE=false`. If a promotion dies after re-tagging some artifacts, re-run
+`BASETOOL_REQUIRE_ONE_RELEASE=false`. With `BASETOOL_COSIGN_VERIFY=false` the host cannot look the
+signatures up and accepts only a set built from one commit, so a partially rebuilt `:testing` set
+needs both switches. If a promotion dies after re-tagging some artifacts, re-run
 `promote.yml` with the same version to finish it.
 
 `promote.yml` must be dispatched **from `main`**: its first job fails on any other ref, and the

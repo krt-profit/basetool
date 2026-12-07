@@ -155,8 +155,8 @@ Environment overrides (all optional, sensible defaults shown):
   BASETOOL_COSIGN_VERIFY_ATTEMPTS=3   (verify retries; a registry/Sigstore blip must
                                   not read as an untrusted image)
   BASETOOL_COSIGN_VERIFY_DELAY=5      (first retry delay in seconds, then doubling)
-  BASETOOL_REQUIRE_ONE_RELEASE=true   (refuse a target set whose images do not share one
-                                  org.opencontainers.image.revision; false = break-glass)
+  BASETOOL_REQUIRE_ONE_RELEASE=true   (refuse a target set that no single release-images run
+                                  built or re-tagged; false = break-glass)
   BASETOOL_MIXED_RELEASE_GRACE=900   (seconds a mixed target set is waited out as a
                                   promotion in progress before it fails the deploy)
   BASETOOL_REQUIRE_CURRENT_SCRIPTS=true   (refuse a release whose config bundle lists a

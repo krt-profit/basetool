@@ -4,12 +4,13 @@
 # Copyright (C) 2026 Lucas Greuloch
 #
 # SPDX-License-Identifier: GPL-3.0-only
-"""Check that ``promote.yml`` resolves the release's digests once and nowhere else (REQ-OPS-024).
+"""Check that each promotion workflow resolves the release's digests once and nowhere else.
 
-The ``resolve`` job turns ``inputs.version`` into one manifest digest per artifact and publishes
-them as its ``digests`` output. Every other job must take the digests from that output, so a tag
-moved during the run can neither swap what is scanned, verified and re-tagged nor detach the scan
-from the promoted content. The checker refuses:
+Covers ``promote.yml`` and ``promote-testing.yml`` (REQ-OPS-024, REQ-OPS-036). The ``resolve`` job
+turns ``inputs.version`` into one manifest digest per artifact and publishes them as its
+``digests`` output. Every other job must take the digests from that output, so a tag moved during
+the run can neither swap what is scanned, verified, compared and re-tagged nor detach the scan from
+the promoted content. The checker refuses:
 
 1. a workflow without a ``resolve`` job that declares a ``digests`` output;
 2. a ``run`` script outside ``resolve`` that names the version as an image tag (``:${VERSION}``,
@@ -19,9 +20,9 @@ from the promoted content. The checker refuses:
 5. a job that reads ``needs.resolve`` without listing ``resolve`` in its ``needs``.
 
 Usage:
-    python scripts/check-promote-digest-pinning.py [--workflow PATH]
+    python scripts/check-promote-digest-pinning.py [--workflow PATH]...
 
-Exits 0 when the workflow complies, 1 listing every problem, and 2 when the file cannot be read or
+Exits 0 when every workflow complies, 1 listing every problem, and 2 when a file cannot be read or
 parsed.
 """
 
@@ -34,7 +35,10 @@ import sys
 
 import yaml
 
-DEFAULT_WORKFLOW = pathlib.Path(".github/workflows/promote.yml")
+DEFAULT_WORKFLOWS = (
+    pathlib.Path(".github/workflows/promote.yml"),
+    pathlib.Path(".github/workflows/promote-testing.yml"),
+)
 RESOLVE_JOB = "resolve"
 DIGESTS_OUTPUT = "needs.resolve.outputs.digests"
 RETAG_ACTION = "./.github/actions/retag-verified-digest"
@@ -93,34 +97,40 @@ def problems_in(workflow: dict) -> list[str]:
     return problems
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run the check and print its verdict."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--workflow", type=pathlib.Path, default=DEFAULT_WORKFLOW)
-    args = parser.parse_args(argv)
+def check_workflow(path: pathlib.Path) -> int:
+    """Check one workflow file and print its verdict.
 
+    :param path: the workflow to read.
+    :return: 0 when it complies, 1 when it has problems, 2 when it cannot be read or parsed.
+    """
     try:
-        workflow = yaml.safe_load(args.workflow.read_text(encoding="utf-8"))
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        print(f"FATAL: {args.workflow} does not exist", file=sys.stderr)
+        print(f"FATAL: {path} does not exist", file=sys.stderr)
         return 2
     except yaml.YAMLError as error:
-        print(f"FATAL: {args.workflow} is not valid YAML: {error}", file=sys.stderr)
+        print(f"FATAL: {path} is not valid YAML: {error}", file=sys.stderr)
         return 2
     if not isinstance(workflow, dict):
-        print(f"FATAL: {args.workflow} holds no workflow mapping", file=sys.stderr)
+        print(f"FATAL: {path} holds no workflow mapping", file=sys.stderr)
         return 2
 
     problems = problems_in(workflow)
     if problems:
-        print(f"{args.workflow}: the promotion reads the version tag after resolving it:")
+        print(f"{path}: the promotion reads the version tag after resolving it:")
         for problem in problems:
             print(f"  - {problem}")
         return 1
-    print(
-        f"Promote digest pinning OK: {args.workflow} resolves the version once, in '{RESOLVE_JOB}'."
-    )
+    print(f"Promote digest pinning OK: {path} resolves the version once, in '{RESOLVE_JOB}'.")
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the check over every requested workflow and return the worst verdict."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--workflow", type=pathlib.Path, action="append")
+    args = parser.parse_args(argv)
+    return max(check_workflow(path) for path in args.workflow or DEFAULT_WORKFLOWS)
 
 
 if __name__ == "__main__":

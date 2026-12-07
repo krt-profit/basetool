@@ -115,8 +115,8 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
 - [ ] `release-images.yml` never writes the `:stable` tag for any artifact (backend/frontend/
   ingest/config/keycloak-spi).
 - [ ] `promote.yml` is `workflow_dispatch`-only and promotes `backend`, `frontend`, `ingest`,
-  `config` and `keycloak-spi` together: all five are verified and shown to share one source revision
-  before any tag moves (REQ-OPS-036).
+  `config` and `keycloak-spi` together: all five are verified and shown to be one release — each
+  built or re-tagged by one `release-images.yml` run — before any tag moves (REQ-OPS-036).
 - [ ] A dedicated `approve` job (not the promote matrix) declares `environment: production`, so a
   required reviewer configured on that environment gates the run before any `:stable` flip, and the
   run creates exactly one deployment record (no phantom "Inactive" badge on the repo home page).
@@ -1682,9 +1682,12 @@ What reads that, and why it stays correct:
   re-tagged from another commit, so its label is always the commit the tag was published for. (Reading
   `backend`, as it did until this change, could see the same older revision on both sides and move a
   deliberately-ahead testing back.)
-- **`deploy.sh`** resolves and cosign-verifies each image's digest on its own and compares nothing
-  across images; a re-tagged digest carries the main-branch signature of the run that built it and of
-  the run that re-tagged it.
+- **The one-release gates** of `promote.yml`, `promote-testing.yml` and `deploy.sh` (REQ-OPS-036)
+  do not require five equal labels. A re-tagged digest carries the main-branch signature of the run
+  that built it and of the run that re-tagged it, and `merge` signs every digest it tags; an artifact
+  therefore belongs to the release of commit C when it is built from C or carries a signature of C's
+  run. The `:sha-<short>` set of a `main` commit that rebuilt only some images is one release and
+  can be promoted to testing and production.
 - **The frontend's version chip** (`app_version.py`) may name an earlier commit than the `:edge` /
   `:sha-<short>` tag it is deployed under — only outside releases, i.e. on a testing host fed from a
   `main` build.
@@ -1765,7 +1768,8 @@ Two properties are **identical** to the production path and must stay that way:
    branch is not promotable to testing either. A rehearsal that accepts weaker provenance is a
    rehearsal of something else.
 2. **Lock-step.** The three app images, `basetool-config` and `basetool-keycloak-spi` move
-   together with `fail-fast: true`, so compose, provider JAR and images never skew.
+   together with `fail-fast: true`, so compose, provider JAR and images never skew. The five
+   digests are resolved once and must be one release (REQ-OPS-036) before any `:testing` tag moves.
 
 Exactly one property differs, deliberately: the `approve` job binds the `testing` environment
 **without a required reviewer**. On `production` the reviewer separates "may fire a workflow"
@@ -1894,6 +1898,9 @@ for why the missing-probe half is not redundant.
 - [ ] The comparison reads `org.opencontainers.image.revision`, never the image timestamp.
 - [ ] An unreadable or unknown revision leaves `:testing` untouched and emits a warning.
 - [ ] It cosign-verifies against the **same** release-images identity regexp as `promote.yml`.
+- [ ] Only its `resolve` job reads the version tag; `verify`, `same-revision` and `promote` take each
+  digest from the `digests` output, and `same-revision` requires the five to be one release before
+  `promote` re-tags any of them (REQ-OPS-036, `scripts/check-promote-digest-pinning.py`).
 - [ ] The `approve` job declares `environment: testing` on its own single job (not the matrix),
   so one deployment record is minted per run.
 - [ ] `BASETOOL_KEYCLOAK_HOSTNAME` and `BASETOOL_KEYCLOAK_ISSUER_URI` unset ⇒ the rendered compose is
@@ -2071,7 +2078,7 @@ that is not production — gating it would make the bypass routine and wear it o
   promotion rather than lose an advisory scan.
 - [ ] `allow_vulnerable` defaults to `false`, and setting it produces a visible warning in the
   approval record and a bypass note in the step summary.
-- [ ] `promote-testing.yml` is unchanged and remains ungated.
+- [ ] `promote-testing.yml` runs no vulnerability scan and is not gated by one.
 
 **Enforced by:** `.github/workflows/promote.yml` (`resolve`, `scan`) ·
 `scripts/check-promote-digest-pinning.py` · `.github/workflows/release-images.yml`
@@ -2941,14 +2948,39 @@ failed on one artifact would otherwise be deployed as a mixed release. A mixed r
 once an API is re-cut between modules, every call across the seam answers 404. Per-image signatures
 cannot catch it — each image is validly signed.
 
-Two gates close it. **`promote.yml`** verifies all five artifacts (cosign, same identity as before) and
-checks that they share one `org.opencontainers.image.revision` label **before** it moves any tag, then
-re-tags all five in a single job. **`deploy.sh`** refuses a non-`--reapply` target whose images —
-compared after their digests passed the cosign gate — do not all carry the same revision label, or
-whose label cannot be read. The refusal is not recorded as a bad target (no backoff): the next tick
-retries, and the promotion finishing makes it pass. `config` and `keycloak-spi` take part when they
-resolve; an unresolvable one keeps its existing "no change this tick" behaviour. Break-glass:
-`BASETOOL_REQUIRE_ONE_RELEASE=false`, announced in the log.
+**A release is what one `release-images.yml` run published.** Every run builds `config` and
+`keycloak-spi` itself and, with per-module reuse (REQ-OPS-021), builds only the app images whose
+inputs changed and re-tags the others from an earlier `main` build. A re-tagged image keeps the
+`org.opencontainers.image.revision` label of the commit that **built** it, so the five labels of one
+release can name two or three commits, and five equal labels are not the test. The run signs every
+digest it tags, re-tagged ones included, and the Fulcio certificate of that keyless signature names
+the run's commit (GitHub Workflow SHA, OID `1.3.6.1.4.1.57264.1.3`), which
+`cosign verify --certificate-github-workflow-sha` checks. **The five artifacts are one release of
+commit C when each is built from C (its revision label) or carries a signature of C's run** under the
+signature gate's identity and issuer (REQ-OPS-015). C is looked for among the set's own labels,
+`config` first, because every run builds `config` itself and its label is the run's commit. A set of
+full builds needs no lookup, since every label is C
+([ADR-0440](../adr/0440-a-release-is-what-one-release-images-run-published.md)).
+
+The rule still catches an interrupted promotion: a digest left over from the older release carries no
+signature of the newer release's run, unless that run re-tagged the very same digest — and then it is
+the newer release's artifact.
+
+Two gates close it. **`promote.yml`** and **`promote-testing.yml`** resolve the five digests once,
+verify each signature (cosign, same identity as before) and require one release
+(`.github/actions/verify-one-release`) **before** they move any tag; `promote.yml` then re-tags all
+five in a single job. **`deploy.sh`** refuses a non-`--reapply` target that is not one release —
+checked after every digest passed the cosign gate — or whose labels cannot be read. The refusal is
+not recorded as a bad target (no backoff): the next tick retries, and the promotion finishing makes
+it pass. `config` and `keycloak-spi` take part when they resolve; an unresolvable one keeps its
+existing "no change this tick" behaviour, and when neither resolves the candidates are the app
+images' labels. Break-glass: `BASETOOL_REQUIRE_ONE_RELEASE=false`, announced in the log.
+
+The host makes one `cosign verify` per artifact whose label differs from the candidate, without a
+retry: the same digest passed the signature gate seconds earlier, and a transient failure reads as
+"not one release yet", which the next tick retries. The workflows retry three times, because they
+have no next tick. With `BASETOOL_COSIGN_VERIFY=false` the host cannot look a signature up, so only a
+set built from one commit is one release; a partially rebuilt set is waited out and then refused.
 
 The single `promote` job still moves the five tags one after another, so a tick can land inside
 that window (about 30 s per promotion). Labels that **differ** are therefore first waited out as a
@@ -2962,23 +2994,36 @@ never waited out. One release removes the record.
 
 **Acceptance**
 
-- [ ] `promote.yml` re-tags nothing before every artifact verified and all five share one revision,
-  and verifies, compares and re-tags the digests its `resolve` job published, not the tag.
-- [ ] `deploy.sh` neither pulls nor applies when the target images' revision labels differ or one
-  is missing, and leaves no `failed.digests` record.
+- [ ] `promote.yml` and `promote-testing.yml` re-tag nothing before every artifact verified and the
+  five are one release, and verify, compare and re-tag the digests their `resolve` job published,
+  not the tag.
+- [ ] One release means a commit C among the five revision labels such that each artifact is built
+  from C or carries a release-images signature (the REQ-OPS-015 identity) whose GitHub Workflow SHA
+  is C. A set of full builds passes without a signature lookup, the `:sha-<short>` set of a run that
+  re-tagged earlier builds passes, and a set holding a digest C's run did not tag is refused.
+- [ ] `deploy.sh` neither pulls nor applies when the target set is not one release or a label is
+  missing, and leaves no `failed.digests` record.
 - [ ] Differing labels inside the grace exit 0 without a deploy-failure stamp; past the grace, and
   for a missing label at once, the tick exits non-zero and writes the deploy-failure metric.
 - [ ] The grace is measured per mixed set: a `mixed-release.since` record that names another set of
   digests, or none, starts the grace anew at this tick.
+- [ ] With signature verification off, `deploy.sh` accepts only a set built from one commit.
 - [ ] `--check-only` reports the same refusal; `--reapply` is not gated (it re-applies the deployed set).
 - [ ] `scripts/deploy.test.sh` covers the wait, the refusal past the grace, the restart for another
-  set's record, missing label, success, break-glass and check-only.
+  set's record, missing label, success for one build and for a partially rebuilt release, a
+  re-tagged image of an earlier release, the search without the config anchor, verification off,
+  break-glass and check-only; `verify-one-release.test.sh` covers the workflow gate the same way.
 
-**Enforced by:** `.github/workflows/promote.yml` (`verify`, `same-revision`, `promote`) ·
-`.github/actions/retag-verified-digest` (`verify-only`) · `scripts/deploy.sh`
-(`assert_one_release_or_die`, `release_revision_problem`) · `scripts/lib/container-runtime.sh`
-(`rt_image_revision`) · `scripts/deploy.test.sh` (`scenario_mixed_release_*`) · **Runbook:**
-`docs/deployment.md` → *Promoting to production* · **Related:** REQ-OPS-002, REQ-OPS-015
+**Enforced by:** `.github/workflows/promote.yml` and `.github/workflows/promote-testing.yml`
+(`resolve`, `verify`, `same-revision`, `promote`) · `.github/actions/resolve-release-digests` ·
+`.github/actions/verify-one-release` (`verify-one-release.sh`, `verify-one-release.test.sh`) ·
+`.github/actions/retag-verified-digest` (`verify-only`) · `scripts/lib/deploy-release.sh`
+(`assert_one_release_or_die`, `release_revision_problem`, `published_by_run`) ·
+`scripts/lib/container-runtime.sh` (`rt_image_revision`) · `scripts/deploy.test.sh`
+(`scenario_mixed_release_*`, `scenario_partially_rebuilt_release_*`) · **Decision:**
+[ADR-0440](../adr/0440-a-release-is-what-one-release-images-run-published.md) · **Runbook:**
+`docs/deployment.md` → *Promoting to production* · **Related:** REQ-OPS-002, REQ-OPS-015,
+REQ-OPS-021, REQ-OPS-022
 
 ### REQ-OPS-037 — Every module declares its own quality settings; none is defaulted
 

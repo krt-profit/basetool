@@ -45,9 +45,40 @@ jobs:
           echo "::error::version input is empty."
           exit 1
 
+  resolve:
+    name: Resolve the release's five digests
+    needs: validate-inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      digests: ${{ steps.resolve.outputs.digests }}
+
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checkout the shared promotion actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Resolve every artifact of the version once
+        id: resolve
+        uses: ./.github/actions/resolve-release-digests
+        with:
+          version: ${{ inputs.version }}
+
   approve:
     name: Record testing promotion
-    needs: validate-inputs
+    needs: [validate-inputs, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: testing
@@ -56,11 +87,80 @@ jobs:
       - name: Record promotion
         env:
           VERSION: ${{ inputs.version }}
-        run: echo "Testing promotion of '${VERSION}' recorded — proceeding to re-tag :testing."
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
+        run: |
+          echo "Digests of '${VERSION}' to promote:"
+          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
+          echo "Testing promotion of '${VERSION}' recorded — proceeding to verify and re-tag :testing."
+
+  verify:
+    name: Verify ${{ matrix.module }}
+    needs: [approve, resolve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+
+    strategy:
+      fail-fast: true
+      matrix:
+        module: [backend, frontend, ingest, config, keycloak-spi]
+
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checkout the shared promotion action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Verify the source digest
+        uses: ./.github/actions/retag-verified-digest
+        with:
+          module: ${{ matrix.module }}
+          source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests)[matrix.module] }}
+          target-tag: testing
+          verify-only: 'true'
+
+  same-revision:
+    name: One release, five artifacts
+    needs: [verify, resolve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checkout the shared promotion actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Require one release across all five artifacts
+        uses: ./.github/actions/verify-one-release
+        with:
+          digests: ${{ needs.resolve.outputs.digests }}
 
   promote:
     name: Promote ${{ matrix.module }}
-    needs: approve
+    needs: [same-revision, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -91,4 +191,5 @@ jobs:
         with:
           module: ${{ matrix.module }}
           source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests)[matrix.module] }}
           target-tag: testing

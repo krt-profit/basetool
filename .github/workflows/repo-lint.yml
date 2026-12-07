@@ -364,9 +364,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/check-promote-digest-pinning.test.sh
 
-      - name: promote-digest-pinning / Check the promotion resolves the version once
+      - name: promote-digest-pinning / Check the promotions resolve the version once
         if: ${{ !cancelled() }}
         run: python3 scripts/check-promote-digest-pinning.py
+
+      - name: one-release / Self-test the promotions' one-release gate
+        if: ${{ !cancelled() }}
+        run: bash .github/actions/verify-one-release/verify-one-release.test.sh
 
       - name: ansible-lint / Install ansible-core, ansible-lint and the pinned collections
         if: ${{ !cancelled() }}

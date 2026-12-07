@@ -1,6 +1,6 @@
 # ADR-0210 — A main push that changes no image input re-tags the previous build
 
-- **Status:** Accepted — amended 2026-09-23 (Amendment 1: per-module reuse, owner decision; Amendment 2: the reuse base is the newest main ancestor with images)
+- **Status:** Accepted — amended 2026-09-23 (Amendment 1: per-module reuse, owner decision; Amendment 2: the reuse base is the newest main ancestor with images); amended by [ADR-0440](0440-a-release-is-what-one-release-images-run-published.md) (2026-12-07: the one-release gates accept a re-tagged image by its run's signature, not its revision label)
 - **Date:** 2026-09-23
 - **Deciders:** @greluc (CI-07 approved with the improvement audit of 2026-09-22: "amends ADR-0137 —
   needs your approval", given)
