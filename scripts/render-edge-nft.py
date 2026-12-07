@@ -47,7 +47,11 @@ def render(template: Path, defaults: dict[str, object]) -> str:
     Returns:
         The nft ruleset.
     """
-    env = jinja2.Environment(undefined=jinja2.StrictUndefined, trim_blocks=True, autoescape=False)
+    # The output is an nft ruleset, not markup: only HTML and XML templates are escaped.
+    autoescape = jinja2.select_autoescape(default_for_string=False, default=False)
+    env = jinja2.Environment(
+        undefined=jinja2.StrictUndefined, trim_blocks=True, autoescape=autoescape
+    )
     env.filters["comment"] = ansible_comment
     return env.from_string(template.read_text(encoding="utf-8")).render(
         ansible_managed="Ansible managed", **defaults
