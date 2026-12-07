@@ -140,7 +140,7 @@ alertmanager, exporters). Derive, never transcribe:
 | `basetool-container-cleanup.timer` | Sat 02:00 UTC | `container-cleanup.sh` — see [Weekly cleanup](#weekly-container-cleanup) |
 | `basetool-cert-expiry.timer` | daily 03:40 | `cert-expiry-metrics.py` as root |
 | `basetool-container-metrics.timer` | every 30 s | `cgroup-container-metrics.py` as root |
-| `basetool-edge-firewall-metrics.timer` | every 60 s | `edge-firewall-metrics.py` as root, with `CAP_NET_ADMIN` alone |
+| `basetool-edge-firewall-metrics.timer` | every 60 s | `edge-firewall-metrics.py` as `deploy`, with `CAP_NET_ADMIN` alone (ambient) |
 
 **Management access** is key-only SSH as the operator's personal account `greluc`, which becomes
 root through `sudo` **with its password**; sshd refuses `root` and admits no other account

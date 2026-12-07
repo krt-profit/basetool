@@ -1586,8 +1586,9 @@ nothing, so the alert stays silent on a host without one.
 
 Written by [`scripts/edge-firewall-metrics.py`](../../scripts/edge-firewall-metrics.py) into the same
 textfile directory (`edge-firewall.prom`) every minute under `basetool-edge-firewall-metrics.timer`,
-as root with `CAP_NET_ADMIN` alone. It reads `nft --json list table inet basetool_edge` and the
-kernel's socket tables in `/proc/net` (ADR-0439, REQ-SEC-093).
+as `deploy`, the directory's owner, with `CAP_NET_ADMIN` alone as an ambient capability. It reads
+`nft --json list table inet basetool_edge` and the kernel's socket tables in `/proc/net` (ADR-0439,
+REQ-SEC-093).
 
 | series | type | source | why |
 |---|---|---|---|

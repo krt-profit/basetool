@@ -23,7 +23,7 @@ configuration bundle.
 
 | Runs as | What | Why at that level |
 | --- | --- | --- |
-| **system services** (system systemd) | `basetool-edge-firewall` (the `inet basetool_edge` nftables table: the `:80`/`:443` redirect and the edge's egress limit, ADR-0439), `node-exporter`, `alloy`; the `basetool-cert-expiry`, `basetool-container-metrics` and `basetool-edge-firewall-metrics` collectors as `root` | They need the kernel's packet filter or host-level access — journal, `/var/log`, the cgroup tree, `/run/systemd/private` |
+| **system services** (system systemd) | `basetool-edge-firewall` (the `inet basetool_edge` nftables table: the `:80`/`:443` redirect and the edge's egress limit, ADR-0439), `node-exporter`, `alloy`; the `basetool-cert-expiry` and `basetool-container-metrics` collectors as `root`, `basetool-edge-firewall-metrics` as `deploy` with `CAP_NET_ADMIN` alone | They need the kernel's packet filter or host-level access — journal, `/var/log`, the cgroup tree, `/run/systemd/private` |
 | **`deploy`** (unprivileged) | `deploy.sh`, `backup.sh`, `restore-drill.sh`, `container-cleanup.sh` | Runs the automation; can read `basetool.env` and the registry token, cannot administer the host |
 | **`basetool`** (unprivileged, lingering enabled) | **Every container**, as rootless Podman Quadlet units under its *user* systemd instance, plus `prometheus-podman-exporter` as a user unit | A container escape lands on an account that owns nothing but the containers |
 | **`greluc`** (the operator's login) | Every SSH session and every Ansible run; root only through `sudo` with its password, reads without one | The only account sshd admits — `root` never logs in over SSH (`REQ-OPS-052`, ADR-0308) |

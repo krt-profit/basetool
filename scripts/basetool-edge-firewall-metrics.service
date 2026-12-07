@@ -5,7 +5,9 @@ Documentation=https://github.com/krt-profit/basetool/blob/main/scripts/edge-fire
 [Service]
 Type=oneshot
 
-User=root
+# deploy owns the textfile directory; nft needs CAP_NET_ADMIN, which a non-root user holds only as an ambient capability.
+User=deploy
+AmbientCapabilities=CAP_NET_ADMIN
 
 ExecStart=/opt/basetool/scripts/edge-firewall-metrics.py --nft /usr/sbin/nft --output /var/lib/basetool/textfile/edge-firewall.prom
 

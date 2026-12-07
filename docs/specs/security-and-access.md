@@ -7375,17 +7375,23 @@ and exporters included:
   every public port to the edge image, from outside and from the host itself, refuses none of the
   edge's replies, and refuses and counts the edge's connections outside its allow-list.
   *`scripts/check-edge-firewall.sh`.*
+- [x] Every host unit that writes the textfile directory can create files in it: it runs as
+  `deploy`, the directory's owner, or as root with its file-permission override, and a non-root unit
+  holds each capability of its bounding set as an ambient one. The edge firewall collector runs as
+  `deploy` with `CAP_NET_ADMIN` alone. *`scripts/textfile-writers.test.sh`.*
 - [x] The conformance suite's Redis probes connect over TLS with the client certificate of the units'
   own `HealthCmd`, so a TLS-only instance answers them. *`check-conformance.test.sh` (its host stub
   resets every `redis-cli` without those flags, read from both Redis units).*
 - [ ] On a host, `check-conformance.py --sudo` passes `edge-host-network`, `edge-firewall`,
   `internal-ca-key-absent`, `internal-tls-file-modes`, `prometheus-web-tls`, `redis-requires-auth`
   and `redis-default-user-off`.
+- [ ] On a host, `basetool-edge-firewall-metrics.service` writes `edge-firewall.prom` every minute,
+  and `EdgeFirewallMetricsStale` and `SystemdUnitFailed` stay silent.
 - [ ] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
   and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily).*
 
 **Enforced by:** the tests above · `scripts/check-conformance.py` · `scripts/generate-quadlet.test.sh`
-· `scripts/check-edge-firewall.sh` · `monitoring/prometheus/tests/edge_firewall_test.yml`, `edge_protocols_test.yml` ·
+· `scripts/check-edge-firewall.sh` · `scripts/textfile-writers.test.sh` · `monitoring/prometheus/tests/edge_firewall_test.yml`, `edge_protocols_test.yml` ·
 **Monitoring:** `EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `EdgeFirewallNotLoaded`,
 `EdgeEgressRefused`, `EdgeRedirectTargetForeign`, `EdgeFirewallMetricsStale`,
 `CertificateFileExpiringSoon`, `SelfSignedCertificateExpiring` (REQ-OBS-008, REQ-OBS-012) ·
