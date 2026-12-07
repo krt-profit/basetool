@@ -6308,7 +6308,7 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   `#theSharedAclMatrixHoldsForEveryUser`; measured against `redis_exporter` v1.97.0 with `ACL LOG`
   empty.*
 - [x] A password-only `AUTH` works while `default` is on and fails once it is off; on a host both
-  instances prove it with their own admin password, which never leaves the container.
+  instances prove it over TLS with their own admin password, which never leaves the container.
   *`RedisAclFrontendIntegrationTest`; `check-conformance.py` `redis-default-user-off`,
   `check-conformance.test.sh`.*
 - [x] The renderer refuses an unset `REDIS_DEFAULT_USER`, one password under two variables of
@@ -7207,8 +7207,8 @@ and `redis-shared` services of the compose files and their Quadlet units
 - [x] Each instance loads its own ACL file with exactly one `default` line, off in the E2E stack; the
   session store knows no backend or gateway user, and the shared Redis grants the frontend no
   session key. *`RedisAclFrontendIntegrationTest`, `render-redis-acl.py --selftest`.*
-- [x] Both instances refuse an unauthenticated `PING`. *`check-conformance.py`
-  `redis-requires-auth`, `check-conformance.test.sh`.*
+- [x] Both instances refuse an unauthenticated `PING` sent over their TLS listener.
+  *`check-conformance.py` `redis-requires-auth`, `check-conformance.test.sh`.*
 - [x] With the shared Redis unreachable, the live-sync container starts unsubscribed instead of
   failing the context, and its gauge reads 0. *`LiveSyncRedisStartTest`,
   `ResilientRedisMessageListenerContainerTest`, `redis_fanout_unsubscribed_test.yml`.*
@@ -7375,8 +7375,12 @@ and exporters included:
   every public port to the edge image, from outside and from the host itself, refuses none of the
   edge's replies, and refuses and counts the edge's connections outside its allow-list.
   *`scripts/check-edge-firewall.sh`.*
+- [x] The conformance suite's Redis probes connect over TLS with the client certificate of the units'
+  own `HealthCmd`, so a TLS-only instance answers them. *`check-conformance.test.sh` (its host stub
+  resets every `redis-cli` without those flags, read from both Redis units).*
 - [ ] On a host, `check-conformance.py --sudo` passes `edge-host-network`, `edge-firewall`,
-  `internal-ca-key-absent`, `internal-tls-file-modes` and `prometheus-web-tls`.
+  `internal-ca-key-absent`, `internal-tls-file-modes`, `prometheus-web-tls`, `redis-requires-auth`
+  and `redis-default-user-off`.
 - [ ] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
   and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily).*
 
