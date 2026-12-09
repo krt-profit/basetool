@@ -113,7 +113,7 @@ x-db-keycloak: &db-keycloak-template
         pids: 512
 
 x-keycloak: &keycloak-template
-  image: quay.io/keycloak/keycloak:26.8@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+  image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-keycloak:${BASETOOL_VERSION:-stable}
   command: start --proxy-headers xforwarded --cache=local --log=console,file --log-file=/var/log/keycloak/keycloak.log
   restart: unless-stopped
   logging: *default-logging

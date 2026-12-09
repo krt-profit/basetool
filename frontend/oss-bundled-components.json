@@ -59,9 +59,10 @@
     {
       "name": "Keycloak",
       "version": "26.8 (quay.io/keycloak/keycloak:26.8)",
-      "title": "Identity server of the public exchange-sandbox image basetool-sandbox-keycloak; every library it bundles carries its own licence file inside the image",
+      "title": "Identity server of the Keycloak image basetool-keycloak and of the public exchange-sandbox image basetool-sandbox-keycloak; every library it bundles carries its own licence file inside the image",
       "url": "https://github.com/keycloak/keycloak",
       "modules": [
+        "keycloak",
         "sandbox-keycloak"
       ],
       "licenses": [
@@ -75,9 +76,10 @@
     {
       "name": "Eclipse Temurin JRE",
       "version": "25 (eclipse-temurin:25-jre-ubi10-minimal)",
-      "title": "Java runtime of the public exchange-sandbox Keycloak image; its legal notices are in /opt/java/openjdk/legal inside the image",
+      "title": "Java runtime of the Keycloak image and of the public exchange-sandbox Keycloak image; its legal notices are in /opt/java/openjdk/legal inside the image",
       "url": "https://github.com/adoptium/temurin-build",
       "modules": [
+        "keycloak",
         "sandbox-keycloak"
       ],
       "licenses": [
@@ -91,9 +93,10 @@
     {
       "name": "Red Hat Universal Base Image 10 Micro",
       "version": "10.3 (registry.access.redhat.com/ubi10-micro:10.3)",
-      "title": "Operating-system layer of the public exchange-sandbox Keycloak image, with grep, sed, findutils and glibc-langpack-en from the UBI 10 repositories; the licence text of each package is in /usr/share/licenses inside the image",
+      "title": "Operating-system layer of the Keycloak image and of the public exchange-sandbox Keycloak image, with grep, sed, findutils and glibc-langpack-en from the UBI 10 repositories; the licence text of each package is in /usr/share/licenses inside the image",
       "url": "https://catalog.redhat.com/software/base-images",
       "modules": [
+        "keycloak",
         "sandbox-keycloak"
       ],
       "licenses": [
