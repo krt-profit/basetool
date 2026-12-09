@@ -708,6 +708,31 @@ check_runtime() {
   grep -qF "${marker}" "${CERT_DIR}/rt-stdout" "${CERT_DIR}/rt-stderr" \
     && fail "runtime: a query value reached the container's output"
 
+  echo "==> runtime: an access line ends with the negotiated key-exchange group, or '-' without TLS"
+  local kex spec tag transport proto
+  local -a kex_specs=('h2 --http2 HTTP/2.0' 'h3 --http3-only HTTP/3.0')
+  for kex in X25519MLKEM768 X25519; do
+    for spec in "${kex_specs[@]}"; do
+      read -r tag transport proto <<<"${spec}"
+      docker exec "${RT_H3_CLIENT}" curl -sk "${transport}" --curves "${kex}" --max-time 30 \
+        --connect-to "::${RT_EDGE}:8443" -o /dev/null "https://${frontend}/kex-${kex}-${tag}" || true
+    done
+  done
+  docker exec "${RT_CLIENT}" curl -s --max-time 30 -o /dev/null -H "Host: ${frontend}" \
+    "http://${RT_EDGE}:8080/kex-plain" || true
+  sleep 1
+  rt_logs
+  for kex in X25519MLKEM768 X25519; do
+    for spec in "${kex_specs[@]}"; do
+      read -r tag transport proto <<<"${spec}"
+      grep -qE "\"GET /kex-${kex}-${tag} ${proto}\" 200 [0-9]+ \"[^\"]*\" \"[^\"]*\" ${frontend} ${kex}\$" \
+        "${CERT_DIR}/rt-stdout" \
+        || fail "runtime: a ${proto} request over ${kex} did not end its access line with ${kex}: $(grep -F "/kex-${kex}-${tag}" "${CERT_DIR}/rt-stdout")"
+    done
+  done
+  grep -qE "\"GET /kex-plain HTTP/1\.1\" [0-9]{3} [0-9]+ \"[^\"]*\" \"[^\"]*\" ${frontend} -\$" "${CERT_DIR}/rt-stdout" \
+    || fail "runtime: a plain-HTTP access line does not end with '-': $(grep -F /kex-plain "${CERT_DIR}/rt-stdout")"
+
   echo "==> runtime: an upstream leaf from another CA is refused"
   write_echo_conf upstream-stranger
   docker exec "${RT_ECHO}" nginx -s reload -c /check/rt-echo.conf >/dev/null 2>&1 \

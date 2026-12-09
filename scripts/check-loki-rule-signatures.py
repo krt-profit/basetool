@@ -3,11 +3,12 @@
 
 Each alert in :data:`SIGNATURES` lists log lines it must fire on and must stay silent on
 (REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, Keycloak and acme
-lines recorded verbatim from production, and application lines in their Logstash encoder's shape. An alert in :data:`CLEARED_BY` also lists the lines its
-``unless`` leg must match, and :data:`WRITTEN_BY` names the repository file that must write a
-recorded line verbatim. The line filters are applied in pipeline order, with Python's ``re``
-standing in for RE2. After a Temurin or lego bump or a change of the logging code, re-record the
-lines rather than editing them to fit the filter.
+lines recorded verbatim from production, application lines in their Logstash encoder's shape, and
+edge access lines in the edge's ``krt_no_query`` format. An alert in :data:`CLEARED_BY` also lists
+the lines its ``unless`` leg must match, and :data:`WRITTEN_BY` names the repository file that must
+still hold a recorded line, or the format that writes it, verbatim. The line filters are applied
+in pipeline order, with Python's ``re`` standing in for RE2. After a Temurin or lego bump or a
+change of the logging code, re-record the lines rather than editing them to fit the filter.
 
 Usage:
     check-loki-rule-signatures.py            # check the committed rules
@@ -125,11 +126,49 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
             ),
         ],
     ),
+    "EdgePostQuantumKeyExchangeAbsent": (
+        [
+            (
+                '203.0.113.7 - - [09/Dec/2026:20:00:00 +0000] "GET /missions HTTP/2.0" 200 5120 "-" '
+                '"Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0" '
+                "profit-base.online X25519"
+            ),
+            (
+                '203.0.113.8 - - [09/Dec/2026:20:00:01 +0000] "GET /exchange/v1/openapi.json HTTP/1.1" '
+                '200 20480 "-" "curl/8.18.0" ingest.profit-base.online prime256v1'
+            ),
+            (
+                '203.0.113.9 - - [09/Dec/2026:20:00:02 +0000] "GET / HTTP/1.1" 200 512 "-" '
+                '"probe X25519MLKEM768" profit-base.online X25519'
+            ),
+        ],
+        [
+            (
+                '203.0.113.7 - - [09/Dec/2026:20:00:03 +0000] "GET /.well-known/acme-challenge/x '
+                'HTTP/1.1" 200 87 "-" "Mozilla/5.0" profit-base.online -'
+            ),
+            (
+                '203.0.113.7 - - [09/Dec/2026:20:00:04 +0000] "GET / HTTP/2.0" 200 512 "-" '
+                '"Mozilla/5.0" profit-base.online'
+            ),
+            "edge: the error log runs through the redaction filter",
+        ],
+    ),
 }
 
 CLEARED_BY: dict[str, list[str]] = {
     "AcmeRenewalFailing": [
         "acme: run/renew succeeded",
+    ],
+    "EdgePostQuantumKeyExchangeAbsent": [
+        (
+            '203.0.113.10 - - [09/Dec/2026:20:00:05 +0000] "GET / HTTP/3.0" 200 512 "-" '
+            '"Blackbox-Exporter/0.30.0" profit-base.online X25519MLKEM768'
+        ),
+        (
+            '203.0.113.11 - - [09/Dec/2026:20:00:06 +0000] "GET /login HTTP/2.0" 302 0 "-" '
+            '"Mozilla/5.0" grafana.profit-base.online SecP256r1MLKEM768'
+        ),
     ],
 }
 
@@ -139,10 +178,12 @@ WRITTEN_BY: dict[str, str] = {
     "Refused an internal client certificate: service {} is not admitted": (
         "tls-support/src/main/java/de/greluc/krt/profit/basetool/tls/ServiceAllowListTrustManager.java"
     ),
+    '"$http_user_agent" $host $ssl_curve\';': "docker/edge/nginx.conf",
 }
 
 FILTER = re.compile(r'(\|~|\|=|!~|!=)\s*"((?:[^"\\]|\\.)*)"')
 UNLESS = re.compile(r'"(?:[^"\\]|\\.)*"|`[^`]*`|\bunless\b')
+RANGE = re.compile(r'"(?:[^"\\]|\\.)*"|`[^`]*`|\[')
 
 
 def logql_string(raw: str) -> str:
@@ -157,14 +198,18 @@ def logql_string(raw: str) -> str:
 def line_filters(expr: str) -> list[tuple[str, str]]:
     """Extract the line-filter stages of a LogQL expression, in pipeline order.
 
-    Only the part after the stream selector's closing brace and before the range is read.
+    Only the part after the stream selector's closing brace and before the range is read; a
+    bracket inside a string literal, such as a regex character class, does not open the range.
 
     :param expr: the rule's ``expr``.
     :return: ``(operator, operand)`` pairs.
     """
     selector_end = expr.index("}")
-    range_start = expr.find("[", selector_end)
-    pipeline = expr[selector_end + 1 : range_start if range_start != -1 else len(expr)]
+    range_start = next(
+        (m.start() for m in RANGE.finditer(expr, selector_end + 1) if m.group() == "["),
+        len(expr),
+    )
+    pipeline = expr[selector_end + 1 : range_start]
     return [(op, logql_string(value)) for op, value in FILTER.findall(pipeline)]
 
 
@@ -348,6 +393,9 @@ def selftest() -> int:
         ('sum(rate({app="x"} |~ "FATAL" != "starting up" [5m]))', "FATAL: auth failed", True),
         ('sum(rate({app="x"} |~ "(?i)\\\\bERROR\\\\b" [5m]))', "an error here", True),
         ('sum(rate({app="x"} |~ "(?i)\\\\bERROR\\\\b" [5m]))', "terrors", False),
+        ('sum(count_over_time({app="x"} |~ " [0-9]{3} " != "probe" [5m]))', "a 200 b", True),
+        ('sum(count_over_time({app="x"} |~ " [0-9]{3} " != "probe" [5m]))', "a 20 b", False),
+        ('sum(count_over_time({app="x"} |~ " [0-9]{3} " != "probe" [5m]))', "a 200 probe", False),
     ]
     failures = 0
     for expr, line, expected in cases:

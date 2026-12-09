@@ -7395,10 +7395,16 @@ and exporters included:
 - [x] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
   and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily);
   production, 2026-12-07 (#3962).*
+- [ ] From outside, every public host negotiates `X25519MLKEM768` over HTTP/2 and HTTP/3 with a
+  client that offers that group alone; each edge access line names its group, the *Edge* dashboard
+  shows the clients' post-quantum share, and `EdgePostQuantumKeyExchangeAbsent` fires when the edge
+  stops offering the group. *`.github/workflows/edge-deny-probe.yml` (daily); REQ-OBS-010,
+  REQ-OBS-012.*
 
 **Enforced by:** the tests above · `scripts/check-conformance.py` · `scripts/generate-quadlet.test.sh`
 · `scripts/check-edge-firewall.sh` · `scripts/textfile-writers.test.sh` · `monitoring/prometheus/tests/edge_firewall_test.yml`, `edge_protocols_test.yml` ·
-**Monitoring:** `EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `EdgeFirewallNotLoaded`,
+**Monitoring:** `EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`,
+`EdgePostQuantumKeyExchangeAbsent`, `EdgeFirewallNotLoaded`,
 `EdgeEgressRefused`, `EdgeRedirectTargetForeign`, `EdgeFirewallMetricsStale`,
 `CertificateFileExpiringSoon`, `SelfSignedCertificateExpiring` (REQ-OBS-008, REQ-OBS-012) ·
 **Code:** `tls-support`, `docker/edge/`, `docker/postgres/`, `docker/redis/`,

@@ -307,8 +307,9 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 
 | Alert | Summary | Recovery |
 | --- | --- | --- |
-| [`AcmeRenewalFailing`](loki/rules/fake/basetool-log-alerts.yml#L142) | ACME certificate renewal is failing | [Notes](incident-response.md#acmerenewalfailing) |
-| [`AuditdSshTamper`](loki/rules/fake/basetool-log-alerts.yml#L151) | SSH config / authorized\_keys modified (auditd) | [Notes](incident-response.md#auditdsshtamper) |
+| [`AcmeRenewalFailing`](loki/rules/fake/basetool-log-alerts.yml#L151) | ACME certificate renewal is failing | [Notes](incident-response.md#acmerenewalfailing) |
+| [`AuditdSshTamper`](loki/rules/fake/basetool-log-alerts.yml#L160) | SSH config / authorized\_keys modified (auditd) | [Notes](incident-response.md#auditdsshtamper) |
+| [`EdgePostQuantumKeyExchangeAbsent`](loki/rules/fake/basetool-log-alerts.yml#L142) | The edge negotiates no post-quantum key exchange | [Notes](incident-response.md#edgepostquantumkeyexchangeabsent) |
 | [`EdgeRateLimitSpike`](loki/rules/fake/basetool-log-alerts.yml#L133) | Edge rate limiter engaged | [Notes](incident-response.md#edgeservererrorspike--edgeratelimitspike) |
 | [`EdgeServerErrorSpike`](loki/rules/fake/basetool-log-alerts.yml#L124) | Edge 5xx spike | [Notes](incident-response.md#edgeservererrorspike--edgeratelimitspike) |
 | [`FrontendKeycloakBackchannelFailing`](loki/rules/fake/basetool-log-alerts.yml#L79) | Frontend-&gt;Keycloak token backchannel failing (PrematureClose) | — |

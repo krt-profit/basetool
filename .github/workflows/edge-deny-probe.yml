@@ -190,6 +190,34 @@ jobs:
           exit $fail
           PROBE
 
+      - name: The edge negotiates the hybrid post-quantum key exchange over TCP and QUIC (REQ-SEC-093)
+        env:
+          # The runner's OpenSSL lacks ML-KEM; Fedora's curl offers X25519MLKEM768 over TCP and QUIC.
+          CLIENT_IMAGE: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+        run: |
+          docker run --rm -i "${CLIENT_IMAGE}" bash -s <<'PROBE'
+          set -uo pipefail
+          fail=0
+          while read -r url; do
+            case "$url" in ''|\#*) continue ;; esac
+            for transport in --http2 --http3-only; do
+              out="$(curl -sv "${transport}" --tlsv1.3 --curves X25519MLKEM768 -o /dev/null --max-time 20 --retry 2 --retry-delay 10 "$url" 2>&1 || true)"
+              session="$(grep -m1 -F 'SSL connection using' <<<"${out}" || true)"
+              echo "GET $url ${transport} offering X25519MLKEM768 alone -> ${session:-no TLS session}"
+              # curl names the negotiated group in its session line, over TCP and over QUIC.
+              if ! grep -qF ' / X25519MLKEM768 / ' <<<"${session}"; then
+                echo "::error::$url did not negotiate X25519MLKEM768 over ${transport} with a client that offers that group alone. The edge must keep offering the hybrid post-quantum key exchange (REQ-SEC-093): check ssl_ecdh_curve under docker/edge and the OpenSSL of the edge image; EdgePostQuantumKeyExchangeAbsent should be firing too."
+                fail=1
+              fi
+            done
+          done <<'TARGETS'
+          https://profit-base.online/
+          https://ingest.profit-base.online/exchange/v1/openapi.json
+          https://grafana.profit-base.online/login
+          TARGETS
+          exit $fail
+          PROBE
+
       - name: The edge refuses TLS 1.1 (REQ-SEC-093)
         env:
           CLIENT_IMAGE: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
