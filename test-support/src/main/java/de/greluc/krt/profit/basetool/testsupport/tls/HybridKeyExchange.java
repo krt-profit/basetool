@@ -46,6 +46,9 @@ public final class HybridKeyExchange {
   /** The longest a probe waits for the server's answer, in milliseconds. */
   private static final int READ_TIMEOUT_MILLIS = 10_000;
 
+  /** The endpoint identification that requires the server's leaf to name the dialled host. */
+  private static final String ENDPOINT_IDENTIFICATION = "HTTPS";
+
   /**
    * Restricts parameters to TLS 1.3 and the hybrid group alone.
    *
@@ -63,19 +66,21 @@ public final class HybridKeyExchange {
    * answer, which arrives only once the server has accepted the handshake and the client's leaf.
    *
    * @param context the key and trust of the connection
-   * @param host the server's host
+   * @param host the server's host, which its leaf must name
    * @param port the server's TLS port
    * @param request the bytes to send, in UTF-8
    * @return the first line the server answers, {@code null} when it closes without answering
-   * @throws IOException if the handshake fails, the server refuses the connection or no answer
-   *     arrives in time
+   * @throws IOException if the handshake fails, the server's leaf does not name {@code host}, the
+   *     server refuses the connection or no answer arrives in time
    */
   public static @Nullable String firstLine(
       @NotNull SSLContext context, @NotNull String host, int port, @NotNull String request)
       throws IOException {
     try (SSLSocket socket = (SSLSocket) context.getSocketFactory().createSocket(host, port)) {
       socket.setSoTimeout(READ_TIMEOUT_MILLIS);
-      socket.setSSLParameters(restrict(socket.getSSLParameters()));
+      SSLParameters parameters = restrict(socket.getSSLParameters());
+      parameters.setEndpointIdentificationAlgorithm(ENDPOINT_IDENTIFICATION);
+      socket.setSSLParameters(parameters);
       socket.startHandshake();
       OutputStream out = socket.getOutputStream();
       out.write(request.getBytes(StandardCharsets.UTF_8));
