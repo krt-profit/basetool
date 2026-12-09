@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-09
 - **Deciders:** Repository owner (@greluc) — options "own image on a JDK with the hybrid groups",
-  "release train", "UBI 10 Micro with the Temurin JRE" and "two steps", chosen 2026-12-09
+  "release train", "UBI 10 Micro with the Temurin JRE", "two steps", "reuse like the app images",
+  "Keycloak line from a label" and "the switch waits for `--force`", chosen 2026-12-09
 - **Related:** spec REQ-OPS-070 ([`deployment-delivery.md`](../specs/deployment-delivery.md)),
   REQ-SEC-093 ([`security-and-access.md`](../specs/security-and-access.md)) · ADR-0442 (every
   internal handshake prefers the hybrid group) ·
@@ -44,10 +45,20 @@ applications' runtime, is not a release Keycloak supports.
    tools, and that Keycloak negotiates `X25519MLKEM768` on its HTTPS and management ports with a
    client that offers it alone while falling back to X25519 (`scripts/check-keycloak-image.sh`).
 6. **The image travels on the release train.** `release-images.yml` builds, signs and promotes it
-   with backend, frontend and ingest, the host verifies its signature and that it belongs to the
-   one release (ADR-0440), and the gate against an unattended Keycloak minor upgrade (REQ-OPS-006)
-   reads Keycloak's version from the image instead of the `Image=` tag. This is the second step;
-   the first builds and proves the image and moves the sandbox and the E2E stack onto it.
+   with backend, frontend and ingest, and the host verifies its signature and that it belongs to
+   the one release (ADR-0440). Like theirs, it is rebuilt only when its Dockerfile or the release
+   pipeline changes, on a release commit, or when its last build is older than seven days, and is
+   re-tagged otherwise: every rebuild has a new digest, and a new digest restarts Keycloak.
+7. **The gate against an unattended Keycloak upgrade (REQ-OPS-006) reads the Keycloak line from a
+   label** the release pipeline sets from the Dockerfile's `FROM` tag, because the units name the
+   image by its release tag. A new line waits for `deploy.sh --force`; a rebuild of the same line
+   is applied. The release that moves Keycloak from the official image onto this one waits for
+   `--force` as well: its units drop the official image's pin, which the existing gate stops.
+8. **The weekly vulnerability scan reads the published image**, as it reads the pinned images of
+   the other units.
+
+Steps 6 to 8 are the second step; the first builds and proves the image and moves the sandbox and
+the E2E stack onto it.
 
 ## Options considered
 
@@ -61,6 +72,10 @@ applications' runtime, is not a release Keycloak supports.
   are, but needs a second pull request for every update and a signing path of its own, and leaves
   the image outside the one-release check.
 - **FIPS mode.** Not used; it is the reason the official image stays on OpenJDK 21.
+- **A rebuild on every release run**, as the config and provider bundles have. Always the newest
+  UBI packages, but Keycloak would restart with every deploy.
+- **A gate on every new Keycloak digest.** The strictest gate, but with weekly rebuilds it asks for
+  `--force` every week.
 
 ## Consequences
 
@@ -68,6 +83,7 @@ applications' runtime, is not a release Keycloak supports.
   Dependabot pull request on `docker/keycloak-server`, proven by `keycloak-image.yml` and E2E.
 - The four packages of the micro root come from the UBI 10 repositories at build time; their
   versions follow that repository, not a digest.
+- Keycloak restarts with every release that rebuilds its image, so at least once in seven days.
 - Keycloak trusts public TLS servers, such as Discord's, through Temurin's `cacerts` instead of
   RHEL's CA bundle; that list moves with each Temurin update.
 - The public sandbox Keycloak, its licence entries and the E2E stack run on Temurin 25 from the first
