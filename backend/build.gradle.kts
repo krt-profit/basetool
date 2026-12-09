@@ -66,6 +66,7 @@ dependencies {
   testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
   testImplementation(libs.testcontainers.junit)
   testImplementation(libs.testcontainers.postgresql)
+  testImplementation("org.postgresql:postgresql")
   testImplementation(libs.archunit.core)
   testImplementation(libs.spring.modulith.core)
   testImplementation(libs.spring.modulith.docs)
