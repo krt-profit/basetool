@@ -7362,6 +7362,9 @@ and exporters included:
 - [x] The internal client context offers TLS 1.3 alone and HTTP/2, and the health probe verifies the
   server and presents its own leaf. *`InternalTlsTest` (`tls-support`, `keycloak-spi`),
   `HealthProbeTest`, `ManagementHealthProbeTest`.*
+- [x] Keycloak in the project's own image (REQ-OPS-070) negotiates `X25519MLKEM768` on its HTTPS and
+  its management port with a client that offers that group alone, and X25519 with one that offers
+  only X25519. *`scripts/check-keycloak-image.sh`.*
 - [x] Each application's OTLP span exporter starts with the `prod` profile and tracing on and exports
   over HTTP/2 and TLS 1.3 with its own leaf, through an SSL bundle without options; a collector
   offering TLS 1.2 alone receives nothing. *`ProdOtlpExportTest` (backend, frontend, ingest),

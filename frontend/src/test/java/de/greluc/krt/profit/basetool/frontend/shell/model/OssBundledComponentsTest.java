@@ -54,8 +54,7 @@ class OssBundledComponentsTest {
 
   /** The Dockerfiles of the published images whose base layers the bundled list names. */
   private static final List<Path> IMAGE_DOCKERFILES =
-      List.of(
-          Path.of("../docker/app/Dockerfile"), Path.of("../docker/sandbox/keycloak/Dockerfile"));
+      List.of(Path.of("../docker/app/Dockerfile"), Path.of("../docker/keycloak-server/Dockerfile"));
 
   /** An image reference with its tag, e.g. {@code eclipse-temurin:27-jre-alpine}. */
   private static final Pattern IMAGE_REFERENCE =

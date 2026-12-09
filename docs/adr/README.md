@@ -508,3 +508,4 @@ either end.
 | [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |
 | [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted |
 | [0441](0441-the-public-repository-names-no-private-infrastructure.md) | The public repository names no private infrastructure, and gitleaks rules hold the line | Accepted |
+| [0443](0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) | Keycloak runs on an image of our own, on the Java 25 LTS | Accepted |

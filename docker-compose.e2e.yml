@@ -20,7 +20,8 @@ services:
   keycloak-dev:
     build:
       context: .
-      dockerfile: docker/sandbox/keycloak/Dockerfile
+      dockerfile: docker/keycloak-server/Dockerfile
+      target: sandbox
     image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-sandbox-keycloak:${BASETOOL_VERSION:-local}
     command: start-dev --import-realm --cache=local
     environment:
