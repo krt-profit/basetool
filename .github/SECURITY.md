@@ -80,7 +80,9 @@ The following are **in scope** for this policy:
   [`ghcr.io/krt-profit/basetool-backend`](https://github.com/krt-profit/basetool/pkgs/container/basetool-backend),
   [`ghcr.io/krt-profit/basetool-frontend`](https://github.com/krt-profit/basetool/pkgs/container/basetool-frontend),
   [`ghcr.io/krt-profit/basetool-ingest`](https://github.com/krt-profit/basetool/pkgs/container/basetool-ingest)
-  (the internet-facing gateway), and the two bundles the host pulls through
+  (the internet-facing gateway),
+  [`ghcr.io/krt-profit/basetool-keycloak`](https://github.com/krt-profit/basetool/pkgs/container/basetool-keycloak)
+  (the identity server), and the two bundles the host pulls through
   the same channel, `basetool-config` and `basetool-keycloak-spi`.
 - GitHub Actions workflows under `.github/workflows/` and their pinned
   actions.
@@ -210,7 +212,7 @@ before reporting a finding against it:
   ```
 
   The same works for `basetool-frontend`, `basetool-ingest`,
-  `basetool-config` and `basetool-keycloak-spi`.
+  `basetool-keycloak`, `basetool-config` and `basetool-keycloak-spi`.
 
 - **SBOM** — an SPDX SBOM is attached as an OCI attestation; CycloneDX
   SBOMs are also generated per shipped module (backend, frontend, ingest,

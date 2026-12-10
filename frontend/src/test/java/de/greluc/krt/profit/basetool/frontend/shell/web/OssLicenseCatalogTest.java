@@ -97,7 +97,8 @@ class OssLicenseCatalogTest {
     assertThat(find(components, "org.flywaydb:flyway-core").modules()).containsExactly("backend");
     assertThat(find(components, "Lato").modules())
         .containsExactly("backend", "frontend", "keycloak-theme", "maintenance");
-    assertThat(find(components, "Keycloak").modules()).containsExactly("sandbox-keycloak");
+    assertThat(find(components, "Keycloak").modules())
+        .containsExactly("keycloak", "sandbox-keycloak");
   }
 
   @Test

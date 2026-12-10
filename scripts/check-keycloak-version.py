@@ -7,15 +7,17 @@
 """Fail when the keycloak-spi compile version and the Keycloak image the stack runs drift apart.
 
 The provider JAR compiles against Keycloak's private SPIs at the catalog's ``keycloak`` version and
-is loaded by the Keycloak image the stack pins (REQ-OPS-040).
+is loaded by the project's Keycloak image, which the release train builds from the distribution
+the Keycloak server Dockerfile pins (REQ-OPS-040, REQ-OPS-070).
 
 * **Rule A.** ``gradle/libs.versions.toml`` names ``keycloak`` as ``X.Y.Z``.
-* **Rule B.** Each runtime pin file (compose, Quadlet unit, Keycloak server Dockerfile) holds a
-  ``quay.io/keycloak/keycloak:<tag>`` reference.
+* **Rule B.** The Keycloak server Dockerfile holds a ``quay.io/keycloak/keycloak:<tag>`` reference.
 * **Rule C.** Every such reference in a tracked file outside the documentation and the licence
   notice list agrees with the catalog: a ``X.Y`` tag in major and minor, a ``X.Y.Z`` tag exactly;
   any other tag is refused.
 * **Rule D.** All references carry the same tag and the same digest, so every pin runs one build.
+* **Rule E.** The compose file and the Keycloak Quadlet unit run the project's
+  ``basetool-keycloak`` image and no ``quay.io/keycloak/keycloak`` image.
 
 Usage::
 
@@ -34,14 +36,12 @@ import tempfile
 CATALOG = "gradle/libs.versions.toml"
 CATALOG_KEY = re.compile(r'^keycloak\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
 RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-RUNTIME_PINS = (
-    "docker-compose.yml",
-    "quadlet/systemd/keycloak.container",
-    "docker/keycloak-server/Dockerfile",
-)
+DISTRIBUTION_PIN = "docker/keycloak-server/Dockerfile"
+STACK_FILES = ("docker-compose.yml", "quadlet/systemd/keycloak.container")
 IMAGE = re.compile(
     r"quay\.io/keycloak/keycloak:(?P<tag>[0-9][0-9A-Za-z._-]*)(?:@(?P<digest>sha256:[0-9a-f]{64}))?"
 )
+OWN_IMAGE = re.compile(r"ghcr\.io/[^\s/]+/basetool-keycloak:")
 SELF = "scripts/check-keycloak-version.py"
 EXEMPT_PREFIXES = ("docs/", "CHANGELOG")
 EXEMPT_SUFFIXES = (".md", ".test.sh")
@@ -105,17 +105,32 @@ def agrees(tag: str, version: str) -> str | None:
     return None
 
 
+def stack_problems(root: pathlib.Path) -> list[str]:
+    """Rule E: each stack file runs the project's Keycloak image, never the upstream one."""
+    problems = []
+    for name in STACK_FILES:
+        path = root / name
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if not OWN_IMAGE.search(text) or IMAGE.search(text):
+            problems.append(
+                f"{name}: Keycloak must run the project's basetool-keycloak image, which the "
+                f"release train builds from {DISTRIBUTION_PIN} (REQ-OPS-070), not "
+                "quay.io/keycloak/keycloak"
+            )
+    return problems
+
+
 def check(root: pathlib.Path, files: list[str]) -> list[str]:
     """Run every rule over the given repository-relative file list."""
     version, problems = catalog_version(root)
-    pins = references(root, sorted(set(files) | set(RUNTIME_PINS)))
+    pins = references(root, sorted(set(files) | {DISTRIBUTION_PIN}))
 
-    for required in RUNTIME_PINS:
-        if not any(name == required for name, _, _, _ in pins):
-            problems.append(
-                f"{required}: no quay.io/keycloak/keycloak:<tag> reference -- the check has "
-                "nothing to compare; update RUNTIME_PINS if the pin moved"
-            )
+    if not any(name == DISTRIBUTION_PIN for name, _, _, _ in pins):
+        problems.append(
+            f"{DISTRIBUTION_PIN}: no quay.io/keycloak/keycloak:<tag> reference -- the check has "
+            "nothing to compare; update DISTRIBUTION_PIN if the pin moved"
+        )
+    problems.extend(stack_problems(root))
 
     if version is not None:
         for name, number, tag, _ in pins:
@@ -145,9 +160,11 @@ def selftest() -> int:
 
     def pins(tag: str, sha: str = digest) -> dict[str, str]:
         return {
-            "docker-compose.yml": f"  keycloak:\n    image: quay.io/keycloak/keycloak:{tag}@{sha}\n",
-            "quadlet/systemd/keycloak.container": f"[Container]\nImage=quay.io/keycloak/keycloak:{tag}@{sha}\n",
-            "docker/keycloak-server/Dockerfile": f"FROM quay.io/keycloak/keycloak:{tag}@{sha} AS base\n",
+            "docker-compose.yml": "  keycloak:\n    image: "
+            "ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-keycloak:${BASETOOL_VERSION:-stable}\n",
+            "quadlet/systemd/keycloak.container": "[Container]\n"
+            "Image=ghcr.io/krt-profit/basetool-keycloak:stable\n",
+            DISTRIBUTION_PIN: f"FROM quay.io/keycloak/keycloak:{tag}@{sha} AS dist\n",
         }
 
     catalog = '[versions]\nkeycloak = "26.8.0"\njunit = "6.1.3"\n'
@@ -156,18 +173,22 @@ def selftest() -> int:
         "clean: exact tag": (pins("26.8.0"), 0),
         "A: catalog key gone": ({CATALOG: '[versions]\njunit = "6.1.3"\n'}, 1),
         "A: catalog version not X.Y.Z": ({CATALOG: '[versions]\nkeycloak = "26.8"\n'}, 1),
-        "B: a runtime pin vanished": ({"docker/keycloak-server/Dockerfile": "FROM scratch\n"}, 1),
-        "C: catalog moved to another minor": ({CATALOG: catalog.replace("26.8.0", "26.9.0")}, 3),
-        "C: catalog moved to another major": ({CATALOG: catalog.replace("26.8.0", "27.8.0")}, 3),
+        "B: the distribution pin vanished": ({DISTRIBUTION_PIN: "FROM scratch\n"}, 1),
+        "C: catalog moved to another minor": ({CATALOG: catalog.replace("26.8.0", "26.9.0")}, 1),
+        "C: catalog moved to another major": ({CATALOG: catalog.replace("26.8.0", "27.8.0")}, 1),
         "C: catalog patch moves under a minor tag": (
             {CATALOG: catalog.replace("26.8.0", "26.8.4")},
             0,
         ),
-        "C: exact tag, other patch": (pins("26.8.1"), 3),
-        "C: tag too loose to compare": (pins("26"), 3),
-        "C+D: one pin bumped alone": (
-            {"docker-compose.yml": "    image: quay.io/keycloak/keycloak:26.9@" + digest + "\n"},
-            2,
+        "C: exact tag, other patch": (pins("26.8.1"), 1),
+        "C: tag too loose to compare": (pins("26"), 1),
+        "E: the compose file runs the upstream image again": (
+            {"docker-compose.yml": "    image: quay.io/keycloak/keycloak:26.8@" + digest + "\n"},
+            1,
+        ),
+        "E: the unit lost the project's image": (
+            {"quadlet/systemd/keycloak.container": "[Container]\nImage=placeholder\n"},
+            1,
         ),
         "C+D: a new tracked file pins another minor": (
             {
@@ -177,9 +198,9 @@ def selftest() -> int:
             },
             2,
         ),
-        "D: one pin on another digest": (
+        "D: a second pin on another digest": (
             {
-                "docker/keycloak-server/Dockerfile": "FROM quay.io/keycloak/keycloak:26.8@"
+                "docker-compose.extra.yml": "    image: quay.io/keycloak/keycloak:26.8@"
                 + other
                 + "\n"
             },

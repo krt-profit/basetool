@@ -46,7 +46,7 @@ jobs:
           exit 1
 
   resolve:
-    name: Resolve the release's five digests
+    name: Resolve the release's six digests
     needs: validate-inputs
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        module: [backend, frontend, ingest, config, keycloak-spi]
+        module: [backend, frontend, ingest, keycloak, config, keycloak-spi]
 
     steps:
       - name: Log in to GHCR
@@ -131,7 +131,7 @@ jobs:
           verify-only: 'true'
 
   same-revision:
-    name: One release, five artifacts
+    name: One release, six artifacts
     needs: [verify, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -153,7 +153,7 @@ jobs:
           sparse-checkout: .github/actions
           persist-credentials: false
 
-      - name: Require one release across all five artifacts
+      - name: Require one release across all six artifacts
         uses: ./.github/actions/verify-one-release
         with:
           digests: ${{ needs.resolve.outputs.digests }}
@@ -170,7 +170,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        module: [backend, frontend, ingest, config, keycloak-spi]
+        module: [backend, frontend, ingest, keycloak, config, keycloak-spi]
 
     steps:
       - name: Log in to GHCR

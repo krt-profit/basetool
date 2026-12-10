@@ -117,7 +117,7 @@ jobs:
           MAX_REUSE_AGE_HOURS: '168'
         run: |
           set -euo pipefail
-          MODULES="backend frontend ingest"
+          MODULES="backend frontend ingest keycloak"
 
           decide() {
             local reused="$1" matrix module
@@ -185,7 +185,7 @@ jobs:
               fi
               age=$(( ($(date -u +%s) - built) / 3600 ))
               if [ "$age" -gt "$max_age" ]; then
-                echo "${image}@${digest} was built ${age}h ago, more than ${max_age}h (apk upgrade freshness)" >&2; return 1
+                echo "${image}@${digest} was built ${age}h ago, more than ${max_age}h (OS package freshness)" >&2; return 1
               fi
             fi
             printf '%s' "$digest"
@@ -208,7 +208,7 @@ jobs:
               fi
               digests=$(jq -cn --argjson d "$digests" --arg m "$module" --arg v "$digest" '$d + {($m): $v}')
             done
-            decide '["backend","frontend","ingest"]' "$digests" "release tag: all three app images exist, are dual-arch and carry the main-branch run's signature" "$SOURCE_TAG"
+            decide "$(jq -cn --arg all "$MODULES" '$all | split(" ")')" "$digests" "release tag: every image exists, is dual-arch and carries the main-branch run's signature" "$SOURCE_TAG"
           fi
 
           if [ "$REF" = "refs/heads/main" ]; then
@@ -259,7 +259,7 @@ jobs:
               echo "no complete image set for ${candidate:0:12}; trying its parent"
             done
             if [ -z "$base" ]; then
-              decide '[]' '{}' "full build: no main ancestor of ${SHA:0:12} within the search bound has all three images" ""
+              decide '[]' '{}' "full build: no main ancestor of ${SHA:0:12} within the search bound has every image" ""
             fi
             [ "$base" = "$BEFORE" ] || echo "::notice title=Reuse base::the previous tip ${BEFORE:0:12} has no images; reusing from ${base:0:12}"
 
@@ -312,9 +312,57 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Select the image recipe
+        id: recipe
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          set -euo pipefail
+          case "$MODULE" in
+            keycloak)
+              file=docker/keycloak-server/Dockerfile
+              line=$(sed -nE 's#^FROM quay\.io/keycloak/keycloak:([0-9]+\.[0-9]+)(\.[0-9]+)?@sha256:[0-9a-f]{64} AS dist$#\1#p' "$file")
+              if ! [[ "$line" =~ ^[0-9]+\.[0-9]+$ ]]; then
+                echo "::error::${file} holds no single digest-pinned quay.io/keycloak/keycloak FROM line to read the Keycloak line from (got '${line}')" >&2
+                exit 1
+              fi
+              {
+                echo "file=${file}"
+                echo "target=runtime"
+                echo "description=Profit Basetool Keycloak server (Keycloak ${line} on the Java 25 LTS)"
+                echo "keycloak-line-label=de.greluc.krt.profit.basetool.keycloak.line=${line}"
+                echo "app-version=false"
+              } >> "$GITHUB_OUTPUT"
+              ;;
+            backend|frontend|ingest)
+              {
+                echo "file=docker/app/Dockerfile"
+                echo "target="
+                echo "description=Profit Basetool ${MODULE} (Spring Boot)"
+                echo "keycloak-line-label="
+                echo "app-version=true"
+              } >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::no image recipe for module '${MODULE}'" >&2
+              exit 1
+              ;;
+          esac
+
       - name: Compute application version
         id: app-version
-        run: echo "version=$(python3 .github/scripts/app_version.py)" >> "$GITHUB_OUTPUT"
+        if: steps.recipe.outputs.app-version == 'true'
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          set -euo pipefail
+          version=$(python3 .github/scripts/app_version.py)
+          {
+            echo "build-args<<BUILD_ARGS"
+            echo "MODULE=${MODULE}"
+            echo "APP_VERSION=${version}"
+            echo "BUILD_ARGS"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: ./.github/actions/setup-buildx
@@ -333,23 +381,23 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
           labels: |
             org.opencontainers.image.title=basetool-${{ matrix.module }}
-            org.opencontainers.image.description=Profit Basetool ${{ matrix.module }} (Spring Boot)
+            org.opencontainers.image.description=${{ steps.recipe.outputs.description }}
             org.opencontainers.image.vendor=Lucas Greuloch
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/deployment.md
             org.opencontainers.image.licenses=GPL-3.0-only
+            ${{ steps.recipe.outputs.keycloak-line-label }}
 
       - name: Build & push per-arch image by digest
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
-          file: docker/app/Dockerfile
+          file: ${{ steps.recipe.outputs.file }}
+          target: ${{ steps.recipe.outputs.target }}
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            MODULE=${{ matrix.module }}
-            APP_VERSION=${{ steps.app-version.outputs.version }}
+          build-args: ${{ steps.app-version.outputs.build-args }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }},push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
@@ -402,7 +450,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [backend, frontend, ingest]
+        module: [backend, frontend, ingest, keycloak]
 
     steps:
       - name: Download per-arch digests

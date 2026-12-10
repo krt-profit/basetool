@@ -44,8 +44,9 @@ The layout and the realm name are decided in
 │  release-images.yml          ├───────►│  basetool-backend           │
 │   build · scan · sign        │        │  basetool-frontend          │
 │  promote.yml (approved)      ├───────►│  basetool-ingest            │
-│   re-tag digest → :stable    │        │  basetool-config            │
-└──────────────────────────────┘        │  basetool-keycloak-spi      │
+│   re-tag digest → :stable    │        │  basetool-keycloak          │
+└──────────────────────────────┘        │  basetool-config            │
+                                        │  basetool-keycloak-spi      │
                                         └──────────────┬──────────────┘
                                                        │ pull (read-only token)
 ┌──────────────────────────────────────────────────────▼──────────────┐
@@ -74,8 +75,9 @@ The layout and the realm name are decided in
   `docker-compose.monitoring.yml`, `docker/maintenance`, `docker/edge`, `docker/acme`,
   `docker/postgres` (the database init scripts the two database units mount),
   `keycloak-theme`, `monitoring` and **`quadlet/`** — the unit files and their `env.d` templates.
-  It is promoted in lock-step with the app images and the `basetool-keycloak-spi` JAR bundle
-  (ADR-0055), so a promoted unit change reaches the host by the next tick. It also carries
+  It is promoted in lock-step with the app images, the Keycloak image and the
+  `basetool-keycloak-spi` JAR bundle (ADR-0055), so a promoted unit change reaches the host by the
+  next tick. It also carries
   `host-scripts.sha256`, the hashes of the host scripts the role installs, which the host compares
   with its own copies (REQ-OPS-045, ADR-0247); `release-images.yml` generates it from the commit, and
   a local `docker build -f docker/config/Dockerfile .` needs
@@ -85,6 +87,10 @@ The layout and the realm name are decided in
   AOT cache its build verified; a host that starts one with a different
   `-XX:UseCompactObjectHeaders` (for instance the ADR-0180 rollback through `BASETOOL_EXTRA_JAVA_OPTS`)
   starts without the cache — slower, not broken — and `JvmStartupCacheRejected` says so.
+- **Keycloak runs the project's own image (ADR-0443).** `docker/keycloak-server/Dockerfile` puts the
+  pinned upstream distribution on the Temurin 25 JRE and UBI 10 Micro; `release-images.yml`
+  publishes its `runtime` target as `basetool-keycloak`, and the host pins it by digest like the app
+  images (REQ-OPS-070).
 - **Provisioning is separate from delivery (ADR-0188).** Packages, users, directories, SELinux,
   firewall, the edge's nftables redirect and egress limit, the host monitoring services and the operational scripts and timers come from
   the Ansible role in [`ansible/`](../ansible/README.md), run by an operator. It never deploys a
@@ -706,13 +712,13 @@ gh workflow run promote.yml -f version=1.9.3
 gh workflow run promote.yml -f version=1.9.3 -f host_scripts_installed=true   # after the role run, when the host-scripts job asked for it
 ```
 
-The `resolve` job turns the version into the five artifacts' manifest digests once and lists them in
+The `resolve` job turns the version into the six artifacts' manifest digests once and lists them in
 its summary; every gate below and the re-tag use exactly those digests, and the approval record
 repeats them, so a tag moved during the run changes nothing (ADR-0155 Amendment 1).
 
 Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
 
-1. **Vulnerability scan** of the three app images at the resolved digests, both
+1. **Vulnerability scan** of the three app images and the Keycloak image at the resolved digests, both
    architectures, failing on a fixed HIGH/CRITICAL finding. Break-glass: `-f allow_vulnerable=true`,
    which is announced in the approval record.
 2. **Host scripts**, beside the scan: the manifest of `:stable` against the promoted version's. A
@@ -721,17 +727,17 @@ Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
    [Before a promotion: the host scripts](#before-a-promotion-the-host-scripts)), which the approval
    record repeats.
 3. **Approval** by the required reviewer on the `production` GitHub Environment (one `approve` job).
-4. **Signature and one release** — cosign-verify all five artifacts against the anchored
+4. **Signature and one release** — cosign-verify all six artifacts against the anchored
    `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` identity, require that they are one
    release — each built from one commit C or signed by the release-images run of C, which is how a
-   re-tagged, unchanged image belongs to a later release — and only then re-tag all five to
+   re-tagged, unchanged image belongs to a later release — and only then re-tag all six to
    `:stable` in a single job (REQ-OPS-036, ADR-0440). `promote-testing.yml` runs the same check
    before it moves `:testing`.
 
 The host enforces the same on its side: `deploy.sh` refuses a target set that is not one release (or
 whose labels cannot be read) and the next timer tick retries, so a promotion that is half done never
 reaches the stack. Its log names the release (`one release of <commit>`) and which images that
-release's run re-tagged from an earlier build. A tick that lands while `promote` is still moving the five tags sees such a
+release's run re-tagged from an earlier build. A tick that lands while `promote` is still moving the six tags sees such a
 set; it logs `is not one release yet … waiting`, applies nothing and does **not** count as a failed
 deploy. Only the same mixed set standing past `BASETOOL_MIXED_RELEASE_GRACE` (900 s) fails and
 raises `DeployFailed` — then the promotion was interrupted; a different mixed set starts the grace
@@ -754,8 +760,10 @@ A production promotion also carries `:testing` forward whenever testing would ot
 Within about five minutes the timer fires `deploy.sh`, which:
 
 1. logs in to GHCR (as `basetool` for the pull, as `deploy` for `skopeo`/`cosign`), resolves `:stable`
-   for all five artifacts and compares the five-field marker
-   `backend|frontend|ingest|config|keycloak-spi` with `/var/lib/basetool/deploy/last-deployed.digests`;
+   for all six artifacts and compares the marker
+   `backend|frontend|ingest|config|keycloak-spi|keycloak` with
+   `/var/lib/basetool/deploy/last-deployed.digests` (the sixth field only when `:stable` has a
+   `basetool-keycloak` image);
 2. on a match, **compares the host's scripts with the deployed release's manifest** (one
    `host scripts:` line per differing or missing file, `basetool_host_scripts_drift`; a warning, never
    a failure at target) and **verifies the running stack** (REQ-OPS-013): each app service has a container that
@@ -796,7 +804,8 @@ Within about five minutes the timer fires `deploy.sh`, which:
    `docker/acme/` differs from the live tree (`docker/acme differs from the one it replaces → acme is
    re-defined …`), because its shell reads the loop only when the container starts (REQ-OPS-026);
 5. writes the digest-pin record and the per-service pin drop-ins — after the config, so a release
-   the stateful-infra gate holds back leaves no pin behind — pulls the three app images, swaps a
+   the stateful-infra gate holds back leaves no pin behind — pulls the three app images and the
+   Keycloak image, swaps a
    moved provider JAR into `keycloak/providers/` when it differs byte for byte from the live one (the
    previous one kept as `keycloak-spi-previous.jar`; an identical JAR under a new bundle digest is
    dropped and keycloak is not restarted for it), logs `release parts: …`, and applies the release in **one restart
@@ -808,7 +817,8 @@ Within about five minutes the timer fires `deploy.sh`, which:
    are reloaded; a re-defined **edge** is restarted on its own (`the edge is re-defined: restarted on
    its own before the restart window opens, so the maintenance page answers throughout`) — an edge
    that does not come back fails the release here, with nothing else stopped; then one
-   `systemctl --user stop` takes down every other unit it re-defined — re-pinned app services, units
+   `systemctl --user stop` takes down every other unit it re-defined — re-pinned app services and
+   keycloak, units
    the config replaced or whose `env.d` file changed, keycloak for a moved JAR — which takes what
    `Requires=` them down with them,
    then a `start` of every stack unit in dependency order, each waited for until healthy. The edge is
@@ -1512,11 +1522,15 @@ Quadlet's `podman network create --ignore` keeps an existing network's settings 
 
 ### Stateful-infra upgrades
 
-A changed **`postgres:` or `quay.io/keycloak/keycloak:` tag** is operator-gated (REQ-OPS-006).
-`deploy.sh` compares the tags in both the compose file and the `.container` units, logs
-`CARVE-OUT: postgres/Keycloak image pin changed`, writes `/var/lib/basetool/deploy/config-blocked.marker`, exits
-3 once (`DeployConfigBlocked`) and then skips that target quietly. A same-tag **digest** refresh is
-not gated and applies on the next tick.
+A changed **`postgres:` or Keycloak image tag** in the compose file or the `.container` units is
+operator-gated (REQ-OPS-006): `deploy.sh` logs `CARVE-OUT: postgres/Keycloak image pin changed`.
+So is a **new Keycloak line** of the project's `basetool-keycloak` image, read from its
+`de.greluc.krt.profit.basetool.keycloak.line` label because the units name that image by the
+release tag: `CARVE-OUT: the Keycloak line of ghcr.io/…/basetool-keycloak changed`, followed by
+`old: 26.8` and `new: 26.9` (`unknown` for an unreadable label). Either way `deploy.sh` writes
+`/var/lib/basetool/deploy/config-blocked.marker`, exits 3 once (`DeployConfigBlocked`) and then
+skips that target quietly. A same-tag **digest** refresh of `postgres:` and a rebuild of
+`basetool-keycloak` on the pinned line are not gated and apply on the next tick.
 
 To take a gated upgrade: do the component's upgrade work first, then
 `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. For Keycloak that is checking the
@@ -1530,6 +1544,28 @@ restart must begin again, and the migration has a 30-minute timeout by default
 [`postgres-major-upgrade.md`](postgres-major-upgrade.md) (REQ-OPS-063, ADR-0399): each cluster is
 dumped, restored into a fresh cluster of the new major beside the old data directory and checked
 against it before `--force`, because the running cluster does not start on a newer major.
+
+#### Moving Keycloak onto the project's image
+
+The first release whose units run `basetool-keycloak` instead of `quay.io/keycloak/keycloak` changes
+the Keycloak image's tag, so it is gated once on each host (REQ-OPS-070, ADR-0443). Keycloak stays
+on the same line, so its database is not migrated; what changes is its JDK (Temurin 25) and its
+operating system (UBI 10 Micro). On testing first, then on production:
+
+1. Check that the host's GHCR token reads the new package: as `deploy`,
+   `skopeo inspect --no-tags docker://ghcr.io/krt-profit/basetool-keycloak:stable` answers with a
+   digest. If it is refused, grant the token's account read access to `basetool-keycloak` in the
+   package settings, as for the other packages.
+2. Take a fresh backup ([`backup.md`](backup.md)).
+3. `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force`. The health gate rolls the
+   release back to the official image if Keycloak does not come up; the rollback removes the
+   Keycloak pin, which the previous release did not have.
+
+Without a resolvable `basetool-keycloak` for the target, `deploy.sh` refuses a unit that runs it
+(`PRE-FLIGHT: the keycloak unit runs ghcr.io/…/basetool-keycloak, but … is not resolvable`) and
+changes nothing, so the tag is never pulled unverified. A release from before the move has no
+`basetool-keycloak` image and cannot be promoted again; a rollback to it is a restore of the
+previous units by hand.
 
 When bumping a third-party image, re-check the container still starts under its unit's hardening
 (`ReadOnly=true`, `DropCapability=ALL`, its own `User=`, REQ-OPS-014); the health gate rolls a
@@ -1735,7 +1771,7 @@ that moves the JAR and the images reads:
 keycloak-spi changed → staging ghcr.io/…/basetool-keycloak-spi@sha256:… (applied with this release, one restart, if its JAR differs from the live one)
 …
 provider JAR swapped in — keycloak restarts on it with this release
-release parts: app images [backend frontend ingest] · unit definitions [none] · config bundle: no · provider JAR: yes
+release parts: images [backend frontend ingest] · unit definitions [none] · config bundle: no · provider JAR: yes
 one restart window: stopping [backend frontend ingest keycloak] and what requires them, then starting the stack in order
 applying (timeout 180s)
 keycloak-spi provider JAR applied with the release — keycloak and the application stack are healthy on it
@@ -1747,7 +1783,7 @@ and a failed gate, for example a keycloak that does not start on the new JAR:
 ```text
 health check failed within 180s — rolling back
 health gate: did not come up, in start order: [keycloak backend ingest frontend]
-health gate: this release changed: app images [backend frontend ingest] · unit definitions [none] · config bundle: no · provider JAR: yes
+health gate: this release changed: images [backend frontend ingest] · unit definitions [none] · config bundle: no · provider JAR: yes
 health gate: KEYCLOAK did not come up, and the provider JAR is the only part of this release that changed keycloak — the JAR is the likely cause; what failed after keycloak requires it
 provider JAR restored to the previous one
 rolled back to previous digest pin successfully — the previous app digests + provider JAR are live again and the stack is healthy
@@ -2526,8 +2562,9 @@ goes.
 | `FATAL: --reapply: no deployed release on this host`, `… cannot be combined with --tag`, or `… the host disagrees about what is deployed` | the command's output | `--reapply` was refused before anything was contacted or changed, and nothing was recorded. No marker: the host has never finished a deploy — run a normal one. `--tag`: drop one of the two. Disagreement: `current-digest-pin.yml` and `last-deployed.digests` name different app digests — find out which is running (`${UPOD} ps`, the drop-ins), then deploy that release with `--tag` |
 | `HOST SCRIPTS: [deploy.sh …] on this host are not the ones this release was built with`; `DeployFailed` fires | the deploy log, `{app="ops-deploy"} \|~ "host scripts:"` | the host's `deploy.sh`, `lib/` or `render-env-d.py` is older (or newer) than the release's — nothing was changed and no backoff recorded; run the role from the release's tag ([Before a promotion](#before-a-promotion-the-host-scripts)), and the next tick applies it |
 | `host scripts: WARN … differs`; `HostScriptDrift` or `HostScriptsCheckStale` fires | the same log, `basetool_host_scripts_drift` | a script the role installs is not the deployed release's, or the host's `deploy.sh` has no such check — run the role from the release's tag |
-| `CARVE-OUT: postgres/Keycloak image pin changed` | the deploy log, `config-blocked.marker` | a gated upgrade — see [Stateful-infra upgrades](#stateful-infra-upgrades) |
-| `health gate: did not come up, in start order: […]` with `provider JAR: yes` in the `this release changed:` line; `DeployRolledBack` fires | the `health gate:` lines of the deploy log, `${UPOD} logs --since 10m <first unit named>`, `${UCTL} status keycloak.service backend.service frontend.service ingest.service` | one release moved the JAR (and possibly images), and the whole of it — pin, config, units, JAR — was rolled back together (ADR-0213); the target backs off. `KEYCLOAK did not come up … the JAR is the likely cause` narrows it to the JAR; `keycloak is up on the new provider JAR; the first unit that did not come up is …` cannot tell a bad image from a bad JAR — read that unit's log. If it then says `rollback ALSO failed — did not come up: […]`, something outside the release is wrong — `${UCTL} start backend.service ingest.service frontend.service` waits for them without restarting anything. *(Before 2026-09-25 the JAR had its own post-gate step, logging `keycloak did not become healthy with the new provider JAR` and `DeployFailed`.)* See [Keycloak provider JAR](#keycloak-provider-jar) |
+| `CARVE-OUT: postgres/Keycloak image pin changed` or `CARVE-OUT: the Keycloak line of … changed` | the deploy log, `config-blocked.marker` | a gated upgrade — see [Stateful-infra upgrades](#stateful-infra-upgrades) |
+| `PRE-FLIGHT: the keycloak unit runs …/basetool-keycloak, but … is not resolvable` | the deploy log; as `deploy`, `skopeo inspect --no-tags docker://ghcr.io/krt-profit/basetool-keycloak:stable` | the target has no Keycloak image the host can read — an unfinished promotion, or the token lacks read access to the package; see [Moving Keycloak onto the project's image](#moving-keycloak-onto-the-projects-image) |
+| `health gate: did not come up, in start order: […]` with `provider JAR: yes` in the `this release changed:` line; `DeployRolledBack` fires | the `health gate:` lines of the deploy log, `${UPOD} logs --since 10m <first unit named>`, `${UCTL} status keycloak.service backend.service frontend.service ingest.service` | one release moved the JAR (and possibly images), and the whole of it — pin, config, units, JAR — was rolled back together (ADR-0213); the target backs off. `KEYCLOAK did not come up … the JAR is the likely cause` narrows it to the JAR, `KEYCLOAK did not come up on its new image` to the Keycloak image; `keycloak is up on the new provider JAR; the first unit that did not come up is …` cannot tell a bad image from a bad JAR — read that unit's log. If it then says `rollback ALSO failed — did not come up: […]`, something outside the release is wrong — `${UCTL} start backend.service ingest.service frontend.service` waits for them without restarting anything. *(Before 2026-09-25 the JAR had its own post-gate step, logging `keycloak did not become healthy with the new provider JAR` and `DeployFailed`.)* See [Keycloak provider JAR](#keycloak-provider-jar) |
 | `FATAL: deploy aborted before the health gate — step 'extract the keycloak-spi provider JAR' failed`; `DeployFailed` fires | the deploy log; `skopeo inspect docker://ghcr.io/<owner>/basetool-keycloak-spi:stable` as `deploy` | the promoted provider-JAR image could not be read or carries no `/providers/keycloak-spi.jar`; nothing on the host was changed and the target backs off. Until 2026-09-25 this failed after the gate and recorded nothing |
 | Deploy stuck on a config apply: `PRE-FLIGHT: … is not owned or not writable by deploy`, or `FATAL: deploy aborted before the health gate — step 'mirror …' failed (exit 23)` after an `rsync: … mkstemp … Permission denied (13)`; `DeployFailed` fires, then `target failed Nx; in backoff window` | the deploy log, `find /opt/basetool/{docker,keycloak-theme,monitoring,quadlet} ! -user deploy` | a release-owned subtree (here `docker/acme`, 2026-09-25) was created or copied as root. Fix the owner — `chown -R deploy:deploy /opt/basetool/docker` (or the subtree named), or the role with `--tags directories` — then `sudo -u deploy /opt/basetool/scripts/deploy.sh --force` to skip the backoff. If the log also says **INCONSISTENT**, the restore failed too: the same fix, then `--force`; `config-previous/` was kept |
 | `PRE-FLIGHT: required mount source missing: <path> (<unit>)`; `DeployFailed` fires, then `target failed Nx; in backoff window` | the deploy log, `ls -ld <path>` | a new or changed unit of the release mounts a host path the host does not have (a new service's data directory, an ACL file); nothing was changed. Create it with the owner and mode the unit needs ([Secrets and host-only files](#secrets-and-host-only-files)), then `sudo -u deploy /opt/basetool/scripts/deploy.sh --force` |

@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-: "${DIGESTS:?DIGESTS must name the five resolved digests}"
+: "${DIGESTS:?DIGESTS must name the six resolved digests}"
 : "${IMAGE_PREFIX:?IMAGE_PREFIX must name the image prefix, e.g. ghcr.io/owner/basetool}"
 : "${REPO:?REPO must name the repository whose release-images.yml signs}"
 : "${GITHUB_OUTPUT:?}"
@@ -18,7 +18,7 @@ DELAY_SECONDS="${ONE_RELEASE_DELAY_SECONDS:-5}"
 
 # Config and keycloak-spi come first: every release-images run builds them itself, so their label is
 # the run's commit and the first candidate tried.
-MODULES=(config keycloak-spi backend frontend ingest)
+MODULES=(config keycloak-spi backend frontend ingest keycloak)
 
 REV_JQ='[.[] | .config.Labels["org.opencontainers.image.revision"]] | map(select(. != null)) | unique | .[0] // ""'
 
@@ -92,7 +92,7 @@ for candidate in "${revisions[@]}"; do
     echo "revision=${candidate}" >>"${GITHUB_OUTPUT}"
     echo "one release of ${candidate}"
     {
-      echo "### One release, five artifacts"
+      echo "### One release, six artifacts"
       echo ""
       echo "Every artifact was built from \`${candidate}\` or re-tagged by its release-images run."
       echo ""
@@ -107,5 +107,5 @@ for candidate in "${revisions[@]}"; do
   [[ -n "${first_gap}" ]] || first_gap="${gap}"
 done
 
-echo "::error::the five artifacts are not one release: ${first_gap}. A release is what one release-images run built or re-tagged, and a promotion never mixes two" >&2
+echo "::error::the six artifacts are not one release: ${first_gap}. A release is what one release-images run built or re-tagged, and a promotion never mixes two" >&2
 exit 1

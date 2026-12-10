@@ -8,7 +8,8 @@ without ever committing secrets or PII. Last reviewed: 2026-11-21.
 
 The table lists the first-party clients. The reference captures the 2026-09-09 export with the
 corrections listed in its `_comment`; the provisioner defines the target configuration.
-Keycloak 26.8.2 (`quay.io/keycloak/keycloak:26.8`, pinned by digest),
+Keycloak 26.8.2 (the `quay.io/keycloak/keycloak:26.8` distribution, pinned by digest, on the
+project's `basetool-keycloak` image with Temurin 25, ADR-0443),
 serving under `/auth` on the web origin since ADR-0166; in production it runs as the Quadlet unit
 `quadlet/systemd/keycloak.container` (rootless Podman, **read-only root filesystem**, `start`
 without `--import-realm` — the Keycloak database, not `realm-export.json`, is the source of truth).

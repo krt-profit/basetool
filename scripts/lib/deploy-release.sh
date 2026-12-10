@@ -69,6 +69,10 @@ release_revision_problem() {
   fi
   labels+=(backend frontend ingest)
   refs+=("${BACKEND_IMAGE}@${BACKEND_DIGEST}" "${FRONTEND_IMAGE}@${FRONTEND_DIGEST}" "${INGEST_IMAGE}@${INGEST_DIGEST}")
+  if [[ -n "${KEYCLOAK_DIGEST}" ]]; then
+    labels+=(keycloak)
+    refs+=("${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}")
+  fi
 
   local i revision
   for i in "${!refs[@]}"; do

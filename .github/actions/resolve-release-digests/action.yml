@@ -1,9 +1,10 @@
-name: Resolve a release's five digests
+name: Resolve a release's six digests
 
 description: >
-  Resolves <image>:<version> of backend, frontend, ingest, config and keycloak-spi to one manifest
-  digest each, once per run, so every later job of a promotion scans, verifies, compares and re-tags
-  exactly these digests (REQ-OPS-024, REQ-OPS-036). The caller logs in to the registry first.
+  Resolves <image>:<version> of backend, frontend, ingest, keycloak, config and keycloak-spi to one
+  manifest digest each, once per run, so every later job of a promotion scans, verifies, compares
+  and re-tags exactly these digests (REQ-OPS-024, REQ-OPS-036). The caller logs in to the registry
+  first.
 
 inputs:
   version:
@@ -20,7 +21,7 @@ inputs:
 
 outputs:
   digests:
-    description: JSON object mapping each of the five artifacts to its sha256 manifest digest.
+    description: JSON object mapping each of the six artifacts to its sha256 manifest digest.
     value: ${{ steps.resolve.outputs.digests }}
 
 runs:
@@ -37,7 +38,7 @@ runs:
         set -euo pipefail
 
         digests='{}'
-        for module in backend frontend ingest config keycloak-spi; do
+        for module in backend frontend ingest keycloak config keycloak-spi; do
           image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
           digest=""
           for attempt in 1 2 3; do
