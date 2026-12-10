@@ -29,7 +29,7 @@ applications' runtime, is not a release Keycloak supports.
 ## Decision
 
 1. **`docker/keycloak-server/Dockerfile` builds Keycloak's image.** It copies the distribution
-   unchanged from the pinned official image and runs it on the JRE of the pinned
+   from the pinned official image (Amendment 1 replaces a bundled library with a fixed finding) and runs it on the JRE of the pinned
    `eclipse-temurin:25-jre-ubi10-minimal`. The JRE stays on the Java 25 LTS until Keycloak supports
    a later one; Dependabot proposes no Temurin major there.
 2. **The operating system is UBI 10 Micro**, upgraded to the UBI 10 repositories' current packages
@@ -90,3 +90,26 @@ the E2E stack onto it.
   RHEL's CA bundle; that list moves with each Temurin update.
 - The public sandbox Keycloak, its licence entries and the E2E stack run on Temurin 25 from the first
   step on; the production Keycloak runs on it from the second.
+
+## Amendment 1 (2026-12-10) — a bundled library with a fixed finding is replaced in the image
+
+**Status:** accepted · **Approved by:** @greluc (explicit, in-chat, option "Guava im Image tauschen")
+· **Spec:** `REQ-OPS-070`
+
+Decision 1 copied the distribution unchanged. Once the image is a release artifact, the promotion
+scans it (REQ-OPS-024), and the first promotion failed on a HIGH finding in a library Keycloak bundles
+(Guava 33.6.0, CVE-2026-102554, fixed in 33.7.2) for which no Keycloak release existed yet.
+
+- **A bundled library with a fixed HIGH or CRITICAL finding that the newest Keycloak release does not
+  take up is replaced in the image** by a fixed release from Maven Central, pinned by its SHA-256 in
+  the Dockerfile's `ADD --checksum`, under the file name the distribution ships, because Quarkus's
+  `quarkus-application.dat` indexes the jar by that path. The replacement must have the shipped
+  jar's package set, so the index still covers every class.
+- **The build fails when the distribution no longer ships the replaced file exactly**, so the
+  Dependabot pull request that bumps Keycloak drops the replacement instead of carrying it over a
+  library Keycloak has updated itself.
+- **Rejected:** promoting with `allow_vulnerable` (the finding stays in production until an
+  upstream release) and holding the release for one (blocks every other change with it).
+- **Consequence:** the replaced jar keeps an old version in its file name while its
+  `pom.properties`, which the scanners read, carries the new one; `check-keycloak-image.sh`, E2E and
+  the health gate prove Keycloak runs with it.
