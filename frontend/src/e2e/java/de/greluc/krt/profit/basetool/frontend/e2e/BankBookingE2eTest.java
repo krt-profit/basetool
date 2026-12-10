@@ -56,6 +56,12 @@ class BankBookingE2eTest {
   private static final String ADMIN_PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
   private static final String IRIDIUM_ID = "00000000-0000-0000-0000-000000000001";
 
+  /** The narrowest tablet-class width and a portrait tablet, in CSS pixels (REQ-UI-009). */
+  private static final int[] TABLET_WIDTHS = {769, 810};
+
+  /** The viewport height of the tablet checks, the portrait tablet of the layout sweep. */
+  private static final int TABLET_HEIGHT = 1080;
+
   private static Playwright playwright;
   private static Browser browser;
   private static BackendSeeder seeder;
@@ -201,6 +207,43 @@ class BankBookingE2eTest {
         400,
         seeder.postForStatus(MGMT_USER, MGMT_PASSWORD, "/api/v1/bank/deposits", body),
         "a fractional aUEC amount is rejected");
+  }
+
+  /**
+   * On the tablet class the Bankleitung's bookings table fits its box (REQ-UI-009): at the
+   * narrowest and a portrait tablet width the row, its „Stornieren" action included, needs no
+   * sideways scroll.
+   */
+  @Test
+  void bookingsTableFitsItsBoxOnTheTabletClass() {
+    String account = freshAccount("E2E Booking Tablet");
+    assertEquals(201, seeder.bankDeposit(MGMT_USER, MGMT_PASSWORD, account, holderBId, 240_000));
+    for (int width : TABLET_WIDTHS) {
+      try (BrowserContext context =
+          browser.newContext(
+              new Browser.NewContextOptions()
+                  .setIgnoreHTTPSErrors(true)
+                  .setViewportSize(width, TABLET_HEIGHT)
+                  .setHasTouch(true))) {
+        Page page = context.newPage();
+        try {
+          E2eSupport.login(page, STACK.baseUrl(), MGMT_USER, MGMT_PASSWORD);
+          E2eSupport.navigate(page, STACK.baseUrl() + "/bank/accounts/" + account);
+          assertThat(page.locator("[data-testid='bank-reverse-open']"))
+              .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(20_000));
+          Object overflow =
+              page.locator("[data-testid='bank-bookings-panel'] .table-responsive")
+                  .evaluate("box => box.scrollWidth - box.clientWidth");
+          assertEquals(
+              0,
+              ((Number) overflow).intValue(),
+              width + " px: the bookings table scrolls sideways inside its box");
+        } catch (RuntimeException | AssertionError failure) {
+          E2eSupport.dump(page, "bank-booking-tablet-" + width);
+          throw failure;
+        }
+      }
+    }
   }
 
   /**

@@ -41,7 +41,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * silently showing no matches (REQ-FE-031, REQ-SEC-012).
  *
  * <p>Runs on the {@code /inventory/input?source=admin} owner picker as {@code test-admin}; the
- * session is lost by clearing every cookie of the browser context, the Keycloak ones included.
+ * session is lost by clearing every cookie of the browser context, the Keycloak ones included. The
+ * notification stream and badge reads stay unanswered for the whole context, so the picker's search
+ * is the only request that meets the lost session and the login can only come from its challenge.
  */
 @Tag("e2e")
 class PickerSessionLossE2eTest {
@@ -54,6 +56,12 @@ class PickerSessionLossE2eTest {
 
   /** The picker's remote source, {@code krt-user-search.js}'s {@code remote-users}. */
   private static final String SEARCH_PATH = "/users/search";
+
+  /**
+   * The paths of {@code notifications.js}'s stream and badge reads, which answer a lost session by
+   * navigating to the login themselves.
+   */
+  private static final String NOTIFICATIONS_GLOB = "/notifications/**";
 
   private static Playwright playwright;
   private static Browser browser;
@@ -92,6 +100,8 @@ class PickerSessionLossE2eTest {
             new Browser.NewContextOptions()
                 .setIgnoreHTTPSErrors(true)
                 .setStorageStatePath(storageState))) {
+      // A route that is never resolved holds its request until the context closes.
+      context.route(baseUrl + NOTIFICATIONS_GLOB, _ -> {});
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, baseUrl + "/inventory/input?source=admin");
