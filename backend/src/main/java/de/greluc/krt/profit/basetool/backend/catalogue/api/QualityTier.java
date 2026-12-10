@@ -35,6 +35,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One step of the quality-tier catalogue a material requirement is stated in (REQ-ORDERS-036): a
@@ -98,7 +99,7 @@ public class QualityTier extends AbstractEntity<UUID> {
    * @param quality the stock row's quality; {@code null} counts as 0
    * @return {@code true} when the quality reaches the floor
    */
-  public boolean isSatisfiedBy(Integer quality) {
+  public boolean isSatisfiedBy(@Nullable Integer quality) {
     return (quality == null ? 0 : quality) >= minQuality;
   }
 

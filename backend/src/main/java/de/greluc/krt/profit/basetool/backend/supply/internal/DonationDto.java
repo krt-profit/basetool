@@ -33,7 +33,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the donation
  * @param receivingOrgUnitId the receiving unit
- * @param receivingOrgUnitName the receiving unit's name
+ * @param receivingOrgUnitName the receiving unit's name, or {@code null} when the page context
+ *     lacks the unit
  * @param material the material, or {@code null} for a game item
  * @param gameItem the game item with a component's type, size, grade and class (REQ-SUP-022), or
  *     {@code null} for a material
@@ -58,7 +59,7 @@ import org.jetbrains.annotations.Nullable;
 public record DonationDto(
     UUID id,
     UUID receivingOrgUnitId,
-    String receivingOrgUnitName,
+    @Nullable String receivingOrgUnitName,
     @Nullable SupplyRefDto material,
     @Nullable GameItemReferenceDto gameItem,
     @Nullable Integer quality,

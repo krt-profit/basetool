@@ -272,12 +272,12 @@ public final class PurchasingNotices {
   private static NoticeEvent pauseEvent(
       NotificationEventType type,
       UUID entityId,
-      UUID unitId,
-      OrgUnitKind unitKind,
-      String unitName,
-      String reasonCode,
+      @Nullable UUID unitId,
+      @Nullable OrgUnitKind unitKind,
+      @Nullable String unitName,
+      @Nullable String reasonCode,
       Set<UUID> delegates,
-      UUID actorSub,
+      @Nullable UUID actorSub,
       Set<NotificationType> resolves) {
     Map<String, String> params = new LinkedHashMap<>();
     params.put("scopeCode", unitId == null ? SCOPE_GLOBAL : SCOPE_UNIT);

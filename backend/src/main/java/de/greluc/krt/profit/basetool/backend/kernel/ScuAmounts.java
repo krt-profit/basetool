@@ -40,7 +40,7 @@ public final class ScuAmounts {
    * @return {@code value} rounded to three decimals, or {@code null} when {@code value} is {@code
    *     null}
    */
-  @Contract("null -> null")
+  @Contract("null -> null; !null -> !null")
   @Nullable
   public static Double roundNullableToScuScale(@Nullable Double value) {
     if (value == null) {
