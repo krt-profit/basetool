@@ -79,7 +79,10 @@ class FrontendResourceProfileTest {
         Path.of(System.getProperty("basetool.resource-profile-output"))
             .toAbsolutePath()
             .normalize();
-    assertThat(directory.toString().replace('\\', '/')).startsWith("D:/Coding/Agents/Temp/codex/");
+    Path checkout = Path.of("").toAbsolutePath().getParent();
+    assertThat(directory.startsWith(checkout))
+        .as("the report is written outside the checkout")
+        .isFalse();
     Files.createDirectories(directory);
     Path payload = directory.resolve("synthetic-near-cap.json");
     writePayload(payload);
