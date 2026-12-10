@@ -30,6 +30,7 @@ MARKER="${DIG_BACKEND}|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
 REPO_BACKEND="ghcr.io/krt-profit/basetool-backend@${DIG_BACKEND}"
 REPO_FRONTEND="ghcr.io/krt-profit/basetool-frontend@${DIG_FRONTEND}"
 REPO_INGEST="ghcr.io/krt-profit/basetool-ingest@${DIG_INGEST}"
+KC_IMAGE="ghcr.io/krt-profit/basetool-keycloak"
 
 mktmp() {
   mktemp -d "${TMPDIR:-/tmp}/deploy-sh-test.XXXXXX"
@@ -180,13 +181,19 @@ if [[ "$*" == *--config* ]]; then
     *basetool-ingest@*)       r="${FAKE_REV_INGEST:-rev-one}" ;;
     *basetool-config@*)       r="${FAKE_REV_CONFIG:-rev-one}" ;;
     *basetool-keycloak-spi@*) r="${FAKE_REV_KCSPI:-rev-one}" ;;
+    *basetool-keycloak@*)     r="${FAKE_REV_KEYCLOAK:-rev-one}" ;;
     *) exit 1 ;;
   esac
-  if [[ "${r}" == "none" ]]; then
-    printf '{"config":{"Labels":{}}}\n'
-  else
-    printf '{"config":{"Labels":{"org.opencontainers.image.revision":"%s"}}}\n' "${r}"
+  line=""
+  if [[ "$*" == *basetool-keycloak@* ]]; then
+    for pair in ${FAKE_KC_LINES:-}; do
+      [[ "$*" == *"@${pair%%=*}"* ]] && line="${pair#*=}"
+    done
   fi
+  labels=""
+  [[ "${r}" == "none" ]] || labels="\"org.opencontainers.image.revision\":\"${r}\""
+  [[ -z "${line}" ]] || labels="${labels}${labels:+,}\"de.greluc.krt.profit.basetool.keycloak.line\":\"${line}\""
+  printf '{"config":{"Labels":{%s}}}\n' "${labels}"
   exit 0
 fi
 case "$*" in
@@ -195,6 +202,7 @@ case "$*" in
   *basetool-ingest:*)       d="${FAKE_REMOTE_INGEST}" ;;
   *basetool-config:*)       d="${FAKE_REMOTE_CONFIG}" ;;
   *basetool-keycloak-spi:*) d="${FAKE_REMOTE_KCSPI}" ;;
+  *basetool-keycloak:*)     d="${FAKE_REMOTE_KEYCLOAK:-}"; [[ -n "${d}" ]] || exit 1 ;;
   *) exit 1 ;;
 esac
 printf '{"Digest":"%s"}\n' "$d"
@@ -400,6 +408,7 @@ if [[ -n "${want_sha}" ]]; then
     *basetool-ingest@*)       signers="${FAKE_REV_INGEST:-rev-one} ${FAKE_SIGNED_BY_INGEST:-}" ;;
     *basetool-config@*)       signers="${FAKE_REV_CONFIG:-rev-one} ${FAKE_SIGNED_BY_CONFIG:-}" ;;
     *basetool-keycloak-spi@*) signers="${FAKE_REV_KCSPI:-rev-one} ${FAKE_SIGNED_BY_KCSPI:-}" ;;
+    *basetool-keycloak@*)     signers="${FAKE_REV_KEYCLOAK:-rev-one} ${FAKE_SIGNED_BY_KEYCLOAK:-}" ;;
     *)                        signers="" ;;
   esac
   if [[ " ${signers} " != *" ${want_sha} "* ]]; then
@@ -3159,7 +3168,7 @@ scenario_spi_and_apps_move_in_one_restart_window() {
   assert_count '^systemctl --user restart (keycloak|backend|ingest|frontend)\.service' 0 \
     "one window: no stack unit is restarted (a restart travels along Requires= and re-runs dependents)"
   assert_nothing_down "one window: no application unit is left stopped"
-  assert_contains "release parts: app images [backend frontend ingest]" "one window: the log names the images that move"
+  assert_contains "release parts: images [backend frontend ingest]" "one window: the log names the images that move"
   assert_contains "provider JAR: yes" "one window: ...and the JAR"
   assert_contains "keycloak-spi provider JAR applied with the release" "one window: the JAR is reported applied with the release"
   assert_contains "deploy successful" "one window: success is reported"
@@ -3206,7 +3215,7 @@ scenario_spi_only_is_the_whole_apply() {
   assert_starts backend 1 "jar only: backend comes back once"
   assert_starts ingest 1 "jar only: ingest comes back once"
   assert_starts frontend 1 "jar only: frontend comes back once"
-  assert_contains "release parts: app images [none]" "jar only: no image moves"
+  assert_contains "release parts: images [none]" "jar only: no image moves"
   assert_nothing_down "jar only: no application unit is left stopped"
   assert_marker "${MARKER}" "jar only: the marker advances to the new JAR"
   rm -rf "${tmp}"
@@ -3254,7 +3263,7 @@ scenario_spi_gate_failure_rolls_back_images_and_jar() {
     "rollback: the log names what did not come up, keycloak first"
   assert_contains "KEYCLOAK did not come up, and the provider JAR is the only part of this release that changed keycloak" \
     "rollback: the log says the JAR is the likely cause"
-  assert_contains "this release changed: app images [backend frontend ingest]" "rollback: ...and what else the release changed"
+  assert_contains "this release changed: images [backend frontend ingest]" "rollback: ...and what else the release changed"
   assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "OLD jar" "rollback: the previous JAR is live again"
   assert_pin_binds backend "${DIG_BACKEND_OLD}" "rollback: backend is bound to the previous image again"
   assert_pin_binds frontend "${DIG_FRONTEND_OLD}" "rollback: frontend is bound to the previous image again"
@@ -4674,6 +4683,181 @@ scenario_podman_unset_runtime_login_stops_nothing() {
 scenario_podman_migration_step_runs_inside_the_backend_start
 scenario_podman_failed_migration_rolls_the_release_back
 scenario_podman_unset_runtime_login_stops_nothing
+
+KDIG_A="$(hexdig 4ca)"
+KDIG_B="$(hexdig 4cb)"
+KDIG_C="$(hexdig 4cc)"
+KDIG_D="$(hexdig 4cd)"
+
+# The keycloak container as running_stack_drift sees it when it runs the image with digest $1.
+keycloak_converged_env() {
+  printf '%s\n' "FAKE_PS_keycloak=cid-keycloak" "FAKE_REPODIGESTS_keycloak=${KC_IMAGE}@$1"
+}
+
+assert_no_pin() {
+  if [[ ! -f "${T_UNIT_DIR}/${1}.container.d/10-digest-pin.conf" ]]; then
+    record 1 "$2"
+  else
+    record 0 "$2 ($(tail -n 1 "${T_UNIT_DIR}/${1}.container.d/10-digest-pin.conf"))"
+  fi
+}
+
+scenario_keycloak_image_is_verified_pinned_and_pulled() {
+  echo "Scenario: the release's Keycloak image is verified, pinned by digest, pulled and recorded"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  podman_units "${tmp}"
+  write_marker "${PMARKER}"
+  mapfile -t pod < <(podman_env)
+  mapfile -t conv < <(podman_converged_env)
+  run_deploy -- "${pod[@]}" "${conv[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_KC_LINES=${KDIG_A}=26.8" || rc=$?
+  assert_exit 0 "$rc" "keycloak image: the first release that carries one deploys"
+  assert_contains "target keycloak ${KDIG_A}" "keycloak image: the target digest is logged"
+  assert_docker "cosign verify ${KC_IMAGE}@${KDIG_A}" "keycloak image: its signature is verified"
+  assert_pin_binds keycloak "${KDIG_A}" "keycloak image: the keycloak unit is pinned to the digest"
+  assert_count "^podman pull .*${KC_IMAGE}@${KDIG_A}" 1 "keycloak image: ...and it is pulled by digest"
+  assert_contains "images [backend frontend ingest keycloak]" "keycloak image: the log names it among the images that move"
+  assert_excludes "CARVE-OUT" "keycloak image: an image with no pinned predecessor is not a line change"
+  assert_marker "${PMARKER}|${KDIG_A}" "keycloak image: the record carries the Keycloak digest as its sixth field"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  mapfile -t kc < <(keycloak_converged_env "${KDIG_A}")
+  run_deploy -- "${pod[@]}" "${conv[@]}" "${kc[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_KC_LINES=${KDIG_A}=26.8" || rc=$?
+  assert_exit 0 "$rc" "keycloak image: the same release again exits 0"
+  assert_no_apply "keycloak image: ...and changes nothing"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_line_change_waits_for_force() {
+  echo "Scenario: a same-line Keycloak rebuild applies; a line change waits for --force"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  podman_units "${tmp}"
+  write_marker "${PMARKER}"
+  mapfile -t pod < <(podman_env)
+  mapfile -t conv < <(podman_converged_env)
+  local lines="FAKE_KC_LINES=${KDIG_A}=26.8 ${KDIG_B}=26.8 ${KDIG_C}=26.9"
+  run_deploy -- "${pod[@]}" "${conv[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "${lines}" >/dev/null 2>&1 || true
+
+  : >"${T_DOCKER_LOG}"
+  mapfile -t kc < <(keycloak_converged_env "${KDIG_A}")
+  run_deploy -- "${pod[@]}" "${conv[@]}" "${kc[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_B}" "${lines}" || rc=$?
+  assert_exit 0 "$rc" "same line: a rebuild on the pinned Keycloak line deploys"
+  assert_excludes "CARVE-OUT" "same line: it is not gated"
+  assert_pin_binds keycloak "${KDIG_B}" "same line: keycloak is pinned to the rebuild"
+  assert_contains "images [keycloak]" "same line: the log names only the Keycloak image"
+  assert_docker "systemctl --user stop keycloak.service" "same line: keycloak is stopped, so the new image lands"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  mapfile -t kc < <(keycloak_converged_env "${KDIG_B}")
+  run_deploy -- "${pod[@]}" "${conv[@]}" "${kc[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_C}" "${lines}" || rc=$?
+  assert_exit 3 "$rc" "line change: a new Keycloak line is refused"
+  assert_contains "CARVE-OUT: the Keycloak line of ${KC_IMAGE} changed" "line change: the refusal names the gate"
+  assert_contains "old: 26.8" "line change: ...the pinned line"
+  assert_contains "new: 26.9" "line change: ...and the target line"
+  assert_no_apply "line change: nothing is started"
+  assert_pin_binds keycloak "${KDIG_B}" "line change: keycloak stays pinned to the running image"
+  assert_metric_set basetool_deploy_last_blocked_timestamp "line change: the block is a recorded metric"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy -- "${pod[@]}" "${conv[@]}" "${kc[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_C}" "${lines}" || rc=$?
+  assert_exit 0 "$rc" "line change: the next tick for the same target skips quietly"
+  assert_contains "still operator-gated" "line change: ...and says why"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy --force -- "${pod[@]}" "${conv[@]}" "${kc[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_C}" "${lines}" || rc=$?
+  assert_exit 0 "$rc" "line change: --force applies it"
+  assert_contains "Keycloak line upgrade 26.8 → 26.9 forced (--force)" "line change: ...and logs the forced upgrade"
+  assert_pin_binds keycloak "${KDIG_C}" "line change: keycloak is pinned to the new line"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  mapfile -t kc < <(keycloak_converged_env "${KDIG_C}")
+  run_deploy -- "${pod[@]}" "${conv[@]}" "${kc[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_D}" "${lines}" || rc=$?
+  assert_exit 3 "$rc" "unlabelled: an image whose line cannot be read is refused"
+  assert_contains "new: unknown" "unlabelled: ...and the refusal says the line is unknown"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_unit_without_a_resolved_image_is_refused() {
+  echo "Scenario: a keycloak unit on the project image is refused when the target has no Keycloak digest"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  podman_units "${tmp}"
+  sed -i "s#^Image=placeholder\$#Image=${KC_IMAGE}:stable#" "${T_UNIT_DIR}/keycloak.container"
+  write_marker "${PMARKER_OLD}"
+  mapfile -t pod < <(podman_env)
+  mapfile -t conv < <(podman_converged_env)
+  run_deploy -- "${pod[@]}" "${conv[@]}" || rc=$?
+  assert_exit 1 "$rc" "unresolved: the release is refused"
+  assert_contains "PRE-FLIGHT: the keycloak unit runs ${KC_IMAGE}, but ${KC_IMAGE}:stable is not resolvable" \
+    "unresolved: the refusal names the image"
+  assert_no_docker "podman pull" "unresolved: nothing is pulled"
+  assert_no_docker "systemctl --user stop" "unresolved: nothing is stopped"
+  assert_no_apply "unresolved: nothing is started"
+  assert_no_pin backend "unresolved: no digest pin is written"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_rollback_drops_a_pin_the_previous_release_lacked() {
+  echo "Scenario: a rollback to a release without a Keycloak image returns keycloak to its unit's own image"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  podman_units "${tmp}"
+  write_marker "${PMARKER_OLD}"
+  mapfile -t pod < <(podman_env)
+  mapfile -t conv < <(podman_converged_env)
+  run_deploy -- "${pod[@]}" "${conv[@]}" >/dev/null 2>&1 || true
+  assert_no_pin keycloak "rollback: the release without a Keycloak image pins none"
+
+  : >"${T_DOCKER_LOG}"
+  run_deploy -- "${pod[@]}" "${conv[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_KC_LINES=${KDIG_A}=26.8" \
+    "FAKE_UNHEALTHY_DIGEST=${KDIG_A}" "FAKE_FAILED_UNITS=keycloak" || rc=$?
+  assert_exit 1 "$rc" "rollback: keycloak failing on its new image fails the release"
+  assert_contains "KEYCLOAK did not come up on its new image" "rollback: the gate names the image as the cause"
+  assert_contains "rolled back to previous digest pin successfully" "rollback: the previous release comes back"
+  assert_no_pin keycloak "rollback: the Keycloak pin the previous release lacked is removed"
+  assert_pin_binds backend "${PDIG_BACKEND}" "rollback: the apps stay on the previous release's digests"
+  assert_marker "${PMARKER}" "rollback: the record still names the previous release"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_reapply_reads_the_sixth_field() {
+  echo "Scenario: --reapply re-applies the recorded Keycloak image and refuses a record it cannot read"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  reapply_host "${tmp}"
+  write_marker "${MARKER}|${KDIG_A}"
+  mapfile -t fake < <(spi_env)
+  run_deploy --reapply -- "${fake[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" "FAKE_KCSPI_JAR=OLD jar" \
+    "FAKE_REMOTE_KEYCLOAK=${KDIG_B}" "FAKE_KC_LINES=${KDIG_A}=26.8" || rc=$?
+  assert_exit 0 "$rc" "reapply: the deployed release is re-applied"
+  assert_contains "target keycloak ${KDIG_A}" "reapply: the target is the recorded Keycloak digest"
+  assert_no_docker "basetool-keycloak:stable" "reapply: ...and the tag, which names another image, is not resolved"
+  assert_pin_binds keycloak "${KDIG_A}" "reapply: keycloak is pinned to the recorded digest"
+  assert_marker "${MARKER}|${KDIG_A}" "reapply: the record is unchanged"
+
+  write_marker "${MARKER}|${KDIG_A}|$(hexdig 7)"
+  rc=0
+  run_deploy --reapply -- "${fake[@]}" || rc=$?
+  assert_exit 1 "$rc" "reapply: a record with a seventh field is refused"
+  assert_contains "has more than six fields" "reapply: ...and the refusal says why"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_image_is_verified_pinned_and_pulled
+scenario_keycloak_line_change_waits_for_force
+scenario_keycloak_unit_without_a_resolved_image_is_refused
+scenario_keycloak_rollback_drops_a_pin_the_previous_release_lacked
+scenario_keycloak_reapply_reads_the_sixth_field
 
 echo
 if [[ "$tests_failed" -eq 0 ]]; then

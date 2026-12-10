@@ -50,6 +50,35 @@ infra_image_pins() {
   } | sed -E 's/^Image=//; s#^docker\.io/(library/)?##; s/@sha256:[0-9a-f]+$//' | sort -u || true
 }
 
+KEYCLOAK_LINE_LABEL="de.greluc.krt.profit.basetool.keycloak.line"
+
+# Refuses a keycloak unit file $1 that runs this project's Keycloak image when the target has no
+# resolved digest for it: the unit's own tag would be pulled unverified (REQ-OPS-070).
+assert_keycloak_image_resolved() {
+  local ref
+  [[ -z "${KEYCLOAK_DIGEST}" && -f "$1" ]] || return 0
+  ref="$(sed -n 's/^Image=\([^[:space:]]\{1,\}\)[[:space:]]*$/\1/p' "$1" | tail -n 1)"
+  if [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]]; then
+    fail "PRE-FLIGHT: the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable — refusing to start an image whose signature was not verified; nothing was changed"
+  fi
+}
+
+# Prints "<bound line> <target line>" when the Keycloak image pinned on this host and the target
+# carry different Keycloak lines, or a line label is unreadable ("unknown"); prints nothing when no
+# image of this project is pinned or the target is the pinned image (REQ-OPS-006).
+keycloak_line_change() {
+  local bound old new pin
+  pin="$(rt_pin_path keycloak)"
+  [[ -n "${KEYCLOAK_DIGEST}" && -f "${pin}" ]] || return 0
+  bound="$(sed -n 's/^Image=//p' "${pin}" | tail -n 1)"
+  [[ "${bound}" == "${KEYCLOAK_IMAGE}@sha256:"* && "${bound}" != "${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}" ]] || return 0
+  old="$(rt_image_label "${bound}" "${KEYCLOAK_LINE_LABEL}")" || old=""
+  new="$(rt_image_label "${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}" "${KEYCLOAK_LINE_LABEL}")" || new=""
+  if [[ -z "${old}" || -z "${new}" || "${old}" != "${new}" ]]; then
+    printf '%s %s\n' "${old:-unknown}" "${new:-unknown}"
+  fi
+}
+
 snapshot_config_tree() {
   local dst="$1"
   rm -rf "${dst}"

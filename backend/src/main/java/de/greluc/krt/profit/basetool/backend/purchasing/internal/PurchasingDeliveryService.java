@@ -51,6 +51,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -144,7 +145,7 @@ public class PurchasingDeliveryService {
             unit.getId(),
             unit.getKind(),
             unit.getName(),
-            entryName(deal),
+            deal.entryName(),
             PurchasingTrancheService.amountText(amount),
             deal.getDelegateUserId()));
     count("recorded");
@@ -306,7 +307,7 @@ public class PurchasingDeliveryService {
       @NotNull PurchasingDealDelivery delivery,
       @NotNull AcceptDeliveryRequest request,
       double accepted,
-      Integer quality,
+      @Nullable Integer quality,
       @NotNull UUID me) {
     if (request.locationId() == null) {
       throw new BadRequestException("The accepted goods need a stock location");
@@ -325,7 +326,8 @@ public class PurchasingDeliveryService {
     supplyNeeds.creditPurchase(deal.getNeedId(), accepted);
   }
 
-  private Integer requireQuality(@NotNull PurchasingDeal deal, Integer measured) {
+  private @Nullable Integer requireQuality(
+      @NotNull PurchasingDeal deal, @Nullable Integer measured) {
     if (deal.getMaterial() == null) {
       return null;
     }
@@ -366,10 +368,6 @@ public class PurchasingDeliveryService {
   private @NotNull OrgUnit unitOf(@NotNull PurchasingDeal deal) {
     return Entities.require(
         orgUnitRepository.findById(deal.getRaisingOrgUnitId()), "Org unit not found");
-  }
-
-  private static @NotNull String entryName(@NotNull PurchasingDeal deal) {
-    return deal.getMaterial() != null ? deal.getMaterial().getName() : deal.getGameItem().getName();
   }
 
   private void count(@NotNull String event) {

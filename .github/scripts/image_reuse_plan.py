@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Decide, per app image, whether a main-branch push must rebuild it or may re-tag the previous one.
+"""Decide, per release image, whether a main-branch push must rebuild it or may re-tag the previous one.
 
-This is the git half of the decision (REQ-OPS-021, ADR-0210); the registry checks stay in the
-workflow. Image inputs are derived from ``docker/app/Dockerfile``'s context ``COPY`` sources:
+This is the git half of the decision (REQ-OPS-021, ADR-0210, ADR-0443); the registry checks stay in
+the workflow. The application images' inputs are derived from ``docker/app/Dockerfile``'s context
+``COPY`` sources:
 
 * ``${MODULE}`` sources, the paths in ``MODULE_OWN`` and the ``src/main`` tree of a library module
   named ``<app>-<name>`` (``backend-exchange``) rebuild only their application;
-* every other COPY source, plus ``STATIC_SHARED``, rebuilds all three.
+* every other COPY source, plus ``STATIC_SHARED``, rebuilds all three applications.
+
+The Keycloak image's ``runtime`` target copies nothing from the build context, so its inputs are
+``KEYCLOAK_INPUTS``: its Dockerfile and the pipeline that builds every image.
 
 A release commit (new dated CHANGELOG section) and anything unclear (unknown or non-ancestor base,
-unreadable Dockerfile, git error) rebuild all three. ``--skip-check`` decides whether a superseded
+unreadable Dockerfile, git error) rebuild every image. ``--skip-check`` decides whether a superseded
 main-push run skips (:func:`skip_decision`); ``--candidates`` lists reuse bases (:func:`base_candidates`).
 
 Usage:
@@ -22,7 +26,7 @@ Usage:
 
 Output of a decision: ``{"rebuild": [...], "reuse": [...], "reason": "...", "modules": {m: {"rebuild":
 bool, "reason": "...", "inputs_changed": [...]}}, "base": ..., "head": ...}``. ``rebuild`` and
-``reuse`` partition backend, frontend and ingest.
+``reuse`` partition backend, frontend, ingest and keycloak.
 
 Exit codes: 0 -> a decision was printed, or the selftest passed.
             1 -> the selftest failed.
@@ -42,15 +46,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app_version import newest_changelog_version
 
 APP_DOCKERFILE = "docker/app/Dockerfile"
+KEYCLOAK_DOCKERFILE = "docker/keycloak-server/Dockerfile"
 MODULES = ("backend", "frontend", "ingest")
+KEYCLOAK = "keycloak"
+IMAGES = (*MODULES, KEYCLOAK)
+
+PIPELINE = (
+    ".github/workflows/release-images.yml",
+    ".github/actions/setup-buildx",
+)
 
 STATIC_SHARED = (
     APP_DOCKERFILE,
     ".dockerignore",
-    ".github/workflows/release-images.yml",
-    ".github/actions/setup-buildx",
+    *PIPELINE,
     ".github/scripts/app_version.py",
 )
+
+KEYCLOAK_INPUTS = (KEYCLOAK_DOCKERFILE, *PIPELINE)
 
 MODULE_OWN = {
     "frontend/oss-bundled-components.json": "frontend",
@@ -87,6 +100,42 @@ def copy_sources(dockerfile: str) -> list[str]:
             src = src.removeprefix("./")
             if src and src not in sources:
                 sources.append(src)
+    return sources
+
+
+def target_copy_sources(dockerfile: str, target: str) -> list[str]:
+    """Return the build-context COPY sources of ``target`` and of every stage it builds on.
+
+    A stage builds on the stage its ``FROM`` names and on every stage a ``--from=`` names; a name
+    that is no stage of this Dockerfile is an image and contributes nothing.
+
+    :param dockerfile: the Dockerfile's full text.
+    :param target: the stage name, e.g. ``runtime``.
+    :return: the source paths, as :func:`copy_sources` returns them.
+    """
+    joined = re.sub(r"\\\r?\n", " ", dockerfile)
+    stages: dict[str, tuple[str, list[str]]] = {}
+    current = None
+    for line in joined.splitlines():
+        start = re.match(r"(?i)^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line)
+        if start:
+            current = start.group(2) or f"#{len(stages)}"
+            stages[current] = (start.group(1), [])
+        elif current is not None:
+            stages[current][1].append(line)
+    sources: list[str] = []
+    seen: set[str] = set()
+    pending = [target]
+    while pending:
+        stage = pending.pop()
+        if stage in seen or stage not in stages:
+            continue
+        seen.add(stage)
+        base, lines = stages[stage]
+        body = "\n".join(lines)
+        pending.append(base)
+        pending.extend(re.findall(r"--from=(\S+)", body))
+        sources.extend(s for s in copy_sources(body) if s not in sources)
     return sources
 
 
@@ -181,7 +230,8 @@ def decide(
 
     :param base: the previous main tip (``github.event.before``).
     :param head: the pushed commit.
-    :param dockerfile: ``docker/app/Dockerfile`` at head, or ``None`` when it could not be read.
+    :param dockerfile: ``docker/app/Dockerfile`` at head, or ``None`` when it could not be read; it
+        decides the application images' inputs, and an unreadable one rebuilds every image.
     :param changed: the files changed between base and head, or ``None`` on a git error.
     :param changelog_head: CHANGELOG.md at head.
     :param changelog_base: CHANGELOG.md at base.
@@ -193,13 +243,22 @@ def decide(
 
     def everything(reason: str) -> dict:
         return {
-            "rebuild": list(MODULES),
+            "rebuild": list(IMAGES),
             "reuse": [],
             "reason": reason,
             "modules": {
-                m: {"rebuild": True, "reason": reason, "inputs_changed": []} for m in MODULES
+                m: {"rebuild": True, "reason": reason, "inputs_changed": []} for m in IMAGES
             },
         }
+
+    def verdict(hits: list[str], kind: str) -> dict:
+        if hits:
+            return {
+                "rebuild": True,
+                "reason": f"{len(hits)} {kind} input(s) changed: {_shown(hits)}",
+                "inputs_changed": hits,
+            }
+        return {"rebuild": False, "reason": f"no {kind} input changed", "inputs_changed": []}
 
     if not re.fullmatch(r"[0-9a-f]{40}", base or "") or base == ZERO_SHA:
         return everything(f"no previous main tip to compare against (base={base!r})")
@@ -218,32 +277,23 @@ def decide(
     shared = shared + list(extra_shared or [])
 
     shared_hits = touched_inputs(changed, shared)
-    if shared_hits:
-        result = everything(f"{len(shared_hits)} shared input(s) changed: {_shown(shared_hits)}")
-        for m in MODULES:
-            result["modules"][m]["inputs_changed"] = shared_hits
-        return result
-
     modules = {}
     for m in MODULES:
-        hits = touched_inputs(changed, own[m])
-        if hits:
-            modules[m] = {
-                "rebuild": True,
-                "reason": f"{len(hits)} own input(s) changed: {_shown(hits)}",
-                "inputs_changed": hits,
-            }
+        if shared_hits:
+            modules[m] = verdict(shared_hits, "shared")
         else:
-            modules[m] = {
-                "rebuild": False,
-                "reason": "no own or shared input changed",
-                "inputs_changed": [],
-            }
-    rebuild = [m for m in MODULES if modules[m]["rebuild"]]
-    reuse = [m for m in MODULES if not modules[m]["rebuild"]]
+            modules[m] = verdict(touched_inputs(changed, own[m]), "own")
+    modules[KEYCLOAK] = verdict(touched_inputs(changed, list(KEYCLOAK_INPUTS)), "Keycloak image")
+    rebuild = [m for m in IMAGES if modules[m]["rebuild"]]
+    reuse = [m for m in IMAGES if not modules[m]["rebuild"]]
+    detail = (
+        f"{len(shared_hits)} shared application input(s) changed: {_shown(shared_hits)}"
+        if shared_hits
+        else "no shared application input among them"
+    )
     reason = (
         f"rebuild {', '.join(rebuild) or 'nothing'}, re-tag {', '.join(reuse) or 'nothing'} "
-        f"({len(changed)} changed file(s), no shared input among them)"
+        f"({len(changed)} changed file(s), {detail})"
     )
     return {"rebuild": rebuild, "reuse": reuse, "reason": reason, "modules": modules}
 
@@ -312,7 +362,7 @@ def dry_run(count: int, ref: str) -> int:
     """
     revs = git("rev-list", "--first-parent", f"--max-count={count}", ref).stdout.split()
     current = (REPO / APP_DOCKERFILE).read_text(encoding="utf-8")
-    jobs = {m: 0 for m in MODULES}
+    jobs = {m: 0 for m in IMAGES}
     whole = 0
     for head in reversed(revs):
         parent = git("rev-parse", f"{head}^1").stdout.strip()
@@ -320,20 +370,20 @@ def dry_run(count: int, ref: str) -> int:
         decision = decide_from_git(parent, head, current, legacy=True)
         for m in decision["reuse"]:
             jobs[m] += 1
-        whole += len(decision["reuse"]) == len(MODULES)
-        marks = "".join(m[0].upper() if m in decision["reuse"] else "." for m in MODULES)
+        whole += len(decision["reuse"]) == len(IMAGES)
+        marks = "".join(m[0].upper() if m in decision["reuse"] else "." for m in IMAGES)
         print(f"re-tag[{marks}] {head[:9]} {subject[:55]:<55} | {decision['reason'][:80]}")
     saved = sum(jobs.values())
     print(
-        f"\n{len(revs)} commits, {len(revs) * len(MODULES)} module builds "
-        f"({len(revs) * len(MODULES) * 2} build jobs, two platforms each)."
+        f"\n{len(revs)} commits, {len(revs) * len(IMAGES)} image builds "
+        f"({len(revs) * len(IMAGES) * 2} build jobs, two platforms each)."
     )
     print(
-        f"per-module reuse: {saved} module builds re-tagged ({saved * 2} build jobs) -- "
+        f"per-image reuse: {saved} image builds re-tagged ({saved * 2} build jobs) -- "
         + ", ".join(f"{m} {n}" for m, n in jobs.items())
     )
     print(
-        f"all-three reuse (for comparison): {whole} commits ({whole * len(MODULES) * 2} build jobs)."
+        f"all-images reuse (for comparison): {whole} commits ({whole * len(IMAGES) * 2} build jobs)."
     )
     return 0
 
@@ -544,7 +594,8 @@ def selftest() -> int:
     )
     check(
         "a library module's source rebuilds its application only",
-        lib_decision["rebuild"] == ["backend"] and lib_decision["reuse"] == ["frontend", "ingest"],
+        lib_decision["rebuild"] == ["backend"]
+        and lib_decision["reuse"] == ["frontend", "ingest", KEYCLOAK],
     )
     lib_shared_decision = decide(
         "a" * 40,
@@ -571,19 +622,20 @@ def selftest() -> int:
 
     r = d(["docs/a.md", "frontend/src/test/java/ATest.java"])
     check(
-        "docs and tests only: all three re-tag", r["reuse"] == list(MODULES) and r["rebuild"] == []
+        "docs and tests only: every image re-tags",
+        r["reuse"] == list(IMAGES) and r["rebuild"] == [],
     )
     r = d(["frontend/src/main/resources/static/css/app.css"])
     check(
         "a frontend source rebuilds the frontend only",
-        r["rebuild"] == ["frontend"] and r["reuse"] == ["backend", "ingest"],
+        r["rebuild"] == ["frontend"] and r["reuse"] == ["backend", "ingest", KEYCLOAK],
     )
     r = d(["frontend/oss-bundled-components.json"])
     check("the OSS component list rebuilds the frontend only", r["rebuild"] == ["frontend"])
     r = d(["backend/src/main/A.java", "ingest/src/main/B.java"])
     check(
         "backend and ingest sources rebuild those two",
-        r["rebuild"] == ["backend", "ingest"] and r["reuse"] == ["frontend"],
+        r["rebuild"] == ["backend", "ingest"] and r["reuse"] == ["frontend", KEYCLOAK],
     )
     for path in (
         "logging-support/src/main/L.java",
@@ -593,29 +645,46 @@ def selftest() -> int:
         "backend/build.gradle.kts",
         APP_DOCKERFILE,
         ".dockerignore",
-        ".github/actions/setup-buildx/Dockerfile",
         ".github/scripts/app_version.py",
     ):
         r = d([path, "frontend/src/main/C.java"])
-        check(f"shared input {path} rebuilds all three", r["rebuild"] == list(MODULES))
+        check(
+            f"shared application input {path} rebuilds the three applications, not Keycloak",
+            r["rebuild"] == list(MODULES) and r["reuse"] == [KEYCLOAK],
+        )
+    for path in (".github/workflows/release-images.yml", ".github/actions/setup-buildx/Dockerfile"):
+        check(f"pipeline input {path} rebuilds every image", d([path])["rebuild"] == list(IMAGES))
+    r = d([KEYCLOAK_DOCKERFILE])
     check(
-        "a release commit rebuilds all three, even docs-only",
-        d(["CHANGELOG.md"], head_log=cut + old)["rebuild"] == list(MODULES),
+        "the Keycloak Dockerfile rebuilds the Keycloak image only",
+        r["rebuild"] == [KEYCLOAK] and r["reuse"] == list(MODULES),
+    )
+    r = d(["keycloak-spi/src/main/java/P.java", "keycloak-theme/krt-theme/login/theme.properties"])
+    check(
+        "the provider and the theme, which ship apart from the image, rebuild nothing",
+        r["rebuild"] == [],
     )
     check(
-        "the all-zero base of a new branch rebuilds all three",
-        decide(ZERO_SHA, head, dockerfile, [], old, old, True)["rebuild"] == list(MODULES),
+        "a release commit rebuilds every image, even docs-only",
+        d(["CHANGELOG.md"], head_log=cut + old)["rebuild"] == list(IMAGES),
     )
-    check("a non-ancestor base rebuilds all three", d([], anc=False)["rebuild"] == list(MODULES))
-    check("an unreadable Dockerfile rebuilds all three", d([], df=None)["rebuild"] == list(MODULES))
     check(
-        "a failed diff rebuilds all three",
-        decide(base, head, dockerfile, None, old, old, True)["rebuild"] == list(MODULES),
+        "the all-zero base of a new branch rebuilds every image",
+        decide(ZERO_SHA, head, dockerfile, [], old, old, True)["rebuild"] == list(IMAGES),
+    )
+    check("a non-ancestor base rebuilds every image", d([], anc=False)["rebuild"] == list(IMAGES))
+    check(
+        "an unreadable application Dockerfile rebuilds every image",
+        d([], df=None)["rebuild"] == list(IMAGES),
+    )
+    check(
+        "a failed diff rebuilds every image",
+        decide(base, head, dockerfile, None, old, old, True)["rebuild"] == list(IMAGES),
     )
     r = d(["ingest/src/main/X.java"])
     check(
-        "rebuild and reuse partition the three modules",
-        sorted(r["rebuild"] + r["reuse"]) == sorted(MODULES)
+        "rebuild and reuse partition the four images",
+        sorted(r["rebuild"] + r["reuse"]) == sorted(IMAGES)
         and not set(r["rebuild"]) & set(r["reuse"]),
     )
     r = decide(
@@ -689,7 +758,8 @@ def selftest() -> int:
     configuration_change = decide(base, head, real, ["lombok.config"], old, old, True)
     check(
         "a Lombok configuration change rebuilds every application image",
-        configuration_change["rebuild"] == list(MODULES) and configuration_change["reuse"] == [],
+        configuration_change["rebuild"] == list(MODULES)
+        and configuration_change["reuse"] == [KEYCLOAK],
     )
     generated_change = decide(
         base, head, real, ["backend/src/main/resources/api/openapi.json"], old, old, True
@@ -711,10 +781,31 @@ def selftest() -> int:
     )
     check(
         "the wire record JVM task rebuilds application images through shared build-logic",
-        generator_change["rebuild"] == list(MODULES) and generator_change["reuse"] == [],
+        generator_change["rebuild"] == list(MODULES) and generator_change["reuse"] == [KEYCLOAK],
     )
     for path in MODULE_OWN:
         check(f"MODULE_OWN entry {path} is still a COPY source", path in real_sources)
+
+    staged = (
+        "FROM img AS base\nCOPY a/ a/\n"
+        "FROM base AS mid\nCOPY --from=other /x /x\n"
+        "FROM img2 AS other\nCOPY b \\\n  /b\n"
+        "FROM img3 AS unrelated\nCOPY c/ c/\n"
+        "FROM mid AS final\nCOPY --from=registry/image:1 /y /y\n"
+    )
+    check(
+        "a target's context sources follow FROM and --from, not unrelated stages",
+        sorted(target_copy_sources(staged, "final")) == ["a", "b"],
+    )
+    keycloak_real = (REPO / KEYCLOAK_DOCKERFILE).read_text(encoding="utf-8")
+    check(
+        "the real Keycloak runtime target copies nothing from the build context",
+        target_copy_sources(keycloak_real, "runtime") == [],
+    )
+    check(
+        "the real Keycloak sandbox target copies the provider sources, which runtime leaves out",
+        "keycloak-spi/src/main" in target_copy_sources(keycloak_real, "sandbox"),
+    )
 
     print("selftest: FAILED" if failures else "selftest: passed")
     return 1 if failures else 0

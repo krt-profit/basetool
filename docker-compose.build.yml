@@ -74,6 +74,13 @@ x-ingest-watch: &ingest-watch
       - action: rebuild
         path: ./gradle/libs.versions.toml
 
+x-keycloak-build: &keycloak-build
+  build:
+    context: .
+    dockerfile: docker/keycloak-server/Dockerfile
+    target: runtime
+  image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-keycloak:${BASETOOL_VERSION:-local}
+
 x-backend-migrate-image: &backend-migrate-image
   image: ghcr.io/${BASETOOL_IMAGE_NAMESPACE:-krt-profit}/basetool-backend:${BASETOOL_VERSION:-local}
   pull_policy: never
@@ -102,3 +109,9 @@ services:
 
   ingest-dev:
     <<: [*ingest-build, *ingest-watch]
+
+  keycloak:
+    <<: *keycloak-build
+
+  keycloak-dev:
+    <<: *keycloak-build

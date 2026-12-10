@@ -64,7 +64,7 @@ jobs:
           exit 1
 
   resolve:
-    name: Resolve the release's five digests
+    name: Resolve the release's six digests
     needs: validate-inputs
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [backend, frontend, ingest]
+        module: [backend, frontend, ingest, keycloak]
         platform: [linux/amd64, linux/arm64]
         include:
           - platform: linux/amd64
@@ -295,7 +295,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        module: [backend, frontend, ingest, config, keycloak-spi]
+        module: [backend, frontend, ingest, keycloak, config, keycloak-spi]
 
     steps:
       - name: Log in to GHCR
@@ -321,7 +321,7 @@ jobs:
           verify-only: 'true'
 
   same-revision:
-    name: One release, five artifacts
+    name: One release, six artifacts
     needs: [verify, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -343,13 +343,13 @@ jobs:
           sparse-checkout: .github/actions
           persist-credentials: false
 
-      - name: Require one release across all five artifacts
+      - name: Require one release across all six artifacts
         uses: ./.github/actions/verify-one-release
         with:
           digests: ${{ needs.resolve.outputs.digests }}
 
   promote:
-    name: Promote all five artifacts
+    name: Promote all six artifacts
     needs: [same-revision, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -385,6 +385,14 @@ jobs:
           module: keycloak-spi
           source-tag: ${{ inputs.version }}
           source-digest: ${{ fromJSON(needs.resolve.outputs.digests)['keycloak-spi'] }}
+          target-tag: stable
+
+      - name: Re-tag basetool-keycloak as :stable
+        uses: ./.github/actions/retag-verified-digest
+        with:
+          module: keycloak
+          source-tag: ${{ inputs.version }}
+          source-digest: ${{ fromJSON(needs.resolve.outputs.digests).keycloak }}
           target-tag: stable
 
       - name: Re-tag basetool-backend as :stable
@@ -503,7 +511,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          for module in backend frontend ingest config keycloak-spi; do
+          for module in backend frontend ingest keycloak config keycloak-spi; do
             image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
             digest="$(jq -r --arg module "${module}" '.[$module]' <<<"${DIGESTS}")"
             docker buildx imagetools create \

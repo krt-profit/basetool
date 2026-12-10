@@ -85,8 +85,8 @@ chmod +x "${FAKE_BIN}/cosign"
 
 digest() { printf 'sha256:%064d' "$1"; }
 
-DIGESTS="$(printf '{"backend":"%s","frontend":"%s","ingest":"%s","config":"%s","keycloak-spi":"%s"}' \
-  "$(digest 1)" "$(digest 2)" "$(digest 3)" "$(digest 4)" "$(digest 5)")"
+DIGESTS="$(printf '{"backend":"%s","frontend":"%s","ingest":"%s","config":"%s","keycloak-spi":"%s","keycloak":"%s"}' \
+  "$(digest 1)" "$(digest 2)" "$(digest 3)" "$(digest 4)" "$(digest 5)" "$(digest 6)")"
 
 run_subject() {
   rm -f "${WORK}/output" "${WORK}/summary" "${WORK}"/cosign.log*
@@ -137,7 +137,7 @@ assert_not_file() {
   if ! grep -qF -- "$2" "${WORK}/$1"; then record 1 "$3"; else record 0 "$3 (${1} unexpectedly holds: '$2')"; fi
 }
 
-echo "Case: five artifacts built from one revision"
+echo "Case: six artifacts built from one revision"
 run_subject
 assert_status 0 "one build of one commit is one release"
 assert_file output "revision=rev-one" "the release commit is the step output"
@@ -153,6 +153,23 @@ assert_file cosign.log "basetool-frontend@$(digest 2) --certificate-identity-reg
 assert_file cosign.log "--certificate-github-workflow-sha rev-one" "membership is the signature of the release's run"
 assert_not_file cosign.log "basetool-backend@" "the rebuilt backend needs no run-signature lookup"
 assert_file summary "re-tagged by its run from rev-zero" "the summary names how each artifact belongs"
+
+echo "Case: a release whose run re-tagged an earlier Keycloak image"
+run_subject FAKE_REV_keycloak=rev-zero FAKE_SIGNED_BY_keycloak=rev-one
+assert_status 0 "a re-tagged Keycloak image belongs to the release"
+assert_file cosign.log "basetool-keycloak@$(digest 6) --certificate-identity-regexp" \
+  "the re-tagged Keycloak image is checked against the release-images identity"
+
+echo "Case: a Keycloak image another run published"
+run_subject FAKE_REV_keycloak=rev-zero
+assert_status 1 "a Keycloak image the release's run did not publish is refused"
+assert_output "basetool-keycloak is built from rev-zero and was not published by the release-images run of rev-one" \
+  "the refusal names the Keycloak image"
+
+echo "Case: the resolved set lacks the Keycloak image"
+run_subject DIGESTS="$(jq -c 'del(.keycloak)' <<<"${DIGESTS}")"
+assert_status 1 "a set without the Keycloak image is refused"
+assert_output "holds no manifest digest for basetool-keycloak" "the refusal names the Keycloak image"
 
 echo "Case: an interrupted promotion left an earlier release's image behind"
 run_subject FAKE_REV_config=rev-two FAKE_REV_keycloak_spi=rev-two FAKE_REV_backend=rev-two \

@@ -1,6 +1,7 @@
 # ADR-0237 — Error Prone and NullAway check the nullness annotations at compile time
 
-- **Status:** Accepted — implemented 2026-10-10 for the backend's module `api` packages
+- **Status:** Accepted — implemented 2026-10-10 for the backend's module `api` packages; since
+  2026-12-10 over the whole backend tree by its root package
 - **Date:** 2026-10-01
 - **Deciders:** @greluc (owner decision D-13)
 - **Related:** [domain modularisation plan](../archive/DOMAIN_MODULARISATION_PLAN.md) §8.1 (*Nullness*),
@@ -28,6 +29,8 @@ simple name; Spring Framework builds itself with the same pair.
    and widens package by package from there; a package joins only when it compiles clean.
 3. **NullAway findings are errors**; Error Prone's own checks run at their default severities, and
    any check switched off is switched off in the build script, never by a suppression in the code.
+   Amended by [ADR-0444](0444-chosen-error-prone-checks-fail-the-build.md): the Error Prone checks
+   it lists run as errors.
 4. **The Lombok interplay is proven on one module first**, with the generated null-checks of
    `lombok.addNullAnnotations = jetbrains` in place, before the gate widens.
 5. **JSpecify stays out** for now (ADR-0192); the gate reads the annotations the code already
@@ -90,3 +93,17 @@ simple name; Spring Framework builds itself with the same pair.
   core and schedule patches, participant add, party lead, owning org unit, step meta), 19
   `getAuthority()` dereferences in `MissionSecurityService`, now compared constant-first, and two
   reorder lookups wrapped in `Objects.requireNonNull`.
+- **Widened (2026-12-10)** to the whole backend tree: `NullAway:AnnotatedPackages` names the root
+  package `de.greluc.krt.profit.basetool.backend` in place of the two module lists, which had missed
+  the four modules added after them (`navigation`, `patchchange`, `purchasing`, `supply`), so a
+  module added later is covered from its first commit (REQ-OPS-038). The first run reported 50
+  findings, none a wrong runtime behaviour: a missing `@Nullable` on nullable entity columns (the
+  dashboard widget's options, the appearance's start pages), on the JPA-filled relocation key, on
+  parameters documented as nullable (`QualityTier.isSatisfiedBy`, the pledge-withdrawal check, the
+  measured quality of a delivery, the pause notices' builder) and on DTO components the mappers fill
+  with `null` (the supply pages' unit names, an erased deal partner's kind and status).
+  `ScuAmounts.roundNullableToScuScale` carries `!null -> !null` in its contract. Map reads the code
+  guarantees present and the game item of a deal or need without a material, which the tables'
+  check constraints guarantee, are wrapped in `Objects.requireNonNull`; the deal's catalogue-entry
+  name, written out in three services, is one method of `PurchasingDeal`. A planted `return null`
+  from an unannotated method in a `supply` class fails the compile.

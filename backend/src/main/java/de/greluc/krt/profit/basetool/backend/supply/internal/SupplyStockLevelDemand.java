@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockLevelDemandSourc
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedStatus;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -51,7 +52,9 @@ public class SupplyStockLevelDemand implements StockLevelDemandSource {
         .map(need -> {
           QualityTier tier = need.getQualityTier();
           UUID subjectId =
-              need.getMaterial() != null ? need.getMaterial().getId() : need.getGameItem().getId();
+              need.getMaterial() != null
+                  ? need.getMaterial().getId()
+                  : Objects.requireNonNull(need.getGameItem()).getId();
           return new Request(
               need.getOrgUnitId(),
               subjectId,

@@ -42,12 +42,13 @@ import org.jetbrains.annotations.Nullable;
  * inadmissible pick is rejected with 400 (REQ-ORG-016). {@code gameDataVersion} and {@code
  * financesVersion} are the order's section counters (REQ-REFINERY-029), which an update echoes for
  * each section it writes; a create ignores them. {@code provenance} is read-only: the creating
- * client, the last change and the pickup marker (REQ-REFINERY-027).
+ * client, the last change and the pickup marker (REQ-REFINERY-027). {@code location} is {@code
+ * null} only in an import draft whose scan matched no location.
  */
 public record RefineryOrderDto(
     @Nullable UUID id,
     @Nullable UserReferenceDto owner,
-    @SuppressWarnings("MultipleNullnessAnnotations") @Nullable @NotNull LocationDto location,
+    @Nullable @NotNull LocationDto location,
     @Nullable MissionReferenceDto mission,
     @Nullable Instant startedAt,
     @PositiveOrZero Long durationMinutes,

@@ -303,7 +303,7 @@ either end.
 | [0234](0234-the-api-is-re-cut-by-hard-cut-with-a-forced-app-update.md) | The API is re-cut by hard cut, with a forced app update and a release-bound floor | Accepted · amended by [ADR-0269](0269-the-frozen-external-contract-ends-with-its-only-client.md) |
 | [0235](0235-errors-are-a-sealed-kernel-of-kinds-and-per-module-problem-codes.md) | Errors are a sealed kernel of kinds plus per-module problem codes | Accepted |
 | [0236](0236-each-domain-owns-an-access-policy-over-the-scope-kernel.md) | Each domain owns an access policy over the scope kernel | Accepted · implemented in part by [ADR-0287](0287-mission-and-job-order-each-edit-through-one-edit-module.md) |
-| [0237](0237-error-prone-and-nullaway-check-the-nullness-annotations-at-compile-time.md) | Error Prone and NullAway check the nullness annotations at compile time | Accepted |
+| [0237](0237-error-prone-and-nullaway-check-the-nullness-annotations-at-compile-time.md) | Error Prone and NullAway check the nullness annotations at compile time | Accepted · amended by [ADR-0444](0444-chosen-error-prone-checks-fail-the-build.md) |
 | [0238](0238-a-switch-over-a-project-enum-has-no-default.md) | A switch over a project enum has no `default` | Accepted |
 | [0239](0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) | The browser baseline is "Baseline 2025", and Trusted Types follow | Accepted |
 | [0240](0240-navigation-is-a-structured-drawer-a-quick-access-and-a-phone-tab-bar.md) | Navigation is a structured drawer, a quick access and a phone tab bar | Accepted · partly superseded by [ADR-0297](0297-the-navigation-is-one-task-grouped-default-with-desktop-modes-a-configurable-tab-bar-and-a-scoped-entity-search.md) |
@@ -510,3 +510,4 @@ either end.
 | [0441](0441-the-public-repository-names-no-private-infrastructure.md) | The public repository names no private infrastructure, and gitleaks rules hold the line | Accepted |
 | [0442](0442-every-internal-tls-handshake-prefers-the-hybrid-post-quantum-key-exchange.md) | Every internal TLS handshake prefers the hybrid post-quantum key exchange X25519MLKEM768 | Accepted |
 | [0443](0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) | Keycloak runs on an image of our own, on the Java 25 LTS | Accepted |
+| [0444](0444-chosen-error-prone-checks-fail-the-build.md) | Chosen Error Prone checks fail the build | Accepted |

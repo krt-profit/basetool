@@ -31,7 +31,7 @@ RUBRIC: dict[str, str] = {
     "Deprecated": "Veraltet",
 }
 
-SERVICE_IMAGES: tuple[str, ...] = ("backend", "frontend", "ingest")
+SERVICE_IMAGES: tuple[str, ...] = ("backend", "frontend", "ingest", "keycloak")
 
 SBOM_MODULES: tuple[str, ...] = ("backend", "frontend", "ingest", "keycloak-spi")
 
