@@ -21,12 +21,16 @@ package de.greluc.krt.profit.basetool.tls;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.testsupport.tls.HybridKeyExchange;
 import de.greluc.krt.profit.basetool.testsupport.tls.MutualTlsServer;
 import java.net.http.HttpClient;
 import javax.net.ssl.SSLContext;
 import org.junit.jupiter.api.Test;
 
-/** Pins the internal client transport to TLS 1.3 and HTTP/2. */
+/**
+ * Pins the internal client transport to TLS 1.3 and HTTP/2, with the hybrid post-quantum group
+ * offered first and a classical group as fallback.
+ */
 class InternalTlsTest {
 
   @Test
@@ -35,6 +39,13 @@ class InternalTlsTest {
 
     assertThat(InternalTls.parameters(context).getProtocols()).containsExactly("TLSv1.3");
     assertThat(context.getDefaultSSLParameters().getProtocols()).contains("TLSv1.2");
+  }
+
+  @Test
+  void offersTheHybridPostQuantumGroupFirstAndKeepsAClassicalFallback() throws Exception {
+    String[] groups = InternalTls.parameters(InternalTls.context(null, null)).getNamedGroups();
+
+    assertThat(groups).startsWith(HybridKeyExchange.GROUP).contains("x25519");
   }
 
   @Test

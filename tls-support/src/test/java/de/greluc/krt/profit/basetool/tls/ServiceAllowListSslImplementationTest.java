@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.tls;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.testsupport.tls.HybridKeyExchange;
 import de.greluc.krt.profit.basetool.testsupport.tls.MutualTlsServer;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -36,7 +37,10 @@ import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.Ssl;
 
-/** Proves on a real Boot Tomcat that a port admits only the services its allow-list names. */
+/**
+ * Proves on a real Boot Tomcat that a port admits only the services its allow-list names and
+ * negotiates the hybrid post-quantum group.
+ */
 class ServiceAllowListSslImplementationTest {
 
   private static final Duration TIMEOUT = Duration.ofSeconds(10);
@@ -51,6 +55,21 @@ class ServiceAllowListSslImplementationTest {
       assertThat(response.sslSession())
           .hasValueSatisfying(
               session -> assertThat(session.getProtocol()).isEqualTo(InternalTls.PROTOCOL));
+    }
+  }
+
+  @Test
+  void admitsAClientOfferingOnlyTheHybridPostQuantumGroup() throws Exception {
+    try (MutualTlsServer server = MutualTlsServer.requiringClients(AdmitsFrontend.class)) {
+      SSLContext frontend = MutualTlsServer.presenting("frontend");
+      HttpClient.Builder hybridOnly =
+          InternalTls.httpClient(frontend)
+              .sslParameters(HybridKeyExchange.restrict(InternalTls.parameters(frontend)));
+
+      HttpResponse<Void> response = get(hybridOnly, server);
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.version()).isEqualTo(HttpClient.Version.HTTP_2);
     }
   }
 
@@ -129,7 +148,12 @@ class ServiceAllowListSslImplementationTest {
 
   private static HttpResponse<Void> get(SSLContext context, MutualTlsServer server)
       throws Exception {
-    try (HttpClient client = InternalTls.httpClient(context).connectTimeout(TIMEOUT).build()) {
+    return get(InternalTls.httpClient(context), server);
+  }
+
+  private static HttpResponse<Void> get(HttpClient.Builder builder, MutualTlsServer server)
+      throws Exception {
+    try (HttpClient client = builder.connectTimeout(TIMEOUT).build()) {
       return client.send(
           HttpRequest.newBuilder(server.uri(MutualTlsServer.READY)).timeout(TIMEOUT).GET().build(),
           HttpResponse.BodyHandlers.discarding());

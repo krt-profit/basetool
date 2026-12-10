@@ -27,10 +27,12 @@ import com.zaxxer.hikari.HikariDataSource;
 import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationStep;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.profile.ProductionProfile;
+import de.greluc.krt.profit.basetool.testsupport.tls.HybridKeyExchange;
 import de.greluc.krt.profit.basetool.testsupport.tls.TestTlsMaterial;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,10 +44,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
+import javax.net.ssl.SSLSocket;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.postgresql.ssl.LibPQFactory;
+import org.postgresql.util.PSQLException;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.mock.env.MockEnvironment;
 import org.testcontainers.images.builder.Transferable;
@@ -129,6 +134,22 @@ class PostgresTlsTransportTest {
       assertThat(row.getString("version")).isEqualTo("TLSv1.3");
       assertThat(row.getBigDecimal("client_serial").toBigIntegerExact())
           .isEqualTo(clientCertificateSerial());
+    }
+  }
+
+  @Test
+  void aClientOfferingOnlyTheHybridPostQuantumGroupConnects() throws SQLException {
+    Properties driver = withClientCertificate();
+    driver.setProperty("sslfactory", HybridGroupOnlyFactory.class.getName());
+
+    try (HikariDataSource dataSource = dataSource(driver, ROLE);
+        Connection connection = dataSource.getConnection();
+        Statement statement = connection.createStatement();
+        ResultSet row =
+            statement.executeQuery(
+                "SELECT version FROM pg_stat_ssl WHERE pid = pg_backend_pid()")) {
+      assertThat(row.next()).isTrue();
+      assertThat(row.getString("version")).isEqualTo("TLSv1.3");
     }
   }
 
@@ -299,5 +320,41 @@ class PostgresTlsTransportTest {
     config.setMaximumPoolSize(1);
     config.setInitializationFailTimeout(1);
     return new HikariDataSource(config);
+  }
+
+  /**
+   * The production driver's socket factory, read from the same {@code ssl*} properties, whose
+   * sockets offer the hybrid post-quantum group alone; pgjdbc instantiates it through {@code
+   * sslfactory}.
+   */
+  public static final class HybridGroupOnlyFactory extends LibPQFactory {
+
+    /**
+     * Creates the factory from the driver properties.
+     *
+     * @param info the connection's driver properties
+     * @throws PSQLException if the key or trust material cannot be loaded
+     */
+    public HybridGroupOnlyFactory(Properties info) throws PSQLException {
+      super(info);
+    }
+
+    /**
+     * Layers TLS over the driver's connection with the hybrid group as the only key exchange.
+     *
+     * @param socket the connected plain socket
+     * @param host the server's host
+     * @param port the server's port
+     * @param autoClose whether closing the TLS socket closes the plain one
+     * @return the TLS socket, not yet handshaken
+     * @throws IOException if the socket cannot be layered
+     */
+    @Override
+    public Socket createSocket(Socket socket, String host, int port, boolean autoClose)
+        throws IOException {
+      SSLSocket tls = (SSLSocket) super.createSocket(socket, host, port, autoClose);
+      tls.setSSLParameters(HybridKeyExchange.restrict(tls.getSSLParameters()));
+      return tls;
+    }
   }
 }

@@ -28,4 +28,5 @@ exec docker-entrypoint.sh "$@" \
   -c "ssl_key_file=${dst}/server.key" \
   -c "ssl_ca_file=${dst}/ca.crt" \
   -c ssl_min_protocol_version=TLSv1.3 \
+  -c ssl_groups=X25519MLKEM768:X25519:prime256v1 \
   -c hba_file=/etc/postgresql/pg_hba.conf
