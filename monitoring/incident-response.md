@@ -748,6 +748,10 @@ Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source 
 
 **CRITICAL.** A client limited to TLS 1.0/1.1 completed a handshake on 443. `ssl_protocols` of the running edge drifted, or something other than the edge holds 8443 (`sudo ss -tlnp 'sport = :8443'`, [`EdgeRedirectTargetForeign`](#edgeredirecttargetforeign)). Restore the release's edge configuration.
 
+### EdgePostQuantumKeyExchangeAbsent
+
+For 30 minutes no edge access line ended with a hybrid post-quantum group (`X25519MLKEM768`) while TLS requests ended with classical ones (REQ-SEC-093). The blackbox probes offer the hybrid group on every request, so the edge has stopped offering it. From a client with OpenSSL 3.5 or newer, `openssl s_client -connect <host>:443 -servername <host> -groups X25519MLKEM768 -brief` must print `Negotiated TLS1.3 group: X25519MLKEM768`. If it fails, look for an `ssl_ecdh_curve` in the running edge (`nginx -T`) and at the OpenSSL version of the edge image (`nginx -V`), and restore the release's edge. If it succeeds, the alert reads the wrong field or the probes changed: `$ssl_curve` must be the last field of `krt_no_query` in `docker/edge/nginx.conf`, and a blackbox exporter whose Go TLS stack no longer offers the group turns every probe classical. The *Edge* dashboard shows the clients' groups.
+
 ### EdgeForceSslRedirectBroken
 
 Port 80 of a public vhost stopped redirecting to HTTPS. Check the edge's port-8080 server block (`docker/edge/conf.d/05-default.conf`) and the kernel redirect of 80 to 8080 ([`EdgeFirewallNotLoaded`](#edgefirewallnotloaded)).

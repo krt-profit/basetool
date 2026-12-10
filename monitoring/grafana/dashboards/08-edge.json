@@ -415,6 +415,111 @@
           }
         }
       ]
+    },
+    {
+      "id": 9,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "type": "timeseries",
+      "title": "Post-quantum share of client TLS requests per host",
+      "description": "Share of the TLS requests of the last hour that negotiated a hybrid post-quantum group (X25519MLKEM768), per public host, read from the group at the end of each edge access line (REQ-SEC-093, REQ-OBS-012). The blackbox probes are left out; every other client counts, a request at a time, not a handshake at a time.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "(sum by (vhost) (count_over_time({app=\"edge\"} |~ \"\\\" [0-9]{3} [0-9]+ \\\"\" != \"\\\"Blackbox-Exporter/\" |~ \" [0-9A-Za-z]*MLKEM[0-9]+$\" | regexp \" (?P<vhost>[^ ]+) [0-9A-Za-z]+$\" [1h])) or 0 * sum by (vhost) (count_over_time({app=\"edge\"} |~ \"\\\" [0-9]{3} [0-9]+ \\\"\" != \"\\\"Blackbox-Exporter/\" |~ \" [0-9A-Za-z]+$\" | regexp \" (?P<vhost>[^ ]+) [0-9A-Za-z]+$\" [1h]))) / sum by (vhost) (count_over_time({app=\"edge\"} |~ \"\\\" [0-9]{3} [0-9]+ \\\"\" != \"\\\"Blackbox-Exporter/\" |~ \" [0-9A-Za-z]+$\" | regexp \" (?P<vhost>[^ ]+) [0-9A-Za-z]+$\" [1h]))",
+          "refId": "A",
+          "legendFormat": "{{vhost}}",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "type": "timeseries",
+      "title": "Client TLS requests by key-exchange group",
+      "description": "TLS requests of the last hour by the group they negotiated: X25519MLKEM768 is the hybrid post-quantum one, X25519 and prime256v1 are classical, and every TLS 1.2 request is classical. The blackbox probes are left out. A client listed under a classical group would fail if the edge required the hybrid group.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (kex_group) (count_over_time({app=\"edge\"} |~ \"\\\" [0-9]{3} [0-9]+ \\\"\" != \"\\\"Blackbox-Exporter/\" |~ \" [0-9A-Za-z]+$\" | regexp \" (?P<kex_group>[0-9A-Za-z]+)$\" [1h]))",
+          "refId": "A",
+          "legendFormat": "{{kex_group}}",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ]
     }
   ]
 }

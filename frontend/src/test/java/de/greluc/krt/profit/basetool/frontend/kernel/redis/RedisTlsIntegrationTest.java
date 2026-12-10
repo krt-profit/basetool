@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.testsupport.containers.TlsRedisContainer;
 import de.greluc.krt.profit.basetool.testsupport.profile.ProductionProfile;
+import de.greluc.krt.profit.basetool.testsupport.tls.HybridKeyExchange;
+import de.greluc.krt.profit.basetool.testsupport.tls.MutualTlsServer;
 import de.greluc.krt.profit.basetool.testsupport.tls.TestTlsMaterial;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -44,7 +46,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * With the TLS settings of the {@code prod} profile, the session store and the shared Redis both
  * reach a Redis that serves TLS 1.3 alone through the production entrypoint and requires a client
- * certificate the internal CA issued (REQ-SEC-093), and a client that offers less is turned away.
+ * certificate the internal CA issued (REQ-SEC-093), a client that offers less is turned away, and a
+ * client that offers the hybrid post-quantum group alone is served.
  */
 @Testcontainers
 class RedisTlsIntegrationTest {
@@ -67,6 +70,18 @@ class RedisTlsIntegrationTest {
               .isEqualTo("shared");
           assertThat(shared.opsForValue().get("tls:session")).isEqualTo("session");
         });
+  }
+
+  @Test
+  void aClientOfferingOnlyTheHybridPostQuantumGroupIsServed() throws Exception {
+    String answer =
+        HybridKeyExchange.firstLine(
+            MutualTlsServer.presenting("frontend"),
+            REDIS.getHost(),
+            REDIS.getMappedPort(TlsRedisContainer.PORT),
+            "PING\r\n");
+
+    assertThat(answer).isEqualTo("+PONG");
   }
 
   @Test
