@@ -104,7 +104,9 @@ JWK-set-URI builder wraps its source (cache on, no refresh ahead, no rate limit)
 lifetime and the refetch on an unknown key id stay Nimbus's and only the fetch is ours. Spring
 Security has no `RestClient` successor for its builder yet
 ([spring-security#19027](https://github.com/spring-projects/spring-security/issues/19027)); once it
-ships, the decoder moves to it and the class goes.
+ships, the decoder moves to it and the class goes. This lifts the backend's share of the hold in
+`docs/dependency-pins.md` (#3564), which waited for that successor so as not to own the JWK cache
+and refresh path; the ingest's decoder and the frontend's back-channel clients stay held.
 
 - **`-Werror` covers every warning of the main sources**: javac's `deprecation`, `removal` and
   `unchecked` lint and every Error Prone check still at warning severity. A deprecated API is

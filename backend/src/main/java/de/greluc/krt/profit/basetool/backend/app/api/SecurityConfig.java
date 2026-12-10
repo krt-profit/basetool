@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.app.api;
 
+import de.greluc.krt.profit.basetool.backend.app.internal.RestClientJwkSetSource;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakTrustSupport;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.kernel.Permissions;

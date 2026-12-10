@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.app.api;
+package de.greluc.krt.profit.basetool.backend.app.internal;
 
 import com.nimbusds.jose.RemoteKeySourceException;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -47,7 +47,7 @@ import org.springframework.web.client.RestClientException;
  * identity provider stays apart from a rejected token.
  */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-final class RestClientJwkSetSource implements JWKSetSource<SecurityContext> {
+public final class RestClientJwkSetSource implements JWKSetSource<SecurityContext> {
 
   /** The media type RFC 7517 registers for a JWK set. */
   private static final MediaType APPLICATION_JWK_SET_JSON =
@@ -68,7 +68,7 @@ final class RestClientJwkSetSource implements JWKSetSource<SecurityContext> {
    * @param jwkSetUri the URL of the JWK set
    * @return the cached key source
    */
-  static @NotNull JWKSource<SecurityContext> cached(
+  public static @NotNull JWKSource<SecurityContext> cached(
       @NotNull ClientHttpRequestFactory requestFactory, @NotNull URI jwkSetUri) {
     RestClient restClient = RestClient.builder().requestFactory(requestFactory).build();
     return JWKSourceBuilder.create(new RestClientJwkSetSource(restClient, jwkSetUri))
