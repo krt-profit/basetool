@@ -41,6 +41,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -124,7 +125,7 @@ public class PurchasingTrancheService {
     }
     requireLimits(request.amount());
     UUID account = requireFundingAccount();
-    UUID me = deal.getDelegateUserId();
+    UUID me = Objects.requireNonNull(deal.getDelegateUserId());
     UUID bankRequestId =
         purposeBoundRequests.requestWithdrawal(
             account,
@@ -321,11 +322,11 @@ public class PurchasingTrancheService {
   }
 
   private @NotNull String justification(@NotNull PurchasingDeal deal, @NotNull TrancheKind kind) {
-    String entry =
-        deal.getMaterial() != null ? deal.getMaterial().getName() : deal.getGameItem().getName();
     return messageSource.getMessage(
         "purchasing.tranche.justification." + kind.name().toLowerCase(Locale.ROOT),
-        new Object[] {String.valueOf(deal.getDealNo()), entry, amountText(deal.getAmount())},
+        new Object[] {
+          String.valueOf(deal.getDealNo()), deal.entryName(), amountText(deal.getAmount())
+        },
         Locale.GERMAN);
   }
 

@@ -47,7 +47,7 @@ window whatever it moves.
   once more the same way. The run is recorded as a rolled-back target (`DeployRolledBack`, the
   bad-digest backoff); the marker is not advanced. There is no state in which new app images run on
   the old JAR or old images on the new JAR, except the operator's own manual steps.
-- **Attribution.** The deploy log names what the release changed (`release parts: app images […] ·
+- **Attribution.** The deploy log names what the release changed (`release parts: images […] ·
   unit definitions […] · config bundle: yes|no · provider JAR: yes|no`) and, on a failed gate, the
   units that did not come up in start order and the one inference it can make: when keycloak is the
   first unit that failed and the JAR is the only change to keycloak, the JAR is the likely cause —

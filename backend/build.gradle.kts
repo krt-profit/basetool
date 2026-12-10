@@ -90,62 +90,7 @@ tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
   excludeFilter.set(layout.settingsDirectory.file("config/spotbugs/exclude.xml"))
 }
 
-basetool {
-  nullAwayPackages.addAll(
-    listOf(
-        "admin",
-        "audit",
-        "bank",
-        "catalogue",
-        "exchange",
-        "hangar",
-        "identity",
-        "inventory",
-        "joborder",
-        "livesync",
-        "materialexchange",
-        "mission",
-        "notification",
-        "orgunit",
-        "personalinventory",
-        "platform",
-        "privacy",
-        "refinery",
-        "scope",
-      )
-      .map { "de.greluc.krt.profit.basetool.backend.$it.api" },
-  )
-  nullAwayPackages.addAll(
-    listOf(
-        "admin",
-        "app",
-        "audit",
-        "bank",
-        "blueprint",
-        "catalogue",
-        "dashboard",
-        "exchange",
-        "hangar",
-        "identity",
-        "inventory",
-        "joborder",
-        "kernel",
-        "leadership",
-        "livesync",
-        "materialexchange",
-        "mission",
-        "notification",
-        "operation",
-        "orgunit",
-        "personalinventory",
-        "platform",
-        "privacy",
-        "refinery",
-        "scope",
-      )
-      .map { "de.greluc.krt.profit.basetool.backend.$it" },
-  )
-}
+basetool { nullAwayPackages.add("de.greluc.krt.profit.basetool.backend") }
 
 tasks.named<Test>("test") {
   maxParallelForks = 2

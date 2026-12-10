@@ -7309,9 +7309,8 @@ and exporters included:
 - **The hybrid post-quantum key exchange first.** Every internal handshake offers and prefers
   `X25519MLKEM768` and keeps X25519 as fallback (ADR-0442). The applications' connectors and
   clients, nginx, Redis and the monitoring plane use their libraries' defaults (Java 27, OpenSSL 3.5,
-  Go), which lead with it; PostgreSQL names it first in `ssl_groups`. The production Keycloak, on
-  the official image's OpenJDK 21, negotiates X25519 until it runs the project's own image
-  (REQ-OPS-070), which the sandbox and the E2E stack already run.
+  Go), which lead with it; PostgreSQL names it first in `ssl_groups`. Keycloak runs the project's
+  own image on Temurin 25 (REQ-OPS-070), which leads with it too.
 - **HTTP/2 on every internal HTTP hop:** the applications' connectors and clients, the edge's
   upstreams (`proxy_http_version 2`), the scrape, push, query and alert hops of the monitoring plane.
 - **Both ends authenticate.** Every leaf carries `serverAuth` and `clientAuth`; every server requires

@@ -319,6 +319,7 @@ the three calls, the one absence, the timers and the ordering drop-in.
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)
+                 │                 ├── basetool-keycloak                      (Keycloak on Temurin 25)
                  │                 ├── basetool-config                        (config bundle: compose,
                  │                 │                                           Quadlet units, monitoring,
                  │                 │                                           Keycloak theme, database
@@ -359,12 +360,20 @@ and trips `JvmStartupCacheRejected` (REQ-OPS-030,
 [ADR-0209](../adr/0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md)).
 The entrypoint is `java` itself, in exec form — no shell between the runtime and the JVM.
 
+**Keycloak runs an image of the project's own** (`docker/keycloak-server/Dockerfile`, ADR-0443): the
+upstream distribution, unchanged, on the Temurin 25 JRE and UBI 10 Micro, so its TLS handshakes
+prefer the hybrid post-quantum group like the other internal hops (REQ-SEC-093). It rides the
+release train as a fourth image: built, scanned, signed, promoted and pinned by digest with the app
+images, rebuilt only when its Dockerfile or the pipeline changes, on a release commit or after
+seven days. The host gates a new Keycloak line, read from the image's label, like a stateful-infra
+tag change (REQ-OPS-006, REQ-OPS-070).
+
 **A push builds only the images it changes.** The release-tag run re-tags what `main` built for
 the same commit (ADR-0137). A `main` push rebuilds an image only when its range touches that image's
 own inputs (`<module>/src/main`) or a shared one (build scripts, catalog, logging-support, the
 Dockerfile, `.dockerignore`, the release workflow and its BuildKit and version inputs), and re-tags
 each other image from the previous `main` build after verifying its signature, both architectures and
-an age of at most seven days (ADR-0210, REQ-OPS-021). Release commits rebuild all three. The images of
+an age of at most seven days (ADR-0210, REQ-OPS-021). Release commits rebuild every image. The images of
 one `main` tag can therefore come from different builds; `promote.yml` orders environments by the
 config bundle's revision for that reason. The run signs every digest it tags, so the one-release
 gates of both promotions and `deploy.sh` take a set as one release when each artifact is built from
@@ -383,10 +392,10 @@ deployed release's, exports `basetool_host_scripts_drift`, and a release whose a
 (`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
 before the approval and stops on a changed host script until the run confirms the role run
 (ADR-0418). Provider JARs are barred from the config bundle and get their own promotable,
-signed artifact (ADR-0055). The SPI's compile version and the Keycloak image it is loaded by are
-pinned in different files — the catalog's `keycloak`, and the compose file, the Quadlet unit and the
-sandbox Dockerfile — and `repo-lint.yml` (`keycloak-version`) fails when they name different
-Keycloak lines (REQ-OPS-040). Requirements:
+signed artifact (ADR-0055). The SPI's compile version and the Keycloak distribution it is loaded by
+are pinned in different files — the catalog's `keycloak` and the Keycloak server Dockerfile — and
+`repo-lint.yml` (`keycloak-version`) fails when they name different Keycloak lines or when the
+compose file or the Quadlet unit runs anything but `basetool-keycloak` (REQ-OPS-040). Requirements:
 [`deployment-delivery.md`](../specs/deployment-delivery.md).
 
 **A value that must roll back with the release lives in the image, not in `basetool.env`.** `env.d` is

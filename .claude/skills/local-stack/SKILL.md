@@ -16,6 +16,10 @@ docker compose --env-file .env.test -f docker-compose.yml -f docker-compose.test
     --profile dev up -d                                                                     # isolated test stack with throwaway credentials
 ```
 
+Keycloak runs the project's private `basetool-keycloak` image (ADR-0443); without a GHCR login,
+add `-f docker-compose.build.yml` and `--build` even for the deps-only command, which builds it
+from `docker/keycloak-server/Dockerfile`.
+
 Further overrides, layered on top in this order when needed: `docker-compose.build.yml` (build the
 images from this checkout, tag `:local`, instead of pulling `:stable`), `docker-compose.e2e.yml`
 (project-scoped volumes, what `:frontend:e2eTest` uses — it runs under its own per-checkout image tag and compose project, and checks the served build is this checkout's; it also builds the sandbox Keycloak image with the SPI and the login theme, mounts the generated E2E realm over its realm and starts `ingest-dev`, ADR-0225; only one E2E stack per machine because the ports are fixed) and `docker-compose.localtest.yml` (append

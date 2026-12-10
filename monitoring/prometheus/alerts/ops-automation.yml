@@ -41,7 +41,7 @@ groups:
           severity: critical
         annotations:
           summary: "Deploy stuck on a gated config change (>6h)"
-          description: "A postgres/Keycloak image change is operator-gated (config-blocked.marker) and has not been cleared for 6 hours — deploys are silently stuck. `{app=\"ops-deploy\"} |~ \"CARVE-OUT\"` in Grafana -> Explore -> Loki shows which image pin tripped the gate; `journalctl -u basetool-deploy.service` does not (stdout/stderr are appended to /var/log/basetool/deploy.log)."
+          description: "A postgres/Keycloak image change or a new Keycloak line is operator-gated (config-blocked.marker) and has not been cleared for 6 hours — deploys are silently stuck. `{app=\"ops-deploy\"} |~ \"CARVE-OUT\"` in Grafana -> Explore -> Loki shows which image pin or Keycloak line tripped the gate; `journalctl -u basetool-deploy.service` does not (stdout/stderr are appended to /var/log/basetool/deploy.log)."
 
       - alert: BackupStaleOrMissing
         expr: (time() - basetool_backup_last_success_timestamp) > 26 * 3600 or absent(basetool_backup_last_success_timestamp)

@@ -24,6 +24,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.jetbrains.annotations.NotNull;
@@ -72,6 +73,7 @@ public class NavigationBusinessGauges implements BusinessGaugeSource {
 
   @Override
   public void sample() {
-    counts.forEach((section, count) -> accounts.get(section).set(count.getAsLong()));
+    counts.forEach(
+        (section, count) -> Objects.requireNonNull(accounts.get(section)).set(count.getAsLong()));
   }
 }

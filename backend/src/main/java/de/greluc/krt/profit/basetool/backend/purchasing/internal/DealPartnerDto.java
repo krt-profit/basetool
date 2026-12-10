@@ -29,18 +29,18 @@ import org.jetbrains.annotations.Nullable;
  * only for the delegates and the governing leadership.
  *
  * @param id the partner
- * @param kind organisation or individual
+ * @param kind organisation or individual, or {@code null} for an erased partner
  * @param name the organisation's name or the individual's handle
  * @param orgTag the organisation's tag, or {@code null}
- * @param status whether the partner may still be used
+ * @param status whether the partner may still be used, or {@code null} for an erased partner
  * @param conditionsNote the conditions note, or {@code null} when absent or not readable
  * @param reputationNote the reputation note, or {@code null} when absent or not readable
  */
 public record DealPartnerDto(
     UUID id,
-    PartnerKind kind,
+    @Nullable PartnerKind kind,
     String name,
     @Nullable String orgTag,
-    PartnerStatus status,
+    @Nullable PartnerStatus status,
     @Nullable String conditionsNote,
     @Nullable String reputationNote) {}

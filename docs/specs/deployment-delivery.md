@@ -70,15 +70,16 @@ already published.
 
 Neither application images nor host configuration reach production on a `main` merge or a
 release build. Production moves **only** when an operator runs `promote.yml`, which re-tags an
-existing, already-validated digest to `:stable`. The app images, the `basetool-config` bundle
-and the `basetool-keycloak-spi` provider-JAR bundle are promoted **in lock-step**, so the compose
-file, the Keycloak provider JAR and the image versions the host applies always match each other.
+existing, already-validated digest to `:stable`. The app images, the Keycloak image, the
+`basetool-config` bundle and the `basetool-keycloak-spi` provider-JAR bundle are promoted **in
+lock-step**, so the compose file, the Keycloak provider JAR and the image versions the host applies
+always match each other.
 
 A promotion passes four gates before it flips `:stable`, all of them on **one list of digests**: the
-`resolve` job turns the requested tag into the five manifest digests once, and no later job reads
+`resolve` job turns the requested tag into the six manifest digests once, and no later job reads
 the tag again, so a tag moved during the run cannot change what is scanned, approved, verified and
 re-tagged. Gate (1) is the **vulnerability** gate —
-Trivy scans the three app images at those digests, on both architectures,
+Trivy scans the three app images and the Keycloak image at those digests, on both architectures,
 and a fixed HIGH/CRITICAL finding fails the run before a reviewer is ever asked
 ([REQ-OPS-024](#req-ops-024--a-promotion-is-gated-on-the-promoted-digests-vulnerability-scan)).
 Gate (2) is the **human-approval** gate — a dedicated
@@ -113,9 +114,9 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
 **Acceptance**
 
 - [ ] `release-images.yml` never writes the `:stable` tag for any artifact (backend/frontend/
-  ingest/config/keycloak-spi).
+  ingest/keycloak/config/keycloak-spi).
 - [ ] `promote.yml` is `workflow_dispatch`-only and promotes `backend`, `frontend`, `ingest`,
-  `config` and `keycloak-spi` together: all five are verified and shown to be one release — each
+  `keycloak`, `config` and `keycloak-spi` together: all six are verified and shown to be one release — each
   built or re-tagged by one `release-images.yml` run — before any tag moves (REQ-OPS-036).
 - [ ] A dedicated `approve` job (not the promote matrix) declares `environment: production`, so a
   required reviewer configured on that environment gates the run before any `:stable` flip, and the
@@ -464,6 +465,16 @@ definition is not treated as an upgrade.
 image, which is normally a security fix — **must** auto-apply. Gating it inverts the purpose of
 the gate: it leaves the stack on the vulnerable build precisely when it should move fastest.
 
+**Keycloak's own image is gated on its Keycloak line.** Keycloak runs `basetool-keycloak`
+(REQ-OPS-070), which the definitions name by the release tag and `deploy.sh` pins per release by
+digest, so its tag never moves. The image carries the Keycloak line of the distribution it is
+built from as the label `de.greluc.krt.profit.basetool.keycloak.line` (`26.8`). A release whose
+Keycloak image carries another line than the image pinned on the host — or a line that cannot be
+read — is gated like a tag change; a rebuild on the pinned line (OS packages, a JRE patch, a
+same-tag digest refresh of the distribution) is applied. The release that moves the definitions
+from `quay.io/keycloak/keycloak` to `basetool-keycloak` changes the Keycloak image's tag and is
+gated once by the tag comparison above.
+
 > [!warning] Corrected 2026-09-17
 > This requirement said "image **pin**" and its first acceptance criterion said any `postgres:` or
 > `quay.io/keycloak/keycloak:` pin change is not auto-applied. That has been untrue since
@@ -483,8 +494,15 @@ the gate: it leaves the stack on the vulnerable build precisely when it should m
 - [ ] Any other image bump (no postgres/Keycloak tag change) is auto-applied.
 - [ ] The first config bundle on a host with no previous definition is applied without a
   `CARVE-OUT`.
+- [ ] A release whose `basetool-keycloak` image carries another Keycloak line label than the one
+  pinned on the host, or an unreadable one, is not auto-applied: the first tick logs `CARVE-OUT`
+  with both lines and exits 3, repeat ticks skip quietly, and `--force` applies it.
+- [ ] A release whose `basetool-keycloak` image is a rebuild on the pinned Keycloak line is
+  auto-applied, with no `CARVE-OUT` line.
 
-**Enforced by:** `scripts/deploy.sh` (`infra_image_pins`, carve-out block) · **Runbook:** `docs/deployment.md` → *Stateful-infra upgrades*; a PostgreSQL major: `docs/postgres-major-upgrade.md` (REQ-OPS-063)
+**Enforced by:** `scripts/deploy.sh` (`infra_image_pins`, `keycloak_line_change`,
+`block_stateful_infra_upgrade`) · `.github/workflows/release-images.yml` (*Select the image
+recipe*, the line label) · **Runbook:** `docs/deployment.md` → *Stateful-infra upgrades*; a PostgreSQL major: `docs/postgres-major-upgrade.md` (REQ-OPS-063)
 
 ### REQ-OPS-063 — A PostgreSQL major moves beside the untouched old cluster
 
@@ -563,10 +581,12 @@ If the gate fails, **everything the release changed is rolled back together** �
 (record and drop-ins), the config tree and units, and the previous JAR — and applied the same way; the
 run is recorded as rolled back (`DeployRolledBack`) with the bad-digest backoff, and the marker is not
 advanced. New app images never run on the old JAR, nor old images on the new one. The log names what
-the release changed (`release parts: app images […] · unit definitions […] · retired units […] ·
-config bundle: … · provider JAR: …`) and, on a failed gate, the units that did not come up in start order; when keycloak
+the release changed (`release parts: images […] · unit definitions […] · retired units […] ·
+config bundle: … · provider JAR: …`, where `images` names the re-pinned app images and `keycloak`
+for a new Keycloak image) and, on a failed gate, the units that did not come up in start order; when keycloak
 is the first of them and the JAR is the only change to keycloak, it says the JAR is the likely cause
-(the cause, when the JAR is the release's only change). Exact blame between a JAR and an app image is
+(the cause, when the JAR is the release's only change); when its image is the only change to it,
+it names the image; when both changed, it says either can be the cause. Exact blame between a JAR and an app image is
 not possible in one gate, and the log says so rather than guessing. **Expected outage:** the stop,
 then one keycloak start when keycloak is re-defined, one backend start and one frontend start — the
 stretch members see the maintenance page — for the whole release, JAR or not; ingest starts after
@@ -1644,11 +1664,18 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
      `logging-support/src/main`, the Dockerfile itself (base-image digests), the root `.dockerignore`,
      `release-images.yml`, `.github/actions/setup-buildx/` and `.github/scripts/app_version.py`.
 
-   A base that is missing, all-zero or not an ancestor of the pushed commit rebuilds all three;
-2. a range containing a **release commit** (a new dated CHANGELOG section) rebuilds all three;
+   The Keycloak image `basetool-keycloak` (REQ-OPS-070) is the fourth image of the plan. Its
+   `runtime` target copies nothing from the build context — the self-test walks the target's stage
+   graph and asserts it — so no source file of the repository is its input: it rebuilds only when
+   `docker/keycloak-server/Dockerfile` (the distribution, JRE and UBI digests) or the pipeline
+   (`release-images.yml`, `.github/actions/setup-buildx/`) changes, and an input shared by the app
+   images alone leaves it re-tagged.
+
+   A base that is missing, all-zero or not an ancestor of the pushed commit rebuilds every image;
+2. a range containing a **release commit** (a new dated CHANGELOG section) rebuilds every image;
 3. each image the script would re-tag must, **on its own**, resolve under `:sha-<short>` of the
    **reuse base** — the newest first-parent ancestor from `github.event.before` (at most 20 commits
-   back) whose three images all exist, so a skipped, cancelled or failed predecessor run does not force
+   back) whose four images all exist, so a skipped, cancelled or failed predecessor run does not force
    a full build; the diff of steps 1–2 is taken against that base; no base within the bound is a full
    build — carry both architectures, cosign-verify against this workflow's identity pinned to
    `refs/heads/main` (the tag path's gates 3–5), and have been **built within the last 7 days**
@@ -1666,10 +1693,10 @@ Decided by `image_reuse_plan.py --skip-check`.
 
 `plan` emits the re-tagged modules, their verified digests and a `build` matrix of only the images to
 build; each `build` cell scans the image it pushed; `merge` assembles the built ones, re-tags the others and signs
-all three. A failed build cell stops `merge` for **all three**, so a commit's `:sha-<short>` exists for
+all four. A failed build cell stops `merge` for **all four**, so a commit's `:sha-<short>` exists for
 every image or for none — which the next push's lookup relies on.
 
-**The three images of one `main` tag need not share a build.** A re-tagged image's
+**The four images of one `main` tag need not share a build.** A re-tagged image's
 `org.opencontainers.image.revision` label, buildx provenance and — for the frontend — version chip name
 the commit that **built** it, whose bytes are, by step 1, what the tagging commit would have built.
 What reads that, and why it stays correct:
@@ -1703,8 +1730,12 @@ produced artifact.
 **Acceptance**
 
 - [ ] A `plan` job decides build-vs-reuse per image before any build job starts; on a tag push it
-  re-tags all three only when all five gates above pass for all three, and every other outcome
-  yields a full build (a failed `plan` tags nothing).
+  re-tags the four images only when all five gates above pass for each of them, and every other
+  outcome yields a full build (a failed `plan` tags nothing).
+- [ ] A `main` push that changes neither `docker/keycloak-server/Dockerfile` nor the pipeline
+  re-tags `basetool-keycloak` (subject to step 3), whatever application input it changes;
+  `image_reuse_plan.py --selftest` asserts that the `runtime` target of the Keycloak Dockerfile
+  copies nothing from the build context.
 - [ ] A re-tagged image's `merge` cell re-tags the digest `plan` **verified** (no second resolution
   between check and use) and signs it; `build`, and with it the scan, runs only for the images being
   built.
@@ -1767,9 +1798,10 @@ Two properties are **identical** to the production path and must stay that way:
    `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` (REQ-OPS-015). An image built off an arbitrary feature
    branch is not promotable to testing either. A rehearsal that accepts weaker provenance is a
    rehearsal of something else.
-2. **Lock-step.** The three app images, `basetool-config` and `basetool-keycloak-spi` move
-   together with `fail-fast: true`, so compose, provider JAR and images never skew. The five
-   digests are resolved once and must be one release (REQ-OPS-036) before any `:testing` tag moves.
+2. **Lock-step.** The three app images, the Keycloak image, `basetool-config` and
+   `basetool-keycloak-spi` move together with `fail-fast: true`, so compose, provider JAR and images
+   never skew. The six digests are resolved once and must be one release (REQ-OPS-036) before any
+   `:testing` tag moves.
 
 Exactly one property differs, deliberately: the `approve` job binds the `testing` environment
 **without a required reviewer**. On `production` the reviewer separates "may fire a workflow"
@@ -1899,7 +1931,7 @@ for why the missing-probe half is not redundant.
 - [ ] An unreadable or unknown revision leaves `:testing` untouched and emits a warning.
 - [ ] It cosign-verifies against the **same** release-images identity regexp as `promote.yml`.
 - [ ] Only its `resolve` job reads the version tag; `verify`, `same-revision` and `promote` take each
-  digest from the `digests` output, and `same-revision` requires the five to be one release before
+  digest from the `digests` output, and `same-revision` requires the six to be one release before
   `promote` re-tags any of them (REQ-OPS-036, `scripts/check-promote-digest-pinning.py`).
 - [ ] The `approve` job declares `environment: testing` on its own single job (not the matrix),
   so one deployment record is minted per run.
@@ -2014,7 +2046,7 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 ### REQ-OPS-024 — A promotion is gated on the promoted digest's vulnerability scan
 
 `promote.yml` scans the digest it is about to promote and **fails on a fixed HIGH/CRITICAL
-finding** in any of the three app images, on either architecture, before the human-approval gate is
+finding** in any of the three app images or the Keycloak image, on either architecture, before the human-approval gate is
 reached. "The digest it is about to promote" is literal: the scan legs read their digest from the
 `resolve` job's output, the same value `verify` checks and `promote` re-tags, never from the tag
 (ADR-0155 Amendment 1). The scan uses settings **identical** to the advisory scan in `release-images.yml`
@@ -2063,8 +2095,10 @@ that is not production — gating it would make the bypass routine and wear it o
 
 **Acceptance**
 
-- [ ] The three app images' runtime stages carry `apk upgrade --no-cache`, because pinning a
-  current base digest is measurably not enough to pass this gate.
+- [ ] The three app images' runtime stages carry `apk upgrade --no-cache`, and the Keycloak image's
+  root is brought up with `dnf upgrade` before its packages are added, because pinning a current
+  base digest is measurably not enough to pass this gate.
+- [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
   `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
   listed digests after they passed — or about ones whose bypass the approval step states.
@@ -2905,17 +2939,13 @@ the result onto the Dependabot branch.
   `TestImages` class (Redis, PostgreSQL) is moved to the digest `docker-compose.yml` pins for the same
   `name:tag`, so `TestImagesTest` stays green on the bump; an image the compose file pins to two
   digests is left alone with a warning.
-- **The Keycloak server Dockerfile follows the compose pin.** The `FROM quay.io/keycloak/keycloak:…`
-  line of `docker/keycloak-server/Dockerfile` (REQ-OPS-070) is moved to the tag and digest
-  `docker-compose.yml` pins, so a Keycloak bump lands in all three pins (compose, Quadlet unit,
-  Dockerfile) on one branch; Dependabot's `docker` entry for that directory ignores the image. A
-  compose file that pins Keycloak zero times, twice or to two digests leaves the Dockerfile alone
-  with a warning.
+- **Keycloak is not a compose bump.** The compose file and the Quadlet unit run the project's
+  `basetool-keycloak` image by the release tag (REQ-OPS-070); the Keycloak distribution is pinned
+  only by the `FROM quay.io/keycloak/keycloak:…` line of `docker/keycloak-server/Dockerfile`, which
+  Dependabot's `docker` entry for that directory bumps. A bump to another minor stays red on
+  `keycloak-version` (REQ-OPS-040) until a human moves the catalog's `keycloak` with it and the SPI
+  is rebuilt and re-tested; a digest bump within the pinned minor is green.
 - **No `pull_request_target` or `workflow_run` trigger** is used for it.
-- **A Keycloak image bump to another minor is not completed automatically.** The follow-up does not
-  touch the version catalog, so `keycloak-version` (REQ-OPS-040) stays red until a human moves the
-  catalog's `keycloak` with it and the SPI is rebuilt and re-tested; a digest bump within the pinned
-  minor completes as above.
 
 **Acceptance**
 
@@ -2926,12 +2956,12 @@ the result onto the Dependabot branch.
 - [ ] A Dependabot branch carrying a human commit or a merge commit is refused with an error naming
   the commit.
 - [x] `dependabot_compose_followup.py --selftest` passes in `repo-lint.yml` (`quadlet-drift`),
-  including the `sync-test-images` and `sync-keycloak-dockerfile` cases and the checks that the real
-  `TestImages`, `docker-compose.yml` and Keycloak server Dockerfile still hold the pins they sync.
+  including the `sync-test-images` cases and the checks that the real `TestImages` and
+  `docker-compose.yml` still hold the pins they sync.
 - [ ] A Redis or PostgreSQL digest bump's `basetool-release[bot]` commit also moves the matching
   `TestImages` constant.
-- [ ] A Keycloak digest bump's `basetool-release[bot]` commit also moves the Keycloak server
-  Dockerfile's `FROM` line, and `keycloak-version` (REQ-OPS-040) is green on the new head.
+- [ ] A Dependabot digest bump of the Keycloak server Dockerfile's `FROM quay.io/keycloak/keycloak`
+  line is green on `keycloak-version` (REQ-OPS-040) without a follow-up commit.
 
 **Enforced by:** `.github/workflows/dependabot-compose.yml` ·
 `.github/scripts/dependabot_compose_followup.py` · `.github/scripts/create_signed_commit.py` ·
@@ -2943,20 +2973,21 @@ definition)
 
 ### REQ-OPS-036 — A deploy only applies one release
 
-`:stable` is moved onto five artifacts (`backend`, `frontend`, `ingest`, `config`, `keycloak-spi`), and
+`:stable` is moved onto six artifacts (`backend`, `frontend`, `ingest`, `keycloak`, `config`,
+`keycloak-spi`), and
 `deploy.sh` resolves each tag separately every tick, so a promotion that is half done, interrupted or
 failed on one artifact would otherwise be deployed as a mixed release. A mixed release is not harmless:
 once an API is re-cut between modules, every call across the seam answers 404. Per-image signatures
 cannot catch it — each image is validly signed.
 
 **A release is what one `release-images.yml` run published.** Every run builds `config` and
-`keycloak-spi` itself and, with per-module reuse (REQ-OPS-021), builds only the app images whose
+`keycloak-spi` itself and, with per-module reuse (REQ-OPS-021), builds only the images whose
 inputs changed and re-tags the others from an earlier `main` build. A re-tagged image keeps the
-`org.opencontainers.image.revision` label of the commit that **built** it, so the five labels of one
-release can name two or three commits, and five equal labels are not the test. The run signs every
+`org.opencontainers.image.revision` label of the commit that **built** it, so the six labels of one
+release can name several commits, and six equal labels are not the test. The run signs every
 digest it tags, re-tagged ones included, and the Fulcio certificate of that keyless signature names
 the run's commit (GitHub Workflow SHA, OID `1.3.6.1.4.1.57264.1.3`), which
-`cosign verify --certificate-github-workflow-sha` checks. **The five artifacts are one release of
+`cosign verify --certificate-github-workflow-sha` checks. **The six artifacts are one release of
 commit C when each is built from C (its revision label) or carries a signature of C's run** under the
 signature gate's identity and issuer (REQ-OPS-015). C is looked for among the set's own labels,
 `config` first, because every run builds `config` itself and its label is the run's commit. A set of
@@ -2967,15 +2998,20 @@ The rule still catches an interrupted promotion: a digest left over from the old
 signature of the newer release's run, unless that run re-tagged the very same digest — and then it is
 the newer release's artifact.
 
-Two gates close it. **`promote.yml`** and **`promote-testing.yml`** resolve the five digests once,
+Two gates close it. **`promote.yml`** and **`promote-testing.yml`** resolve the six digests once,
 verify each signature (cosign, same identity as before) and require one release
 (`.github/actions/verify-one-release`) **before** they move any tag; `promote.yml` then re-tags all
-five in a single job. **`deploy.sh`** refuses a non-`--reapply` target that is not one release —
+six in a single job. A source tag without a `basetool-keycloak` image is not a release these
+workflows can promote. **`deploy.sh`** refuses a non-`--reapply` target that is not one release —
 checked after every digest passed the cosign gate — or whose labels cannot be read. The refusal is
 not recorded as a bad target (no backoff): the next tick retries, and the promotion finishing makes
-it pass. `config` and `keycloak-spi` take part when they resolve; an unresolvable one keeps its
-existing "no change this tick" behaviour, and when neither resolves the candidates are the app
-images' labels. Break-glass: `BASETOOL_REQUIRE_ONE_RELEASE=false`, announced in the log.
+it pass. `config`, `keycloak-spi` and `keycloak` take part when they resolve; an unresolvable
+`config` or `keycloak-spi` keeps its existing "no change this tick" behaviour, an unresolvable
+`keycloak` leaves Keycloak on its unit's own image unless that unit names `basetool-keycloak`
+(REQ-OPS-070), and when neither `config` nor `keycloak-spi` resolves the candidates are the app
+images' labels. The deployed-release record `last-deployed.digests` carries the Keycloak digest as
+its sixth field when the target has one. Break-glass: `BASETOOL_REQUIRE_ONE_RELEASE=false`,
+announced in the log.
 
 The host makes one `cosign verify` per artifact whose label differs from the candidate, without a
 retry: the same digest passed the signature gate seconds earlier, and a transient failure reads as
@@ -2983,7 +3019,7 @@ retry: the same digest passed the signature gate seconds earlier, and a transien
 have no next tick. With `BASETOOL_COSIGN_VERIFY=false` the host cannot look a signature up, so only a
 set built from one commit is one release; a partially rebuilt set is waited out and then refused.
 
-The single `promote` job still moves the five tags one after another, so a tick can land inside
+The single `promote` job still moves the six tags one after another, so a tick can land inside
 that window (about 30 s per promotion). Labels that **differ** are therefore first waited out as a
 promotion in progress: the tick applies nothing, exits 0 and stamps no failure, and
 `mixed-release.since` in the state directory records when that set of digests was first seen,
@@ -2996,9 +3032,9 @@ never waited out. One release removes the record.
 **Acceptance**
 
 - [ ] `promote.yml` and `promote-testing.yml` re-tag nothing before every artifact verified and the
-  five are one release, and verify, compare and re-tag the digests their `resolve` job published,
+  six are one release, and verify, compare and re-tag the digests their `resolve` job published,
   not the tag.
-- [ ] One release means a commit C among the five revision labels such that each artifact is built
+- [ ] One release means a commit C among the six revision labels such that each artifact is built
   from C or carries a release-images signature (the REQ-OPS-015 identity) whose GitHub Workflow SHA
   is C. A set of full builds passes without a signature lookup, the `:sha-<short>` set of a run that
   re-tagged earlier builds passes, and a set holding a digest C's run did not tag is refused.
@@ -3098,6 +3134,10 @@ what it guards:
   methods and controllers of beans under `de.greluc.krt.profit.basetool`, and the
   `SecurityFilterChain` beans, and asserts today's exact numbers (`test-support`'s `ContextShape`).
   A module that leaves the component scan changes a count.
+- **NullAway covers the backend by its root package.** The `basetool { nullAwayPackages }` of
+  `backend/build.gradle.kts` holds `de.greluc.krt.profit.basetool.backend` alone. NullAway reads an
+  annotated package as a prefix, so every package below the root, a module package added later
+  included, is checked from its first commit, and there is no list to keep in step (ADR-0237).
 
 **Acceptance**
 
@@ -3108,11 +3148,14 @@ what it guards:
   renamed one, and reports a stale list entry; the real pairing holds at least 267 mirrors.
 - [x] `ContextShape` counts a fixture context exactly (a repeated schedule once) and only inside its
   package prefix.
+- [x] A planted `return null` from a method without `@Nullable` in a `supply` class, a module the
+  former package list missed, fails `:backend:compileJava`.
 
 **Enforced by:** `scripts/check-gradle-input-paths.py` (`repo-lint.yml`) ·
 `frontend/…/i18n/I18nDictionaryCoverageTest` · `frontend/…/template/TemplateCommentHygieneTest` ·
 `frontend/…/DtoMirrorConsistencyTest` · `*/…/architecture/ContextShapeTest` ·
-`test-support/…/context/ContextShape` · **Related:** REQ-OPS-037
+`test-support/…/context/ContextShape` · `backend/build.gradle.kts` (`basetool { nullAwayPackages }`)
+· `build-logic/…/basetool.errorprone-conventions.gradle.kts` · **Related:** REQ-OPS-037
 
 ### REQ-OPS-039 — The build sets the test profile once; no test repeats it
 
@@ -3160,20 +3203,22 @@ properties, not by the profile; sharing them is REQ-OPS-041.
 ### REQ-OPS-040 — The provider JAR is checked against the Keycloak that loads it
 
 `keycloak-spi` compiles against Keycloak's private SPIs at the catalog's `keycloak` version
-(`gradle/libs.versions.toml`) and is loaded by the image the stack pins as
-`quay.io/keycloak/keycloak:<tag>@sha256:…` in `docker-compose.yml`, `quadlet/systemd/keycloak.container`
-and `docker/keycloak-server/Dockerfile` (REQ-OPS-070). Nothing else ties the two, and a provider that compiles
+(`gradle/libs.versions.toml`) and is loaded by the Keycloak distribution that
+`docker/keycloak-server/Dockerfile` pins as `quay.io/keycloak/keycloak:<tag>@sha256:…` and builds
+into the project's `basetool-keycloak` image (REQ-OPS-070), which `docker-compose.yml` and
+`quadlet/systemd/keycloak.container` run. Nothing else ties the two, and a provider that compiles
 but is not registered fails only at login, so both are checked at build time.
 
-- **One Keycloak line.** `scripts/check-keycloak-version.py` fails when an image tag differs from the
-  catalog version in major and minor (the repository pins a minor tag, `26.8`) or, for a tag pinned to
-  a patch, in any part; when a tag is neither form; when one of the three runtime pins disappears; and
-  when the pins disagree with each other in tag or digest. Documentation, CHANGELOGs, shell
+- **One Keycloak line.** `scripts/check-keycloak-version.py` fails when the distribution's tag
+  differs from the catalog version in major and minor (the repository pins a minor tag, `26.8`) or,
+  for a tag pinned to a patch, in any part; when a tag is neither form; when the Dockerfile's pin
+  disappears or a second pin names another digest; and when the compose file or the unit runs
+  anything but the project's `basetool-keycloak` image. Documentation, CHANGELOGs, shell
   self-tests and the licence notice list `frontend/oss-bundled-components.json` are not pins; that
-  list names the image by its tag, and `OssBundledComponentsTest` holds the tag to the sandbox
-  Dockerfile's `FROM` (REQ-UI-021). A Dependabot bump of the image to another minor therefore stays red until
-  the catalog moves with it and the SPI is rebuilt and re-tested against it; a digest bump within the
-  minor passes once all three pins carry it, which the compose follow-up (REQ-OPS-035) arranges.
+  list names the image by its tag, and `OssBundledComponentsTest` holds the tag to the
+  Dockerfile's `FROM` (REQ-UI-021). A Dependabot bump of the distribution to another minor therefore
+  stays red until the catalog moves with it and the SPI is rebuilt and re-tested against it; a digest
+  bump within the minor passes.
 - **Every registration loads.** `ServiceRegistrationsTest` reads the six files under
   `keycloak-spi/src/main/resources/META-INF/services/` and fails when a file is missing or
   unexpected, an entry does not resolve, does not implement the SPI interface it is registered for,
@@ -4526,8 +4571,9 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   stays on the Java 25 LTS that Keycloak supports; the applications run Java 27 (ADR-0398).
 - **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
   only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
-  from the pinned UBI 10 image into the micro root. The image carries no package manager and no
-  download tool (`microdnf`, `dnf`, `yum`, `rpm`, `curl`, `wget`, `openssl`).
+  from the pinned UBI 10 image into the micro root after that root is upgraded to the UBI 10
+  repositories' current packages. The image carries no package manager and no download tool
+  (`microdnf`, `dnf`, `yum`, `rpm`, `curl`, `wget`, `openssl`).
 - **It runs like the official image**: user `1000` with group `0`, `/opt/keycloak` with upstream's
   owners and modes, `LANG=en_US.UTF-8`, `KC_RUN_IN_CONTAINER=true` (so `kc.sh` sizes the heap from
   the container's limit), entrypoint `/opt/keycloak/bin/kc.sh` and ports 8080, 8443 and 9000. The
@@ -4542,9 +4588,22 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   client that offers that group alone on its HTTPS and its management port, or does not fall back
   to X25519 for a client without it. `keycloak-image.yml` runs it on `linux/amd64` and `linux/arm64`
   for every change to the Dockerfile, the check or its TLS material.
-- **Dependabot proposes the base updates** of that directory: digest and patch updates of the
-  Temurin, UBI 10 and UBI 10 Micro pins, but no Temurin major. The Keycloak pin follows the compose
-  file (REQ-OPS-035).
+- **Dependabot proposes the base updates** of that directory: digest and version updates of the
+  Keycloak distribution (a new minor waits for the catalog, REQ-OPS-040), digest and patch updates
+  of the Temurin, UBI 10 and UBI 10 Micro pins, but no Temurin major.
+- **It is a release artifact.** `release-images.yml` builds the `runtime` target as
+  `ghcr.io/<namespace>/basetool-keycloak` for `linux/amd64` and `linux/arm64`, labels it with the
+  Keycloak line it carries (`de.greluc.krt.profit.basetool.keycloak.line`), scans and signs it, and
+  rebuilds it only when its own inputs change, on a release commit or after 7 days (REQ-OPS-021).
+  `promote.yml` and `promote-testing.yml` move it with the other five artifacts of one release
+  (REQ-OPS-036), and `promote.yml` gates it on its scan (REQ-OPS-024).
+- **The host runs it by digest.** `docker-compose.yml` and `quadlet/systemd/keycloak.container`
+  name `basetool-keycloak` by the release tag; `deploy.sh` resolves the target's Keycloak digest,
+  verifies its signature, pins the unit to it like the app images and rolls the pin back with them.
+  It refuses a unit that names `basetool-keycloak` when the target has no resolvable Keycloak image,
+  so the tag is never pulled unverified, and gates a change of the Keycloak line (REQ-OPS-006).
+- **The weekly runtime-image scan covers it**: `vulnerability-scan.yml` scans the `:stable` the
+  Keycloak unit names, once it has been published.
 
 **Acceptance**
 
@@ -4558,9 +4617,19 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 - [ ] The E2E suite passes on the `sandbox` target.
 - [ ] `release-images.yml` publishes and signs the image, and the production Keycloak service runs
   it from the compose file and the Quadlet unit.
+- [x] `deploy.sh` verifies, pins, pulls and rolls back the Keycloak image with the app images,
+  records it as the sixth field of `last-deployed.digests`, refuses a unit naming it without a
+  resolvable target image, and gates a change of its Keycloak line. *`scripts/deploy.test.sh`
+  (`scenario_keycloak_*`).*
+- [x] `check-keycloak-version.py` fails when the compose file or the unit runs anything but
+  `basetool-keycloak`. *`--selftest`, rule E.*
 
 **Enforced by:** `docker/keycloak-server/Dockerfile` · `scripts/check-keycloak-image.sh`
 (`.github/workflows/keycloak-image.yml`) · `.github/dependabot.yml` (`/docker/keycloak-server`) ·
+`.github/workflows/release-images.yml` · `.github/workflows/promote.yml` ·
+`.github/workflows/promote-testing.yml` · `scripts/deploy.sh` · `scripts/check-keycloak-version.py`
+(`keycloak-version`) · `.github/workflows/vulnerability-scan.yml` · **Runbook:**
+`docs/deployment.md` → *Stateful-infra upgrades* ·
 **Decision:** [ADR-0443](../adr/0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) ·
 **Related:** REQ-SEC-093, REQ-OPS-035, REQ-OPS-040, REQ-UI-021, REQ-XCH-029
 

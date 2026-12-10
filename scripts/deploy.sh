@@ -307,8 +307,8 @@ release_parts() {
   local config=no jar=no
   [[ "${CONFIG_CHANGED}" == "true" ]] && config=yes
   [[ "${KEYCLOAK_SPI_CHANGED}" == "true" ]] && jar=yes
-  printf 'app images [%s] · unit definitions [%s] · retired units [%s] · config bundle: %s · provider JAR: %s' \
-    "${APP_IMAGES_CHANGED:-none}" "${UNITS_REDEFINED:-none}" "${UNITS_RETIRED:-none}" "${config}" "${jar}"
+  printf 'images [%s] · unit definitions [%s] · retired units [%s] · config bundle: %s · provider JAR: %s' \
+    "${IMAGES_CHANGED:-none}" "${UNITS_REDEFINED:-none}" "${UNITS_RETIRED:-none}" "${config}" "${jar}"
 }
 
 log_retire_failure() {
@@ -317,8 +317,9 @@ log_retire_failure() {
 }
 
 explain_gate_failure() {
-  local first="${RT_FAILED_SERVICES%% *}" img=no kc_redefined=false
+  local first="${RT_FAILED_SERVICES%% *}" img=no kc_redefined=false kc_image=false
   case " ${UNITS_REDEFINED} " in *" keycloak "*) kc_redefined=true ;; esac
+  case " ${IMAGES_CHANGED} " in *" keycloak "*) kc_image=true ;; esac
   if log_retire_failure; then
     log "health gate: this release changed: $(release_parts)"
     return 0
@@ -330,8 +331,12 @@ explain_gate_failure() {
     return 0
   fi
   if [[ "${first}" == "keycloak" ]]; then
-    if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" && "${kc_redefined}" != "true" ]]; then
-      if [[ -z "${APP_IMAGES_CHANGED}${UNITS_REDEFINED}" && "${CONFIG_CHANGED}" != "true" ]]; then
+    if [[ "${kc_image}" == "true" && "${KEYCLOAK_SPI_CHANGED}" == "true" ]]; then
+      log "health gate: KEYCLOAK did not come up; this release changed both its image and its provider JAR — either can be the cause"
+    elif [[ "${kc_image}" == "true" ]]; then
+      log "health gate: KEYCLOAK did not come up on its new image; its provider JAR did not change in this release"
+    elif [[ "${KEYCLOAK_SPI_CHANGED}" == "true" && "${kc_redefined}" != "true" ]]; then
+      if [[ -z "${IMAGES_CHANGED}${UNITS_REDEFINED}" && "${CONFIG_CHANGED}" != "true" ]]; then
         log "health gate: KEYCLOAK did not come up, and the provider JAR is the ONLY change in this release — the JAR is the cause"
       else
         log "health gate: KEYCLOAK did not come up, and the provider JAR is the only part of this release that changed keycloak — the JAR is the likely cause; what failed after keycloak requires it"
@@ -344,16 +349,35 @@ explain_gate_failure() {
     return 0
   fi
   if [[ "${first}" == "backend-migrate" ]]; then
-    case " ${APP_IMAGES_CHANGED} " in *" backend "*) img=yes ;; esac
+    case " ${IMAGES_CHANGED} " in *" backend "*) img=yes ;; esac
     log "health gate: the migration step backend-migrate failed, so the backend never started (the backend image changed: ${img}); its journal names the failing migration (CONTAINER_NAME=backend-migrate)"
     return 0
   fi
-  case " ${APP_IMAGES_CHANGED} " in *" ${first} "*) img=yes ;; esac
+  case " ${IMAGES_CHANGED} " in *" ${first} "*) img=yes ;; esac
   if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" && " ${RT_FAILED_SERVICES} " != *" keycloak "* ]]; then
     log "health gate: keycloak is up on the new provider JAR; the first unit that did not come up is ${first} (its image changed: ${img}). A new app image and a new JAR fail the same gate, so this cannot tell which of them it was (ADR-0213) — both are rolled back"
   else
     log "health gate: the first unit that did not come up is ${first} (its image changed: ${img})"
   fi
+}
+
+# Refuses an operator-gated stateful-infra upgrade (REQ-OPS-006): the first tick for a target says
+# why and exits 3, every later tick for the same target skips quietly, and --force applies it.
+block_stateful_infra_upgrade() {
+  local what="$1" old="$2" new="$3"
+  PRE_GATE_GUARD=false
+  rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
+  if [[ -f "${CONFIG_BLOCKED_FILE}" ]] && grep -qFx "${EXPECTED_MARKER}" "${CONFIG_BLOCKED_FILE}"; then
+    log "stateful-infra upgrade still operator-gated for this target; skipping tick (run the manual upgrade then --force)"
+    exit 0
+  fi
+  echo "${EXPECTED_MARKER}" >"${CONFIG_BLOCKED_FILE}"
+  log "CARVE-OUT: ${what} changed — refusing to auto-apply a stateful-infra upgrade"
+  log "  old: ${old}"
+  log "  new: ${new}"
+  log "  perform the documented manual upgrade (docs/deployment.md → Stateful-infra upgrades), then: deploy.sh --force"
+  write_deploy_metric blocked
+  exit 3
 }
 
 DEPLOY_STEP=""
@@ -365,7 +389,7 @@ KEYCLOAK_SPI_TOUCHED=false
 KEYCLOAK_SPI_HAD_PREVIOUS=false
 UNITS_REDEFINED=""
 UNITS_RETIRED=""
-APP_IMAGES_CHANGED=""
+IMAGES_CHANGED=""
 
 REAPPLY=false
 
@@ -409,6 +433,7 @@ on_pre_gate_exit() {
       rt_pin_clear backend-migrate
       rt_pin_clear frontend
       rt_pin_clear ingest
+      rt_pin_clear keycloak
       log "digest pin written by this run removed (there was none before it)"
     else
       log "WARNING: could not restore the previous digest pin from ${PIN_FILE_PREVIOUS}"
@@ -435,15 +460,15 @@ if ! flock -n 200; then
   exit 0
 fi
 
-REAPPLY_BACKEND="" REAPPLY_FRONTEND="" REAPPLY_INGEST="" REAPPLY_CONFIG="" REAPPLY_KCSPI=""
+REAPPLY_BACKEND="" REAPPLY_FRONTEND="" REAPPLY_INGEST="" REAPPLY_CONFIG="" REAPPLY_KCSPI="" REAPPLY_KEYCLOAK=""
 if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
   if [[ ! -s "${LAST_DEPLOYED_FILE}" ]]; then
     fail "--reapply: no deployed release on this host — ${LAST_DEPLOYED_FILE} is missing or empty, so there is nothing to re-apply. Deploy a release instead: deploy.sh (or deploy.sh --tag <ref>)"
   fi
   reapply_extra=""
-  IFS='|' read -r REAPPLY_BACKEND REAPPLY_FRONTEND REAPPLY_INGEST REAPPLY_CONFIG REAPPLY_KCSPI reapply_extra \
+  IFS='|' read -r REAPPLY_BACKEND REAPPLY_FRONTEND REAPPLY_INGEST REAPPLY_CONFIG REAPPLY_KCSPI REAPPLY_KEYCLOAK reapply_extra \
     <"${LAST_DEPLOYED_FILE}" || true
-  for reapply_field in REAPPLY_BACKEND REAPPLY_FRONTEND REAPPLY_INGEST REAPPLY_CONFIG REAPPLY_KCSPI; do
+  for reapply_field in REAPPLY_BACKEND REAPPLY_FRONTEND REAPPLY_INGEST REAPPLY_CONFIG REAPPLY_KCSPI REAPPLY_KEYCLOAK; do
     case "${reapply_field}" in
       REAPPLY_BACKEND | REAPPLY_FRONTEND | REAPPLY_INGEST) reapply_optional=false ;;
       *) reapply_optional=true ;;
@@ -455,9 +480,10 @@ if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
       || fail "--reapply: ${LAST_DEPLOYED_FILE} is not a deployed-release record (field ${reapply_field#REAPPLY_} is '${!reapply_field}') — refusing to guess the deployed release"
   done
   [[ -z "${reapply_extra}" ]] \
-    || fail "--reapply: ${LAST_DEPLOYED_FILE} has more than five fields — refusing to guess the deployed release"
+    || fail "--reapply: ${LAST_DEPLOYED_FILE} has more than six fields — refusing to guess the deployed release"
   if [[ -f "${PIN_FILE_CURRENT}" ]]; then
-    for reapply_pair in "backend=${REAPPLY_BACKEND}" "frontend=${REAPPLY_FRONTEND}" "ingest=${REAPPLY_INGEST}"; do
+    for reapply_pair in "backend=${REAPPLY_BACKEND}" "frontend=${REAPPLY_FRONTEND}" "ingest=${REAPPLY_INGEST}" \
+      "keycloak=${REAPPLY_KEYCLOAK}"; do
       reapply_pinned="$(grep -oE "/basetool-${reapply_pair%%=*}@sha256:[0-9a-f]{64}" "${PIN_FILE_CURRENT}" | head -n 1 || true)"
       if [[ -n "${reapply_pinned}" && "${reapply_pinned#*@}" != "${reapply_pair#*=}" ]]; then
         fail "--reapply: ${PIN_FILE_CURRENT} pins ${reapply_pair%%=*} to ${reapply_pinned#*@}, but ${LAST_DEPLOYED_FILE} records ${reapply_pair#*=} — the host disagrees about what is deployed; refusing to guess. Check both, then deploy a release (deploy.sh --tag <ref>)"
@@ -479,6 +505,7 @@ FRONTEND_IMAGE="${REGISTRY}/${NAMESPACE}/basetool-frontend"
 INGEST_IMAGE="${REGISTRY}/${NAMESPACE}/basetool-ingest"
 CONFIG_IMAGE="${REGISTRY}/${NAMESPACE}/basetool-config"
 KEYCLOAK_SPI_IMAGE="${REGISTRY}/${NAMESPACE}/basetool-keycloak-spi"
+KEYCLOAK_IMAGE="${REGISTRY}/${NAMESPACE}/basetool-keycloak"
 
 resolve_digest() {
   rt_resolve_digest "$1"
@@ -491,6 +518,7 @@ if [[ "${REAPPLY_REQUESTED}" == "true" ]]; then
   INGEST_DIGEST="${REAPPLY_INGEST}"
   CONFIG_DIGEST="${REAPPLY_CONFIG}"
   KEYCLOAK_SPI_DIGEST="${REAPPLY_KCSPI}"
+  KEYCLOAK_DIGEST="${REAPPLY_KEYCLOAK}"
 else
   log "resolving ${TARGET_TAG} → digest"
   BACKEND_DIGEST="$(resolve_digest "${BACKEND_IMAGE}:${TARGET_TAG}")" \
@@ -503,6 +531,8 @@ else
   CONFIG_DIGEST="$(resolve_digest "${CONFIG_IMAGE}:${TARGET_TAG}")" || CONFIG_DIGEST=""
 
   KEYCLOAK_SPI_DIGEST="$(resolve_digest "${KEYCLOAK_SPI_IMAGE}:${TARGET_TAG}")" || KEYCLOAK_SPI_DIGEST=""
+
+  KEYCLOAK_DIGEST="$(resolve_digest "${KEYCLOAK_IMAGE}:${TARGET_TAG}")" || KEYCLOAK_DIGEST=""
 fi
 
 log "target backend  ${BACKEND_DIGEST}"
@@ -519,12 +549,18 @@ if [[ -n "${KEYCLOAK_SPI_DIGEST}" ]]; then
 else
   log "target kc-spi   unavailable (${KEYCLOAK_SPI_IMAGE}:${TARGET_TAG} not resolvable) — no provider-JAR change this tick"
 fi
-EXPECTED_MARKER="${BACKEND_DIGEST}|${FRONTEND_DIGEST}|${INGEST_DIGEST}|${CONFIG_DIGEST}|${KEYCLOAK_SPI_DIGEST}"
+if [[ -n "${KEYCLOAK_DIGEST}" ]]; then
+  log "target keycloak ${KEYCLOAK_DIGEST}"
+else
+  log "target keycloak unavailable (${KEYCLOAK_IMAGE}:${TARGET_TAG} not resolvable) — keycloak runs its unit's own image"
+fi
+# The sixth field, the Keycloak image, is present only when the target has one.
+EXPECTED_MARKER="${BACKEND_DIGEST}|${FRONTEND_DIGEST}|${INGEST_DIGEST}|${CONFIG_DIGEST}|${KEYCLOAK_SPI_DIGEST}${KEYCLOAK_DIGEST:+|${KEYCLOAK_DIGEST}}"
 
 LAST_CONFIG_DIGEST=""
 LAST_KEYCLOAK_SPI_DIGEST=""
 if [[ -f "${LAST_DEPLOYED_FILE}" ]]; then
-  IFS='|' read -r _ _ _ LAST_CONFIG_DIGEST LAST_KEYCLOAK_SPI_DIGEST <"${LAST_DEPLOYED_FILE}" || true
+  IFS='|' read -r _ _ _ LAST_CONFIG_DIGEST LAST_KEYCLOAK_SPI_DIGEST _ <"${LAST_DEPLOYED_FILE}" || true
 fi
 CONFIG_CHANGED=false
 if [[ -n "${CONFIG_DIGEST}" ]] && [[ "${CONFIG_DIGEST}" != "${LAST_CONFIG_DIGEST}" ]]; then
@@ -557,17 +593,19 @@ fi
 
 running_stack_drift() {
   local entry svc image digest cids cid state img_id repo_digests img_ok
-  local -a units=()
+  local -a units=() entries=(
+    "backend|${BACKEND_IMAGE}|${BACKEND_DIGEST}"
+    "frontend|${FRONTEND_IMAGE}|${FRONTEND_DIGEST}"
+    "ingest|${INGEST_IMAGE}|${INGEST_DIGEST}"
+  )
+  [[ -z "${KEYCLOAK_DIGEST}" ]] || entries+=("keycloak|${KEYCLOAK_IMAGE}|${KEYCLOAK_DIGEST}")
   shopt -s nullglob
   units=("${RT_UNIT_DIR}"/*.container)
   shopt -u nullglob
   if ((${#units[@]} == 0)); then
     echo "structural quadlet: no unit files in ${RT_UNIT_DIR}"
   fi
-  for entry in \
-    "backend|${BACKEND_IMAGE}|${BACKEND_DIGEST}" \
-    "frontend|${FRONTEND_IMAGE}|${FRONTEND_DIGEST}" \
-    "ingest|${INGEST_IMAGE}|${INGEST_DIGEST}"; do
+  for entry in "${entries[@]}"; do
     IFS='|' read -r svc image digest <<<"${entry}"
     cids="$(rt_service_container_ids "${svc}")" || cids=""
     if [[ -z "${cids}" ]]; then
@@ -682,6 +720,9 @@ if [[ "${CHECK_ONLY}" == "true" ]]; then
   fi
   if [[ -n "${KEYCLOAK_SPI_DIGEST}" ]]; then
     check_only_verify_one "keycloak-spi" "${KEYCLOAK_SPI_IMAGE}@${KEYCLOAK_SPI_DIGEST}" || co_rc=1
+  fi
+  if [[ -n "${KEYCLOAK_DIGEST}" ]]; then
+    check_only_verify_one "keycloak" "${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}" || co_rc=1
   fi
   if [[ "${co_rc}" -eq 0 && "${REAPPLY_REQUESTED}" != "true" && "${REQUIRE_ONE_RELEASE}" == "true" ]]; then
     rev_problem="$(release_revision_problem)" || true
@@ -804,10 +845,21 @@ verify_digest_or_die "frontend" "${FRONTEND_IMAGE}@${FRONTEND_DIGEST}"
 verify_digest_or_die "ingest" "${INGEST_IMAGE}@${INGEST_DIGEST}"
 [[ -n "${CONFIG_DIGEST}" ]] && verify_digest_or_die "config" "${CONFIG_IMAGE}@${CONFIG_DIGEST}"
 [[ -n "${KEYCLOAK_SPI_DIGEST}" ]] && verify_digest_or_die "keycloak-spi" "${KEYCLOAK_SPI_IMAGE}@${KEYCLOAK_SPI_DIGEST}"
+[[ -n "${KEYCLOAK_DIGEST}" ]] && verify_digest_or_die "keycloak" "${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}"
 
 if [[ "${REAPPLY_REQUESTED}" != "true" ]]; then
   assert_one_release_or_die
 fi
+
+KEYCLOAK_LINE_CHANGE="$(keycloak_line_change)"
+if [[ -n "${KEYCLOAK_LINE_CHANGE}" ]]; then
+  if [[ "${FORCE}" != "true" ]]; then
+    block_stateful_infra_upgrade "the Keycloak line of ${KEYCLOAK_IMAGE}" \
+      "${KEYCLOAK_LINE_CHANGE% *}" "${KEYCLOAK_LINE_CHANGE#* }"
+  fi
+  log "Keycloak line upgrade ${KEYCLOAK_LINE_CHANGE% *} → ${KEYCLOAK_LINE_CHANGE#* } forced (--force) — applying the gated change"
+fi
+[[ "${CONFIG_CHANGED}" == "true" ]] || assert_keycloak_image_resolved "${RT_UNIT_DIR}/keycloak.container"
 
 export RT_PIN_FILE="${PIN_FILE_CURRENT}"
 export RT_PIN_FILE_PREVIOUS="${PIN_FILE_PREVIOUS}"
@@ -847,21 +899,8 @@ if [[ "${CONFIG_CHANGED}" == "true" ]]; then
     log "first config bundle on this host — no previous definition to compare, so the stateful-infra gate does not apply"
   elif [[ "${OLD_INFRA}" != "${NEW_INFRA}" ]]; then
     if [[ "${FORCE}" != "true" ]]; then
-      if [[ -f "${CONFIG_BLOCKED_FILE}" ]] && grep -qFx "${EXPECTED_MARKER}" "${CONFIG_BLOCKED_FILE}"; then
-        log "stateful-infra upgrade still operator-gated for this target; skipping tick (run the manual upgrade then --force)"
-        PRE_GATE_GUARD=false
-        rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
-        exit 0
-      fi
-      echo "${EXPECTED_MARKER}" >"${CONFIG_BLOCKED_FILE}"
-      log "CARVE-OUT: postgres/Keycloak image pin changed — refusing to auto-apply a stateful-infra upgrade"
-      log "  old: $(printf '%s' "${OLD_INFRA}" | tr '\n' ' ')"
-      log "  new: $(printf '%s' "${NEW_INFRA}" | tr '\n' ' ')"
-      log "  perform the documented manual upgrade (docs/deployment.md → Stateful-infra upgrades), then: deploy.sh --force"
-      write_deploy_metric blocked
-      PRE_GATE_GUARD=false
-      rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
-      exit 3
+      block_stateful_infra_upgrade "postgres/Keycloak image pin" \
+        "$(printf '%s' "${OLD_INFRA}" | tr '\n' ' ')" "$(printf '%s' "${NEW_INFRA}" | tr '\n' ' ')"
     fi
     log "stateful-infra upgrade forced (--force) — applying the gated change"
   elif [[ "${REAPPLY}" != "true" ]]; then
@@ -870,6 +909,7 @@ if [[ "${CONFIG_CHANGED}" == "true" ]]; then
 
   assert_config_tree_writable "${CONFIG_STAGE_DIR}"
   assert_unit_mount_sources_exist "${CONFIG_STAGE_DIR}"
+  assert_keycloak_image_resolved "${CONFIG_STAGE_DIR}/quadlet/systemd/keycloak.container"
 
   if [[ "${REAPPLY}" == "true" ]]; then
     log "re-applying the deployed release's config — ${CONFIG_PREVIOUS_DIR} keeps the previous release as the rollback anchor"
@@ -896,13 +936,17 @@ fi
 
 UNITS_REDEFINED="${RT_CHANGED_SERVICES}"
 UNITS_RETIRED="${RT_RETIRED_SERVICES}"
-APP_IMAGES_CHANGED=""
-for img_pair in "backend=${BACKEND_IMAGE}@${BACKEND_DIGEST}" \
-  "frontend=${FRONTEND_IMAGE}@${FRONTEND_DIGEST}" \
-  "ingest=${INGEST_IMAGE}@${INGEST_DIGEST}"; do
+RELEASE_IMAGES=(
+  "backend=${BACKEND_IMAGE}@${BACKEND_DIGEST}"
+  "frontend=${FRONTEND_IMAGE}@${FRONTEND_DIGEST}"
+  "ingest=${INGEST_IMAGE}@${INGEST_DIGEST}"
+)
+[[ -z "${KEYCLOAK_DIGEST}" ]] || RELEASE_IMAGES+=("keycloak=${KEYCLOAK_IMAGE}@${KEYCLOAK_DIGEST}")
+IMAGES_CHANGED=""
+for img_pair in "${RELEASE_IMAGES[@]}"; do
   img_bound="$(sed -n 's/^Image=//p' "$(rt_pin_path "${img_pair%%=*}")" 2>/dev/null || true)"
   if [[ "${img_bound}" != "${img_pair#*=}" ]]; then
-    APP_IMAGES_CHANGED="${APP_IMAGES_CHANGED}${APP_IMAGES_CHANGED:+ }${img_pair%%=*}"
+    IMAGES_CHANGED="${IMAGES_CHANGED}${IMAGES_CHANGED:+ }${img_pair%%=*}"
   fi
 done
 unset img_pair img_bound
@@ -916,21 +960,14 @@ else
   rt_pin_save
 fi
 # The migration step runs the backend's image, so it is pinned to the backend's digest.
-rt_pin_apply \
-  "backend=${BACKEND_IMAGE}@${BACKEND_DIGEST}" \
-  "backend-migrate=${BACKEND_IMAGE}@${BACKEND_DIGEST}" \
-  "frontend=${FRONTEND_IMAGE}@${FRONTEND_DIGEST}" \
-  "ingest=${INGEST_IMAGE}@${INGEST_DIGEST}"
+rt_pin_apply "${RELEASE_IMAGES[0]}" "backend-migrate=${BACKEND_IMAGE}@${BACKEND_DIGEST}" "${RELEASE_IMAGES[@]:1}"
 
 DEPLOY_STEP="enter ${COMPOSE_DIR}"
 cd "${COMPOSE_DIR}"
 
 log "pulling images"
 DEPLOY_STEP="pull the release images"
-RT_PIN_FILE="${PIN_FILE_CURRENT}" rt_pull \
-  "backend=${BACKEND_IMAGE}@${BACKEND_DIGEST}" \
-  "frontend=${FRONTEND_IMAGE}@${FRONTEND_DIGEST}" \
-  "ingest=${INGEST_IMAGE}@${INGEST_DIGEST}"
+RT_PIN_FILE="${PIN_FILE_CURRENT}" rt_pull "${RELEASE_IMAGES[@]}"
 
 if [[ "${KEYCLOAK_SPI_CHANGED}" == "true" && -f "${KEYCLOAK_SPI_JAR}" ]] \
   && [[ "$(sha256sum <"${KEYCLOAK_SPI_STAGE_JAR}")" == "$(sha256sum <"${KEYCLOAK_SPI_JAR}")" ]]; then
