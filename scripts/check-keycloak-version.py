@@ -10,7 +10,7 @@ The provider JAR compiles against Keycloak's private SPIs at the catalog's ``key
 is loaded by the Keycloak image the stack pins (REQ-OPS-040).
 
 * **Rule A.** ``gradle/libs.versions.toml`` names ``keycloak`` as ``X.Y.Z``.
-* **Rule B.** Each runtime pin file (compose, Quadlet unit, sandbox Dockerfile) holds a
+* **Rule B.** Each runtime pin file (compose, Quadlet unit, Keycloak server Dockerfile) holds a
   ``quay.io/keycloak/keycloak:<tag>`` reference.
 * **Rule C.** Every such reference in a tracked file outside the documentation and the licence
   notice list agrees with the catalog: a ``X.Y`` tag in major and minor, a ``X.Y.Z`` tag exactly;
@@ -37,7 +37,7 @@ RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 RUNTIME_PINS = (
     "docker-compose.yml",
     "quadlet/systemd/keycloak.container",
-    "docker/sandbox/keycloak/Dockerfile",
+    "docker/keycloak-server/Dockerfile",
 )
 IMAGE = re.compile(
     r"quay\.io/keycloak/keycloak:(?P<tag>[0-9][0-9A-Za-z._-]*)(?:@(?P<digest>sha256:[0-9a-f]{64}))?"
@@ -52,7 +52,7 @@ def is_exempt(name: str) -> bool:
     """Whether a tracked file only talks about the image instead of pinning it.
 
     The licence notice list names the image by its tag; ``OssBundledComponentsTest`` holds that tag
-    to the sandbox Dockerfile's ``FROM`` (REQ-UI-021).
+    to the Keycloak server Dockerfile's ``FROM`` (REQ-UI-021).
     """
     return (
         name in (SELF, LICENCE_NOTICE_LIST)
@@ -147,7 +147,7 @@ def selftest() -> int:
         return {
             "docker-compose.yml": f"  keycloak:\n    image: quay.io/keycloak/keycloak:{tag}@{sha}\n",
             "quadlet/systemd/keycloak.container": f"[Container]\nImage=quay.io/keycloak/keycloak:{tag}@{sha}\n",
-            "docker/sandbox/keycloak/Dockerfile": f"FROM quay.io/keycloak/keycloak:{tag}@{sha} AS base\n",
+            "docker/keycloak-server/Dockerfile": f"FROM quay.io/keycloak/keycloak:{tag}@{sha} AS base\n",
         }
 
     catalog = '[versions]\nkeycloak = "26.8.0"\njunit = "6.1.3"\n'
@@ -156,7 +156,7 @@ def selftest() -> int:
         "clean: exact tag": (pins("26.8.0"), 0),
         "A: catalog key gone": ({CATALOG: '[versions]\njunit = "6.1.3"\n'}, 1),
         "A: catalog version not X.Y.Z": ({CATALOG: '[versions]\nkeycloak = "26.8"\n'}, 1),
-        "B: a runtime pin vanished": ({"docker/sandbox/keycloak/Dockerfile": "FROM scratch\n"}, 1),
+        "B: a runtime pin vanished": ({"docker/keycloak-server/Dockerfile": "FROM scratch\n"}, 1),
         "C: catalog moved to another minor": ({CATALOG: catalog.replace("26.8.0", "26.9.0")}, 3),
         "C: catalog moved to another major": ({CATALOG: catalog.replace("26.8.0", "27.8.0")}, 3),
         "C: catalog patch moves under a minor tag": (
@@ -179,7 +179,7 @@ def selftest() -> int:
         ),
         "D: one pin on another digest": (
             {
-                "docker/sandbox/keycloak/Dockerfile": "FROM quay.io/keycloak/keycloak:26.8@"
+                "docker/keycloak-server/Dockerfile": "FROM quay.io/keycloak/keycloak:26.8@"
                 + other
                 + "\n"
             },

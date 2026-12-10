@@ -2,7 +2,8 @@ services:
   keycloak-dev:
     build:
       context: .
-      dockerfile: docker/sandbox/keycloak/Dockerfile
+      dockerfile: docker/keycloak-server/Dockerfile
+      target: sandbox
       labels:
         org.opencontainers.image.title: basetool-sandbox-keycloak
         org.opencontainers.image.description: Keycloak with the Basetool provider, theme and the sandbox realm; test values only
