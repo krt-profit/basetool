@@ -1,4 +1,4 @@
-FROM quay.io/keycloak/keycloak:26.8@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS dist
+FROM quay.io/keycloak/keycloak:26.8@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43 AS dist
 
 FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:c45dfd851f8f65f3e5841f5113989d9e25402c6c20fa5e983396bea7feff0bdb AS jre
 
