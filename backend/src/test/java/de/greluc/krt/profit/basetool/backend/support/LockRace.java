@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +34,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import org.awaitility.Awaitility;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -209,22 +209,22 @@ public final class LockRace implements AutoCloseable {
 
   /**
    * Starts work on a worker thread and returns once one more session of the database waits for a
-   * lock than before.
+   * lock than before; fails the test when the work ends first or no session waits within the step
+   * timeout.
    *
    * @param caller the member the work runs as, or {@code null} for none
    * @param work the work, which opens its own transaction
    * @param <T> the work's result
    * @return the pending result
-   * @throws InterruptedException when the probe is interrupted
    */
-  public <T> @NotNull Future<T> startWaiting(@Nullable Caller caller, @NotNull Supplier<T> work)
-      throws InterruptedException {
+  public <T> @NotNull Future<T> startWaiting(@Nullable Caller caller, @NotNull Supplier<T> work) {
     int waitingBefore = lockWaiters();
     Future<T> result = submit(caller, work);
-    Instant deadline = Instant.now().plus(STEP_TIMEOUT);
-    while (lockWaiters() <= waitingBefore && !result.isDone() && Instant.now().isBefore(deadline)) {
-      Thread.sleep(PROBE_INTERVAL);
-    }
+    Awaitility.await("the second transaction waits for a lock")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(PROBE_INTERVAL)
+        .atMost(STEP_TIMEOUT)
+        .until(() -> lockWaiters() > waitingBefore || result.isDone());
     assertThat(result.isDone()).as("the second transaction ended without waiting").isFalse();
     assertThat(lockWaiters())
         .as("the second transaction waits for a lock")

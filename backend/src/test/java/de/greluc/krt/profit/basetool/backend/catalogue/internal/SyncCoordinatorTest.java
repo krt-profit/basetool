@@ -19,11 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -35,6 +39,10 @@ class SyncCoordinatorTest {
 
   /** A generous wait so the "blocked tick waits then runs" path never trips the timeout. */
   private static final long GENEROUS_WAIT_MS = 5_000;
+
+  /** The thread states of a sync that is parked on the gate rather than running its task. */
+  private static final Set<Thread.State> BLOCKED_STATES =
+      EnumSet.of(Thread.State.WAITING, Thread.State.TIMED_WAITING, Thread.State.BLOCKED);
 
   @Test
   void runExclusively_runsTask_andReturnsTrue_whenGateIsFree() {
@@ -107,7 +115,10 @@ class SyncCoordinatorTest {
             () -> coordinator.runExclusively("SC Wiki", () -> secondRan.set(true)), "gate-waiter");
     waiter.start();
 
-    Thread.sleep(200);
+    await("the waiting sync blocks on the held gate")
+        .pollInterval(Duration.ofMillis(10))
+        .atMost(Duration.ofSeconds(5))
+        .until(() -> BLOCKED_STATES.contains(waiter.getState()));
     assertFalse(secondRan.get(), "the waiting sync must not run while the gate is held");
     assertTrue(waiter.isAlive(), "the waiting sync must still be queued, not dropped");
 

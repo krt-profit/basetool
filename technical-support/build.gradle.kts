@@ -14,6 +14,7 @@ dependencies {
   testImplementation(libs.junit.jupiter)
   testImplementation("org.springframework.data:spring-data-redis")
   testImplementation("org.assertj:assertj-core")
+  testImplementation("org.awaitility:awaitility")
   testImplementation("org.mockito:mockito-core")
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

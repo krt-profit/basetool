@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.MetricNames;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -103,7 +105,7 @@ class LiveSyncPresenceServiceTest {
     service.touch(topicA, "details", "user-1", "Alice");
     Instant beforeSecond = service.get(topicA, "details", "user-1").lastHeartbeat();
 
-    sleepTinyBit();
+    awaitClockPast(beforeSecond);
 
     boolean secondSighting = service.touch(topicA, "details", "user-1", "Alice");
 
@@ -344,11 +346,16 @@ class LiveSyncPresenceServiceTest {
     return gauge == null ? 0.0d : gauge.value();
   }
 
-  private static void sleepTinyBit() {
-    try {
-      Thread.sleep(2);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
+  /**
+   * Waits until the wall clock the service stamps heartbeats with has moved past the given instant.
+   *
+   * @param instant the instant the clock must pass
+   */
+  private static void awaitClockPast(Instant instant) {
+    await("the clock passes " + instant)
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(1))
+        .atMost(Duration.ofSeconds(1))
+        .until(() -> Instant.now().isAfter(instant));
   }
 }

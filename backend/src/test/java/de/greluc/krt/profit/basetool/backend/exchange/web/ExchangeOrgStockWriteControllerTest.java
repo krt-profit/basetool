@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures.persistedProfitArea;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -51,6 +52,7 @@ import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -2183,26 +2185,24 @@ class ExchangeOrgStockWriteControllerTest {
   }
 
   /**
-   * Waits briefly for a member's notifications, which are written after the write commits.
+   * Waits up to five seconds for a member's notifications, which are written after the write
+   * commits, and fails the test when none arrives.
    *
    * @param recipient the member
-   * @return their notifications
-   * @throws InterruptedException if the wait is interrupted
+   * @return their notifications, at least one
    */
-  private long notificationsOf(@NotNull UUID recipient) throws InterruptedException {
-    long count = 0;
-    for (int attempt = 0; attempt < 50 && count == 0; attempt++) {
-      Long found =
-          jdbc.queryForObject(
-              "SELECT count(*) FROM notification WHERE recipient_user_id = ?",
-              Long.class,
-              recipient);
-      count = found == null ? 0 : found;
-      if (count == 0) {
-        Thread.sleep(100);
-      }
-    }
-    return count;
+  private long notificationsOf(@NotNull UUID recipient) {
+    return await("notifications of " + recipient)
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(100))
+        .atMost(Duration.ofSeconds(5))
+        .until(
+            () ->
+                jdbc.queryForObject(
+                    "SELECT count(*) FROM notification WHERE recipient_user_id = ?",
+                    Long.class,
+                    recipient),
+            count -> count != null && count > 0);
   }
 
   /**

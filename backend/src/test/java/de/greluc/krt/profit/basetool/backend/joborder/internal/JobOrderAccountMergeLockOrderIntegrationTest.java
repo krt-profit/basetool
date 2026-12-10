@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.joborder.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -107,23 +109,19 @@ class JobOrderAccountMergeLockOrderIntegrationTest {
 
   /**
    * Waits until a session waits for an advisory lock, which is where the merge stops while the
-   * writer holds the identity lock.
-   *
-   * @throws InterruptedException when the test thread is interrupted
+   * writer holds the identity lock, and fails the test when none does in time.
    */
-  private void awaitAnAdvisoryLockWaiter() throws InterruptedException {
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
-    while (System.nanoTime() < deadline) {
-      Integer waiting =
-          jdbc.queryForObject(
-              "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
-              Integer.class);
-      if (waiting != null && waiting > 0) {
-        return;
-      }
-      Thread.sleep(POLL_MILLIS);
-    }
-    throw new AssertionError("The merge never waited for the identity lock");
+  private void awaitAnAdvisoryLockWaiter() {
+    await("The merge never waited for the identity lock")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(POLL_MILLIS))
+        .atMost(Duration.ofSeconds(TIMEOUT_SECONDS))
+        .until(
+            () ->
+                jdbc.queryForObject(
+                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+                    Integer.class),
+            waiting -> waiting != null && waiting > 0);
   }
 
   /**

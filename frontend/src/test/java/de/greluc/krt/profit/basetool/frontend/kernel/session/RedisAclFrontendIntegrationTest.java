@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
+import de.greluc.krt.profit.basetool.testsupport.redis.RedisSubscriptions;
+import io.lettuce.core.RedisURI;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -194,7 +196,11 @@ class RedisAclFrontendIntegrationTest {
             new ChannelTopic(repository.getSessionExpiredChannel())));
     listener.addMessageListener(
         repository, new PatternTopic(repository.getSessionCreatedChannelPrefix() + "*"));
-    waitUntilListening(listener);
+    waitUntilListening(
+        SESSION_STORE,
+        SESSION_ADMIN,
+        List.of(repository.getSessionDeletedChannel(), repository.getSessionExpiredChannel()),
+        1);
 
     RedisSession session = repository.createSession();
     session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, "member");
@@ -317,7 +323,11 @@ class RedisAclFrontendIntegrationTest {
         List.of(
             new ChannelTopic("basetool:livesync:changed"),
             new ChannelTopic("basetool:livesync:presence")));
-    waitUntilListening(listener);
+    waitUntilListening(
+        SHARED,
+        SHARED_ADMIN,
+        List.of("basetool:livesync:changed", "basetool:livesync:presence"),
+        0);
 
     template.convertAndSend("basetool:livesync:changed", "{}");
     template.convertAndSend("basetool:livesync:presence", "{}");
@@ -713,19 +723,23 @@ class RedisAclFrontendIntegrationTest {
   }
 
   /**
-   * Waits until a listener container's subscriptions are live, failing when they never are.
+   * Waits until the server, asked as its admin user, counts a subscriber on every channel and at
+   * least the given number of pattern subscriptions; fails when that takes longer than five
+   * seconds.
    *
-   * @param container the container
-   * @throws InterruptedException when interrupted while waiting
+   * @param redis the instance the listener container subscribes on
+   * @param adminPassword the variable holding that instance's admin password
+   * @param channels the channels the container subscribed
+   * @param patterns how many patterns the container subscribed
    */
-  private static void waitUntilListening(RedisMessageListenerContainer container)
-      throws InterruptedException {
-    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (!container.isListening() && System.nanoTime() < deadline) {
-      Thread.sleep(50);
-    }
-    assertThat(container.isListening()).as("the subscriptions are live").isTrue();
-    Thread.sleep(200);
+  private static void waitUntilListening(
+      GenericContainer<?> redis, String adminPassword, List<String> channels, long patterns) {
+    RedisSubscriptions.awaitLive(
+        RedisURI.Builder.redis(redis.getHost(), redis.getMappedPort(6379))
+            .withAuthentication(RedisAclTemplate.ADMIN_USER, VALUES.get(adminPassword))
+            .build(),
+        channels,
+        patterns);
   }
 
   /**

@@ -15,6 +15,8 @@ dependencies {
   api("ch.qos.logback:logback-classic")
   api(libs.archunit.core) { exclude(group = "org.slf4j") }
   compileOnly("org.junit.platform:junit-platform-launcher")
+  compileOnly("org.awaitility:awaitility")
+  compileOnly("io.lettuce:lettuce-core")
   compileOnly(libs.testcontainers.junit)
   compileOnly(project(":tls-support"))
   compileOnly("org.springframework.boot:spring-boot-tomcat")
@@ -29,6 +31,7 @@ dependencies {
   testImplementation("jakarta.servlet:jakarta.servlet-api")
   testImplementation(libs.junit.jupiter)
   testImplementation("org.assertj:assertj-core")
+  testImplementation("org.awaitility:awaitility")
   testImplementation("org.mockito:mockito-core")
   testImplementation("org.junit.platform:junit-platform-launcher")
 }

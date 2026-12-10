@@ -3,6 +3,14 @@
 The full test rules, above all the credential rule for tests and local stacks.
 
 - **Every new feature ships with tests.** No exceptions.
+- **A test waits for a condition, never for a fixed time** (REQ-OPS-072). Use Awaitility:
+  `await("<what>").atMost(<bound>).until(<condition>)`, with `pollDelay(Duration.ZERO)` when the
+  condition may already hold; for "nothing happens", `during(<window>)` with a slightly longer
+  `atMost`. Redis subscriptions are live once `RedisSubscriptions.awaitLive` (test-support)
+  returns. `Thread.sleep`, `TimeUnit.*.sleep` and `LockSupport.park*` fail `repo-lint.yml`
+  (`scripts/check-test-sleeps.py`) unless the wait itself is the behaviour under test — a stub that
+  answers after a client timeout, an idle connection, a retry backoff — and its file is listed in
+  `config/test-sleeps.txt` with the count and the reason. The list only shrinks.
 - **Use only throwaway credentials for tests and local verification stacks**, including unit tests,
   integration tests and manually started stacks. Keep production and shared credentials out of
   worktrees, logs, volumes, screenshots and backups. This covers database, SMTP, Keycloak and OIDC

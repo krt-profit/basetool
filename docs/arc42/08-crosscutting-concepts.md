@@ -590,6 +590,12 @@ credential in a test or a local stack** — dedicated test artifacts exist for e
 a stripped realm export). Deliberately publishing a worthless artefact and leaking a real one are
 opposite acts; one is not licence for the other.
 
+**A test waits for a condition, never for a fixed time** (REQ-OPS-072): Awaitility polls with a
+bound, and `RedisSubscriptions.awaitLive` (test-support) asks the Redis server whether a
+subscription is live. `scripts/check-test-sleeps.py` fails `repo-lint.yml` on any other sleep in
+the test sources; a wait that is itself the behaviour under test is listed with its reason in
+`config/test-sleeps.txt`.
+
 **Mutation testing runs weekly for all three applications** (`pitest.yml`: backend, frontend and
 ingest, each with its own job timeout). A job passes only when PIT finished and left a non-empty
 report (`scripts/check-pit-result.sh`). The backend and frontend mutate their `service` package; the

@@ -4666,6 +4666,39 @@ and that the code base is free of fail the build instead (ADR-0444).
 [ADR-0444](../adr/0444-chosen-error-prone-checks-fail-the-build.md) · **Related:** REQ-OPS-038,
 REQ-OPS-046
 
+### REQ-OPS-072 — Tests wait for conditions, not for a fixed time
+
+**Status:** Accepted
+
+A test that sleeps guesses how long the code under test needs: on a loaded runner the guess is too
+short and the test flakes, on an idle one it wastes the time. On 2026-12-10 the test sources held
+46 fixed-time waits in 36 files and nothing stopped the next one.
+
+- **A test waits through Awaitility** for the condition it needs, with a bound and an alias that
+  names what it waits for; "nothing happens" is a `during` window. Redis subscriptions are live
+  once `RedisSubscriptions.awaitLive` (test-support) sees them on the server.
+- **A fixed-time wait fails `repo-lint.yml`.** `scripts/check-test-sleeps.py` scans every tracked
+  Java file under `src/test` and `src/e2e` and the `test-support` library for `Thread.sleep`,
+  `TimeUnit.*.sleep`, a statically imported unit's `sleep` and `LockSupport.park*`, with comments
+  and string literals blanked.
+- **A wait that is the behaviour under test is listed** in `config/test-sleeps.txt`: the file, the
+  number of waits it may hold and the reason. The list only shrinks: more waits than listed, fewer,
+  a file that is gone, a line without a reason or a count below one all fail.
+- **The scan fails instead of going quiet** when it finds fewer than 2,500 test sources
+  (REQ-OPS-038).
+
+**Acceptance**
+
+- [x] The self-test proves every failure mode: each wait form, a static import, a wait inside a
+  comment or string that does not count, a count above and below the listed one, a stale line, a
+  duplicate, a missing reason and the selection floor.
+- [x] 34 waits in 25 files are conditions through Awaitility; 12 waits in 11 files are listed with
+  their reason, and the check passes on the repository.
+- [ ] The converted tests pass in CI on the pull request.
+
+**Enforced by:** `scripts/check-test-sleeps.py` (`repo-lint.yml`, `Repository gates` →
+`test-sleeps / …`) · `config/test-sleeps.txt` · **Related:** REQ-OPS-038
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not
