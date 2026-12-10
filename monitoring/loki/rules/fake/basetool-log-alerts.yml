@@ -139,6 +139,15 @@ groups:
           summary: "Edge rate limiter engaged"
           description: "The edge access log shows a sustained 429 rate — the per-IP limiter (or the backend rate limiter) is rejecting a flood. Check source IPs in the edge stream."
 
+      - alert: EdgePostQuantumKeyExchangeAbsent
+        expr: '(sum(count_over_time({app="edge"} |~ "\" [0-9]{3} [0-9]+ \"" |~ " [0-9A-Za-z]+$" !~ "MLKEM[0-9]+$" [30m])) > 10) unless (sum(count_over_time({app="edge"} |~ "\" [0-9]{3} [0-9]+ \"" |~ " [0-9A-Za-z]*MLKEM[0-9]+$" [30m])) > 0)'
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The edge negotiates no post-quantum key exchange"
+          description: "For 30 minutes the edge served TLS requests over classical key exchanges only, and none over a hybrid post-quantum group (X25519MLKEM768). The blackbox probes offer that group on every request, so the edge has stopped offering it: an ssl_ecdh_curve in docker/edge, an edge image whose OpenSSL lacks ML-KEM, or a $ssl_curve that is no longer the last field of the krt_no_query format (REQ-SEC-093, REQ-OBS-012). If `openssl s_client -groups X25519MLKEM768` still completes against the edge, the probes stopped offering the group: compare the blackbox exporter's version."
+
       - alert: AcmeRenewalFailing
         expr: '(sum(count_over_time({app="acme"} |= "acme: run/renew failed" [26h])) > 1) unless (sum(count_over_time({app="acme"} |= "acme: run/renew succeeded" [26h])) > 0)'
         for: 5m

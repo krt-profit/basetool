@@ -1337,7 +1337,11 @@ abuse detection:
   from the request target and the referrer, plus `$host` at the end, so a search term — the admin
   person search sends a name as `?q=` — never reaches the log. `scripts/check-edge-nginx.sh` fails
   when an `access_log` uses another format or the format names `$request`, `$request_uri`, `$args`,
-  `$query_string` or `$http_referer`.
+  `$query_string` or `$http_referer`. The last field is the negotiated key-exchange group
+  (`$ssl_curve`: `X25519MLKEM768`, `X25519`, `prime256v1`, or `-` without TLS). It names no
+  person and feeds the post-quantum share and alert of REQ-OBS-012, which anchor on it, so it stays
+  last; `check-edge-nginx.sh` asserts on a running edge that an HTTP/2 and an HTTP/3 line end with
+  the group the client forced and a plain-HTTP line with `-`.
 
   **The error log is redacted inside the container, before its first durable write** (ADR-0426).
   nginx writes an error line for every refused body, rate-limit refusal, buffered body and upstream
@@ -3346,6 +3350,20 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
   1.1 alone and must fail; `EdgeLegacyTlsAccepted` (**critical**, 5 min) fires when it succeeds.
   The blackbox exporter cannot speak QUIC, so HTTP/3 itself is asserted by the daily external
   `edge-deny-probe.yml`, which requests every target over HTTP/1.1, HTTP/2 and HTTP/3 with curl.
+- **Post-quantum key exchange** (REQ-SEC-093) — the edge offers the hybrid group `X25519MLKEM768`
+  beside the classical ones and enforces nothing yet; the measurement decides whether it may. Every
+  access line ends with the negotiated group (REQ-OBS-010). The *Edge* dashboard shows the share of
+  client TLS requests that negotiated a hybrid group, per public host, and the client requests by
+  group, both over the last hour and **without the blackbox probes**, which are about 95 % of the
+  edge's lines (10,801 of 11,391 in one hour, measured 2026-12-09). The share counts requests, not
+  handshakes. `EdgePostQuantumKeyExchangeAbsent` (Loki, warning, 10 min) fires when the edge served
+  more than ten classical TLS requests in 30 minutes and none over a hybrid group. It relies on the
+  probes: the pinned blackbox exporter offers `X25519MLKEM768` on every request (verified against
+  an edge that offers the hybrid group alone), so while the edge offers it, hybrid lines never stop. The
+  group is matched at the end of the line, where no client-supplied value can stand, so a user
+  agent naming the group cannot clear the alert. The daily `edge-deny-probe.yml` run offers the
+  hybrid group alone over HTTP/2 and HTTP/3 from a pinned Fedora image (the runner's OpenSSL has no
+  ML-KEM) and requires curl's session line to name it.
 - **Keycloak `/admin` allow-list** — asserted **externally** by the daily
   `.github/workflows/edge-deny-probe.yml` run, for `/auth/admin/` and for the `master` realm's
   discovery document, account console and admin login, which share the allow-list
@@ -3475,6 +3493,11 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
 - [ ] The `edge-deny-probe` workflow fails when a public host does not answer over HTTP/1.1, HTTP/2
   or HTTP/3, lacks the `Alt-Svc` announcement, or completes a TLS 1.1 handshake, and when the edge's
   own ports 8080, 8443 or 8081 accept a connection on the public address.
+- [ ] `EdgePostQuantumKeyExchangeAbsent` fires on classical TLS access lines without a hybrid one
+  in 30 minutes and is cleared by an `X25519MLKEM768` line; plain-HTTP lines, error lines and a user
+  agent that names the group do not move it (`check-loki-rule-signatures.py`). The
+  `edge-deny-probe` workflow fails when a public host does not negotiate `X25519MLKEM768` over
+  HTTP/2 or HTTP/3 with a client that offers that group alone.
 - [ ] `PublicApiHostResolvesAgain` fires when `api.profit-base.online` carries an address record
   again while the apex still resolves, and stays silent while public DNS itself is failing
   (`public_api_host_resolves_again_test.yml`); `DnsResolutionFailed` does not also fire for it.
@@ -3500,6 +3523,9 @@ reachability jobs; `blackbox-api-absent` / `blackbox-api-absent-aaaa`; the per-`
 `TargetDown` regex that excludes the
 `/probe` jobs) · `monitoring/prometheus/tests/targetdown_probe_scope_test.yml` and
 `public_api_host_resolves_again_test.yml`, `edge_protocols_test.yml` (promtool unit tests) ·
+`monitoring/loki/rules/fake/basetool-log-alerts.yml` (`EdgePostQuantumKeyExchangeAbsent`) and
+`scripts/check-loki-rule-signatures.py` · `monitoring/grafana/dashboards/08-edge.json` ·
+`scripts/check-edge-nginx.sh` (the group at the end of the access line) ·
 `.github/workflows/edge-deny-probe.yml`
 
 ### REQ-OBS-013 — Telemetry-sink failures are not application errors

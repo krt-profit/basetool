@@ -7304,6 +7304,12 @@ and exporters included:
   below it. Every key is ECDSA on NIST P-384 and every signature ECDSA with SHA-384
   (`scripts/workstation/mint-internal-tls.sh`). No internal listener answers plain HTTP or plain
   TCP.
+- **The hybrid post-quantum key exchange first.** Every internal handshake offers and prefers
+  `X25519MLKEM768` and keeps X25519 as fallback (ADR-0442). The applications' connectors and
+  clients, nginx, Redis and the monitoring plane use their libraries' defaults (Java 27, OpenSSL 3.5,
+  Go), which lead with it; PostgreSQL names it first in `ssl_groups`. The production Keycloak, on
+  the official image's OpenJDK 21, negotiates X25519 until it runs the project's own image
+  (REQ-OPS-070), which the sandbox and the E2E stack already run.
 - **HTTP/2 on every internal HTTP hop:** the applications' connectors and clients, the edge's
   upstreams (`proxy_http_version 2`), the scrape, push, query and alert hops of the monitoring plane.
 - **Both ends authenticate.** Every leaf carries `serverAuth` and `clientAuth`; every server requires
@@ -7336,6 +7342,8 @@ and exporters included:
   exchange with AEAD ciphers; TLS 1.0 and 1.1 are refused. HTTP/3 runs over QUIC on 443/udp with
   address validation (`quic_retry on`) and is announced on every response with
   `Alt-Svc: h3=":443"; ma=86400`.
+- **A client that offers `X25519MLKEM768` negotiates it**, over TLS 1.3 and QUIC; every other
+  client, and every TLS 1.2 client, falls back to a classical exchange (OpenSSL's default groups).
 - **The edge sees each client itself.** It runs in the host's network namespace; the host's nftables
   table `inet basetool_edge` redirects 80/tcp and 443/tcp+udp to its unprivileged ports and limits
   its own outbound packets to replies and to new connections to its upstreams' loopback ports and
@@ -7372,12 +7380,19 @@ and exporters included:
 - [x] PostgreSQL refuses a connection without TLS, below TLS 1.3, without a client certificate and
   with a certificate whose CN is not the role; Redis refuses one without a client certificate.
   *`PostgresTlsTransportTest`, `RedisTlsIntegrationTest` (frontend, ingest).*
+- [x] PostgreSQL, Redis and an application port with its allow-list serve a client that offers
+  `X25519MLKEM768` alone, and the internal client context offers it first with X25519 as fallback.
+  *`PostgresTlsTransportTest`, `RedisTlsIntegrationTest` (frontend),
+  `ServiceAllowListSslImplementationTest`, `InternalTlsTest`.*
 - [x] Every leaf the mint writes is ECDSA P-384 with SHA-384, carries both key usages and expires
   within a year. *`scripts/workstation/mint-internal-tls.test.sh`.*
 - [x] The monitoring configuration starts against the committed test material with mutual TLS on
   every hop. *`scripts/check-monitoring-configs.sh`.*
 - [x] The edge renders and starts with TLS 1.2 and 1.3, HTTP/2 and HTTP/3 listeners, the `Alt-Svc`
   header and mutual TLS 1.3 to every upstream. *`scripts/check-edge-nginx.sh`.*
+- [x] The edge negotiates `X25519MLKEM768` over TLS 1.3 and QUIC with a client that offers it
+  alone, falls back to X25519 for a client without it, and reaches every upstream that accepts
+  `X25519MLKEM768` alone. *`scripts/check-edge-nginx.sh`.*
 - [x] Loaded in a kernel, the rendered `inet basetool_edge` table carries HTTP/1.1, 2 and 3 from
   every public port to the edge image, from outside and from the host itself, refuses none of the
   edge's replies, and refuses and counts the edge's connections outside its allow-list.
@@ -7398,10 +7413,16 @@ and exporters included:
 - [x] From outside, every public host answers over HTTP/1.1, HTTP/2 and HTTP/3 and refuses TLS 1.1,
   and the edge's own ports answer nothing. *`.github/workflows/edge-deny-probe.yml` (daily);
   production, 2026-12-07 (#3962).*
+- [ ] From outside, every public host negotiates `X25519MLKEM768` over HTTP/2 and HTTP/3 with a
+  client that offers that group alone; each edge access line names its group, the *Edge* dashboard
+  shows the clients' post-quantum share, and `EdgePostQuantumKeyExchangeAbsent` fires when the edge
+  stops offering the group. *`.github/workflows/edge-deny-probe.yml` (daily); REQ-OBS-010,
+  REQ-OBS-012.*
 
 **Enforced by:** the tests above · `scripts/check-conformance.py` · `scripts/generate-quadlet.test.sh`
 · `scripts/check-edge-firewall.sh` · `scripts/textfile-writers.test.sh` · `monitoring/prometheus/tests/edge_firewall_test.yml`, `edge_protocols_test.yml` ·
-**Monitoring:** `EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `EdgeFirewallNotLoaded`,
+**Monitoring:** `EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`,
+`EdgePostQuantumKeyExchangeAbsent`, `EdgeFirewallNotLoaded`,
 `EdgeEgressRefused`, `EdgeRedirectTargetForeign`, `EdgeFirewallMetricsStale`,
 `CertificateFileExpiringSoon`, `SelfSignedCertificateExpiring` (REQ-OBS-008, REQ-OBS-012) ·
 **Code:** `tls-support`, `docker/edge/`, `docker/postgres/`, `docker/redis/`,
@@ -7410,7 +7431,7 @@ and exporters included:
 [`deployment.md` → Internal TLS](../deployment.md#internal-tls-per-service-certificates-from-a-private-ca),
 [→ The edge](../deployment.md#the-edge),
 [→ Moving a host from haproxy](../deployment.md#moving-a-host-from-haproxy-to-the-host-network-edge)
-· **Decision:** ADR-0439 · **Related:** REQ-SEC-014,
+· **Decision:** ADR-0439, ADR-0442 · **Related:** REQ-SEC-014,
 REQ-SEC-023, REQ-SEC-070, REQ-SEC-091, REQ-OPS-053
 
 ### REQ-SEC-094 — The public repository names no private infrastructure or personal detail

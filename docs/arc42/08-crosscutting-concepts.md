@@ -77,6 +77,8 @@ Related access controls include the following.
   service allow-list in the TLS handshake (`tls-support`). Clients verify the server's name
   (REQ-SEC-070, REQ-SEC-093, ADR-0211, ADR-0439). The exceptions — WebSockets on HTTP/1.1, Grafana
   without client-certificate checks, Loki and redis_exporter on HTTP/1.1 — are listed in ADR-0439.
+  Every handshake prefers the hybrid post-quantum key exchange `X25519MLKEM768` with X25519 as
+  fallback, at the edge as well as inside (ADR-0442).
 - **Forwarded headers are one family, and the edge writes all of it** — the edge sends
   `X-Forwarded-Host`, `-Proto` and `-For` from what it derived itself and drops a client's
   `X-Forwarded-Port`, `-Prefix`, `-Ssl` and `Forwarded` (REQ-SEC-091, ADR-0426); only that family is

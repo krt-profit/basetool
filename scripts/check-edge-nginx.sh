@@ -510,7 +510,8 @@ rt_refused_with_query() {
 }
 
 # The echo upstream: the four loopback ports of production, mutual TLS 1.3 over HTTP/2 against the
-# internal CA, Grafana without a client certificate.
+# internal CA, Grafana without a client certificate. It accepts the hybrid post-quantum group alone,
+# so every hop that reaches it proves the edge offers that group to its upstreams.
 write_echo_conf() {
   local leaf="$1"
   # shellcheck disable=SC2016
@@ -522,6 +523,7 @@ write_echo_conf() {
     '  access_log off;' \
     '  client_max_body_size 0;' \
     '  ssl_protocols TLSv1.3;' \
+    '  ssl_ecdh_curve X25519MLKEM768;' \
     "  ssl_certificate     /check/${leaf}.crt;" \
     "  ssl_certificate_key /check/${leaf}.key;" \
     '  ssl_client_certificate /check/tls/ca.crt;' \
@@ -628,7 +630,7 @@ check_runtime() {
     fail "runtime: an upgrade outside a WebSocket location reached the upstream: ${got}"
   fi
 
-  echo "==> runtime: clients speak HTTP/1.1, HTTP/2 and HTTP/3 over TLS 1.2 or 1.3"
+  echo "==> runtime: clients speak HTTP/1.1, HTTP/2 and HTTP/3 over TLS 1.2 or 1.3, on X25519MLKEM768 or X25519"
   local version
   for version in 1.1 2 3; do
     local flag="--http${version}"
@@ -642,6 +644,16 @@ check_runtime() {
   [[ "$(rt_status --tlsv1.2 --tls-max 1.2 "https://${frontend}/missions")" == 200 ]] \
     || fail "runtime: a TLS 1.2 client was refused"
   [[ "$(rt_status --tlsv1.3 "https://${frontend}/missions")" == 200 ]] || fail "runtime: a TLS 1.3 client was refused"
+  got="$(rt_handshake -tls1_3 -groups X25519MLKEM768 -brief)"
+  grep -qF 'Negotiated TLS1.3 group: X25519MLKEM768' <<<"${got}" \
+    || fail "runtime: a TLS 1.3 client offering only X25519MLKEM768 did not negotiate it: ${got}"
+  got="$(rt_handshake -quic -alpn h3 -groups X25519MLKEM768 -brief)"
+  grep -qF 'Protocol version: QUICv1' <<<"${got}" \
+    || fail "runtime: a QUIC client offering only X25519MLKEM768 was refused: ${got}"
+  # s_client names a classical group on its "Peer Temp Key" line and a hybrid one on its own line.
+  got="$(rt_handshake -tls1_3 -groups X25519 -brief)"
+  grep -qF 'Peer Temp Key: X25519,' <<<"${got}" \
+    || fail "runtime: a TLS 1.3 client without the hybrid group lost its X25519 fallback: ${got}"
   [[ "$(rt_status --tlsv1.2 --tls-max 1.2 --ciphers ECDHE-ECDSA-AES128-GCM-SHA256 "https://${frontend}/missions")" == 200 ]] \
     || fail "runtime: TLS 1.2 refused ECDHE-ECDSA-AES128-GCM-SHA256"
   # The alert comes from the edge: the client offers the protocol or suite at security level 0.
@@ -707,6 +719,31 @@ check_runtime() {
     || fail "runtime: the access log lost the refused request"
   grep -qF "${marker}" "${CERT_DIR}/rt-stdout" "${CERT_DIR}/rt-stderr" \
     && fail "runtime: a query value reached the container's output"
+
+  echo "==> runtime: an access line ends with the negotiated key-exchange group, or '-' without TLS"
+  local kex spec tag transport proto
+  local -a kex_specs=('h2 --http2 HTTP/2.0' 'h3 --http3-only HTTP/3.0')
+  for kex in X25519MLKEM768 X25519; do
+    for spec in "${kex_specs[@]}"; do
+      read -r tag transport proto <<<"${spec}"
+      docker exec "${RT_H3_CLIENT}" curl -sk "${transport}" --curves "${kex}" --max-time 30 \
+        --connect-to "::${RT_EDGE}:8443" -o /dev/null "https://${frontend}/kex-${kex}-${tag}" || true
+    done
+  done
+  docker exec "${RT_CLIENT}" curl -s --max-time 30 -o /dev/null -H "Host: ${frontend}" \
+    "http://${RT_EDGE}:8080/kex-plain" || true
+  sleep 1
+  rt_logs
+  for kex in X25519MLKEM768 X25519; do
+    for spec in "${kex_specs[@]}"; do
+      read -r tag transport proto <<<"${spec}"
+      grep -qE "\"GET /kex-${kex}-${tag} ${proto}\" 200 [0-9]+ \"[^\"]*\" \"[^\"]*\" ${frontend} ${kex}\$" \
+        "${CERT_DIR}/rt-stdout" \
+        || fail "runtime: a ${proto} request over ${kex} did not end its access line with ${kex}: $(grep -F "/kex-${kex}-${tag}" "${CERT_DIR}/rt-stdout")"
+    done
+  done
+  grep -qE "\"GET /kex-plain HTTP/1\.1\" [0-9]{3} [0-9]+ \"[^\"]*\" \"[^\"]*\" ${frontend} -\$" "${CERT_DIR}/rt-stdout" \
+    || fail "runtime: a plain-HTTP access line does not end with '-': $(grep -F /kex-plain "${CERT_DIR}/rt-stdout")"
 
   echo "==> runtime: an upstream leaf from another CA is refused"
   write_echo_conf upstream-stranger
