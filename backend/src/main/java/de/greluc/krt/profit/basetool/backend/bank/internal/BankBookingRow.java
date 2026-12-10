@@ -40,6 +40,8 @@ import java.util.UUID;
  * @param createdAt the booking instant (UTC)
  * @param reversedTransactionId for {@code REVERSAL} rows the corrected transaction's id, else
  *     {@code null}
+ * @param reversedByTransactionId the id of the {@code REVERSAL} that corrects this row's
+ *     transaction, or {@code null} while it stands (REQ-BANK-004)
  * @param transferFee the in-game transfer fee borne by the debited source (REQ-BANK-033); {@code 0}
  *     for non-fee transactions and same-holder transfers
  * @param counterpartyHandle for a {@code DEPOSIT}/{@code WITHDRAWAL} the counterparty's handle
@@ -58,6 +60,7 @@ public record BankBookingRow(
     String staffNote,
     Instant createdAt,
     UUID reversedTransactionId,
+    UUID reversedByTransactionId,
     BigDecimal transferFee,
     String counterpartyHandle,
     String counterpartyOrgUnitName,

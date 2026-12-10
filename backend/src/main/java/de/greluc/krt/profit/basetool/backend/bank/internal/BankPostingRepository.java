@@ -100,7 +100,7 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
 
   /**
    * Returns one page of an account's booking history, each posting joined with its transaction
-   * header, newest first by default (REQ-BANK-018).
+   * header and the reversal that corrects it, if any, newest first by default (REQ-BANK-018).
    *
    * <p>Both period bounds are optional and inclusive; {@code null} drops that side of the filter
    * (REQ-BANK-051).
@@ -114,9 +114,10 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
   @Query(
       """
       SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRow(p.id, t.id, t.type, p.amount, t.note, t.justification, t.staffNote, p.createdAt, rt.id,
-      t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
+      rv.id, t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
       FROM BankPosting p JOIN p.transaction t
       LEFT JOIN t.reversedTransaction rt
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
       WHERE p.account.id = :accountId
       AND (CAST(:from AS timestamp) IS NULL OR p.createdAt >= :from)
       AND (CAST(:to AS timestamp) IS NULL OR p.createdAt <= :to)
@@ -143,9 +144,10 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
   @Query(
       """
       SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRow(p.id, t.id, t.type, p.amount, t.note, t.justification, t.staffNote, p.createdAt, rt.id,
-      t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
+      rv.id, t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
       FROM BankPosting p JOIN p.transaction t
       LEFT JOIN t.reversedTransaction rt
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
       WHERE p.account.id = :accountId
       AND (CAST(:from AS timestamp) IS NULL OR p.createdAt >= :from)
       AND (CAST(:to AS timestamp) IS NULL OR p.createdAt <= :to)
@@ -172,9 +174,10 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
   @Query(
       """
       SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRow(p.id, t.id, t.type, p.amount, t.note, t.justification, t.staffNote, p.createdAt, rt.id,
-      t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
+      rv.id, t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
       FROM BankPosting p JOIN p.transaction t
       LEFT JOIN t.reversedTransaction rt
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
       WHERE p.account.id = :accountId AND p.createdAt >= :from AND p.createdAt <= :to
       ORDER BY p.createdAt ASC, p.id ASC
       """)
@@ -196,8 +199,9 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
       """
       SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRow(
       p.id, t.id, t.type, p.amount, t.note, t.justification, t.staffNote, p.createdAt, rt.id,
-      t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
+      rv.id, t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
       FROM BankPosting p JOIN p.transaction t LEFT JOIN t.reversedTransaction rt
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
       WHERE p.account.id = :accountId AND p.createdAt >= :from AND p.createdAt <= :to
         AND (CAST(:afterAt AS timestamp) IS NULL OR p.createdAt > :afterAt
           OR (p.createdAt = :afterAt AND p.id > :afterId))

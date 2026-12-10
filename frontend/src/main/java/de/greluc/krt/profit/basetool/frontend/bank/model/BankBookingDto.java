@@ -43,6 +43,9 @@ import org.jetbrains.annotations.Nullable;
  *     org-unit member-facing row (REQ-BANK-038)
  * @param createdAt the booking instant (UTC)
  * @param reversedTransactionId for reversal rows the corrected transaction's id, else {@code null}
+ * @param reversedByTransactionId the id of the reversal that corrects this row's transaction, or
+ *     {@code null} while it stands; a non-null value marks the row as reversed and withholds the
+ *     reverse action
  * @param counterAccountNo for transfer legs the other account's number, {@code null} otherwise
  * @param counterAccountName for transfer legs the other account's name
  * @param counterHolderHandle for transfer legs the holder on the other leg
@@ -67,6 +70,7 @@ public record BankBookingDto(
     @Nullable String staffNote,
     Instant createdAt,
     @Nullable UUID reversedTransactionId,
+    @Nullable UUID reversedByTransactionId,
     @Nullable String counterAccountNo,
     @Nullable String counterAccountName,
     @Nullable String counterHolderHandle,

@@ -180,8 +180,13 @@ SQL sum of its `bank_posting` rows and a holder's global balance the SQL sum of 
   negated mirror of the reversed transaction's legs on **both** ledgers.
 - [x] A reversal stores a FK to the reversed transaction; reversing twice is rejected.
 - [x] Reversing a `WIPE_RESET` or a `REVERSAL` is rejected (409 `BANK_NOT_REVERSIBLE`).
+- [x] An account's booking history names, on each row of a reversed transaction, the reversal that
+  corrects it (`reversedByTransactionId`, read in the history query itself, no statement per row).
+  Both account-detail pages mark that row with a muted „Storniert" chip beside its type chip (under
+  it on a phone, where the row stacks) and offer no „Stornieren" on it, so the Bankleitung is never offered a reversal that would answer
+  409 `BANK_ALREADY_REVERSED`.
 
-**Enforced by:** `BankLedgerServiceTest` (append-only, two-ledger legs, reversal mirror, non-reversible targets), `ArchitectureTest` (`bankLedgerRepositoriesMustStayInsertOnly`) · **Code:** `bank/internal/BankTransaction`, `bank/internal/BankPosting`, `bank/internal/BankHolderPosting`, `bank/internal/BankLedgerService`, `db/migration/V153`, `db/migration/V180` · **ADR:** [ADR-0039](../adr/0039-bank-holder-ledger-decoupled-from-accounts.md) · **Issues:** #556
+**Enforced by:** `BankLedgerServiceTest` (append-only, two-ledger legs, reversal mirror, non-reversible targets), `ArchitectureTest` (`bankLedgerRepositoriesMustStayInsertOnly`), `BankBookingReversalMarkTest` (reversal named on the original row, statement count independent of reversed rows), `BankAccountDetailPatternRenderTest` (the „Storniert" chip and no „Stornieren" on a reversed row) · **Code:** `bank/internal/BankTransaction`, `bank/internal/BankPosting`, `bank/internal/BankHolderPosting`, `bank/internal/BankLedgerService`, `bank/internal/BankPostingRepository` (`findBookings`), `templates/bank/fragments/bank-account-detail.html` (`bookingsTable`), `db/migration/V153`, `db/migration/V180` · **ADR:** [ADR-0039](../adr/0039-bank-holder-ledger-decoupled-from-accounts.md) · **Issues:** #556
 
 ### REQ-BANK-005 — Whole-aUEC amounts
 
@@ -723,8 +728,9 @@ user-visible string lives in `messages.properties` / `_de` / `_en` under new `ba
 > (`bank_account_tab_<user>` / `org_unit_bank_account_tab_<user>`, REQ-UI-017). This **supersedes** two
 > parts of the 2026-07-03 amendment above on the account-detail pages: the **Konto-Info** collapsible
 > tile is a tab panel, and a booking row **does not expand** — the columns are Datum · Vorgang
-> (type chip) · Gegenpartei · Betrag (± coloured) · Saldo nach Buchung (plus „Stornieren" for the
-> Bankleitung), and the Begründung, the Notiz, the Notiz Bankmitarbeiter and, for bank staff, the
+> (type chip, plus a muted „Storniert" chip on a reversed booking) · Gegenpartei · Betrag (± coloured)
+> · Saldo nach Buchung (plus „Stornieren" for the Bankleitung on a booking not yet reversed,
+> REQ-BANK-004), and the Begründung, the Notiz, the Notiz Bankmitarbeiter and, for bank staff, the
 > Halter stand as sub-lines under the Gegenpartei. The request tables of `/bank/requests` and
 > `/org-unit-bank` keep their expandable sub-rows. There are no collapsible `.bank-panel-head`
 > panels (REQ-BANK-050).

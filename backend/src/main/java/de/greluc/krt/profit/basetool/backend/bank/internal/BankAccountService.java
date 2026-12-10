@@ -564,6 +564,7 @@ public class BankAccountService {
         row.staffNote(),
         row.createdAt(),
         row.reversedTransactionId(),
+        row.reversedByTransactionId(),
         counterAccountNo,
         counterAccountName,
         counterHolderHandle,

@@ -153,12 +153,17 @@
                 th:with="after=${balancesAfter != null ? balancesAfter.get(b.postingId()) : null}"
                 th:attr="data-testid=${rowTestId},data-transaction-id=${b.transactionId()}">
                 <td class="bank-booking-date"><span class="utc-time" th:text="${b.createdAt()}">2026-10-02T18:30:00Z</span></td>
-                <td class="cell-status" th:switch="${b.type()}">
-                    <span th:case="'DEPOSIT'" class="chip chip--success" th:text="#{bank.type.DEPOSIT}">Einzahlung</span>
-                    <span th:case="'WITHDRAWAL'" class="chip chip--danger" th:text="#{bank.type.WITHDRAWAL}">Auszahlung</span>
-                    <span th:case="'TRANSFER'" class="chip chip--info" th:text="#{bank.type.TRANSFER}">Transfer</span>
-                    <span th:case="'REVERSAL'" class="chip chip--warning" th:text="#{bank.type.REVERSAL}">Storno</span>
-                    <span th:case="*" class="chip chip--muted" th:text="#{'bank.type.' + ${b.type()}}">Wipe-Reset</span>
+                <td class="cell-status">
+                    <th:block th:switch="${b.type()}">
+                        <span th:case="'DEPOSIT'" class="chip chip--success" th:text="#{bank.type.DEPOSIT}">Einzahlung</span>
+                        <span th:case="'WITHDRAWAL'" class="chip chip--danger" th:text="#{bank.type.WITHDRAWAL}">Auszahlung</span>
+                        <span th:case="'TRANSFER'" class="chip chip--info" th:text="#{bank.type.TRANSFER}">Transfer</span>
+                        <span th:case="'REVERSAL'" class="chip chip--warning" th:text="#{bank.type.REVERSAL}">Storno</span>
+                        <span th:case="*" class="chip chip--muted" th:text="#{'bank.type.' + ${b.type()}}">Wipe-Reset</span>
+                    </th:block>
+                    <span class="chip chip--muted" th:if="${b.reversedByTransactionId() != null}"
+                          th:attr="data-testid=${testIdPrefix + '-reversed'}"
+                          th:text="#{bank.booking.reversed}">Storniert</span>
                 </td>
                 <td class="bank-booking-party" th:attr="data-testid=${testIdPrefix + '-counterparty'}">
                     <span class="cell-title" th:if="${b.type() == 'TRANSFER' and b.counterAccountNo() != null}"
@@ -191,7 +196,7 @@
                     <td class="cell-actions"
                         sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).BANK_MANAGEMENT)">
                         <button type="button" class="btn btn-ghost btn-xs bank-reverse-btn"
-                                th:if="${(b.type() == 'DEPOSIT' or b.type() == 'WITHDRAWAL' or b.type() == 'TRANSFER') and b.reversedTransactionId() == null}"
+                                th:if="${(b.type() == 'DEPOSIT' or b.type() == 'WITHDRAWAL' or b.type() == 'TRANSFER') and b.reversedByTransactionId() == null}"
                                 data-trigger="open-modal-display" data-modal-id="bank-reverse-modal"
                                 th:attr="data-field-_id=${b.transactionId()}"
                                 data-testid="bank-reverse-open"

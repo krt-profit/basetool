@@ -510,6 +510,7 @@ class OrgUnitBankAccessServiceTest {
     BankAccount account = account(accountId, "KB-0001", squadron(staffelId, "Own", "OWN"));
     when(bankAccountRepository.findById(accountId)).thenReturn(Optional.of(account));
     actingAs(TestBankActor.member(UUID.randomUUID()).reach(staffelId));
+    UUID reversalId = UUID.randomUUID();
     BankBookingDto raw =
         new BankBookingDto(
             UUID.randomUUID(),
@@ -522,6 +523,7 @@ class OrgUnitBankAccessServiceTest {
             "intern: Rueckfrage SL",
             Instant.now(),
             null,
+            reversalId,
             "KB-0002",
             "Other",
             "counterHolder",
@@ -544,6 +546,9 @@ class OrgUnitBankAccessServiceTest {
     assertThat(redacted.justification()).isEqualTo("Reparatur");
     assertThat(redacted.staffNote()).isNull();
     assertThat(redacted.amount()).isEqualByComparingTo("-100");
+    assertThat(redacted.reversedByTransactionId())
+        .as("the reversal mark stays visible to an org-unit viewer")
+        .isEqualTo(reversalId);
   }
 
   @Test

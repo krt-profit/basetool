@@ -90,6 +90,7 @@ class BankAccountDetailFragmentMvcTest {
             null,
             null,
             null,
+            null,
             false,
             BigDecimal.ZERO,
             null,

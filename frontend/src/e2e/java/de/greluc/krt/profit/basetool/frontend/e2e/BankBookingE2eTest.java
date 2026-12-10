@@ -259,6 +259,55 @@ class BankBookingE2eTest {
   }
 
   /**
+   * Reverses a deposit through its row's "Stornieren" dialog and asserts the history the reversal
+   * re-renders in place: the original row carries the "Storniert" chip and no reverse action, and
+   * the new reversal row offers none either (REQ-BANK-004, REQ-FE-001).
+   */
+  @Test
+  void uiReversalMarksTheOriginalAndWithholdsItsReverseActionInPlace() {
+    String account = freshAccount("E2E Booking Reversal");
+    assertEquals(201, seeder.bankDeposit(MGMT_USER, MGMT_PASSWORD, account, holderAId, 300));
+    String baseUrl = STACK.baseUrl();
+    try (BrowserContext context =
+        browser.newContext(new Browser.NewContextOptions().setIgnoreHTTPSErrors(true))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.login(page, baseUrl, MGMT_USER, MGMT_PASSWORD);
+        E2eSupport.navigate(page, baseUrl + "/bank/accounts/" + account);
+        page.waitForLoadState();
+        page.evaluate("window.__krtNoReload = true;");
+        Locator rows = page.locator("[data-testid='bank-booking-row']");
+        assertThat(rows).hasCount(1);
+        String depositTx = rows.first().getAttribute("data-transaction-id");
+
+        rows.first()
+            .locator("[data-testid='bank-reverse-open']")
+            .click(new Locator.ClickOptions().setTimeout(20_000));
+        page.waitForResponse(
+            r -> r.url().contains("/reversal") && "POST".equals(r.request().method()),
+            new Page.WaitForResponseOptions().setTimeout(60_000),
+            () -> page.locator("[data-testid='bank-reverse-submit']").click());
+
+        Locator original =
+            page.locator(
+                "[data-testid='bank-booking-row'][data-transaction-id='" + depositTx + "']");
+        assertThat(original.locator("[data-testid='bank-booking-reversed']"))
+            .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(20_000));
+        assertThat(rows).hasCount(2);
+        assertThat(page.locator("[data-testid='bank-reverse-open']")).hasCount(0);
+        assertEquals(
+            Boolean.TRUE,
+            page.evaluate("window.__krtNoReload === true"),
+            "the reversal must not reload the page");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "bank-booking-ui-reversal");
+        throw failure;
+      }
+    }
+    assertEquals(0, balance(account).signum(), "the reversal restored the zero balance");
+  }
+
+  /**
    * Drives the server-side searchable counterparty picker (REQ-BANK-044): picking a registered user
    * fills the dependent Einheit select, and the "kein Tool-Account" toggle swaps in the free-text
    * name input. Nothing is submitted.
