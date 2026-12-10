@@ -119,6 +119,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.sh
 
+      - name: fail-before / Self-test the fail-before check
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci-fail-before.py --selftest
+
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py --selftest

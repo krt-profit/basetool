@@ -15,6 +15,23 @@ The full test rules, above all the credential rule for tests and local stacks.
   by fixed paths. Its published leaves cover local names and its CA signing key was destroyed
   ([ADR-0139](../adr/0139-shared-committed-tls-material-for-the-test-stack.md)).
 
+## A fix ships with a test that fails without it
+
+A regression test that passes with and without the fix proves nothing (REQ-OPS-073,
+[ADR-0445](../adr/0445-a-fix-is-checked-against-the-code-before-the-fix.md)).
+
+- **Write the test first and watch it fail** on the unfixed code, then fix.
+- **Test the observable behaviour through the existing API.** A test that calls a helper the fix
+  adds does not compile on the code before the fix and is inconclusive.
+- **Prefer a unit test.** `fail-before.yml` runs a fix's added or changed `*Test` classes at the
+  head and on the code before the fix — every file the pull request changed outside the test
+  source sets reset to the merge base — and warns when all of them pass there. A class that starts
+  a Spring Boot context or a container is listed, not run.
+- **A fix** is a pull request titled `fix(...)` or one that adds a `### Fixed` changelog fragment.
+- Locally: `python3 scripts/ci-fail-before.py --base origin/main --head HEAD --title "fix: …"`
+  (`--include-context` also runs the context tests; `--scratch <dir>` places the two scratch
+  worktrees in your task directory).
+
 ## Managed E2E runtime artifacts
 
 The standard Gradle E2E harness accepts test-only `E2E_REALM_PATH` for its generated synthetic

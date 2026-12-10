@@ -164,6 +164,9 @@ multi-step transaction**. The frontend half is in [`frontend/AGENTS.md`](fronten
 ## Testing
 
 - **Every new feature ships with tests.** No exceptions.
+- **Every fix ships with a regression test that fails without the fix.** `fail-before.yml` runs a
+  fix's new or changed test classes on the code before the fix and warns when all pass there
+  (REQ-OPS-073); test the behaviour, not a helper the fix adds.
 - **Never use production / real credentials in tests or local test stacks** (hard rule): not the
   production `.env`, the shared `keystore.p12`, the real `realm-export.json` or any real secret.
   Use `.env.test`, the committed throwaway TLS material in `docker/test-tls/` (ADR-0139), a

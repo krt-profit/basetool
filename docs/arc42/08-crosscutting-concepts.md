@@ -597,6 +597,11 @@ ingest mutates every concern package that holds a gate or its state — `auth`, 
 `gate`, `handoff`, `idempotency`, `limits`, `observability`, `registry`, `relay`, `store` — all but
 the wiring (`assembly`, `config`), `problem` and `web` (`ingest/build-settings.properties`, REQ-OPS-037). No module declares a mutation threshold yet.
 
+**A fix's own test is checked against the code before the fix** (`fail-before.yml`, REQ-OPS-073,
+[ADR-0445](../adr/0445-a-fix-is-checked-against-the-code-before-the-fix.md)): its added or changed
+unit test classes run once more with every non-test file of the pull request reset to the merge
+base, and the job warns when none fails there. It is informative until a decision makes it block.
+
 The reverse direction holds too: **nothing test-only ships.** The `test` profile lives in each
 module's `src/test/resources` and the `jar`/`bootJar` tasks fail on a jar that carries one; the
 shared test helpers in `test-support` reach no runtime classpath. And a test runs against what
