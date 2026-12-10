@@ -254,7 +254,10 @@ public class BankReportRenderer {
               running[0] = running[0].add(line.amount());
               List<PdfTableCell> cells = new ArrayList<>();
               cells.add(PdfTableCell.text(stamp.format(line.createdAt())));
-              cells.add(PdfTableCell.text(label("pdf.bank.type." + line.type().name())));
+              String type = label("pdf.bank.type." + line.type().name());
+              cells.add(
+                  PdfTableCell.text(
+                      line.reversed() ? label("pdf.bank.type.reversed", type) : type));
               if (!redactHolders) {
                 cells.add(PdfTableCell.text(line.holder()));
               }

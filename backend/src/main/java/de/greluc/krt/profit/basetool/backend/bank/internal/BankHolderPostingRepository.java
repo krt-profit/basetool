@@ -148,8 +148,8 @@ public interface BankHolderPostingRepository extends JpaRepository<BankHolderPos
       @Param("transactionIds") Collection<UUID> transactionIds);
 
   /**
-   * Returns one page of a holder's custody history, each leg joined with its transaction header,
-   * newest first by default (REQ-BANK-032).
+   * Returns one page of a holder's custody history, each leg joined with its transaction header and
+   * the reversal that corrects it, if any, newest first by default (REQ-BANK-032).
    *
    * @param holderId the holder
    * @param pageable page, size and whitelisted sort
@@ -157,9 +157,11 @@ public interface BankHolderPostingRepository extends JpaRepository<BankHolderPos
    */
   @Query(
       """
-      SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankHolderBookingRow(p.id, t.id, t.type, p.amount, t.note, p.createdAt, rt.id, t.transferFee)
+      SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankHolderBookingRow(p.id, t.id, t.type, p.amount, t.note, p.createdAt, rt.id, rv.id, t.transferFee)
       FROM BankHolderPosting p JOIN p.transaction t
-      LEFT JOIN t.reversedTransaction rt WHERE p.holder.id = :holderId
+      LEFT JOIN t.reversedTransaction rt
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
+      WHERE p.holder.id = :holderId
       """)
   Page<BankHolderBookingRow> findHolderBookings(
       @Param("holderId") UUID holderId, Pageable pageable);

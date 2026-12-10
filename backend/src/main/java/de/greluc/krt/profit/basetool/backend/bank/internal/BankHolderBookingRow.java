@@ -25,8 +25,8 @@ import java.util.UUID;
 
 /**
  * JPQL projection of one row of a holder's custody history (REQ-BANK-032): the holder ledger leg
- * joined with its transaction header. Account reference and counter holder are resolved separately
- * in batch.
+ * joined with its transaction header and the reversal that corrects it, if any. Account reference
+ * and counter holder are resolved separately in batch.
  *
  * @param postingId the holder leg's id (stable row identity for the page)
  * @param transactionId the owning transaction's id (counter-leg lookup key, reversal target)
@@ -36,6 +36,8 @@ import java.util.UUID;
  * @param createdAt the booking instant (UTC)
  * @param reversedTransactionId for {@code REVERSAL} rows the corrected transaction's id, else
  *     {@code null}
+ * @param reversedByTransactionId the id of the {@code REVERSAL} that corrects this row's
+ *     transaction, or {@code null} while it stands (REQ-BANK-004)
  * @param transferFee the in-game transfer fee borne by the debited source (REQ-BANK-033); {@code 0}
  *     for non-fee transactions
  */
@@ -47,4 +49,5 @@ public record BankHolderBookingRow(
     String note,
     Instant createdAt,
     UUID reversedTransactionId,
+    UUID reversedByTransactionId,
     BigDecimal transferFee) {}

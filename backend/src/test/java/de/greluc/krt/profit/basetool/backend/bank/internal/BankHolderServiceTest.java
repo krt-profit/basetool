@@ -217,6 +217,7 @@ class BankHolderServiceTest {
     UUID holderId = UUID.randomUUID();
     UUID tx1 = UUID.randomUUID();
     UUID tx2 = UUID.randomUUID();
+    UUID reversal = UUID.randomUUID();
     Instant now = Instant.parse("2026-06-10T18:30:00Z");
     when(holderRepository.findById(holderId)).thenReturn(Optional.of(new BankHolder()));
 
@@ -229,6 +230,7 @@ class BankHolderServiceTest {
             "Missionsertrag",
             now,
             null,
+            reversal,
             BigDecimal.ZERO);
     BankHolderBookingRow umbuchung =
         new BankHolderBookingRow(
@@ -238,6 +240,7 @@ class BankHolderServiceTest {
             new BigDecimal("-500"),
             "Ausgleich",
             now,
+            null,
             null,
             BigDecimal.ZERO);
     when(holderPostingRepository.findHolderBookings(eq(holderId), any()))
@@ -268,9 +271,11 @@ class BankHolderServiceTest {
     assertEquals("KB-0001", depositRow.counterAccountNo());
     assertEquals("Staffel ALPHA", depositRow.counterAccountName());
     assertNull(depositRow.counterHolderHandle());
+    assertEquals(reversal, depositRow.reversedByTransactionId(), "the reversal mark is carried");
     BankHolderBookingDto umbuchungRow = rows.get(1);
     assertEquals("carol", umbuchungRow.counterHolderHandle());
     assertNull(umbuchungRow.counterAccountNo());
+    assertNull(umbuchungRow.reversedByTransactionId(), "a standing booking carries no mark");
     assertEquals(0, umbuchungRow.transferFee().signum(), "Umbuchung is fee-free");
   }
 

@@ -165,6 +165,7 @@ class BankReportResourceProfileTest {
                 new BankReportSpool.Line(
                     FROM.plusSeconds(row),
                     BankTransactionType.DEPOSIT,
+                    false,
                     BigDecimal.ONE,
                     "Synthetic profile posting " + row,
                     null,

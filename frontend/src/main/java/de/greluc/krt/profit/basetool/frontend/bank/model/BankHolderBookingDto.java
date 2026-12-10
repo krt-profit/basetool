@@ -38,6 +38,8 @@ import org.jetbrains.annotations.Nullable;
  * @param note the transaction's free-text note, may be {@code null}
  * @param createdAt the booking instant (UTC)
  * @param reversedTransactionId for reversal rows the corrected transaction's id, else {@code null}
+ * @param reversedByTransactionId the id of the reversal that corrects this row's transaction, or
+ *     {@code null} while it stands; a non-null value marks the row as reversed
  * @param counterAccountNo the account number this leg moved on, {@code null} for an Umbuchung or
  *     wipe reset
  * @param counterAccountName the matching account's name
@@ -54,6 +56,7 @@ public record BankHolderBookingDto(
     @Nullable String note,
     Instant createdAt,
     @Nullable UUID reversedTransactionId,
+    @Nullable UUID reversedByTransactionId,
     @Nullable String counterAccountNo,
     @Nullable String counterAccountName,
     @Nullable String counterHolderHandle,

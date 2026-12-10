@@ -153,7 +153,7 @@
                 th:with="after=${balancesAfter != null ? balancesAfter.get(b.postingId()) : null}"
                 th:attr="data-testid=${rowTestId},data-transaction-id=${b.transactionId()}">
                 <td class="bank-booking-date"><span class="utc-time" th:text="${b.createdAt()}">2026-10-02T18:30:00Z</span></td>
-                <td class="cell-status">
+                <td class="cell-status bank-booking-status">
                     <th:block th:switch="${b.type()}">
                         <span th:case="'DEPOSIT'" class="chip chip--success" th:text="#{bank.type.DEPOSIT}">Einzahlung</span>
                         <span th:case="'WITHDRAWAL'" class="chip chip--danger" th:text="#{bank.type.WITHDRAWAL}">Auszahlung</span>
