@@ -4,7 +4,7 @@ FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:c45dfd851f8f65f3e5841f5113989d9
 
 FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:ac15ee06158c6e68d17dafba8725ffd865d06fa7f809e3ff62d87342d16709c5 AS micro
 
-FROM registry.access.redhat.com/ubi10:10.3@sha256:895f4775d73b4d6f7c58f8643b2d67a5000c035726247afbca09e8b3259b2446 AS rootfs
+FROM registry.access.redhat.com/ubi10:10.3@sha256:ded6adfa7b51d83bb97f5584dca763f72f4a9c3aa2fb3a210f17c3195159ad07 AS rootfs
 COPY --from=micro / /mnt/rootfs/
 # The upgrade brings the micro root to the UBI 10 repositories' current packages; the pinned digest is only
 # the starting point, so an image is as patched as its build day.
